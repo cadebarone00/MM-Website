@@ -7,7 +7,7 @@ import { PredictLeaderboardSheet } from "./PredictLeaderboardSheet.tsx";
 import * as SecureStore from "expo-secure-store";
 import { statsBetCancelled } from "@/lib/platform/predictStats";
 import { betDef, marketKey, marketRound, TEAM_SCORING_LABEL, toParText, type BetId, type Market, type SpreadLine, type PlayerLine, type TeamStrokesSetup, type TripMatch, type TripSetup } from "@/lib/platform/predictBets";
-import { parseBook, STARTING_COINS, type Book, type Position, type Trade } from "@/lib/platform/predictBook";
+import { parseBook, type Book, type Position, type Trade } from "@/lib/platform/predictBook";
 import { tripSetupFromPreview } from "@/lib/platform/predictFromPreview";
 import { predictProfilesFromJson, type PredictProfiles } from "@/lib/platform/predictProfiles";
 import { headlineKeys, headToHeadKey, periodOf, poolByKey, poolsFor, rowLines, splitNoKey, statRound, type Pool } from "@/lib/platform/predictPools";
@@ -33,6 +33,7 @@ import type { PnlRow } from "@/lib/platform/predictLeaderboard";
 import { PredictKeypadSheet } from "./PredictKeypadSheet.tsx";
 import { PredictParlayBar, useParlayBarHeight } from "./PredictParlayBar.tsx";
 import { PredictPlayerSheet } from "./PredictPlayerSheet.tsx";
+import { PredictIntro } from "./PredictIntro.tsx";
 
 /**
  * Golf → Predict in the app (website GolfTripPredict, project_specs.md Golf Trips part 2d slice 2 + "Predict follows the
@@ -487,7 +488,7 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
   // Paid-out bets (settlement, owner 2026-12-07) stay on Slips as receipts; their coins are already in the balance.
   const open = all.filter((p) => !p.settled);
   const invested = open.reduce((a, p) => a + p.value, 0);
-  const profit = book.balance + invested - STARTING_COINS;
+  const profit = book.balance + invested - wallet.granted; // against every coin given: start + round bonuses (owner 2026-12-17)
   // Net trip: a bet's other-way version (variant) isn't its own card; the card switches Gross | Net. Team Spread sits on
   // Team Winner's card.
   const visible = shown.filter((m) => !m.variant && !(m.bet === "teamSpread" && shown.some((x) => x.bet === "teamWinner" && sameScope(x, m)))
@@ -683,6 +684,8 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
   return (
     <PriceFormat.Provider value={money === "price" ? pct : times}>
     <View style={{ gap: 14, paddingBottom: parlay.length ? barHeight : 0 }}>
+      {/* First visit: what Predict and the coins are (owner 2026-12-17); replaces the "Play only" line. */}
+      <PredictIntro tripId={tripId} enabled={!sample} />
       {/* TestFlight look: Wallet straight on the page, coins top right, Slips and Profit/Loss on one line under it. */}
       <View style={styles.wallet} accessibilityLabel="Wallet">
         <View style={styles.walletTop}>
@@ -692,7 +695,6 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
             <Text style={styles.walletCoins}>{wallet.mode === "loading" ? "…" : coins(book.balance)}</Text>
           </View>
         </View>
-        <Text style={styles.note}>Play only Balata Coins, no cash value</Text>
         <View style={styles.walletStats}>
           {/* Leaderboard first (owner 2026-12-08: everyone on the trip by PnL), then PnL, then Slips. */}
           {!sample && <Pressable accessibilityRole="button" accessibilityLabel="Leaderboard. Open" onPress={() => setBoard(true)} hitSlop={8} style={styles.walletStat}>

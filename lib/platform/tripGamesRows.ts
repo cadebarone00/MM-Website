@@ -36,6 +36,17 @@ export function gameConfigFromJson(value: unknown): Partial<GameConfig> | null {
   if (c.formatWinner === "match") out.formatWinner = "match";
   if (c.wolfLast === "losing") out.wolfLast = "losing";
   if (c.vegasTeams === "hole") out.vegasTeams = "hole";
+  // Side games (owner 2026-12-17): a $ value each; drive / pin holes 1–18 (empty = the round's par 5s / par 3s).
+  if (c.sideGames && typeof c.sideGames === "object" && !Array.isArray(c.sideGames)) {
+    const s = c.sideGames as Record<string, unknown>, side: NonNullable<GameConfig["sideGames"]> = {};
+    const val = (v: unknown) => (v && typeof v === "object" && num((v as Record<string, unknown>).value, 0, 10000) ? (v as Record<string, unknown>).value as number : null);
+    const holes = (v: unknown) => { const h = v && typeof v === "object" ? (v as Record<string, unknown>).holes : null;
+      return Array.isArray(h) && h.length <= 18 && h.every((x) => Number.isInteger(x) && x >= 1 && x <= 18) ? h as number[] : null; };
+    if (val(s.greenies) !== null) side.greenies = { value: val(s.greenies)! };
+    if (val(s.longestDrive) !== null && holes(s.longestDrive)) side.longestDrive = { value: val(s.longestDrive)!, holes: holes(s.longestDrive)! };
+    if (val(s.closestPin) !== null && holes(s.closestPin)) side.closestPin = { value: val(s.closestPin)!, holes: holes(s.closestPin)! };
+    if (Object.keys(side).length) out.sideGames = side;
+  }
   if (Array.isArray(c.teamNames) && c.teamNames.length === 2 && c.teamNames.every((n) => typeof n === "string" && n.length <= 30)) out.teamNames = c.teamNames as [string, string];
   return out;
 }

@@ -46,3 +46,10 @@ test("trip games keep Play's whole setup (owner 2026-12-02): config read safely,
   assert.ok(edit.ok && edit.value.action === "update" && edit.value.patch.config?.stake === 3 && edit.value.patch.players?.join() === [B, A].join());
   assert.equal(tripGameActionFromBody({ action: "update", gameId: G, patch: { config: "nope" } }).ok, false);
 });
+
+test("saved config keeps checked side games and drops bad ones", async () => {
+  const { gameConfigFromJson } = await import("./tripGamesRows");
+  assert.deepEqual(gameConfigFromJson({ sideGames: { greenies: { value: 5 }, longestDrive: { value: 10, holes: [] }, closestPin: { value: -1, holes: [3] } } })?.sideGames,
+    { greenies: { value: 5 }, longestDrive: { value: 10, holes: [] } });
+  assert.equal(gameConfigFromJson({ sideGames: { closestPin: { value: 2, holes: [19] } } })?.sideGames, undefined);
+});

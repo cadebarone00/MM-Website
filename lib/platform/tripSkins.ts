@@ -34,7 +34,8 @@ function holeWinners(rows: GolfMatchPreview["leaderboard"], par: number[], skins
   const winners: (string | null)[] = Array(18).fill(null);
   if (inIt.length < 2) return { names: inIt.map((row) => row.golfer.name), winners };
   const course = { par: par.length === 18 ? par : Array(18).fill(4), rating: null, slope: null };
-  const strokes = inIt.map((row) => skins.net && row.golfer.hcp ? strokesReceived(courseHandicap(row.golfer.hcp, course, [0, 18]), course, [0, 18]) : Array(18).fill(0));
+  const strokes = inIt.map((row) => { const hcp = skins.handicaps?.[row.golfer.name] ?? row.golfer.hcp;
+    return skins.net && hcp ? strokesReceived(courseHandicap(hcp, course, [0, 18]), course, [0, 18]) : Array(18).fill(0); });
   for (let h = 0; h < 18; h++) {
     const scores = inIt.map((row, i) => row.holes[h] == null ? null : (row.holes[h] as number) - strokes[i][h]);
     if (scores.some((x) => x == null)) continue;

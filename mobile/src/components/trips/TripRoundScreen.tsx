@@ -95,7 +95,8 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
   const teamCompEdits = competitive && !!comps?.team;
   // Team won on strokes (owner 2026-12-16): a round only needs whether it counts and Gross or Net; no match settings.
   const strokesComp = teamCompEdits && teamWinOf(values).by !== "points";
-  const [skins, setSkins] = useState<boolean>(!!(key && (values.skinsRounds as Record<string, boolean> | undefined)?.[key]));
+  // Same rule as the Games tab (lib/platform/tripSkins.ts): with Skins on, a round is in unless switched off.
+  const [skins, setSkins] = useState<boolean>(!!key && values.skinsOn === true && (values.skinsRounds as Record<string, boolean> | undefined)?.[key] !== false);
   // Longest Drive / Closest to the Pin, per round (owner 2026-12-16).
   const [drive, setDrive] = useState<boolean>(sideGameOnRound(values, "drive", key));
   const [pin, setPin] = useState<boolean>(sideGameOnRound(values, "pin", key));
@@ -229,8 +230,12 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
         patch.compFormats = formats;
         patch.compRounds = { ...field("compRounds"), [target!]: inComp };
       } else if (competitive) patch.compFormats = { ...field("compFormats"), [target!]: { ...((latest.compFormats as Record<string, RoundCompSettings> | undefined)?.[key ?? ""] ?? defaultRoundComp(players)), format } };
-      patch.skinsRounds = { ...field("skinsRounds"), [target!]: skins };
-      if (skins && latest.skinsOn !== true) patch.skinsOn = true;
+      // Turning Skins on for the first round (owner 2026-12-17): only this round, so every other round is set off
+      // (a round with no setting counts as on once Skins is on).
+      const firstSkins = skins && latest.skinsOn !== true;
+      const others = firstSkins ? Object.fromEntries(tripSchedule(latest, basis).slots.filter((s) => s.key !== target).map((s) => [s.key, false])) : {};
+      patch.skinsRounds = { ...(firstSkins ? others : field("skinsRounds")), [target!]: skins };
+      if (firstSkins) patch.skinsOn = true;
       patch.driveRounds = { ...field("driveRounds"), [target!]: drive };
       patch.pinRounds = { ...field("pinRounds"), [target!]: pin };
       savedValues = { ...latest, ...patch };

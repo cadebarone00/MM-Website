@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getGolfTrip } from "@/lib/platform/golfTripsServer";
 import { memberPlaceIds } from "@/lib/platform/predictFromSaved";
 import { memberSlips, predictLeaderboard } from "@/lib/platform/predictLeaderboardServer";
+import { dueBonusRounds } from "@/lib/platform/predictBookServer";
 
 /** GET /api/golf-trips/<trip>/predict-leaderboard (members only; owner 2026-12-08): everyone on the trip by Predict PnL. */
 type Params = { params: Promise<{ tripId: string }> };
@@ -20,7 +21,7 @@ export async function GET(request: Request, { params }: Params) {
     const positions = await memberSlips(tripId, member);
     return positions ? NextResponse.json({ positions }, { headers }) : NextResponse.json({ error: "Couldn't load their slips." }, { status: 500, headers });
   }
-  const rows = await predictLeaderboard(tripId, members, view.viewer.profileId, Math.max(2, places.length));
+  const rows = await predictLeaderboard(tripId, members, view.viewer.profileId, Math.max(2, places.length), await dueBonusRounds(tripId, view.trip.rounds));
   if (rows === "failed") return NextResponse.json({ error: "Couldn't load the leaderboard. Try again." }, { status: 500, headers });
   // Photos for the podium (owner 2026-12-17).
   const photos = new Map(view.trip.members.flatMap((m) => (m.profileId && m.avatarUrl ? [[m.profileId, m.avatarUrl] as const] : [])));

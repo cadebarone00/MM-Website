@@ -61,6 +61,9 @@ export const gamesFor = (players: number) => GAMES.filter((game) => game.players
 
 export interface GameConfig {
   id: GameId;
+  /** Trip group games (owner 2026-12-17): greenies / longest drive / closest to the pin played alongside the game.
+   *  Empty `holes` = every par 5 (drive) / par 3 (pin) of the round. Play keeps its side games on the round setup. */
+  sideGames?: import("./sideGames.ts").SideGames;
   /** Use handicap strokes (net) instead of gross. */
   net: boolean;
   birdiesDouble: boolean;

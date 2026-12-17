@@ -50,3 +50,8 @@ test("Games skins cards: each hole's winner per round, past rounds from saved st
   assert.equal(initialsOf("J. Parker"), "JP");
   assert.equal(initialsOf("Drew"), "DR");
 });
+
+test("net skins on a real trip: the round's handicaps (by name) are used, since the leaderboard's hcp is 0 there", () => {
+  const m = field([row("Cam", PAR.map((p) => p)), row("Drew", PAR.map((p) => p))], [{ round: 1, players: null, net: true, handicaps: { Cam: 0, Drew: 18 } }]);
+  assert.deepEqual(Object.fromEntries(skinsCount(m)!), { Cam: 0, Drew: 18 });
+});

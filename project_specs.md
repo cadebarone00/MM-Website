@@ -1,3 +1,42 @@
+Trip Games tab: the trip's own Skins / Longest Drive / Closest to the Pin sit in their own spaced section above Group Games. Each group game card shows a basic scorecard of only my $ per hole (two nines with Out / In), then Play's options for that game right under it (teams, order, settings, side games, Save); no Edit button. Play is unchanged.
+
+## Round Wrapped: sketch-style course card — APPROVED (owner 2026-12-17) with changes
+Owner changes: no hole numbers; each score sits in the middle of its hole (on the hole line), not on the green; a bigger Balata Golf presence so a shared card clearly comes from the app; shows for any course OpenStreetMap has drawn; in Play too; every round's recap opens with this card, then a dot slider to a more traditional Wrapped card; both cards shareable.
+(Original proposal below; where it differs, the owner changes win.)
+**Side:** App (the card) + Server (course shapes)
+
+Look approved from the preview (Pebble Beach): off-white drafting paper with a faint grid, hand-drawn pencil outlines, hatched dark-green course grounds, green fairways, light-green greens, stippled tan bunkers, blue water / coastline wash, pencil-dash hole lines; handwritten drafting lettering.
+
+- **What the player sees:** after they submit a round (trip or Play), a story-style card opens (phone-screen shape, swipe to close): course name, par, yardage, round and date, their total and to-par; the course drawn from its real shapes; a small hole-number tag at each tee and their score at each green (red circle birdie, double circle eagle, blue square bogey, double square double bogey+); a hand-drawn scorecard strip (OUT / IN) with the same marks; a key; "© OpenStreetMap contributors". Also opens from that round in their round history.
+- **Share:** a Share button saves the card as a picture (iPhone share sheet).
+- **Course shapes (server):** the first time a course is needed, the server reads its shapes from OpenStreetMap (course boundary, holes 1–18, fairways, greens, tees, bunkers, water, nearby coastline), simplifies them and saves them once (new table `golf_course_sketches`, one SQL file to run). Allowed by OpenStreetMap's licence with the credit line. Never Google imagery.
+- **No shapes:** courses OpenStreetMap hasn't drawn get the same card with the title, total and scorecard strip only (no map).
+- **Drawing:** in the app (react-native-svg), the course turned to fill the card; the hand-drawn wobble is made in code (the same every time for a course). North-up vs turned-to-fill: turned, compass shows north.
+- **Not in this step:** the rest of Wrapped (best hole, stats, day / trip / Predict cards); they come after this card.
+- **Done =** submit a round at a mapped course (e.g. Pebble Beach, Memorial Park, Pinehurst No. 2) → the card shows with the right scores on the right greens; an unmapped course shows the scorecard-only card; Share saves a picture; type checks and tests pass.
+
+Trip Games → New Game / Edit: Side Games exactly like Play (Greenies on every par 3, Longest Drive and Closest To The Pin with hole pickers starting on the par 5s / par 3s, $ each); can be played with no game (a "Side Games" card). Picks on the scorecard on those holes; $ into the game and the group P&L. Trip games still leave out formats that clash with the competition (Scramble, Shamble, Alt Shot, Chapman, Stroke Play, Stableford; Match Play, Nassau and Best Ball in match play rounds; every game in one-ball rounds).
+
+Trip Skins fixes: a round's Skins switch shows on when Skins is on and the round isn't switched off (it showed off and saving turned skins off); turning Skins on for the first round only turns that round on; net skins on real trips use the round's trip handicaps.
+
+**Course quality check + Needs Drawing list (owner approved 2026-12-17)**
+- A sketch shows only when every check passes, else the scorecard-only card: all holes drawn (18 or 9); a green near the end of every hole; fairways on most par 4/5s; each hole within ~15% of scorecard yardage; every hole inside this course's outline.
+- **Balata HQ → Course Drawings** (new HQ section, admin only): every course played or added to a trip that fails, most-played first, trip courses with upcoming dates on top. Each row: course, city, what's missing, rounds played, next trip date, an "Open in OpenStreetMap" button (editor at the course), and "Recheck now".
+- Trip course check: when an organizer adds a course to a trip, it is graded straight away and lands on the list if it fails.
+- Fixing = tracing the course in OpenStreetMap's editor over its approved imagery (never Google Maps / Google Earth). Recheck pulls the new shapes.
+
+## Predict coins: start + round bonus — BUILT (owner 2026-12-17: option C)
+**Side:** Server + App
+- 1,000 Balata Coins to start, +500 (`ROUND_BONUS`) to every wallet as each trip round's day arrives. A second round on the same day pays its 500 when it starts (its scoring groups exist: someone tapped Start round), owner 2026-12-17. Profit (wallet and leaderboard) counts against every coin given (`grantedCoins`).
+- Stored as `bonus_rounds` on golf_trip_predict_books (supabase/golf_trip_predict_round_bonus.sql); until that runs, wallets stay at the old 1,000 with no bonus.
+
+## Predict first-visit pop-up — BUILT (owner 2026-12-17)
+**Side:** App
+- Once per player per trip (remembered on the phone): "Welcome to Predict" with short lines: 1,000 coins (wallet coin icon), +500 every round, play only not real money, what you bet on, odds move, sell after 10 min, leaderboard. "Let's Go" closes it.
+- The "Play only Balata Coins, no cash value" line under the wallet is gone.
+
+Sheets: pulling a sheet's list down past its top closes it more easily (22 pt instead of 45, sheet follows the finger, lighter flick); the Predict bet keypad sheet now pulls down from anywhere too.
+
 Someone's slips (from the Predict leaderboard): Bets, Open, Closed, Win, Loss above the Open / Closed tabs; one PnL top right (green up, red down).
 
 Predict podium: PnL under each name (green up, red down); the table below starts at 4th; place above each photo ("T2" when tied). Someone's slips opened from the leaderboard have a back arrow to it. As each heap falls, 4 loose single bills per heap float down like feathers (swaying, rocking) and settle on the floor round the base.

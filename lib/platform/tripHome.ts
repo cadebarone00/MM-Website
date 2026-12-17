@@ -170,7 +170,11 @@ export function tripGolfView(savedTrip: SavedGolfTrip, setup: Record<string, unk
   const withPlanned = cardStats ? { ...planned, sides: planned.sides.map((side, i) => ({ ...side, ...cardStats[i] })) as typeof planned.sides } : planned;
   const match = { ...withPlanned, roundScoring: roundScoringFrom(tripRoundNumbers, setup.compFormats as Record<string, RoundCompSettings> | undefined,
     setup.compRounds as Record<string, boolean> | undefined, Number(setup.playerTotal) || accepted.length, setup.teeTimes as Record<string, string[]> | undefined),
-    skins: skinsRoundsFrom(tripRoundNumbers, setup, accepted.map((m) => m.displayName)) };
+    // Net skins on a real trip (owner 2026-12-17): the handicaps the trip used for that round, by name.
+    skins: skinsRoundsFrom(tripRoundNumbers, setup, accepted.map((m) => m.displayName)).map((s) => {
+      const byId = results?.netInputs?.[s.round]?.handicapById;
+      return byId ? { ...s, handicaps: Object.fromEntries(accepted.flatMap((m) => m.profileId && byId[m.profileId] != null ? [[m.displayName, byId[m.profileId]] as const] : [])) } : s;
+    }) };
   const types = setup.localCompetitionType as { individual: string | null; team: string | null } | undefined;
   const competitive = savedTrip.trip.includes_tournament === "yes";
   const scoringMethod = match.formatDef?.scoringMethod;

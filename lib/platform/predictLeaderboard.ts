@@ -9,7 +9,8 @@ import { poolByKey, type Pool } from "./predictPools";
  * bet would sell for now (a parlay: its payout × each leg's house price now), minus the 1,000 starting coins. Paid-out
  * bets are already in the coins. `models` = the odds model's pools (before betting moves them), `flow` = everyone's bets.
  */
-export function walletPnl(book: Book, models: Map<string, Pool>, flow: Flow, b: number): WalletStats {
+/** `granted`: every coin the wallet was given (start + round bonuses, owner 2026-12-17). */
+export function walletPnl(book: Book, models: Map<string, Pool>, flow: Flow, b: number, granted = STARTING_COINS): WalletStats {
   let value = 0, open = 0, closed = 0, bestWin = 0, worstLoss = 0;
   for (const pos of book.positions) {
     // Closed (paid out or sold): its result is coins back − coins bet; its coins are already in the balance.
@@ -26,7 +27,7 @@ export function walletPnl(book: Book, models: Map<string, Pool>, flow: Flow, b: 
     // A bet whose odds aren't known right now counts at what was paid.
     value += m && pos.outcome < m.chances.length ? sellValue(m.chances, flow[pos.key] ?? [], b, pos.outcome, pos.shares) : pos.paid;
   }
-  return { pnl: book.balance + value - STARTING_COINS, bets: open + closed, open, closed, bestWin, worstLoss };
+  return { pnl: book.balance + value - granted, bets: open + closed, open, closed, bestWin, worstLoss };
 }
 
 /** A wallet's leaderboard numbers (owner 2026-12-08): Bets (made), Open, Closed (paid out or sold), the biggest win and
