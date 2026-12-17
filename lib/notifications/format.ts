@@ -138,8 +138,10 @@ export type PillStatus =
 
 export function pillStatus(activity: LiveRoundActivity, nowLocal: string): PillStatus {
   if (activity.state === "pre" && activity.teeTime) {
-    const minutes = `${minutesUntil(activity.teeTime, nowLocal)}m`;
-    return { kind: "countdown", minutes, clock: teeClock(activity.teeTime), tiny: minutes };
+    // Up next can be hours away (Round Moments Step 3): over an hour reads "2h 40m" (tiny circle "2h").
+    const left = minutesUntil(activity.teeTime, nowLocal);
+    const minutes = left > 60 ? `${Math.floor(left / 60)}h ${left % 60}m` : `${left}m`;
+    return { kind: "countdown", minutes, clock: teeClock(activity.teeTime), tiny: left > 60 ? `${Math.floor(left / 60)}h` : minutes };
   }
   if (activity.state === "over" && activity.teeTime) {
     const clock = teeClock(activity.teeTime);

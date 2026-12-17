@@ -4,6 +4,7 @@ import { findCodeTournament } from "./codeTournamentsServer.ts";
 import { findLeague } from "./leaguesServer.ts";
 import { myEventInvites, type Result } from "./eventInvitesServer.ts";
 import { eventPlayers } from "./joinPlayersServer.ts";
+import { tripDestination } from "./destinationsServer.ts";
 import type { EventKind } from "./eventInvites.ts";
 import type { InviteJoinView } from "./joinPlayers.ts";
 
@@ -42,7 +43,8 @@ export async function inviteJoinView(me: string, kind: EventKind, inviteId: stri
       const members = (people.data ?? []) as { profile_id: string | null; display_name: string; role: string }[];
       const member = members.some((m) => m.profile_id === me);
       const status = member ? "member" : open ? "open" : "closed";
-      return { ok: true, value: { ...base, status, players: await eventPlayers("trip", eventId, me),
+      const [players, destination] = await Promise.all([eventPlayers("trip", eventId, me), tripDestination(eventId)]);
+      return { ok: true, value: { ...base, status, players, destination,
         trip: { tripId: t.id, tripName: t.name, destination: t.destination, startDate: t.start_date, endDate: t.end_date,
           organizerName: members.find((m) => m.role === "organizer")?.display_name ?? null, status: member ? "member" : "open" } } };
     }

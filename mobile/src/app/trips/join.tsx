@@ -3,13 +3,14 @@ import { router, useLocalSearchParams } from "expo-router";
 import { joinResultFromJson, tripJoinValue, type JoinPreview } from "@/lib/platform/golfTripJoinLinks";
 import { joinPageState } from "@/lib/platform/joinPageState";
 import { joinPlayersFromJson, type JoinPlayer } from "@/lib/platform/joinPlayers";
+import { destinationFromJson, type DestinationSnapshot } from "@/lib/platform/destinations";
 import { JoinInvitePage } from "~/components/join/JoinInvitePage.tsx";
 import { apiJson, apiRaw } from "~/lib/api.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { useJoinMe } from "~/lib/joinMe.ts";
-import { joinPagePlayers, openJoinPlayer, tripJoinInvite } from "~/lib/joinInvite.ts";
+import { joinDestination, joinPagePlayers, openDestination, openJoinPlayer, tripJoinInvite } from "~/lib/joinInvite.ts";
 
-type Look = { status: "loading" } | { status: "ready"; preview: JoinPreview | null; players: JoinPlayer[] } | { status: "error"; message: string };
+type Look = { status: "loading" } | { status: "ready"; preview: JoinPreview | null; players: JoinPlayer[]; destination?: DestinationSnapshot | null } | { status: "error"; message: string };
 const openTrip = (tripId: string, name?: string) => router.replace({ pathname: "/trips/[id]", params: { id: tripId, ...(name ? { name } : {}) } });
 
 /**
@@ -30,9 +31,9 @@ export default function JoinTrip() {
   useEffect(() => {
     if (!code) return;
     let live = true;
-    apiJson<{ preview?: JoinPreview | null; players?: unknown }>(`/api/golf-trips/join/${encodeURIComponent(code)}`).then((reply) => {
+    apiJson<{ preview?: JoinPreview | null; players?: unknown; destination?: unknown }>(`/api/golf-trips/join/${encodeURIComponent(code)}`).then((reply) => {
       if (!live) return;
-      setLook(reply.ok ? { status: "ready", preview: reply.body.preview ?? null, players: joinPlayersFromJson(reply.body.players) } : { status: "error", message: reply.error });
+      setLook(reply.ok ? { status: "ready", preview: reply.body.preview ?? null, players: joinPlayersFromJson(reply.body.players), destination: destinationFromJson(reply.body.destination) } : { status: "error", message: reply.error });
     });
     return () => { live = false; };
   }, [code]);
@@ -68,5 +69,7 @@ export default function JoinTrip() {
   const players = look.status === "ready" && invite ? joinPagePlayers(look.players) : null;
 
   return <JoinInvitePage kind="trip" invited invite={invite} loading={look.status === "loading"} notice={notice} action={action} busy={busy} problem={error}
-    onBack={() => router.canGoBack() ? router.back() : router.navigate("/golf-trips")} me={me} players={players} onOpenPlayer={openJoinPlayer} />;
+    onBack={() => router.canGoBack() ? router.back() : router.navigate("/golf-trips")} me={me} players={players} onOpenPlayer={openJoinPlayer}
+    destination={invite && look.status === "ready" ? joinDestination(look.destination) : null}
+    onOpenDestination={look.status === "ready" && look.destination ? () => openDestination(look.destination!.slug) : undefined} />;
 }

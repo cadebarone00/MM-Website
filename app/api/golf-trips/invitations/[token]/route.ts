@@ -10,6 +10,7 @@ import { getAccountLifecycleForRequest } from "@/lib/profile/currentProfile";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { privateJson, selfServiceCaller } from "@/lib/account/selfServiceRequest";
 import { eventPlayers } from "@/lib/platform/joinPlayersServer";
+import { tripDestination } from "@/lib/platform/destinationsServer";
 
 const notFound = () => privateJson({ ok: false, error: "This invitation isn't valid anymore." }, 404);
 
@@ -40,8 +41,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
   const invitation = await getGolfTripInvitation(token);
   if (!invitation) return notFound();
   // Who's in, for the app's Join page (spec "Join pages", 2026-12-16): only for someone holding this working invite.
-  const players = await eventPlayers("trip", invitation.tripId, null);
-  return NextResponse.json({ ok: true, invitation, players });
+  const [players, destination] = await Promise.all([eventPlayers("trip", invitation.tripId, null), tripDestination(invitation.tripId)]);
+  return NextResponse.json({ ok: true, invitation, players, destination });
 }
 
 /**

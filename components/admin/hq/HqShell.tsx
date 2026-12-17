@@ -10,8 +10,8 @@ import s from "./hq.module.css";
 
 const groups = [
   { title: "Business", modules: HQ_MODULES.slice(0, 6) },
-  { title: "Operations", modules: HQ_MODULES.slice(6, 9) },
-  { title: "Workspace", modules: HQ_MODULES.slice(9) },
+  { title: "Operations", modules: HQ_MODULES.slice(6, 10) },
+  { title: "Workspace", modules: HQ_MODULES.slice(10) },
 ];
 export function HqShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -23,7 +23,7 @@ export function HqShell({ children }: { children: ReactNode }) {
     search.current?.showModal();
     search.current?.querySelector<HTMLInputElement>("input")?.focus();
   };
-  const current = HQ_MODULES.find(item => item.href === pathname)?.label ?? "Workspace";
+  const current = HQ_MODULES.find(item => item.href === pathname || (item.slug === "courses" && pathname.startsWith(item.href + "/")))?.label ?? "Workspace";
   const results = HQ_MODULES.filter(item => (item.label + " " + item.planned).toLowerCase().includes(query.toLowerCase()));
   useEffect(() => {
     const handle = (event: KeyboardEvent) => {
@@ -40,7 +40,7 @@ export function HqShell({ children }: { children: ReactNode }) {
   const nav = (isMobile = false) => <nav aria-label={isMobile ? "Mobile HQ navigation" : "HQ navigation"} className={s.nav}>
     {groups.map(group => <div key={group.title}><p className={s.groupTitle}>{group.title}</p>{group.modules.map(item => {
       const Icon = item.icon;
-      return <Link key={item.slug} href={item.href} className={s.navLink} aria-label={item.label} title={collapsed ? item.label : undefined} aria-current={pathname === item.href ? "page" : undefined} onClick={() => mobile.current?.close()}><Icon size={16} strokeWidth={1.6} /><span className={s.navLabel}>{item.label}</span>{item.slug !== "overview" && item.slug !== "objectives" && <span className={s.plannedDot} title="Planned module" />}</Link>;
+      return <Link key={item.slug} href={item.href} className={s.navLink} aria-label={item.label} title={collapsed ? item.label : undefined} aria-current={pathname === item.href || (item.slug === "courses" && pathname.startsWith(item.href + "/")) ? "page" : undefined} onClick={() => mobile.current?.close()}><Icon size={16} strokeWidth={1.6} /><span className={s.navLabel}>{item.label}</span>{item.slug !== "overview" && item.slug !== "objectives" && item.slug !== "courses" && <span className={s.plannedDot} title="Planned module" />}</Link>;
     })}</div>)}
   </nav>;
   return <div className={[s.shell, collapsed ? s.collapsed : ""].join(" ")}>
@@ -62,7 +62,7 @@ export function HqShell({ children }: { children: ReactNode }) {
       <div className={s.modalHeader}><h2>Find your workspace</h2><button className={s.iconButton} onClick={() => search.current?.close()} aria-label="Close search"><X size={16} /></button></div>
       <input className={s.searchInput} placeholder="Search modules, reports, objectives…" value={query} onChange={event => setQuery(event.target.value)} aria-label="Search modules" onKeyDown={event => { if (event.key === "ArrowDown") { event.preventDefault(); search.current?.querySelector<HTMLAnchorElement>("[data-search-result]")?.focus(); } }} />
       <div className={s.searchResults} onKeyDown={event => { if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return; const links = Array.from(search.current?.querySelectorAll<HTMLAnchorElement>("[data-search-result]") ?? []); const index = links.indexOf(document.activeElement as HTMLAnchorElement); if (index < 0) return; event.preventDefault(); links[(index + (event.key === "ArrowDown" ? 1 : -1) + links.length) % links.length]?.focus(); }}>
-        {results.map(item => <Link data-search-result key={item.slug} href={item.href} className={s.searchResult} onClick={() => search.current?.close()}><span>{item.label}</span><small>{item.slug === "overview" ? "Operational overview" : item.slug === "objectives" ? "Objectives" : "Planned module"} ↗</small></Link>)}
+        {results.map(item => <Link data-search-result key={item.slug} href={item.href} className={s.searchResult} onClick={() => search.current?.close()}><span>{item.label}</span><small>{item.slug === "overview" ? "Operational overview" : item.slug === "objectives" ? "Objectives" : item.slug === "courses" ? "Course library" : "Planned module"} ↗</small></Link>)}
         {!results.length && <p className={s.panelBody}>No matching modules. Try “tasks” or “finance”.</p>}
       </div><div className={s.panelFooter}>Navigation search only. Business record search is planned.<span>Esc to close</span></div>
     </dialog>

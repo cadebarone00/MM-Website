@@ -106,7 +106,7 @@ export function JoinInvitePage({ kind, invite, loading = false, notice, action, 
 
         {!loading && invite && players?.length ? <WhosIn players={players} onPress={() => setListOpen(true)} /> : null}
 
-        {!loading && invite && destination ? <DestinationSnapshot destination={destination} compact={compact} onOpen={() => onOpenDestination?.()} /> : null}
+        {!loading && invite && destination ? <DestinationSnapshot destination={destination} compact={compact || !!handicap}onOpen={() => onOpenDestination?.()} /> : null}
 
         {notice ? (
           <LiftedBox outline="none" contentStyle={styles.box}>

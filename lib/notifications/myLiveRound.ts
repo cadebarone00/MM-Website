@@ -52,6 +52,15 @@ export function myLiveRound(input: MyLiveRoundInput): MyLiveRound | null {
   const ordered = [...input.rounds].sort((a, b) => a.number - b.number);
   const last = ordered.at(-1)?.number ?? 0;
 
+  // Up next (Round Moments Step 3, owner 2026-12-16): once today's earlier round is over for my group and its 60 min
+  // Post Round has passed, the NEXT round today shows right away (tee time countdown), not only 60 min before its tee.
+  const scoredRound = scoring ? ordered.find((r) => r.number === scoring.roundNumber) ?? null : null;
+  const scoredGroup = scoring?.groups.find((g) => g.players.some((p) => p.profileId === meId)) ?? null;
+  const scoredSubmits = scoredGroup?.players.map((p) => p.submittedAt) ?? [];
+  const upNextRound = scoring && scoredRound?.date === today && scoredSubmits.length > 0 && scoredSubmits.every((at) => !!at)
+    && input.now.getTime() - Math.max(...scoredSubmits.map((at) => Date.parse(at as string))) >= OVER_MINUTES * 60000
+    ? scoring.roundNumber + 1 : null;
+
   // Latest round first: once a later round is showing, it wins.
   for (const round of [...ordered].reverse().filter((r) => r.date === today)) {
     const sheet = scoring && scoring.roundNumber === round.number ? scoring : null;
@@ -70,7 +79,7 @@ export function myLiveRound(input: MyLiveRoundInput): MyLiveRound | null {
       state = round.number >= last ? "final" : "over";
     } else if (input.startRound ? !!group && playerStarted(group, meId) : entries.length > 0 || (teeAt !== null && teeAt <= nowLocal)) {
       state = "live";
-    } else if (teeAt !== null && (teeAt <= nowLocal || minutesUntil(teeAt, nowLocal) <= POP_UP_MINUTES)) {
+    } else if (teeAt !== null && (teeAt <= nowLocal || minutesUntil(teeAt, nowLocal) <= POP_UP_MINUTES || round.number === upNextRound)) {
       state = "pre";
     } else {
       continue;

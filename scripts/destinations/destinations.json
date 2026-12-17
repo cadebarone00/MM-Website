@@ -1,0 +1,3264 @@
+[
+  {
+    "slug": "scottsdale",
+    "name": "Scottsdale, AZ",
+    "short": "Scottsdale",
+    "region": "AZ",
+    "lat": 33.4942,
+    "lng": -111.9261,
+    "radiusMiles": 30,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "We-Ko-Pa Saguaro",
+        "blurb": "A walkable Coore and Crenshaw desert course with no homes in sight.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "TPC Scottsdale Stadium",
+        "blurb": "Play the famous stadium 16th from the tour event.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Troon North Monument",
+        "blurb": "Big boulders and tight desert lines.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "We-Ko-Pa Cholla",
+        "blurb": "Wide open views of the McDowell Mountains.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Troon North Pinnacle",
+        "blurb": "Monument's sister, just as pretty.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Grayhawk Raptor",
+        "blurb": "Tom Fazio design that has hosted tour events.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Talking Stick O'odham",
+        "blurb": "Wide, links-style desert golf, great for groups.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "The Boulders South",
+        "blurb": "Holes wind through giant stacked boulders.",
+        "courseRef": null
+      },
+      {
+        "rank": 9,
+        "name": "Papago",
+        "blurb": "A top value city course under the red buttes.",
+        "courseRef": null
+      },
+      {
+        "rank": 10,
+        "name": "Grayhawk Talon",
+        "blurb": "Desert target golf with big elevation views.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "tucson",
+    "name": "Tucson, AZ",
+    "short": "Tucson",
+    "region": "AZ",
+    "lat": 32.2226,
+    "lng": -110.9747,
+    "radiusMiles": 30,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Ventana Canyon Mountain",
+        "blurb": "Home of the famous par 3 hit across a canyon.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Ritz-Carlton Dove Mountain",
+        "blurb": "Jack Nicklaus desert golf that once hosted match play.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Omni Tucson National Catalina",
+        "blurb": "A former tour stop with mountain views.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Ventana Canyon Canyon",
+        "blurb": "Quieter canyon holes under the Catalinas.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Starr Pass",
+        "blurb": "Desert golf tucked into the Tucson Mountains.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Sewailo",
+        "blurb": "Water, waste areas and desert color.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Westin La Paloma",
+        "blurb": "27 holes of Nicklaus target golf.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "Randolph North",
+        "blurb": "A classic city course with history.",
+        "courseRef": null
+      },
+      {
+        "rank": 9,
+        "name": "Omni Tucson National Sonoran",
+        "blurb": "Shorter, scenic desert layout.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "las-vegas",
+    "name": "Las Vegas, NV",
+    "short": "Las Vegas",
+    "region": "NV",
+    "lat": 36.1699,
+    "lng": -115.1398,
+    "radiusMiles": 30,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Shadow Creek",
+        "blurb": "A green oasis built in the desert.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Wynn Golf Club",
+        "blurb": "Golf right behind the Strip.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Cascata",
+        "blurb": "A waterfall runs through the clubhouse.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Paiute Wolf",
+        "blurb": "The best of the Paiute courses, with an island green.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "TPC Las Vegas",
+        "blurb": "Desert canyon golf from the tour.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Reflection Bay",
+        "blurb": "Lakeside Nicklaus golf at Lake Las Vegas.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Bali Hai",
+        "blurb": "Tropical course on the Strip.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "Rio Secco",
+        "blurb": "Canyons and big Strip views.",
+        "courseRef": null
+      },
+      {
+        "rank": 9,
+        "name": "Paiute Snow Mountain",
+        "blurb": "Pete Dye design with mountain backdrops.",
+        "courseRef": null
+      },
+      {
+        "rank": 10,
+        "name": "Paiute Sun Mountain",
+        "blurb": "The friendliest Paiute layout.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "palm-springs",
+    "name": "Palm Springs, CA",
+    "short": "Palm Springs",
+    "region": "CA",
+    "lat": 33.83,
+    "lng": -116.5453,
+    "radiusMiles": 30,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "PGA West Stadium",
+        "blurb": "Pete Dye's tough island green 17th.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "La Quinta Mountain",
+        "blurb": "Holes hug the Santa Rosa Mountains.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "PGA West Nicklaus Tournament",
+        "blurb": "Big, wide championship golf.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Indian Wells Players",
+        "blurb": "John Fought design with mountain views.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Desert Willow Firecliff",
+        "blurb": "A city-owned course that plays like a resort.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Westin Mission Hills Pete Dye",
+        "blurb": "Classic Dye railroad ties and pot bunkers.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Indian Wells Celebrity",
+        "blurb": "Flowers, water and mountains.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "SilverRock",
+        "blurb": "Arnold Palmer course under the mountains.",
+        "courseRef": null
+      },
+      {
+        "rank": 9,
+        "name": "Classic Club",
+        "blurb": "Big, open Palmer design.",
+        "courseRef": null
+      },
+      {
+        "rank": 10,
+        "name": "Escena",
+        "blurb": "Nicklaus Design with long desert views.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "monterey",
+    "name": "Monterey & Pebble Beach, CA",
+    "short": "Monterey",
+    "region": "CA",
+    "lat": 36.5725,
+    "lng": -121.9486,
+    "radiusMiles": 20,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Pebble Beach Golf Links",
+        "blurb": "The most famous public course in America.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Spyglass Hill",
+        "blurb": "Starts in the dunes, finishes in the pines.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "The Links at Spanish Bay",
+        "blurb": "Links golf with a bagpiper at sunset.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Pacific Grove Golf Links",
+        "blurb": "A great value city course on the ocean.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Bayonet",
+        "blurb": "A tough former army course with bay views.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Poppy Hills",
+        "blurb": "Walkable forest golf owned by NCGA.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Black Horse",
+        "blurb": "Bayonet's friendlier sister.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "Del Monte",
+        "blurb": "The oldest course west of the Mississippi.",
+        "courseRef": null
+      },
+      {
+        "rank": 9,
+        "name": "Quail Lodge",
+        "blurb": "Valley golf in sunny Carmel Valley.",
+        "courseRef": null
+      },
+      {
+        "rank": 10,
+        "name": "Carmel Valley Ranch",
+        "blurb": "Pete Dye design climbing into the hills.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "san-diego",
+    "name": "San Diego, CA",
+    "short": "San Diego",
+    "region": "CA",
+    "lat": 32.7157,
+    "lng": -117.1611,
+    "radiusMiles": 35,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Torrey Pines South",
+        "blurb": "U.S. Open city course on the cliffs.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Torrey Pines North",
+        "blurb": "Shorter, prettier and more fun.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Maderas",
+        "blurb": "Canyons, waterfalls and big elevation.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Aviara",
+        "blurb": "Arnold Palmer resort golf by the lagoon.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Omni La Costa Champions",
+        "blurb": "A former tour stop in Carlsbad.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Coronado",
+        "blurb": "A bargain city course on the bay.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Balboa Park",
+        "blurb": "A fun city course with downtown views.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "Encinitas Ranch",
+        "blurb": "Ocean views from a city course.",
+        "courseRef": null
+      },
+      {
+        "rank": 9,
+        "name": "Rancho Bernardo Inn",
+        "blurb": "Classic resort golf.",
+        "courseRef": null
+      },
+      {
+        "rank": 10,
+        "name": "Sycuan Willow Glen",
+        "blurb": "Wide valley golf east of the city.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "bandon",
+    "name": "Bandon, OR",
+    "short": "Bandon",
+    "region": "OR",
+    "lat": 43.119,
+    "lng": -124.4084,
+    "radiusMiles": 30,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Pacific Dunes",
+        "blurb": "Cliff top links many rank #1 in America.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Old Macdonald",
+        "blurb": "Huge greens built like the old Scottish classics.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Sheep Ranch",
+        "blurb": "Nine greens sit right on the cliff.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Bandon Dunes",
+        "blurb": "The original, with ocean holes on the back.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Bandon Trails",
+        "blurb": "Dunes, meadow and forest.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Bandon Preserve",
+        "blurb": "13 par 3s with the ocean in front of you.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Bandon Crossings",
+        "blurb": "A friendly local course nearby.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "Old Bandon Golf Links",
+        "blurb": "Nine walkable holes in town.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "central-oregon",
+    "name": "Bend & Sunriver, OR",
+    "short": "Central Oregon",
+    "region": "OR",
+    "lat": 44.0582,
+    "lng": -121.3153,
+    "radiusMiles": 30,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Pronghorn Nicklaus",
+        "blurb": "High desert golf with Cascade views.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Tetherow",
+        "blurb": "Wide, firm links-style golf in Bend.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Crosswater",
+        "blurb": "Rivers and wetlands at Sunriver.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Sunriver Meadows",
+        "blurb": "A fun, open resort course.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Sunriver Woodlands",
+        "blurb": "Pine lined lava rock holes.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Brasada Canyons",
+        "blurb": "Big views across the high desert.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Widgi Creek",
+        "blurb": "Forest golf close to town.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "Juniper",
+        "blurb": "A local favorite with lava rock.",
+        "courseRef": null
+      },
+      {
+        "rank": 9,
+        "name": "Eagle Crest Ridge",
+        "blurb": "Resort golf in Redmond.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "lake-tahoe",
+    "name": "Lake Tahoe",
+    "short": "Lake Tahoe",
+    "region": "CA",
+    "lat": 39.0968,
+    "lng": -120.0324,
+    "radiusMiles": 35,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Edgewood Tahoe",
+        "blurb": "Holes right on the lake.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Old Greenwood",
+        "blurb": "Jack Nicklaus mountain golf near Truckee.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Grays Crossing",
+        "blurb": "Wide mountain golf near Truckee.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Incline Village Championship",
+        "blurb": "Robert Trent Jones in the pines.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Coyote Moon",
+        "blurb": "Big drops through tall pines.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Everline",
+        "blurb": "Mountain golf at Olympic Valley.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Tahoe Donner",
+        "blurb": "Tree lined and quiet.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "Lake Tahoe Golf Course",
+        "blurb": "A friendly course by the river.",
+        "courseRef": null
+      },
+      {
+        "rank": 9,
+        "name": "Genoa Lakes",
+        "blurb": "Desert valley golf below the Sierra.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "st-george",
+    "name": "St. George, UT",
+    "short": "St. George",
+    "region": "UT",
+    "lat": 37.0965,
+    "lng": -113.5684,
+    "radiusMiles": 45,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Black Desert",
+        "blurb": "Tom Weiskopf design through black lava.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Sand Hollow Championship",
+        "blurb": "Cliff edge holes over red rock.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Wolf Creek",
+        "blurb": "Wild elevation changes in Mesquite.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Coral Canyon",
+        "blurb": "Red rock views and good value.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Copper Rock",
+        "blurb": "Desert golf with a lot of room.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Sky Mountain",
+        "blurb": "Big views of Zion's red cliffs.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Green Spring",
+        "blurb": "A local course over a canyon.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "Dixie Red Hills",
+        "blurb": "Nine holes under the red cliffs.",
+        "courseRef": null
+      },
+      {
+        "rank": 9,
+        "name": "Sunbrook",
+        "blurb": "27 holes over lava fields.",
+        "courseRef": null
+      },
+      {
+        "rank": 10,
+        "name": "St. George Golf Club",
+        "blurb": "A simple, friendly city course.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "maui",
+    "name": "Maui, HI",
+    "short": "Maui",
+    "region": "HI",
+    "lat": 20.7984,
+    "lng": -156.3319,
+    "radiusMiles": 30,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Kapalua Plantation",
+        "blurb": "Big wide hills and ocean views.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Kapalua Bay",
+        "blurb": "Holes along the lava rock shoreline.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Wailea Gold",
+        "blurb": "Ocean views on the sunny south shore.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Wailea Emerald",
+        "blurb": "Flowers and gentle resort golf.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Kaanapali Royal Kaanapali",
+        "blurb": "Resort golf by the beach.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Kaanapali Kai",
+        "blurb": "A shorter, easier Kaanapali course.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "The Dunes at Maui Lani",
+        "blurb": "Real sand dunes in the island's middle.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "Kahili",
+        "blurb": "Valley golf with mountain views.",
+        "courseRef": null
+      },
+      {
+        "rank": 9,
+        "name": "Waiehu",
+        "blurb": "Local city course on the water.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "oahu",
+    "name": "Oahu, HI",
+    "short": "Oahu",
+    "region": "HI",
+    "lat": 21.4389,
+    "lng": -158.0001,
+    "radiusMiles": 30,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Ko'olau",
+        "blurb": "Rainforest golf under green cliffs.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Turtle Bay Arnold Palmer",
+        "blurb": "North shore wind and ocean.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Kapolei",
+        "blurb": "A well kept resort course.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Ko Olina",
+        "blurb": "Waterfalls and lagoons.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Turtle Bay Fazio",
+        "blurb": "A friendlier north shore course.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Royal Hawaiian",
+        "blurb": "Jungle golf on the windward side.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Hoakalei",
+        "blurb": "Ernie Els design by the ocean.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "Waikele",
+        "blurb": "Easy to get to and good value.",
+        "courseRef": null
+      },
+      {
+        "rank": 9,
+        "name": "Ala Wai",
+        "blurb": "Busy city course near Waikiki.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "big-island",
+    "name": "Kona & Kohala Coast, HI",
+    "short": "Big Island",
+    "region": "HI",
+    "lat": 19.9,
+    "lng": -155.85,
+    "radiusMiles": 35,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Mauna Kea",
+        "blurb": "Famous par 3 over the ocean.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Mauna Lani South",
+        "blurb": "Holes over black lava to the sea.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Hapuna",
+        "blurb": "Arnold Palmer hills above the coast.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Mauna Lani North",
+        "blurb": "Quieter lava fields and goats.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Waikoloa Kings'",
+        "blurb": "Links style in the lava.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Waikoloa Beach",
+        "blurb": "Ocean holes and petroglyphs.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Kona Country Club Ocean",
+        "blurb": "Waves crash next to the fairways.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "Makani",
+        "blurb": "High above Kona with big views.",
+        "courseRef": null
+      },
+      {
+        "rank": 9,
+        "name": "Big Island Country Club",
+        "blurb": "Up in the cool hills.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "kauai",
+    "name": "Kauai, HI",
+    "short": "Kauai",
+    "region": "HI",
+    "lat": 22.0964,
+    "lng": -159.5261,
+    "radiusMiles": 30,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Princeville Makai",
+        "blurb": "Cliff top golf on the north shore.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Ocean Course at Hokuala",
+        "blurb": "Jack Nicklaus holes along the cliffs.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Poipu Bay",
+        "blurb": "Sunny south shore with ocean holes.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Wailua",
+        "blurb": "One of the best city courses anywhere.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Puakea",
+        "blurb": "Valley golf below the mountains.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Kiahuna",
+        "blurb": "Robert Trent Jones Jr. in Poipu.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Kukuiolono",
+        "blurb": "Nine cheap, beautiful hilltop holes.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "sand-valley",
+    "name": "Sand Valley, WI",
+    "short": "Sand Valley",
+    "region": "WI",
+    "lat": 44.1405,
+    "lng": -89.8768,
+    "radiusMiles": 35,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Sand Valley",
+        "blurb": "Coore and Crenshaw golf in sand barrens.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Mammoth Dunes",
+        "blurb": "Huge fairways and big fun.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "The Lido",
+        "blurb": "A rebuild of a lost classic.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Sedge Valley",
+        "blurb": "Short, walkable and clever.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "The Sandbox",
+        "blurb": "17 short holes to end the day.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "SentryWorld",
+        "blurb": "The famous flower hole.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Lake Arrowhead Pines",
+        "blurb": "Pine lined golf nearby.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "Northern Bay",
+        "blurb": "Lots of copies of famous holes.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "kohler",
+    "name": "Kohler, WI",
+    "short": "Kohler",
+    "region": "WI",
+    "lat": 43.7392,
+    "lng": -87.7815,
+    "radiusMiles": 60,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Whistling Straits Straits",
+        "blurb": "Ryder Cup golf on Lake Michigan.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Erin Hills",
+        "blurb": "U.S. Open course in the hills.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Blackwolf Run River",
+        "blurb": "Pete Dye golf along the river.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Whistling Straits Irish",
+        "blurb": "Dunes and creeks next door.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Lawsonia Links",
+        "blurb": "Classic old course with a sunken train car green.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Blackwolf Run Meadow Valleys",
+        "blurb": "Rolling Dye design.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "The Bull at Pinehurst Farms",
+        "blurb": "Jack Nicklaus near Sheboygan.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "Brown Deer Park",
+        "blurb": "A former tour stop city course.",
+        "courseRef": null
+      },
+      {
+        "rank": 9,
+        "name": "Washington County",
+        "blurb": "Great value links-style course.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "northern-michigan",
+    "name": "Northern Michigan",
+    "short": "Northern Michigan",
+    "region": "MI",
+    "lat": 45.0275,
+    "lng": -84.6748,
+    "radiusMiles": 60,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Forest Dunes",
+        "blurb": "Tom Weiskopf in the Michigan pines.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "The Loop",
+        "blurb": "One course you play both directions.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Bay Harbor",
+        "blurb": "Cliff top holes over Lake Michigan.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Belvedere",
+        "blurb": "A classic 1925 club in Charlevoix.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Treetops Masterpiece",
+        "blurb": "Big drops through the trees.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Boyne Highlands Heather",
+        "blurb": "Robert Trent Jones resort golf.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Grand Traverse Resort The Bear",
+        "blurb": "Jack Nicklaus near Traverse City.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "Black Lake",
+        "blurb": "Rees Jones golf in the woods.",
+        "courseRef": null
+      },
+      {
+        "rank": 9,
+        "name": "Treetops Threetops",
+        "blurb": "The famous par 3 course.",
+        "courseRef": null
+      },
+      {
+        "rank": 10,
+        "name": "Crooked Tree",
+        "blurb": "Views of Little Traverse Bay.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "french-lick",
+    "name": "French Lick, IN",
+    "short": "French Lick",
+    "region": "IN",
+    "lat": 38.5487,
+    "lng": -86.6197,
+    "radiusMiles": 25,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Pete Dye Course",
+        "blurb": "Hilltop golf with 40 mile views.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Donald Ross Course",
+        "blurb": "A 1917 classic that hosted the PGA.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Valley Links",
+        "blurb": "Nine easy holes at the resort.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "branson",
+    "name": "Branson, MO",
+    "short": "Branson",
+    "region": "MO",
+    "lat": 36.6437,
+    "lng": -93.2185,
+    "radiusMiles": 30,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Payne's Valley",
+        "blurb": "Tiger's first public course, with a 19th hole cave.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Buffalo Ridge",
+        "blurb": "Tom Fazio golf in the Ozark hills.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Ozarks National",
+        "blurb": "Coore and Crenshaw on a ridge.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Top of the Rock",
+        "blurb": "Jack Nicklaus par 3s over Table Rock Lake.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Mountain Top",
+        "blurb": "13 short holes up on a mountain.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Branson Hills",
+        "blurb": "Hilly local favorite.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Thousand Hills",
+        "blurb": "Short and friendly in town.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "Pointe Royale",
+        "blurb": "A local course by the lake.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "pinehurst",
+    "name": "Pinehurst, NC",
+    "short": "Pinehurst",
+    "region": "NC",
+    "lat": 35.1955,
+    "lng": -79.4695,
+    "radiusMiles": 25,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Pinehurst No. 2",
+        "blurb": "Donald Ross's U.S. Open masterpiece.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Pine Needles",
+        "blurb": "Ross classic that hosts women's Opens.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Mid Pines",
+        "blurb": "Pine Needles' charming sister.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Pinehurst No. 4",
+        "blurb": "Gil Hanse's sandy rebuild.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Tobacco Road",
+        "blurb": "Wild, blind and unforgettable.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Southern Pines",
+        "blurb": "Ross golf restored by Kyle Franz.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Pinehurst No. 10",
+        "blurb": "Tom Doak's newest course at the resort.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "Pinehurst No. 8",
+        "blurb": "Tom Fazio in wetlands and pines.",
+        "courseRef": null
+      },
+      {
+        "rank": 9,
+        "name": "Talamore",
+        "blurb": "Big hills and good value.",
+        "courseRef": null
+      },
+      {
+        "rank": 10,
+        "name": "The Cradle",
+        "blurb": "Nine short holes everyone loves.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "myrtle-beach",
+    "name": "Myrtle Beach, SC",
+    "short": "Myrtle Beach",
+    "region": "SC",
+    "lat": 33.6891,
+    "lng": -78.8867,
+    "radiusMiles": 40,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Caledonia Golf & Fish Club",
+        "blurb": "Old oaks and a great finishing hole.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Dunes Golf & Beach Club",
+        "blurb": "The classic by the ocean.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "True Blue",
+        "blurb": "Wide, sandy and bold.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Tidewater",
+        "blurb": "Holes along the marsh and waterway.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "TPC Myrtle Beach",
+        "blurb": "Tour style golf with a lot of water.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Barefoot Dye",
+        "blurb": "Pete Dye golf by the waterway.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Grande Dunes",
+        "blurb": "Big holes along the waterway.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "Pawleys Plantation",
+        "blurb": "Jack Nicklaus over the marsh.",
+        "courseRef": null
+      },
+      {
+        "rank": 9,
+        "name": "Heritage Club",
+        "blurb": "Oak lined plantation golf.",
+        "courseRef": null
+      },
+      {
+        "rank": 10,
+        "name": "Prestwick",
+        "blurb": "A tough Pete Dye design.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "kiawah",
+    "name": "Kiawah Island, SC",
+    "short": "Kiawah",
+    "region": "SC",
+    "lat": 32.6087,
+    "lng": -80.0848,
+    "radiusMiles": 20,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "The Ocean Course",
+        "blurb": "Pete Dye's windy Ryder Cup course.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Osprey Point",
+        "blurb": "Lakes and marsh, very playable.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Turtle Point",
+        "blurb": "Three holes right on the ocean.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Cougar Point",
+        "blurb": "Marsh views and a friendly layout.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Oak Point",
+        "blurb": "Quiet golf just off the island.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "The Links at Stono Ferry",
+        "blurb": "Marsh golf by the waterway.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "charleston",
+    "name": "Charleston, SC",
+    "short": "Charleston",
+    "region": "SC",
+    "lat": 32.7765,
+    "lng": -79.9311,
+    "radiusMiles": 25,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Wild Dunes Links",
+        "blurb": "Tom Fazio's first, ending at the ocean.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Charleston Municipal",
+        "blurb": "A loved city course.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Patriots Point",
+        "blurb": "Harbor views of the city.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Dunes West",
+        "blurb": "Old oaks and marsh.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "RiverTowne",
+        "blurb": "Arnold Palmer by the Wando River.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Wild Dunes Harbor",
+        "blurb": "Shorter marsh course on the island.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Charleston National",
+        "blurb": "Marsh golf in Mount Pleasant.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "Shadowmoss",
+        "blurb": "A friendly local course.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "hilton-head",
+    "name": "Hilton Head, SC",
+    "short": "Hilton Head",
+    "region": "SC",
+    "lat": 32.2163,
+    "lng": -80.7526,
+    "radiusMiles": 25,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Harbour Town",
+        "blurb": "The tour stop with the lighthouse finish.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "May River",
+        "blurb": "Jack Nicklaus at Palmetto Bluff.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Atlantic Dunes",
+        "blurb": "Davis Love's rebuild by the ocean.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Heron Point",
+        "blurb": "Pete Dye in the Sea Pines woods.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "RTJ at Palmetto Dunes",
+        "blurb": "Ocean hole and lagoons.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Arthur Hills at Palmetto Dunes",
+        "blurb": "Dunes and oaks.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Palmetto Hall Robert Cupp",
+        "blurb": "Bold modern design.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "Old South",
+        "blurb": "Marsh views on the way into the island.",
+        "courseRef": null
+      },
+      {
+        "rank": 9,
+        "name": "Hilton Head National",
+        "blurb": "Good value on the mainland.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "sea-island",
+    "name": "Sea Island & St. Simons, GA",
+    "short": "Sea Island",
+    "region": "GA",
+    "lat": 31.1597,
+    "lng": -81.3887,
+    "radiusMiles": 30,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Seaside",
+        "blurb": "Links golf where the tour plays each fall.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Plantation",
+        "blurb": "Oaks and ocean breezes.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Retreat",
+        "blurb": "A friendly third course at the resort.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Hampton Club",
+        "blurb": "Marsh islands on St. Simons.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Jekyll Island Pine Lakes",
+        "blurb": "Good value island golf.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Jekyll Island Oleander",
+        "blurb": "Classic island layout.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Jekyll Island Indian Mound",
+        "blurb": "Easy going island golf.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "williamsburg",
+    "name": "Williamsburg, VA",
+    "short": "Williamsburg",
+    "region": "VA",
+    "lat": 37.2707,
+    "lng": -76.7075,
+    "radiusMiles": 25,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Golden Horseshoe Gold",
+        "blurb": "Robert Trent Jones with an island par 3.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Kingsmill River",
+        "blurb": "Former tour stop on the James River.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Royal New Kent",
+        "blurb": "Wild, Irish style golf.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Williamsburg National Jamestown",
+        "blurb": "Jack Nicklaus design, good value.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Golden Horseshoe Green",
+        "blurb": "The resort's second big course.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Kingsmill Plantation",
+        "blurb": "Arnold Palmer near the river.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Kiskiack",
+        "blurb": "Woods and rolling hills.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "greenbrier",
+    "name": "White Sulphur Springs, WV",
+    "short": "The Greenbrier",
+    "region": "WV",
+    "lat": 37.7957,
+    "lng": -80.3043,
+    "radiusMiles": 50,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Old White TPC",
+        "blurb": "1914 classic that hosted the tour.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Omni Homestead Cascades",
+        "blurb": "Mountain classic in Virginia.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "The Greenbrier Course",
+        "blurb": "Ryder Cup history.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "The Meadows",
+        "blurb": "Friendly valley golf.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Omni Homestead Old Course",
+        "blurb": "Has the oldest first tee in use in America.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "nashville",
+    "name": "Nashville, TN",
+    "short": "Nashville",
+    "region": "TN",
+    "lat": 36.1627,
+    "lng": -86.7816,
+    "radiusMiles": 35,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Hermitage President's Reserve",
+        "blurb": "Riverside golf by the Cumberland.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Gaylord Springs",
+        "blurb": "Links style near the Opryland hotel.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Hermitage General's Retreat",
+        "blurb": "Flat, fun river course.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Harpeth Hills",
+        "blurb": "A strong city course.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Greystone",
+        "blurb": "Rolling hills west of town.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Ted Rhodes",
+        "blurb": "City course by the river.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Indian Hills",
+        "blurb": "Good value in Murfreesboro.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "gulf-shores",
+    "name": "Gulf Shores & Orange Beach, AL",
+    "short": "Gulf Shores",
+    "region": "AL",
+    "lat": 30.246,
+    "lng": -87.7008,
+    "radiusMiles": 40,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Kiva Dunes",
+        "blurb": "Links golf on the beach road.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Lakewood Dogwood",
+        "blurb": "Classic course at the Grand Hotel.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Peninsula",
+        "blurb": "27 holes by the wildlife refuge.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Lost Key",
+        "blurb": "Arnold Palmer on Perdido Key.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Magnolia Grove",
+        "blurb": "RTJ Trail golf in Mobile.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Lakewood Azalea",
+        "blurb": "The Grand Hotel's second course.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Gulf Shores Golf Club",
+        "blurb": "Rebuilt and fun.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "Glenlakes",
+        "blurb": "Quiet golf inland.",
+        "courseRef": null
+      },
+      {
+        "rank": 9,
+        "name": "Rock Creek",
+        "blurb": "Hilly and wooded.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "biloxi",
+    "name": "Biloxi & Mississippi Gulf Coast",
+    "short": "Biloxi",
+    "region": "MS",
+    "lat": 30.396,
+    "lng": -88.8853,
+    "radiusMiles": 35,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Fallen Oak",
+        "blurb": "Tom Fazio's private feeling casino course.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Grand Bear",
+        "blurb": "Jack Nicklaus in the national forest.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Shell Landing",
+        "blurb": "Wide, pretty and fair.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Great Southern",
+        "blurb": "Oldest course on the coast, by the beach.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Diamondhead Cardinal",
+        "blurb": "Wooded and rolling.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Windance",
+        "blurb": "Tight and tree lined.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Gulf Hills",
+        "blurb": "Old school golf in Ocean Springs.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "destin",
+    "name": "Destin & 30A, FL",
+    "short": "Destin",
+    "region": "FL",
+    "lat": 30.3935,
+    "lng": -86.4958,
+    "radiusMiles": 30,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Camp Creek",
+        "blurb": "Tom Fazio near 30A.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Kelly Plantation",
+        "blurb": "Bayside holes in Destin.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Raven",
+        "blurb": "Robert Trent Jones Jr. at Sandestin.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Regatta Bay",
+        "blurb": "Bay views and marsh.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Burnt Pine",
+        "blurb": "Sandestin's best, along the bay.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Emerald Bay",
+        "blurb": "Waterfront golf.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Baytowne",
+        "blurb": "Fun resort golf at Sandestin.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "Indian Bayou",
+        "blurb": "27 holes of local golf.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "orlando",
+    "name": "Orlando, FL",
+    "short": "Orlando",
+    "region": "FL",
+    "lat": 28.5383,
+    "lng": -81.3792,
+    "radiusMiles": 35,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Bay Hill",
+        "blurb": "Arnold Palmer's tour course.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Orange County National Panther Lake",
+        "blurb": "Big, wide and fun.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Grand Cypress New Course",
+        "blurb": "A copy of St Andrews in Florida.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Ritz-Carlton Grande Lakes",
+        "blurb": "Greg Norman with caddie concierge.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Waldorf Astoria",
+        "blurb": "Rees Jones near Disney.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Orange County National Crooked Cat",
+        "blurb": "Links style partner course.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Disney Magnolia",
+        "blurb": "Long-time tour course at Disney.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "Reunion Watson",
+        "blurb": "Rolling hills at Reunion.",
+        "courseRef": null
+      },
+      {
+        "rank": 9,
+        "name": "ChampionsGate National",
+        "blurb": "Greg Norman golf near Disney.",
+        "courseRef": null
+      },
+      {
+        "rank": 10,
+        "name": "Mission Inn El Campeón",
+        "blurb": "Big hills, rare for Florida.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "streamsong",
+    "name": "Streamsong, FL",
+    "short": "Streamsong",
+    "region": "FL",
+    "lat": 27.67,
+    "lng": -81.95,
+    "radiusMiles": 25,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Streamsong Red",
+        "blurb": "Coore and Crenshaw in giant sand dunes.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Streamsong Blue",
+        "blurb": "Tom Doak's half of the original pair.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Streamsong Black",
+        "blurb": "Gil Hanse's huge greens.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "The Gauntlet",
+        "blurb": "A tough par 3 course with stakes.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "ponte-vedra",
+    "name": "Ponte Vedra & Amelia Island, FL",
+    "short": "Ponte Vedra",
+    "region": "FL",
+    "lat": 30.2397,
+    "lng": -81.3856,
+    "radiusMiles": 45,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "TPC Sawgrass Stadium",
+        "blurb": "Home of the island green 17th.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Ponte Vedra Inn Ocean",
+        "blurb": "Classic golf by the ocean.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Dye's Valley",
+        "blurb": "TPC Sawgrass's second course.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Oak Marsh",
+        "blurb": "Pete Dye on Amelia Island.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Ocean Links",
+        "blurb": "Ocean holes on Amelia.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Ponte Vedra Inn Lagoon",
+        "blurb": "Shorter and easygoing.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Amelia River",
+        "blurb": "Good value near the island.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "naples",
+    "name": "Naples & Fort Myers, FL",
+    "short": "Naples",
+    "region": "FL",
+    "lat": 26.142,
+    "lng": -81.7948,
+    "radiusMiles": 35,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Tiburón Gold",
+        "blurb": "Greg Norman, no rough, tour event.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Old Corkscrew",
+        "blurb": "Jack Nicklaus far from the houses.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Tiburón Black",
+        "blurb": "Gold's sister at the Ritz-Carlton.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Fort Myers Country Club",
+        "blurb": "Donald Ross city course.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Raptor Bay",
+        "blurb": "Natural golf near the beaches.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Lely Mustang",
+        "blurb": "Wide resort golf.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Eastwood",
+        "blurb": "Local favorite in Fort Myers.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "palm-beach",
+    "name": "Palm Beach, FL",
+    "short": "Palm Beach",
+    "region": "FL",
+    "lat": 26.7056,
+    "lng": -80.0364,
+    "radiusMiles": 35,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "PGA National Champion",
+        "blurb": "The tour course with the Bear Trap.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "The Breakers Ocean",
+        "blurb": "Oldest course in Florida.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "West Palm Beach Golf Course",
+        "blurb": "A Ross era city course brought back.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Palm Beach Par 3",
+        "blurb": "Ocean side short course.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "PGA National Squire",
+        "blurb": "Tight, tree lined course.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Park Ridge",
+        "blurb": "Good value county course.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Okeeheelee",
+        "blurb": "27 holes, great practice area.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "tampa",
+    "name": "Tampa Bay, FL",
+    "short": "Tampa",
+    "region": "FL",
+    "lat": 27.9506,
+    "lng": -82.4572,
+    "radiusMiles": 40,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Innisbrook Copperhead",
+        "blurb": "Hilly tour course with the Snake Pit.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Innisbrook Island",
+        "blurb": "Tight, tough, tree lined.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Saddlebrook",
+        "blurb": "Arnold Palmer resort golf.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "TPC Tampa Bay",
+        "blurb": "Tour style with lots of water.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Mangrove Bay",
+        "blurb": "Great value city course in St. Pete.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Rocky Point",
+        "blurb": "Bay views near the airport.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Westchase",
+        "blurb": "A local favorite.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "dallas",
+    "name": "Dallas & Fort Worth, TX",
+    "short": "Dallas",
+    "region": "TX",
+    "lat": 32.7767,
+    "lng": -96.797,
+    "radiusMiles": 40,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Fields Ranch East",
+        "blurb": "The new home of the PGA of America.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Fields Ranch West",
+        "blurb": "Wider, friendlier Frisco course.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Cowboys Golf Club",
+        "blurb": "NFL themed resort golf.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "The Tribute",
+        "blurb": "Copies of famous Scottish holes.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Texas Rangers Golf Club",
+        "blurb": "Fun and close to the city.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Tangle Ridge",
+        "blurb": "Hilly and good value.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Stevens Park",
+        "blurb": "Classic city course.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "Sky Creek Ranch",
+        "blurb": "Robert Trent Jones Jr. on the lake.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "austin",
+    "name": "Austin & Hill Country, TX",
+    "short": "Austin",
+    "region": "TX",
+    "lat": 30.2672,
+    "lng": -97.7431,
+    "radiusMiles": 35,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Omni Barton Creek Fazio Foothills",
+        "blurb": "Limestone cliffs and waterfalls.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Wolfdancer",
+        "blurb": "Hill country golf at Hyatt Lost Pines.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Omni Barton Creek Fazio Canyons",
+        "blurb": "Quiet canyons and creeks.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Omni Barton Creek Crenshaw Cliffside",
+        "blurb": "Wide fairways and big greens.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Grey Rock",
+        "blurb": "Wooded hills near town.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Lions Municipal",
+        "blurb": "Historic city course.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Falconhead",
+        "blurb": "Open, fun hill country golf.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "Avery Ranch",
+        "blurb": "A local favorite.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "san-antonio",
+    "name": "San Antonio, TX",
+    "short": "San Antonio",
+    "region": "TX",
+    "lat": 29.4241,
+    "lng": -98.4936,
+    "radiusMiles": 35,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "TPC San Antonio Oaks",
+        "blurb": "Where the tour plays the week before the Masters.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "TPC San Antonio Canyons",
+        "blurb": "Wider partner course.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "La Cantera",
+        "blurb": "Resort golf in an old quarry area.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "The Quarry",
+        "blurb": "Back nine inside a limestone quarry.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Brackenridge Park",
+        "blurb": "The oldest city course in Texas.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Hyatt Hill Country",
+        "blurb": "Easygoing resort golf.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Silverhorn",
+        "blurb": "Rolling local course.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "long-island",
+    "name": "Long Island, NY",
+    "short": "Long Island",
+    "region": "NY",
+    "lat": 40.75,
+    "lng": -73.45,
+    "radiusMiles": 40,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Bethpage Black",
+        "blurb": "The famous warning sign course.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Bethpage Red",
+        "blurb": "Almost as tough as the Black.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Bethpage Blue",
+        "blurb": "A strong state park course.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Eisenhower Red",
+        "blurb": "A good value county course.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Harbor Links",
+        "blurb": "Links style on the north shore.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Bethpage Green",
+        "blurb": "The oldest Bethpage course.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Bethpage Yellow",
+        "blurb": "The easiest of the five.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "cape-cod",
+    "name": "Cape Cod, MA",
+    "short": "Cape Cod",
+    "region": "MA",
+    "lat": 41.6688,
+    "lng": -70.2962,
+    "radiusMiles": 35,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Highland Links",
+        "blurb": "Old nine holes by a lighthouse.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Captains Starboard",
+        "blurb": "Good value town course.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Cranberry Valley",
+        "blurb": "Wooded and well kept.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Captains Port",
+        "blurb": "Starboard's sister course.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Dennis Highlands",
+        "blurb": "Hilly town course.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Bayberry Hills",
+        "blurb": "Rolling golf in Yarmouth.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Dennis Pines",
+        "blurb": "Tree lined and long.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "Chatham Seaside",
+        "blurb": "Nine holes near the water.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "st-andrews",
+    "name": "St Andrews, Scotland",
+    "short": "St Andrews",
+    "region": "Scotland",
+    "lat": 56.3398,
+    "lng": -2.7967,
+    "radiusMiles": 40,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "The Old Course",
+        "blurb": "The home of golf.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Kingsbarns",
+        "blurb": "Every hole sees the sea.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Carnoustie Championship",
+        "blurb": "The toughest Open course.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "The New Course",
+        "blurb": "Old Course's strong neighbor.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Gleneagles King's",
+        "blurb": "James Braid classic in the hills.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Crail Balcomie",
+        "blurb": "One of the oldest clubs in the world.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Elie",
+        "blurb": "A quirky, fun links.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "The Castle Course",
+        "blurb": "Cliff top views over the town.",
+        "courseRef": null
+      },
+      {
+        "rank": 9,
+        "name": "The Jubilee",
+        "blurb": "The toughest of the town links.",
+        "courseRef": null
+      },
+      {
+        "rank": 10,
+        "name": "Panmure",
+        "blurb": "A quiet links near Carnoustie.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "ayrshire",
+    "name": "Ayrshire, Scotland",
+    "short": "Ayrshire",
+    "region": "Scotland",
+    "lat": 55.4586,
+    "lng": -4.6292,
+    "radiusMiles": 30,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Turnberry Ailsa",
+        "blurb": "Lighthouse links on the sea.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Royal Troon Old",
+        "blurb": "Home of the Postage Stamp par 3.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Prestwick",
+        "blurb": "Where the first Open was played.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Western Gailes",
+        "blurb": "A pure seaside links.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Turnberry King Robert the Bruce",
+        "blurb": "Turnberry's second links.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Dundonald Links",
+        "blurb": "Modern links next to the Gailes.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Glasgow Gailes",
+        "blurb": "A classic qualifying links.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "Kilmarnock Barassie",
+        "blurb": "Firm links golf beside Troon.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "kerry",
+    "name": "County Kerry, Ireland",
+    "short": "Kerry",
+    "region": "Ireland",
+    "lat": 52.2713,
+    "lng": -9.7016,
+    "radiusMiles": 60,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Ballybunion Old",
+        "blurb": "Huge dunes on the Atlantic.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Waterville",
+        "blurb": "Wild dunes at the end of the Ring of Kerry.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Adare Manor",
+        "blurb": "Ryder Cup 2027 parkland course.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Tralee",
+        "blurb": "Arnold Palmer links on the cliffs.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Dooks",
+        "blurb": "An old, fun links.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Ballybunion Cashen",
+        "blurb": "Rugged and quirky.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Killarney Killeen",
+        "blurb": "Lakes and mountains.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "Killarney Mahony's Point",
+        "blurb": "Finishes along the lake.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "northern-ireland",
+    "name": "Northern Ireland",
+    "short": "Northern Ireland",
+    "region": "Northern Ireland",
+    "lat": 55.2042,
+    "lng": -6.6526,
+    "radiusMiles": 50,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Royal Portrush Dunluce",
+        "blurb": "Recent Open Championship links.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Portstewart Strand",
+        "blurb": "Huge dunes by the beach.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Ballyliffin Glashedy",
+        "blurb": "Wild links in Donegal.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Castlerock Mussenden",
+        "blurb": "Links next to the river.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Ballyliffin Old",
+        "blurb": "Rumpled fairways and history.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Royal Portrush Valley",
+        "blurb": "Dunluce's tough sister.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Galgorm Castle",
+        "blurb": "Parkland near Ballymena.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "cabo",
+    "name": "Los Cabos, Mexico",
+    "short": "Cabo",
+    "region": "Mexico",
+    "lat": 22.9,
+    "lng": -109.92,
+    "radiusMiles": 25,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Quivira",
+        "blurb": "Cliff top holes over the Pacific.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Diamante Dunes",
+        "blurb": "Davis Love's huge dunes.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Cabo del Sol Cove Club",
+        "blurb": "Jack Nicklaus on the Sea of Cortez.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Diamante El Cardonal",
+        "blurb": "Tiger's first design.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Puerto Los Cabos",
+        "blurb": "Nicklaus and Norman nines.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Palmilla",
+        "blurb": "The first Nicklaus course in Cabo.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Rancho San Lucas",
+        "blurb": "Greg Norman on the Pacific.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "Cabo del Sol Desert",
+        "blurb": "Desert holes with ocean views.",
+        "courseRef": null
+      },
+      {
+        "rank": 9,
+        "name": "Cabo Real",
+        "blurb": "Robert Trent Jones Jr. between the hotels.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "punta-cana",
+    "name": "Punta Cana & La Romana, DR",
+    "short": "Punta Cana",
+    "region": "Dominican Republic",
+    "lat": 18.5601,
+    "lng": -68.3725,
+    "radiusMiles": 50,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Teeth of the Dog",
+        "blurb": "Pete Dye's ocean holes at Casa de Campo.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Corales",
+        "blurb": "Tour course with an ocean finish.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Punta Espada",
+        "blurb": "Jack Nicklaus along the cliffs.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "La Cana",
+        "blurb": "Ocean holes at Puntacana Resort.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Dye Fore",
+        "blurb": "Cliff top views over the river.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Iberostar Bávaro",
+        "blurb": "Easy resort golf.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "The Links at Casa de Campo",
+        "blurb": "Pete Dye inland links.",
+        "courseRef": null
+      },
+      {
+        "rank": 8,
+        "name": "Barceló Lakes",
+        "blurb": "Lakes and resort golf.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "riviera-maya",
+    "name": "Cancún & Riviera Maya, Mexico",
+    "short": "Riviera Maya",
+    "region": "Mexico",
+    "lat": 20.9,
+    "lng": -86.95,
+    "radiusMiles": 45,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "El Camaleón",
+        "blurb": "Greg Norman course through jungle and caves.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Playa Mujeres",
+        "blurb": "Greg Norman by the beach.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Riviera Cancún",
+        "blurb": "Jack Nicklaus near the beach.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "Puerto Cancún",
+        "blurb": "Tom Weiskopf in the hotel zone.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Iberostar Cancún",
+        "blurb": "Resort golf with ruins.",
+        "courseRef": null
+      },
+      {
+        "rank": 6,
+        "name": "Grand Coral",
+        "blurb": "Jungle golf near Playa.",
+        "courseRef": null
+      },
+      {
+        "rank": 7,
+        "name": "Playacar",
+        "blurb": "Tight jungle holes in Playa del Carmen.",
+        "courseRef": null
+      }
+    ]
+  },
+  {
+    "slug": "cabot",
+    "name": "Cabot Cape Breton, Nova Scotia",
+    "short": "Cape Breton",
+    "region": "Canada",
+    "lat": 46.2346,
+    "lng": -61.3071,
+    "radiusMiles": 80,
+    "photo": {
+      "path": null,
+      "credit": null,
+      "license": null,
+      "sourceUrl": null
+    },
+    "courses": [
+      {
+        "rank": 1,
+        "name": "Cabot Cliffs",
+        "blurb": "Cliff top holes over the sea.",
+        "courseRef": null
+      },
+      {
+        "rank": 2,
+        "name": "Cabot Links",
+        "blurb": "Canada's true links, in town.",
+        "courseRef": null
+      },
+      {
+        "rank": 3,
+        "name": "Highlands Links",
+        "blurb": "Stanley Thompson in the national park.",
+        "courseRef": null
+      },
+      {
+        "rank": 4,
+        "name": "The Nest",
+        "blurb": "Ten short holes on the cliffs.",
+        "courseRef": null
+      },
+      {
+        "rank": 5,
+        "name": "Bell Bay",
+        "blurb": "Lake views in Baddeck.",
+        "courseRef": null
+      }
+    ]
+  }
+]

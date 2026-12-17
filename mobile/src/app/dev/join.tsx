@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { router } from "expo-router";
 import { Alert } from "react-native";
 import { SimRow, SimulatorShell } from "~/components/dev/SimulatorShell.tsx";
 import type { JoinDestination } from "~/components/join/DestinationSnapshot.tsx";
@@ -107,7 +108,7 @@ export default function JoinSim() {
         players={play ? null : PLAYERS.slice(0, COUNT[size])} onOpenPlayer={(p) => Alert.alert(p.name, "Sample only: opens their profile.")}
         handicap={!play && state === "handicap" ? { value: handicap, onChange: setHandicap, note: handicapOk ? `This ${lower} is Net. Used for your net scores.` : "Enter a handicap from -10 to 54." } : null}
         decline={!play && state === "friend" ? { onPress: tap("Decline") } : null}
-        destination={trip ? DESTINATION[place] : null} onOpenDestination={tap("Opens the Destination page (photo, credit, Top 10)")} />
+        destination={trip ? DESTINATION[place] : null} onOpenDestination={() => router.push({ pathname: "/destinations/[slug]", params: { slug: place === "southern-pines" ? "pinehurst" : "scottsdale", sample: "1" } })} />
     </SimulatorShell>
   );
 }

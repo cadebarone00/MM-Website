@@ -62,6 +62,7 @@ export const API_RULES: readonly AccessRule[] = [
   { pattern: /^\/api\/app\/announcements(\/seen)?$/, category: "active", why: "scheduled full-screen announcements shown in the app (Feature: Announcements)" },
   { pattern: /^\/api\/admin\/message-reports$/, category: "active", why: "platform admins read message reports (the route and database check platform_role)" },
   { pattern: /^\/api\/admin\/announcements$/, category: "active", why: "platform admins create announcements (the route checks platform_role)" },
+  { pattern: /^\/api\/admin\/email-list$/, category: "active", why: "platform admins add waitlist yeses to the Resend email list (the route checks platform_role; owner 2026-12-17)" },
 ];
 
 // Page rules, first match wins (paths without query strings).

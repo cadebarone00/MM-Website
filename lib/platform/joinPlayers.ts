@@ -33,5 +33,7 @@ export type InviteJoinView = {
   inviterName: string | null; needsHandicap: boolean; players: JoinPlayer[];
   trip?: import("./golfTripJoinLinks.ts").JoinPreview;
   tournament?: import("./codeTournaments.ts").CodeTournamentLookup;
+  /** Trips only: the golf place snapshot (spec "Destination snapshots", 2026-12-17); missing/null = none. */
+  destination?: import("./destinations.ts").DestinationSnapshot | null;
   league?: import("./leagues.ts").LeagueLookup;
 };

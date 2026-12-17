@@ -8,7 +8,8 @@ import { tripGolfView } from "@/lib/platform/tripHome";
 import { readLiveTripScoring } from "@/lib/platform/tripScoringServer";
 import { myLiveRound, pickLiveRound, startPromptDue, type MyLiveRound, type StartPrompt } from "./myLiveRound.ts";
 import { myLiveSharedRound, getSharedRound } from "@/lib/platform/sharedRoundsServer";
-import { playLiveRound } from "./playLiveRound.ts";
+import { playLiveRound, PLAY_STARTING_MINUTES, scheduledPlayActivity } from "./playLiveRound.ts";
+import { OVER_MINUTES } from "./myLiveRound.ts";
 import { DEFAULT_TRIP_TIME_ZONE, isTimeZone, localNow, myTripRounds, tripPlaceIds } from "./reminders.ts";
 
 /**
@@ -37,6 +38,7 @@ export async function loadMyLiveRound(now = new Date(), request?: Request): Prom
     if (!shared.ok) return { status: "failed" };
     if (shared.value) play = playLiveRound(shared.value, meId, now);
   }
+  play ??= await recentPlayRound(meId, now) ?? await startingPlayRound(meId, now);
   const list = await getUserGolfTripsForProfile(current);
   if (list.status === "signed-out") return { status: "signed-out" };
   if (list.status === "error") return { status: "failed" };
@@ -88,4 +90,35 @@ export async function loadMyLiveRound(now = new Date(), request?: Request): Prom
 export async function startRoundInstalled(): Promise<boolean> {
   const { error } = await db().from("scoring_groups").select("started_at").limit(1);
   return !error;
+}
+
+/**
+ * Play's Post Round (Round Moments Step 3): the Play round I submitted in the last 60 minutes, shown as Final.
+ * (my_live_shared_round forgets a round once my card is in.) Any read failure = nothing extra.
+ */
+async function recentPlayRound(meId: string, now: Date): Promise<MyLiveRound | null> {
+  const since = new Date(now.getTime() - OVER_MINUTES * 60_000).toISOString();
+  const row = await db().from("shared_round_players").select("round_id").eq("profile_id", meId).eq("status", "joined")
+    .gte("submitted_at", since).order("submitted_at", { ascending: false }).limit(1).maybeSingle();
+  if (row.error || !row.data) return null;
+  const shared = await getSharedRound(meId, (row.data as { round_id: string }).round_id);
+  return shared.ok && shared.value ? playLiveRound(shared.value, meId, now) : null;
+}
+
+/** Play's Starting Round: my scheduled Play round (host or joined) teeing off in the next 30 minutes. */
+async function startingPlayRound(meId: string, now: Date): Promise<MyLiveRound | null> {
+  const until = new Date(now.getTime() + PLAY_STARTING_MINUTES * 60_000).toISOString();
+  const joined = await db().from("play_round_lobby_players").select("lobby_id").eq("profile_id", meId).eq("status", "joined");
+  if (joined.error) return null;
+  const ids = ((joined.data ?? []) as { lobby_id: string }[]).map((r) => r.lobby_id);
+  const lobbies = await db().from("play_round_lobbies").select("id, host, setup, scheduled_at, time_zone").eq("status", "open")
+    .gt("scheduled_at", now.toISOString()).lte("scheduled_at", until).order("scheduled_at").limit(20);
+  if (lobbies.error) return null;
+  for (const lobby of (lobbies.data ?? []) as { id: string; host: string; setup: unknown; scheduled_at: string | null; time_zone: string | null }[]) {
+    if (!lobby.scheduled_at || !(lobby.host === meId || ids.includes(lobby.id))) continue;
+    const course = (lobby.setup as { form?: { course?: { name?: string } } } | null)?.form?.course?.name ?? "";
+    const zone = isTimeZone(lobby.time_zone) ? lobby.time_zone : DEFAULT_TRIP_TIME_ZONE;
+    return scheduledPlayActivity({ id: lobby.id, course, scheduledAt: lobby.scheduled_at, timeZone: zone }, "", now);
+  }
+  return null;
 }

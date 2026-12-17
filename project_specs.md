@@ -12614,7 +12614,7 @@ The golf box button table (owner 2026-12-16) is the Home column above and stays 
 ### Build steps (one at a time, owner checks each)
 1. **(BUILT 2026-12-16, uncommitted, not phone-checked: roundMoments.ts + 20 tests; simulator = Building blocks -> Simulators -> Round Moments simulator, /dev/round-moments, a made-up 2-day 4-round trip shown as ONE player's phone (owner 2026-12-17: real Home golf box, lock screen with the Live Activity drawing + notifications as they arrive via momentPushes, moment timeline, Play button), not the Trip simulator, because the app doesn't store per-player Start / organizer turn-on yet; that comes with Step 2's database change.)** **Rule file + simulator:** `lib/platform/roundMoments.ts` (pure, tested with every weird case above) + the Trip simulator shows each player's moment ("Between Rounds, Round 2 tees off 1:40") and lets you play out early / late starts, delays, long rounds, late submits, WD.
 2. **Golf box + Golf tab** read their state from it (no look change unless a cell above says so).
-3. **Live Activity:** Balata + MM colors (drawing first, then Swift), Between Rounds "Up next"; Play gets Starting / Post. Needs website deploy + one TestFlight build.
+3. **(BUILT 2026-12-17, uncommitted, not phone-checked; Swift not compiled until the next EAS build)** **Live Activity:** Balata + MM colors (drawing first, then Swift), Between Rounds "Up next"; Play gets Starting / Post. Needs website deploy + one TestFlight build. Built: `look` ("balata" | "maroonMasters") on every update, colors in format.ts LIVE_LOOKS = Swift `Look` (a test keeps them equal); MM trip by trip code (tripMods.ts); Up next = after the 60 min Post Round, today's next round shows right away with "2h 40m" countdowns; Play = Final for 60 min after I submit, and a scheduled Play round pops up 30 min before its tee (app open, and by push with the 30-min reminder); Look switch in the Trip and Round Moments simulators.
 4. **Notifications** from moments (night before, 30 min before, round final, trip final), sent by the server, each once.
 5. **Organizer controls:** Live Round settings (delays, End round early, Restart, Cancel for the competition), WD, Competition lock rundown.
 
@@ -12970,3 +12970,37 @@ Full design: `docs/superpowers/specs/2026-12-17-golf-gps-design.md`.
 - Step 3: Owner hand-maps Mission Hills Pete Dye (trip Jan 6–9, 2027).
 - Step 4: Cam's Round Wrapped reads the same shapes.
 - Capture once, reuse, refine: tees (boxes), greens, hole lines, fairways, bunkers, water, tree areas/trees, cart paths, boundary; heights/slopes/tree heights come from USGS later. Never trace Google imagery.
+
+## Feature: Email list with topics from the website "Notify me" box (owner request 2026-12-17) — DRAFT, waiting for approval
+
+**Side:** Website (Notify me box) + Server (waitlist API, Resend sync) + one SQL file. No app change (owner: website only for now).
+
+**Owner decisions (2026-12-17):** (1) ask only on the website for now; (2) several topics; (3) everyone already on the waitlist counts as opted in to all topics.
+
+**What changes for a visitor:**
+- The Notify me box gets one unticked checkbox under the email: "Also email me Balata news, features, and golf games. Unsubscribe anytime."
+- Not ticked → they stay on the waitlist only (thank-you email now, launch email later), same as today.
+- Ticked → also added to the Balata email list with all topics on. Every list email has a "Manage preferences / unsubscribe" link (Resend's own page) where they turn topics off or leave completely.
+
+**Topics (created in Resend, people can turn each one off):**
+1. Launch & big news — the app launch and major announcements
+2. New features — what's new in Balata
+3. Golf games & tips — Balata Press and other games to try
+4. Events — tournaments, leagues and Balata Live events
+
+**How it works:**
+- Our database stays the record of proof: new columns on `launch_interest` save whether they said yes, when, where (which page), and the exact checkbox wording they saw.
+- Resend holds the mailing list: each yes becomes a Resend contact with the 4 topics on. Owner writes and sends list emails from the Resend dashboard ("Broadcasts"); Resend adds the unsubscribe link and handles one-click unsubscribe for Gmail/Yahoo.
+- If Resend is down, the signup still saves; a "not synced yet" mark lets an admin re-send them later (button on /admin).
+- Existing waitlist emails: marked yes with source "waitlist before checkbox (owner decision 2026-12-17)" and added to Resend once, by an admin button.
+- Same spam protection as today (5 tries a minute). Repeat emails still get the same answer, so nobody can tell who signed up.
+
+**Owner steps:**
+1. Run `supabase/launch_interest_marketing.sql` in Supabase (adds the proof columns; marks existing rows as yes).
+2. Resend: make sure RESEND_API_KEY has "Full access" (a "sending only" key can't add contacts). If not, make a new full-access key and replace it in Vercel.
+3. Add a mailing address (a PO box is fine) to the footer of your Resend broadcast template; the law (CAN-SPAM) needs one on every marketing email.
+4. Recommended, not required: add a separate sending address for list emails in Resend (e.g. news.balatagolfapp.com) so marketing never affects sign-up code emails.
+
+**Not in this version:** app sign-up / app Settings switch, automatic welcome series, emails based on what people do, a list-email composer inside HQ.
+
+**Done =** ticked box creates a Resend contact with 4 topics + a saved proof row; unticked box only joins the waitlist; existing emails imported once; Resend down never loses a signup; tests for the save/sync rules, typecheck, lint and app-first check pass.

@@ -2,6 +2,7 @@
 
 import { useId, useState, type FormEvent } from "react";
 import styles from "./MarketingWebsite.module.css";
+import { OPT_IN_WORDING } from "@/lib/website/emailList";
 
 /** "Notify me" box (top of the hero, owner 2026-12-12) (project_specs.md "Public coming soon website"): saves an email for launch news. */
 export function NotifyMe({ placement = "download" }: { placement?: "hero" | "download" }) {
@@ -13,6 +14,7 @@ function NotifyMeBox({ placement }: { placement: "hero" | "download" }) {
   const hero = placement === "hero";
   const inputId = useId(); // two of these boxes can now be on one page (hero + the invite card)
   const [email, setEmail] = useState("");
+  const [emailList, setEmailList] = useState(false); // unticked by default: list emails only with a clear yes (owner 2026-12-17)
   const [state, setState] = useState<"idle" | "busy" | "done" | "error">("idle");
   const [message, setMessage] = useState("");
 
@@ -20,7 +22,7 @@ function NotifyMeBox({ placement }: { placement: "hero" | "download" }) {
     event.preventDefault();
     setState("busy"); setMessage("");
     try {
-      const res = await fetch("/api/launch-interest", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
+      const res = await fetch("/api/launch-interest", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, emailList }) });
       const body = await res.json().catch(() => ({}));
       if (res.ok) { setState("done"); setMessage("You're on the list. We'll let you know when Balata is out."); return; }
       setState("error"); setMessage(typeof body.error === "string" ? body.error : "Something went wrong. Try again.");
@@ -37,6 +39,10 @@ function NotifyMeBox({ placement }: { placement: "hero" | "download" }) {
       <input suppressHydrationWarning id={inputId} type="email" required maxLength={320} autoComplete="email" placeholder="Your email" value={email} onChange={(e) => setEmail(e.target.value)} />
       <button suppressHydrationWarning type="submit" disabled={state === "busy"}>{state === "busy" ? "Saving…" : "Notify me"}</button>
     </form>
+    <label className={`${styles.notifyConsent} ${hero ? styles.notifyHero : ""}`}>
+      <input suppressHydrationWarning type="checkbox" checked={emailList} onChange={(e) => setEmailList(e.target.checked)} />
+      <span>{OPT_IN_WORDING}</span>
+    </label>
     <p className={`${styles.notifyNote} ${hero ? styles.notifyHero : ""}`} role={state === "error" ? "alert" : undefined}>{message}</p>
   </>;
 }
