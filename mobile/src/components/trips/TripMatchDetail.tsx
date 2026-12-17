@@ -22,9 +22,10 @@ type Curve = ReturnType<typeof winCurve>;
 const white = (alpha: number) => `rgba(255,255,255,${alpha})`;
 const CELL = 28;
 
-export function TripMatchDetail({ match, pairing, net, teamNames, paint, header, onClose }: {
+export function TripMatchDetail({ match, pairing, net, teamNames, paint, header, footer, onClose }: {
   match: GolfMatchPreview; pairing: GolfMatchPairing; net: boolean; teamNames: [string, string];
-  paint: [TeamPaint, TeamPaint]; /** The match box on top (MatchBox in TripGolf.tsx). */ header: ReactNode; onClose: () => void;
+  paint: [TeamPaint, TeamPaint]; /** The match box on top (MatchBox in TripGolf.tsx). */ header: ReactNode;
+  /** Under everything (a finished match's Share button). */ footer?: ReactNode; onClose: () => void;
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -103,6 +104,7 @@ export function TripMatchDetail({ match, pairing, net, teamNames, paint, header,
               <Text style={styles.note}>From each player's history and handicap, with the holes played so far locked in (same model as Predict).</Text>
             </> : <Text style={styles.note}>Odds show for the round being played.</Text>}
           </GoldBox>
+          {footer}
         </ScrollView>
       </SafeAreaView>
     </Modal>

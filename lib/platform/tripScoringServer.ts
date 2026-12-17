@@ -169,13 +169,29 @@ export async function teeGroupsFor(trip: SavedGolfTrip, roundNumber: number, req
   return roundTeeGroups(setup.values as Record<string, unknown>, setup.basis, tripPlaceIds(members.data ?? []), roundNumber);
 }
 
-/** Each group's Start round time + who (supabase/golf_trip_start_round.sql). Not installed yet: left out (= started). */
+/**
+ * Each group's Start round time + who (supabase/golf_trip_start_round.sql), and (golf_trip_round_moments.sql) each
+ * player's own Start + when the organizer turned the round on. A file not installed yet: those fields are left out.
+ */
 async function withGroupStarts(scoring: TripRoundScoring | null): Promise<TripRoundScoring | null> {
   if (!scoring || !scoring.groups.length) return scoring;
-  const { data, error } = await createSupabaseServiceRoleClient().from("scoring_groups").select("id, started_at, started_by").in("id", scoring.groups.map((g) => g.id));
-  if (error) return scoring;
-  const rows = new Map(((data ?? []) as { id: string; started_at: string | null; started_by: string | null }[]).map((r) => [r.id, r]));
-  return { ...scoring, groups: scoring.groups.map((g) => ({ ...g, startedAt: rows.get(g.id)?.started_at ?? null, startedBy: rows.get(g.id)?.started_by ?? null })) };
+  const client = createSupabaseServiceRoleClient();
+  const ids = scoring.groups.map((g) => g.id);
+  const [groups, players, round] = await Promise.all([
+    client.from("scoring_groups").select("id, started_at, started_by").in("id", ids),
+    client.from("scoring_group_players").select("group_id, profile_id, started_at").in("group_id", ids),
+    client.from("golf_trip_rounds").select("turned_on_at").eq("id", scoring.roundId).maybeSingle(),
+  ]);
+  if (groups.error) return scoring;
+  const rows = new Map(((groups.data ?? []) as { id: string; started_at: string | null; started_by: string | null }[]).map((r) => [r.id, r]));
+  const starts = players.error ? null
+    : new Map(((players.data ?? []) as { group_id: string; profile_id: string; started_at: string | null }[]).map((r) => [`${r.group_id}:${r.profile_id}`, r.started_at]));
+  return {
+    ...scoring,
+    ...(round.error ? {} : { turnedOnAt: (round.data as { turned_on_at: string | null } | null)?.turned_on_at ?? null }),
+    groups: scoring.groups.map((g) => ({ ...g, startedAt: rows.get(g.id)?.started_at ?? null, startedBy: rows.get(g.id)?.started_by ?? null,
+      players: starts ? g.players.map((p) => ({ ...p, startedAt: starts.get(`${g.id}:${p.profileId}`) ?? null })) : g.players })),
+  };
 }
 
 /** Today's round, read only (never creates groups): the Live Activity check. Null = no round today or no groups yet. */
@@ -210,6 +226,11 @@ export async function startRoundReady(profileId: string, tripId: string, which: 
   const scoring = await getTripRoundScoring(profileId, tripId, roundNumber);
   if (scoring === "failed") return "failed";
   return scoring === null || parsReady(scoring);
+}
+
+/** Turn a round on for everyone (Round Moments Step 2): the organizer or a co-organizer; rounds go in order. */
+export async function turnOnTripRound(profileId: string, tripId: string, roundNumber: number) {
+  return createSupabaseServiceRoleClient().rpc("turn_on_trip_round", { p_profile: profileId, p_trip: tripId, p_round_number: roundNumber });
 }
 
 /** Start round for every group in a round: the organizer only. */

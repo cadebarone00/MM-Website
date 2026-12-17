@@ -1,0 +1,49 @@
+# Balata HQ Phase 2 implementation review
+
+**Side:** Website + Server
+
+**Status:** Database persistence layer, Phase 2.3 server APIs and Phase 2.4 Objectives interface implemented locally for review. The migration has only been applied to an in-memory disposable database. No hosted migration or deployment is verified. Objectives use the protected API; Tasks and the other planned modules remain demonstration views.
+
+## Database operations
+
+`supabase/balata_hq_phase2.sql` defines departments, objectives, milestones, tasks, dependencies and minimal audit events. Browser roles have no table or function access. The trusted `service_role` can read and execute `hq_mutate` and `hq_set_task_dependencies`, but cannot directly mutate HQ tables. The server must independently authenticate the session, authorize the platform administrator and supply the verified actor ID; the database function's actor parameter is not proof of identity on its own. The functions recheck the actor's active admin profile. This is compatible with future narrower department authorization, which is not implemented.
+
+`hq_mutate` accepts an allowlisted entity, action and fields; locks an existing record; requires its revision; increments it; validates an eligible newly assigned owner; and writes the audit event in the same transaction. Constraints validate status, priority, dates and objective/milestone links. Completion sets a timestamp, reopening clears it, and archive/restore is restricted to eligible objectives and completed tasks. Archived records must be restored before edits. Audit events contain field names, not description, note or evidence contents. No ordinary hard delete or automatic purge is provided. Audit atomicity depends on all writes going through the controlled functions; privileged database owners can bypass application privileges.
+
+`hq_set_task_dependencies` serializes all dependency graph changes with a transaction-scoped advisory lock, checks the task revision, validates prerequisites, and rejects self-links and indirect cycles. It requires READ COMMITTED isolation so the graph query after acquiring the lock observes the previous committer; other isolation levels fail closed. Direct writes to the dependency table are revoked from the server role. All future graph writers must preserve this locking protocol.
+
+Automatic metric identifiers are limited to reserved `registered_users` and `golf_trips_created` version 1. No adapter or execution engine exists, and automatic current values must remain null. They are unavailable, not zero. Completion is an explicit status change and is never automatically inferred from a metric. Manual health has no predictive calculation.
+
+When `profiles.deleted_at` changes from null, a trigger clears objective/task owner references, increments their revisions, records owner removal and anonymizes the deleted actor in existing HQ audit entries in the same transaction. This handles the project's profile tombstone path. It does not resolve the production policy for deleted actors, account deletion, backup expiry or legal holds; those remain review requirements. A deauthorized but not deleted owner remains referenced for reassignment and cannot be newly assigned.
+
+## Local verification
+
+Run `node scripts/test-hq-phase2.mjs`. It creates fictional roles and profiles in a fresh in-memory PGlite database, applies the migration, and checks unauthorized actors and browser roles, direct server-role write denial, ineligible owners, objective constraints and unavailable automatic values, invalid links, indirect and self cycles, isolation-level rejection, stale revisions, completion/reopening, archive/restore, audit failure rollback and tombstone cleanup. These checks pass locally.
+
+The concurrency design has **not been verified with two simultaneous PostgreSQL sessions**. The local PostgreSQL installation lacks `share/postgres.bki`, so `initdb` could not create a disposable server; Docker was unavailable. PGlite executes the tests in one database session. A real PostgreSQL test must race opposite graph edges and overlapping revisions, verify one graph transaction fails, and rehearse failure/deadlock recovery before production use. The current check cannot prove concurrent behavior.
+
+## Phase 2.3 API contract
+
+Every request independently checks the existing platform-admin session and verifies the profile is not deleted before constructing its privileged data client. Actor IDs come from that check, never request JSON. Mutations call the existing database functions, which recheck the actor. Responses are private and no-store; unexpected database errors are not sent to clients. JSON writes require a matching Origin when supplied, have a 16 KiB limit, and reject unknown fields. The deployment proxy and CSRF behavior still require integration review.
+
+Under `/api/admin/hq`, `GET/POST objectives`, `milestones` and `tasks` list or create; `GET/PATCH {resource}/{id}` reads or updates; `GET tasks/{id}/dependencies` and `PUT` on the same path read or replace dependencies; `GET {resource}/{id}/audit` reads history; `GET departments` and `GET owners` provide active departments and eligible non-deleted admins. There is no permanent deletion endpoint. A create body is `{ "fields": { ... } }`; a patch is `{ "revision": 1, "fields": { ... } }`, or `{ "revision": 1, "action": "archive" }` / `restore` for objectives and tasks. Dependency replacement uses `{ "revision": 1, "prerequisites": ["uuid"] }`. A stale revision returns 409. Invalid requests return 400, unauthenticated requests 401, unavailable resources 404 and unexpected database failures 500. IDs, statuses, dates, fields and pagination are validated server-side; database constraints remain authoritative for relationships and owner eligibility.
+
+Lists use `page` (default 1, maximum 10000) and `limit` (default 25, maximum 100). They return `{items,page,limit,hasMore}` ordered by creation timestamp and ID. Supported filters are `status`, `search` (title), and `objective` for milestones; tasks additionally accept `department`, `owner`, `objective`, `milestone` and `archived` (`active`, `archived`, `all`); objectives accept `department`, `owner` and `archived`. Owners and audit use the same pagination. Offset pagination may shift when records change between requests; it is not a snapshot.
+
+`npx tsx --test lib/hq/apiHandler.test.ts` tests request dispatch with an injected data adapter and fictional identities; it covers authorization, actor injection rejection, create/read/update/archive/restore routing, revision and input validation, filters and pagination, dependencies, origin checking and error redaction. `node scripts/test-hq-phase2.mjs` separately exercises database functions in disposable PGlite. These tests do not constitute an authenticated live-route integration test or a real multi-session concurrency test.
+
+## Remaining production and feature work
+
+- Build the Milestones and Tasks interfaces and verify authenticated Objective and API requests against a disposable full-stack environment. The other planned module screens do not use these tables or APIs.
+- Verify true multi-session concurrency, role privileges on the target Supabase configuration, audit integrity, transaction rollback and the full existing account-deletion workflow against a disposable full-schema PostgreSQL database.
+- Confirm actual administrator accounts; do not assign or change roles automatically. Review department-specific permissions before confidential information is introduced.
+- Resolve retention periods, exceptional deletion, actor anonymization, backups, legal holds, privacy, free-text contents and professional legal review. These remain `review_required`; no production retention or purge is approved.
+- Review migration ordering, deployment, rollback and source definitions separately before any hosted application. Metric sources and automatic execution remain unavailable.
+
+## Phase 2.4 Objectives interface
+
+The protected Objectives page reads and writes only through `/api/admin/hq`. It provides list and detail views, search and status/department/owner/archive filters, pagination, objective creation and editing, eligible owners, lifecycle, priority, health, dates, numeric fields, archive/restore and audit history. A 409 conflict preserves the unsaved form and offers an explicit reload. A failed API or unavailable database shows an error instead of fictional data. The existing page and API authorization checks still apply.
+
+Manual increasing and decreasing objectives use baseline-to-target progress, capped for display; invalid or missing values are unavailable. Manual projects display their entered completion percentage. Milestone progress uses the proportion of completed non-cancelled saved milestones, loaded in the detail view; no milestones or a load failure is unavailable. Automatic sources remain unavailable. A maintenance objective requires a period, but its achievement remains unavailable because the database does not contain a verified series across that period. Health is manual. No metric source or milestone/task editing is added.
+
+`node scripts/test-hq-objectives.cjs` renders the actual component in an isolated browser fixture backed by a disposable in-memory PostgreSQL database. It checks creation and reload, search, status filtering, pagination, archive/restore, stale edit preservation, database failure and desktop/laptop/tablet/mobile widths. This fixture uses its own local test API and fictional account; it is **not** an authenticated test of the Next.js route or Supabase. `npx tsx --test lib/hq/objectiveProgress.test.ts lib/hq/apiHandler.test.ts` checks progress rules and API dispatch separately. Authenticated full-stack verification, simultaneous-session database concurrency, real operator authorization and the production review items above remain open.

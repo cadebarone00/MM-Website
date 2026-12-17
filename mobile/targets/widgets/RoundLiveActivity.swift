@@ -6,12 +6,14 @@ import WidgetKit
 /// Same look as the drawing in the app's Golf tab simulator (mobile/src/components/dev/LiveActivityPreview.tsx) and the
 /// website's /dev → Notifications → Live Activity. Every word and color arrives ready (liveActivityState.ts).
 /// Fonts: the phone's own for now (serif stands in for Spectral); our fonts get bundled in a later step.
+/// Colors: two looks (format.ts LIVE_LOOKS, owner 2026-12-16): Balata (dark green + soft gold, cream text) by default,
+/// the Maroon Masters trip in maroon + MM gold. `state.look` picks one; every color below comes from `Look`.
 struct RoundLiveActivity: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: RoundActivityAttributes.self) { context in
       LockCard(state: context.state)
         .padding(10)
-        .activityBackgroundTint(Color(hex: "#240001"))
+        .activityBackgroundTint(Look.of(context.state).card)
         .activitySystemActionForegroundColor(.white)
         .widgetURL(roundLink(context.attributes))
     } dynamicIsland: { context in
@@ -22,12 +24,12 @@ struct RoundLiveActivity: Widget {
       } compactLeading: {
         CompactLeft(state: context.state)
       } compactTrailing: {
-        SegLine(segs: context.state.islandRight, size: 15)
+        SegLine(segs: context.state.islandRight, look: Look.of(context.state), size: 15)
       } minimal: {
-        SegLine(segs: [context.state.tiny], size: 12)
+        SegLine(segs: [context.state.tiny], look: Look.of(context.state), size: 12)
           .minimumScaleFactor(0.6)
       }
-      .keylineTint(Color.tone("gold"))
+      .keylineTint(Look.of(context.state).gold)
       .widgetURL(roundLink(context.attributes))
     }
   }
@@ -47,15 +49,16 @@ func roundLink(_ attributes: RoundActivityAttributes) -> URL? {
 /// The card: teams (Both, Team) · up to 3 leaderboard rows (Both, Individual) · my status pill (always).
 struct LockCard: View {
   let state: RoundActivityAttributes.ContentState
+  private var look: Look { Look.of(state) }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
       if let header = state.header {
         HStack(spacing: 8) {
-          Image(systemName: "flag.fill").foregroundColor(.tone("gold"))
+          Image(systemName: "flag.fill").foregroundColor(look.gold)
           Text(header)
             .font(.system(size: 15, weight: .bold, design: .serif))
-            .foregroundColor(.white)
+            .foregroundColor(look.text)
             .lineLimit(1)
         }
         .frame(height: 30)
@@ -63,7 +66,7 @@ struct LockCard: View {
       if let teams = state.teams {
         HStack(spacing: 6) {
           TeamCell(team: teams.mine, big: state.board.isEmpty, flip: false)
-          Rectangle().fill(Color.tone("gold").opacity(0.3)).frame(width: 1).padding(.vertical, 6)
+          Rectangle().fill(look.gold.opacity(0.3)).frame(width: 1).padding(.vertical, 6)
           TeamCell(team: teams.other, big: state.board.isEmpty, flip: true)
         }
         .frame(height: state.board.isEmpty ? 50 : 30)
@@ -71,19 +74,19 @@ struct LockCard: View {
       if !state.board.isEmpty {
         VStack(spacing: 2) {
           ForEach(Array(state.board.enumerated()), id: \.offset) { _, row in
-            BoardRow(row: row)
+            BoardRow(row: row, look: look)
           }
         }
       }
       HStack(spacing: 8) {
-        SegLine(segs: state.pillLeft)
+        SegLine(segs: state.pillLeft, look: look)
         Spacer(minLength: 4)
-        SegLine(segs: state.pillRight)
+        SegLine(segs: state.pillRight, look: look)
       }
       .padding(.horizontal, 12)
       .frame(height: 32)
       .background(Capsule().fill(Color.black))
-      .overlay(Capsule().stroke(Color.tone("gold").opacity(0.45), lineWidth: 1))
+      .overlay(Capsule().stroke(look.gold.opacity(0.45), lineWidth: 1))
       .padding(.top, 2)
     }
   }
@@ -123,24 +126,25 @@ struct TeamCell: View {
 /// A leaderboard row: cream rank badge (mine black with a gold edge), name, score to par.
 struct BoardRow: View {
   let row: RoundActivityAttributes.Row
+  let look: Look
 
   var body: some View {
     HStack(spacing: 8) {
       Text(row.pos)
         .font(.system(size: 10, weight: .heavy, design: .serif))
-        .foregroundColor(row.me ? .white : Color(hex: "#4a0f1c"))
+        .foregroundColor(row.me ? look.text : look.badgeText)
         .frame(width: 19, height: 15)
-        .background(RoundedRectangle(cornerRadius: 4).fill(row.me ? Color.black : Color(hex: "#fbf8f1")))
-        .overlay(RoundedRectangle(cornerRadius: 4).stroke(row.me ? Color.tone("gold").opacity(0.55) : Color.clear, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 4).fill(row.me ? Color.black : look.badgeFill))
+        .overlay(RoundedRectangle(cornerRadius: 4).stroke(row.me ? look.gold.opacity(0.55) : Color.clear, lineWidth: 1))
       Text(row.name)
         .font(.system(size: 12, weight: .bold, design: .serif))
-        .foregroundColor(.white)
+        .foregroundColor(look.text)
         .lineLimit(1)
       Spacer(minLength: 4)
       Text(row.score)
         .font(.system(size: 13, weight: .bold))
         .monospacedDigit()
-        .foregroundColor(.tone(row.c))
+        .foregroundColor(look.tone(row.c))
     }
     .frame(height: 20)
   }
@@ -163,9 +167,9 @@ struct CompactLeft: View {
         .font(.system(size: 10, weight: .heavy, design: .serif))
         .foregroundColor(.white)
         .frame(width: 22, height: 19)
-        .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.tone("gold").opacity(0.75), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 4).stroke(Look.of(state).gold.opacity(0.75), lineWidth: 1))
     } else {
-      Image(systemName: "flag.fill").foregroundColor(.tone("gold"))
+      Image(systemName: "flag.fill").foregroundColor(Look.of(state).gold)
     }
   }
 }
@@ -173,13 +177,14 @@ struct CompactLeft: View {
 /// A line of text runs, each bold or not in its own color, on one line; shrinks to 85% before cutting off.
 struct SegLine: View {
   let segs: [RoundActivityAttributes.Seg]
+  let look: Look
   var size: CGFloat = 14
 
   var body: some View {
     segs.reduce(Text("")) { line, seg in
       line + Text(seg.t)
         .font(.system(size: size, weight: seg.b ? .bold : .semibold))
-        .foregroundColor(.tone(seg.c))
+        .foregroundColor(look.tone(seg.c))
     }
     .lineLimit(1)
     .minimumScaleFactor(0.85)
@@ -193,16 +198,34 @@ extension Color {
     Scanner(string: hex.replacingOccurrences(of: "#", with: "")).scanHexInt64(&value)
     self.init(red: Double((value >> 16) & 0xff) / 255, green: Double((value >> 8) & 0xff) / 255, blue: Double(value & 0xff) / 255)
   }
+}
+
+/// The card's colors for one look (format.ts LIVE_LOOKS: keep the hex values the same).
+struct Look {
+  let card: Color
+  let gold: Color
+  let text: Color
+  let badgeFill: Color
+  let badgeText: Color
+
+  static let balata = Look(card: Color(hex: "#123c2d"), gold: Color(hex: "#e2d795"), text: Color(hex: "#fbf8f1"),
+                           badgeFill: Color(hex: "#fbf8f1"), badgeText: Color(hex: "#123c2d"))
+  static let maroonMasters = Look(card: Color(hex: "#3a0b11"), gold: Color(hex: "#dcc495"), text: Color.white,
+                                  badgeFill: Color(hex: "#fbf8f1"), badgeText: Color(hex: "#4a0f1c"))
+
+  static func of(_ state: RoundActivityAttributes.ContentState) -> Look {
+    state.look == "maroonMasters" ? .maroonMasters : .balata
+  }
 
   /// The color names liveActivityState.ts sends.
-  static func tone(_ name: String) -> Color {
+  func tone(_ name: String) -> Color {
     switch name {
-    case "gold": return Color(hex: "#dcc495")
+    case "gold": return gold
     case "red": return Color(hex: "#ef4444")
     case "gray": return Color(hex: "#9a9a9a")
-    case "dim": return Color.white.opacity(0.85)
-    case "faint": return Color.white.opacity(0.65)
-    default: return Color.white
+    case "dim": return text.opacity(0.85)
+    case "faint": return text.opacity(0.65)
+    default: return text
     }
   }
 }

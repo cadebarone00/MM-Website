@@ -71,7 +71,7 @@ export async function sendTripIslands(tripId: string, now = new Date()): Promise
   for (const profileId of people) {
     const golf = tripGolfView(view.trip, snapshot.values as Record<string, unknown>, live, profileId);
     players.set(profileId, myLiveRound({
-      tripId, tripName: view.trip.trip.name, meId: profileId, me: golf.viewerName, rounds: myTripRounds(values, basis as never, placeIds, profileId),
+      tripId, tripName: view.trip.trip.name, tripCode: view.trip.trip.trip_code ?? null, meId: profileId, me: golf.viewerName, rounds: myTripRounds(values, basis as never, placeIds, profileId),
       scoring: live, match: golf.match, structure: golf.structure, setup: snapshot.values as Record<string, unknown>, now, nowLocal, startRound,
     }));
   }

@@ -1,6 +1,7 @@
 import { courseDisplayName } from "@/lib/platform/courseShortName";
 import type { GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
-import type { TripRoundScoring } from "@/lib/platform/tripScoring";
+import { playerStarted, type TripRoundScoring } from "@/lib/platform/tripScoring";
+import { tripModForCode } from "@/lib/platform/tripMods";
 import { liveActivityFromMatch } from "./liveActivityFromMatch.ts";
 import { minutesUntil } from "./format.ts";
 import type { MyTripRound } from "./reminders.ts";
@@ -23,6 +24,8 @@ export const START_PROMPT_MINUTES = 5;
 
 export type MyLiveRoundInput = {
   tripId: string; tripName: string;
+  /** The trip's code (golf_trips.trip_code): the Maroon Masters trip's Live Activity uses its colors (tripMods.ts). */
+  tripCode?: string | null;
   /** My profile id, and my name as the trip's leaderboard shows it (null = not playing on this trip). */
   meId: string; me: string | null;
   /** Every round on the schedule with my tee time (reminders.ts myTripRounds). */
@@ -65,7 +68,7 @@ export function myLiveRound(input: MyLiveRoundInput): MyLiveRound | null {
       const lastSubmit = Math.max(...submits.map((at) => Date.parse(at as string)));
       if (input.now.getTime() - lastSubmit >= OVER_MINUTES * 60000) continue;
       state = round.number >= last ? "final" : "over";
-    } else if (input.startRound ? !!group?.startedAt : entries.length > 0 || (teeAt !== null && teeAt <= nowLocal)) {
+    } else if (input.startRound ? !!group && playerStarted(group, meId) : entries.length > 0 || (teeAt !== null && teeAt <= nowLocal)) {
       state = "live";
     } else if (teeAt !== null && (teeAt <= nowLocal || minutesUntil(teeAt, nowLocal) <= POP_UP_MINUTES)) {
       state = "pre";
@@ -81,7 +84,8 @@ export function myLiveRound(input: MyLiveRoundInput): MyLiveRound | null {
       teeTime: state === "pre" ? teeAt : state === "over" ? next?.teeAt ?? null : null,
       nextCourse: next ? courseDisplayName(next.course) : null, updatedAt,
     });
-    return { key: `${input.tripId}:${round.number}`, activity, nowLocal };
+    const look = tripModForCode(input.tripCode) === "maroon-masters" ? "maroonMasters" as const : "balata" as const;
+    return { key: `${input.tripId}:${round.number}`, activity: { ...activity, look }, nowLocal };
   }
   return null;
 }
@@ -104,7 +108,7 @@ export function startPromptDue(input: Pick<MyLiveRoundInput, "tripId" | "meId" |
     const sheet = input.scoring && input.scoring.roundNumber === round.number ? input.scoring : null;
     const group = sheet?.groups.find((g) => g.players.some((p) => p.profileId === input.meId)) ?? null;
     if (sheet && !group) continue;
-    if (group?.startedAt) continue; // already started
+    if (group && playerStarted(group, input.meId)) continue; // I already pressed Start
     return { tripId: input.tripId, round: round.number, teeAt: round.teeAt };
   }
   return null;

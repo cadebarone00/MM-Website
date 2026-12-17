@@ -20,8 +20,9 @@ import type { TeamPaint } from "./teamPaint.ts";
  * section per competition I'm in (a match with each side's players stacked; "Round n/N of … Comp"), then Start Round.
  * Never "·" between pieces (owner rule).
  */
-export function TripGolfBox({ box, paint, startRound, startReady, onStartRound, scoringRound, onOpenScoring, onOpenMatch }: {
+export function TripGolfBox({ box, paint, startRound, startReady, onStartRound, scoringRound, onOpenScoring, onOpenMatch, now }: {
   box: GolfBox; paint?: [TeamPaint, TeamPaint];
+  /** A simulator's clock ("YYYY-MM-DDTHH:mm"): the countdown uses it instead of the phone's. */ now?: string;
   startRound: number | null; startReady: boolean; onStartRound?: () => void;
   scoringRound: number | null; onOpenScoring?: () => void;
   onOpenMatch: (round: number, matchIndex: number) => void;
@@ -56,7 +57,7 @@ export function TripGolfBox({ box, paint, startRound, startReady, onStartRound, 
         <View style={styles.teeSide}>
           <Text style={styles.label}>TEE TIME</Text>
           <Text style={styles.tee}>{box.teeTime ? teeTimeLabel(box.teeTime) : "TBD"}</Text>
-          {box.phase === "before" && box.teeTime && box.date ? <Countdown target={`${box.date}T${box.teeTime}:00`} /> : null}
+          {box.phase === "before" && box.teeTime && box.date ? <Countdown target={`${box.date}T${box.teeTime}:00`} now={now} /> : null}
         </View>
       </View>
       {box.sections.map((section, i) => <View key={i}>
@@ -70,11 +71,11 @@ export function TripGolfBox({ box, paint, startRound, startReady, onStartRound, 
 }
 
 /** Time to the tee: "2d 4h" a day or more out, else "2:14:33"; "Teeing off" once it's time. Ticks every second. */
-function Countdown({ target }: { target: string }) {
+function Countdown({ target, now: fixed }: { target: string; now?: string }) {
   const styles = useTripColors() === defaultColors ? defaultStyles : modStyles;
-  const [now, setNow] = useState(() => localStamp());
-  useEffect(() => { const timer = setInterval(() => setNow(localStamp()), 1000); return () => clearInterval(timer); }, []);
-  const parts = countdownParts(target, now);
+  const [ticking, setNow] = useState(() => localStamp());
+  useEffect(() => { if (fixed) return; const timer = setInterval(() => setNow(localStamp()), 1000); return () => clearInterval(timer); }, [fixed]);
+  const parts = countdownParts(target, fixed ? `${fixed}:00` : ticking);
   const text = !parts ? "Teeing off" : parts.days ? `${parts.days}d ${parts.hours}h` : `${parts.hours}:${pad(parts.minutes)}:${pad(parts.seconds)}`;
   return <Text style={styles.countdown} accessibilityRole="timer">{text}</Text>;
 }

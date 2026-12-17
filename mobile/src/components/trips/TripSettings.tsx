@@ -207,7 +207,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
         {!!statusText && <Text style={[styles.status, failed && styles.bad]} accessibilityLiveRegion="polite">{statusText}</Text>}
         <TripSettingsDetailContext.Provider value={page !== "home"}><ScrollView contentContainerStyle={{ padding: gutter, paddingTop: page === "home" ? 4 : gutter, gap: page === "home" ? 14 : 8, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
           {page === "home" && <>
-            {/* Edit sits right under Save (owner 2026-12-16); the trip's name, location and dates sit a bit lower. */}
+            {/* Edit sits centered right over the trip name, organizer only (owner 2026-12-16). */}
             {organizer && <Pressable accessibilityRole="button" accessibilityLabel="Edit trip name, location and dates" onPress={() => setEditingDetails(true)} style={styles.tripEdit}>
               <SymbolView name="square.and.pencil" size={17} tintColor={colors.goldBright} /><Text style={styles.tripEditText}>Edit</Text>
             </Pressable>}
@@ -226,7 +226,8 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
                 </View>
               </KeyboardAvoidingView>
             </NativeModal>}
-            <TripShareBoxes trip={trip} invite={invite} canInvite={organizer || invitePermission === true} />
+            {/* Organizer (owner 2026-12-16): the share box sits as far above the section slider (16) as the slider sits above what's under it; the slider doesn't move. */}
+            <View style={organizer && styles.tripShareLowered}><TripShareBoxes trip={trip} invite={invite} canInvite={organizer || invitePermission === true} /></View>
             {organizer ? <GlassSegments items={APP_SECTIONS.map((name) => ({ id: name, text: name }))} value={section}
               onPress={setSection} label="Settings sections" style={styles.tabs} /> : <Text style={styles.playerSettingsTitle}>Trip Settings</Text>}
             {(!organizer || section === "General") && <>
@@ -350,12 +351,13 @@ export function CompetitionTypeTile({ kind, active, onToggle, onOpen }: { kind: 
   const label = kind === "team" ? "Team" : "Individual";
   const title = `${label} Settings`;
   return <View style={styles.competitionTypeTile}>
-    <LiftedBox outline="none" corner={24} style={styles.competitionFeatureCard} contentStyle={styles.competitionFeatureContent}>
+    {/* Same flat rounded fill as the Match Selection / Predict box below it (owner 2026-12-16), not the lifted look. */}
+    <View style={[styles.competitionFeatureCard, styles.competitionFeatureFlat, styles.competitionFeatureContent]}>
       <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onOpen} style={({ pressed }) => [styles.competitionFeaturePress, pressed && { opacity: 0.76 }]}>
         <SymbolView name={kind === "team" ? "person.3.fill" : "person.2.fill"} size={30} weight="medium" tintColor={colors.avatarGold} />
         <View style={styles.competitionFeatureLabel}><Text style={styles.competitionFeatureTitle}>{title}</Text><Text style={styles.competitionFeatureDetail}>Set up this competition</Text></View>
       </Pressable>
-    </LiftedBox>
+    </View>
     <View style={styles.competitionFeatureToggle}>
       <GlassSegments small role="radio" label={`${label} competition`} items={[{ id: "Off", text: "Off" }, { id: "On", text: "On" }]} value={active ? "On" : "Off"} onPress={onToggle} />
     </View>
@@ -691,12 +693,13 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   bottomDanger: { borderColor: "#ff9b9b" },
   bottomDangerText: { color: "#ff9b9b" },
   // Organizer sections use the same Liquid Glass capsule as the Golf tab's segmented selector.
-  tabs: { marginTop: 16, marginBottom: 2 },
+  tabs: { marginTop: 2, marginBottom: 10 }, // what's under the slider sits a bit lower (owner 2026-12-16)
+  tripShareLowered: { marginTop: 14 },
   tripIdentity: { minHeight: 0, alignItems: "stretch", justifyContent: "center", paddingHorizontal: 0, paddingVertical: 0 },
   tripName: { fontFamily: fonts.bold, fontSize: 24, lineHeight: 30, color: colors.cream, textAlign: "center", ...spectralCapCenter(24) },
   tripLocation: { marginTop: 5, fontFamily: fonts.regular, fontSize: 16, color: colors.wizardMuted, textAlign: "center" },
   tripDates: { marginTop: 3, fontFamily: fonts.regular, fontSize: 14, color: colors.wizardMuted, textAlign: "center" },
-  tripEdit: { alignSelf: "flex-end", marginBottom: -2, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 16, backgroundColor: colors.wizardFill },
+  tripEdit: { alignSelf: "center", marginBottom: 4, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 16, backgroundColor: colors.wizardFill },
   // Players have no Edit button above it, so the name still moves down a bit for them too.
   tripIdentityLower: { marginTop: 20 },
   detailsPopupBackdrop: { flex: 1, justifyContent: "center", paddingHorizontal: gutter, backgroundColor: colors.sheetBackdrop },
@@ -715,6 +718,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   competitionDestinations: { flexDirection: "row", gap: 16, marginBottom: 12 },
   competitionTypeTile: { flex: 1 },
   competitionFeatureCard: { minHeight: 176 },
+  competitionFeatureFlat: { overflow: "hidden", borderRadius: 24, backgroundColor: colors.wizardFill },
   competitionFeatureContent: { flex: 1, padding: 14 },
   competitionFeaturePress: { flex: 1, minHeight: 148, justifyContent: "space-between", alignItems: "flex-start", paddingRight: 48 },
   competitionFeatureLabel: { gap: 4 },

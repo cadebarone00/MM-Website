@@ -74,7 +74,7 @@ export async function loadMyLiveRound(now = new Date(), request?: Request): Prom
     const snapshot = await loadSavedTripSetup(view.trip);
     const golf = tripGolfView(view.trip, snapshot.values as Record<string, unknown>, live, meId);
     const mine = myLiveRound({
-      tripId, tripName: view.trip.trip.name, meId, me: golf.viewerName, rounds, scoring: live,
+      tripId, tripName: view.trip.trip.name, tripCode: view.trip.trip.trip_code ?? null, meId, me: golf.viewerName, rounds, scoring: live,
       match: golf.match, structure: golf.structure, setup: snapshot.values as Record<string, unknown>, now, nowLocal, startRound,
     });
     if (mine) found.push(mine);

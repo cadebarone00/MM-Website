@@ -1,4 +1,4 @@
-import { Fragment, useContext, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { AppState, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { useTripLive } from "~/lib/tripLive.ts";
@@ -54,6 +54,10 @@ import { apiRaw } from "~/lib/api.ts";
 import { countOf, isCountingScores, type RoundCompSettings } from "@/lib/platform/roundCompetition";
 import { useTripScroll } from "~/lib/tripScroll.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { Button } from "~/components/Button.tsx";
+import { useStoryShare } from "~/components/share/useStoryShare.tsx";
+import { SHARE_ICON } from "~/lib/shareLink.ts";
+import { firstName, matchWinner, scoreWinner } from "~/lib/storySticker.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
 type Slot = GolfTripSection | "Predict";
@@ -471,7 +475,8 @@ export function TeamSummary({ match, all = match, teams = null, predictOn, showS
         })}
       </View>}
     </LiftedBox>
-    {open && <TeamPointsPopup match={match} teams={teams} paint={paint} scores={[score(0), score(1)]} anchor={open} onClose={() => setOpen(null)} />}
+    {open && <TeamPointsPopup match={match} teams={teams} paint={paint} scores={[score(0), score(1)]} anchor={open} onClose={() => setOpen(null)}
+      finished={!!team && team.available > 0 && team.points[0] + team.points[1] >= team.available} />}
     </Pressable>
   );
 }
@@ -484,8 +489,8 @@ export type TeamRoster = { name: string; players: { name: string; avatarUrl?: st
  * the board, each team side by side in its color with its score, then every player on it (no points yet = 0) with the
  * match points they've earned, best first. Players found only in the matches (no roster) still show on their side.
  */
-function TeamPointsPopup({ match, teams, paint, scores, anchor, onClose }: { match: GolfMatchPreview; teams: TeamRoster[] | null; paint: [TeamPaint, TeamPaint];
-  scores: [string, string]; anchor: { top: number; bottom: number }; onClose: () => void }) {
+function TeamPointsPopup({ match, teams, paint, scores, anchor, finished, onClose }: { match: GolfMatchPreview; teams: TeamRoster[] | null; paint: [TeamPaint, TeamPaint];
+  scores: [string, string]; anchor: { top: number; bottom: number }; /** Every team point is decided: Share shows (spec "Integrations pack"). */ finished: boolean; onClose: () => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const glass = useGlass();
@@ -498,6 +503,11 @@ function TeamPointsPopup({ match, teams, paint, scores, anchor, onClose }: { mat
     const rows = [...names].map((name) => ({ name, points: earned.find((e) => e.name === name)?.points ?? 0 }))
       .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
     return { name: teams?.[i]?.name || match.sides[i].name, rows };
+  });
+  const story = useStoryShare();
+  const shareStandings = () => story.share({
+    kind: "standings", eyebrow: "Team competition", scores, winner: scoreWinner(scores),
+    teams: [{ name: columns[0].name, color: paint[0].onDark, base: paint[0].base }, { name: columns[1].name, color: paint[1].onDark, base: paint[1].base }],
   });
   // Under the board when it fits, otherwise over it.
   const room = height - anchor.bottom - 40;
@@ -519,7 +529,9 @@ function TeamPointsPopup({ match, teams, paint, scores, anchor, onClose }: { mat
             </View>) : <Text style={styles.muted}>No players yet</Text>}
           </View>)}
         </View>
+        {finished && <Button label="Share final standings" icon={SHARE_ICON} variant="primary" disabled={story.busy} onPress={shareStandings} style={{ marginTop: 12 }} />}
       </View>
+      {story.element}
     </Pressable>
   </Modal>;
 }
@@ -562,6 +574,14 @@ function RoundStats({ side, align }: { side?: GolfMatchSide; align: "left" | "ri
   );
 }
 
+/**
+ * The round the organizer has turned on (Round Moments Step 2), from the trip page; null = none. Its matches that haven't
+ * teed off show "STARTING" over the tee time instead of "TEE TIME".
+ */
+export const TurnedOnRound = createContext<number | null>(null);
+/** Inside one round's matches: is that round turned on? (MatchCardBody reads it.) */
+const MatchesStarting = createContext(false);
+
 /** The round's matches: Match n, each side and its score, the status (tee time / THRU / final) in the middle. */
 function Matches({ full, match, course, format, roundStarted, showStats, predictOn, paint, setup, onMatchSelection, pairs = false }: { /** A Pairs trip: each side is a pair, not a team. */ pairs?: boolean; full: GolfMatchPreview; match: GolfMatchPreview; /** The round's course and format line, as the round header shows them. */ course: string | null; format: string | null; roundStarted: boolean; showStats: boolean; predictOn: boolean; paint: [TeamPaint, TeamPaint]; setup?: Record<string, unknown>; onMatchSelection?: (round: number) => void }) {
   const colors = useTripColors();
@@ -582,6 +602,7 @@ function Matches({ full, match, course, format, roundStarted, showStats, predict
   const pairNames = (pairing: GolfMatchPairing): [string, string] => [pairing.left, pairing.right].map((side) =>
     (side && "golfers" in side ? side.golfers.map((g) => g.name.split(" ")[0]).join(" / ") : "") || side?.name || "Pair") as [string, string];
   const views = pairings.map((pairing) => matchBoxView(pairing, { net: showNet, roundStarted, predictOn, showStats }));
+  const starting = useContext(TurnedOnRound) === match.round;
   // The bottom row (owner 2026-12-16): each side's FWY % / GIR % / PPG from this round's leaderboard, a team's players
   // averaged. Player Stats off for the round = the labels with no numbers.
   const sideStatsOf = (view: MatchBoxView): [MatchSideStats, MatchSideStats] | null =>
@@ -589,6 +610,7 @@ function Matches({ full, match, course, format, roundStarted, showStats, predict
   if (!pairings.length && pairs) return <Empty text="Matchups will show here" />;
   if (!pairings.length) return setup ? <MatchDraftLine setup={setup} match={match} onOpen={onMatchSelection ? () => onMatchSelection(match.round) : undefined} /> : <Empty text="Your matchups will show here" />;
   return (
+    <MatchesStarting.Provider value={starting}>
     <View style={{ gap: 10, marginTop: 12 }}>
       {scoring === "Both" && <View style={styles.matchScoring}><GrossNetPill net={net} onNet={setNet} /></View>}
       {scoring === "Net" && <View style={styles.matchScoring}><Text style={[styles.netLabel, { fontSize: 9 }]}>NET SCORING</Text></View>}
@@ -600,6 +622,7 @@ function Matches({ full, match, course, format, roundStarted, showStats, predict
       {opened !== null && original[opened] && <MatchSheet match={full} pairing={original[opened]} number={offset + opened + 1} net={showNet} teamNames={pairs ? pairNames(original[opened]) : teamNames}
         paint={paint} predictOn={predictOn} showStats={showStats} roundStarted={roundStarted} course={course} format={format} onClose={() => setOpened(null)} />}
     </View>
+    </MatchesStarting.Provider>
   );
 }
 
@@ -745,7 +768,22 @@ export function MatchSheet({ match, pairing, number, net, teamNames, paint, pred
   const ids = [...view.left.names, ...view.right.names].map((name) => trip?.profileIdOf(name) ?? null).filter((id): id is string => !!id);
   const players = useMatchComments(trip?.tripId ?? null, pairing.round ?? match.round, ids);
   const comments = !trip || !ids.length ? undefined : players ? matchCommentSummary(ids.map((id) => players[id])) : null;
-  return <TripMatchDetail match={match} pairing={pairing} net={net} teamNames={teamNames} paint={paint} onClose={onClose}
+  // A finished match: Share → Instagram Story sticker or the sticker picture (spec "Integrations pack", Part 1).
+  const story = useStoryShare();
+  const shareMatch = () => {
+    if (view.status.kind !== "final") return;
+    const names = (side: typeof view.left) => side.names.length ? side.names.map(firstName) : side.fallback ? [side.fallback] : [];
+    story.share({
+      kind: "match", eyebrow: `Match ${number}`, course: real(course) ? courseDisplayName(real(course)!) : null,
+      teams: [{ name: teamNames[0], color: paint[0].onDark, base: paint[0].base }, { name: teamNames[1], color: paint[1].onDark, base: paint[1].base }],
+      players: [names(view.left), names(view.right)], result: view.status.text, winner: matchWinner(view.leader, view.status.text),
+    });
+  };
+  const footer = view.status.kind === "final" ? <View>
+    <Button label="Share" icon={SHARE_ICON} variant="primary" disabled={story.busy} onPress={shareMatch} />
+    {story.element}
+  </View> : undefined;
+  return <TripMatchDetail match={match} pairing={pairing} net={net} teamNames={teamNames} paint={paint} onClose={onClose} footer={footer}
     header={<MatchBox number={number} course={real(course)} format={formatLine} teamNames={teamNames} view={view} paint={paint} comments={comments} />} />;
 }
 
@@ -756,6 +794,7 @@ function MatchCardBody({ number, status, leader, paint, left, right, winPct, sta
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const starting = useContext(MatchesStarting);
   return (
     <>
       <Text style={styles.matchNumber}>MATCH {number}</Text>
@@ -768,7 +807,7 @@ function MatchCardBody({ number, status, leader, paint, left, right, winPct, sta
           {status.kind === "final" ? <Text style={styles.matchStatus} accessibilityLabel={`Final ${status.text}`}>F</Text>
             : status.kind === "thru" ? <View><Text style={[styles.matchThru, styles.matchAbove]}>THRU</Text><Text style={styles.matchStatus}>{status.holes || " "}</Text></View>
             : <View accessibilityLabel={`Tees off ${teeTimeLabel(status.time) || "time not set"}`}>
-                <Text style={[styles.matchThru, styles.matchAbove]} numberOfLines={1}>TEE TIME</Text>
+                <Text style={[styles.matchThru, styles.matchAbove]} numberOfLines={1}>{starting ? "STARTING" : "TEE TIME"}</Text>
                 <Text style={styles.matchStatus} numberOfLines={1} adjustsFontSizeToFit>{teeTimeLabel(status.time) || "TBD"}</Text>
               </View>}
         </View>

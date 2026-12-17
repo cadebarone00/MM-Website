@@ -1,5 +1,5 @@
 import { Image, Pressable, StyleSheet, Text, View, type TextStyle } from "react-native";
-import { formatPoints, formatToPar, liveLeaderboard, LIVE_CARD_BACKGROUND, liveTeamText, matchMark, opponentLabel, pillStatus, resultTone, thruLabel } from "@/lib/notifications/format";
+import { formatPoints, formatToPar, liveLeaderboard, LIVE_LOOKS, liveTeamText, matchMark, opponentLabel, pillStatus, resultTone, thruLabel } from "@/lib/notifications/format";
 import type { LiveRoundActivity } from "@/lib/notifications/types";
 import { fonts } from "~/lib/theme.ts";
 
@@ -9,10 +9,12 @@ import { fonts } from "~/lib/theme.ts";
  * Golf tab simulator can show it over the real screen. The real one is Swift (ActivityKit); see the spec
  * "Live Activity in Swift" in project_specs.md. Rules: lib/notifications/format.ts.
  */
-const GOLD = "#dcc495";
 const ICON = require("../../../assets/icon.png");
-const parColor = (toPar: number) => (toPar < 0 ? "#ef4444" : toPar === 0 ? GOLD : "#ffffff");
-const toneColor = (result: string) => { const tone = resultTone(result); return tone === "win" ? GOLD : tone === "loss" ? "#9a9a9a" : "#ffffff"; };
+/** The card's colors (format.ts LIVE_LOOKS, same as the Swift widget): Balata by default, the Maroon Masters trip in MM colors. */
+type Look = (typeof LIVE_LOOKS)["balata"];
+const lookOf = (activity: LiveRoundActivity): Look => LIVE_LOOKS[activity.look ?? "balata"];
+const parColor = (toPar: number, look: Look) => (toPar < 0 ? "#ef4444" : toPar === 0 ? look.gold : look.text);
+const toneColor = (result: string, look: Look) => { const tone = resultTone(result); return tone === "win" ? look.gold : tone === "loss" ? "#9a9a9a" : look.text; };
 
 export type IslandMode = "off" | "compact" | "expanded" | "tiny" | "lock";
 
@@ -31,19 +33,20 @@ export function DynamicIsland({ activity, nowLocal, mode, onPress }: { activity:
 function CompactInside({ activity, nowLocal }: { activity: LiveRoundActivity; nowLocal: string }) {
   const status = pillStatus(activity, nowLocal);
   const mine = activity.leaderboard?.find((row) => row.me);
+  const look = lookOf(activity);
   return <>
     <View style={styles.compactSide}>
       {activity.teams ? <>
-        <Text style={[styles.compactPoints, { color: liveTeamText(activity.teams.mine.onDark) }]}>{formatPoints(activity.teams.mine.points)}</Text>
-        <Text style={[styles.compactPoints, { color: liveTeamText(activity.teams.other.onDark) }]}>{formatPoints(activity.teams.other.points)}</Text>
-      </> : mine ? <View style={[styles.rank, styles.rankIsland]}><Text style={[styles.rankText, { color: "#fff" }]}>{mine.position}</Text></View>
+        <Text style={[styles.compactPoints, { color: liveTeamText(activity.teams.mine.onDark, look.card) }]}>{formatPoints(activity.teams.mine.points)}</Text>
+        <Text style={[styles.compactPoints, { color: liveTeamText(activity.teams.other.onDark, look.card) }]}>{formatPoints(activity.teams.other.points)}</Text>
+      </> : mine ? <View style={[styles.rank, styles.rankIsland, { borderColor: look.gold }]}><Text style={[styles.rankText, { color: "#fff" }]}>{mine.position}</Text></View>
         : <Image source={ICON} style={styles.logo} />}
     </View>
     <View style={styles.compactSide}>
       {status.kind === "countdown" && <><Text style={styles.compactBig}>{status.minutes}</Text><Text style={styles.compactSmall}>{status.clock}</Text></>}
-      {status.kind === "live" && <><Text style={[styles.compactBig, { color: parColor(activity.toPar) }]}>{status.toPar}</Text>{status.mark && <Arrow mark={status.mark} style={styles.compactBig} />}<Text style={styles.compactSmall}>{thruLabel(activity) === "F" ? "F" : status.thru}</Text></>}
+      {status.kind === "live" && <><Text style={[styles.compactBig, { color: parColor(activity.toPar, look) }]}>{status.toPar}</Text>{status.mark && <Arrow mark={status.mark} style={styles.compactBig} gold={look.gold} />}<Text style={styles.compactSmall}>{thruLabel(activity) === "F" ? "F" : status.thru}</Text></>}
       {status.kind === "next" && <><Text style={styles.compactSmall}>Next</Text><Text style={styles.compactBig}>{status.clock}</Text></>}
-      {status.kind === "result" && <Text style={[styles.compactBig, { color: toneColor(status.result) }]}>{status.result}</Text>}
+      {status.kind === "result" && <Text style={[styles.compactBig, { color: toneColor(status.result, look) }]}>{status.result}</Text>}
     </View>
   </>;
 }
@@ -51,7 +54,8 @@ function CompactInside({ activity, nowLocal }: { activity: LiveRoundActivity; no
 /** When another app's Live Activity is also running: about 3 characters in a circle. */
 function TinyCircle({ activity, nowLocal }: { activity: LiveRoundActivity; nowLocal: string }) {
   const status = pillStatus(activity, nowLocal);
-  return <View style={styles.tiny}><Text style={[styles.tinyText, status.kind === "result" && { color: toneColor(status.result) }]} numberOfLines={1} adjustsFontSizeToFit>{status.tiny}</Text></View>;
+  const look = lookOf(activity);
+  return <View style={styles.tiny}><Text style={[styles.tinyText, { color: look.gold }, status.kind === "result" && { color: toneColor(status.result, look) }]} numberOfLines={1} adjustsFontSizeToFit>{status.tiny}</Text></View>;
 }
 
 /** A locked iPhone: date, clock and the Live Activity card. Tap anywhere to unlock (close). */
@@ -69,23 +73,24 @@ export function LockScreen({ activity, nowLocal, onClose }: { activity: LiveRoun
 }
 
 /** The card: teams (Both, Team) · 3-row leaderboard (Both, Individual) · my status pill (always). */
-function ActivityBody({ activity, nowLocal, island = false }: { activity: LiveRoundActivity; nowLocal: string; island?: boolean }) {
+export function ActivityBody({ activity, nowLocal, island = false }: { activity: LiveRoundActivity; nowLocal: string; island?: boolean }) {
   const board = liveLeaderboard(activity.leaderboard ?? []);
   const header = !activity.teams;
-  return <View style={island ? undefined : styles.card}>
-    {header && <View style={styles.roundLine}><Image source={ICON} style={styles.roundIcon} /><Text style={styles.roundName} numberOfLines={1}>{activity.groupName}</Text></View>}
+  const look = lookOf(activity);
+  return <View style={island ? undefined : [styles.card, { backgroundColor: look.card }]}>
+    {header && <View style={styles.roundLine}><Image source={ICON} style={styles.roundIcon} /><Text style={[styles.roundName, { color: look.text }]} numberOfLines={1}>{activity.groupName}</Text></View>}
     {activity.teams && <View style={styles.teams}>
       {[activity.teams.mine, activity.teams.other].map((team, index) => <View key={index} style={[styles.team, index === 1 && styles.teamRight, !board.rows.length && styles.teamBig]}>
-        <Text style={[styles.teamName, { color: liveTeamText(team.onDark) }, !board.rows.length && { fontSize: 15 }]} numberOfLines={1}>{team.name}</Text>
-        <Text style={[styles.teamPoints, { color: liveTeamText(team.onDark) }, !board.rows.length && { fontSize: 26 }]}>{formatPoints(team.points)}</Text>
+        <Text style={[styles.teamName, { color: liveTeamText(team.onDark, look.card) }, !board.rows.length && { fontSize: 15 }]} numberOfLines={1}>{team.name}</Text>
+        <Text style={[styles.teamPoints, { color: liveTeamText(team.onDark, look.card) }, !board.rows.length && { fontSize: 26 }]}>{formatPoints(team.points)}</Text>
       </View>)}
-      <View style={styles.teamDivider} />
+      <View style={[styles.teamDivider, { borderLeftColor: look.gold, opacity: 0.3 }]} />
     </View>}
     {board.rows.length > 0 && <View style={styles.board}>
       {board.rows.map((row) => <View key={row.name} style={styles.boardRow}>
-        <View style={[styles.rank, row.me && styles.rankMe]}><Text style={[styles.rankText, row.me && { color: "#fff" }]}>{row.position}</Text></View>
-        <Text style={styles.boardName} numberOfLines={1}>{row.name}</Text>
-        <Text style={[styles.boardScore, { color: parColor(row.toPar) }]}>{formatToPar(row.toPar)}</Text>
+        <View style={[styles.rank, { backgroundColor: look.badgeFill }, row.me && styles.rankMe, row.me && { borderColor: look.gold }]}><Text style={[styles.rankText, { color: look.badgeText }, row.me && { color: look.text }]}>{row.position}</Text></View>
+        <Text style={[styles.boardName, { color: look.text }]} numberOfLines={1}>{row.name}</Text>
+        <Text style={[styles.boardScore, { color: parColor(row.toPar, look) }]}>{formatToPar(row.toPar)}</Text>
       </View>)}
     </View>}
     <StatusPill activity={activity} nowLocal={nowLocal} />
@@ -95,33 +100,35 @@ function ActivityBody({ activity, nowLocal, island = false }: { activity: LiveRo
 /** My round, by step: popped up → tee time + opponent; live → match, score, thru; over → result + next tee; final → result. */
 function StatusPill({ activity, nowLocal }: { activity: LiveRoundActivity; nowLocal: string }) {
   const status = pillStatus(activity, nowLocal);
+  const look = lookOf(activity);
   const opponent = activity.match ? opponentLabel(activity.match.opponents) : "";
   const vs = opponent ? ` vs ${opponent}` : "";
-  const score = <Text style={[styles.pillBold, { color: parColor(activity.toPar) }]}>{formatToPar(activity.toPar)}</Text>;
+  const bold = [styles.pillBold, { color: look.text }];
+  const score = <Text style={[styles.pillBold, { color: parColor(activity.toPar, look) }]}>{formatToPar(activity.toPar)}</Text>;
   let left: React.ReactNode = null;
   let right: React.ReactNode = null;
   if (status.kind === "countdown") {
-    left = <>Tee <Text style={styles.pillBold}>{status.clock}</Text>{opponent ? vs : ` · ${activity.course}`}</>;
-    right = <Text style={styles.pillBold}>{status.minutes}</Text>;
+    left = <>Tee <Text style={bold}>{status.clock}</Text>{opponent ? vs : ` · ${activity.course}`}</>;
+    right = <Text style={bold}>{status.minutes}</Text>;
   } else if (status.kind === "live") {
-    left = activity.match ? <>{status.mark && <Arrow mark={status.mark} style={styles.pillBold} />}{vs}</> : `Round ${activity.round} · ${activity.course}`;
+    left = activity.match ? <>{status.mark && <Arrow mark={status.mark} style={styles.pillBold} gold={look.gold} />}{vs}</> : `Round ${activity.round} · ${activity.course}`;
     right = <>{score} · {thruLabel(activity) === "F" ? "Final" : thruLabel(activity)}</>;
   } else if (status.kind === "next") {
-    left = activity.result ? <><Text style={[styles.pillBold, { color: toneColor(activity.result) }]}>{activity.result}</Text>{vs}</> : <>Round {activity.round} · {score}</>;
-    right = <><Text style={styles.pillBold}>{status.clock}</Text>{activity.nextCourse ? ` · ${activity.nextCourse}` : ""}</>;
+    left = activity.result ? <><Text style={[styles.pillBold, { color: toneColor(activity.result, look) }]}>{activity.result}</Text>{vs}</> : <>Round {activity.round} · {score}</>;
+    right = <><Text style={bold}>{status.clock}</Text>{activity.nextCourse ? ` · ${activity.nextCourse}` : ""}</>;
   } else {
-    left = <><Text style={[styles.pillBold, { color: toneColor(status.result) }]}>{status.result}</Text>{vs}</>;
+    left = <><Text style={[styles.pillBold, { color: toneColor(status.result, look) }]}>{status.result}</Text>{vs}</>;
     right = "Final";
   }
-  return <View style={styles.pill}>
-    <Text style={[styles.pillText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{left}</Text>
-    <Text style={[styles.pillText, { flexShrink: 1, textAlign: "right" }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{right}</Text>
+  return <View style={[styles.pill, { borderColor: look.gold }]}>
+    <Text style={[styles.pillText, { color: look.text, opacity: 0.85, flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{left}</Text>
+    <Text style={[styles.pillText, { color: look.text, opacity: 0.85, flexShrink: 1, textAlign: "right" }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{right}</Text>
   </View>;
 }
 
 /** "3▲" = 3 up, "2▼" = 2 down, "AS" = all square; gold. */
-function Arrow({ mark, style }: { mark: NonNullable<ReturnType<typeof matchMark>>; style: TextStyle }) {
-  return <Text style={[style, { color: GOLD }]}>{mark.direction === "even" ? "AS" : `${mark.holes}${mark.direction === "up" ? "▲" : "▼"}`}</Text>;
+function Arrow({ mark, style, gold }: { mark: NonNullable<ReturnType<typeof matchMark>>; style: TextStyle; gold: string }) {
+  return <Text style={[style, { color: gold }]}>{mark.direction === "even" ? "AS" : `${mark.holes}${mark.direction === "up" ? "▲" : "▼"}`}</Text>;
 }
 
 const styles = StyleSheet.create({
@@ -134,7 +141,7 @@ const styles = StyleSheet.create({
   tinyRow: { position: "absolute", top: 11, alignSelf: "center", flexDirection: "row", gap: 8, zIndex: 20 },
   tinyCamera: { width: 126, height: 37, borderRadius: 20, backgroundColor: "#000" },
   tiny: { width: 37, height: 37, borderRadius: 19, backgroundColor: "#000", alignItems: "center", justifyContent: "center", paddingHorizontal: 3 },
-  tinyText: { fontFamily: fonts.capsBold, fontSize: 12, color: GOLD },
+  tinyText: { fontFamily: fonts.capsBold, fontSize: 12 },
   expanded: { position: "absolute", top: 11, left: 10, right: 10, maxWidth: 372, alignSelf: "center", paddingTop: 50, paddingHorizontal: 16, paddingBottom: 16, borderRadius: 44, backgroundColor: "#000", zIndex: 20 },
   lock: { ...StyleSheet.absoluteFill, zIndex: 30, backgroundColor: "#2b0a12", alignItems: "center", paddingTop: 70, paddingHorizontal: 12 },
   lockIcon: { fontSize: 16, color: "#fff" },
@@ -142,7 +149,7 @@ const styles = StyleSheet.create({
   lockClock: { fontSize: 88, fontWeight: "700", color: "rgba(255,255,255,0.95)", lineHeight: 96 },
   lockCard: { alignSelf: "stretch", marginTop: 24 },
   lockHint: { position: "absolute", bottom: 40, fontSize: 13, color: "rgba(255,255,255,0.5)" },
-  card: { maxHeight: 160, padding: 10, borderRadius: 22, backgroundColor: LIVE_CARD_BACKGROUND, overflow: "hidden" },
+  card: { maxHeight: 160, padding: 10, borderRadius: 22, overflow: "hidden" },
   roundLine: { flexDirection: "row", alignItems: "center", gap: 8, height: 30 },
   roundIcon: { width: 24, height: 24, borderRadius: 6 },
   roundName: { fontFamily: fonts.bold, fontSize: 15, color: "#fff", flexShrink: 1 },

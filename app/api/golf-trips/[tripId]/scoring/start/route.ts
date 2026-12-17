@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentProfileForRequest } from "@/lib/profile/currentProfile";
 import { isGolfTripId } from "@/lib/platform/golfTripCreate";
-import { scoringFailure, startRoundReady, startTripGroup, startTripRoundAll } from "@/lib/platform/tripScoringServer";
+import { scoringFailure, startRoundReady, startTripGroup, startTripRoundAll, turnOnTripRound } from "@/lib/platform/tripScoringServer";
 import { NO_COURSE_YET } from "@/lib/platform/tripScoring";
 import { pushIslands } from "@/lib/notifications/islandPushServer";
 import { pushTripGroupStarted, pushTripRoundStarted } from "@/lib/notifications/friendRoundPushes";
@@ -12,8 +12,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Start round (project_specs.md "Start round: a group starts its round, and that locks it"):
- * `{ groupId }` — a player in that group, or the organizer, starts it for the whole group (a second tap changes nothing);
- * `{ roundNumber, all: true }` — the organizer starts every group of that round.
+ * `{ groupId }` — Round Moments Step 2 (supabase/golf_trip_round_moments.sql): stamps MY Start; the group counts as
+ *   started once all but one pressed. The organizer outside the group turns the round on (old app builds' button);
+ * `{ roundNumber, turnOn: true }` — the organizer / a co-organizer turns the round on for everyone (rounds go in order);
+ * `{ roundNumber, all: true }` — old app builds' "start everyone": now also turns the round on.
  * The database (supabase/golf_trip_start_round.sql) checks who may; scores are refused until a group has started.
  * Not before the round's course + pars are set (owner rule 2026-11-29): 409 with NO_COURSE_YET.
  */
@@ -32,6 +34,18 @@ async function savePOST(request: Request, { params }: { params: Promise<{ tripId
       if (ready === "failed") return NextResponse.json({ ok: false, error: "Couldn't start the round. Try again." }, { status: 503 });
       return ready ? null : NextResponse.json({ ok: false, error: NO_COURSE_YET, reason: "no-course" }, { status: 409 });
     };
+
+    if (body?.turnOn === true) {
+      const round = body.roundNumber;
+      if (typeof round !== "number" || !Number.isInteger(round) || round < 1 || round > 62) return NextResponse.json({ ok: false, error: "Invalid request." }, { status: 400 });
+      const blocked = await notReady({ roundNumber: round });
+      if (blocked) return blocked;
+      const { data, error } = await turnOnTripRound(me, tripId, round);
+      if (error) { const f = scoringFailure(error); return NextResponse.json({ ok: false, error: f.error }, { status: f.status }); }
+      pushIslands(tripId);
+      const on = data as { roundNumber: number; turnedOnAt: string; turnedOnBy: string };
+      return NextResponse.json({ ok: true, turnedOnAt: on.turnedOnAt, turnedOnBy: on.turnedOnBy });
+    }
 
     if (body?.all === true) {
       const round = body.roundNumber;
@@ -52,11 +66,13 @@ async function savePOST(request: Request, { params }: { params: Promise<{ tripId
     if (blocked) return blocked;
     const { data, error } = await startTripGroup(me, tripId, groupId);
     if (error) { const f = scoringFailure(error); return NextResponse.json({ ok: false, error: f.error }, { status: f.status }); }
-    const started = data as { startedAt: string; startedBy: string };
-    pushTripGroupStarted(groupId); // friends' live rounds: "started a round" (once each)
-    pushFollowersGroupStarted(tripId, groupId); // Balata Live followers: the round's first group (owner 2026-12-16)
+    const started = data as { startedAt: string | null; startedBy: string | null; myStartedAt?: string | null };
+    if (started.startedAt) {
+      pushTripGroupStarted(groupId); // friends' live rounds: "started a round" (once each)
+      pushFollowersGroupStarted(tripId, groupId); // Balata Live followers: the round's first group (owner 2026-12-16)
+    }
     pushIslands(tripId); // the island goes live on the group's phones, even closed (S4)
-    return NextResponse.json({ ok: true, startedAt: started.startedAt, startedBy: started.startedBy });
+    return NextResponse.json({ ok: true, startedAt: started.startedAt, startedBy: started.startedBy, myStartedAt: started.myStartedAt ?? null });
   } catch (error) {
     console.error("Start round failed:", error instanceof Error ? error.message : error);
     return NextResponse.json({ ok: false, error: "Couldn't start the round. Try again." }, { status: 503 });

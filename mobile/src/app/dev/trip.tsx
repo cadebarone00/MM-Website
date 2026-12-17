@@ -109,7 +109,11 @@ export default function TripSimulator() {
   // The Golf tab picks it up on its next refresh (a few seconds).
   useMemo(() => setMockMatchComments(matchComments), [matchComments]);
   useMemo(() => setMockFollowers(followersPick), [followersPick]);
-  const live = useMemo(() => golfTabLiveActivity(sample, competition, state), [sample, competition, state]);
+  // The Look switch also picks the Live Activity's colors (Balata green, or the Maroon Masters maroon).
+  const live = useMemo(() => {
+    const found = golfTabLiveActivity(sample, competition, state);
+    return found && { ...found, activity: { ...found.activity, look: look === "maroon" ? "maroonMasters" as const : "balata" as const } };
+  }, [sample, competition, state, look]);
   const overlay = !live || island === "off" ? null : island === "lock"
     ? <LockScreen activity={live.activity} nowLocal={live.nowLocal} onClose={() => setIsland("compact")} />
     : <DynamicIsland activity={live.activity} nowLocal={live.nowLocal} mode={island} onPress={() => setIsland(island === "compact" ? "expanded" : "compact")} />;
