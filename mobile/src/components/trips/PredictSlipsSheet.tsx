@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SELL_HOLD_MS } from "@/lib/platform/predictBook";
+import type { PnlRow } from "@/lib/platform/predictLeaderboard";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
@@ -29,7 +31,8 @@ const when = (at?: number) => at ? new Date(at).toLocaleString("en-US", { month:
  * what it's worth now, and Sell (after the 10-minute hold). My total P&L top right.
  */
 /** `title` / `readOnly` (owner 2026-12-08): someone else's slips from the leaderboard — their name, no Sell. */
-export function PredictSlipsSheet({ slips, onSell, busy, onClose, format, title = "Slips", readOnly = false }: { slips: Slip[]; onSell: (index: number) => void; busy: boolean; onClose: () => void; format: (p: number) => string; title?: string; readOnly?: boolean }) {
+/** `onBack` (owner 2026-12-17): a back arrow before the title, e.g. back to the leaderboard. */
+export function PredictSlipsSheet({ slips, onSell, busy, onClose, format, title = "Slips", readOnly = false, onBack, stats }: { stats?: PnlRow; slips: Slip[]; onSell: (index: number) => void; busy: boolean; onClose: () => void; format: (p: number) => string; title?: string; readOnly?: boolean; onBack?: () => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const pnl = slips.reduce((a, s) => a + s.value - s.paid, 0); // open: worth now; paid out: what it paid
@@ -43,12 +46,24 @@ export function PredictSlipsSheet({ slips, onSell, busy, onClose, format, title 
     <SlideUp glass onClose={onClose}>
       <SafeAreaView style={styles.page} edges={["bottom"]}>
         <View style={styles.top}>
+          {onBack && <Pressable accessibilityRole="button" accessibilityLabel="Back to the leaderboard" hitSlop={12} onPress={onBack} style={styles.back}>
+            <Ionicons name="chevron-back" size={26} color={colors.cream} />
+          </Pressable>}
           <Text style={styles.title} numberOfLines={1}>{title}</Text>
           <View style={styles.pnl} accessibilityLabel={`Profit and loss ${signed(pnl)} coins`}>
             <Text style={styles.pnlLabel}>PnL</Text>
-            <Text style={[styles.pnlValue, { color: pnl >= 0 ? "#7fd39a" : "#ff9a9a" }]}>{signed(pnl)}</Text>
+            <Text style={[styles.pnlValue, { color: pnl > 0 ? "#7fd39a" : pnl < 0 ? "#ff9a9a" : colors.cream }]}>{signed(pnl)}</Text>
           </View>
         </View>
+        {/* Their numbers from the leaderboard (owner 2026-12-17): Bets, Open, Closed, biggest Win, biggest Loss (PnL stays top right). */}
+        {stats && <View style={styles.stats} accessibilityLabel={`${stats.bets} bets, ${stats.open} open, ${stats.closed} closed, biggest win ${signed(stats.bestWin)}, biggest loss ${signed(stats.worstLoss)}`}>
+          {([["Bets", String(stats.bets), null], ["Open", String(stats.open), null], ["Closed", String(stats.closed), null],
+            ["Win", stats.bestWin ? signed(stats.bestWin) : "—", stats.bestWin], ["Loss", stats.worstLoss ? signed(stats.worstLoss) : "—", stats.worstLoss]] as const).map(([label, value, money]) => (
+            <View key={label} style={styles.stat}>
+              <Text style={styles.pnlLabel}>{label}</Text>
+              <Text style={[styles.statValue, money !== null && money !== 0 && { color: money > 0 ? "#7fd39a" : "#ff9a9a" }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+            </View>))}
+        </View>}
         {/* Open | Closed (owner 2026-12-08): the chosen one white, the other grey. */}
         <View style={styles.tabs} accessibilityRole="tablist" accessibilityLabel="Open or closed bets">
           {(["open", "closed"] as const).map((t) => <Pressable key={t} accessibilityRole="tab" accessibilityState={{ selected: tab === t }} onPress={() => setTab(t)} hitSlop={8} style={styles.tab}>
@@ -121,11 +136,15 @@ function Row({ label, value, styles, bold = false, color, faded = false }: { lab
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   page: { flex: 1 }, // SlideUp draws the background (Liquid Glass on iOS 26)
   top: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: gutter, paddingTop: 4, paddingBottom: 10 },
+  back: { marginLeft: -6, marginRight: 2 },
   title: { flex: 1, fontFamily: fonts.bold, fontSize: 24, color: colors.cream },
   pnl: { alignItems: "flex-end" },
   pnlLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: white(0.5) },
   pnlValue: { fontFamily: fonts.bold, fontSize: 20, fontVariant: ["tabular-nums"] },
   tabs: { flexDirection: "row", gap: 22, paddingHorizontal: gutter, paddingBottom: 12 },
+  stats: { flexDirection: "row", paddingHorizontal: gutter, paddingBottom: 14, gap: 6 },
+  stat: { flex: 1, alignItems: "center", gap: 2 },
+  statValue: { fontFamily: fonts.bold, fontSize: 16, color: colors.white, fontVariant: ["tabular-nums"] },
   tab: { paddingVertical: 2 },
   tabText: { fontFamily: fonts.bold, fontSize: 16, color: white(0.4) },
   tabTextOn: { color: colors.white },

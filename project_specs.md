@@ -1,3 +1,9 @@
+Someone's slips (from the Predict leaderboard): Bets, Open, Closed, Win, Loss above the Open / Closed tabs; one PnL top right (green up, red down).
+
+Predict podium: PnL under each name (green up, red down); the table below starts at 4th; place above each photo ("T2" when tied). Someone's slips opened from the leaderboard have a back arrow to it. As each heap falls, 4 loose single bills per heap float down like feathers (swaying, rocking) and settle on the floor round the base.
+
+Predict leaderboard: a podium on top (about 25% of the sheet) with the top 3 on heaps of banded cash bundles drawn like an ink sketch, 1st tallest, 2nd left, 3rd right; photo and first name on top; tap opens their slips like a row does. Bundles drop onto each heap one by one, bottom row first (3rd, 2nd, then 1st), with a bounce; photos pop up last. Plays every time the leaderboard opens, after the sheet slides up; 1st place heap is 7 rows tall. The leaderboard API now sends each photo.
+
 Predict ticker: round bets read "R2" (was "S2").
 
 Predict chart: "Vol" (white label) on the time pill row at the left, pills on the right; bet log card bigger (94% wide, 72% tall); no coins bet = an empty money bag with a wider opening, Balata coins lying flat around it, a fly circling and "Scared money don't make money."

@@ -33,7 +33,7 @@ export function walletPnl(book: Book, models: Map<string, Pool>, flow: Flow, b: 
  *  loss among closed bets (coins back − coins bet; 0 = none yet), and PnL. */
 export interface WalletStats { pnl: number; bets: number; open: number; closed: number; bestWin: number; worstLoss: number }
 /** `id`: the member's profile id (tap a name: their slips, owner 2026-12-08). */
-export interface PnlRow extends WalletStats { id?: string; name: string; place: number; me: boolean }
+export interface PnlRow extends WalletStats { id?: string; name: string; place: number; me: boolean; photoUrl?: string | null }
 /** Best PnL first; ties share a place. */
 export function pnlBoard(rows: Omit<PnlRow, "place">[]): PnlRow[] {
   const sorted = [...rows].sort((a, b) => b.pnl - a.pnl || a.name.localeCompare(b.name));

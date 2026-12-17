@@ -22,5 +22,7 @@ export async function GET(request: Request, { params }: Params) {
   }
   const rows = await predictLeaderboard(tripId, members, view.viewer.profileId, Math.max(2, places.length));
   if (rows === "failed") return NextResponse.json({ error: "Couldn't load the leaderboard. Try again." }, { status: 500, headers });
-  return NextResponse.json({ rows }, { headers });
+  // Photos for the podium (owner 2026-12-17).
+  const photos = new Map(view.trip.members.flatMap((m) => (m.profileId && m.avatarUrl ? [[m.profileId, m.avatarUrl] as const] : [])));
+  return NextResponse.json({ rows: rows.map((r) => ({ ...r, photoUrl: r.id ? photos.get(r.id) ?? null : null })) }, { headers });
 }

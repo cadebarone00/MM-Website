@@ -29,6 +29,7 @@ import { GlassBacking, useGlass } from "~/components/Glass.tsx";
 import { GlassSegments } from "./GlassSegments.tsx";
 import { moveLabel, notePrices, PredictBetSheet } from "./PredictBetSheet.tsx";
 import { PredictSlipsSheet, type Slip } from "./PredictSlipsSheet.tsx";
+import type { PnlRow } from "@/lib/platform/predictLeaderboard";
 import { PredictKeypadSheet } from "./PredictKeypadSheet.tsx";
 import { PredictParlayBar, useParlayBarHeight } from "./PredictParlayBar.tsx";
 import { PredictPlayerSheet } from "./PredictPlayerSheet.tsx";
@@ -432,7 +433,7 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
   const [slips, setSlips] = useState(false);
   const [board, setBoard] = useState(false);
   // Someone's slips from the leaderboard (owner 2026-12-08: "click on a name … pull up that person's bet slip"), view only.
-  const [viewing, setViewing] = useState<{ name: string; positions: Position[] } | null>(null);
+  const [viewing, setViewing] = useState<{ name: string; positions: Position[]; stats?: PnlRow } | null>(null);
   // % or × (owner 2026-12-08): the last choice is kept on the phone and used next time, on every trip.
   const [money, setMoneyNow] = useState<"price" | "multiple">("price");
   useEffect(() => { void AsyncStorage.getItem(MONEY_STORE).then((v) => { if (v === "price" || v === "multiple") setMoneyNow(v); }).catch(() => { /* not read: % */ }); }, []);
@@ -622,9 +623,9 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
     lines: [{ name: p.pool ? pickName(p.pool, p.outcome) : "—", bet: p.pool?.title ?? "", price: p.shares > 0 ? p.paid / p.shares : 0 }],
   });
   const slipList = slipsOf(all);
-  const openSlipsOf = async (id: string, name: string) => {
+  const openSlipsOf = async (id: string, name: string, stats?: PnlRow) => {
     const r = await apiRaw<{ positions?: Position[] }>(`/api/golf-trips/${tripId}/predict-leaderboard?member=${encodeURIComponent(id)}`);
-    if (r.status === 200 && Array.isArray(r.body?.positions)) setViewing({ name, positions: r.body!.positions });
+    if (r.status === 200 && Array.isArray(r.body?.positions)) setViewing({ name, positions: r.body!.positions, stats });
     else Alert.alert("Couldn't load their slips");
   };
   const sell = (index: number) => {
@@ -764,9 +765,9 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
       {placingParlay && parlay.length >= PARLAY_MIN_LEGS && <PredictKeypadSheet title="Parlay" legs={parlayLegs} balance={book.balance} busy={wallet.busy} error={wallet.error} format={slipFormat}
         payoutFor={(spend) => spend / parlayPrice(parlayLegs.map((l) => l.price))} onPlace={(spend) => void placeParlay(spend)} onClose={() => setPlacingParlay(false)} />}
       {slips && <PredictSlipsSheet onClose={() => setSlips(false)} slips={slipList} format={slipFormat} onSell={sell} busy={wallet.busy} />}
-      {viewing && <PredictSlipsSheet onClose={() => setViewing(null)} slips={slipsOf(valued(viewing.positions))} format={slipFormat} onSell={() => {}} busy={false} title={`${viewing.name}'s Slips`} readOnly />}
+      {viewing && <PredictSlipsSheet onClose={() => setViewing(null)} slips={slipsOf(valued(viewing.positions))} format={slipFormat} onSell={() => {}} busy={false} title={`${viewing.name}'s Slips`} readOnly stats={viewing.stats} onBack={() => { setViewing(null); setBoard(true); }} />}
       {/* Biggest Movers ticker (owner 2026-12-08): pinned to the bottom, under no sheet and not with the parlay slip up. */}
-      {board && <PredictLeaderboardSheet tripId={tripId} onClose={() => setBoard(false)} onPick={(id, name) => { setBoard(false); void openSlipsOf(id, name); }} />}
+      {board && <PredictLeaderboardSheet tripId={tripId} onClose={() => setBoard(false)} onPick={(id, name, row) => { setBoard(false); void openSlipsOf(id, name, row); }} />}
       {parlay.length === 0 && !sheetOpen && <PredictTicker items={tickerItems} />}
       {parlay.length > 0 && !sheetOpen && <PredictParlayBar legs={parlayLegs} note={parlayNote} format={slipFormat} canPlace={parlay.length >= PARLAY_MIN_LEGS && wallet.mode !== "loading"}
         onRemove={(i) => setParlay(parlay.filter((_, j) => j !== i))} onClear={() => setParlay([])} onPlace={() => setPlacingParlay(true)} />}
