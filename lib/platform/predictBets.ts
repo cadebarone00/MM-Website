@@ -1,3 +1,4 @@
+import { isPressFormat, simulatedPressCredits } from "./tripPress.ts";
 import type { ProfileHistoryRound } from "./playerRoundsRows";
 import { buildPlayerModel, seeded, simulateTrip, type CourseSetup, type LiveScores, type PlayerModel, type SimResult } from "./predictModel";
 import { courseHandicap, strokesReceived } from "./roundGames";
@@ -413,9 +414,14 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
       const leftTeam = players[left[0]].team ?? 0;
       const segments: [number, number, number][] = match.nassau ? [[0, 9, 0], [9, 18, 1], [0, 18, 2]] : [[0, 18, 0]];
       const nassauPoints = match.nassauPoints ?? [match.points / 2, match.points / 2, match.points];
+      // Balata Press (owner 2026-12-17): press points decide it; a simulated side presses a win of 2+ (tripPress.ts).
+      const pressCredits = isPressFormat(match.format)
+        ? simulatedPressCredits(left.map((p) => holes[p].map((x, h) => x - (match.net ? received[r][p][h] : 0))), right.map((p) => holes[p].map((x, h) => x - (match.net ? received[r][p][h] : 0))))
+        : null;
       for (const [from, to, segment] of segments) {
         let lead = 0, closed: number | null = null;
         for (let h = from; h < to; h++) {
+          if (pressCredits) { lead += pressCredits[h] ?? 0; continue; }
           const score = (p: number) => holes[p][h] - (match.net ? received[r][p][h] : 0);
           const l = Math.min(...left.map(score)), rr = Math.min(...right.map(score));
           lead += l < rr ? 1 : l > rr ? -1 : 0;

@@ -1,3 +1,4 @@
+import { isPressFormat } from "@/lib/platform/tripPress";
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { SymbolView } from "expo-symbols";
@@ -297,7 +298,7 @@ export function TeamsEditor({ values, write, saveWith, trip, readOnly, onDraftSw
  * "None" (left of Singles) = the round isn't in the competition; the other rows hide.
  */
 /** Pairs rounds: the two-player formats. */
-export const PAIR_FORMATS = ["Fourball", "Alternate Shot", "Chapman", "Scramble", "Shamble"];
+export const PAIR_FORMATS = ["Fourball", "Alternate Shot", "Chapman", "Scramble", "Shamble", "Press Fourball"];
 
 function NassauPointSteppers({ draft, set, disabled }: { draft: RoundCompSettings; set: (part: Partial<RoundCompSettings>) => void; disabled: boolean }) {
   const points = nassauPointsOf(draft);
@@ -371,6 +372,8 @@ export function RoundFormat({ value, inComp, onSave, disabled, competition = tru
         setOn(true);
         // Counting Scores (owner 2026-12-08): no matches; everyone plays and the best `count` scores count.
         if (format === COUNTING_SCORES) set({ format: COUNTING_SCORES, matchType: "Stroke Play", nassau: false, pointsPerMatch: 1, count: draft.count ?? DEFAULT_COUNT }); // always 1 point
+        // Balata Press (owner 2026-12-17): always match play, scored Gross or Net (Both would need two sets of choices).
+        else if (isPressFormat(format)) { const { count: _count, countBy: _countBy, ...rest } = draft; setDraft({ ...rest, format: format as RoundCompSettings["format"], matchType: "Match Play", scoring: draft.scoring === "Gross" ? "Gross" : "Net" }); }
         else { const { count: _count, countBy: _countBy, ...rest } = draft; setDraft({ ...rest, format: format as RoundCompSettings["format"], matchType: draft.format === COUNTING_SCORES ? "Match Play" : draft.matchType }); }
       }} />
     {on && isCountingScores(draft) && <>
@@ -388,12 +391,12 @@ export function RoundFormat({ value, inComp, onSave, disabled, competition = tru
         }} style={styles.roundGlassSegments} />
     </>}
     {on && !isCountingScores(draft) && <>
-      {!hideHeadings && <Text style={[styles.label, dense && styles.denseLabel, spaced]}>{headings?.matchType ?? "Match type"}</Text>}
+      {!isPressFormat(draft.format) && <>{!hideHeadings && <Text style={[styles.label, dense && styles.denseLabel, spaced]}>{headings?.matchType ?? "Match type"}</Text>}
       {liquidGlassSelectors ? <GlassSegments role="radio" label="Match type" items={["Match Play", "Stroke Play"].map((id) => ({ id, text: id }))} value={draft.matchType} disabled={disabled} onPress={(matchType) => set({ matchType: matchType as RoundCompSettings["matchType"] })} style={styles.roundGlassSegments} />
-        : <FormatSlider compact label="Match type" options={["Match Play", "Stroke Play"]} value={draft.matchType} disabled={disabled} onChange={(matchType) => set({ matchType: matchType as RoundCompSettings["matchType"] })} />}
+        : <FormatSlider compact label="Match type" options={["Match Play", "Stroke Play"]} value={draft.matchType} disabled={disabled} onChange={(matchType) => set({ matchType: matchType as RoundCompSettings["matchType"] })} />}</>}
       {!hideHeadings && <Text style={[styles.label, dense && styles.denseLabel, spaced]}>{headings?.scoring ?? "Scoring"}</Text>}
-      {liquidGlassSelectors ? <GlassSegments role="radio" label="Scoring" items={["Gross", "Net", "Both"].map((id) => ({ id, text: id }))} value={draft.scoring} disabled={disabled} onPress={(scoring) => set({ scoring: scoring as RoundCompSettings["scoring"] })} style={styles.roundGlassSegments} />
-        : <FormatSlider compact label="Scoring" options={["Gross", "Net", "Both"]} value={draft.scoring} disabled={disabled} onChange={(scoring) => set({ scoring: scoring as RoundCompSettings["scoring"] })} />}
+      {liquidGlassSelectors ? <GlassSegments role="radio" label="Scoring" items={(isPressFormat(draft.format) ? ["Gross", "Net"] : ["Gross", "Net", "Both"]).map((id) => ({ id, text: id }))} value={draft.scoring} disabled={disabled} onPress={(scoring) => set({ scoring: scoring as RoundCompSettings["scoring"] })} style={styles.roundGlassSegments} />
+        : <FormatSlider compact label="Scoring" options={isPressFormat(draft.format) ? ["Gross", "Net"] : ["Gross", "Net", "Both"]} value={draft.scoring} disabled={disabled} onChange={(scoring) => set({ scoring: scoring as RoundCompSettings["scoring"] })} />}
       {nassauFirst ? <>{nassauControl}{draft.nassau ? <NassauPointSteppers draft={draft} set={set} disabled={disabled} /> : <Stepper small label="Points per match" value={draft.pointsPerMatch} min={0} max={10} step={0.5} disabled={disabled} onChange={(pointsPerMatch) => set({ pointsPerMatch })} />}</>
         : <><Stepper small label="Points per match" value={draft.pointsPerMatch} min={0} max={10} step={0.5} disabled={disabled} onChange={(pointsPerMatch) => set({ pointsPerMatch })} />{nassauControl}{draft.nassau && <NassauPointSteppers draft={draft} set={set} disabled={disabled} />}</>}
     </>}</>}

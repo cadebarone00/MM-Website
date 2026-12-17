@@ -1,5 +1,6 @@
 import type { TripRoundScoring } from "../tripScoring.ts";
 import { ownStrokes } from "./holes.ts";
+import { isPressFormat, pressMatchKey, pressPart, pressRun, pressText } from "../tripPress.ts";
 import { SHARED_BALL_FORMATS, type MatchResult, type Mode, type PartResult, type RoundRules } from "./types.ts";
 
 const HOLES = 18;
@@ -16,6 +17,7 @@ export interface MatchInput {
 /** One match (or stroke-play pairing): hole by hole in play order, then lead, text, points and projected points. */
 export function matchResult(input: MatchInput): MatchResult {
   const { rules, index, a, b, scoring } = input;
+  if (isPressFormat(rules.format)) return pressMatchResult(input);
   const shared = SHARED_BALL_FORMATS.has(rules.format);
   const stroke = rules.matchType === "Stroke Play";
   const start = input.startHole && input.startHole >= 1 && input.startHole <= HOLES ? input.startHole : 1;
@@ -79,4 +81,39 @@ export function matchResult(input: MatchInput): MatchResult {
     else text = lead === 0 ? (rules.endedEarly ? "Halved" : "AS") : finished && thru < HOLES && !rules.endedEarly ? `${n}&${HOLES - thru}` : `${n} UP`;
   } else if (rules.endedEarly) text = stroke ? "Tied" : "Halved";
   return { round: rules.round, index, a, b, kind: stroke ? "stroke" : "match", mode, lead, thru, finished, text, nassau, points, projected };
+}
+
+/**
+ * Balata Press (owner 2026-12-17): press points decide the match, which then pays like any match (win = the points,
+ * level = half each). Nassau: front, back and overall each by press points; a press counts for the nine of the hole
+ * that settled it. Never ends early. `lead` = press points difference (+ = side a).
+ */
+function pressMatchResult(input: MatchInput): MatchResult {
+  const { rules, index, a, b, scoring } = input;
+  const everyone = [...a, ...b];
+  const own = input.strokes;
+  const net = input.mode === "net" && !!own && everyone.every(id => !!own[id]);
+  const gross = Object.fromEntries(everyone.map(id => [id, ownStrokes(scoring, id, HOLES)]));
+  const key = pressMatchKey(a, b);
+  const run = pressRun({ a, b, gross, strokes: net ? own : null, startHole: input.startHole, decisions: (scoring.press ?? []).filter(d => d.matchKey === key) });
+
+  const whole = pressPart(run, 1, HOLES);
+  const asPart = (p: ReturnType<typeof pressPart>): PartResult => ({ lead: p.a - p.b, thru: p.thru, finished: p.finished });
+  const overall = asPart(whole);
+  const nassau = rules.nassau ? { front: asPart(pressPart(run, 1, 9)), back: asPart(pressPart(run, 10, 18)), overall } : null;
+  const parts = nassau ? [nassau.front, nassau.back, nassau.overall] : [overall];
+  const values = nassau ? rules.nassauPoints ?? [rules.pointsPerMatch / 2, rules.pointsPerMatch / 2, rules.pointsPerMatch] : [rules.pointsPerMatch];
+  const points: [number, number] = [0, 0], projected: [number, number] = [0, 0];
+  for (const [k, p] of parts.entries()) {
+    const ppm = values[k] ?? rules.pointsPerMatch;
+    const share = (l: number): [number, number] => (l > 0 ? [ppm, 0] : l < 0 ? [0, ppm] : [ppm / 2, ppm / 2]);
+    const proj = p.thru ? share(p.lead) : ([ppm / 2, ppm / 2] as [number, number]);
+    projected[0] += proj[0]; projected[1] += proj[1];
+    if (p.finished) { const f = share(p.lead); points[0] += f[0]; points[1] += f[1]; }
+  }
+  const text = whole.thru ? pressText(whole.a, whole.b) : "";
+  return {
+    round: rules.round, index, a, b, kind: "match", mode: net ? "net" : "gross", lead: overall.lead, thru: whole.thru, finished: whole.finished, text, nassau, points, projected,
+    press: { a: whole.a, b: whole.b, awaiting: run.awaiting },
+  };
 }

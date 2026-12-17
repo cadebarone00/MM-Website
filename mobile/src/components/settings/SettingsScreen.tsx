@@ -99,7 +99,7 @@ export default function Settings({ onBack, area = "all", onLeave }: { onBack?: (
 
   const title = { all: "Settings", app: "App Settings", golf: "Golf Settings", account: "Account & Security", notifications: "Notifications", resources: "Resources", help: "Help" }[area];
   // Same header as Trip Settings (owner 2026-12-10): chevron back, big title on the left.
-  const header = <TripAreaHeader title={title} backLabel="Back to menu" onBack={onBack ?? (() => router.back())} />;
+  const header = <TripAreaHeader title={title} backLabel="Back" onBack={onBack ?? (() => router.back())} />;
   if (load.status !== "ok") {
     return (
       <SafeAreaView style={[styles.page, { backgroundColor: tripColors.maroon900 }]} edges={["top"]}>

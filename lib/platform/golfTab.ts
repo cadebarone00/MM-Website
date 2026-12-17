@@ -80,7 +80,8 @@ export function pairingStatus(left: GolfMatchCompetitor, right: GolfMatchCompeti
  */
 export function sideScore(status: ReturnType<typeof matchStatus>, standing: GolfMatchStanding, side: "left" | "right"): string {
   if (status.kind === "tee" || (status.kind === "thru" && status.holes === 0)) return "";
-  if (status.kind === "final") return status.text === "AS" ? "AS" : standing?.leader === side ? status.text : "";
+  if (status.kind === "final") return status.text === "AS" || (standing?.label && standing.leader === null) ? status.text : standing?.leader === side ? status.text : "";
+  if (standing?.label) return standing.leader === null || standing.leader === side ? standing.label : "";
   return standing?.leader === null ? "AS" : standing?.leader === side ? `${standing.up} UP` : "";
 }
 

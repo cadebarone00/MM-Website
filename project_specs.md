@@ -1,3 +1,22 @@
+Match Selection gear → Group Rounds (owner 2026-12-17): no more press-and-drag. Rounds listed in order; tap Join / Split between two rounds to pick them together or apart; a joined selection sits in one gold box. All at Once / Reset kept.
+
+## BUILT (owner 2026-12-17): Balata Press as a trip round format (run supabase/golf_trip_press.sql)
+**Side:** App + Server
+- **Formats:** two new round formats in a trip round's Comp tab: **Press Singles** (1 v 1) and **Press Fourball** (2 v 2; the margin is the winning side's best score against the losing side's worst, same as Play).
+- **Scoring:** same engine as Play's Balata Press (lib/games/pressRound.ts). Win a hole: Bank 1 point or Press for the stroke margin; the next hole settles the press.
+- **Team points:** like a normal match. More press points wins the match and gets the round's points per match; level on press points = halved (half each).
+- **Nassau:** allowed. Press points are counted for the front 9, back 9 and overall; each part pays like Nassau (0.5 / 0.5 / 1). A press made on 9 is settled on 10 and counts for the back.
+- **Handicaps:** follow the round's Handicapped? setting. Net = strokes on the hardest holes, and both the hole winner and the press margin use net scores.
+- **Scorecard:** after a hole is won, whoever is scoring the group taps Bank or Press (Play's picker); everyone in the match sees it live.
+- **Board / Golf tab:** each Press match shows press points (e.g. "7–4") instead of "3 & 2".
+- **Predict:** normal match bets (win / tie / lose), odds simulated from players' hole-by-hole scoring with the press rules.
+- **Not changed:** Individual Comp, Side Games, Play's Balata Press.
+- **Done when:** a trip round can be set to Press Singles or Press Fourball, the scorecard asks Bank / Press, the match result and team points are right (incl. halves, net, Nassau), Predict prices it, and tests cover all of it.
+
+☰ menu → Golf Settings (and every menu settings page, Feedback): Back goes straight to the page under the menu (was back to the menu).
+
+Play → Add Player: the Search friends glass bar splits in half with an Add Guest bar beside it; type the guest's name and tap Done to add them to the round (you keep their score).
+
 Trip Games tab: the trip's own Skins / Longest Drive / Closest to the Pin sit in their own spaced section above Group Games. Each group game card shows a basic scorecard of only my $ per hole (two nines with Out / In), then Play's options for that game right under it (teams, order, settings, side games, Save); no Edit button. Play is unchanged.
 
 ## Round Wrapped: sketch-style course card — APPROVED (owner 2026-12-17) with changes

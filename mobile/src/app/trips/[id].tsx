@@ -1,3 +1,4 @@
+import { pressMatchesFor } from "@/lib/platform/tripPressSetup";
 import { savedTeamStrokes, savedTripMatchesByName } from "@/lib/platform/predictFromSaved";
 import { liveTripStats } from "@/lib/platform/liveTripStats";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -183,6 +184,11 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
     return () => { active = false; };
   }, [id, live, settingsOpen]);
   const view = useMemo(() => live ? tripHomeView(live, now, momentum.events, coCaptains, coOrganizers) : null, [live, now, momentum.events, coCaptains, coOrganizers]);
+  // Balata Press round (owner 2026-12-17): today's Press matches, so the scorecard asks Bank or Press.
+  const pressMatches = useMemo(() => {
+    if (!live?.scoring) return [];
+    try { return pressMatchesFor(live.savedTrip, live.setupSnapshot, live.scoring.scoring, live.netInputs ?? {}); } catch { return []; }
+  }, [live]);
   // Press and hold a player on Home: Assign / Remove Captain, Co-captain, Co-Organizer (same rules as Trip Settings).
   const roleActionsFor = useTripRoleMenu({ trip: live?.savedTrip ?? null, values: (live?.setupSnapshot.values as Record<string, unknown> | undefined) ?? null,
     viewer: live ? { profileId: live.viewer.profileId, isOrganizer: live.viewer.isOrganizer } : null, coCaptains, onChanged: () => void reload() });
@@ -444,7 +450,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
         {/* Until the group starts, Start Round is available in Trip Home's MOM box. */}
         {live.scoring && live.scoring.profileId === live.viewer.profileId && (tab === "Home" || tab === "Golf") && (myGroupStarted
           ? <TripScoringSheet onVisibilityChange={setScoringOpen} key={`${live.scoring.scoring.roundId}:${live.viewer.profileId}:${scorecardNow}`} tripId={id} profileId={live.viewer.profileId} initial={live.scoring.scoring} initialCorrections={live.scoring.corrections} openAtStart={scorecardNow} openSignal={scorecardOpens} onSubmitted={(roundId) => void cardSubmitted(roundId)} match={view?.match ?? null} sideGames={sideGamesOn(live.setupSnapshot.values as Record<string, unknown>, tripSchedule(live.setupSnapshot.values as Record<string, unknown>, live.setupSnapshot.basis).slots.find((slot) => slot.number === live.scoring!.scoring.roundNumber)?.key ?? null)}
-            statsOn={roundStatsOn(live.setupSnapshot.values as Record<string, unknown>, live.scoring.scoring.roundNumber)} />
+            statsOn={roundStatsOn(live.setupSnapshot.values as Record<string, unknown>, live.scoring.scoring.roundNumber)} press={pressMatches} />
           : null)}
         {startOpen && startView && <TripStartRound photoOf={(profileId) => live?.savedTrip.members.find((m) => m.profileId === profileId)?.avatarUrl} view={startView} tripId={id} onClose={() => setStartOpen(false)}
           runsRounds={runsRounds}

@@ -1,5 +1,5 @@
 import { BackButton } from "~/components/BackButton.tsx";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Avatar } from "./Avatar.tsx";
@@ -43,6 +43,27 @@ export function SearchBar({ value, onChange, onBack, onCancel, placeholder = "Se
           <Text style={[styles.cancelText, glass && styles.goldCancelText]}>Cancel</Text>
         </Pressable>
       )}
+    </View>
+  );
+}
+
+/**
+ * Add Guest (owner 2026-12-17): a glass bar like the search bar, beside "Search friends" when adding players to a round.
+ * Type the guest's name and tap Add on the keyboard: they join the round and you keep their score.
+ */
+export function GuestBar({ onAdd }: { onAdd: (name: string) => void }) {
+  const glass = useGlass();
+  const [name, setName] = useState("");
+  const add = () => { const n = name.trim().replace(/\s+/g, " "); if (n) { onAdd(n); setName(""); } };
+  return (
+    <View style={styles.bar}>
+      <View style={[styles.field, glass && styles.glassField]}>
+        {glass && <GlassBacking radius={radius.control} />}
+        <SymbolView name="person.badge.plus" size={16} tintColor={colors.searchMuted} />
+        <TextInput value={name} onChangeText={setName} placeholder="Add Guest" placeholderTextColor={colors.searchFaint} maxLength={40}
+          autoCorrect={false} autoCapitalize="words" returnKeyType="done" enterKeyHint="done" onSubmitEditing={add} style={styles.input}
+          accessibilityLabel="Add a guest. Type their name, then tap done" />
+      </View>
     </View>
   );
 }

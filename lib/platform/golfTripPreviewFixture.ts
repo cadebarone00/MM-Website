@@ -62,7 +62,8 @@ export type GolfMatchSide = {
 };
 
 /** Match play standing: who's ahead and by how many holes (leader null = all square). null = not started. */
-export type GolfMatchStanding = { leader: "left" | "right" | null; up: number } | null;
+/** `label` (Balata Press, owner 2026-12-17): the press points ("7–4") shown in place of "N UP"; a Press match never ends early. */
+export type GolfMatchStanding = { leader: "left" | "right" | null; up: number; label?: string } | null;
 
 /** `points` = match points the golfer has earned, shown on the Match box above the Golf tabs ("3 PTS"). */
 export type GolfMatchGolfer = {
@@ -156,7 +157,7 @@ export function matchStatus(input: { thru?: string; teeTime?: string; standing: 
   const holes = thru === "F" ? 18 : Number(/^Thru (\d+)$/.exec(thru)?.[1]) || 0;
   const standing = input.standing;
   const left = 18 - holes;
-  const clinched = standing !== null && standing.leader !== null && holes > 0 && standing.up > left;
+  const clinched = standing !== null && !standing.label && standing.leader !== null && holes > 0 && standing.up > left;
   if (holes >= 18 || clinched) {
     if (!standing || standing.leader === null) return { kind: "final", text: "AS" };
     return { kind: "final", text: left > 0 ? `${standing.up}&${left}` : `${standing.up} UP` };

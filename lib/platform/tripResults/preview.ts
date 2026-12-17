@@ -1,3 +1,4 @@
+import { pressText } from "../tripPress.ts";
 import { normalizeCompetitor, type GolfLeaderboardEntry, type GolfMatchGolfer, type GolfMatchPairing, type GolfMatchPreview, type GolfMatchStanding } from "../golfTripPreviewFixture.ts";
 import { toParLabel, type TeamWin } from "../teamWin.ts";
 import type { TripResults } from "./index.ts";
@@ -6,7 +7,7 @@ import type { MatchResult } from "./types.ts";
 type Person = { name: string; avatarUrl: string | null; username: string | null };
 
 const standingOf = (m: MatchResult | undefined): GolfMatchStanding =>
-  !m || m.thru === 0 ? null : { leader: m.lead > 0 ? "left" : m.lead < 0 ? "right" : null, up: Math.abs(m.lead) };
+  !m || m.thru === 0 ? null : { leader: m.lead > 0 ? "left" : m.lead < 0 ? "right" : null, up: Math.abs(m.lead), ...(m.press ? { label: pressText(m.press.a, m.press.b) } : {}) };
 const thruOf = (holes: number) => holes <= 0 ? "" : holes >= 18 ? "F" : `Thru ${holes}`;
 
 /**

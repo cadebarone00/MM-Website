@@ -1,3 +1,4 @@
+import { pressSavedFromJson } from "./tripPress.ts";
 import type { HolePenalties, ShotResult } from "./playerRounds";
 import { assignAttesters, groupTripPlayers } from "./roundGroups";
 import type { SavedGolfTrip } from "./golfTripCreate";
@@ -46,6 +47,7 @@ export interface HoleScoreEntry {
 }
 /** pars: the round's confirmed par snapshot (golf_trip_round_pars.sql); null = none confirmed; absent = not installed. */
 export interface TripRoundScoring { roundId: string; roundNumber: number; attestationRequired?: boolean; pars?: TripRoundPars | null; groups: TripScoringGroup[]; entries: HoleScoreEntry[];
+  /** Balata Press rounds: the saved Bank / Press choices (lib/platform/tripPress.ts). */ press?: import("./tripPress.ts").PressSaved[];
   /** When the organizer turned this round on (golf_trip_round_moments.sql); null = not yet; absent = database without it. */
   turnedOnAt?: string | null;
   /** Play suspended right now (golf_trip_round_delays.sql, Round Moments Step 5a); null / absent = playing. */
@@ -144,7 +146,7 @@ export function tripScoringFromJson(value: unknown): TripRoundScoring | null {
   }
   const entries = value.entries.map(entryFrom);
   if (entries.some((e) => e === null)) return null;
-  return { roundId: value.roundId as string, roundNumber: value.roundNumber as number, ...(value.attestationRequired !== undefined ? { attestationRequired: value.attestationRequired as boolean } : {}), ...("pars" in value ? { pars: tripRoundParsFromJson(value.pars) } : {}), ...(value.turnedOnAt !== undefined ? { turnedOnAt: value.turnedOnAt as string | null } : {}), ...(delayFrom(value.delay) !== undefined ? { delay: delayFrom(value.delay) } : {}), groups, entries: entries as HoleScoreEntry[] };
+  return { ...(Array.isArray(value.press) && value.press.length ? { press: pressSavedFromJson(value.press) } : {}), roundId: value.roundId as string, roundNumber: value.roundNumber as number, ...(value.attestationRequired !== undefined ? { attestationRequired: value.attestationRequired as boolean } : {}), ...("pars" in value ? { pars: tripRoundParsFromJson(value.pars) } : {}), ...(value.turnedOnAt !== undefined ? { turnedOnAt: value.turnedOnAt as string | null } : {}), ...(delayFrom(value.delay) !== undefined ? { delay: delayFrom(value.delay) } : {}), groups, entries: entries as HoleScoreEntry[] };
 }
 
 const blank = <T,>(fill: T) => Array.from({ length: HOLES }, () => fill);

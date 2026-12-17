@@ -60,6 +60,19 @@ export const ROUND_FORMATS = [
     "Lower team total wins the round's points; a tie splits them.",
     "With handicap, each player's net total counts.",
   ] },
+  // Balata Press in a trip (owner 2026-12-17): lib/platform/tripPress.ts scores it; the match pays like any match.
+  { name: "Press Singles", perSide: 1, summary: "1 v 1 Balata Press: bank a point or press for the margin.", rules: [
+    "Win a hole: bank 1 point, or press for the number of strokes you won by.",
+    "A press is settled on the next hole: win it and collect the margin, tie it for 0, lose it and the other side gets 1.",
+    "The final hole can't be pressed.",
+    "More press points wins the match; level is halved.",
+  ] },
+  { name: "Press Fourball", perSide: 2, summary: "2 v 2 Balata Press: best ball wins the hole, worst ball sets the margin.", rules: [
+    "Each player plays their own ball; the side's best score wins the hole.",
+    "The margin is the winning side's best score against the losing side's worst.",
+    "Win a hole: bank 1 point or press for the margin; the next hole settles it.",
+    "More press points wins the match; level is halved.",
+  ] },
 ] as const;
 export type RoundFormat = (typeof ROUND_FORMATS)[number]["name"];
 

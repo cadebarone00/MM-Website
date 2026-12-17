@@ -63,7 +63,8 @@ export function PlayMenu({ visible, onClose, exit, leave, tripShortcuts }: { vis
     setShowSettings(true);
     Animated.timing(progress, { toValue: 1, duration: 250, useNativeDriver: true }).start();
   };
-  const backToMenu = () => Animated.timing(progress, { toValue: 0, duration: 250, useNativeDriver: true }).start(({ finished }) => { if (finished) setShowSettings(false); });
+  // Back from a settings page (owner 2026-12-17: "no way to get back to home"): straight to the page under the menu.
+  const home = () => { setShowSettings(false); onClose(); };
   const items: { label: string; icon: keyof typeof Ionicons.glyphMap; action: () => void }[] = [
     { label: "App Settings", icon: "settings-outline", action: () => open("app") },
     { label: "Golf Settings", icon: "golf-outline", action: () => open("golf") },
@@ -74,7 +75,7 @@ export function PlayMenu({ visible, onClose, exit, leave, tripShortcuts }: { vis
     { label: "Feedback", icon: "chatbubble-ellipses-outline", action: () => open("feedback") },
   ];
   return (
-    <Modal visible={mounted} transparent animationType="none" onRequestClose={showSettings ? backToMenu : onClose}>
+    <Modal visible={mounted} transparent animationType="none" onRequestClose={showSettings ? home : onClose}>
       <SafeAreaProvider>
         <View style={styles.overlay}>
           <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: drawerProgress }]} />
@@ -133,7 +134,7 @@ export function PlayMenu({ visible, onClose, exit, leave, tripShortcuts }: { vis
               </View>
             </SafeAreaView>
           </Animated.View>
-          {showSettings && <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [width, 0] }) }] }]}>{settingsArea === "feedback" ? <FeedbackForm onBack={backToMenu} /> : <Settings area={settingsArea} onBack={backToMenu} onLeave={() => { setShowSettings(false); onClose(); }} />}</Animated.View>}
+          {showSettings && <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [width, 0] }) }] }]}>{settingsArea === "feedback" ? <FeedbackForm onBack={home} /> : <Settings area={settingsArea} onBack={home} onLeave={() => { setShowSettings(false); onClose(); }} />}</Animated.View>}
           <ToastHost />
         </View>
       </SafeAreaProvider>

@@ -7,7 +7,7 @@ export type Mode = "gross" | "net";
 export const DEFAULT_PAR: number[] = [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5];
 
 /** Every player plays their own ball from tee to hole. Shamble is not here (the drive is shared); matches still score it best-of-side. */
-export const OWN_BALL_FORMATS: ReadonlySet<string> = new Set(["Singles", "Fourball", "Best Ball", "Stroke Play", "Stableford", "Counting Scores"]);
+export const OWN_BALL_FORMATS: ReadonlySet<string> = new Set(["Singles", "Fourball", "Press Singles", "Press Fourball", "Best Ball", "Stroke Play", "Stableford", "Counting Scores"]);
 /** One ball per side. */
 export const SHARED_BALL_FORMATS: ReadonlySet<string> = new Set(["Scramble", "Alternate Shot", "Chapman"]);
 
@@ -30,4 +30,6 @@ export interface MatchResult {
   lead: number; thru: number; finished: boolean; text: string;
   nassau: { front: PartResult; back: PartResult; overall: PartResult } | null;
   points: [number, number]; projected: [number, number];
+  /** Balata Press rounds: each side's press points and the choice still to make (lib/platform/tripPress.ts). */
+  press?: { a: number; b: number; awaiting: import("../tripPress.ts").PressAwaiting | null };
 }
