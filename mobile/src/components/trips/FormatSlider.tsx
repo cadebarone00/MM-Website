@@ -22,8 +22,12 @@ export function FormatSlider({ options, value, onChange, disabled, label = "Form
   const ref = useRef<ComponentRef<typeof ScrollView>>(null);
   const side = Math.max(0, (width - FORMAT_WIDTH) / 2);
   const index = Math.max(0, options.indexOf(value));
+  // Wherever the slide stops, finish on the nearest format, right under the pill (owner 2026-12-16: it could stop
+  // halfway between two names).
   const settle = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const i = Math.min(options.length - 1, Math.max(0, Math.round(e.nativeEvent.contentOffset.x / FORMAT_WIDTH)));
+    const x = e.nativeEvent.contentOffset.x;
+    const i = Math.min(options.length - 1, Math.max(0, Math.round(x / FORMAT_WIDTH)));
+    if (Math.abs(x - i * FORMAT_WIDTH) > 0.5) ref.current?.scrollTo({ x: i * FORMAT_WIDTH, animated: true });
     if (options[i] !== value) onChange(options[i]);
   };
   // Opening the page again: the starting offset is set before the row is measured, so iOS cuts it short and the picked
@@ -40,7 +44,7 @@ export function FormatSlider({ options, value, onChange, disabled, label = "Form
       <View pointerEvents="none" style={[styles.pill, h, { left: side, width: FORMAT_WIDTH }]}>
         {liquidGlass && <GlassBacking radius={999} tint={glassGoldTint} />}
       </View>
-      <ScrollView ref={ref} horizontal showsHorizontalScrollIndicator={false} snapToInterval={FORMAT_WIDTH} decelerationRate="fast"
+      <ScrollView ref={ref} horizontal showsHorizontalScrollIndicator={false} snapToOffsets={options.map((_, i) => i * FORMAT_WIDTH)} decelerationRate="fast"
         contentContainerStyle={{ paddingHorizontal: side }} contentOffset={{ x: index * FORMAT_WIDTH, y: 0 }} onContentSizeChange={center} onMomentumScrollEnd={settle} onScrollEndDrag={(e) => { if (!e.nativeEvent.velocity?.x) settle(e); }}>
         {options.map((name) => <Pressable key={name} onPress={() => slideTo(name)} style={[styles.item, h, { width: FORMAT_WIDTH }]}>
           <Text style={[styles.text, compact && styles.textSmall, name === value && styles.textOn]} numberOfLines={1}>{name}</Text>

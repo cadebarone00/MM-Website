@@ -53,7 +53,7 @@ export function TournamentSheet({ visible, onClose, selectedId, joinCode = null 
   useEffect(() => {
     if (!visible || !detailId) return;
     const refresh = () => { if (AppState.currentState === "active" && activeReads.current === 0) void open(detailId, true); };
-    const timer = setInterval(refresh, 5000);
+    const timer = setInterval(() => { if (AppState.currentState === "active") void refresh(); }, 30_000);
     const listener = AppState.addEventListener("change", state => { if (state === "active") refresh(); });
     return () => { clearInterval(timer); listener.remove(); };
   }, [visible, detailId, open]);

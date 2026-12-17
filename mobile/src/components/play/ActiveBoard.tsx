@@ -9,7 +9,7 @@ import { activeBoardAd, type BoardAds } from "@/lib/platform/boardAds";
 import { router, useFocusEffect } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { AppState, ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { roundStats } from "@/lib/profile/roundStats";
 import { formatHandicapIndex } from "@/lib/handicap/format";
 import { apiGet, apiJson } from "~/lib/api.ts";
@@ -304,7 +304,7 @@ function useBoardEventView(event: BoardEventChoice | null): WatchView | null {
       if (live) setResult(reply.ok ? { key, view: reply.data } : null);
     });
     load();
-    const timer = setInterval(load, 15000);
+    const timer = setInterval(() => { if (AppState.currentState === "active") load(); }, 60_000);
     return () => { live = false; clearInterval(timer); };
   }, [key]));
   return result?.key === key ? result.view : null;
@@ -320,7 +320,7 @@ function useLegacyBoard(event: BoardEventChoice | null): { scores: string[]; col
       if (live) setResult(reply.ok && Array.isArray(reply.data.scores) && Array.isArray(reply.data.colors) ? { id, ...reply.data } : null);
     });
     load();
-    const timer = setInterval(load, 15000);
+    const timer = setInterval(() => { if (AppState.currentState === "active") load(); }, 60_000);
     return () => { live = false; clearInterval(timer); };
   }, [id]));
   return result?.id === id ? result : null;
@@ -350,7 +350,7 @@ function useBoardTripMatches(event: BoardEventChoice | null): string[] {
       if (live) setResult(reply.ok && Array.isArray(reply.data) ? { id, lines: reply.data } : null);
     });
     load();
-    const timer = setInterval(load, 15000);
+    const timer = setInterval(() => { if (AppState.currentState === "active") load(); }, 60_000);
     return () => { live = false; clearInterval(timer); };
   }, [id]));
   return result?.id === id ? result.lines : [];

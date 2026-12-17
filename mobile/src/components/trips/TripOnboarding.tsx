@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { BackButton } from "~/components/BackButton.tsx";
+import { AppleStepper } from "~/components/AppleStepper.tsx";
 import * as Crypto from "expo-crypto";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SymbolView } from "expo-symbols";
 import { tripDates, shortTripDate } from "@/lib/platform/golfTripDraft";
@@ -11,7 +13,7 @@ import { Button } from "~/components/Button.tsx";
 import { WizardField } from "~/components/setup/Wizard.tsx";
 import { DateRangeCalendar, DestinationField } from "./BuilderFields.tsx";
 import { Competition, ScheduleCompetition } from "./TripSetupEditors.tsx";
-import { CompetitionTypeTile } from "./TripSettings.tsx";
+import { CompetitionExtras, CompetitionTypeTile } from "./TripSettings.tsx";
 import { TripTravelForm, type SavedLeg } from "./TripTravelForm.tsx";
 import { GoldBox } from "./GoldBox.tsx";
 import { apiJson, apiRaw, shareUrl } from "~/lib/api.ts";
@@ -44,14 +46,15 @@ export const TIMELINE: { title: string; body: string }[] = [
 type PlanAdd = Omit<TravelItem, "createdBy" | "source" | "optOutAllowed">;
 const newId = (prefix: string) => `${prefix}${Crypto.randomUUID().replace(/-/g, "").slice(0, 10)}`;
 
-type Basics = { tripName: string; destination: string; destinationPlaceId: string; destinationLatitude: string; destinationLongitude: string; startDate: string; endDate: string };
+type Basics = { tripName: string; destination: string; destinationPlaceId: string; destinationLatitude: string; destinationLongitude: string; startDate: string; endDate: string;
+  /** Trip size (owner 2026-12-16): sent as the trip's expected player count. */ playerCount: string };
 const basicsFrom = (d: Record<string, string>): Basics => ({ tripName: d.tripName ?? "", destination: d.destination ?? "", destinationPlaceId: d.destinationPlaceId ?? "",
-  destinationLatitude: d.destinationLatitude ?? "", destinationLongitude: d.destinationLongitude ?? "", startDate: d.startDate ?? "", endDate: d.endDate ?? "" });
+  destinationLatitude: d.destinationLatitude ?? "", destinationLongitude: d.destinationLongitude ?? "", startDate: d.startDate ?? "", endDate: d.endDate ?? "", playerCount: d.playerCount || "4" });
 const parse = <T,>(text: string | undefined, fallback: T): T => { try { return text ? JSON.parse(text) as T : fallback; } catch { return fallback; } };
 
 /** The simulator's made-up trip, used when it jumps past the first page. */
 const SIM_BASICS: Basics = { tripName: "Scottsdale Weekend", destination: "Scottsdale, AZ", destinationPlaceId: "", destinationLatitude: "", destinationLongitude: "",
-  startDate: "2027-04-22", endDate: "2027-04-25" };
+  startDate: "2027-04-22", endDate: "2027-04-25", playerCount: "8" };
 
 export function TripOnboarding({ simulate = false, simStart, profileId, displayName, onExit, onCreated }: {
   simulate?: boolean; profileId: string; displayName: string;
@@ -65,12 +68,14 @@ export function TripOnboarding({ simulate = false, simStart, profileId, displayN
   const [basics, setBasics] = useState<Basics>(basicsFrom(saved));
   const [plans, setPlans] = useState<PlanAdd[]>(parse(saved.onboardingPlans, []));
   const [open, setOpen] = useState<null | "rounds" | "competition" | TravelKind>(null);
+  // Competition → Customize: the page's own back button returns to the cards (one back button, owner 2026-12-16).
+  const [compPage, setCompPage] = useState<null | "team" | "individual">(null);
   const dates = tripDates(basics.startDate, basics.endDate);
   const basicsDone = !!basics.tripName.trim() && !!basics.destination.trim() && dates.length > 0;
 
   // The draft trip the Settings pages edit: (re)made whenever the name or dates change, keeping what's filled in.
-  const trip = useMemo(() => basicsDone ? draftTripRecord({ name: basics.tripName, destination: basics.destination, startDate: basics.startDate, endDate: basics.endDate, profileId, displayName }) : null,
-    [basicsDone, basics.tripName, basics.destination, basics.startDate, basics.endDate, profileId, displayName]);
+  const trip = useMemo(() => basicsDone ? draftTripRecord({ name: basics.tripName, destination: basics.destination, startDate: basics.startDate, endDate: basics.endDate, profileId, displayName, players: Number(basics.playerCount) || 1 }) : null,
+    [basicsDone, basics.tripName, basics.destination, basics.startDate, basics.endDate, basics.playerCount, profileId, displayName]);
   useEffect(() => {
     if (!trip) return;
     const state = draftTripState();
@@ -94,11 +99,22 @@ export function TripOnboarding({ simulate = false, simStart, profileId, displayN
   const addPlans = (items: PlanAdd[]) => { const list = [...plans, ...items]; setPlans(list); remember(ONBOARDING_STEPS[index + 1], { plans: list }); setOpen(null); setStep(ONBOARDING_STEPS[index + 1]); };
 
   if (step === "basics") return (
-    <Page step={index} title="Start your trip" onBack={back} primary={{ label: "Next", onPress: next, disabled: !basicsDone }}>
-      <WizardField label="Trip Name" value={basics.tripName} onChange={(tripName) => setBasics((b) => ({ ...b, tripName }))} placeholder="Balata Masters 2027" maxLength={120} />
+    <Page tight step={index} title="Start your trip" onBack={back} primary={{ label: "Next", onPress: next, disabled: !basicsDone }}>
+      <WizardField compact label="Trip Name" value={basics.tripName} onChange={(tripName) => setBasics((b) => ({ ...b, tripName }))} placeholder="Balata Masters 2027" maxLength={120} />
       <DestinationField value={basics.destination} onChange={(destination, place) => setBasics((b) => ({ ...b, destination, destinationPlaceId: place?.placeId ?? "",
-        destinationLatitude: place ? String(place.latitude) : "", destinationLongitude: place ? String(place.longitude) : "" }))} />
-      <DateRangeCalendar start={basics.startDate} end={basics.endDate} onChange={(r) => setBasics((b) => ({ ...b, startDate: r.start ?? "", endDate: r.end ?? "" }))} />
+        destinationLatitude: place ? String(place.latitude) : "", destinationLongitude: place ? String(place.longitude) : "" }))} compact />
+      <View style={styles.players}>
+        <Text style={styles.playersLabel}>Players</Text>
+        {/* Tap the number to type it (owner 2026-12-16); leaving the box puts it back in 1–100. */}
+        <TextInput value={basics.playerCount} keyboardType="number-pad" maxLength={3} selectTextOnFocus accessibilityLabel="Number of players"
+          onChangeText={(text) => setBasics((b) => ({ ...b, playerCount: text.replace(/[^0-9]/g, "") }))}
+          onEndEditing={() => setBasics((b) => ({ ...b, playerCount: String(Math.min(100, Math.max(1, Number(b.playerCount) || 1))) }))}
+          style={styles.playersValue} />
+        <AppleStepper label="Players" minusDisabled={(Number(basics.playerCount) || 1) <= 1} plusDisabled={(Number(basics.playerCount) || 1) >= 100}
+          onMinus={() => setBasics((b) => ({ ...b, playerCount: String(Math.max(1, (Number(b.playerCount) || 1) - 1)) }))}
+          onPlus={() => setBasics((b) => ({ ...b, playerCount: String(Math.min(100, (Number(b.playerCount) || 1) + 1)) }))} />
+      </View>
+      <DateRangeCalendar compact start={basics.startDate} end={basics.endDate} onChange={(r) => setBasics((b) => ({ ...b, startDate: r.start ?? "", endDate: r.end ?? "" }))} />
     </Page>
   );
 
@@ -119,8 +135,9 @@ export function TripOnboarding({ simulate = false, simStart, profileId, displayN
   );
 
   if (step === "competition") return open === "competition" && trip ? (
-    <Page step={index} title="Competition" note="Turn on Team, Individual or both, then tap one to set it up." onBack={back} primary={{ label: "Next", onPress: next }} later={later}>
-      <DraftSettings trip={trip}>{(props) => <CompetitionPicker {...props} />}</DraftSettings>
+    <Page step={index} title={compPage === "team" ? "Team Comp" : compPage === "individual" ? "Indi Comp" : "Competition"} onBack={compPage ? () => setCompPage(null) : back}
+      primary={compPage ? { label: "Done", onPress: () => setCompPage(null) } : { label: "Next", onPress: next }} later={compPage ? undefined : later}>
+      <DraftSettings trip={trip}>{(props) => <CompetitionPicker {...props} page={compPage} setPage={setCompPage} />}</DraftSettings>
     </Page>
   ) : (
     <Question step={index} title="Is this trip a competition?" body="Teams, an individual leaderboard, or both." onBack={back}
@@ -162,22 +179,18 @@ function DraftSettings({ trip, children }: { trip: NonNullable<ReturnType<typeof
 }
 
 /** Competition (owner 2026-12-16: "our Comp settings"): Trip Settings' Team / Individual tiles, each opening its real page. */
-function CompetitionPicker(props: EditorProps) {
-  const [page, setPage] = useState<null | "team" | "individual">(null);
+function CompetitionPicker({ page, setPage, ...props }: EditorProps & { page: null | "team" | "individual"; setPage: (page: null | "team" | "individual") => void }) {
   const types = (props.values.localCompetitionType ?? {}) as { team?: string | null; individual?: string | null };
   const toggle = (kind: "team" | "individual", value: string) =>
-    void props.writeMany!(value === "On" && props.values.competitionParked ? enableCompetitionType(props.values, kind) : setCompetitionTypeEnabled(props.values, kind, value === "On"));
-  if (page) return <>
-    <Pressable accessibilityRole="button" onPress={() => setPage(null)} style={styles.subBack} hitSlop={8}>
-      <SymbolView name="chevron.left" size={14} weight="semibold" tintColor={colors.avatarGold} /><Text style={styles.subBackText}>Competition</Text>
-    </Pressable>
-    <Competition {...props} kind={page} />
+    props.writeMany!(value === "On" && props.values.competitionParked ? enableCompetitionType(props.values, kind) : setCompetitionTypeEnabled(props.values, kind, value === "On"));
+  if (page) return <Competition {...props} kind={page} />;
+  return <>
+    <View style={{ flexDirection: "row", gap: 16 }}>
+      <CompetitionTypeTile kind="team" active={!!types.team} onToggle={(v) => toggle("team", v)} onOpen={() => setPage("team")} />
+      <CompetitionTypeTile kind="individual" active={!!types.individual} onToggle={(v) => toggle("individual", v)} onOpen={() => setPage("individual")} />
+    </View>
+    <CompetitionExtras values={props.values} writeMany={props.writeMany!} />
   </>;
-  return <View style={{ gap: 12 }}>
-    <CompetitionTypeTile kind="team" active={!!types.team} onToggle={(v) => toggle("team", v)} onOpen={() => setPage("team")} />
-    <CompetitionTypeTile kind="individual" active={!!types.individual} onToggle={(v) => toggle("individual", v)} onOpen={() => setPage("individual")} />
-    {!competitionIsOn(props.values) && <Text style={styles.note}>Both are off: the trip has no competition. You can turn one on anytime in Trip Settings.</Text>}
-  </View>;
 }
 
 /** The timeline: dots down the left, a line joining them, each part's name and a short line under it. */
@@ -233,19 +246,25 @@ function Invite({ simulate, basics, plans, onBack, onDone }: { simulate: boolean
   </Page>;
 }
 
-/** Sample visuals of what a trip gets (owner 2026-12-16: "how cool our Predict stuff is", stats). Drawn, not real data. */
+/**
+ * Sample visuals of what a trip gets (owner 2026-12-16: "how cool our Predict stuff is", stats). Drawn, not real data,
+ * but no made-up friends (owner 2026-12-16): the leaderboard is You + numbered player spots, and the odds use this
+ * trip's team names (Team A / Team B until they're named).
+ */
 export function Showcase() {
+  const named = (draftTripState()?.values.teamNames ?? []) as unknown[];
+  const team = (i: number) => typeof named[i] === "string" && (named[i] as string).trim() ? (named[i] as string).trim() : `Team ${i === 0 ? "A" : "B"}`;
   return <View style={{ gap: 10 }} accessibilityLabel="What your trip gets: Predict odds, live leaderboard and player stats (sample)">
     <GoldBox style={styles.show}>
       <Text style={styles.showLabel}>PREDICT · TEAM ODDS</Text>
-      <View style={styles.oddsRow}><Text style={styles.oddsTeam}>Maroon</Text><Text style={styles.oddsPct}>62%</Text></View>
+      <View style={styles.oddsRow}><Text style={styles.oddsTeam} numberOfLines={1}>{team(0)}</Text><Text style={styles.oddsPct}>62%</Text></View>
       <View style={styles.bar}><View style={[styles.barFill, { width: "62%" }]} /></View>
-      <View style={styles.oddsRow}><Text style={styles.oddsTeamDim}>White</Text><Text style={styles.oddsPctDim}>38%</Text></View>
+      <View style={styles.oddsRow}><Text style={styles.oddsTeamDim} numberOfLines={1}>{team(1)}</Text><Text style={styles.oddsPctDim}>38%</Text></View>
     </GoldBox>
     <View style={{ flexDirection: "row", gap: 10 }}>
       <GoldBox style={[styles.show, { flex: 1 }]}>
         <Text style={styles.showLabel}>LIVE LEADERBOARD</Text>
-        {[["1", "Cade", "−3"], ["2", "Cam", "E"], ["3", "Kyle", "+2"]].map(([pos, name, score]) => <View key={pos} style={styles.lbRow}>
+        {[["1", "You", "−3"], ["2", "Player 2", "E"], ["3", "Player 3", "+2"]].map(([pos, name, score]) => <View key={pos} style={styles.lbRow}>
           <Text style={styles.lbPos}>{pos}</Text><Text style={styles.lbName}>{name}</Text><Text style={styles.lbScore}>{score}</Text>
         </View>)}
       </GoldBox>
@@ -331,23 +350,22 @@ function Question({ step, title, body, onBack, onYes, onSkip, later, yesLabel = 
  * buttons right under it (owner rule 2026-11-20: nothing pinned to the bottom, so the keyboard never covers a field),
  * and "Add everything later" last.
  */
-function Page({ step, title, note, onBack, primary, secondary, later, children }: {
+function Page({ step, title, note, onBack, primary, secondary, later, children, tight = false }: {
+  /** Smaller title and spacing so the page fits without scrolling (first page). */ tight?: boolean;
   step: number; title: string; note?: string; onBack?: () => void; children?: ReactNode;
   primary: { label: string; onPress: () => void; disabled?: boolean; busy?: boolean }; secondary?: { label: string; onPress: () => void }; later?: () => void;
 }) {
   return <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <View style={styles.top}>
-        {onBack ? <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} hitSlop={10} style={styles.backButton}>
-          <SymbolView name="chevron.left" size={18} weight="semibold" tintColor={colors.cream} />
-        </Pressable> : <View style={styles.backButton} />}
+        {onBack ? <BackButton onPress={onBack} /> : <View style={styles.backButton} />}
         <View style={styles.dots} accessibilityRole="progressbar" accessibilityValue={{ min: 1, max: ONBOARDING_STEPS.length, now: step + 1 }}>
           {ONBOARDING_STEPS.map((s, i) => <View key={s} style={[styles.dot, i <= step && styles.dotOn]} />)}
         </View>
         <View style={styles.backButton} />
       </View>
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-        <Text style={styles.title} accessibilityRole="header">{title}</Text>
+      <ScrollView contentContainerStyle={[styles.body, tight && styles.bodyTight]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+        <Text style={[styles.title, tight && styles.titleTight]} accessibilityRole="header">{title}</Text>
         {note ? <Text style={styles.lead}>{note}</Text> : null}
         {children}
         <View style={styles.buttons}>
@@ -373,6 +391,12 @@ const styles = StyleSheet.create({
   dotOn: { backgroundColor: colors.avatarGold },
   body: { paddingHorizontal: gutter, paddingTop: 18, paddingBottom: 40, gap: 14 },
   title: { fontFamily: fonts.bold, fontSize: 30, lineHeight: 36, color: colors.cream },
+  bodyTight: { paddingTop: 8, paddingBottom: 16, gap: 10 },
+  titleTight: { fontSize: 26, lineHeight: 32 },
+  players: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 54, paddingHorizontal: 12, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, backgroundColor: colors.wizardFill },
+  playersLabel: { flex: 1, fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
+  // A box round the number says "tap to type" (owner 2026-12-16); tapping anywhere else closes the keyboard.
+  playersValue: { minWidth: 52, minHeight: 34, paddingVertical: 0, paddingHorizontal: 8, borderWidth: 1, borderColor: "rgba(251,248,241,0.35)", borderRadius: 8, backgroundColor: "rgba(255,255,255,0.06)", textAlign: "center", fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
   lead: { marginTop: -6, fontFamily: fonts.regular, fontSize: 16, lineHeight: 22, color: colors.boardInk },
   buttons: { gap: 10, marginTop: 8 },
   later: { minHeight: 44, alignItems: "center", justifyContent: "center" },

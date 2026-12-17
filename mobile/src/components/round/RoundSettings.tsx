@@ -3,6 +3,7 @@ import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useState } from "react";
 import * as Haptics from "expo-haptics";
 import { SymbolView } from "expo-symbols";
+import { showActionSheet } from "~/lib/actionSheet";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -92,11 +93,10 @@ export function RoundSettings({ open, onClose, round, me, inviteCode, ordered, i
     while (next < last && ordered.every((p) => p.strokes[next] != null)) next++;
     // Nothing played yet, no old game, or a round that started on 10 (holes aren't in number order): from the start.
     if (next === first || next === last || !setup.game || setup.startHole === 10) { save(); return; }
-    Alert.alert(game === setup.game?.id ? "Start The Change When?" : "Start The New Game When?", undefined, [
-      { text: `Hole ${next + 1}`, onPress: () => save(next) },
-      { text: "From The Start", onPress: () => save() },
-      { text: "Cancel", style: "cancel" },
-    ]);
+    showActionSheet({ title: game === setup.game?.id ? "Start The Change When?" : "Start The New Game When?", choices: [
+      { label: `Hole ${next + 1}`, onPress: () => save(next) },
+      { label: "From The Start", onPress: () => save() },
+    ] });
   }
 
   async function deleteRound() {

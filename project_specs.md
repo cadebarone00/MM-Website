@@ -1,3 +1,25 @@
+- **Live trip stats fixed (owner 2026-12-16):** real trips sent blank stats and a 0 handicap, so Trip Average / Trip Low / Trip Handicap and the Stats tab showed nothing. Now built from the played scorecards (a player's round counts once all 18 of their own holes are in); Trip Handicap = the handicap the trip used for the round shown (net inputs), else their latest trip round's, else their handicap now.
+- **Fewer server calls (owner 2026-12-16, Vercel CPU):** background checks slowed and paused while the app is in the background: Play invite badge 60s, Invites list 30s, Play lobby 10s, tourneys 30–60s, Play board, friends playing, trips list and profile 60s, league draft 10s; trip fallbacks (used only when live updates aren't connected) draft and match selection 5s, start round 15s, trip page 20s, games 30s.
+- **Trip player sheet top (owner 2026-12-16):** on a trip it shows Trip Handicap (the trip's handicap for them), Trip Average and Trip Low (real 18-hole trip rounds), spread across the width; under them the shown round's course, then Indi Comp and Team Comp side by side. Play rounds keep Handicap · Sc. Avg. · Career Low.
+## Trip Games tab: Skins, Longest Drive, Closest to the Pin, group games — BUILT (owner 2026-12-16: "build")
+- **As built:** Skins = TripSkinsCard.tsx (lib tripSkins.ts skinsCards / skinsTotals). Drive / pin = supabase/golf_trip_side_distances.sql + /api/golf-trips/<id>/side-games + lib tripSideGames.ts; the box shows on my scorecard (TripScoringSheet) on par 5s / par 3s; Games lists winners, organizer / co-organizer taps a hole to clear a number. Group games: heading "Group Games", no avatars row, cards shown straight away, only games that fit the group size listed.
+- **Not yet:** the organizer changing a round's drive / pin holes (default par 5s / par 3s only); locking distances once the round is finished (they lock when my card is submitted).
+**Side:** App + Server (two new trip settings, a winners record)
+Golf tab → **Games** holds four parts, each only when it's turned on (Extras boxes in the trip builder / Trip Settings → Competition; Skins uses the existing skins settings):
+- **Skins (owner 2026-12-16):** an 18-hole scorecard per round, following Games' existing **Active / Settled** slider:
+  - **Active:** only the round you're playing now (one card, no swiping). Between rounds / before the trip: nothing active, so "No round in play".
+  - **Settled:** every finished round, one card each; swipe left / right between them, with page dots under the card (newest first).
+  - On each card, a hole where someone in the **whole trip** made the skin (lowest score on that hole among everyone playing that round, no tie, the trip's skins gross / net setting) has its box filled gold with that player's initials; no skin = plain box. Trip total skins per player under the cards.
+- **Longest Drive / Closest to the Pin (changed by owner 2026-12-16):** on each player's own scorecard, a chosen hole shows a small prompt with a number box under the score:
+  - Closest to the Pin: **"How far from the pin?"** (feet). **Shortest** distance entered wins.
+  - Longest Drive: **"How long was your drive?"** (yards). **Longest** distance entered wins.
+  - Optional: leave it empty = not in the running. A tie shares the hole. Players can change their number until the round is finished.
+  - Holes: default every par 3 (pin) / every par 5 (drive) of each round; the organizer can change a round's holes in Trip Settings.
+  - Games tab shows each chosen hole by round with the winner, their distance and the runner-up; a wins-per-player tally at the bottom. The organizer can clear a wrong number. Side tally only, no money, doesn't count toward the team / individual competition.
+- **Group games:** a simpler version of Play's games (today's Games tab content, slimmed down): pick a game for my group, see who's up / down; fewer options and no extra explanation.
+- **Server:** savedTripSetup accepts `longestDriveOn`, `closestPinOn` and per-round holes; each player's distances are saved with their scores (player writes their own; organizer can clear any).
+Done = each part shows on Games when on; skins boxes fill and show initials from real scores; players can enter distances on their scorecard and the winner shows on Games; type checks + tests pass; Expo Go run-through.
+
 ## Signature match visuals (2026-12-16)
 
 **Side:** App
@@ -5,6 +27,40 @@
 Owner request: implement the focused signature-visual direction supplied in chat. First slice: read-only Singles/Fourball match replay in the existing trip match sheet, with lead ribbon, labeled hole results and one cursor synchronizing status and scorecard. Existing sheet entry, close, gross/net selection, data permissions and probability display remain. No score or odds-engine changes. Team labels and colors are input data. Missing or incomplete partner holes stay empty; stop at the first gap or decided match. Unsupported formats, unavailable round scores and conflicting published results keep the existing sheet.
 
 Creative brief, acceptance checklist and compliance findings: `docs/signature-match-visuals-review.md`. Implemented locally; real-phone and screen-reader verification pending. Subsequent slices: authoritative team-points award history, then profile career trajectory/fingerprints/categorical miss maps; Predict follows resolution of live-stat inputs and model authority. No deployment or expanded markets authorized by this spec.
+
+## Reminder: matches not picked and the round is coming up — BUILT (owner 2026-12-16)
+**Side:** Server (the 5-minute reminders job) + notification catalog
+- New notification "Pick your matches": for a match-play round whose matches aren't confirmed yet.
+- **When** (trip's local time): the evening before the round at 6:00 PM, and again 3 hours before the round's first tee time (or 8:00 AM that day when no tee time is set). Each goes out once per round; nothing if the matches get picked first.
+- **Who:** the two captains, their co-captains and the organizer (the people who can start / finish the match draft). Tapping it opens the trip.
+- Wording (3 versions, short): e.g. "Round 2 matches aren't set ⛳️ · Pick them before tomorrow's round at Pinehurst No. 2."
+- Runs in the existing 5-minute reminders job (/api/internal/push-reminders). **That job has never sent a timed reminder** (no tee-time / draft reminders recorded), so its timer needs setting up too: a one-time Supabase Cron SQL that calls the job every 5 minutes with the CRON_SECRET (supabase/push_reminders_cron.sql).
+Done = reminder tests (due times, once only, skipped when picked) pass; the timer is running and a test trip gets the reminder.
+
+- **Match selection, one per round (owner 2026-12-16):** no Pick Matches grouping and no time: Settings → Match Selection is one card per round, tapping it opens only that round's match selection settings (method, pick type, who goes first, timer). Every match-play round has a match selection: one with nothing saved runs as a Response match draft (id r<round key>). Trip Home keeps the Match Selection slider until every round is picked or played, cards in round order, every played round greyed out (picked or not), and opens on the round coming up.
+## Native iOS UI, step 2: everything else Apple has its own version of — PROPOSED (owner 2026-12-16: "share buttons, calendars, dates, anything else native to iOS… uniform, look like iOS apps"); APPROVED + BUILT (owner 2026-12-16: "approved, also add apples back buttons for anywhere that needs a back button")
+**Side:** App
+Audit (2026-12-16) of what's already Apple's own vs custom:
+- **Already Apple's own, no change:** share buttons (all 22 use Apple's share sheet + the square-and-arrow share icon), on/off switches (iOS Switch in 11 screens), alerts and confirm pop-ups (Apple alerts), date / time pickers (step 1), haptics (35 screens).
+- **To change:**
+  1. **Choice pop-ups → Apple action sheet** (the menu that slides up from the bottom with Cancel): Add to itinerary (Flight / Hotel / Ride / Other), the trip's player / role menus (make captain, co-organizer…), Trip Home's player menu and the trip ☰ actions. Same choices, Apple's look; destructive choices in red.
+  2. **Press-and-hold menus everywhere it makes sense** (Apple's context menu: page blurs, row lifts): player rows, itinerary items, round cards, chat messages; same actions as their tap menus. Needs a TestFlight build (Expo Go shows the row without the menu, never crashes).
+  3. **+ / − steppers → Apple's stepper look** (rounded grey pill with − | +), same numbers and limits.
+  4. **Share button placement uniform:** the share icon always top-right on a page, and "Share invite link" buttons use the same icon + label everywhere.
+  5. **Apple back buttons (owner addition):** every back button is the one BackButton (Apple's chevron in a glass circle): profile, Balata Live, profile stats detail, trip builder pages, travel form.
+- **As built:** action sheets: Add to itinerary, Edit photo, a live comment's Delete / Report, a round's "Start the change when?" (player / role menus were already Apple's hold menu). Hold menus added: chat messages (Report), live comments (Delete / Report), your own itinerary plans (Edit plan / Remove). Apple stepper (AppleStepper) in Trip Settings, scorecards, Import a trip, profile hole strokes, Import players, round putts. Share Round on the recap gets the share icon.
+- **Kept custom (owner choices):** the trip-dates month grid (owner 2026-12-16), the gold glass Off / On toggles and segmented bars (owner 2026-12-16: "fits the vibe"), the 85% slide-up sheets.
+- Android: keeps its own system versions.
+Done = items 1–4 in every screen; type checks + app tests pass; run-through in Expo Go (items 1, 3, 4) and TestFlight (item 2) on the iPhone.
+
+## Native iOS UI, step 1: calendars and times — BUILT except trip dates (owner 2026-12-16: "change everything except for the trip dates"; the trip builder / Import month grid stays)
+**Side:** App
+Goal: every date and time in the app uses Apple's own iOS pickers (later steps: buttons, menus / segmented controls, switches / steppers, action sheets, haptics).
+- **Trip dates (trip builder + Import a trip):** the custom month grid (DateRangeCalendar) is replaced by two native rows, **Starts** and **Ends**, each Apple's compact date chip that opens the iOS calendar pop-over (like Apple Calendar's new event). Ends can't be before Starts; Import keeps "no later than yesterday".
+- **Empty dates / times (draft date and time, travel times):** instead of the custom "--/--/----" bubble, a row with Apple's **Add Date / Add Time** look; tapping it shows the native compact picker set to today / 8:00, with a small **Clear** to unset (Apple Reminders style).
+- **Already native, kept, restyled to match:** the date fields (leagues, settings), tee times, Play's scheduled time, birthday wheel and Play's round date calendar — same iOS pickers, all set to dark style with the gold accent so they look the same everywhere.
+- Android keeps its own system pickers (unchanged).
+Done = no custom calendar left in the app; trip builder, Import, Settings and travel all use the iOS pickers; type checks, app tests and a run-through in Expo Go on the iPhone.
 
 - **Match selection, no timing (owner 2026-12-16):** no selection day / time or countdown anywhere (Settings sheet, Home card, Golf tab, Selection Room shows Not Started / Live / Complete); Settings groups are labeled Session 1, 2…; every Home card can be opened any time; "Matches Selected" only after the matches are confirmed, as a plain gold note (no button, no sheet); a captain or co-captain can Start a match draft (needs supabase/match_selection_captain_start.sql), which notifies the other captains (new matchDraftLive push) and shows a red Match Draft Live button on that Home card; the room refreshes every 3 s.
 - **Match selection Home + room (owner 2026-12-15):** a team trip's round with no saved format counts as Singles match play everywhere (Home showed no countdown and the Selection Room said "not set up"); the room shows its error instead of "Loading players…" and opens from its last copy; once a selection's matches are picked, Home shows one gold Matches Selected button (no Mock / Selection Room) that opens the matches, read only.

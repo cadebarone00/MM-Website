@@ -7,8 +7,8 @@ import { colors } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
 /**
- * Standard 85% slide-up for in-place content, with a dimmed background and no top outline. Closes from the grab line (tap
- * or pull), its full-width strip around the line, or the X at the bottom-right.
+ * Standard 85% slide-up for in-place content, with a dimmed background and no top outline. No X (owner 2026-12-16):
+ * drag it down from anywhere on it, or tap / pull the grab line.
  */
 export function SlideUp({ children, onClose, flushTop = false, glass: wantGlass = false }: { children: ReactNode; onClose: () => void;
   /** The content runs right up to the sheet's top edge (a full-width top box, Profile look); the grabber sits on top of it and a press on it slides the sheet down. */

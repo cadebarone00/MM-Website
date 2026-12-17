@@ -18,6 +18,8 @@ import { useAuth } from "~/lib/auth.tsx";
 import type { MyProfileReply, ProfileHistoryRound } from "~/lib/profileTypes.ts";
 import { catchUpRound, parseSeen, recentEnough, sourceOf, withSeen } from "~/lib/roundRecap.ts";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { SymbolView } from "expo-symbols";
+import { SHARE_ICON } from "~/lib/shareLink.ts";
 
 /**
  * The after-round recap (project_specs.md "After-round recap", approved 2026-11-29): full screen as soon as a round of
@@ -215,7 +217,7 @@ export function RoundRecapView({ round, extra, onContinue, onViewRounds }: { rou
             </ScrollView>
             <View style={styles.actions}>
               <Pressable accessibilityRole="button" accessibilityHint="Send a picture of this recap by text or to social media" disabled={capturing} onPress={() => void share()}
-                style={({ pressed }) => [styles.primary, pressed && styles.pressed]}><Text style={styles.primaryText}>SHARE ROUND</Text></Pressable>
+                style={({ pressed }) => [styles.primary, styles.shareRow, pressed && styles.pressed]}><SymbolView name={SHARE_ICON} size={17} weight="semibold" tintColor={colors.cream} /><Text style={styles.primaryText}>SHARE ROUND</Text></Pressable>
               <View style={styles.secondaryRow}>
                 <Pressable accessibilityRole="button" onPress={onViewRounds} style={({ pressed }) => [styles.skip, pressed && styles.pressed]}><Text style={styles.skipText}>VIEW YOUR ROUNDS</Text></Pressable>
                 <Pressable accessibilityRole="button" onPress={onContinue} style={({ pressed }) => [styles.skip, pressed && styles.pressed]}><Text style={styles.skipText}>CONTINUE</Text></Pressable>
@@ -505,6 +507,7 @@ function Gauge({ label, hit, of }: { label: string; hit: number; of: number }) {
 }
 
 const styles = StyleSheet.create({
+  shareRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
   page: { flex: 1 },
   safe: { flex: 1, paddingHorizontal: gutter },
   scroll: { paddingTop: 32, paddingBottom: 16, alignItems: "stretch" },

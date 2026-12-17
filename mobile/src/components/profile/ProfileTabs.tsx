@@ -1,9 +1,11 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
+import { AppleStepper } from "~/components/AppleStepper.tsx";
+import { BackButton } from "~/components/BackButton.tsx";
 import { SymbolView } from "expo-symbols";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { router, useFocusEffect } from "expo-router";
-import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { AppState, Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { liveCard } from "@/lib/platform/liveRounds";
 import { PlayingFriendCard } from "~/components/friends/PlayingFriendCard.tsx";
 import { localDate } from "@/lib/platform/liveRoundDay";
@@ -243,9 +245,8 @@ export function RoundSheet({ round, name, pair, onClose, canChange, onChanged }:
           {pickedHole && (
             <View style={styles.stepper}>
               <Text style={styles.stepperLabel}>Hole {pickedHole.number} · Par {pickedHole.par}</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel="One less" onPress={() => step(-1)} style={styles.stepBtn}><Text style={styles.stepText}>−</Text></Pressable>
               <Text style={styles.stepValue}>{pickedHole.strokes}</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel="One more" onPress={() => step(1)} style={styles.stepBtn}><Text style={styles.stepText}>+</Text></Pressable>
+              <AppleStepper label="strokes" onMinus={() => step(-1)} onPlus={() => step(1)} />
             </View>
           )}
           {problem && <Text style={styles.problem} accessibilityRole="alert">{problem}</Text>}
@@ -333,7 +334,7 @@ export function StatsTab({ profile, compareWith = null, gameMoney = null }: { pr
       else setCatalogState("error");
     };
     void load();
-    const timer = setInterval(() => void load(), 20_000);
+    const timer = setInterval(() => { if (AppState.currentState === "active") void load(); }, 60_000);
     return () => { active = false; clearInterval(timer); };
   }, [filter, profile.isOwner]));
   const events = useMemo(() => filter === "Overall" || !profile.isOwner ? [] : catalog?.kind === filter ? catalogStatsEvents(catalog.items, rounds, filter) : [], [rounds, filter, profile.isOwner, catalog]);
@@ -353,7 +354,7 @@ export function StatsTab({ profile, compareWith = null, gameMoney = null }: { pr
       </View>)}</View> : <Text style={styles.statsEmpty}>None yet.</Text>}
     <Modal visible={selected !== null} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setSelected(null)}>
       <SafeAreaView style={styles.statsDetailPage}>
-        <View style={styles.statsDetailHeader}><Pressable accessibilityRole="button" accessibilityLabel="Back to stats" onPress={() => setSelected(null)}><Text style={styles.statsDetailBack}>‹ Back</Text></Pressable><Text style={styles.statsDetailTitle} numberOfLines={1}>{selected?.name}</Text><View style={{ width: 55 }} /></View>
+        <View style={styles.statsDetailHeader}><BackButton label="Back to stats" onPress={() => setSelected(null)} /><Text style={styles.statsDetailTitle} numberOfLines={1}>{selected?.name}</Text><View style={{ width: 55 }} /></View>
         <ScrollView contentContainerStyle={styles.statsDetailContent}>{selected && <StatsContent profile={profile} rounds={selected.rounds} event />}</ScrollView>
       </SafeAreaView>
     </Modal>

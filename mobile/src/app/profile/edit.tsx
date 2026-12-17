@@ -6,6 +6,7 @@ import * as ImagePicker from "expo-image-picker";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
+import { showActionSheet } from "~/lib/actionSheet";
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -123,11 +124,10 @@ function EditForm({ initial }: { initial: Initial }) {
     setBusy(null);
     if (reply.ok) setPhotoUrl(null); else setError(reply.error || "Couldn't change your photo. Try again.");
   }
-  const editPicture = () => Alert.alert("Edit photo", photoUrl ? undefined : "Until you add one, the default picture shows.", [
-    ...(initial.photoAvailable ? [{ text: photoUrl ? "Change photo" : "Add a photo", onPress: () => void pickPhoto() }] : []),
-    ...(photoUrl ? [{ text: "Remove photo", style: "destructive" as const, onPress: () => void removePhoto() }] : []),
-    { text: "Cancel", style: "cancel" as const },
-  ]);
+  const editPicture = () => showActionSheet({ title: "Edit photo", choices: [
+    ...(initial.photoAvailable ? [{ label: photoUrl ? "Change photo" : "Add a photo", onPress: () => void pickPhoto() }] : []),
+    ...(photoUrl ? [{ label: "Remove photo", destructive: true, onPress: () => void removePhoto() }] : []),
+  ] });
   async function toggleVisibility() {
     if (!visibility || busy) return;
     const previous = visibility;

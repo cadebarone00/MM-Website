@@ -49,6 +49,7 @@ import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, ra
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { TripSettingsDetailContext } from "~/lib/tripSettingsDetail.ts";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
+import * as Haptics from "expo-haptics";
 
 type Member = SavedGolfTrip["members"][number];
 const APP_SECTIONS = ["General", "Competition", "Scorecards"] as const;
@@ -126,15 +127,9 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
     roundsNeedingCourse = tripTeeSheet(setup.values, basis, acceptedMembers(trip.members).map((member) => member.displayName), compOn)
       .filter((round) => !round.course?.trim() || round.course === "Course TBD").length;
   } catch { /* Keep the settings row clear if the schedule can't be read. */ }
-  const slideCompetitionType = (kind: "team" | "individual", value: string) => {
-    if (value === "On" && setup.values.competitionParked) {
-      void setup.writeMany(enableCompetitionType(setup.values, kind));
-      return;
-    }
-    void setup.writeMany(setCompetitionTypeEnabled(setup.values, kind, value === "On"));
-  };
-  const restoreDefaults = () => Alert.alert("Restore competition to default settings?",
-    "Team Comp 2 Teams, no Individual Comp, every round Singles · Match Play · Gross · 1 pt, Skins, Predict and Games off. Teams and drafts aren't changed.", [
+  const slideCompetitionType = (kind: "team" | "individual", value: string) =>
+    setup.writeMany(value === "On" && setup.values.competitionParked ? enableCompetitionType(setup.values, kind) : setCompetitionTypeEnabled(setup.values, kind, value === "On"));
+  const restoreDefaults = () => Alert.alert("Restore defaults?", undefined, [
       { text: "Cancel", style: "cancel" },
       { text: "Restore", style: "destructive", onPress: () => void setup.writeMany(defaultCompetitionPatch()) },
     ]);
@@ -348,22 +343,71 @@ function SettingsDestinationTile({ icon, first, second, onPress }: { icon: SFSym
   </Pressable>;
 }
 
-export function CompetitionTypeTile({ kind, active, onToggle, onOpen }: { kind: "team" | "individual"; active: boolean; onToggle: (value: string) => void; onOpen: () => void }) {
+export function CompetitionTypeTile({ kind, active, onToggle, onOpen }: { kind: "team" | "individual"; active: boolean; onToggle: (value: string) => Promise<boolean>; onOpen: () => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
-  const label = kind === "team" ? "Team" : "Individual";
-  const title = `${label} Settings`;
-  return <View style={styles.competitionTypeTile}>
-    <LiftedBox outline="none" corner={24} style={styles.competitionFeatureCard} contentStyle={styles.competitionFeatureContent}>
-      <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onOpen} style={({ pressed }) => [styles.competitionFeaturePress, pressed && { opacity: 0.76 }]}>
-        <SymbolView name={kind === "team" ? "person.3.fill" : "person.2.fill"} size={30} weight="medium" tintColor={colors.avatarGold} />
-        <View style={styles.competitionFeatureLabel}><Text style={styles.competitionFeatureTitle}>{title}</Text><Text style={styles.competitionFeatureDetail}>Set up this competition</Text></View>
+  const title = kind === "team" ? "Team Comp" : "Indi Comp";
+  // Tap the card: on (gold) or off; both can be on (owner 2026-12-16). Shown straight away so the highlight never
+  // flickers while it saves; follows the saved value once that changes. Customize opens its settings.
+  const [on, setOn] = useState(active);
+  useEffect(() => { setOn(active); }, [active]);
+  const toggle = () => { void Haptics.selectionAsync().catch(() => undefined); const was = on; setOn(!was); void onToggle(was ? "Off" : "On").then((saved) => { if (!saved) setOn(was); }); };
+  return <View style={[styles.competitionTypeTile, styles.competitionFeatureRing, on && styles.competitionFeatureRingOn]}>
+    <LiftedBox outline="none" corner={24} style={styles.competitionFeatureCard} contentStyle={[styles.competitionFeatureContent, on && styles.competitionFeatureOn]}>
+      <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={title} onPress={toggle} style={styles.competitionFeaturePress}>
+        <View style={styles.competitionFeatureTop}>
+          <SymbolView name={kind === "team" ? "person.3.fill" : "person.2.fill"} size={30} weight="medium" tintColor={on ? colors.goldBright : colors.wizardMuted} />
+          {/* Top-right circle (owner 2026-12-16): empty when off, filled gold with a check when on. */}
+          <SymbolView name={on ? "checkmark.circle.fill" : "circle"} size={24} tintColor={on ? colors.goldBright : colors.wizardMuted} />
+        </View>
+        <Text style={[styles.competitionFeatureTitle, !on && styles.competitionFeatureTitleOff]}>{title}</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Customize ${title}`} onPress={onOpen} style={({ pressed }) => [styles.competitionCustomize, on && styles.competitionCustomizeOn, pressed && { opacity: 0.76 }]}>
+        <Text style={[styles.competitionCustomizeText, on && styles.competitionCustomizeTextOn]}>Customize</Text>
       </Pressable>
     </LiftedBox>
-    <View style={styles.competitionFeatureToggle}>
-      <GlassSegments small role="radio" label={`${label} competition`} items={[{ id: "Off", text: "Off" }, { id: "On", text: "On" }]} value={active ? "On" : "Off"} onPress={onToggle} />
+  </View>;
+}
+
+/**
+ * Extras under the two comp cards (owner 2026-12-16): Predict (recommended), Stats, Longest Drive, Closest to the Pin.
+ * Tap a box: on (gold, filled circle) or off, saved straight away.
+ */
+export function CompetitionExtras({ values, writeMany }: { values: Record<string, unknown>; writeMany: (patch: Record<string, unknown>) => Promise<boolean> }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const predict = predictSettingsFrom(values);
+  const extras: { id: string; label: string; icon: SFSymbol; note?: string; on: boolean; patch: (on: boolean) => Record<string, unknown> }[] = [
+    { id: "predict", label: "Predict", note: "Recommended", icon: "chart.line.uptrend.xyaxis", on: predict.on, patch: (on) => ({ predictSettings: { ...predict, on } }) },
+    { id: "stats", label: "Stats", icon: "chart.bar.fill", on: values.playerStats !== false, patch: (on) => ({ playerStats: on }) },
+    { id: "drive", label: "Longest Drive", icon: "figure.golf", on: values.longestDriveOn === true, patch: (on) => ({ longestDriveOn: on }) },
+    { id: "pin", label: "Closest to the Pin", icon: "flag.fill", on: values.closestPinOn === true, patch: (on) => ({ closestPinOn: on }) },
+  ];
+  return <View style={styles.extras}>
+    <Text style={styles.extrasHeading}>Extras</Text>
+    <View style={styles.extrasGrid}>
+      {extras.map((extra) => <ExtraBox key={extra.id} {...extra} onToggle={(on) => writeMany(extra.patch(on))} />)}
     </View>
   </View>;
+}
+
+function ExtraBox({ label, note, icon, on: saved, onToggle }: { label: string; note?: string; icon: SFSymbol; on: boolean; onToggle: (on: boolean) => Promise<boolean> }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const [on, setOn] = useState(saved);
+  useEffect(() => { setOn(saved); }, [saved]);
+  const toggle = () => { void Haptics.selectionAsync().catch(() => undefined); const was = on; setOn(!was); void onToggle(!was).then((ok) => { if (!ok) setOn(was); }); };
+  return <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={label} onPress={toggle}
+    style={({ pressed }) => [styles.extraBox, on && styles.extraBoxOn, pressed && { opacity: 0.8 }]}>
+    <View style={styles.competitionFeatureTop}>
+      <SymbolView name={icon} size={22} weight="medium" tintColor={on ? colors.goldBright : colors.wizardMuted} />
+      <SymbolView name={on ? "checkmark.circle.fill" : "circle"} size={20} tintColor={on ? colors.goldBright : colors.wizardMuted} />
+    </View>
+    <View>
+      <Text style={[styles.extraLabel, !on && styles.competitionFeatureTitleOff]} numberOfLines={2}>{label}</Text>
+      {note ? <Text style={styles.extraNote}>{note}</Text> : null}
+    </View>
+  </Pressable>;
 }
 
 function Players({ trip, viewer, values, writeMany, saveWith, onChanged, onLeft, invitePermission }: { trip: SavedGolfTrip; viewer: { profileId: string; memberId: string; isOrganizer: boolean }; values: Record<string, unknown>; writeMany: (patch: Record<string, unknown>) => Promise<boolean>; saveWith: (build: (latest: Record<string, unknown>) => Record<string, unknown> | null) => Promise<boolean>; onChanged: () => void; onLeft: () => void; invitePermission?: { value: boolean | null; onChange: (on: boolean) => void } }) {
@@ -713,11 +757,26 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   competitionTypeTile: { flex: 1 },
   competitionFeatureCard: { minHeight: 176 },
   competitionFeatureContent: { flex: 1, padding: 14 },
-  competitionFeaturePress: { flex: 1, minHeight: 148, justifyContent: "space-between", alignItems: "flex-start", paddingRight: 48 },
+  competitionFeaturePress: { flex: 1, minHeight: 104, justifyContent: "space-between", alignItems: "flex-start", gap: 12 },
+  competitionFeatureOn: { backgroundColor: "rgba(227,194,127,0.12)" },
+  extras: { gap: 8, marginTop: 16 },
+  extrasHeading: { fontFamily: fonts.semibold, fontSize: 13, letterSpacing: 0.2, color: colors.boardInk, opacity: 0.7, marginLeft: 4, textTransform: "uppercase" },
+  extrasGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  extraBox: { width: "48%", flexGrow: 1, minHeight: 92, padding: 12, justifyContent: "space-between", borderRadius: 18, borderWidth: 2, borderColor: "transparent", backgroundColor: "rgba(255,255,255,0.07)" },
+  extraBoxOn: { borderColor: colors.goldBright, backgroundColor: "rgba(227,194,127,0.12)" },
+  extraLabel: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
+  extraNote: { fontFamily: fonts.regular, fontSize: 11, color: colors.goldBright, marginTop: 1 },
+  competitionFeatureTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", alignSelf: "stretch" },
+  competitionFeatureRing: { borderRadius: 26, borderWidth: 2, borderColor: "transparent" },
+  competitionFeatureRingOn: { borderColor: colors.goldBright },
+  competitionFeatureTitleOff: { color: colors.wizardMuted },
+  competitionCustomize: { marginTop: 12, minHeight: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.wizardMuted },
+  competitionCustomizeOn: { backgroundColor: colors.goldBright, borderColor: colors.goldBright },
+  competitionCustomizeText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
+  competitionCustomizeTextOn: { color: colors.maroon900 },
   competitionFeatureLabel: { gap: 4 },
   competitionFeatureTitle: { fontFamily: fonts.semibold, fontSize: 17, lineHeight: 22, color: colors.cream },
   competitionFeatureDetail: { fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted },
-  competitionFeatureToggle: { position: "absolute", top: 10, right: 8, zIndex: 2 },
   competitionTile: { flex: 1, minHeight: 118, alignItems: "center", justifyContent: "center", paddingVertical: 8 },
   competitionIcon: { width: "100%", height: 76, marginBottom: 8 },
   competitionIconContent: { alignItems: "center", justifyContent: "center" },

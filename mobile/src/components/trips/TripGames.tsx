@@ -3,10 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { roundDay } from "@/lib/platform/golfTab";
 import type { GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
-import { gameDef, type GameId, type GameResult } from "@/lib/platform/roundGames";
+import { GAMES, gameDef, type GameId, type GameResult } from "@/lib/platform/roundGames";
 import { gameConfigFrom, gameFormOf, gameOptionsOf } from "@/lib/platform/roundSetupForm";
 import { groupPnl, myTripMoney, noTripGames, organizerGames as fromOrganizer, tripGameResult, tripGameSettled, tripGamesHidden, type TripGame } from "@/lib/platform/tripGames";
-import { Avatar } from "~/components/Avatar.tsx";
 import { GameOptionsForm, type GameForm } from "~/components/setup/GameOptionsForm.tsx";
 import { GamePicker } from "~/components/setup/GamePicker.tsx";
 import { useTripGames } from "~/lib/useTripGames.ts";
@@ -15,6 +14,11 @@ import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, ra
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { GoldBox } from "./GoldBox.tsx";
 import { GlassSegments } from "./GlassSegments.tsx";
+import { TripSkins } from "./TripSkinsCard.tsx";
+import { TripSideGames } from "./TripSideGames.tsx";
+import type { SideKind } from "@/lib/platform/tripSideGames";
+import { useSideDistances } from "~/lib/useSideDistances.ts";
+import { skinsCards } from "@/lib/platform/tripSkins";
 
 /**
  * Golf → Games in the app (website GolfTripGames, project_specs.md Golf Trips part 2d slice 2): games with the people in
@@ -37,7 +41,8 @@ const moneyText = (n: number) => (n === 0 ? "$0" : `${n > 0 ? "+" : "−"}$${Mat
  * group sees the same games, and scored by Play's `scoreGame`. The organizer's games for each round are made for my
  * group once.
  */
-export function TripGames({ match, rounds, saved }: { match: GolfMatchPreview; rounds: RoundInfo[]; saved: TripGamesContext }) {
+export function TripGames({ match, rounds, saved, roundLive = false, manager = false, sideGames = [] }: { match: GolfMatchPreview; rounds: RoundInfo[]; saved: TripGamesContext; /** The shown round is being played now (Skins → Active). */ roundLive?: boolean;
+  manager?: boolean; /** Longest Drive / Closest to the Pin on (Extras). */ sideGames?: SideKind[] }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const me = saved.group.find((p) => p.profileId === saved.meId)?.name ?? "You";
@@ -58,21 +63,27 @@ export function TripGames({ match, rounds, saved }: { match: GolfMatchPreview; r
   }, [wantedKey, loaded]); // eslint-disable-line react-hooks/exhaustive-deps -- runs when the organizer's list (or what's already made) changes
 
   const [view, setView] = useState<"Active" | "Settled">("Active");
+  const side = useSideDistances(saved.tripId, sideGames.length > 0);
   const [panel, setPanel] = useState<null | { edit?: TripGame }>(null);
   const visible = games.filter((g) => g.players.includes(me) && tripGameSettled(match, g) === (view === "Settled"));
   const results = visible.map((g) => tripGameResult(match, g));
   // The group's P&L across these games (owner 2026-12-10), best first; the game cards fold under it.
   const pnl = groupPnl(group, visible, results);
   const hasMoney = results.some((r) => r?.playerMoney);
-  const [showGames, setShowGames] = useState(false);
   const roundList = rounds.length ? rounds : [{ number: match.round, date: match.roundDate, course: match.course }];
 
   return (
     <View style={{ gap: 14 }}>
       {/* Active / Settled (owner 2026-12-16): the same glass slider as the Golf tab's Team / Indi. */}
       <GlassSegments role="radio" label="Game status" value={view} onPress={setView} items={[{ id: "Active", text: "Active" }, { id: "Settled", text: "Settled" }]} />
+      {!panel && <TripSkins key={view} cards={skinsCards(match)} view={view} liveRound={roundLive ? match.round : null}
+        courseOf={(n) => { const c = roundList.find((r) => r.number === n)?.course; return c ? courseDisplayName(c) : undefined; }} />}
+      {!panel && sideGames.length > 0 && <TripSideGames kinds={sideGames} distances={side.distances} view={view} liveRound={roundLive ? match.round : null} manager={manager}
+        rounds={roundList.map((r) => ({ number: r.number, course: r.course ? courseDisplayName(r.course) : undefined, par: r.number === match.round ? match.par : match.roundStandings?.find((x) => x.round === r.number)?.par ?? [] }))}
+        onClear={(d) => void side.save(d.round, d.hole, d.kind, d.profileId, null)} />}
+      {!panel && side.error && <Text style={styles.error} accessibilityRole="alert">{side.error}</Text>}
       <View style={styles.head}>
-        <Text style={styles.heading} accessibilityRole="header">Your Games</Text>
+        <Text style={styles.heading} accessibilityRole="header">Group Games</Text>
         {!panel && <Pressable accessibilityRole="button" accessibilityLabel="New game" onPress={() => setPanel({})} hitSlop={6} style={({ pressed }) => [styles.newButton, pressed && { opacity: 0.8 }]}>
           <SymbolView name="plus" size={14} weight="semibold" tintColor={colors.avatarGold} /><Text style={styles.newText}>New Game</Text>
         </Pressable>}
@@ -85,13 +96,6 @@ export function TripGames({ match, rounds, saved }: { match: GolfMatchPreview; r
             : await create(game);
           if (ok) { setPanel(null); setView("Active"); }
         }} />}
-      {/* Your group (owner 2026-12-10): everyone you're playing with. */}
-      {!panel && <View style={styles.groupRow} accessibilityLabel="Your group">
-        {saved.group.map((p) => <View key={p.profileId} style={styles.groupPerson}>
-          <Avatar name={p.name} photoUrl={p.photoUrl ?? null} size={40} />
-          <Text style={styles.groupName} numberOfLines={1}>{firstName(p.name)}</Text>
-        </View>)}
-      </View>}
       {/* P&L leaderboard: everyone's $ across these games, best first. */}
       {!panel && hasMoney && <GoldBox style={styles.card} accessibilityLabel="P&L">
         <Text style={styles.label}>P&amp;L</Text>
@@ -103,11 +107,8 @@ export function TripGames({ match, rounds, saved }: { match: GolfMatchPreview; r
       </GoldBox>}
       {!loaded && !error && <Text style={styles.empty}>Loading…</Text>}
       {loaded && !visible.length && !panel && <Text style={styles.emptyLine}>{view === "Settled" ? "No settled games." : "No games."}</Text>}
-      {!panel && visible.length > 0 && <Pressable accessibilityRole="button" accessibilityState={{ expanded: showGames }} onPress={() => setShowGames(!showGames)} style={styles.gamesRow}>
-        <Text style={styles.label}>{`Games (${visible.length})`}</Text>
-        <SymbolView name={showGames ? "chevron.up" : "chevron.down"} size={13} tintColor={colors.avatarGold} />
-      </Pressable>}
-      {!panel && showGames && visible.map((game, i) => (
+      {/* Simpler games (owner 2026-12-16): the cards show straight away. */}
+      {!panel && visible.map((game, i) => (
         <GameCard key={game.key} game={game} result={results[i]} me={me}
           onEdit={view === "Active" ? () => setPanel({ edit: game }) : undefined}
           onRemove={view === "Active" && game.mine !== false ? () => void send({ action: "delete", gameId: game.key }) : undefined} />
@@ -195,7 +196,7 @@ function GameSetup({ group, rounds, current, edit, onCancel, onSave }: { group: 
       })}
       <Text style={styles.label}>Game</Text>
       {noTripGames(round.comp) && <Text style={styles.small}>No games this round.</Text>}
-      <GamePicker inline hide={tripGamesHidden(round.comp)} gameId={gameId} playerCount={players.length} onPick={pickGame} />
+      <GamePicker inline hide={[...tripGamesHidden(round.comp), ...GAMES.filter((g) => !g.players.includes(players.length)).map((g) => g.id)]} gameId={gameId} playerCount={players.length} onPick={pickGame} />
     </>}
     {edit && def && <Text style={styles.cardTitle}>{def.name}</Text>}
     {def && !fits && <Text style={styles.error}>{def.name}: {def.players.join(", ")} players.</Text>}
@@ -266,7 +267,6 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   pnlRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 5, paddingHorizontal: 6, borderRadius: 8 },
   pnlMe: { backgroundColor: "rgba(201,168,110,0.14)" },
   pnlPos: { width: 18, fontFamily: fonts.bold, fontSize: 13, color: colors.boardGold, fontVariant: ["tabular-nums"] },
-  gamesRow: { marginHorizontal: gutter, flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: minTap },
   pnl: { marginHorizontal: gutter, flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" },
   pnlValue: { fontFamily: fonts.bold, fontSize: 24, color: colors.cream },
   up: { color: colors.tripPlayInk },

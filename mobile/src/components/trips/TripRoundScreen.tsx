@@ -1,5 +1,7 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { BackButton } from "~/components/BackButton.tsx";
+import { DRAFT_TRIP_ID } from "~/lib/draftTripServer.ts";
+import { AddDateTime } from "~/components/AddDateTime.tsx";
 import { useEffect, useRef, useState } from "react";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { SymbolView } from "expo-symbols";
@@ -161,15 +163,25 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
   const [parsChecked, setParsChecked] = useState(!slot); // the saved-pars check has answered (no "Save" flash while it loads)
   const dirty = !slot || current !== opened || (parsChecked && !parsSaved);
   const canSave = !locked && dirty && day !== null && !!course?.name.trim() && parsComplete && !busy;
+  // Trip builder (owner 2026-12-16): no Save button; leaving the page saves the round. A round that can't be saved yet
+  // (no course, pars missing) asks to keep editing or discard.
+  const autoSave = tripId === DRAFT_TRIP_ID;
+  const leave = (go: () => void) => {
+    if (!autoSave || !dirty || locked || busy) return go();
+    if (canSave) { void save().then((ok) => { if (ok) go(); }); return; }
+    if (!(slot ? current !== opened : !!course)) return go();
+    Alert.alert("Round not finished", undefined, [{ text: "Keep editing", style: "cancel" }, { text: "Discard", style: "destructive", onPress: go }]);
+  };
   // Edit next to a competition leaves for Trip Settings; changes typed here would be lost, so ask first.
   const editComp = (kind: "team" | "individual") => {
     const go = () => { onClose(); onEditCompetition?.(kind); };
+    if (autoSave) return leave(go);
     if (!(slot ? current !== opened : !!course)) return go();
     Alert.alert("Leave without saving?", "Your changes to this round won't be saved. Save first to keep them.", [{ text: "Keep editing", style: "cancel" }, { text: "Leave", style: "destructive", onPress: go }]);
   };
 
-  async function save() {
-    if (!canSave || day === null || !course) return;
+  async function save(): Promise<boolean> {
+    if (!canSave || day === null || !course) return false;
     setBusy("Saving the round…"); setProblem(null);
     // 1. Where the round goes: a new slot, the same one, or a new day (settings carried).
     let target = key;
@@ -207,8 +219,8 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
     };
     const patch = saveWith ? null : build(values);
     const ok = saveWith ? await saveWith(build) : patch ? await writeMany(patch) : false;
-    if (noRoom) { setBusy(null); setProblem("That day already has 2 rounds. Pick another day."); return; }
-    if (!ok) { setBusy(null); setProblem("Couldn't save the round. Check your connection and try again."); return; }
+    if (noRoom) { setBusy(null); setProblem("That day already has 2 rounds. Pick another day."); return false; }
+    if (!ok) { setBusy(null); setProblem("Couldn't save the round. Check your connection and try again."); return false; }
 
     // 2. Its pars (the round must be saved first: the server checks course pars against the saved course + tees).
     if (!parsSaved) {
@@ -218,10 +230,11 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
         { method: "POST", body: { action: "confirm", round: number, source: from, pars } });
       let reply = await confirm(course.ref ? source : "manual");
       if (reply.status === 409 && source === "course") reply = await confirm("manual"); // scorecard didn't match exactly: keep these pars as typed
-      if (reply.status !== 200) { setBusy(null); setProblem(`The round saved, but its pars didn't: ${reply.body?.error ?? "try again"}.`); return; }
+      if (reply.status !== 200) { setBusy(null); setProblem(`The round saved, but its pars didn't: ${reply.body?.error ?? "try again"}.`); return false; }
     }
     setBusy(null);
     onSaved();
+    return true;
   }
 
   function remove() {
@@ -262,13 +275,13 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
 
   // Layout (owner 2026-11-30): rows for date, course, tees, holes + starting hole, scorecard; then Tee times (opens),
   // Competition (shown, with Edit → Trip Settings), Skins (on / off); Save round top right.
-  return <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
+  return <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={() => leave(onClose)}>
     <SafeAreaView style={styles.page} edges={["top"]}>
       <View style={styles.top}>
-        <BackButton onPress={searching && (slot || course) ? () => setSearching(false) : onClose} />
+        <BackButton onPress={searching && (slot || course) ? () => setSearching(false) : () => leave(onClose)} />
         <Text style={styles.heading} accessibilityRole="header">{slot ? `ROUND ${slot.number} SETUP` : "ROUND SETUP"}</Text>
         {/* Save sits top right; the same Save as Edit profile (owner 2026-11-30). */}
-        {!searching && !locked && <SaveButton onPress={() => void save()} disabled={!canSave} saving={!!busy && busy !== "Deleting…"} label={busy === "Deleting…" ? busy : "Save"} />}
+        {!searching && !locked && !autoSave && <SaveButton onPress={() => void save()} disabled={!canSave} saving={!!busy && busy !== "Deleting…"} label={busy === "Deleting…" ? busy : "Save"} />}
       </View>
       {searching ? <CourseSearch onPick={pick} onByHand={byHand} onCancel={() => slot || course ? setSearching(false) : onClose()} /> : <>
         <Animated.View style={[styles.flex, { transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [0, screenHeight * 0.6] }) }] }]}>
@@ -306,7 +319,8 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
               {teeTimes.map((t, i) => {
                 const fixed = locked || !!locks?.tee(i);
                 return <View key={i} style={styles.teeRow}>
-                  {fixed || !t ? <Text style={styles.teeValue}>{t ? timeLabel(t) : "Time TBD"}</Text>
+                  {fixed ? <Text style={styles.teeValue}>{t ? timeLabel(t) : "Time TBD"}</Text>
+                    : !t ? <AddDateTime kind="time" label={`Tee time ${i + 1}`} onPress={() => setTeeTimes((list) => list.map((x, j) => (j === i ? "08:00" : x)))} />
                     : <DateTimePicker value={new Date(2000, 0, 1, Number(t.split(":")[0]) || 8, Number(t.split(":")[1]) || 0)} mode="time" display="compact" minuteInterval={5}
                       onChange={(e: DateTimePickerEvent, d?: Date) => { if (e.type === "set" && d) setTeeTimes((list) => list.map((x, j) => (j === i ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : x))); }}
                       themeVariant="dark" accentColor={colors.gold} accessibilityLabel={`Tee time ${i + 1}`} />}

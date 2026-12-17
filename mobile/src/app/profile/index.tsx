@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { BackButton } from "~/components/BackButton.tsx";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
@@ -46,7 +47,7 @@ export default function Profile() {
   }, [userId]);
   useFocusEffect(useCallback(() => { void fetchProfile(); }, [fetchProfile]));
   const refresh = async () => { setRefreshing(true); await fetchProfile(); setRefreshing(false); };
-  const back = <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.canGoBack() ? router.back() : router.replace("/")} style={styles.back}><Text style={styles.backText}>‹</Text></Pressable>;
+  const back = <BackButton onPress={() => router.canGoBack() ? router.back() : router.replace("/")} />;
 
   if (load.status !== "ok") {
     return (

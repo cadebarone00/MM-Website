@@ -10,7 +10,7 @@ import { useTripColors } from "~/lib/tripModContext.ts";
 /**
  * The slide-up sheets' close button (website standard 2026-11-23): see-through maroon rounded square around an X.
  * 36px square, with a 44pt tap area. Closes the sheet by going back unless `onPress` is given.
- * Every 85% slide-up shows it at the bottom-right (`corner`, owner 2026-12-06); AppModal and SlideUp add it for you.
+ * Not on 85% slide-ups (owner 2026-12-16: no X there, they drag down from anywhere); only on shorter sheets and pop-ups.
  */
 export function SheetClose({ onPress, corner = false }: { onPress?: () => void; /** Float it at the sheet's bottom-right corner. */ corner?: boolean }) {
   const { bottom } = useSafeAreaInsets();

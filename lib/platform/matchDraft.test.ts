@@ -34,7 +34,8 @@ test("round schedules use per-round date overrides, configured format, disabled 
  const rounds=[1,2,3].map((number,index)=>({number,date:index<2?"2027-04-22":"2027-04-23",course:"Course",format:"Singles"}));
  const result=matchDraftRounds(setup,rounds,8,1);
  assert.equal(result.length,2);assert.equal(result[0].locked,true);assert.equal(result[1].key,"0-1");assert.equal(result[1].date,"2027-04-21");assert.equal(result[1].type,"Ranks");assert.equal(result[1].perSide,2);assert.equal(result[1].matches,2);
- assert.equal(matchDraftRounds({...setup,matchPerRound:true},rounds,8).length,0);
+ // Owner 2026-12-16: a round with no method (0-0 here) gets the default match draft; old Manual (0-1) still doesn't open.
+ assert.deepEqual(matchDraftRounds({...setup,matchPerRound:true},rounds,8).map(r=>[r.key,r.type,r.box]),[["0-0","Response","r0-0"]]);
 });
 
 test("match cards need a course and a configured format", () => {
@@ -78,7 +79,8 @@ test("boxes: a box's rounds carry the box id, who goes first, and Manual rounds 
  assert.deepEqual(result.map(r=>[r.key,r.type,r.box,r.firstTeam]),[["0-0","Response","b1",1],["1-0","Response","b1",1],["2-0","Manual","b2",0]]);
  assert.equal(result[0].date,"2027-04-19");
  // Old settings: Manual rounds still don't open the room.
- assert.equal(matchDraftRounds({matchPerRound:true,matchSelections:{"0-0":{method:"Manual",date:"",time:""}}},rounds,8).length,0);
+ // Old settings: Manual rounds still don't open the room; the other rounds get the default match draft (owner 2026-12-16).
+ assert.deepEqual(matchDraftRounds({matchPerRound:true,matchSelections:{"0-0":{method:"Manual",date:"",time:""}}},rounds,8).map(r=>r.box),["r1-0","r2-0"]);
 });
 
 test("matchDraftRounds: a team trip's round with no saved format is Singles match play (Home countdown)", () => {

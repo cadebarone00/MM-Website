@@ -92,7 +92,7 @@ export function useLeagueDrafts(leagueId: string, accountId: string | null, onSy
   useEffect(() => {
     if (!ready) return;
     sync();
-    const timer = setInterval(() => { if (AppState.currentState === "active") sync(); }, 5000);
+    const timer = setInterval(() => { if (AppState.currentState === "active") sync(); }, 10_000);
     return () => clearInterval(timer);
   }, [ready, sync]);
 

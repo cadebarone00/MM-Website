@@ -1,6 +1,8 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
+import { HoldMenu, holdMenusBuilt } from "~/components/HoldMenu.tsx";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Keyboard, LayoutAnimation, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { showActionSheet } from "~/lib/actionSheet";
+import { Keyboard, LayoutAnimation, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { COMMENT_MAX, REACTIONS, topReactions, type LiveComment, type Reaction, type ReactionSummary } from "@/lib/platform/liveRoundEngagement";
 import { Avatar } from "~/components/Avatar.tsx";
@@ -94,11 +96,10 @@ export function CommentsSheet({ comments, onClose, onSend, onDelete, onReport, p
     if (await onSend(body)) setText("");
     setSending(false);
   };
-  const more = (c: LiveComment) => Alert.alert("Comment", c.body, [
-    ...(c.canDelete ? [{ text: "Delete", style: "destructive" as const, onPress: () => onDelete(c.id) }] : []),
-    ...(!c.mine ? [{ text: "Report", onPress: () => onReport(c.id) }] : []),
-    { text: "Cancel", style: "cancel" as const },
-  ]);
+  const more = (c: LiveComment) => showActionSheet({ title: "Comment", message: c.body, choices: [
+    ...(c.canDelete ? [{ label: "Delete", destructive: true, onPress: () => onDelete(c.id) }] : []),
+    ...(!c.mine ? [{ label: "Report", onPress: () => onReport(c.id) }] : []),
+  ] });
   return (
     <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
       <View style={styles.sheet}>
@@ -111,13 +112,18 @@ export function CommentsSheet({ comments, onClose, onSend, onDelete, onReport, p
           </View>
           <ScrollView ref={thread} contentContainerStyle={styles.thread} keyboardDismissMode="interactive" onContentSizeChange={() => thread.current?.scrollToEnd({ animated: false })}>
             {comments.length ? comments.map((c) => (
-              <Pressable key={c.id} onLongPress={() => more(c)} accessibilityHint="Long press to delete or report" style={styles.comment}>
+              <HoldMenu key={c.id} actions={[
+                ...(c.canDelete ? [{ label: "Delete", icon: "trash" as const, destructive: true, onPress: () => onDelete(c.id) }] : []),
+                ...(!c.mine ? [{ label: "Report", icon: "exclamationmark.bubble" as const, onPress: () => onReport(c.id) }] : []),
+              ]}>
+              <Pressable onLongPress={holdMenusBuilt ? undefined : () => more(c)} accessibilityHint="Long press to delete or report" style={styles.comment}>
                 <Avatar name={c.name} photoUrl={c.photoUrl} size={32} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={styles.commentName}>{c.name} <Text style={styles.commentTime}>{ago(c.at)}</Text></Text>
                   <Text style={styles.commentBody}>{c.body}</Text>
                 </View>
               </Pressable>
+              </HoldMenu>
             )) : <Text style={styles.boxEmpty}>No comments yet. Be the first.</Text>}
           </ScrollView>
           {problem ? <Text accessibilityRole="alert" style={styles.problem}>{problem}</Text> : null}

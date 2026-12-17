@@ -28,21 +28,59 @@ export function skinsRoundsFrom(rounds: { number: number; dayNumber: number }[],
   });
 }
 
+/** Each hole's skin winner (name) for one round's rows, null = no skin yet / tied. `players`: who's in it (null = all). */
+function holeWinners(rows: GolfMatchPreview["leaderboard"], par: number[], skins: RoundSkins): { names: string[]; winners: (string | null)[] } {
+  const inIt = rows.filter((row) => !skins.players || skins.players.includes(row.golfer.name));
+  const winners: (string | null)[] = Array(18).fill(null);
+  if (inIt.length < 2) return { names: inIt.map((row) => row.golfer.name), winners };
+  const course = { par: par.length === 18 ? par : Array(18).fill(4), rating: null, slope: null };
+  const strokes = inIt.map((row) => skins.net && row.golfer.hcp ? strokesReceived(courseHandicap(row.golfer.hcp, course, [0, 18]), course, [0, 18]) : Array(18).fill(0));
+  for (let h = 0; h < 18; h++) {
+    const scores = inIt.map((row, i) => row.holes[h] == null ? null : (row.holes[h] as number) - strokes[i][h]);
+    if (scores.some((x) => x == null)) continue;
+    const low = Math.min(...(scores as number[]));
+    const best = inIt.filter((_, i) => scores[i] === low);
+    if (best.length === 1) winners[h] = best[0].golfer.name;
+  }
+  return { names: inIt.map((row) => row.golfer.name), winners };
+}
+
 /** Skins won this round by each player in it, or null when this round has no skins. */
 export function skinsCount(match: GolfMatchPreview): Map<string, number> | null {
   const round = match.skins?.find((s) => s.round === match.round);
   if (!round) return null;
-  const rows = match.leaderboard.filter((row) => !round.players || round.players.includes(row.golfer.name));
-  const counts = new Map(rows.map((row) => [row.golfer.name, 0]));
-  if (rows.length < 2) return counts;
-  const course = { par: match.par.length === 18 ? match.par : Array(18).fill(4), rating: null, slope: null };
-  const strokes = rows.map((row) => round.net && row.golfer.hcp ? strokesReceived(courseHandicap(row.golfer.hcp, course, [0, 18]), course, [0, 18]) : Array(18).fill(0));
-  for (let h = 0; h < 18; h++) {
-    const scores = rows.map((row, i) => row.holes[h] == null ? null : (row.holes[h] as number) - strokes[i][h]);
-    if (scores.some((s) => s == null)) continue;
-    const low = Math.min(...(scores as number[]));
-    const winners = rows.filter((_, i) => scores[i] === low);
-    if (winners.length === 1) counts.set(winners[0].golfer.name, (counts.get(winners[0].golfer.name) ?? 0) + 1);
-  }
+  const { names, winners } = holeWinners(match.leaderboard, match.par, round);
+  const counts = new Map(names.map((name) => [name, 0]));
+  for (const w of winners) if (w) counts.set(w, (counts.get(w) ?? 0) + 1);
   return counts;
+}
+
+/** "Jamie Smith" / "J. Smith" → "JS". */
+export function initialsOf(name: string): string {
+  const parts = name.replace(/\./g, " ").split(/\s+/).filter(Boolean);
+  return (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : (parts[0] ?? "?").slice(0, 2)).toUpperCase();
+}
+
+/** One round's skins card (Golf → Games, owner 2026-12-16): par and each hole's winner, null = no skin. */
+export type SkinsCard = { round: number; par: number[]; winners: (string | null)[]; scored: boolean };
+
+/**
+ * Every skins round's card. A round's scores: the shown round's leaderboard, else its saved standings.
+ * `scored` = someone has a score in it (rounds not started yet are left out of Settled).
+ */
+export function skinsCards(match: GolfMatchPreview): SkinsCard[] {
+  return (match.skins ?? []).map((skins): SkinsCard => {
+    const snapshot = match.roundStandings?.find((r) => r.round === skins.round && (r.standingsRound === undefined || r.standingsRound === skins.round));
+    const rows = skins.round === match.round ? match.leaderboard : snapshot?.leaderboard ?? [];
+    const par = skins.round === match.round ? match.par : snapshot?.par ?? [];
+    const { winners } = holeWinners(rows, par, skins);
+    return { round: skins.round, par: par.length === 18 ? par : Array(18).fill(null), winners, scored: rows.some((row) => row.holes.some((h) => h != null)) };
+  });
+}
+
+/** Skins per player across these cards, most first. */
+export function skinsTotals(cards: SkinsCard[]): { name: string; skins: number }[] {
+  const totals = new Map<string, number>();
+  for (const card of cards) for (const w of card.winners) if (w) totals.set(w, (totals.get(w) ?? 0) + 1);
+  return [...totals].map(([name, skins]) => ({ name, skins })).sort((a, b) => b.skins - a.skins || a.name.localeCompare(b.name));
 }

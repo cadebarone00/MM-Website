@@ -3,8 +3,10 @@ import { refreshPlayIslands } from "./playIslandPushServer.ts";
 import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { validSetup } from "@/lib/platform/savedTripSetup";
-import { DEFAULT_TRIP_TIME_ZONE, dueDraft, dueStartPrompts, dueTeeTimes, isTimeZone, localNow, myTripRounds, tripPlaceIds } from "./reminders.ts";
+import { DEFAULT_TRIP_TIME_ZONE, dueDraft, dueMatchReminders, dueStartPrompts, dueTeeTimes, isTimeZone, localNow, myTripRounds, tripPlaceIds } from "./reminders.ts";
 import { sendPush } from "./pushServer.ts";
+import { selectionRoomTeams } from "@/lib/platform/matchSelectionSetup";
+import { loadCoCaptains } from "@/lib/platform/golfTripCoCaptainsServer";
 import { sendMoments } from "./tripPushes.ts";
 import { sendAnnouncementPushes } from "@/lib/announcements/announcementsServer";
 import { forgetOldIslandTokens, sendTripIslands, tripsWithOpenIslands } from "./islandPushServer.ts";
@@ -95,6 +97,19 @@ export async function runReminders(now = new Date()): Promise<ReminderRun> {
       if (!players.length || !await claim(due.key)) continue;
       const result = await sendPush({ to: players, kind: "startRound", values: { Round: due.round, Course: due.course, Time: due.time, Trip: trip.name, "Trip ID": trip.id }, groupId: trip.id });
       if (result.status === "ok") sent += result.sent;
+    }
+    // Matches not picked (owner 2026-12-16): the captains, co-captains and organizer, the night before and 3 hours out.
+    const matchReminders = dueMatchReminders(trip.id, values, setup.basis as never, nowLocal);
+    if (matchReminders.length) {
+      const captains = selectionRoomTeams(values, everyone).captains;
+      const coCaptains = (await loadCoCaptains(trip.id).catch(() => null)) ?? [];
+      const organizers = tripMembers.filter((m) => m.role === "organizer" && m.profile_id).map((m) => m.profile_id as string);
+      const leaders = [...new Set([...captains, ...coCaptains.map((c) => c.profileId), ...organizers].filter((id): id is string => !!id && everyone.includes(id)))];
+      for (const due of matchReminders) {
+        if (!leaders.length || !await claim(due.key)) continue;
+        const result = await sendPush({ to: leaders, kind: "matchesNotSet", values: { Round: String(due.round), Course: due.course, When: due.when, Trip: trip.name, "Trip ID": trip.id }, groupId: trip.id });
+        if (result.status === "ok") sent += result.sent;
+      }
     }
     const draft = dueDraft(trip.id, values, nowLocal);
     if (draft && everyone.length && await claim(draft.key)) {

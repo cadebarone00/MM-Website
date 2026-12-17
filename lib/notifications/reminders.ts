@@ -110,3 +110,33 @@ export function dueDraft(tripId: string, values: Record<string, unknown>, nowLoc
   const at = `${date}T${time}`;
   return inWindow(at, nowLocal, DRAFT_WINDOW) ? { key: `draft:${tripId}:${at}`, time: teeClock(at) } : null;
 }
+
+export type MatchReminder = { key: string; round: number; course: string; when: "tomorrow" | "today" };
+const dayBefore = (date: string) => { const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
+const hoursBefore = (at: string, hours: number) => { const d = new Date(`${at}:00Z`); d.setUTCHours(d.getUTCHours() - hours); return d.toISOString().slice(0, 16); };
+
+/**
+ * "Pick your matches" (owner 2026-12-16): a 2 Teams trip's match-play round whose matches aren't confirmed yet. Sent
+ * 6:00 PM the evening before the round, and 3 hours before its first tee time (8:00 AM that day with no tee time). Due
+ * from that time until the round starts; the job sends each key once. When both are due (the job caught up late), only
+ * the "today" one goes out.
+ */
+export function dueMatchReminders(tripId: string, values: Record<string, unknown>, basis: SetupBasis, nowLocal: string): MatchReminder[] {
+  if ((values.localCompetitionType as { team?: unknown } | undefined)?.team !== "2 Teams") return [];
+  const included = (values.compRounds as Record<string, boolean> | undefined) ?? {};
+  const formats = (values.compFormats as Record<string, RoundCompSettings> | undefined) ?? {};
+  const done = Array.isArray(values.completedMatchDrafts) ? values.completedMatchDrafts as string[] : [];
+  const out: MatchReminder[] = [];
+  for (const slot of tripSchedule(values, basis).slots) {
+    if (!slot.date || included[slot.key] === false || done.includes(slot.key)) continue;
+    if ((formats[slot.key] ?? defaultRoundComp(0)).matchType !== "Match Play") continue;
+    const first = slot.teeTimes.filter((t): t is string => !!t).sort()[0];
+    const start = first ? `${slot.date}T${first}` : `${slot.date}T23:59`;
+    if (nowLocal >= start) continue;
+    const soon = first ? hoursBefore(start, 3) : `${slot.date}T08:00`;
+    const eve = `${dayBefore(slot.date)}T18:00`;
+    const when = nowLocal >= soon ? "today" : nowLocal >= eve ? "tomorrow" : null;
+    if (when) out.push({ key: `matches:${tripId}:${slot.key}:${when}`, round: slot.number, course: slot.course, when });
+  }
+  return out;
+}

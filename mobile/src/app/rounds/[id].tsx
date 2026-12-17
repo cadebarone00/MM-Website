@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AppleStepper } from "~/components/AppleStepper.tsx";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -441,9 +442,9 @@ function FriendStats({ round, me, send }: { round: SharedRound; me: string; send
       </View>
       {on.putts && <View style={styles.statLine}>
         <Text style={styles.statLabel}>Putts</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Fewer putts" disabled={(stats.putts ?? 0) <= 0} onPress={() => set({ putts: Math.max(0, (stats.putts ?? 0) - 1) })} style={styles.statChip}><Text style={styles.statChipText}>−</Text></Pressable>
         <Text style={styles.statValue}>{stats.putts ?? "–"}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="More putts" disabled={(stats.putts ?? 0) >= 10} onPress={() => set({ putts: Math.min(10, (stats.putts ?? 0) + 1) })} style={styles.statChip}><Text style={styles.statChipText}>+</Text></Pressable>
+        <AppleStepper label="putts" minusDisabled={(stats.putts ?? 0) <= 0} plusDisabled={(stats.putts ?? 0) >= 10}
+          onMinus={() => set({ putts: Math.max(0, (stats.putts ?? 0) - 1) })} onPlus={() => set({ putts: Math.min(10, (stats.putts ?? 0) + 1) })} />
       </View>}
       {on.fairways && par[hole] > 3 && choose("Fairway", stats.fairway, [["left", "Left"], ["center", "Hit"], ["right", "Right"]], "fairway")}
       {on.greens && choose("Green", stats.green, [["center", "Hit"], ["up", "Long"], ["down", "Short"], ["left", "Left"], ["right", "Right"]], "green")}

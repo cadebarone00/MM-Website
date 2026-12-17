@@ -39,6 +39,7 @@ import { GoldBox } from "./GoldBox.tsx";
 import { MatchSelectionBoard } from "./MatchSelectionBoard.tsx";
 import { TripPlayerCard, TripPlayerLive } from "./TripPlayerCard.tsx";
 import { TripGames, type TripGamesContext } from "./TripGames.tsx";
+import { sideGamesOn } from "@/lib/platform/tripSideGames";
 import { TripMatchDetail } from "./TripMatchDetail.tsx";
 import { matchBoxSummary, matchBoxView, type MatchBoxView } from "@/lib/platform/matchBoxView";
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
@@ -64,12 +65,13 @@ type Slot = GolfTripSection | "Predict";
  * Everything is worked out by the website's shared lib/ code. Match details, player and team cards: slice 1b; Games,
  * Stats and Predict (Predict's wallet on the account): slice 2.
  */
-export function TripGolf({ match: source, schedule, structure, viewerName, roundLive, playerStats, predict, games, notice, spectator = false, tripStats, setup, basis, sample = false, onMatchSelection, selectionRounds, predictMatches, predictTeamStrokes, countingRounds, openBet, teams = null }: {
+export function TripGolf({ match: source, schedule, structure, viewerName, roundLive, playerStats, predict, games, notice, spectator = false, tripStats, setup, basis, sample = false, onMatchSelection, selectionRounds, predictMatches, predictTeamStrokes, countingRounds, openBet, teams = null, manager = false }: {
   /** An imported past trip's Counting Scores rounds (a live trip loads its own from the server). */
   countingRounds?: CountingRoundView[];
   /** A tapped Predict notification: open Predict on this bet. */
   openBet?: { key: string; outcome: number } | null;
   match: GolfMatchPreview; schedule: GolfTripDraft; structure: CompetitionStructure; viewerName: string | null; roundLive: boolean;
+  /** Organizer or co-organizer: can clear a wrong Longest Drive / Closest to the Pin distance on Games. */ manager?: boolean;
   playerStats: boolean; predict: { on: boolean; off: string[] }; games: TripGamesContext | null;
   /** A real trip's matches by round, for Predict's match bets (savedTripMatchesByName). */
   predictMatches?: Record<number, TripMatch[]> | null;
@@ -208,7 +210,7 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
       {active === "Competition" && !isPairs && countingHere && <CountingScoresCard view={counting.find((r) => r.round === match.round) ?? null} teamNames={[source.sides[0].name, source.sides[1].name]} count={countOf(countingHere)} />}
       {active === "Competition" && pairsByScore && <PairsGroups setup={setup} slotKey={slotKeys?.get(match.round) ?? null} round={match.round} standings={pairs} />}
       {active === "Competition" && (isPairs ? !pairsByScore : !countingHere) && <Matches pairs={isPairs} full={source} match={match} course={schedule[`round${match.round}Course`] || match.course || null} format={teamFormatOf(match.round) || schedule[`round${match.round}Format`] || match.format || null} roundStarted={roundLive && match.round === source.round} showStats={statsHere} predictOn={predictOn} paint={isPairs ? pairsPaint : paint} setup={setup} onMatchSelection={selectionRounds?.includes(match.round) ? onMatchSelection : undefined} />}
-      {active === "Games" && games && <View style={styles.section}><TripGames match={source} saved={games}
+      {active === "Games" && games && <View style={styles.section}><TripGames match={source} saved={games} roundLive={roundLive} manager={manager} sideGames={sideGamesOn(setup)}
         rounds={rounds.map((r) => ({ number: r.number, date: r.date, course: schedule[`round${r.number}Course`] || undefined, comp: roundComp(r.number) }))} /></View>}
       {/* Live trips have no recorded-round stats yet (same as the website); imported trips bring theirs in part 2g. */}
       {active === "Stats" && <View style={styles.section}><TripStats stats={tripStats} /></View>}

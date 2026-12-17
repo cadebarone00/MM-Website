@@ -19,7 +19,7 @@ import { checkEveryMs } from "@/lib/platform/liveSignals";
  * group. While it's open and not started, a teammate's Start shows here the moment the server says so ("trip" signal,
  * docs/architecture/scaling.md); it also checks every minute, or every 5 seconds while the signal isn't connected.
  */
-const CHECK_MS = 5000;
+const CHECK_MS = 15_000;
 
 export function TripStartRound({ view, tripId, onClose, onRefresh, onOpenScorecard, photoOf }: {
   view: StartRoundView; tripId: string; onClose: () => void; onRefresh: () => Promise<void> | void; onOpenScorecard: () => void;

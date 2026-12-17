@@ -28,6 +28,7 @@ import type { CalendarEvent } from "~/lib/tripCalendar.ts";
 import { addToCalendar, calendarBuilt, useTripTimeZone } from "~/lib/addToCalendar.ts";
 import { calendarEventFor } from "~/lib/tripCalendar.ts";
 import { GoldBox } from "./GoldBox.tsx";
+import { HoldMenu, type HoldAction } from "~/components/HoldMenu.tsx";
 
 type Plans = ReturnType<typeof useTripPlans>;
 type Rsvp = "in" | "out";
@@ -87,6 +88,17 @@ export function TripItinerary({ tripId, destination = "", plans, rounds, tripDay
   const itemOf = (id: string) => travel.items.find((i) => i.id === id.split(":")[0]);
   /** Every leg of a flight's journey (just the item for anything else). */
   const legsOf = (item: TravelItem) => connectionLegs(travel, item);
+  /** Press-and-hold menu for a plan you added: Edit, Remove (asks first). Others' plans and rounds get none. */
+  const holdActions = (row: ItineraryItem): HoldAction[] => {
+    const own = mine(row.id);
+    if (!own) return [];
+    const legs = own.kind === "flight" ? legsOf(own) : undefined;
+    return [
+      { label: "Edit plan", icon: "pencil", onPress: () => setForm({ kind: own.kind, item: own, legs }) },
+      { label: "Remove", icon: "trash", destructive: true, onPress: () => Alert.alert("Remove this plan?", undefined,
+        [{ text: "Keep plan", style: "cancel" }, { text: "Remove", style: "destructive", onPress: () => plans.deletePlan(own.id) }]) },
+    ];
+  };
   /**
    * Save a flight journey in one save: legs already saved are updated in order, new legs added, dropped legs removed. 2+ legs
    * share a connectionId (kept when editing); one leg has none. A leg added while editing is shared with the same people
@@ -136,6 +148,8 @@ export function TripItinerary({ tripId, destination = "", plans, rounds, tripDay
         return <View key={item.id} style={styles.entry}>
           {showType && <Text style={styles.type}>{itineraryCategory(item)}</Text>}
           {/* No-outline lifted box, like the Golf tab's match boxes. */}
+          {/* Press and hold your own plan: Apple's menu (native iOS step 2). */}
+          <HoldMenu actions={holdActions(item)}>
           <Pressable accessibilityRole="button" accessibilityLabel={`${itineraryCategory(item)}: ${item.title}, ${item.timeTbd ? "tee time TBD" : itineraryTime(item.startsAt)}`}
             onPress={() => setOpen(item)} style={({ pressed }) => pressed && { opacity: 0.9 }}>
             <LiftedBox outline="none" contentStyle={styles.box}>
@@ -169,6 +183,7 @@ export function TripItinerary({ tripId, destination = "", plans, rounds, tripDay
             {choice === "in" && <Text style={[styles.tag, isLive && styles.live]}>{isLive ? "Live" : invite ? "Going" : "Playing"}</Text>}
             </LiftedBox>
           </Pressable>
+          </HoldMenu>
         </View>;
       })}
 

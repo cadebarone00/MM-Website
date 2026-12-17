@@ -6,7 +6,7 @@ import * as Haptics from "expo-haptics";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
 import Svg, { Defs, Ellipse, RadialGradient, Stop } from "react-native-svg";
-import { ActivityIndicator, Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { AppState, ActivityIndicator, Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -164,7 +164,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
       });
     };
     void loadLobby();
-    const timer = setInterval(() => void loadLobby(), 5000);
+    const timer = setInterval(() => { if (AppState.currentState === "active") void loadLobby(); }, 10_000);
     return () => { active = false; clearInterval(timer); };
   }, [sim, params.lobbyId]);
 

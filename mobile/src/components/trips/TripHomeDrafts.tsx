@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { countdownParts } from "@/lib/platform/momNotifications";
 import type { DraftCountdown, HomeDrafts } from "@/lib/platform/tripHomeDrafts";
@@ -24,11 +24,20 @@ export function TripHomeDrafts({ drafts, hasTeams, isOrganizer, onSettings, onMa
   const { width } = useWindowDimensions();
   const [page, setPage] = useState(0);
   const cardWidth = width - gutter * 2;
-  const ordered = match?.next ? [match.rounds.find((r) => r.key === match.next?.key), ...match.rounds.filter((r) => r.key !== match.next?.key)].filter((r): r is NonNullable<typeof r> => !!r) : [];
+  // Owner 2026-12-16: the cards in round order; the slider opens on the round coming up.
+  const ordered = match?.next ? [...match.rounds].sort((a, b) => a.number - b.number) : [];
   // Boxes (2026-12-05 spec): one card per Match Selection box, titled with all of its rounds.
   const seen = new Set<string>();
   const rounds = ordered.filter((r) => !r.box || (!seen.has(r.box) && !!seen.add(r.box)));
   const inBox = (r: (typeof ordered)[number]) => r.box ? (match?.rounds ?? []).filter((x) => x.box === r.box) : [r];
+  // Played (owner 2026-12-16: picked or not): greyed out, nothing to open, so what's ahead stands out. Done = picked or played.
+  const played = (r: (typeof ordered)[number]) => inBox(r).every((x) => x.played);
+  const done = (r: (typeof ordered)[number]) => inBox(r).every((x) => x.locked);
+  const upcoming = Math.max(0, rounds.findIndex((r) => !done(r)));
+  // Owner 2026-12-16: Match Selection stays on Home until every round's matches are picked (or it's been played).
+  const allDone = rounds.length > 0 && rounds.every(done);
+  const slider = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => { slider.current?.scrollTo({ x: upcoming * cardWidth, animated: false }); setPage(upcoming); }, [upcoming, cardWidth]);
   const boxTitle = (r: (typeof ordered)[number]) => { const all = inBox(r).map((x) => x.number).sort((a, b) => a - b); return all.length > 1 ? `Rounds ${all.slice(0, -1).join(", ")} & ${all[all.length - 1]}` : undefined; };
   return (
     <View accessibilityLabel="Drafts">
@@ -37,13 +46,16 @@ export function TripHomeDrafts({ drafts, hasTeams, isOrganizer, onSettings, onMa
           ? <DraftStrip countdown={team.countdown} canSchedule={isOrganizer} onSettings={onSettings} room="Draft Room" onRoom={() => onRoom("draft")} />
           : <Status text={team.text} action={isOrganizer ? team.action : undefined} onPress={onSettings} />}
       </Block>}
-      {match && <Block title="Match Selection" onPress={isOrganizer ? onMatchSettings ?? onSettings : undefined}>
+      {match && !allDone && <Block title="Match Selection" onPress={isOrganizer ? onMatchSettings ?? onSettings : undefined}>
         {match.noRounds && <Status text="Add match-play rounds to set up match selection." action={isOrganizer ? "Set up rounds" : undefined} onPress={onMatchSettings ?? onSettings} />}
         {match.next && <View>
-          <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={(event) => setPage(Math.round(event.nativeEvent.contentOffset.x / cardWidth))} accessibilityLabel="Match selection rounds">
+          <ScrollView ref={slider} contentOffset={{ x: upcoming * cardWidth, y: 0 }} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={(event) => setPage(Math.round(event.nativeEvent.contentOffset.x / cardWidth))} accessibilityLabel="Match selection rounds">
             {rounds.map((round) => {
-              const canOpen = round.key !== match.next?.key || match.next.canOpen;
+              const canOpen = !played(round) && (round.key !== match.next?.key || match.next.canOpen);
               const all = inBox(round);
+              if (played(round)) return <View key={round.key} style={{ width: cardWidth, gap: 8, opacity: 0.4 }} accessibilityLabel={`Round ${round.number}, played`}>
+                <MatchSelectionBoard outlined title={boxTitle(round)} number={round.number} course={round.course} format={round.format} when={null} target={null} />
+              </View>;
               return <View key={round.key} style={{ width: cardWidth, gap: 8 }}>
                 <MatchSelectionBoard outlined title={boxTitle(round)} number={round.number} course={round.course} format={round.format} when={null} target={null} onOpen={canOpen ? () => onRoom("selection", round.key) : undefined} />
                 {round.key === match.next?.key && !!match.next.blocked && <Text style={styles.muted}>{match.next.blocked}</Text>}

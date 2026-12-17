@@ -110,13 +110,13 @@ export function DateRangeCalendar({ start, end, onChange, max, compact = false }
   const jump = (delta: number) => setMonth(({ year, month: m }) => after(year + delta, m) && maxMonth ? maxMonth : { year: year + delta, month: m });
   const cells = monthGrid(month.year, month.month);
   return (
-    <View style={styles.calendarWrap}>
+    <View style={[styles.calendarWrap, compact && { gap: 8 }]}>
       <View style={styles.twoUp}>
         <View style={[styles.field, styles.flex, compact && styles.fieldSmall]}><Text style={styles.label}>Start Date</Text><Text style={[styles.dateValue, compact && styles.inputSmall]} numberOfLines={1}>{start ? shortTripDate(start) : "Pick a day"}</Text></View>
         <View style={[styles.field, styles.flex, compact && styles.fieldSmall]}><Text style={styles.label}>End Date</Text><Text style={[styles.dateValue, compact && styles.inputSmall]} numberOfLines={1}>{end ? shortTripDate(end) : start ? "Pick the last day" : "—"}</Text></View>
       </View>
-      <View style={styles.calendar}>
-        <View style={styles.monthRow}>
+      <View style={[styles.calendar, compact && styles.calendarSmall]}>
+        <View style={[styles.monthRow, compact && styles.monthRowSmall]}>
           {max && <Pressable accessibilityRole="button" accessibilityLabel="Previous year" onPress={() => jump(-1)} style={styles.monthArrow}><SymbolView name="chevron.left.2" size={16} tintColor={colors.cream} /></Pressable>}
           <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => shift(-1)} style={styles.monthArrow}><SymbolView name="chevron.left" size={16} tintColor={colors.cream} /></Pressable>
           <Text style={styles.monthTitle}>{monthTitle(month.year, month.month)}</Text>
@@ -126,14 +126,14 @@ export function DateRangeCalendar({ start, end, onChange, max, compact = false }
         <View style={styles.week}>{["S", "M", "T", "W", "T", "F", "S"].map((d, i) => <Text key={i} style={styles.weekday}>{d}</Text>)}</View>
         <View style={styles.grid}>
           {cells.map((day, i) => {
-            if (!day) return <View key={i} style={styles.cell} />;
+            if (!day) return <View key={i} style={[styles.cell, compact && styles.cellSmall]} />;
             const isEdge = day === range.start || day === range.end;
             const inside = range.start && range.end && day > range.start && day < range.end;
             const late = !!max && day > max;
             return (
               <Pressable key={i} accessibilityRole="button" accessibilityLabel={shortTripDate(day)} accessibilityState={{ selected: Boolean(isEdge || inside), disabled: late }}
-                disabled={late} onPress={() => { tick(); onChange(rangeTap(range, day)); }} style={[styles.cell, late && { opacity: 0.3 }]}>
-                <View style={[styles.dayDot, inside && styles.dayInside, isEdge && styles.dayEdge]}>
+                disabled={late} onPress={() => { tick(); onChange(rangeTap(range, day)); }} style={[styles.cell, compact && styles.cellSmall, late && { opacity: 0.3 }]}>
+                <View style={[styles.dayDot, compact && styles.dayDotSmall, inside && styles.dayInside, isEdge && styles.dayEdge]}>
                   <Text style={[styles.dayText, isEdge && styles.dayTextEdge]}>{Number(day.slice(8))}</Text>
                 </View>
               </Pressable>
@@ -195,6 +195,11 @@ const styles = StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap" },
   cell: { width: `${100 / 7}%`, height: 42, alignItems: "center", justifyContent: "center" },
   dayDot: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  // compact (trip builder first page fits one screen, owner 2026-12-16)
+  cellSmall: { height: 34 },
+  dayDotSmall: { width: 32, height: 32, borderRadius: 16 },
+  calendarSmall: { paddingVertical: 6 },
+  monthRowSmall: { marginBottom: 2 },
   dayInside: { backgroundColor: "rgba(201,168,110,0.22)" },
   dayEdge: { backgroundColor: colors.gold },
   dayText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },

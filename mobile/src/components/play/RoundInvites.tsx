@@ -1,7 +1,7 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useCallback, useEffect, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { AppState, Pressable, StyleSheet, Text, View } from "react-native";
 import { apiJson } from "~/lib/api.ts";
 import { ALREADY_IN_ROUND, clearMyRoundToJoin } from "~/lib/clearMyRound.ts";
 import { inviteLine, type InviteSummary } from "~/lib/play.ts";
@@ -43,7 +43,7 @@ export function useRoundInviteCount(): number | null {
       setPlay(n);
     });
     void refresh();
-    const timer = setInterval(() => void refresh(), 5000);
+    const timer = setInterval(() => { if (AppState.currentState === "active") void refresh(); }, 60_000);
     return () => { live = false; clearInterval(timer); };
   }, [setPlay]));
   return count;
@@ -64,7 +64,7 @@ export function RoundInvites({ onCount, onJoined }: { onCount: (n: number) => vo
     let active = true;
     const refresh = async () => { const [reply, live] = await Promise.all([apiJson<{ invitations?: LobbyInvite[] }>("/api/app/play-lobby"), apiJson<{ invites?: InviteSummary[] }>("/api/rounds/invites")]); if (active && reply.ok) setLobbies(reply.body.invitations ?? []); if (active && live.ok) setInvites(live.body.invites ?? []); };
     void refresh();
-    const timer = setInterval(() => void refresh(), 5000);
+    const timer = setInterval(() => { if (AppState.currentState === "active") void refresh(); }, 30_000);
     return () => { active = false; clearInterval(timer); };
   }, []));
 

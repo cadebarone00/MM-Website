@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { AppleStepper } from "~/components/AppleStepper.tsx";
 import { Animated, LayoutAnimation, PanResponder, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import type { TripDraft } from "@/lib/platform/pastTripModel";
@@ -221,14 +222,12 @@ export function ImportPlayers({ players, team, teamNames, showHcp, count, onCoun
   return <View style={styles.wrap}>
     {/* How many played (owner 2026-12-14): − / + or type it; never fewer than the players already listed. */}
     <View style={styles.counter}>
-      <Pressable accessibilityRole="button" accessibilityLabel="One fewer player" disabled={count <= Math.max(1, players.length)} hitSlop={10}
-        onPress={() => onCount(Math.max(1, players.length, count - 1))} style={[styles.countButton, count <= Math.max(1, players.length) && styles.countOff]}><Text style={styles.countSign}>−</Text></Pressable>
       {/* Typed: kept as typed until done, then set (never below the players already listed). */}
       <TextInput value={typed ?? String(count)} keyboardType="number-pad" returnKeyType="done" maxLength={2} selectTextOnFocus accessibilityLabel="Number of players" style={styles.countValue}
         onChangeText={(v) => setTyped(v.replace(/\D/g, ""))}
         onEndEditing={() => { const n = Math.trunc(Number(typed)); if (typed !== null && n >= 1) onCount(Math.min(64, Math.max(players.length, n))); setTyped(null); }} />
-      <Pressable accessibilityRole="button" accessibilityLabel="One more player" disabled={count >= 64} hitSlop={10}
-        onPress={() => onCount(Math.min(64, count + 1))} style={[styles.countButton, count >= 64 && styles.countOff]}><Text style={styles.countSign}>+</Text></Pressable>
+      <AppleStepper label="players" minusDisabled={count <= Math.max(1, players.length)} plusDisabled={count >= 64}
+        onMinus={() => onCount(Math.max(1, players.length, count - 1))} onPlus={() => onCount(Math.min(64, count + 1))} />
     </View>
     <TextInput ref={search} value={query} onChangeText={setQuery} placeholder="Search name or username" placeholderTextColor={colors.searchFaint} autoCapitalize="none" autoCorrect={false}
       style={styles.search} accessibilityLabel="Search name or username" maxLength={120} />

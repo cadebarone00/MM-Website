@@ -33,7 +33,7 @@ import { friendRoundSummary } from "@/lib/profile/friendRoundSummary";
 
 type Tab = "friends" | "playing" | "suggested";
 /** The Playing tab refreshes this often while it's open and the app is in front (spec: ~15 s). */
-const PLAYING_POLL_MS = 15_000;
+const PLAYING_POLL_MS = 60_000;
 type Person = { id: string; name: string; username: string | null; photoUrl: string | null };
 
 function lastPlayedLabel(date: string | null | undefined): string {

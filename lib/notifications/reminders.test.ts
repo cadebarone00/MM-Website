@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dueDraft, dueTeeTimes, isTimeZone, localNow } from "./reminders.ts";
+import { dueDraft, dueMatchReminders, dueTeeTimes, isTimeZone, localNow } from "./reminders.ts";
 
 const basis = { startDate: "2027-04-22", endDate: "2027-04-24", rounds: [
   { roundNumber: 1, dayNumber: 1, playDate: "2027-04-22", courseName: "Pinehurst No. 2" },
@@ -47,4 +47,19 @@ test("Start round: 'Tee time in 5 minutes' goes to the group 0–5 minutes befor
   assert.deepEqual(dueStartPrompts("t1", values, basis, members, "2027-04-22T08:24"), [], "6 minutes out");
   assert.deepEqual(dueStartPrompts("t1", values, basis, members, "2027-04-22T08:30"), [], "tee time now");
   assert.equal(dueTeeTimes("t1", values, basis, members, "2027-04-22T08:00")[0].key, "tee:t1:0-0:0:2027-04-22T08:30", "30-minute reminder unchanged");
+});
+
+test("matches not picked: 6 PM the night before, then 3 hours before the first tee time; none once picked or started", () => {
+  const values = { dayCount: 3, localCompetitionType: { team: "2 Teams" }, teeTimes: { "0-0": ["08:40", "08:30"] } };
+  assert.deepEqual(dueMatchReminders("t1", values, basis, "2027-04-21T17:55"), []);
+  assert.deepEqual(dueMatchReminders("t1", values, basis, "2027-04-21T18:00"), [{ key: "matches:t1:0-0:tomorrow", round: 1, course: "Pinehurst No. 2", when: "tomorrow" }]);
+  assert.equal(dueMatchReminders("t1", values, basis, "2027-04-22T05:30")[0].key, "matches:t1:0-0:today");
+  assert.deepEqual(dueMatchReminders("t1", values, basis, "2027-04-22T08:30"), [], "round started");
+  assert.deepEqual(dueMatchReminders("t1", { ...values, completedMatchDrafts: ["0-0"] }, basis, "2027-04-22T06:00"), [], "matches picked");
+  assert.deepEqual(dueMatchReminders("t1", { ...values, localCompetitionType: { team: null } }, basis, "2027-04-22T06:00"), [], "no teams");
+  assert.deepEqual(dueMatchReminders("t1", { ...values, compFormats: { "0-0": { matchType: "Stroke Play" } } }, basis, "2027-04-22T06:00"), [], "not match play");
+  // No tee time: 8:00 AM that day.
+  const noTee = { dayCount: 3, localCompetitionType: { team: "2 Teams" } };
+  assert.equal(dueMatchReminders("t1", noTee, basis, "2027-04-22T07:55")[0].when, "tomorrow");
+  assert.equal(dueMatchReminders("t1", noTee, basis, "2027-04-22T08:00")[0].when, "today");
 });

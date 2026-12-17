@@ -17,11 +17,11 @@ type Draft = { trip: SavedGolfTrip; values: Record<string, unknown>; revision: n
 let draft: Draft | null = null;
 
 /** The draft trip the Settings pages see (just the organizer, no rounds saved yet). */
-export function draftTripRecord(o: { name: string; destination: string; startDate: string; endDate: string; profileId: string; displayName: string }): SavedGolfTrip {
+export function draftTripRecord(o: { name: string; destination: string; startDate: string; endDate: string; profileId: string; displayName: string; players?: number }): SavedGolfTrip {
   return {
     trip: {
       id: DRAFT_TRIP_ID, name: o.name || "New trip", destination: o.destination, start_date: o.startDate, end_date: o.endDate,
-      expected_traveler_count: 1, golf_days: 0, planned_rounds: 0, includes_tournament: "no", lodging_plan: "no", flight_plan: "no",
+      expected_traveler_count: o.players ?? 1, golf_days: 0, planned_rounds: 0, includes_tournament: "no", lodging_plan: "no", flight_plan: "no",
       transportation_plan: "no", tournament_id: null, status: "planning", created_by: o.profileId, latitude: null, longitude: null, watch_code: null, trip_code: null,
     },
     members: [{ id: "draft-member", profileId: o.profileId, displayName: o.displayName || "You", email: null, role: "organizer", invitationStatus: "accepted", username: null, avatarUrl: null }],
@@ -35,7 +35,9 @@ export function draftTripRecord(o: { name: string; destination: string; startDat
  */
 export function startDraftTrip(trip: SavedGolfTrip, saved?: { values?: Record<string, unknown> | null; pars?: DraftParsConfirm[] }): void {
   const base = initialSetup(trip).values;
-  const values = saved?.values && validSetup(saved.values) ? { ...saved.values, dayCount: base.dayCount } : base;
+  // The first page's player count leads the Players setting (owner 2026-12-16), like the dates lead the day count.
+  const playerTotal = trip.trip.expected_traveler_count ?? base.playerTotal;
+  const values = { ...(saved?.values && validSetup(saved.values) ? { ...saved.values, dayCount: base.dayCount } : base), playerTotal };
   draft = { trip, values, revision: draft?.revision ?? 0, pars: saved?.pars ?? draft?.pars ?? [] };
 }
 export function stopDraftTrip(): void { draft = null; }
@@ -60,7 +62,9 @@ export function draftReply(path: string, method: string, body: unknown): Reply |
   if (route === `${site}/setup`) {
     if (method === "GET") return json(200, { values: d.values, revision: d.revision, basis: draftTripBasis() });
     if (method === "PUT") {
-      const input = (body ?? {}) as { values?: unknown; revision?: unknown };
+      // Same as the real server: the body arrives as JSON, so "undefined" fields drop out (turning a competition card off,
+      // then on again sent one and was refused as invalid, owner 2026-12-16).
+      const input = JSON.parse(JSON.stringify(body ?? {})) as { values?: unknown; revision?: unknown };
       if (!validSetup(input.values)) return json(400, { error: "Invalid settings." });
       if (input.revision !== d.revision) return json(409, { error: "Settings changed. Try again." });
       d.values = input.values as Record<string, unknown>;
@@ -69,7 +73,12 @@ export function draftReply(path: string, method: string, body: unknown): Reply |
     }
   }
   if (route === `${site}/round-pars`) {
-    if (method === "GET") return json(200, { snapshot: null });
+    // Reopening a round in the trip builder: give back the pars confirmed for it, so they show and Save works (owner 2026-12-16).
+    if (method === "GET") {
+      const round = Number(new URLSearchParams(path.split("?")[1] ?? "").get("round"));
+      const saved = d.pars.find((p) => (p as { round?: unknown }).round === round) as { pars?: unknown } | undefined;
+      return json(200, { snapshot: Array.isArray(saved?.pars) ? { pars: saved.pars } : null });
+    }
     if (method === "POST") {
       const input = (body ?? {}) as Record<string, unknown>;
       if (input.action !== "confirm" || !Number.isInteger(input.round)) return json(400, { error: "Bad request." });
