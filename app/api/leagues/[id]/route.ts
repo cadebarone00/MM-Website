@@ -6,6 +6,7 @@ import { changeFrom, dateFrom } from "@/lib/platform/leaguesRequest";
 import { pushFriendRoundStarted, pushLeagueGroupFinished } from "@/lib/notifications/friendRoundPushes";
 import { pushLeagueResults } from "@/lib/notifications/eventPushes";
 import { badRequest, reply, signedOut } from "@/lib/platform/codeTournamentsRequest";
+import { notifyLeague, signalsAfter } from "@/lib/platform/liveSignalServer";
 
 /** GET: the whole league (members only). */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -24,7 +25,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
  * "copy" { date } (organizer): a new league with the same players and settings. "visibility" { visibility, playersCanShare }
  * (organizer): The Maroon Live, who can watch.
  */
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function savePOST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { data: { user } } = await (await createSupabaseServerClient()).auth.getUser();
   if (!user) return signedOut();
@@ -63,9 +64,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 }
 
 /** DELETE: the organizer deletes the league for everyone (League Settings → Delete league). */
-export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function saveDELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { data: { user } } = await (await createSupabaseServerClient()).auth.getUser();
   if (!user) return signedOut();
   return reply(await deleteLeague(user.id, id), () => ({}));
 }
+
+// Phones looking at it look again after a successful save (docs/architecture/scaling.md).
+export const POST = signalsAfter(({ id }: { id: string }) => notifyLeague(id), savePOST);
+export const DELETE = signalsAfter(({ id }: { id: string }) => notifyLeague(id), saveDELETE);

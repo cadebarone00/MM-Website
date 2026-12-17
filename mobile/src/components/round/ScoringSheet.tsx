@@ -12,7 +12,7 @@ import { buildLiveRound, type LiveRoundKind } from "@/lib/platform/liveRounds";
 import type { HolePenalties, ShotResult } from "@/lib/platform/playerRounds";
 import type { GameConfig, HoleInput } from "@/lib/platform/roundGames";
 import { confirmedPressDecision, scorePressRound } from "@/lib/games/pressRound";
-import { cardDone, holeStatsDone, nextPar, PUTT_CHOICES, puttLabel, stepStrokes, thruAndToPar, toParText } from "@/lib/platform/roundScoring";
+import { cardDone, holeStatsDone, nextPar, PUTT_CHOICES, puttLabel, runningStats, stepStrokes, thruAndToPar, toParText } from "@/lib/platform/roundScoring";
 import type { SideGames } from "@/lib/platform/sideGames";
 import { SimPillSlot } from "~/components/dev/SimulatorShell.tsx";
 import { HoleGame } from "./HoleGame.tsx";
@@ -171,6 +171,9 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   ]);
   const holePar = par[hole];
   const pen = myStats.penalties[hole] ?? { fairway: false, green: false };
+  // The stat strip adds up the holes played before this one (owner 2026-12-16): on hole 7, holes 1-6.
+  const sofar = runningStats({ before: order.slice(0, Math.max(0, order.indexOf(hole))), par, ...myStats });
+  const shown = (n: number | null, suffix = "") => n === null ? "-" : `${n}${suffix}`;
 
   // Simulator controls float independently; the inline slot renders nothing.
   const cardPill = (
@@ -195,12 +198,12 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
                 : <Text style={styles.boardDetail}>PAR {holePar}  |  {yardage?.[hole] != null ? `${yardage[hole]} YDS` : "- YDS"}</Text>}
             </View>
             {(anyStat || fieldPosition) && <View style={styles.boardExtras}>
-              {anyStat && <View style={styles.boardStats} accessibilityLabel="Current hole statistics">
+              {anyStat && <View style={styles.boardStats} accessibilityLabel="Round statistics so far">
                 {[
-                  ...(on.putts ? [{ label: "PUTTS", value: String(myStats.putts[hole] ?? "-") }] : []),
-                  ...(on.fairways ? [{ label: "FWY", value: holePar === 3 ? "-" : shotAbbr(myStats.fairways[hole]) }] : []),
-                  ...(on.greens ? [{ label: "GIR", value: shotAbbr(myStats.greens[hole]) }] : []),
-                  ...(on.penalties ? [{ label: "PEN", value: String((pen.fairway ? 1 : 0) + (pen.green ? 1 : 0)) }] : []),
+                  ...(on.putts ? [{ label: "PUTTS", value: shown(sofar.putts) }] : []),
+                  ...(on.fairways ? [{ label: "FWY", value: shown(sofar.fwyPct, "%") }] : []),
+                  ...(on.greens ? [{ label: "GIR", value: shown(sofar.girPct, "%") }] : []),
+                  ...(on.penalties ? [{ label: "PEN", value: shown(sofar.pen) }] : []),
                 ].map((item, index) => <View key={item.label} style={[styles.boardStatColumn, index > 0 && styles.boardStatDivider]}>
                   <Text style={styles.boardStatLabel}>{item.label}</Text><Text style={styles.boardStatValue}>{item.value}</Text>
                 </View>)}
@@ -341,10 +344,6 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
       {liveSheet}
     </TuckSheet>
   );
-}
-
-function shotAbbr(value: ShotResult | null | undefined): string {
-  return value ? ({ center: "HIT", left: "L", right: "R", up: "LONG", down: "SHORT" } as const)[value] : "-";
 }
 
 export function Stat({ label: text, value }: { label: string; value: string }) {

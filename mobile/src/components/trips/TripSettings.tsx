@@ -2,7 +2,7 @@ import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useEffect, useState } from "react";
 import { PREDICT_DISCLAIMER } from "@/lib/platform/predictBets";
-import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Modal as NativeModal, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { shareLink, SHARE_ICON } from "~/lib/shareLink.ts";
@@ -202,15 +202,26 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
         {!!statusText && <Text style={[styles.status, failed && styles.bad]} accessibilityLiveRegion="polite">{statusText}</Text>}
         <TripSettingsDetailContext.Provider value={page !== "home"}><ScrollView contentContainerStyle={{ padding: gutter, paddingTop: page === "home" ? 4 : gutter, gap: page === "home" ? 14 : 8, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
           {page === "home" && <>
-            <View style={styles.tripIdentity}>
-              {organizer && editingDetails
-                ? <TripSettingsDetailContext.Provider value><TripDetailsEditor {...editorProps} details={details} onDetails={setDetails} /></TripSettingsDetailContext.Provider>
-                : <><Text accessibilityRole="header" numberOfLines={2} style={styles.tripName}>{details.name}</Text><Text numberOfLines={1} style={styles.tripLocation}>{details.destination || "Location not set"}</Text><Text style={styles.tripDates}>{tripDates}</Text></>}
-              {organizer && <Pressable accessibilityRole="button" accessibilityLabel={editingDetails ? "Done editing trip details" : "Edit trip name, location and dates"} onPress={() => setEditingDetails(!editingDetails)} style={styles.tripEdit}>
-                <SymbolView name={editingDetails ? "checkmark" : "square.and.pencil"} size={17} tintColor={colors.goldBright} /><Text style={styles.tripEditText}>{editingDetails ? "Done" : "Edit"}</Text>
-              </Pressable>}
+            {/* Edit sits right under Save (owner 2026-12-16); the trip's name, location and dates sit a bit lower. */}
+            {organizer && <Pressable accessibilityRole="button" accessibilityLabel="Edit trip name, location and dates" onPress={() => setEditingDetails(true)} style={styles.tripEdit}>
+              <SymbolView name="square.and.pencil" size={17} tintColor={colors.goldBright} /><Text style={styles.tripEditText}>Edit</Text>
+            </Pressable>}
+            <View style={[styles.tripIdentity, !organizer && styles.tripIdentityLower]}>
+              <Text accessibilityRole="header" numberOfLines={2} style={styles.tripName}>{details.name}</Text><Text numberOfLines={1} style={styles.tripLocation}>{details.destination || "Location not set"}</Text><Text style={styles.tripDates}>{tripDates}</Text>
             </View>
-            <TripShareBoxes trip={trip} invite={invite} canInvite={organizer || invitePermission === true} organizer={organizer} />
+            {/* Organizer only: a pop-up in the middle of the screen to edit the name, location and dates. Still saved by Save. */}
+            {organizer && editingDetails && <NativeModal visible transparent animationType="fade" onRequestClose={() => setEditingDetails(false)}>
+              <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.detailsPopupBackdrop}>
+                <View style={styles.detailsPopup} accessibilityViewIsModal>
+                  <Text accessibilityRole="header" style={styles.detailsPopupTitle}>Edit trip</Text>
+                  <TripSettingsDetailContext.Provider value><TripDetailsEditor {...editorProps} details={details} onDetails={setDetails} /></TripSettingsDetailContext.Provider>
+                  <Pressable accessibilityRole="button" onPress={() => setEditingDetails(false)} style={({ pressed }) => [styles.detailsPopupDone, pressed && { opacity: 0.8 }]}>
+                    <Text style={styles.detailsPopupDoneText}>Done</Text>
+                  </Pressable>
+                </View>
+              </KeyboardAvoidingView>
+            </NativeModal>}
+            <TripShareBoxes trip={trip} invite={invite} canInvite={organizer || invitePermission === true} />
             {organizer ? <GlassSegments items={APP_SECTIONS.map((name) => ({ id: name, text: name }))} value={section}
               onPress={setSection} label="Settings sections" style={styles.tabs} /> : <Text style={styles.playerSettingsTitle}>Trip Settings</Text>}
             {(!organizer || section === "General") && <>
@@ -278,12 +289,10 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
   );
 }
 
-function TripShareBoxes({ trip, invite, canInvite, organizer }: { trip: SavedGolfTrip; invite: ReturnType<typeof useInviteLink>; canInvite: boolean; organizer: boolean }) {
+function TripShareBoxes({ trip, invite, canInvite }: { trip: SavedGolfTrip; invite: ReturnType<typeof useInviteLink>; canInvite: boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [note, setNote] = useState("");
-  const [resetting, setResetting] = useState(false);
-  const inviteUrl = invite.state.status === "ok" ? shareUrl(golfTripJoinPath(invite.state.link.code)) : null;
   const shareInvite = async () => {
     const link = await invite.fresh();
     if (!link) { setNote("Couldn't load the trip link. Try again."); return; }
@@ -295,20 +304,9 @@ function TripShareBoxes({ trip, invite, canInvite, organizer }: { trip: SavedGol
     await Clipboard.setStringAsync(code);
     setNote("Trip ID copied");
   };
-  const resetLink = () => Alert.alert("Reset the trip link?", undefined, [
-    { text: "Keep", style: "cancel" },
-    { text: "Reset", style: "destructive", onPress: async () => {
-      setResetting(true);
-      const result = await apiRaw<{ code?: string; error?: string }>(`/api/golf-trips/${trip.trip.id}/join-link`, { method: "POST" });
-      if (result.status >= 200 && result.status < 300 && result.body?.code) {
-        await invite.fresh();
-        setNote("New link made");
-      } else setNote(result.body?.error ?? "Couldn't reset the trip link. Try again.");
-      setResetting(false);
-    } },
-  ]);
+  // Shorter and in the same flat see-through style as the Players … Trip Tutorials list (owner 2026-12-16).
   return <View style={styles.tripShareBoxes}>
-    <LiftedBox style={styles.tripShareTileWrapper} contentStyle={styles.tripShareTile} corner={radius.control}>
+    <View style={styles.tripShareTile}>
       <Text style={styles.tripShareTileLabel}>Trip ID</Text>
       <View style={styles.tripShareTileAction}>
         <Text numberOfLines={1} selectable style={styles.tripShareTileValue}>{trip.trip.trip_code ?? "Unavailable"}</Text>
@@ -316,17 +314,15 @@ function TripShareBoxes({ trip, invite, canInvite, organizer }: { trip: SavedGol
           <SymbolView name="doc.on.doc" size={18} tintColor={colors.goldBright} />
         </Pressable>}
       </View>
-    </LiftedBox>
-    {canInvite && <LiftedBox style={styles.tripShareTileWrapper} contentStyle={styles.tripShareTile} corner={radius.control}>
-      <Text style={styles.tripShareTileLabel}>Invite</Text>
+    </View>
+    {/* Just "Share Link" (owner 2026-12-16): the whole box shares the trip's join link. No Reset link here. */}
+    {canInvite && <Pressable accessibilityRole="button" accessibilityLabel="Share trip invite link" onPress={() => void shareInvite()}
+      style={({ pressed }) => [styles.tripShareTile, pressed && { opacity: 0.78 }]}>
       <View style={styles.tripShareTileAction}>
-        <Text numberOfLines={1} style={styles.tripShareTileValue}>{inviteUrl ? "Share a link to join" : invite.state.status === "loading" ? "Loading invite link…" : "Invite link unavailable"}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Share trip invite link" onPress={() => void shareInvite()} style={styles.tripShareIconButton}>
-          <SymbolView name={SHARE_ICON} size={19} tintColor={colors.goldBright} />
-        </Pressable>
+        <Text numberOfLines={1} style={styles.tripShareTileValue}>Share Link</Text>
+        <View style={styles.tripShareIconButton}><SymbolView name={SHARE_ICON} size={19} tintColor={colors.goldBright} /></View>
       </View>
-      {organizer && <Pressable accessibilityRole="button" disabled={resetting} onPress={resetLink} style={styles.tripShareReset}><Text style={[styles.tripShareResetText, resetting && styles.dim]}>{resetting ? "Resetting…" : "Reset link"}</Text></Pressable>}
-    </LiftedBox>}
+    </Pressable>}
     {!!note && <Text style={[styles.tripShareNote, !canInvite && styles.tripShareNoteWide]} accessibilityLiveRegion="polite">{note}</Text>}
   </View>;
 }
@@ -744,7 +740,14 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   tripName: { fontFamily: fonts.bold, fontSize: 24, lineHeight: 30, color: colors.cream, textAlign: "center", ...spectralCapCenter(24) },
   tripLocation: { marginTop: 5, fontFamily: fonts.regular, fontSize: 16, color: colors.wizardMuted, textAlign: "center" },
   tripDates: { marginTop: 3, fontFamily: fonts.regular, fontSize: 14, color: colors.wizardMuted, textAlign: "center" },
-  tripEdit: { position: "absolute", right: 0, top: 10, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 16, backgroundColor: colors.wizardFill },
+  tripEdit: { alignSelf: "flex-end", marginBottom: -2, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 16, backgroundColor: colors.wizardFill },
+  // Players have no Edit button above it, so the name still moves down a bit for them too.
+  tripIdentityLower: { marginTop: 20 },
+  detailsPopupBackdrop: { flex: 1, justifyContent: "center", paddingHorizontal: gutter, backgroundColor: colors.sheetBackdrop },
+  detailsPopup: { padding: 16, gap: 8, borderRadius: 24, backgroundColor: colors.maroon900, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: "rgba(251,248,241,0.14)" },
+  detailsPopupTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream, textAlign: "center" },
+  detailsPopupDone: { minHeight: 46, borderRadius: radius.control, alignItems: "center", justifyContent: "center", backgroundColor: colors.wizardFill },
+  detailsPopupDoneText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.goldBright },
   tripEditText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.goldBright },
   playerSettingsTitle: { marginTop: 16, marginBottom: 4, fontFamily: fonts.bold, fontSize: 20, color: colors.cream, ...spectralCapCenter(20) },
   settingsGroup: { overflow: "hidden", paddingHorizontal: 16, borderRadius: 24, backgroundColor: colors.wizardFill },
@@ -811,14 +814,12 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   link: { fontFamily: fonts.semibold, fontSize: 14, color: colors.boardLink, paddingVertical: 6 },
   code: { fontFamily: fonts.semibold, fontSize: 16, letterSpacing: 1, color: colors.goldBright },
   tripShareBoxes: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 2 },
-  tripShareTileWrapper: { flex: 1, minWidth: 0 },
-  tripShareTile: { minHeight: 76, justifyContent: "space-between", paddingHorizontal: 12, paddingVertical: 10, gap: 6 },
+  // Same flat look as settingsGroup (the Players … Trip Tutorials box), just shorter.
+  tripShareTile: { flex: 1, minWidth: 0, justifyContent: "center", paddingHorizontal: 14, paddingVertical: 8, gap: 2, borderRadius: 20, backgroundColor: colors.wizardFill },
   tripShareTileLabel: { fontFamily: fonts.semibold, fontSize: 13, color: colors.avatarGold },
   tripShareTileAction: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   tripShareTileValue: { flex: 1, minWidth: 0, fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
-  tripShareReset: { alignSelf: "flex-start", paddingTop: 2, paddingBottom: 1 },
-  tripShareResetText: { fontFamily: fonts.semibold, fontSize: 11, color: colors.wizardMuted },
-  tripShareIconButton: { width: 36, height: 36, alignItems: "center", justifyContent: "center", borderRadius: 18, backgroundColor: colors.tripFill },
+  tripShareIconButton: { width: 30, height: 30, alignItems: "center", justifyContent: "center", borderRadius: 15, backgroundColor: colors.tripFill },
   tripShareNote: { flexBasis: "100%", marginTop: -4, fontFamily: fonts.regular, fontSize: 12, color: colors.wizardMuted },
   tripShareNoteWide: { flexBasis: "100%" },
   member: { gap: 6, paddingVertical: 8 },

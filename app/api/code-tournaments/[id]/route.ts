@@ -6,6 +6,7 @@ import { liveSettingsFrom, liveSettingsFromBody } from "@/lib/platform/liveVisib
 import { badRequest, cutFrom, reply, roundFrom, signedOut } from "@/lib/platform/codeTournamentsRequest";
 import { pushFriendRoundFinished, pushFriendRoundStarted } from "@/lib/notifications/friendRoundPushes";
 import { pushTourneyResults } from "@/lib/notifications/eventPushes";
+import { notifyTourney, signalsAfter } from "@/lib/platform/liveSignalServer";
 
 const whole = (n: unknown, min: number, max: number): n is number => Number.isInteger(n) && (n as number) >= min && (n as number) <= max;
 /** A tee sheet as sent: up to 50 groups, each a "HH:MM" time (or "" = TBD), a starting hole and 1–6 player ids. */
@@ -47,7 +48,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
  * keep score for this round) · "submit" { round } (my card, once my attester agrees) · "addRound" { setup, date }
  * "teeSheet" { round, teeSheet }, "cut" { cut (null = none) }, "public" { isPublic }, "visibility" { visibility, playersCanShare } and "end" (organizer only).
  */
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function savePOST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { data: { user } } = await (await createSupabaseServerClient()).auth.getUser();
   if (!user) return signedOut();
@@ -120,9 +121,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 }
 
 /** DELETE: the organizer deletes the tournament for everyone (Tournament Settings → Delete Tournament). */
-export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function saveDELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { data: { user } } = await (await createSupabaseServerClient()).auth.getUser();
   if (!user) return signedOut();
   return reply(await deleteCodeTournament(user.id, id), () => ({}));
 }
+
+// Phones looking at it look again after a successful save (docs/architecture/scaling.md).
+export const POST = signalsAfter(({ id }: { id: string }) => notifyTourney(id), savePOST);
+export const DELETE = signalsAfter(({ id }: { id: string }) => notifyTourney(id), saveDELETE);

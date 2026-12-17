@@ -1,5 +1,8 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useEffect, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useLiveSignal } from "~/lib/liveSignal.ts";
+import { useTripLive } from "~/lib/tripLive.ts";
+import { checkEveryMs, LIVE_SAFETY_MS, liveEventSignal } from "@/lib/platform/liveSignals";
 import { seededRandom, tickerLoop, type TickerFeed } from "@/lib/platform/boardTicker";
 import { showBoardEventBanner, type BoardEventChoice } from "@/lib/platform/boardEvent";
 import { comingUp, type DailyRow } from "@/lib/platform/dailyBoard";
@@ -9,7 +12,7 @@ import { activeBoardAd, type BoardAds } from "@/lib/platform/boardAds";
 import { router, useFocusEffect } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
-import { AppState, ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { roundStats } from "@/lib/profile/roundStats";
 import { formatHandicapIndex } from "@/lib/handicap/format";
 import { apiGet, apiJson } from "~/lib/api.ts";
@@ -297,16 +300,21 @@ function useBoardEvent(): BoardEventChoice | null {
 function useBoardEventView(event: BoardEventChoice | null): WatchView | null {
   const key = event && event.kind !== "legacy" ? `${event.kind}/${event.id}` : null;
   const [result, setResult] = useState<{ key: string; view: WatchView } | null>(null);
+  // Scores arrive on the event's signal (docs/architecture/scaling.md); every minute as a backup (15 s without one).
+  const again = useRef<(() => void) | null>(null);
+  const kind = event && event.kind !== "legacy" ? event.kind : null, eventId = event?.id ?? null;
+  const every = checkEveryMs(useLiveSignal(useMemo(() => kind && eventId ? liveEventSignal({ kind, id: eventId }) : null, [kind, eventId]), () => again.current?.()), 15000);
   useFocusEffect(useCallback(() => {
     if (!key) return;
     let live = true;
     const load = () => void apiGet<WatchView>(`/api/app/live-events/${key}`).then(reply => {
       if (live) setResult(reply.ok ? { key, view: reply.data } : null);
     });
+    again.current = load;
     load();
-    const timer = setInterval(() => { if (AppState.currentState === "active") load(); }, 60_000);
-    return () => { live = false; clearInterval(timer); };
-  }, [key]));
+    const timer = setInterval(load, every);
+    return () => { live = false; again.current = null; clearInterval(timer); };
+  }, [key, every]));
   return result?.key === key ? result.view : null;
 }
 
@@ -320,7 +328,7 @@ function useLegacyBoard(event: BoardEventChoice | null): { scores: string[]; col
       if (live) setResult(reply.ok && Array.isArray(reply.data.scores) && Array.isArray(reply.data.colors) ? { id, ...reply.data } : null);
     });
     load();
-    const timer = setInterval(() => { if (AppState.currentState === "active") load(); }, 60_000);
+    const timer = setInterval(load, LIVE_SAFETY_MS); // a past Maroon board: changes rarely (docs/architecture/scaling.md)
     return () => { live = false; clearInterval(timer); };
   }, [id]));
   return result?.id === id ? result : null;
@@ -343,16 +351,20 @@ function useBoardAds(): BoardAds {
 function useBoardTripMatches(event: BoardEventChoice | null): string[] {
   const id = event?.kind === "trip" && event.phase === "live" ? event.id : null;
   const [result, setResult] = useState<{ id: string; lines: string[] } | null>(null);
+  // Scores arrive on the trip's "round" signal (docs/architecture/scaling.md); every minute as a backup (15 s without one).
+  const again = useRef<(() => void) | null>(null);
+  const every = checkEveryMs(useTripLive(id, "round", () => again.current?.()), 15000);
   useFocusEffect(useCallback(() => {
     if (!id) return;
     let live = true;
     const load = () => void apiGet<string[]>(`/api/app/play/trip-matches/${encodeURIComponent(id)}?today=${localDay(new Date())}`).then(reply => {
       if (live) setResult(reply.ok && Array.isArray(reply.data) ? { id, lines: reply.data } : null);
     });
+    again.current = load;
     load();
-    const timer = setInterval(() => { if (AppState.currentState === "active") load(); }, 60_000);
-    return () => { live = false; clearInterval(timer); };
-  }, [id]));
+    const timer = setInterval(load, every);
+    return () => { live = false; again.current = null; clearInterval(timer); };
+  }, [id, every]));
   return result?.id === id ? result.lines : [];
 }
 

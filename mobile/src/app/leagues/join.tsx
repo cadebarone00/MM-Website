@@ -1,70 +1,69 @@
-import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useEffect, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { formatCode } from "@/lib/platform/codeTournaments";
+import { joinPlayersFromJson, type JoinPlayer } from "@/lib/platform/joinPlayers";
 import type { LeagueLookup } from "@/lib/platform/leagues";
-import { Wizard, WizardField, WizardNote } from "~/components/setup/Wizard.tsx";
+import { JoinInvitePage } from "~/components/join/JoinInvitePage.tsx";
 import { apiJson } from "~/lib/api.ts";
-import { dayLabel, handicapOk, handicapValue, playersText } from "~/lib/leaguesUi.ts";
+import { joinPagePlayers, leagueJoinInvite, openJoinPlayer, typedHandicap } from "~/lib/joinInvite.ts";
+import { useJoinMe } from "~/lib/joinMe.ts";
 import { typedJoinCode } from "~/lib/play.ts";
+import { useLightStatusBar } from "~/lib/statusBar.ts";
 
-type Look = { status: "loading" } | { status: "found"; league: LeagueLookup } | { status: "missing" } | { status: "error"; message: string };
+type Look = { status: "loading" } | { status: "found"; league: LeagueLookup; players: JoinPlayer[] } | { status: "missing" } | { status: "error"; message: string };
 
 /**
- * Join a league by code (website LeagueJoin; part 5a), from the Leagues tab's code card or a shared link: what it is,
- * my handicap (optional), Join → the league. Already in → Open league; ended → says so.
+ * Join a league by code, from the Leagues tab's code card or a shared link. Look = the Join page (spec "Join pages",
+ * owner 2026-12-16): the league · Who's in · my card · Join League. Like before, my handicap (optional, −10 to 54) sits
+ * above the button (net skins / pairs use it too). Already in → Open League; ended or no such code → says so.
  */
 export default function JoinLeague() {
+  useLightStatusBar();
   const params = useLocalSearchParams<{ code?: string }>();
   const code = typedJoinCode(params.code ?? "");
   const [look, setLook] = useState<Look>({ status: "loading" });
   const [handicap, setHandicap] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const me = useJoinMe();
 
   useEffect(() => {
     if (code.length !== 6) { setLook({ status: "missing" }); return; }
-    apiJson<{ league?: LeagueLookup | null }>(`/api/leagues/lookup?code=${encodeURIComponent(code)}`, { messages: { not_installed: "Leagues aren't set up in the database yet." } }).then((r) => {
+    let live = true;
+    apiJson<{ league?: LeagueLookup | null; players?: unknown }>(`/api/leagues/lookup?code=${encodeURIComponent(code)}`, { messages: { not_installed: "Leagues aren't set up in the database yet." } }).then((r) => {
+      if (!live) return;
       if (!r.ok) setLook({ status: "error", message: r.error });
-      else setLook(r.body.league ? { status: "found", league: r.body.league } : { status: "missing" });
+      else setLook(r.body.league ? { status: "found", league: r.body.league, players: joinPlayersFromJson(r.body.players) } : { status: "missing" });
     });
+    return () => { live = false; };
   }, [code]);
 
   const open = (id: string) => router.replace({ pathname: "/leagues/[id]", params: { id } });
+  const goLeagues = { label: "Go to Leagues", onPress: () => router.navigate("/leagues") };
   async function join(league: LeagueLookup) {
+    const typed = typedHandicap(handicap);
+    if (!typed.ok) { setError("Enter a handicap from -10 to 54, or leave it blank."); return; }
     setBusy(true); setError(null);
-    const r = await apiJson<{ id?: string }>("/api/leagues/join", { method: "POST", body: { code, handicap: handicapValue(handicap) } });
+    const r = await apiJson<{ id?: string }>("/api/leagues/join", { method: "POST", body: { code, handicap: typed.value } });
     setBusy(false);
     if (r.ok && r.body.id) { open(r.body.id); return; }
     setError(r.ok ? `Couldn't join ${league.name}. Try again.` : r.error);
   }
 
-  const back = () => router.back();
-  if (look.status !== "found") {
-    return (
-      <Wizard step={0} steps={1} title={`Join with code · ${formatCode(code)}`} backLabel="Back" onBack={back}
-        nextLabel={look.status === "loading" ? "Looking…" : "Try another code"} onNext={back} nextDisabled={look.status === "loading"}>
-        {look.status === "loading" ? <WizardNote>Looking up the code…</WizardNote>
-          : look.status === "missing" ? <WizardNote tone="error">{`No league has the code ${formatCode(code)}. Check it with your organizer and try again.`}</WizardNote>
-          : <WizardNote tone="error">{look.message}</WizardNote>}
-      </Wizard>
-    );
-  }
-  const { league } = look;
-  const ended = league.status === "ended";
-  return (
-    <Wizard step={0} steps={1} title={league.name} onBack={back}
-      nextLabel={league.member ? "You're in. Open league" : ended ? "Back to Leagues" : busy ? "Joining…" : "Join league"}
-      onNext={() => league.member ? open(league.id) : ended ? back() : void join(league)}
-      nextDisabled={!league.member && !ended && !handicapOk(handicap)} busy={busy}>
-      <WizardNote>{`${courseDisplayName(league.course)} · ${dayLabel(league.date)} · Organized by ${league.organizerName} · ${playersText(league.playerCount)}`}</WizardNote>
-      {ended && !league.member ? <WizardNote tone="error">This league has ended.</WizardNote> : !league.member && (
-        <>
-          <WizardField label="Your handicap index" value={handicap} onChange={setHandicap} placeholder="e.g. 12.3" keyboard="numbers-and-punctuation" maxLength={5} />
-          <WizardNote>{handicapOk(handicap) ? "Used for anything net. Leave it blank if you don't have one." : "Enter a handicap from -10 to 54, or leave it blank."}</WizardNote>
-        </>
-      )}
-      {error && <WizardNote tone="error">{error}</WizardNote>}
-    </Wizard>
-  );
+  const league = look.status === "found" ? look.league : null;
+  const canJoin = !!league && !league.member && league.status !== "ended";
+  const action = look.status === "loading" ? null
+    : !league || league.status === "ended" && !league.member ? goLeagues
+    : league.member ? { label: "Open League", onPress: () => open(league.id) }
+    : { label: "Join League", onPress: () => void join(league) };
+  const notice = look.status === "error" ? { title: "Something went wrong", text: look.message }
+    : look.status === "missing" ? { title: code.length === 6 ? `No league has the code ${formatCode(code)}` : "This league link isn't working", text: "Check the code with your organizer and try again." }
+    : league?.member ? { title: "You're already in this league" }
+    : league?.status === "ended" ? { title: "This league has ended", text: "Ask the organizer about the next season." }
+    : null;
+
+  return <JoinInvitePage kind="league" invited invite={league ? leagueJoinInvite(league) : null} loading={look.status === "loading"} notice={notice} action={action}
+    busy={busy} problem={error} onBack={() => router.canGoBack() ? router.back() : router.navigate("/leagues")} me={me}
+    players={look.status === "found" ? joinPagePlayers(look.players) : null} onOpenPlayer={openJoinPlayer}
+    handicap={canJoin ? { value: handicap, onChange: (v) => { setHandicap(v); setError(null); }, note: "Used for anything net. Leave it blank if you don't have one." } : null} />;
 }

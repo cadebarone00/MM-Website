@@ -1,7 +1,7 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useMenuEdgeSwipe } from "~/lib/menuEdgeSwipe.ts";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Alert, AppState, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
@@ -12,11 +12,13 @@ import { TournamentScoring } from "~/components/tourneys/TournamentScoring.tsx";
 import { TournamentDetail } from "~/components/tourneys/TournamentDetail.tsx";
 import { PlayMenu } from "~/components/play/PlayMenu.tsx";
 import { apiJson } from "~/lib/api.ts";
+import { useLiveSignal } from "~/lib/liveSignal.ts";
+import { checkEveryMs, tourneyChannel } from "@/lib/platform/liveSignals";
 import { useAuth } from "~/lib/auth.tsx";
 import { shownJoinCode, typedJoinCode } from "~/lib/play.ts";
 import { colors, fonts, gutter, spectralCapCenter } from "~/lib/theme.ts";
 
-type Screen = { kind: "code" } | { kind: "lookup"; tournament: CodeTournamentLookup } | { kind: "detail"; tournament: CodeTournament };
+type Screen = { kind: "code" } | { kind: "detail"; tournament: CodeTournament };
 /** `joinCode` (a scanned tourney QR, spec "QR Invites" 2026-12-08) opens straight at the lookup for that code. */
 export function TournamentSheet({ visible, onClose, selectedId, joinCode = null }: { visible: boolean; onClose: () => void; selectedId: string | null; joinCode?: string | null }) {
   const { session } = useAuth();
@@ -25,7 +27,6 @@ export function TournamentSheet({ visible, onClose, selectedId, joinCode = null 
   const [screen, setScreen] = useState<Screen>({ kind: "code" });
   const menuSwipe = useMenuEdgeSwipe(() => setMenuOpen(true), visible && screen.kind === "detail" && !menuOpen);
   const [codeTyped, setCode] = useState("");
-  const [handicap, setHandicap] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const requestVersion = useRef(0);
@@ -50,13 +51,18 @@ export function TournamentSheet({ visible, onClose, selectedId, joinCode = null 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once per scanned code
   }, [visible, selectedId, joinCode]);
   const detailId = screen.kind === "detail" ? screen.tournament.id : null;
+  // Scores arrive as "tourney" on the tourney's channel (docs/architecture/scaling.md); the timer is the backup.
+  const again = useRef<(() => void) | null>(null);
+  const tourneyId = detailId;
+  const every = checkEveryMs(useLiveSignal(useMemo(() => tourneyId ? { channel: tourneyChannel(tourneyId), event: "tourney" as const } : null, [tourneyId]), () => again.current?.()), 5000);
   useEffect(() => {
     if (!visible || !detailId) return;
     const refresh = () => { if (AppState.currentState === "active" && activeReads.current === 0) void open(detailId, true); };
-    const timer = setInterval(() => { if (AppState.currentState === "active") void refresh(); }, 30_000);
+    again.current = refresh;
+    const timer = setInterval(refresh, every);
     const listener = AppState.addEventListener("change", state => { if (state === "active") refresh(); });
-    return () => { clearInterval(timer); listener.remove(); };
-  }, [visible, detailId, open]);
+    return () => { again.current = null; clearInterval(timer); listener.remove(); };
+  }, [visible, detailId, open, every]);
   async function lookup(given?: string) {
     const code = given ?? codeTyped;
     if (code.length !== 6) { setError("Enter the 6-character tournament code."); return; }
@@ -67,20 +73,10 @@ export function TournamentSheet({ visible, onClose, selectedId, joinCode = null 
     setBusy(false);
     if (!reply.ok) setError(reply.error);
     else if (!reply.body.tournament) setError("No tournament has that code. Check it with your organizer.");
-    else setScreen({ kind: "lookup", tournament: reply.body.tournament });
+    // Found: the Join page (spec "Join pages", 2026-12-16) once this sheet has slid away.
+    else { close(); setTimeout(() => router.push({ pathname: "/tourneys/join", params: { code } }), 400); }
   }
-  async function join(t: CodeTournamentLookup) {
-    const value = Number(handicap);
-    if (t.scoring === "Net" && (!handicap.trim() || !Number.isFinite(value) || value < -10 || value > 54)) { setError("Enter a handicap index from -10 to 54."); return; }
-    const version = ++requestVersion.current;
-    setBusy(true); setError("");
-    const reply = await apiJson<{ id: string }>("/api/app/code-tournaments/join", { method: "POST", body: { code: codeTyped, handicap: t.scoring === "Net" ? value : null } });
-    if (version !== requestVersion.current) return;
-    setBusy(false);
-    if (reply.ok && reply.body.id) await open(reply.body.id);
-    else setError(reply.ok ? "Couldn't open the tournament." : reply.error);
-  }
-  function close() { requestVersion.current++; setBusy(false); setScreen({ kind: "code" }); setCode(""); setHandicap(""); setError(""); onClose(); }
+  function close() { requestVersion.current++; setBusy(false); setScreen({ kind: "code" }); setCode(""); setError(""); onClose(); }
   // A player (not the organizer) leaves: off their list, nothing changes for anyone else (project_specs.md, "Leave a Tourney or League").
   function leave(id: string) {
     setMenuOpen(false);
@@ -104,12 +100,6 @@ export function TournamentSheet({ visible, onClose, selectedId, joinCode = null 
         {busy && <Text style={styles.text}>Loading…</Text>}
         {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
         {screen.kind === "code" && !selectedId && <><Text style={styles.text}>Enter the code from your organizer.</Text><TextInput accessibilityLabel="Tournament code" value={shownJoinCode(codeTyped)} onChangeText={v => { setCode(typedJoinCode(v)); setError(""); }} autoCapitalize="characters" autoCorrect={false} maxLength={7} placeholder="Join code" style={styles.input} /><Button label="Find tournament" disabled={busy} onPress={() => void lookup()} /></>}
-        {screen.kind === "lookup" && <><Text style={styles.text}>Organized by {screen.tournament.organizerName} · {screen.tournament.scoring} · {screen.tournament.playerCount} players</Text>
-          {screen.tournament.rounds.map(r => <Text key={r.number} style={styles.text}>Round {r.number} · {courseDisplayName(r.course)} · {r.date}</Text>)}
-          {screen.tournament.member ? <Button label="Open tournament" disabled={busy} onPress={() => void open(screen.tournament.id)} /> : screen.tournament.status === "ended" ? <Text style={styles.text}>This tournament has ended.</Text> : <>
-            {screen.tournament.scoring === "Net" && <><Text style={styles.text}>Your handicap index</Text><TextInput accessibilityLabel="Handicap index" value={handicap} onChangeText={setHandicap} keyboardType="numbers-and-punctuation" placeholder="e.g. 12.3" style={styles.input} /></>}
-            <Button label="Join tournament" disabled={busy} onPress={() => void join(screen.tournament)} /></>}
-          <Button label="Try another code" disabled={busy} onPress={() => { setScreen({ kind: "code" }); setError(""); }} /></>}
         {screen.kind === "detail" && <><TournamentDetail tournament={screen.tournament} busy={busy} refresh={() => void open(screen.tournament.id)} onOpenProfile={username => { close(); setTimeout(() => router.push({ pathname: "/profile/[username]", params: { username } }), 500); }} /><TournamentScoring tournament={screen.tournament} reload={() => open(screen.tournament.id)} /><TournamentSettings tournament={screen.tournament} reload={() => open(screen.tournament.id)} onDeleted={close} /></>}
       </ScrollView>
     </View>

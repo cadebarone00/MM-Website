@@ -1,10 +1,20 @@
 import { answerFromBody, isEventKind, isId } from "@/lib/platform/eventInvites";
 import { answerEventInvite } from "@/lib/platform/eventInvitesServer";
+import { inviteJoinView } from "@/lib/platform/inviteJoinServer";
 import { badRequest, json, reply, signedInProfile, signedOut } from "@/lib/platform/eventInvitesRequest";
 import { pushEventInviteAccepted } from "@/lib/notifications/acceptPushes";
 import { pushRoundAppealAnswered } from "@/lib/notifications/tripPushes";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { refreshPredictOddsForPlayerAfter } from "@/lib/platform/predictOddsServer";
+
+/** GET: the Join page for one of my friend invites (spec "Join pages", 2026-12-16): the event, open / member / closed, who's in. */
+export async function GET(request: Request, { params }: { params: Promise<{ kind: string; id: string }> }) {
+  const me = await signedInProfile(request);
+  if (!me) return signedOut();
+  const { kind, id } = await params;
+  if (!isEventKind(kind) || !isId(id)) return badRequest();
+  return reply(await inviteJoinView(me, kind, id), (view) => ({ view }));
+}
 
 /**
  * POST { accept, handicap? }: answer one of my invites. Accept → { eventId } (the trip / tourney / league); decline → null.

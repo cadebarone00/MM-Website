@@ -33,7 +33,8 @@ import { useTripColors } from "~/lib/tripModContext.ts";
 import { GoldBox } from "./GoldBox.tsx";
 import { useTripSettingsDetail } from "~/lib/tripSettingsDetail.ts";
 import { TripRoundScreen } from "./TripRoundScreen.tsx";
-import { ScheduleRoundBox } from "./TripGolfSchedule.tsx";
+import { RoundBox, ScheduleRoundBox } from "./TripGolfSchedule.tsx";
+import { roundBoxInfo } from "@/lib/platform/roundBoxInfo";
 import { FormatSlider } from "./FormatSlider.tsx";
 import { SelectField } from "~/components/SelectField.tsx";
 import { drawTeams } from "@/lib/platform/randomTeams";
@@ -1087,7 +1088,7 @@ export function ScheduleCompetition({ values, saveWith, basis, trip, readOnly, s
     {view.slots.filter((slot) => matching.some((match) => match.key === slot.key)).map((slot) =>
       <Pressable key={slot.key} accessibilityRole="button" accessibilityLabel={`Edit round ${slot.number}, ${courseDisplayName(slot.course)}`} accessibilityState={{ disabled: readOnly }} disabled={readOnly}
         onPress={() => setEditing(slot)} style={({ pressed }) => [readOnly && styles.dim, pressed && { opacity: 0.78 }]}>
-        <ScheduleRoundBox round={{ ...slot, formatLine: null }} competitive={false} size="settings" />
+        <RoundBox number={slot.number} date={slot.date} course={slot.course} info={roundBoxInfo(values, slot.key)} />
       </Pressable>)}
   </>;
 }

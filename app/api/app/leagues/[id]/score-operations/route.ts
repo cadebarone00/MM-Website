@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient, createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { isLeagueScoreUuid, leagueScoreOperationFrom } from "@/lib/platform/leagueScoreOperationRequest";
+import { notifyLeague, signalsAfter } from "@/lib/platform/liveSignalServer";
 
 const headers = { "Cache-Control": "private, no-store", Vary: "Authorization, Cookie" };
 const replyError = (code: string | undefined) => code === "PGRST202" || code === "42883" || code === "42P01"
@@ -20,7 +21,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   return NextResponse.json({ ok: true, versions: data }, { headers });
 }
 
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function savePOST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!isLeagueScoreUuid(id)) return NextResponse.json({ ok: false, code: "bad_request" }, { status: 400, headers });
   const { data: { user } } = await (await createSupabaseServerClient(request)).auth.getUser();
@@ -32,3 +33,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!data || typeof data !== "object" || !["applied", "duplicate", "conflict"].includes(data.status) || !Number.isSafeInteger(data.version) || data.version < 0) return replyError(undefined);
   return NextResponse.json({ ok: true, result: data }, { headers });
 }
+
+// Phones looking at it look again after a successful save (docs/architecture/scaling.md).
+export const POST = signalsAfter(({ id }: { id: string }) => notifyLeague(id), savePOST);

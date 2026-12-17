@@ -35,14 +35,12 @@ export default function GolfTrips() {
   const fetchTrips = useCallback(async () => {
     const reply = await apiJson<{ trips?: GolfTripSummary[]; cardOdds?: Record<string, TripCardOdds>; cardInfo?: Record<string, TripCardInfo> }>("/api/golf-trips");
     if (reply.ok && Array.isArray(reply.body.trips)) setLoad({ status: "ok", trips: reply.body.trips, odds: reply.body.cardOdds ?? {}, info: reply.body.cardInfo ?? {} });
-    else if (!reply.ok && (reply.code === "unauthorized" || reply.code === "signed_out")) setLoad({ status: "signed-out" });
-    // A failed re-check (every 15 s) keeps the trips already on screen; the error only shows when nothing has loaded (owner 2026-12-16).
-    else setLoad((prev) => prev.status === "ok" ? prev : { status: "error" });
+    else setLoad(!reply.ok && (reply.code === "unauthorized" || reply.code === "signed_out") ? { status: "signed-out" } : { status: "error" });
   }, []);
   // Live odds (saved on the server after every score): re-read every 15 s while this tab is on screen and the app is open.
   useFocusEffect(useCallback(() => {
     void fetchTrips();
-    const timer = setInterval(() => { if (AppState.currentState === "active") void fetchTrips(); }, 60_000);
+    const timer = setInterval(() => { if (AppState.currentState === "active") void fetchTrips(); }, 60_000); // docs/architecture/scaling.md
     return () => clearInterval(timer);
   }, [fetchTrips]));
   const refresh = async () => { setRefreshing(true); await fetchTrips(); setRefreshing(false); };

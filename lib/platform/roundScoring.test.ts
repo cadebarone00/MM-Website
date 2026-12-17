@@ -136,3 +136,15 @@ test("Snake tracking (owner 2026-12-01): manual taps in order; From Stats reads 
   assert.deepEqual(from[1].snakePutts, [2]);
   assert.deepEqual(snakeStatsInputs([{ snake: 2 }], { id: "snake" }, people, () => 5), [{ snake: 2 }], "manual tracking: unchanged");
 });
+
+test("stat strip: running totals for the holes before the current one (owner 2026-12-16)", async () => {
+  const { runningStats } = await import("./roundScoring.ts");
+  const putts = [2, 1, 2, null, 3, ...Array(13).fill(null)];
+  const fairways = ["center", "left", null, "center", "right", ...Array(13).fill(null)];
+  const greens = ["center", "center", "down", null, "center", ...Array(13).fill(null)];
+  const penalties = [null, { fairway: true, green: false }, null, null, { fairway: true, green: true }, ...Array(13).fill(null)];
+  // On hole 6: holes 1-5. Hole 3 is a par 3, so FWY counts holes 1, 2, 4, 5 (2 of 4 hit).
+  assert.deepEqual(runningStats({ before: [0, 1, 2, 3, 4], par: PAR, putts, fairways, greens, penalties }), { putts: 8, fwyPct: 50, girPct: 75, pen: 3 });
+  // On hole 1: nothing yet.
+  assert.deepEqual(runningStats({ before: [], par: PAR, putts, fairways, greens, penalties }), { putts: null, fwyPct: null, girPct: null, pen: null });
+});

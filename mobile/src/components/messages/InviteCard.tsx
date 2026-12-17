@@ -8,8 +8,9 @@ import { apiJson } from "~/lib/api.ts";
 import { colors, fonts, minTap } from "~/lib/theme.ts";
 
 /**
- * A Trip / Tourney / League invite in a chat (spec "Feature: Messages", 2026-12-01). The friend invited gets Accept /
- * Decline (a Net event without a handicap asks for one first; Accept opens it). The inviter sees "Waiting for an
+ * A Trip / Tourney / League invite in a chat (spec "Feature: Messages", 2026-12-01). The friend invited gets View Invite,
+ * which opens the Join page (spec "Join pages", 2026-12-16: the event, who's in, Join / Decline; Net asks for a handicap).
+ * A score appeal keeps Accept / Decline right here. The inviter sees "Waiting for an
  * answer". Afterwards both see "Accepted" / "Declined"; a cancelled or finished one says "No longer open"; an older card
  * for an invite that was sent again says "Resent" (spec "Invites cleanup" 2026-12-06).
  */
@@ -66,7 +67,14 @@ export function InviteCard({ card, fromMe, onAnswered }: { card: DmInviteCard; f
         <TextInput accessibilityLabel="Handicap index" value={handicap} onChangeText={setHandicap} keyboardType="numbers-and-punctuation" placeholder="e.g. 12.3"
           placeholderTextColor={colors.searchFaint} style={styles.input} autoFocus />
       </>}
-      {status ? <Text style={styles.status}>{status}</Text> : (
+      {status ? <Text style={styles.status}>{status}</Text> : card.kind !== "appeal" ? (
+        // A Trip / Tourney / League invite opens the Join page: the event, who's in, Join or Decline (spec "Join pages", 2026-12-16).
+        <View style={styles.buttons}>
+          <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/join-invite", params: { kind: card.kind, id: card.inviteId } })} style={[styles.button, styles.accept]}>
+            <Text style={[styles.buttonText, styles.acceptText]}>View Invite</Text>
+          </Pressable>
+        </View>
+      ) : (
         <View style={styles.buttons}>
           <Pressable accessibilityRole="button" disabled={busy} onPress={() => void answer(true)} style={[styles.button, styles.accept]}>
             <Text style={[styles.buttonText, styles.acceptText]}>{asking ? "Join" : "Accept"}</Text>

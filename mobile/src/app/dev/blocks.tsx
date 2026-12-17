@@ -26,7 +26,7 @@ import { LiveRoundSimulator } from "~/components/dev/LiveRoundSimulator.tsx";
 import { TripPlayerCardSimulator } from "~/components/dev/TripPlayerCardSimulator.tsx";
 import { VenuePlaceCard } from "~/components/trips/TripVenue.tsx";
 import { FeedPostCard } from "~/components/play/Feed.tsx";
-import { ScheduleRoundBox, TeeSheet, type ScheduleRound } from "~/components/trips/TripGolfSchedule.tsx";
+import { RoundBox, ScheduleRoundBox, TeeSheet, type ScheduleRound } from "~/components/trips/TripGolfSchedule.tsx";
 import type { Place, PlaceCategory } from "@/lib/platform/venuePlaces";
 
 type GallerySection = "All" | "Screens" | "Components" | "States" | "Simulators" | "Notifications";
@@ -438,9 +438,23 @@ const SCHEDULE_ROUNDS: { label: string; competitive: boolean; round: ScheduleRou
   { label: "No competition, course not picked", competitive: false, round: { key: "2-0", day: 2, slot: 0, number: 4, date: "2027-04-24", course: "Course TBD", picked: false, teeTimes: [], format: undefined, formatLine: null, groups: [] } },
 ];
 
+/** THE round box (owner 2026-12-16): Golf Schedule, Team and Individual settings all use it. */
+const ROUND_BOXES: { label: string; number: number; date: string; course: string; info: { tee: string | null; ratingSlope: string | null; comp: string | null } }[] = [
+  { label: "Team & Indi, everything set", number: 1, date: "2027-04-22", course: "Pinehurst No. 2", info: { tee: "Blue", ratingSlope: "74.1 / 135", comp: "Team & Indi" } },
+  { label: "Team only", number: 2, date: "2027-04-23", course: "Pine Needles", info: { tee: "White", ratingSlope: "71.2 / 128", comp: "Team" } },
+  { label: "Round set to None", number: 3, date: "2027-04-23", course: "Mid Pines", info: { tee: "Gold", ratingSlope: "70.4 / 124", comp: "Not in comp" } },
+  { label: "Older round: no rating / slope saved; no comp", number: 4, date: "2027-04-24", course: "Tobacco Road", info: { tee: "Black", ratingSlope: null, comp: null } },
+  { label: "Course not picked", number: 5, date: "2027-04-25", course: "Course TBD", info: { tee: null, ratingSlope: null, comp: "Indi" } },
+];
+
 function GolfScheduleBoxSample() {
   const [open, setOpen] = useState<ScheduleRound | null>(null);
   return <View style={{ backgroundColor: colors.maroon900, borderRadius: 16, padding: gutter, gap: 12 }}>
+    {ROUND_BOXES.map((sample) => <View key={sample.label} style={{ gap: 6 }}>
+      <Text style={[styles.bodyOnDark, { fontSize: 12, opacity: 0.6 }]}>{sample.label}</Text>
+      <RoundBox number={sample.number} date={sample.date} course={sample.course} info={sample.info} />
+    </View>)}
+    <Text style={[styles.bodyOnDark, { fontSize: 12, opacity: 0.6, marginTop: 8 }]}>Older big box (Match Selection keeps its own):</Text>
     {SCHEDULE_ROUNDS.map((sample) => <View key={sample.label} style={{ gap: 6 }}>
       <Text style={[styles.bodyOnDark, { fontSize: 12, opacity: 0.6 }]}>{sample.label}</Text>
       <ScheduleRoundBox round={sample.round} competitive={sample.competitive} onTeeSheet={() => setOpen(sample.round)} />

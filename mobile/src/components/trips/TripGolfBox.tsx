@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import type { GolfBox, GolfBoxSection } from "@/lib/platform/golfBox";
@@ -32,14 +32,22 @@ export function TripGolfBox({ box, paint, startRound, startReady, onStartRound, 
   // Like the match box: the leading team's corner glows in its color (none before it starts or when level).
   const leader = match?.kind === "match" ? match.view.leader : null;
   const glow = paint && leader ? { color: paint[leader === "left" ? 0 : 1].glow, corner: leader } : null;
+  // Always the big, expanded box (owner 2026-12-16: "it should draw attention"), one fixed size by what's being played:
+  // no comp = big, one comp = bigger, team + individual = biggest. The button row is always there at the bottom.
+  const comps = Number(box.sections.some((x) => x.kind !== "indi")) + Number(box.sections.some((x) => x.kind === "indi"));
+  const size = [styles.sizeNone, styles.sizeOne, styles.sizeBoth][comps];
   if (box.state === "none") return (
-    <LiftedBox glass corner={MATCH_GLASS_CORNER} contentStyle={styles.inside}>
+    <LiftedBox glass corner={MATCH_GLASS_CORNER} contentStyle={[styles.inside, size]}>
       <Text style={styles.label}>GOLF</Text>
       <Text style={styles.empty}>No rounds scheduled yet</Text>
+      <View style={{ flex: 1 }} />
+      <View style={styles.line} />
+      <GoldButton label="Start Round" accessibilityLabel="Start Round. No rounds scheduled yet" />
+      <Text style={styles.waiting}>Rounds show here once they're scheduled</Text>
     </LiftedBox>
   );
   return (
-    <LiftedBox glass corner={MATCH_GLASS_CORNER} glow={glow} contentStyle={styles.inside}>
+    <LiftedBox glass corner={MATCH_GLASS_CORNER} glow={glow} contentStyle={[styles.inside, size]}>
       <View style={styles.head}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={styles.label}>{box.state === "next" ? `NEXT UP  ROUND ${box.round}` : `ROUND ${box.round}`}</Text>
@@ -55,7 +63,8 @@ export function TripGolfBox({ box, paint, startRound, startReady, onStartRound, 
         <View style={styles.line} />
         <Section section={section} onOpenMatch={box.round ? (index) => onOpenMatch(box.round!, index) : undefined} />
       </View>)}
-      {box.state === "today" && <StartRow box={box} startRound={startRound} startReady={startReady} onStartRound={onStartRound} scoringRound={scoringRound} onOpenScoring={onOpenScoring} />}
+      <View style={{ flex: 1 }} />
+      {<StartRow box={box} startRound={startRound} startReady={startReady} onStartRound={onStartRound} scoringRound={scoringRound} onOpenScoring={onOpenScoring} />}
     </LiftedBox>
   );
 }
@@ -136,24 +145,28 @@ function GoldButton({ label, onPress, accessibilityLabel }: { label: string; onP
 
 function StartRow({ box, startRound, startReady, onStartRound, scoringRound, onOpenScoring }: { box: GolfBox; startRound: number | null; startReady: boolean; onStartRound?: () => void; scoringRound: number | null; onOpenScoring?: () => void }) {
   const styles = useTripColors() === defaultColors ? defaultStyles : modStyles;
-  if (onOpenScoring && scoringRound === box.round) return <><View style={styles.line} /><GoldButton label="Open Scorecard" onPress={onOpenScoring} /></>;
-  if (startReady && onStartRound && startRound === box.round) return <><View style={styles.line} /><GoldButton label="Start Round" accessibilityLabel={`Start round ${box.round}`} onPress={onStartRound} /></>;
-  if (box.phase !== "before") return null;
-  return <>
-    <View style={styles.line} />
-    <GoldButton label="Start Round" accessibilityLabel="Start Round. Waiting for the organizer to start" />
-    <Text style={styles.waiting}>Waiting for the organizer to start</Text>
-  </>;
+  // Always a button + a note line under it (the note line keeps its space even when empty: one fixed size).
+  const row = (button: ReactNode, note = "") => <><View style={styles.line} />{button}<Text style={styles.waiting}>{note || " "}</Text></>;
+  if (box.state === "today" && onOpenScoring && scoringRound === box.round) return row(<GoldButton label="Open Scorecard" onPress={onOpenScoring} />);
+  if (box.state === "today" && startReady && onStartRound && startRound === box.round) return row(<GoldButton label="Start Round" accessibilityLabel={`Start round ${box.round}`} onPress={onStartRound} />);
+  if (box.state === "next") return row(<GoldButton label="Start Round" accessibilityLabel="Start Round. Opens on round day" />, "Opens on round day");
+  if (box.phase === "final") return row(<GoldButton label="Round Complete" />);
+  if (box.phase === "live") return row(<GoldButton label="Round in Progress" />);
+  return row(<GoldButton label="Start Round" accessibilityLabel="Start Round. Waiting for the organizer to start" />, "Waiting for the organizer to start");
 }
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
-  inside: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 14 },
+  inside: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 14 },
+  // The box's fixed sizes (owner 2026-12-16): no comp < one comp < team + individual.
+  sizeNone: { minHeight: 230 },
+  sizeOne: { minHeight: 300 },
+  sizeBoth: { minHeight: 370 },
   head: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   // Spectral, our font (owner 2026-12-16), like the Golf tab's "MATCH n".
   label: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.6, color: colors.tripGold },
-  course: { marginTop: 3, fontFamily: fonts.bold, fontSize: 18, lineHeight: 22, color: colors.cream },
+  course: { marginTop: 4, fontFamily: fonts.bold, fontSize: 24, lineHeight: 29, color: colors.cream },
   teeSide: { alignItems: "flex-end" },
-  tee: { marginTop: 3, fontFamily: fonts.bold, fontSize: 18, lineHeight: 22, color: colors.cream },
+  tee: { marginTop: 4, fontFamily: fonts.bold, fontSize: 24, lineHeight: 29, color: colors.cream },
   countdown: { marginTop: 2, fontFamily: fonts.semibold, fontSize: 13, color: colors.tripLabel, fontVariant: ["tabular-nums"] },
   line: { height: StyleSheet.hairlineWidth, marginVertical: 12, backgroundColor: colors.tripLineFaint },
   section: { gap: 8 },

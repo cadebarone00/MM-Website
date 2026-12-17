@@ -15,4 +15,4 @@ export function islandStep(showing: IslandShowing, found: MyLiveRound | null, di
 }
 
 /** Check again this often while the app is open. */
-export const CHECK_EVERY_MS = 30_000;
+export const CHECK_EVERY_MS = 60_000; // docs/architecture/scaling.md (the island itself updates by Apple push)

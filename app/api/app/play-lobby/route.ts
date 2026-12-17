@@ -5,6 +5,8 @@ import { pushLobbyAccepted, pushRoundInvites } from "@/lib/notifications/roundPu
 import { pushFriendRoundStarted } from "@/lib/notifications/friendRoundPushes";
 import { validAttestPairs } from "@/lib/platform/playAttest";
 import { attestReady, scorekeeperReady } from "@/lib/platform/sharedRoundsServer";
+import { inboxChannel, notifyInvites } from "@/lib/platform/liveSignalServer";
+import { inBackground } from "@/lib/notifications/background";
 
 const fail = (message: string, status = 400) => NextResponse.json({ ok: false, message }, { status });
 const db = () => createSupabaseServiceRoleClient();
@@ -63,7 +65,8 @@ export async function GET(request: Request) {
     invitations.push({ id: row.id, hostName: profile.data?.display_name ?? "A golfer", status: member.status, roundStatus: row.status, roundId: row.round_id, scheduledAt: row.scheduled_at, timeZone: row.time_zone, course: form?.course?.name ?? null, ...(member.status === "joined" ? groupFor(row.id, false) : {}) });
   }
   const upcoming = hostRows.filter(row => row.scheduled_at).map(row => ({ id: row.id, scheduledAt: row.scheduled_at, timeZone: row.time_zone, course: (row.setup as { form?: { course?: { name?: string } } } | null)?.form?.course?.name ?? null, ...groupFor(row.id, true) }));
-  return NextResponse.json({ ok: true, lobby, invitations, upcoming }, { headers: { "Cache-Control": "no-store" } });
+  // signalChannel: my secret channel; "invites" there means a lobby I'm in changed (docs/architecture/scaling.md).
+  return NextResponse.json({ ok: true, lobby, invitations, upcoming, signalChannel: inboxChannel(user.id) }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request: Request) {
@@ -132,5 +135,15 @@ export async function POST(request: Request) {
     const safe = ["22023", "42501"].includes(result.error.code);
     return fail(safe ? result.error.message : "Round invitations are unavailable right now.", safe ? 400 : 503);
   }
+  // The host and everyone invited to / in this lobby look again (docs/architecture/scaling.md). Never waits.
+  const lobbyId = uuid(body.id) ? body.id : null;
+  if (lobbyId) inBackground(async () => {
+    const [lobbyRow, players] = await Promise.all([
+      admin.from("play_round_lobbies").select("host").eq("id", lobbyId).maybeSingle(),
+      admin.from("play_round_lobby_players").select("profile_id").eq("lobby_id", lobbyId),
+    ]);
+    const people = new Set<string>([user.id, ...(lobbyRow.data?.host ? [lobbyRow.data.host as string] : []), ...(players.data ?? []).map((p) => p.profile_id as string)]);
+    for (const person of people) notifyInvites(person);
+  });
   return NextResponse.json({ ok: true, id: result.data });
 }
