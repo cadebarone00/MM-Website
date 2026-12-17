@@ -51,6 +51,8 @@ import { TripStartRound } from "~/components/trips/TripStartRound.tsx";
 import { startRoundView } from "@/lib/platform/startRoundView";
 import { delayLabel, playerStarted } from "@/lib/platform/tripScoring";
 import { LiveRoundSettings } from "~/components/trips/LiveRoundSettings.tsx";
+import { askWithdraw, isWithdrawn, undoWithdraw, withdrawInfo } from "~/lib/tripWithdraw.ts";
+import type { HoldAction } from "~/components/HoldMenu.tsx";
 import { onStartPrompt } from "~/lib/liveActivityNudge.ts";
 import { TripChat } from "~/components/trips/TripChat.tsx";
 import { RatePlaces, TripTips } from "~/components/trips/TripExtras.tsx";
@@ -245,6 +247,18 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
   const myGroup = seated?.groups.find((g) => g.players.some((p) => p.profileId === live!.viewer.profileId)) ?? null;
   const myGroupStarted = !myGroup || playerStarted(myGroup, live!.viewer.profileId);
   // The organizer or a co-organizer (Round Moments Step 2): their Start also turns the round on for everyone.
+  // Round Moments Step 5c: press and hold a player → Withdraw (WD) / Undo WD (organizer + co-organizers).
+  const holdActionsFor = (name: string): HoldAction[] => {
+    const base = roleActionsFor(name);
+    const trip = live?.savedTrip;
+    const member = trip?.members.find((m) => m.displayName === name && m.invitationStatus === "accepted" && !!m.profileId && m.role !== "organizer");
+    if (!trip || !member?.profileId || !runsRounds) return base;
+    const profileId = member.profileId;
+    if (isWithdrawn(trip, profileId)) return [...base, { label: "Undo WD", icon: "arrow.uturn.backward", onPress: () => void undoWithdraw(id, profileId).then((ok) => { if (ok) void reload(true); }) }];
+    return [...base, { label: "Withdraw (WD)", icon: "person.badge.minus", destructive: true,
+      onPress: () => askWithdraw({ tripId: id, name, profileId, info: withdrawInfo(trip, live?.scoring?.scoring ?? null, profileId), onDone: (saved) => { if (saved) void reload(true); },
+        counting: live ? { trip, values: live.setupSnapshot.values as Record<string, unknown>, basis: live.setupSnapshot.basis } : undefined }) }];
+  };
   // Today's round as the server loaded it (the organizer may not be playing it): Live Round settings + "Play suspended".
   const todayScoring = live?.scoring?.scoring ?? null;
   const runsRounds = !!live && (live.viewer.isOrganizer || coOrganizers.includes(live.savedTrip.members.find((member) => member.profileId === live.viewer.profileId)?.id ?? ""));
@@ -364,7 +378,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
           <TripHome profileIdOf={(name) => live?.savedTrip.members.find((m) => m.displayName === name && m.invitationStatus === "accepted")?.profileId ?? null} view={view} invite={invite} setup={live?.setupSnapshot.values as Record<string, unknown> | undefined} basis={live?.setupSnapshot.basis} playerStats={live?.setupSnapshot.values.playerStats !== false} tripStats={tripStats}
             onOpenItinerary={() => setTab("Itinerary")}
             onOpenFlights={() => setFlightsOpen(true)} onSettings={settings} onMatchSettings={matchSettings}
-            onRoom={(which, roundKey) => { setSelectionRound(roundKey ?? null); setRoom(which); }} onOpenLive={() => setTab("Golf")} roleActionsFor={roleActionsFor}
+            onRoom={(which, roundKey) => { setSelectionRound(roundKey ?? null); setRoom(which); }} onOpenLive={() => setTab("Golf")} roleActionsFor={holdActionsFor}
             startRound={startView?.round ?? null} startRoundReady={!!startView?.ready && (startView.turnedOn || runsRounds) && !myGroupStarted} onStartRound={startView ? () => setStartOpen(true) : undefined}
             suspended={todayScoring?.delay ? delayLabel(todayScoring.delay) : null}
             liveSettings={runsRounds && todayScoring?.turnedOnAt && todayScoring.groups.some((g) => g.players.some((p) => !p.submittedAt))

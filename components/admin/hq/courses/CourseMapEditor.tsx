@@ -134,6 +134,9 @@ export function CourseMapEditor({ view, hole, reload }: { view: CourseView; hole
     if (!draw) return;
     draw.setMode("select");
     draw.clear();
+    // A tool that was just picked stays in hand (picking one can refresh the shapes first).
+    const inHand = latest.current.tool;
+    if (inHand) draw.setMode(drawMode(inHand));
     savedGeometry.current = new Map([...ours].map(([id, f]) => [id, JSON.stringify(f.geometry)]));
     if (!ours.size) return;
     const results = draw.addFeatures([...ours.values()].map((f) => ({

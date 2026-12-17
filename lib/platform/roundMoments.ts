@@ -268,3 +268,19 @@ export function momentPushes(input: MomentsInput & { seed: string }): MomentPush
   }
   return out.filter((p) => p.at <= now).sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
 }
+
+/**
+ * Which round a withdrawal belongs to (Round Moments Step 5c), from what the app knows: the player is in today's
+ * turned-on round and hasn't submitted it → that round (and their match there gets Forfeit / Nullify); otherwise the
+ * next round they haven't played (today's if not started yet, else the first later one). `rounds` = the schedule.
+ */
+export function withdrawalRound(input: { today: string; rounds: { number: number; date: string | null }[];
+  todayRound: { number: number; turnedOn: boolean; inIt: boolean; submitted: boolean } | null }): { round: number; inMatch: boolean } {
+  const t = input.todayRound;
+  if (t && t.turnedOn && t.inIt && !t.submitted) return { round: t.number, inMatch: true };
+  const ordered = [...input.rounds].sort((a, b) => a.number - b.number);
+  // Today's rounds before today's scoring round are played; that round counts only if it hasn't been turned on.
+  const next = ordered.find((r) => (r.date ?? "") > input.today
+    || (r.date === input.today && (!t || r.number > t.number || (r.number === t.number && !t.submitted && !t.turnedOn))));
+  return { round: Math.min(62, next?.number ?? (ordered.at(-1)?.number ?? 0) + 1), inMatch: false };
+}

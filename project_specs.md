@@ -12663,7 +12663,7 @@ Step 5 changes how results are worked out, so it goes in four smaller steps, eac
 - **End round early** → **Count it as is** (unfinished cards close as they stand; each unfinished match goes to whoever is ahead, tied = halved; stroke totals as they stand) / **Don't count it** (the round leaves the competition, scores stay for stats; uses the existing "round not in the competition" switch) / **Cancel**.
 - **Restart round** → **Restart the round** (scores cleared, back to not turned on, groups unlocked; players get "Phew, I was getting nervous 😅 Round 2 isn't live yet.") / **Delete completely** ("Are you sure?" → the round leaves the schedule and everything recalculates). Needs SQL (a started round can't be cleared or removed today).
 
-**5c. Withdrawn (WD)**
+**5c. Withdrawn (WD)** (BUILT 2026-12-17, uncommitted, not phone-checked; `supabase/golf_trip_withdrawals.sql` NOT run. Built: golf_trip_withdrawals table + withdraw / undo functions; WD from press-and-hold on a player (organizer + co-organizers) with Forfeit / Nullify when they're mid-match, Undo WD; Trip Settings → Remove after the competition began = the "Removing X also withdraws them" prompt (Yes, remove / No, keep them): their membership row keeps its place with no account (no access anywhere; the saved teams and matches still line up), the withdrawal remembers who they were. Engine: their WD round = Forfeit / Nullify; later rounds drop them (empty side or Alternate Shot / Chapman one short = forfeit; Fourball etc. play on); Indi board bottom with "WD" as the total. "Competition began" = a round played on an earlier day or today's round turned on, until 5d adds the real lock. Counting Scores "count one less" BUILT 2026-12-17 (golf_trip_withdrawals.sql RUN in prod): right after a WD, if a remaining Counting Scores round (the WD round on) counts more scores than the shorter team still has, the organizer is asked "Count one less?" → Keep as is / Count N; Count N sets those rounds' count to the shorter team's size for both teams (lib/platform/countingOneLess.ts).)
 - On the player (Settings → Players / their card): **WD** + **Undo**. Their scores stay. Indi board: bottom, "WD". The match they were in: **Forfeit** or **Nullify**. Later rounds use the uneven-teams rules; Alternate Shot / Chapman = that team forfeits; Counting Scores where everyone counts → "count one less for both teams" option.
 - **Removing a player after the comp has begun = WD (owner 2026-12-17):** if the organizer removes a player from the trip once a competition they're in has locked, they first see "Removing {Name} also withdraws them from the competition." **Yes, remove** / **No, keep them**. Yes: they leave the trip (no more access, as today) AND are marked WD from that moment, so they stay in the competition's records as **WD** (their scores kept, bottom of the board, their match Forfeit / Nullify like any WD). They only disappear from the competition if it is restarted (a new competition after switching the type). Before the lock, removing works as today (no WD, they're just gone).
 
@@ -13114,3 +13114,45 @@ Our photos, players' approved photos (under their agreement), our rankings, note
 - **App:** the snapshot uses the place's live ★ cover. No photo = no snapshot (the old one-photo columns only count until the library exists).
 - **Setup files:** `supabase/golf_destinations.sql` (places; re-running only adds new places, so HQ owns them after the first run) then `supabase/locations.sql` (photo library, 1 MB photo limit). Code: `lib/platform/locations.ts` (rules, tested), `lib/platform/locationsServer.ts`, `app/api/admin/locations/[[...segments]]`, `components/admin/hq/locations/*`. `sharp` added to package.json at the version already installed (0.35.4).
 
+
+## Feature: Welcome series + HQ Email schedule + HQ Social schedule (owner request 2026-12-17) — DRAFT, waiting for approval
+
+**Side:** Website (Balata HQ pages, admin only) + Server (timer route, Resend) + SQL. No app change.
+
+**Owner decisions (2026-12-17):** welcome series only for people on the email list (ticked the box, or the 3 pre-checkbox waitlist people); social = planner + reminder (no auto-posting); accounts = Instagram, TikTok, X, Facebook, YouTube; admins only; a list email can't be scheduled until a test copy was sent to yourself.
+
+### Phase 1 — Welcome series (list people only)
+- Day 0: the existing waitlist thank-you (everyone), plus one line for list people: "You're also on the Balata email list. Pick your topics or unsubscribe anytime."
+- Day 3: "What Balata will do for your golf trip" (the trip side: teams, live leaderboard, Predict).
+- Day 7: "Try Balata Press on your next round" + "invite your golf friends to the waitlist".
+- Exact words written in Phase 1 and approved by the owner before anything sends. Same look as the thank-you email.
+- Each email has a working one-click unsubscribe (our own /email/unsubscribe page + the List-Unsubscribe header Gmail/Yahoo want). Unsubscribing marks them off in our database and in Resend; the series stops.
+- A person gets each series email once, ever (saved per person). Unsubscribed = nothing more.
+
+### Phase 2 — HQ "Email" page (/admin/hq/email)
+- List of list emails: Draft / Test sent / Scheduled / Sent / Cancelled, newest first.
+- Write one: subject, preview line, body (paragraphs, headings, a button with a link, a picture), which topic it's for (one of the 4), date + time (Central time).
+- "Send test to me" emails it only to the signed-in admin. The Schedule button unlocks only after a test; changing anything locks it again.
+- Schedule = handed to Resend Broadcasts with the time, so Resend sends it on time and adds the unsubscribe link. Cancel works until it goes out.
+- Shows the welcome series too (read-only): how many people got each email.
+
+### Phase 3 — HQ "Social" page (/admin/hq/social)
+- Calendar (month + week) and a list of planned posts: Draft / Scheduled / Reminder sent / Posted / Skipped.
+- Write one: which accounts (Instagram, TikTok, X, Facebook, YouTube), post type (post, Reel/short video, story), caption with a live character counter per account (e.g. X 280), photos/videos (stored privately in Supabase), date + time, notes.
+- At post time HQ emails balatagolfapp@gmail.com the caption + media download links, so posting takes a minute from the phone. Then "Mark as posted" (paste the post link) or "Skip".
+- The HQ calendar also shows scheduled list emails, so everything going out is in one view.
+
+### How the timing works
+- One timer: a database job every 5 minutes (same setup as supabase/push_reminders_cron.sql) calls /api/internal/hq-schedule, which sends due welcome-series emails and social reminders. List emails are timed by Resend itself.
+- Every send is recorded first, so a slow or repeated timer run never sends twice.
+
+### Owner steps
+1. Run the SQL files (one per phase; explained before each): series sends + unsubscribe, HQ emails table, social posts table + private media folder, and the timer (paste CRON_SECRET in Supabase only, like push reminders).
+2. Approve the welcome series words (Phase 1).
+
+### Open question
+1. The 3 people already on the list: start them on the Day 3 + Day 7 emails too? (recommended: yes)
+
+**Order:** Phase 1 → 2 → 3, one commit each, owner checks each before the next.
+
+**Done =** list people get Day 3 and Day 7 once; unsubscribe stops everything; an HQ email can't be scheduled without a test and goes out on time via Resend; a social post's reminder arrives at its time with caption + media; tests for timing/locking/once-only rules, typecheck, lint, access-rule and app-first checks pass.

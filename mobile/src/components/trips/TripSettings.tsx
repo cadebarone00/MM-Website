@@ -36,6 +36,7 @@ import { clearSeen, TIPS_SEEN_KEY } from "@/lib/platform/tripTour";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import { Competition, ScheduleCompetition, TripDetailsEditor, PlayerAmountSetting, Games, MatchSelection, PairsMatchups, Skins, TeamsEditor } from "./TripSetupEditors.tsx";
 import type { TripRoundScoring } from "@/lib/platform/tripScoring";
+import { askWithdraw, competitionBegun, withdrawInfo } from "~/lib/tripWithdraw.ts";
 import { TripAttesterSettings } from "./TripAttesterSettings.tsx";
 import { TripAreaHeader } from "./TripAreaHeader.tsx";
 import { GlassBacking, glassGoldTint } from "~/components/Glass.tsx";
@@ -271,7 +272,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
           {page === "Match Selection" && (setup.values.localCompetitionType as { team?: string | null } | undefined)?.team === "Pairs"
             ? <PairsMatchups {...editorProps} />
             : page === "Match Selection" && <MatchSelection {...editorProps} onOpenRoom={onOpenSelection ? setOpenRoom : undefined} />}
-          {page === "Players" && <><PlayerAmountSetting values={setup.values} write={setup.write} trip={trip} readOnly={!organizer} /><Players trip={trip} viewer={viewer} values={setup.values} writeMany={setup.writeMany} saveWith={setup.saveWith} onChanged={onChanged} onLeft={onLeft} invitePermission={organizer ? { value: invitePermission, onChange: setInvitePermission } : undefined} /></>}
+          {page === "Players" && <><PlayerAmountSetting values={setup.values} write={setup.write} trip={trip} readOnly={!organizer} /><Players scoring={scoring} basis={basis} trip={trip} viewer={viewer} values={setup.values} writeMany={setup.writeMany} saveWith={setup.saveWith} onChanged={onChanged} onLeft={onLeft} invitePermission={organizer ? { value: invitePermission, onChange: setInvitePermission } : undefined} /></>}
           {page === "Balata Live" && organizer && <BalataLiveSettings trip={trip} onChanged={onChanged} />}
           {page === "Notifications" && <Note text="Push notifications aren't in the new app yet. Trip news shows in the trip's Feed, and the current Balata app still sends reminders." />}
           {page === "Scorecard View" && <Note text={`In the app, scoring opens from the bar at the bottom of the trip page on the day of a round. ${setup.values.playerStats !== false ? "Your organizer requires stats: putts, fairways and greens on every hole." : "Stats (putts, fairways and greens) are asked for when your organizer turns Player Stats on."}`} />}
@@ -406,11 +407,12 @@ function ExtraBox({ label, note, icon, on: saved, onToggle }: { label: string; n
   </Pressable>;
 }
 
-function Players({ trip, viewer, values, writeMany, saveWith, onChanged, onLeft, invitePermission }: { trip: SavedGolfTrip; viewer: { profileId: string; memberId: string; isOrganizer: boolean }; values: Record<string, unknown>; writeMany: (patch: Record<string, unknown>) => Promise<boolean>; saveWith: (build: (latest: Record<string, unknown>) => Record<string, unknown> | null) => Promise<boolean>; onChanged: () => void; onLeft: () => void; invitePermission?: { value: boolean | null; onChange: (on: boolean) => void } }) {
+function Players({ trip, viewer, values, writeMany, saveWith, onChanged, onLeft, invitePermission, scoring, basis }: { /** Today's round (WD round + match). */ scoring?: TripRoundScoring | null; /** For Counting Scores' "count one less". */ basis?: SetupBasis; trip: SavedGolfTrip; viewer: { profileId: string; memberId: string; isOrganizer: boolean }; values: Record<string, unknown>; writeMany: (patch: Record<string, unknown>) => Promise<boolean>; saveWith: (build: (latest: Record<string, unknown>) => Record<string, unknown> | null) => Promise<boolean>; onChanged: () => void; onLeft: () => void; invitePermission?: { value: boolean | null; onChange: (on: boolean) => void } }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const tripId = trip.trip.id, manage = viewer.isOrganizer;
-  const [members, setMembers] = useState<Member[]>(trip.members);
+  // A player removed as WD keeps a place on the trip but no account: not listed here (Round Moments Step 5c).
+  const [members, setMembers] = useState<Member[]>(trip.members.filter((m) => !m.withdrawnProfileId));
   const [coOrganizers, setCoOrganizers] = useState<string[] | null>(null);
   const [coCaptains, setCoCaptains] = useState<{ team: number; profileId: string }[]>([]);
   const [draftRoom, setDraftRoom] = useState<TeamDraftResponse | null>(null);
@@ -420,10 +422,21 @@ function Players({ trip, viewer, values, writeMany, saveWith, onChanged, onLeft,
   useEffect(() => { void apiRaw<{ memberIds?: string[] }>(`/api/app/golf-trips/${tripId}/co-organizers`).then(r => setCoOrganizers(r.body?.memberIds ?? null)); }, [tripId]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
-  useEffect(() => { setMembers(trip.members); }, [trip.members]);
+  useEffect(() => { setMembers(trip.members.filter((m) => !m.withdrawnProfileId)); }, [trip.members]);
   const send = sendJson;
   const remove = (m: Member) => {
     const unaccepted = ["pending", "declined"].includes(memberState(m));
+    // Round Moments Step 5c (owner 2026-12-17): once the competition has begun, removing a player withdraws them (WD).
+    if (!unaccepted && m.profileId && competitionBegun(trip, scoring ?? null)) {
+      const profileId = m.profileId;
+      askWithdraw({ tripId, name: m.displayName, profileId, info: withdrawInfo(trip, scoring ?? null, profileId), remove: true, counting: basis ? { trip, values, basis } : undefined, onDone: (saved) => {
+        if (!saved) return;
+        setMembers((list) => list.filter((x) => x.id !== m.id));
+        setMessage(`${m.displayName} was removed from the trip and withdrawn (WD).`);
+        onChanged();
+      } });
+      return;
+    }
     Alert.alert(unaccepted ? `Cancel ${m.displayName}'s invitation?` : `Remove ${m.displayName}?`, unaccepted ? "Their link will stop working." : "Their flights on this trip are removed too.", [
       { text: "Keep", style: "cancel" },
       { text: unaccepted ? "Cancel invite" : "Remove", style: "destructive", onPress: async () => {

@@ -199,3 +199,13 @@ test("pushes: submit reminders 15 + 30 min after the rest of my group submitted;
   const kinds = momentPushes({ ...trip(`${DAY1}T12:40`, [r1]), seed: "x" }).map((p) => p.kind);
   assert.deepEqual(kinds.slice(0, 4), ["submitReminder", "submitReminder", "resume", "delay"]);
 });
+
+test("withdrawalRound: in today's live round → that round with a match choice; else the next unplayed round", async () => {
+  const { withdrawalRound } = await import("./roundMoments.ts");
+  const rounds = [{ number: 1, date: "2027-04-22" }, { number: 2, date: "2027-04-22" }, { number: 3, date: "2027-04-23" }];
+  const today = "2027-04-22";
+  assert.deepEqual(withdrawalRound({ today, rounds, todayRound: { number: 2, turnedOn: true, inIt: true, submitted: false } }), { round: 2, inMatch: true });
+  assert.deepEqual(withdrawalRound({ today, rounds, todayRound: { number: 2, turnedOn: true, inIt: true, submitted: true } }), { round: 3, inMatch: false });
+  assert.deepEqual(withdrawalRound({ today, rounds, todayRound: { number: 1, turnedOn: false, inIt: true, submitted: false } }), { round: 1, inMatch: false });
+  assert.deepEqual(withdrawalRound({ today: "2027-04-24", rounds, todayRound: null }), { round: 4, inMatch: false }, "after the last round");
+});

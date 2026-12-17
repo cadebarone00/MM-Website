@@ -102,26 +102,28 @@ export function HoleMap({ view, hole, skip, onReady, recenter = 0, label, childr
     });
   }, [handle, hole.features, skip]);
 
-  // Frame the hole: once per hole (and per Re-center press), never when a shape is saved.
+  // Frame the hole: once per hole (and per Re-center press), never when a shape is saved. A hole with no tee-to-green
+  // line yet opens on the course itself, north up, whatever else is drawn on it.
+  const courseLat = view.location?.lat, courseLng = view.location?.lng;
   useEffect(() => {
     if (!handle) return;
     const { map, maplibre } = handle;
     const current = holeRef.current;
-    const own = current.features.filter((f) => f.holes.includes(current.number));
-    const positions = own.flatMap((f) => geometryPositions(f.geometry));
-    if (!positions.length) {
-      if (view.location) map.jumpTo({ center: [view.location.lng, view.location.lat], zoom: 16, bearing: 0 });
+    const axis = holeAxis(current);
+    const positions = current.features.filter((f) => f.holes.includes(current.number)).flatMap((f) => geometryPositions(f.geometry));
+    if (!axis || !positions.length) {
+      if (courseLat !== undefined && courseLng !== undefined) map.jumpTo({ center: [courseLng, courseLat], zoom: 16, bearing: 0 });
       return;
     }
     const bounds = positions.reduce((box, p) => box.extend(p), new maplibre.LngLatBounds(positions[0], positions[0]));
-    map.fitBounds(bounds, { bearing: holeAxis(current)?.bearing ?? 0, padding: 60, animate: false, maxZoom: 19 });
-  }, [handle, view.id, view.location, hole.number, recenter]);
+    map.fitBounds(bounds, { bearing: axis.bearing, padding: 60, animate: false, maxZoom: 19 });
+  }, [handle, view.id, courseLat, courseLng, hole.number, recenter]);
 
   const showsOsm = hole.features.some((f) => f.source === "osm");
   return <div className={c.mapBox}>
     <div ref={containerRef} className={c.map} role="application" aria-label={label} />
     {failed === "graphics" && <div className={c.mapMessage} role="status"><strong>This browser can&apos;t draw the map</strong>
-      <span>Its graphics acceleration is turned off. In Chrome: Settings, then System, turn on &quot;Use graphics acceleration when available&quot;, then Relaunch.</span></div>}
+      <span>Chrome has switched its graphics off for now (this happens after a graphics hiccup, even with acceleration turned on). Close every Chrome window and open Chrome again, or type chrome://restart in the address bar.</span></div>}
     {failed === "other" && <div className={c.mapMessage} role="status"><strong>The map couldn&apos;t load</strong><span>Check the internet connection, then refresh the page.</span></div>}
     {!failed && !handle && <div className={c.mapMessage} role="status"><span>Loading the photo map</span></div>}
     {showsOsm && <span className={c.osmCredit}>{OSM_ATTRIBUTION}</span>}
