@@ -1,5 +1,5 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { apiJson } from "~/lib/api.ts";
@@ -9,6 +9,8 @@ import { firstName } from "@/lib/platform/roundSetupForm";
 import { useTabBadges } from "~/lib/tabBadges.tsx";
 import { colors, fonts, minTap } from "~/lib/theme.ts";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
+import { personalChannelFrom, useLiveSignal } from "~/lib/liveSignal.ts";
+import { checkEveryMs } from "@/lib/platform/liveSignals";
 
 /**
  * Play home: invites to friends' rounds ("Cam invited you to play Eagle Pointe · Skins"), as on the website. Join opens
@@ -33,19 +35,25 @@ export function MyRound() {
 export function useRoundInviteCount(): number | null {
   const [count, setCount] = useState<number | null>(null);
   const { setPlay } = useTabBadges();
+  // New invites arrive as "invites" on my secret channel (docs/architecture/scaling.md); the timer is the backup.
+  const [channel, setChannel] = useState<string | null>(null);
+  const again = useRef<(() => void) | null>(null);
+  const every = checkEveryMs(useLiveSignal(useMemo(() => channel ? { channel, event: "invites" as const } : null, [channel]), () => again.current?.()), 5000);
   useFocusEffect(useCallback(() => {
     let live = true;
     // Round invites only: Trip / Tourney / League invites arrive in Messages (spec "Feature: Messages", 2026-12-01).
-    const refresh = () => Promise.all([apiJson<{ invites?: InviteSummary[] }>("/api/rounds/invites"), apiJson<{ invitations?: LobbyInvite[] }>("/api/app/play-lobby")]).then(([reply, lobby]) => {
+    const refresh = () => Promise.all([apiJson<{ invites?: InviteSummary[]; signalChannel?: unknown }>("/api/rounds/invites"), apiJson<{ invitations?: LobbyInvite[] }>("/api/app/play-lobby")]).then(([reply, lobby]) => {
       if (!live || !reply.ok) return;
+      setChannel(personalChannelFrom(reply.body.signalChannel));
       const n = (Array.isArray(reply.body.invites) ? reply.body.invites.length : 0) + (lobby.ok ? (lobby.body.invitations ?? []).filter(i => i.status === "invited").length : 0);
       setCount(n);
       setPlay(n);
     });
+    again.current = () => void refresh();
     void refresh();
-    const timer = setInterval(() => void refresh(), 5000);
-    return () => { live = false; clearInterval(timer); };
-  }, [setPlay]));
+    const timer = setInterval(() => void refresh(), every);
+    return () => { live = false; again.current = null; clearInterval(timer); };
+  }, [setPlay, every]));
   return count;
 }
 
@@ -60,13 +68,17 @@ export function RoundInvites({ onCount, onJoined }: { onCount: (n: number) => vo
   const show = useCallback((list: InviteSummary[]) => { setInvites(list); }, []);
   useEffect(() => { onCount(invites.length + lobbies.filter(i => i.status === "invited").length); }, [invites, lobbies, onCount]);
 
+  const [channel, setChannel] = useState<string | null>(null);
+  const again = useRef<(() => void) | null>(null);
+  const every = checkEveryMs(useLiveSignal(useMemo(() => channel ? { channel, event: "invites" as const } : null, [channel]), () => again.current?.()), 5000);
   useFocusEffect(useCallback(() => {
     let active = true;
-    const refresh = async () => { const [reply, live] = await Promise.all([apiJson<{ invitations?: LobbyInvite[] }>("/api/app/play-lobby"), apiJson<{ invites?: InviteSummary[] }>("/api/rounds/invites")]); if (active && reply.ok) setLobbies(reply.body.invitations ?? []); if (active && live.ok) setInvites(live.body.invites ?? []); };
+    const refresh = async () => { const [reply, live] = await Promise.all([apiJson<{ invitations?: LobbyInvite[]; signalChannel?: unknown }>("/api/app/play-lobby"), apiJson<{ invites?: InviteSummary[] }>("/api/rounds/invites")]); if (active && reply.ok) { setLobbies(reply.body.invitations ?? []); setChannel(personalChannelFrom(reply.body.signalChannel)); } if (active && live.ok) setInvites(live.body.invites ?? []); };
+    again.current = () => void refresh();
     void refresh();
-    const timer = setInterval(() => void refresh(), 5000);
-    return () => { active = false; clearInterval(timer); };
-  }, []));
+    const timer = setInterval(() => void refresh(), every);
+    return () => { active = false; again.current = null; clearInterval(timer); };
+  }, [every]));
 
   async function answerLobby(id: string, join: boolean) {
     setBusy(id); setError(null);

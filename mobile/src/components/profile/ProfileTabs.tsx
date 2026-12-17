@@ -333,7 +333,7 @@ export function StatsTab({ profile, compareWith = null, gameMoney = null }: { pr
       else setCatalogState("error");
     };
     void load();
-    const timer = setInterval(() => void load(), 20_000);
+    const timer = setInterval(() => void load(), 60_000); // docs/architecture/scaling.md
     return () => { active = false; clearInterval(timer); };
   }, [filter, profile.isOwner]));
   const events = useMemo(() => filter === "Overall" || !profile.isOwner ? [] : catalog?.kind === filter ? catalogStatsEvents(catalog.items, rounds, filter) : [], [rounds, filter, profile.isOwner, catalog]);

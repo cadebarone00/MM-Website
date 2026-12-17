@@ -1,35 +1,35 @@
 import { useEffect, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
-import { ActivityIndicator, Alert, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { tripDateRange } from "@/lib/platform/golfTripCreate";
+import { Alert } from "react-native";
 import { isInviteToken, type InvitationPreview } from "@/lib/platform/golfTripInvitations";
-import { Button } from "~/components/Button.tsx";
-import { Card } from "~/components/Card.tsx";
-import { PageHeader } from "~/components/PageHeader.tsx";
+import { joinPlayersFromJson, type JoinPlayer } from "@/lib/platform/joinPlayers";
+import { JoinInvitePage } from "~/components/join/JoinInvitePage.tsx";
 import { apiJson } from "~/lib/api.ts";
+import { joinPagePlayers, openJoinPlayer, tripJoinInvite } from "~/lib/joinInvite.ts";
+import { useJoinMe } from "~/lib/joinMe.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
 
-type Look = { status: "loading" } | { status: "ready"; invitation: InvitationPreview | null } | { status: "declined" };
+type Look = { status: "loading" } | { status: "ready"; invitation: InvitationPreview | null; players: JoinPlayer[] } | { status: "declined" };
 
 /**
  * Accept or decline a trip invitation (website GolfTripInviteResponse; GET /api/golf-trips/invitations/<token>,
- * POST …/<token> to accept, …/<token>/decline). The app is always signed in.
+ * POST …/<token> to accept, …/<token>/decline). The app is always signed in. Look = the Join page (spec "Join pages",
+ * owner 2026-12-16): "You've been invited to" · the trip · Who's in · my card · Join Trip, Decline under it.
  */
 export default function TripInvite() {
   useLightStatusBar();
   const { token } = useLocalSearchParams<{ token?: string }>();
   const valid = isInviteToken(token);
-  const [look, setLook] = useState<Look>(valid ? { status: "loading" } : { status: "ready", invitation: null });
+  const [look, setLook] = useState<Look>(valid ? { status: "loading" } : { status: "ready", invitation: null, players: [] });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const me = useJoinMe();
 
   useEffect(() => {
     if (!valid) return;
     let live = true;
-    apiJson<{ invitation?: InvitationPreview }>(`/api/golf-trips/invitations/${encodeURIComponent(token!)}`).then((reply) => {
-      if (live) setLook({ status: "ready", invitation: reply.ok ? reply.body.invitation ?? null : null });
+    apiJson<{ invitation?: InvitationPreview; players?: unknown }>(`/api/golf-trips/invitations/${encodeURIComponent(token!)}`).then((reply) => {
+      if (live) setLook({ status: "ready", invitation: reply.ok ? reply.body.invitation ?? null : null, players: reply.ok ? joinPlayersFromJson(reply.body.players) : [] });
     });
     return () => { live = false; };
   }, [valid, token]);
@@ -49,56 +49,26 @@ export default function TripInvite() {
   ]);
 
   const invitation = look.status === "ready" ? look.invitation : null;
-  const dates = invitation?.startDate && invitation.endDate ? tripDateRange(invitation.startDate, invitation.endDate) : null;
-  const goToTrips = <Button label="Go to Golf Trips" variant="secondaryOnDark" onPress={() => router.navigate("/golf-trips")} style={styles.gap} />;
+  const goTrips = { label: "Go to Golf Trips", onPress: () => router.navigate("/golf-trips") };
+  const open = invitation?.status === "open";
+  const inTrip = invitation?.status === "yours" || invitation?.status === "already_member";
 
-  return (
-    <SafeAreaView style={styles.page} edges={["top"]}>
-      <View style={styles.gutter}><PageHeader title="Trip invitation" back tone="dark" /></View>
-      <View style={styles.body}>
-        {invitation && (
-          <View style={styles.header}>
-            <Text style={styles.eyebrow}>GOLF TRIP INVITATION</Text>
-            <Text style={styles.tripName}>{invitation.tripName}</Text>
-            <Text style={styles.details}>{[dates, invitation.destination].filter(Boolean).join(" · ")}</Text>
-            <Text style={styles.details}>{invitation.organizerName ? `${invitation.organizerName} invited ${invitation.invitedName}.` : `Invitation for ${invitation.invitedName}.`}</Text>
-          </View>
-        )}
-        <Card tone="dark">
-          {look.status === "loading" ? <ActivityIndicator color={colors.goldBright} />
-            : look.status === "declined" ? (
-              <><Text style={styles.cardTitle}>Invitation declined</Text><Text style={styles.note}>You said no to this trip. If you change your mind, ask the organizer for a new invite.</Text>{goToTrips}</>
-            ) : !invitation ? (
-              <><Text style={styles.cardTitle}>This invitation isn&apos;t valid anymore</Text><Text style={styles.note}>It may have been cancelled, replaced by a newer link, or already answered. Ask the trip organizer to send you a new invite.</Text>{goToTrips}</>
-            ) : invitation.status === "claimed" ? (
-              <><Text style={styles.cardTitle}>Invitation already used</Text><Text style={styles.note}>Someone already used this invite. If it was meant for you, ask the organizer for a new one.</Text>{goToTrips}</>
-            ) : invitation.status === "yours" || invitation.status === "already_member" ? (
-              <><Text style={styles.cardTitle}>You&apos;re in this trip</Text><Button label="Open trip" onPress={() => router.replace({ pathname: "/trips/[id]", params: { id: invitation.tripId, name: invitation.tripName } })} style={styles.gap} /></>
-            ) : (
-              <>
-                <Text style={styles.cardTitle}>Join this trip?</Text>
-                <Button label={busy ? "Joining…" : "Accept"} loading={busy} onPress={() => void respond("accept")} style={styles.gap} />
-                <Button label="Decline" variant="secondaryOnDark" disabled={busy} onPress={confirmDecline} style={styles.smallGap} />
-              </>
-            )}
-        </Card>
-        {error && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}
-      </View>
-    </SafeAreaView>
-  );
+  const action = look.status === "loading" ? null
+    : look.status === "declined" || !invitation || invitation.status === "claimed" ? goTrips
+    : inTrip ? { label: "Open Trip", onPress: () => router.replace({ pathname: "/trips/[id]", params: { id: invitation.tripId, name: invitation.tripName } }) }
+    : { label: "Join Trip", onPress: () => void respond("accept") };
+
+  const notice = look.status === "declined" ? { title: "Invitation declined", text: "You said no to this trip. If you change your mind, ask the organizer for a new invite." }
+    : look.status === "loading" ? null
+    : !invitation ? { title: "This invitation isn't valid anymore", text: "It may have been cancelled, replaced by a newer link, or already answered. Ask the trip organizer to send you a new invite." }
+    : invitation.status === "claimed" ? { title: "Invitation already used", text: "Someone already used this invite. If it was meant for you, ask the organizer for a new one." }
+    : inTrip ? { title: "You're already in this trip" }
+    : null;
+
+  const invite = invitation && look.status === "ready" ? tripJoinInvite(invitation) : null;
+  const players = look.status === "ready" && invite ? joinPagePlayers(look.players) : null;
+
+  return <JoinInvitePage kind="trip" invited invite={invite} loading={look.status === "loading"} notice={notice} action={action} busy={busy} problem={error}
+    onBack={() => router.canGoBack() ? router.back() : router.navigate("/golf-trips")} me={me} players={players} onOpenPlayer={openJoinPlayer}
+    decline={open ? { onPress: confirmDecline } : null} />;
 }
-
-const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
-  gutter: { paddingHorizontal: gutter },
-  body: { paddingHorizontal: gutter, gap: 16 },
-  header: { gap: 4, alignItems: "center", paddingVertical: 12 },
-  eyebrow: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1.2, color: colors.avatarGold },
-  tripName: { textAlign: "center", fontFamily: fonts.bold, fontSize: 30, color: colors.cream },
-  details: { textAlign: "center", fontFamily: fonts.regular, fontSize: 15, color: colors.boardInk },
-  cardTitle: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
-  note: { marginTop: 6, fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.boardInk },
-  error: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.errorOnMaroon },
-  gap: { marginTop: 14 },
-  smallGap: { marginTop: 8 },
-});

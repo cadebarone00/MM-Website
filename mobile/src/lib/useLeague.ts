@@ -3,11 +3,13 @@ import { useFocusEffect } from "expo-router";
 import { AppState } from "react-native";
 import { applyLeagueChange, type League, type LeagueChange } from "@/lib/platform/leagues";
 import { apiJson } from "./api.ts";
+import { useLiveSignal } from "./liveSignal.ts";
+import { checkEveryMs, leagueChannel } from "@/lib/platform/liveSignals";
 import { useLeagueDrafts } from "./useLeagueDrafts.ts";
 import { leagueSaveTracker } from "./leagueSaveTracker.ts";
 import { changeKey } from "./leaguesUi.ts";
 
-/** How often the open league checks for everyone else's scores (website POLL_MS). */
+/** How often the open league checks for everyone else's scores while its signal isn't connected (website POLL_MS). */
 const POLL_MS = 5000;
 export type LeagueReply = { ok: boolean; message?: string; id?: string };
 export type Act = (change: LeagueChange) => Promise<LeagueReply>;
@@ -51,11 +53,13 @@ export function useLeague(id: string) {
   const scoreDrafts = useLeagueDrafts(id, meId, () => { void load(); });
   const shownLeague = useMemo(() => league && scoreDrafts.drafts.reduce((current, draft) => applyLeagueChange(current, { action: "strokes", ...draft.value }), league), [league, scoreDrafts.drafts]);
 
+  // Everyone else's scores arrive as "league" on the league's channel (docs/architecture/scaling.md); the timer is the backup.
+  const every = checkEveryMs(useLiveSignal(useMemo(() => ({ channel: leagueChannel(id), event: "league" as const }), [id]), () => void load()), POLL_MS);
   useFocusEffect(useCallback(() => {
     void load();
-    const timer = setInterval(() => { if (AppState.currentState === "active") void load(); }, POLL_MS);
+    const timer = setInterval(() => { if (AppState.currentState === "active") void load(); }, every);
     return () => clearInterval(timer);
-  }, [load]));
+  }, [load, every]));
 
   const act: Act = useCallback((change) => {
     if (change.action === "submit" && (tracker.current.blocked() || scoreDrafts.blocked || scoreDrafts.isBlocked())) return Promise.resolve({ ok: false, message: tracker.current.message() ?? scoreDrafts.problem ?? "Sync or resolve saved scores before submitting." });

@@ -25,7 +25,7 @@ export function useFriendsActivityBadge(): FriendsActivityBadge {
       if (!active || current !== generation || !rounds.ok || rounds.data.status !== "ok") return;
       setBadge(friendsActivityBadge(rounds.data.cards ?? [], friends.ok && friends.data.status === "ok" ? friends.data.friends ?? [] : []));
     };
-    const start = () => { if (!timer) timer = setInterval(() => void refresh(), 15000); };
+    const start = () => { if (!timer) timer = setInterval(() => void refresh(), 60_000); };
     const stop = () => { if (timer) clearInterval(timer); timer = null; };
     void refresh(); start();
     const sub = AppState.addEventListener("change", state => { if (state === "active") { void refresh(); start(); } else { generation++; stop(); } });

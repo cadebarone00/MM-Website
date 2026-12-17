@@ -15,7 +15,7 @@ import { ROUND_LETTER } from "~/lib/profileUi.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 
-const LETTER: Record<Exclude<ActivityItem["kind"], "round" | "friend">, string> = { trip: "T", league: "L", tourney: "C" };
+const LETTER: Record<Exclude<ActivityItem["kind"], "round" | "friend" | "invite">, string> = { trip: "T", league: "L", tourney: "C" };
 
 /** Play → menu → Activity box (owner 2026-12-02): what you've done, newest first. Minimal words; tap a row to open it. */
 export default function YourActivity() {
@@ -39,6 +39,7 @@ export default function YourActivity() {
 
   const open = (item: ActivityItem) => {
     if (item.kind === "round") setRound(item.round);
+    else if (item.kind === "invite") router.push({ pathname: "/join-invite", params: { kind: item.eventKind, id: item.inviteId } }); // the Join page
     else if (item.kind === "trip") router.push({ pathname: "/trips/[id]", params: { id: item.tripId } });
     else if (item.kind === "league") router.push({ pathname: "/leagues/[id]", params: { id: item.leagueId } });
     else if (item.kind === "tourney") router.navigate("/tourneys");
@@ -58,6 +59,7 @@ export default function YourActivity() {
               style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
               <View style={styles.badge}>
                 {item.kind === "friend" ? <SymbolView name="person.fill" size={14} tintColor={colors.avatarGold} />
+                  : item.kind === "invite" ? <SymbolView name="envelope.fill" size={14} tintColor={colors.avatarGold} />
                   : <Text style={styles.badgeText}>{item.kind === "round" ? ROUND_LETTER[item.round.source]?.letter ?? "R" : LETTER[item.kind]}</Text>}
               </View>
               <View style={styles.flex}>

@@ -81,7 +81,7 @@ export default function JoinSim() {
     )}>
       <JoinInvitePage kind={kind} invite={state === "broken" ? null : SAMPLES[kind]} loading={state === "loading"} notice={notice} action={action}
         problem={state === "failed" ? "We couldn't reach the server. Check your connection and try again." : null}
-        firstName={play ? undefined : "Cade"} onBack={tap("Back")}
+        invited={!play} onBack={tap("Back")}
         me={play ? null : { name: "Cade Barone", line: state === "handicap" ? "No handicap yet" : "Handicap 8.4" }}
         players={play ? null : PLAYERS.slice(0, COUNT[size])} onOpenPlayer={(p) => Alert.alert(p.name, "Sample only: opens their profile.")}
         handicap={!play && state === "handicap" ? { value: handicap, onChange: setHandicap, note: handicapOk ? `This ${lower} is Net. Used for your net scores.` : "Enter a handicap from -10 to 54." } : null}

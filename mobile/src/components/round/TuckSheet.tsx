@@ -111,7 +111,7 @@ export function TuckSheet({ open, onOpenChange, label, tuckedScore, topRight, ch
           </View>
         </View>
         <Animated.View style={[styles.body, { paddingBottom: cardHeaderBackground ? 0 : insets.bottom, opacity: bodyOpacity }]} pointerEvents={open ? "auto" : "none"}>{children}</Animated.View>
-        <View pointerEvents="none" style={[styles.rim, { height: TUCKED_HEIGHT + peek + insets.bottom }]} />
+        <View pointerEvents="none" style={styles.rim} />
       </Animated.View>
     </>
   );
@@ -119,9 +119,9 @@ export function TuckSheet({ open, onOpenChange, label, tuckedScore, topRight, ch
 
 const styles = StyleSheet.create({
   backdrop: { backgroundColor: colors.sheetBackdrop },
-  /** Thin gold rim across the top and a short way down both sides. It is as tall as the tucked bar, so pulled up you see
-   *  the same amount of gold as tucked, riding up with the sheet (owner 2026-12-13). */
-  rim: { position: "absolute", top: 0, left: 0, right: 0, borderTopLeftRadius: 22, borderTopRightRadius: 22, borderTopWidth: 0.75, borderLeftWidth: 0.75, borderRightWidth: 0.75, borderColor: colors.gold },
+  /** Thin gold rim across the top that ends right where each corner finishes curving, so it runs into the side of the
+   *  screen (owner 2026-12-16), the same tucked or pulled up. Its height = the corner radius. */
+  rim: { position: "absolute", top: 0, left: 0, right: 0, height: 22, borderTopLeftRadius: 22, borderTopRightRadius: 22, borderTopWidth: 0.75, borderLeftWidth: 0.75, borderRightWidth: 0.75, borderColor: colors.gold },
   sheet: { position: "absolute", borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: "hidden", shadowColor: "#000", shadowOpacity: 0.28, shadowRadius: 16, shadowOffset: { width: 0, height: -4 }, elevation: 12 },
   handle: { height: TUCKED_HEIGHT, paddingTop: 14, paddingHorizontal: 16 },
   grabber: { position: "absolute", top: 4, alignSelf: "center", width: 40, height: 4, borderRadius: 4, backgroundColor: colors.sheetGrabber },

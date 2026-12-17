@@ -40,7 +40,7 @@ export default function GolfTrips() {
   // Live odds (saved on the server after every score): re-read every 15 s while this tab is on screen and the app is open.
   useFocusEffect(useCallback(() => {
     void fetchTrips();
-    const timer = setInterval(() => { if (AppState.currentState === "active") void fetchTrips(); }, 15_000);
+    const timer = setInterval(() => { if (AppState.currentState === "active") void fetchTrips(); }, 60_000); // docs/architecture/scaling.md
     return () => clearInterval(timer);
   }, [fetchTrips]));
   const refresh = async () => { setRefreshing(true); await fetchTrips(); setRefreshing(false); };

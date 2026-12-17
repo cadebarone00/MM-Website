@@ -46,6 +46,8 @@ import { nudgeMyLiveActivity } from "~/lib/liveActivityNudge.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 import type { RoundPlayer } from "@/lib/platform/personalRound";
+import { personalChannelFrom, useLiveSignal } from "~/lib/liveSignal.ts";
+import { checkEveryMs } from "@/lib/platform/liveSignals";
 
 type LobbyPlayer = { profileId: string; name: string; status: string; photo: string | null };
 type LobbyReply = { lobby: { id: string; scheduled_at?: string | null; time_zone?: string | null; setup: { form?: RoundSetupForm; pairs?: AttestPair[]; attesting?: boolean }; players: LobbyPlayer[] } | null };
@@ -134,13 +136,18 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
   }, [myId, myName, form.players, form.guests, form.playerOrder]);
   const built = useMemo(() => buildRoundSetup(SHOW_GAMES ? form : withoutGames(form)), [form]);
 
+  // Answers arrive as "invites" on my secret channel (docs/architecture/scaling.md); the timer is the backup.
+  const [lobbyChannel, setLobbyChannel] = useState<string | null>(null);
+  const lobbyAgain = useRef<(() => void) | null>(null);
+  const lobbyEvery = checkEveryMs(useLiveSignal(useMemo(() => lobbyChannel ? { channel: lobbyChannel, event: "invites" as const } : null, [lobbyChannel]), () => lobbyAgain.current?.()), 5000);
   // Restore the host's open setup and refresh responses while this screen is open.
   useEffect(() => {
     if (sim) return;
     let active = true;
     const loadLobby = async () => {
-      const reply = await apiJson<LobbyReply>(`/api/app/play-lobby${params.lobbyId ? `?id=${encodeURIComponent(params.lobbyId)}` : ""}`);
+      const reply = await apiJson<LobbyReply & { signalChannel?: unknown }>(`/api/app/play-lobby${params.lobbyId ? `?id=${encodeURIComponent(params.lobbyId)}` : ""}`);
       if (!active || !reply.ok) return;
+      setLobbyChannel(personalChannelFrom(reply.body.signalChannel));
       const lobby = reply.body.lobby;
       if (!lobbyLoaded.current) {
         lobbyLoaded.current = true;
@@ -163,10 +170,11 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
         return players.length === current.players.length && players.every((p, i) => p.profileId === current.players[i]?.profileId) ? current : { ...current, players, teams: [] };
       });
     };
+    lobbyAgain.current = () => void loadLobby();
     void loadLobby();
-    const timer = setInterval(() => void loadLobby(), 5000);
-    return () => { active = false; clearInterval(timer); };
-  }, [sim, params.lobbyId]);
+    const timer = setInterval(() => void loadLobby(), lobbyEvery);
+    return () => { active = false; lobbyAgain.current = null; clearInterval(timer); };
+  }, [sim, params.lobbyId, lobbyEvery]);
 
   // Writes are serialized so a slower earlier setup cannot overwrite a later choice.
   const saveLobby = (next: RoundSetupForm) => {

@@ -11953,7 +11953,10 @@ A stranger sees only the approved editorial pages, auth plumbing, necessary bran
 
 **Built:** lib/platform/matchComments.ts (+ test), app/api/app/golf-trips/[tripId]/match-comments (signed-in, each player through loadEngagement, refreshes every 30s), mobile useMatchComments.ts, LiftedBox `glass` option, TripGolf MatchCard `comments` + MatchCommentsRow, simulator row "Match comments" (Many / One / None yet / Off) on /dev/trip.
 
-## Feature: Match box bottom row = FWY / GIR / PPG + commenter faces (owner request 2026-12-16) — DRAFT, waiting for approval
+## Feature: Match box bottom row = FWY / GIR / PPG + commenter faces (owner request 2026-12-16) — APPROVED + BUILT 2026-12-16 (uncommitted, not phone-checked); no SQL; needs website deploy before the app build
+
+**Owner decision 2026-12-16:** "The commenters should go in the slide up, not the box." So the Golf tab box has NO faces; the match slide-up's top box gets the overlapping faces + "N COMMENTS" row along its bottom (both from the Golf tab and Home's My Day). Comments off there = "COMMENTS OFF"; no trip accounts (samples) = no row.
+
 
 **Side:** App (mobile/) + one small Server addition (real trips' leaderboard rows carry each hole's fairway / green, so it needs a website deploy before the app build).
 
@@ -11962,7 +11965,7 @@ A stranger sees only the approved editorial pages, auth plumbing, necessary bran
 - **A side with 2+ players (pairs / teams):** each player's number worked out on their own, then averaged together. Players with nothing recorded are left out of the average.
 - **Nothing recorded yet / Player Stats off for that round:** the labels stay, the numbers are blank (the box never changes size).
 - **"Expand for stats" pill is removed** (tapping the box still opens the match slide-up).
-- **Commenter faces:** the overlapping avatar stack + comment count stays on the box, in a new spot (owner picks, see below). Comments off = that spot is empty, same size.
+- **Commenter faces:** moved to the match slide-up (see owner decision above).
 - Unchanged: the match slide-up's top box, /dev/depth's old box, the Maroon Masters look (same change, its colors).
 
 **Where the numbers come from:** the round's leaderboard rows for that match's players (fairway hit = "center" on non-par-3 holes; green hit = "center"; putts per hole). Real saved trips: their rows get each hole's fairway / green from the saved scorecard (only the player's own entries, same as the putts today). One pure function + test: lib/platform/matchSideStats.ts.
@@ -12218,7 +12221,7 @@ Nowhere, ever (app, website, emails, pushes, marketing) do we call friends / pla
 5. **Individual Stableford:** leaderboard ranks by points and shows PTS — looks supported; just phone-check.
 6. **Simulator only:** a round set to a 2-player format on an Individual-only trip, or Singles on a Pairs trip, is allowed in the SIM (Trip Settings wouldn't offer it), so odd screens there aren't app bugs.
 
-## Change: Phones get told instead of asking — the app-wide speed-up (owner request 2026-12-16) — APPROVED 2026-12-16; rules + numbers in docs/architecture/scaling.md; Phases 1–3 BUILT 2026-12-16 (uncommitted, not phone-checked; needs website deploy then app build)
+## Change: Phones get told instead of asking — the app-wide speed-up (owner request 2026-12-16) — APPROVED 2026-12-16; rules + numbers in docs/architecture/scaling.md; ALL 4 PHASES BUILT 2026-12-16 (uncommitted, not phone-checked; needs website deploy then app build)
 
 **Side:** Server (score/message/draft/invite routes send a signal; one small `lib/` file of channel names) + App (`mobile/src/lib/*` hooks listen instead of timing). No SQL. No website screens.
 
@@ -12250,7 +12253,7 @@ Nowhere, ever (app, website, emails, pushes, marketing) do we call friends / pla
 
 ---
 
-## Feature: Join pages for Trips, Tourneys and Leagues (owner request 2026-12-16) — DRAFT; simulator BUILT 2026-12-16 (/dev/join, uncommitted, not phone-checked); real pages + server not started
+## Feature: Join pages for Trips, Tourneys and Leagues (owner request 2026-12-16) — APPROVED + BUILT 2026-12-16 (uncommitted, not phone-checked); no SQL; needs website deploy before the app build
 
 **Side:** App + Server
 
@@ -12280,6 +12283,14 @@ One Join page that opens whenever you're invited to a Trip, Tourney or League, n
 - Trip link preview (`GET /api/golf-trips/join/<code>`), League lookup, Tourney code lookup, and a new `GET /api/app/invites/<kind>/<id>` (friend invites) each also send back: the player list (id, name, photo, organizer yes/no) and the player count.
 - Shared reading code in `lib/` so all four return the same shape. No new database tables, **no SQL**.
 - Joining still uses the existing join / accept routes (no change to who's allowed to join).
+
+### As built (2026-12-16)
+- Top line is "You've been invited to" (owner), back arrow in the normal top-left spot; the gold "You're invited" strip was removed (owner 2026-12-16).
+- Pages: `mobile/src/app/trips/join.tsx` (Trip link), `trips/invite.tsx` (trip invite push, with Decline), `leagues/join.tsx`, new `tourneys/join.tsx` (the Tourneys code box now opens it), new `join-invite.tsx` (a friend's invite, with Decline). Shared look `components/join/JoinInvitePage.tsx`; boxes `lib/joinInvite.ts`; my card `lib/joinMe.ts`.
+- Server: `lib/platform/joinPlayersServer.ts` (who's in; photos only for Public profiles or yourself) added to the trip link, trip invite, league and tourney lookups; new `GET /api/app/invites/<kind>/<id>` (`lib/platform/inviteJoinServer.ts`).
+- Messages: an invite card shows one "View Invite" button (opens the Join page); score appeals keep Accept / Decline in the chat.
+- Activity now lists waiting friend invites ("Trip Invite from Cam"); tap = the Join page. Old app builds just show those rows blank.
+- League keeps the optional handicap box for every league (as before: net skins / pairs use it); Tourney Net requires it (as before).
 
 ### Privacy note
 Someone holding a valid invite sees the names and photos of who's in before joining. A broken/reset link shows nothing.
@@ -12328,3 +12339,114 @@ Someone holding a valid invite sees the names and photos of who's in before join
 
 **Phase 3 as built (2026-12-16):** each golfer has a secret inbox channel `inbox:<code>` (HMAC of their id, `inboxChannel` in lib/platform/liveSignalServer.ts; key = optional Vercel setting `LIVE_SIGNAL_SECRET`, else the service key). The server hands it to the phone as `signalChannel` with GET /api/app/messages and GET /api/app/messages/<id>, so nobody else can listen. Sending a message says "dm" to both people; any chat action (read, accept, delete, block, unblock) says "dm" to the other person (a read only happens when something new from them shows, so it can't bounce). App (mobile/src/lib/useMessages.ts): inbox 15 s and open chat 3 s → "dm" signal + 60 s backup; back to 15 s / 3 s while the signal is down or an older server sends no channel. Invite cards posted into chats by the invite SQL functions show on the next look (backup check or next message). Checked: type checks, message tests, real "dm" signal on an inbox channel in 0.45 s.
 
+
+- **Trip Home golf box button (owner 2026-12-16, BUILT uncommitted, not phone-checked):** Open Scorecard / Start Round / waiting Start Round = one gold pill with depth (light top, shade bottom, bright top edge, drop shadow, presses down 2pt); waiting = same gold faded (TripGolfBox.tsx GoldButton).
+
+## Change: One round box everywhere — Golf Schedule, Team Competition, Individual Competition (owner request 2026-12-16) — APPROVED + BUILT 2026-12-16, Phases 1+2 (uncommitted, not phone-checked); no SQL
+
+**Side:** App (mobile/ `TripGolfSchedule.tsx` ScheduleRoundBox, `TripSetupEditors.tsx`, `TripRoundScreen.tsx`). No SQL. No server change.
+
+**What the owner asked:** the golf round boxes look the same on Golf Schedule, Team settings and Individual settings. Build it in Golf Schedule first, then move it to Team and Individual.
+
+**The box**
+```
+ ROUND 2                         Pinehurst No. 2
+ Fri, Mar 14                               Blue
+ Team & Indi                         74.1 / 135
+```
+- **Left, top to bottom:** Round number · date · comp word.
+- **Right, right-aligned, top to bottom:** golf course (short name rule) · tees · rating / slope.
+- **Comp word** follows the trip, never the format: **Team** (team comp on), **Indi** (individual on), **Team & Indi** (both). My call: a round set to "None" says **Not in comp**; a trip with no competition leaves the line empty (space kept so every box is the same size).
+- No dot separators. Every box the same height in every state (blank lines keep their space).
+
+**Rating / slope:** not saved today (the round page looks them up live). The round's Save now also saves the chosen tee's rating and slope with the tee. Rounds saved before this show the tee with a blank rating/slope line until they're saved again. The server already accepts this (no website deploy needed).
+
+**Phase 1: Golf Schedule.** The organizer's Golf Schedule (☰ Golf Schedule + onboarding) and the read-only ☰ Golf Schedule use the new box. Tap = open the round, like today.
+**Phase 2: Team + Individual settings.** Team Competition's round header becomes this box (tap opens the round's format selectors under it, like today); Individual Competition's round boxes become this box.
+
+**Not changing (my call, say if you want it too):** Match Selection's round boxes keep their current look.
+
+**Done =** the three places show identical boxes for the same round; type-check and tests pass; Building blocks → "Golf Schedule round box" shows the new box. Not phone-checked until the owner checks.
+
+- **Scorecard gold rim (owner 2026-12-16, BUILT uncommitted, not phone-checked):** the TuckSheet gold outline runs across the top and stops right where each corner finishes curving (height = corner radius 22), so it runs into the side of the screen; same tucked or pulled up. Replaces the 2026-12-13 rim that ran partway down both sides.
+
+- **Scoring stat strip = running totals (owner 2026-12-16, BUILT uncommitted, not phone-checked):** PUTTS / FWY / GIR / PEN on the scoring screen add up the holes played before the current one (play order; on hole 7 = holes 1-6): total putts, FWY % (par 3s left out), GIR %, total PEN; "-" until something is entered. lib/platform/roundScoring.ts runningStats + test.
+
+- **Trip Home golf box always big (owner 2026-12-16, BUILT uncommitted, not phone-checked):** the top golf box is always the expanded version, one fixed size by what is played: no comp 230 < one comp 300 < team + individual 370 (minHeight); course + tee time 24pt; the gold button row is always at the bottom with a note line under it (Open Scorecard / Start Round live; faded Start Round "Opens on round day" for the next round, "Waiting for the organizer to start", Round in Progress, Round Complete; no rounds = faded Start Round).
+
+## Feature: Trip Settings General top tidy (owner request 2026-12-16) — BUILT 2026-12-16 (uncommitted, not phone-checked); no SQL; app only
+
+**Side:** App (mobile/src/components/trips/TripSettings.tsx).
+- The top of General (trip name, location, dates) moves down a bit.
+- Organizer: the Edit button sits right under Save (top right). Tapping it opens a pop-up in the middle of the screen to edit the trip's name, location and dates (the existing editor), with Done. Changes still save with Save, like every other setting. Players: no Edit.
+- Trip ID and Invite boxes: shorter, same flat see-through background as the Players … Trip Tutorials list (no lifted box). Invite box now just says "Share Link" (tap the box to share); Reset link removed from Settings.
+
+**Phase 4 as built (2026-12-16):** new signals `invites` (on the golfer's secret personal channel, same name as the inbox), `tourney` on `tourney:<id>`, `league` on `league:<id>`. Server: shared-round invite says `invites` to the invitee; any successful round-lobby POST says `invites` to the host + everyone in the lobby (one background lookup); GET /api/rounds/invites and /api/app/play-lobby return `signalChannel`. `signalsAfter(onOk, handler)` in lib/platform/liveSignalServer.ts wraps code-tournaments/[id] POST + DELETE (tourney) and leagues/[id] POST + DELETE + app/leagues/[id]/score-operations POST (league). Live rounds + Balata Live views for tourneys and leagues now use their signals too (liveRoundSignal / liveEventSignal). App: Play invite count + Invites page + round lobby 5 s, tourney sheets 5 s, league 5 s, Home board event box + trip match lines 15 s → signal + 60 s. Just slowed to 60 s: friends playing (15 s), friends badge (15 s), My Trips list (15 s), Profile lists (20 s), Maroon legacy board (15 s), Live Activity check (30 s). Unchanged: league score drafts (only call the server when a score is waiting), clocks that only tick on the phone, weather, Feed / Predict sheets (already 60 s+). Checked: website + app type checks, signal tests; same pre-existing failures only (Windows screen-path test; access rules missing for routes from earlier uncommitted features).
+
+
+
+---
+
+## Round Moments: the trip's clock that drives everything (owner 2026-12-16, DRAFT, awaiting approval)
+**Side:** Server + App (one shared rule file both use; the app only shows what it says)
+
+**Goal (owner's words):** finish a round and it stays up for a bit; then before the next one you get a notification and your Live Activity is already set up for it. "Oh ya that's cool, it's set up for the next round already." Effortless. It must never break when golf gets messy: delays, late starts, slow rounds, rounds that run into the next tee time.
+
+### The moments (per PERSON, not per trip; two groups in the same round can be in different moments)
+| Moment | Starts when | Ends when |
+|---|---|---|
+| **Pre-Trip** | Trip created | The day of my first round begins (trip time zone) |
+| **Pre-Round** | My next round is today (or it's 8 pm the night before) | My Starting Round window opens |
+| **Starting Round** | 30 min before my group's EXPECTED tee time (see "Dynamic times") | My group starts (organizer taps Start, OR the first score is entered) |
+| **Live Round** | My group started | Everyone in my group submitted |
+| **Post Round** | My group all submitted | 60 min passed, OR my next round's Starting Round opens (whichever is first) |
+| **Between Rounds** | Post Round ended and I have another round in this trip | My next round's Pre-Round / Starting Round |
+| **Round Final** | EVERY group in the round submitted (a round-wide badge; it layers on top of each person's moment) | Stays on that round for good (results locked) |
+| **Post Trip** | Every round of the trip is Round Final (or the last day ends) | For good (it becomes a past trip) |
+
+### Golf never follows the clock exactly, so the rules go by facts first
+1. **Things end on facts, never a hard timer.** A round is Live until the group submits, even if it runs 2 hours long. Nothing ends just because it's 30 min before something else.
+2. **Dynamic times.** Each round has a SCHEDULED tee time (what the organizer set) and an EXPECTED tee time = the later of: the scheduled time, OR my previous round today's projected finish + 30 min turnaround. Projected finish = when my group started + pace (4h15 for 18, 2h10 for 9 to begin with; once live, my group's real pace so far). Everything (Starting window, notifications, countdowns) uses EXPECTED.
+3. **Overlap.** If my next round's Starting window opens while I'm still Live, Live wins. The moment I submit, I skip Post Round's 60-min hold and go straight to Starting Round ("Round 2 is up"), with one push.
+4. **Late starts.** Organizer didn't tap Start but a score comes in = the group started. Starting Round never blocks scoring.
+5. **Running long warning.** When a round's projected finish + 30 min goes past the next round's scheduled tee time, the organizer + co-organizers get one notice: "Round 1 is running about 40 min long. Round 2 tee times may be tight." with **Push Round 2 back** (+15 / +30 / +60 / pick a time). One tap moves everyone's times and sends one push.
+6. **Delays.** The organizer can **Delay** any round (weather, course backup): same +15 / +30 / +60 / pick a time. Players get one push; the Live Activity and golf box countdowns move.
+7. **Stalled round.** Live with no new score for 3 hours = still Live (never auto-ended); the player gets one "Finish your card" nudge. After the trip's local midnight it shows "Unfinished, submit your card" until submitted or the organizer closes it.
+8. **Cancelled round** (organizer: rain-out): every moment skips it; players get one push.
+9. **Sitting out a round** (no group that round): that round is Between Rounds for me; I still see Round Final when it's done.
+10. **No tee time set:** Starting Round opens at 7 am on the round day, no countdown, "Tee time TBD".
+11. **Phone closed / offline:** the server works out moments and sends the pushes and Live Activity updates; the app catches up when opened. Same rule file on both, so they always agree.
+12. **36-hole days, 9-hole rounds, shotgun starts, groups at different times:** handled by 2 + 3 (per-group expected times, real pace).
+
+### What each moment drives
+| Moment | Home golf box (button) | Live Activity | Notifications | Golf tab match boxes |
+|---|---|---|---|---|
+| Pre-Trip | Next round; faded "Start Round" + "Opens on round day" | none | (existing invites, drafts) | tee time / "Awaiting Match Selection" |
+| Pre-Round | Today's round + countdown; faded Start Round + "Waiting for the organizer to start" | none | 8 pm the night before: "Tomorrow: Round 2 at Pinehurst No. 2, 8:10" | tee time |
+| Starting Round | **Start Round** (gold) | pops up: countdown to expected tee, course, my match | 30 min before expected tee: "Round 2 tees off in 30 min" | tee time + "Starting soon" |
+| Live Round | **Open Scorecard** (gold) | live score, match status, board | existing live pushes | live THRU n |
+| Post Round | faded "Round Complete" + my result line | my final score + match result, stays 60 min | "Round 1 Final: you won 3&2" (once) | F |
+| Between Rounds | Next round (countdown); faded Start Round + "Opens on round day" or "Next round at 1:40" | switches to the NEXT round: "Up next: Round 2, 1:40" (only when the next round is today) | none until the next Starting Round | F (past round) / tee time (next) |
+| Round Final | "Round 1 Final" badge on the box + Golf tab | final standings line | "Round 1 is final. Maroon leads 5-3" (once, everyone) | F, results locked |
+| Post Trip | "Trip complete" + final team result; button "See Results" | none (the last one goes 60 min after) | "The trip is final. Maroon wins 9.5-6.5" | final |
+
+The golf box button table (owner 2026-12-16) is the Home column above and stays as built.
+
+### Live Activity colors + where it runs
+- **Balata colors by default:** dark green card (#123c2d), soft gold (#e2d795) lines and accents, cream text. Today's card is hard-coded maroon (#240001) in Swift; that changes.
+- **Maroon Masters mod:** the MM trip's card uses MM colors (maroon #3a0b11, gold #dcc495), same as the app's MM look. The server sends which look (`theme: "balata" | "maroonMasters"`) with each update; Swift picks colors from it.
+- **Trips:** already wired (S3 app + S4 server push). Moves to Round Moments (adds Between Rounds "Up next" + dynamic times).
+- **Play:** already wired for live rounds. Gets Starting Round (scheduled Play rounds, 30 min before) + Post Round (60 min final), Balata colors only.
+- Tourneys / Leagues: later, same moments.
+- **Mac note:** Swift is written on this PC and compiled by EAS (Expo's cloud) in the next TestFlight build. It can't be compiled on Windows, so a Swift mistake shows up as a failed cloud build (fixed and rebuilt). The simulator drawing gets the same colors first so the look is checked before the build.
+
+### Build steps (one at a time, owner checks each)
+1. **Rule file + simulator:** `lib/platform/roundMoments.ts` (pure, tested with every weird case above) + the Trip simulator shows "Moment: Between Rounds (Round 2 expected 1:55, scheduled 1:40)" and lets you play out delays / long rounds / late starts.
+2. **Golf box + Golf tab** read their state from it (no look change unless a cell above says so).
+3. **Live Activity:** Balata + MM colors (drawing first, then Swift), Between Rounds "Up next", dynamic times; Play gets Starting / Post. Needs website deploy + one TestFlight build.
+4. **Notifications** from moments (night before, 30 min before, round final, trip final), sent by the server, each once.
+5. **Organizer controls:** Delay a round, Push back (running long warning), Cancel a round.
+
+**Defaults picked (owner can change any):** night-before push at 8 pm; Starting window 30 min; Post Round hold 60 min; turnaround 30 min; pace 4h15 / 2h10; stalled nudge after 3 h.
+
+**Done (whole spec):** every moment shows correctly in the Trip simulator incl. delays, long rounds, overlap, late starts, cancel, sit-out; a test for each case; one TestFlight build with the new Live Activity colors.

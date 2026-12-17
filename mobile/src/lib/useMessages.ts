@@ -3,7 +3,7 @@ import { useFocusEffect } from "expo-router";
 import type { DmAction, DmBox, DmCounts, DmMessage, DmSummary, DmThread } from "@/lib/platform/directMessages";
 import { checkEveryMs } from "@/lib/platform/liveSignals";
 import { apiJson } from "./api.ts";
-import { useCheckWhileOpen, useLiveSignal } from "./liveSignal.ts";
+import { personalChannelFrom, useCheckWhileOpen, useLiveSignal } from "./liveSignal.ts";
 import { mergeMessages } from "./messagesUi.ts";
 
 /**
@@ -18,9 +18,7 @@ export const CHAT_POLL_MS = 3000;
 
 type Load = "loading" | "ready" | "error";
 
-/** The inbox channel name the server sent, only if it looks like one. */
-const INBOX_CHANNEL = /^inbox:[0-9a-f]{32}$/;
-export const inboxChannelFrom = (value: unknown): string | null => typeof value === "string" && INBOX_CHANNEL.test(value) ? value : null;
+const inboxChannelFrom = personalChannelFrom;
 
 /** Runs `load` now, whenever "dm" arrives on `channel`, and on a timer (slow while the signal works) while shown. */
 function useInboxLive(channel: string | null, load: () => Promise<void>, liveMs: number) {

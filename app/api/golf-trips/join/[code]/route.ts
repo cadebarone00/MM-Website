@@ -2,13 +2,19 @@ import { privateJson, selfServiceCaller } from "@/lib/account/selfServiceRequest
 import { tripJoinValue } from "@/lib/platform/golfTripJoinLinks";
 import { getGolfTripJoinPreview, joinGolfTripByCode } from "@/lib/platform/golfTripsServer";
 import { pushEventJoined } from "@/lib/notifications/eventPushes";
-import { tripProfileId } from "@/lib/profile/currentProfile";
+import { getCurrentProfile, tripProfileId } from "@/lib/profile/currentProfile";
+import { eventPlayers } from "@/lib/platform/joinPlayersServer";
 
-/** The join link's preview (trip name and status), the same one the website's join page shows. Private, never cached. */
+/**
+ * The join link's preview (trip name and status), the same one the website's join page shows, plus who's in (the app's
+ * Join page, spec "Join pages" 2026-12-16; only for a working link). Private, never cached.
+ */
 export async function GET(_request: Request, { params }: { params: Promise<{ code: string }> }) {
   const code = tripJoinValue((await params).code);
-  if (!code) return privateJson({ ok: true, preview: null });
-  return privateJson({ ok: true, preview: await getGolfTripJoinPreview(code) });
+  if (!code) return privateJson({ ok: true, preview: null, players: [] });
+  const preview = await getGolfTripJoinPreview(code);
+  const players = preview ? await eventPlayers("trip", preview.tripId, tripProfileId(await getCurrentProfile())) : [];
+  return privateJson({ ok: true, preview, players });
 }
 
 /** Trip Builder: the signed-in person joins a trip through its shareable link or its 6-character invite code. Private, never cached. */

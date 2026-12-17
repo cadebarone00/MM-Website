@@ -11,6 +11,7 @@ import { courseShortName } from "@/lib/platform/courseShortName";
 import { roundDay } from "@/lib/platform/golfTab";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import { tripTeeSheet, roundCompParts, type RoundCompParts } from "@/lib/platform/tripTeeSheet";
+import { roundBoxInfo, type RoundBoxInfo } from "@/lib/platform/roundBoxInfo";
 import { defaultRoundComp, roundPointsAvailable, type RoundCompSettings } from "@/lib/platform/roundCompetition";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
@@ -65,8 +66,7 @@ function ReadOnlySchedule({ values, basis, names, competitive, available, onClos
         <Text accessibilityRole="header" style={styles.pageTitle}>Golf Schedule</Text>
         {failed ? <Text style={styles.muted}>Golf schedule is unavailable right now. Close and try again.</Text> : !rounds.length ? <Text style={styles.muted}>No golf rounds scheduled yet.</Text> : rounds.map((round) =>
           <Pressable key={round.key} accessibilityRole="button" accessibilityLabel={`Open tee sheet for round ${round.number}, ${round.course}`} onPress={() => setTeeSheetKey(round.key)} style={({ pressed }) => pressed && styles.pressed}>
-            <ScheduleRoundBox round={round} competitive={competitive} size="settings"
-              comp={competitive ? roundCompParts(values, round.key) : null} />
+            <RoundBox number={round.number} date={round.date} course={round.course} info={roundBoxInfo(values, round.key)} />
           </Pressable>)}
       </ScrollView>
     </TripAreaScreen>
@@ -150,6 +150,28 @@ export function ScheduleRoundBox({ round, competitive, onTeeSheet, pillLabel = "
     {onTeeSheet && <Pressable accessibilityRole="button" accessibilityLabel={`${pillLabel} for round ${round.number}`} onPress={onTeeSheet} style={({ pressed }) => [styles.pill, pressed && styles.pressed]}>
       <Text style={styles.pillText}>{pillLabel}</Text>
     </Pressable>}
+    {children}
+  </GoldBox>;
+}
+
+/**
+ * THE round box (owner 2026-12-16, project_specs.md "One round box everywhere"): Golf Schedule, Team Competition and
+ * Individual Competition all show a round with this. Left: Round n, date, comp word (Team / Indi / Team & Indi).
+ * Right, right-aligned: course, tees, rating / slope. Three fixed rows; a blank line keeps its space so every box is the same size.
+ */
+export function RoundBox({ number, date, course, info, children }: { number: number; date: string; course: string; info: RoundBoxInfo; children?: React.ReactNode }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const row = (left: string | null, right: string | null, leftStyle: object, rightStyle: object) => <View style={styles.boxRow}>
+    <Text style={[styles.boxLeft, leftStyle]} numberOfLines={1}>{left ?? " "}</Text>
+    <Text style={[styles.boxRight, rightStyle]} numberOfLines={1}>{right ?? " "}</Text>
+  </View>;
+  return <GoldBox outline="none" corner={8} style={styles.cardSmall}>
+    <View accessible accessibilityLabel={[`Round ${number}`, roundDay(date), courseDisplayName(course), info.tee ? `${info.tee} tees` : null, info.ratingSlope ? `rating and slope ${info.ratingSlope}` : null, info.comp].filter(Boolean).join(", ")}>
+      {row(`Round ${number}`, courseDisplayName(course), styles.roundSmall, styles.courseSmall)}
+      {row(roundDay(date), info.tee, styles.dateSmall, styles.dateSmall)}
+      {row(info.comp, info.ratingSlope, styles.compLabel, styles.dateSmall)}
+    </View>
     {children}
   </GoldBox>;
 }
@@ -263,6 +285,10 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   dateSmall: { color: colors.wizardMuted, fontFamily: fonts.regular, fontSize: 12, lineHeight: 16 },
   formatSmall: { flexShrink: 1, color: colors.tripGold, fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, textAlign: "right" },
   compTop: { flexDirection: "row", justifyContent: "flex-end" },
+  // RoundBox rows (owner 2026-12-16): left and right text on one baseline; the right side right-aligned.
+  boxRow: { flexDirection: "row", alignItems: "baseline", gap: 12, minHeight: 20 },
+  boxLeft: { flexShrink: 0, maxWidth: "45%" },
+  boxRight: { flex: 1, minWidth: 0, textAlign: "right" },
   pillSmall: { marginTop: 8, minHeight: 30 },
   group: { gap: 4, paddingVertical: 8 }, time: { color: colors.tripGold, fontFamily: fonts.semibold, fontSize: 15 }, players: { gap: 2 }, player: { color: colors.cream, fontFamily: fonts.regular, fontSize: 16 }, muted: { color: colors.wizardMuted, fontFamily: fonts.regular, fontSize: 15 },
 });

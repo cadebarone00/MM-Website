@@ -2,12 +2,13 @@ import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { getMyPlayerRounds } from "@/lib/platform/playerRoundsServer";
 import type { ProfileHistoryRound } from "@/lib/platform/playerRoundsRows";
-import { mergeActivity, roundActivity, type ActivityItem } from "./myActivity";
+import { inviteActivity, mergeActivity, roundActivity, type ActivityItem } from "./myActivity";
+import { myEventInvites } from "@/lib/platform/eventInvitesServer";
 import type { ProfileId } from "./profileIdentity";
 
 /**
  * Your Activity (owner 2026-12-02): finished rounds, trips created / joined, leagues and tourneys joined, and friends
- * made by request, for the signed-in golfer only (the id comes from the session). A source that fails (or isn't set up)
+ * made by request, and waiting friend invites, for the signed-in golfer only (the id comes from the session). A source that fails (or isn't set up)
  * is just left out.
  */
 export async function myActivity(me: ProfileId): Promise<ActivityItem[]> {
@@ -15,12 +16,13 @@ export async function myActivity(me: ProfileId): Promise<ActivityItem[]> {
   const rows = <T,>(reply: { data: unknown; error: unknown }) => (reply.error ? [] : ((reply.data ?? []) as T[]));
   const one = <T,>(v: T | T[] | null | undefined) => (Array.isArray(v) ? v[0] : v) ?? null;
 
-  const [rounds, trips, leagues, tourneys, friends] = await Promise.all([
+  const [rounds, trips, leagues, tourneys, friends, invites] = await Promise.all([
     getMyPlayerRounds(me).catch(() => ({ status: "unavailable" as const })),
     db.from("golf_trip_members").select("golf_trip_id, role, created_at, golf_trips(name)").eq("profile_id", me).eq("invitation_status", "accepted").limit(60),
     db.from("league_players").select("league_id, joined_at, leagues(name)").eq("profile_id", me).limit(60),
     db.from("code_tournament_players").select("tournament_id, joined_at, code_tournaments(name)").eq("profile_id", me).limit(60),
     db.from("profile_friend_requests").select("id, from_profile, to_profile, responded_at, created_at").eq("status", "accepted").or(`from_profile.eq.${me},to_profile.eq.${me}`).limit(60),
+    myEventInvites(me).catch(() => null),
   ]);
 
   const roundItems = rounds.status === "ok" ? rounds.rounds.filter((r) => !r.removedFromProfile).map((r) => {
@@ -43,5 +45,8 @@ export async function myActivity(me: ProfileId): Promise<ActivityItem[]> {
     return { kind: "friend", id: `friend:${f.id}`, at: f.responded_at ?? f.created_at, title: other?.display_name ?? "", label: "New Friend", username: other?.username ?? null };
   });
 
-  return mergeActivity([roundItems, tripItems, leagueItems, tourneyItems, friendItems]);
+  // Waiting friend invites (spec "Join pages", 2026-12-16): tap = the Join page.
+  const inviteItems = invites?.ok && Array.isArray(invites.value) ? invites.value.map(inviteActivity) : [];
+
+  return mergeActivity([roundItems, tripItems, leagueItems, tourneyItems, friendItems, inviteItems]);
 }

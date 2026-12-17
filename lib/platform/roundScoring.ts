@@ -158,3 +158,24 @@ export function cardDone(args: { range: [number, number]; par: number[]; putts: 
   for (let hole = args.range[0]; hole < args.range[1]; hole++) if (!holeStatsDone({ ...args, hole })) return false;
   return true;
 }
+
+/**
+ * The scoring screen's stat strip (owner 2026-12-16): running totals for the holes already played (in play order, before
+ * the hole you're on), not the current hole. Putts and penalties add up; FWY % and GIR % = hit ("center") out of the
+ * holes with a result entered (FWY leaves out par 3s). null = nothing entered yet.
+ */
+export function runningStats({ before, par, putts, fairways, greens, penalties }: {
+  before: number[]; par: number[]; putts: (number | null)[]; fairways: (ShotResult | null)[]; greens: (ShotResult | null)[]; penalties: (HolePenalties | null)[];
+}): { putts: number | null; fwyPct: number | null; girPct: number | null; pen: number | null } {
+  const pct = (results: (ShotResult | null | undefined)[]) => {
+    const entered = results.filter((r): r is ShotResult => !!r);
+    return entered.length ? Math.round((entered.filter((r) => r === "center").length / entered.length) * 100) : null;
+  };
+  const puttList = before.map((h) => putts[h]).filter((p): p is number => typeof p === "number");
+  return {
+    putts: puttList.length ? puttList.reduce((a, b) => a + b, 0) : null,
+    fwyPct: pct(before.filter((h) => par[h] !== 3).map((h) => fairways[h])),
+    girPct: pct(before.map((h) => greens[h])),
+    pen: before.length ? before.reduce((a, h) => a + (penalties[h]?.fairway ? 1 : 0) + (penalties[h]?.green ? 1 : 0), 0) : null,
+  };
+}

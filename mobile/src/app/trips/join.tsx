@@ -1,26 +1,28 @@
 import { useEffect, useState } from "react";
-import type { SFSymbol } from "expo-symbols";
 import { router, useLocalSearchParams } from "expo-router";
-import { tripDateRange } from "@/lib/platform/golfTripCreate";
 import { joinResultFromJson, tripJoinValue, type JoinPreview } from "@/lib/platform/golfTripJoinLinks";
 import { joinPageState } from "@/lib/platform/joinPageState";
+import { joinPlayersFromJson, type JoinPlayer } from "@/lib/platform/joinPlayers";
 import { JoinInvitePage } from "~/components/join/JoinInvitePage.tsx";
 import { apiJson, apiRaw } from "~/lib/api.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
+import { useJoinMe } from "~/lib/joinMe.ts";
+import { joinPagePlayers, openJoinPlayer, tripJoinInvite } from "~/lib/joinInvite.ts";
 
-type Look = { status: "loading" } | { status: "ready"; preview: JoinPreview | null } | { status: "error"; message: string };
+type Look = { status: "loading" } | { status: "ready"; preview: JoinPreview | null; players: JoinPlayer[] } | { status: "error"; message: string };
 const openTrip = (tripId: string, name?: string) => router.replace({ pathname: "/trips/[id]", params: { id: tripId, ...(name ? { name } : {}) } });
 
 /**
  * Join a trip with its Trip link (spec "Invites cleanup" 2026-12-06; GET/POST /api/golf-trips/join/<TRIPID>-<key>).
  * The page states come from the shared joinPageState (the app is always signed in). Look = JoinInvitePage (the Start
- * Round look, owner 2026-12-12).
+ * Round look, owner 2026-12-12; "You've been invited to" + Who's in + my card, spec "Join pages" 2026-12-16).
  */
 export default function JoinTrip() {
   useLightStatusBar();
   const params = useLocalSearchParams<{ code?: string }>();
   const code = tripJoinValue(params.code);
-  const [look, setLook] = useState<Look>(code ? { status: "loading" } : { status: "ready", preview: null });
+  const [look, setLook] = useState<Look>(code ? { status: "loading" } : { status: "ready", preview: null, players: [] });
+  const me = useJoinMe();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [expired, setExpired] = useState(false);
@@ -28,9 +30,9 @@ export default function JoinTrip() {
   useEffect(() => {
     if (!code) return;
     let live = true;
-    apiJson<{ preview?: JoinPreview | null }>(`/api/golf-trips/join/${encodeURIComponent(code)}`).then((reply) => {
+    apiJson<{ preview?: JoinPreview | null; players?: unknown }>(`/api/golf-trips/join/${encodeURIComponent(code)}`).then((reply) => {
       if (!live) return;
-      setLook(reply.ok ? { status: "ready", preview: reply.body.preview ?? null } : { status: "error", message: reply.error });
+      setLook(reply.ok ? { status: "ready", preview: reply.body.preview ?? null, players: joinPlayersFromJson(reply.body.players) } : { status: "error", message: reply.error });
     });
     return () => { live = false; };
   }, [code]);
@@ -49,7 +51,6 @@ export default function JoinTrip() {
 
   const preview = look.status === "ready" ? look.preview : null;
   const shown = expired ? "expired" : look.status === "ready" ? joinPageState(preview, true) : null;
-  const dates = preview ? tripDateRange(preview.startDate, preview.endDate) : null;
   const goTrips = { label: "Go to Golf Trips", onPress: () => router.navigate("/golf-trips") };
 
   const action = look.status === "loading" ? null
@@ -63,14 +64,9 @@ export default function JoinTrip() {
     : shown === "member" ? { title: "You're already in this trip" }
     : null;
 
-  const invite = preview && shown !== "invalid" ? {
-    title: preview.tripName,
-    subtitle: preview.organizerName ? `Organized by ${preview.organizerName}` : "Golf Trip",
-    lines: [
-      ...(dates ? [{ icon: "calendar" as SFSymbol, text: dates }] : []),
-      ...(preview.destination ? [{ icon: "mappin.and.ellipse" as SFSymbol, text: preview.destination }] : []),
-    ],
-  } : null;
+  const invite = preview && shown !== "invalid" ? tripJoinInvite(preview) : null;
+  const players = look.status === "ready" && invite ? joinPagePlayers(look.players) : null;
 
-  return <JoinInvitePage kind="trip" invite={invite} loading={look.status === "loading"} notice={notice} action={action} busy={busy} problem={error} />;
+  return <JoinInvitePage kind="trip" invited invite={invite} loading={look.status === "loading"} notice={notice} action={action} busy={busy} problem={error}
+    onBack={() => router.canGoBack() ? router.back() : router.navigate("/golf-trips")} me={me} players={players} onOpenPlayer={openJoinPlayer} />;
 }

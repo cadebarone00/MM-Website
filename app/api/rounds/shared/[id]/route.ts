@@ -13,7 +13,7 @@ import type { HoleInput } from "@/lib/platform/roundGames";
 import type { ShotResult } from "@/lib/platform/playerRounds";
 import { pushPlayIslands } from "@/lib/notifications/playIslandPushServer";
 import { inBackground } from "@/lib/notifications/background";
-import { notifyPlayRoundChanged } from "@/lib/platform/liveSignalServer";
+import { notifyInvites, notifyPlayRoundChanged } from "@/lib/platform/liveSignalServer";
 
 const status = (code: string) => code === "not_installed" ? 503 : code === "refused" ? 400 : 500;
 async function signedIn() { return (await (await createSupabaseServerClient()).auth.getUser()).data.user; }
@@ -74,7 +74,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     case "pick": if (isHole(body.hole) && body.pick && typeof body.pick === "object") result = await rounds.setSharedPick(user.id, id, body.hole, body.pick); break;
     case "invite": {
       result = await rounds.inviteToSharedRound(user.id, id, body.profileId);
-      if (result.ok) { const invitee = body.profileId; inBackground(async () => sendRoundInvites(user.id, [invitee], await roundCourseName(id))); }
+      if (result.ok) { const invitee = body.profileId; notifyInvites(invitee); inBackground(async () => sendRoundInvites(user.id, [invitee], await roundCourseName(id))); }
       break;
     }
     case "remove": result = await rounds.removeFromSharedRound(user.id, id, body.profileId); break;

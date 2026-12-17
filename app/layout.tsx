@@ -10,6 +10,7 @@ import { cookies, headers } from "next/headers";
 import { appMode, MODE_COOKIE } from "@/lib/theme/appMode";
 import { colorScheme, schemeAttribute, SCHEME_COOKIE } from "@/lib/theme/colorSchemes";
 import { ColorSchemeSync } from "@/components/ColorSchemeSync";
+import { Analytics } from "@vercel/analytics/next";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -30,6 +31,7 @@ export default async function PrivateRootLayout({ children }: Readonly<{ childre
       <ModalScrollLock />
       <ColorSchemeSync />
         {publicEditorial ? children : <SiteChrome catalog={catalog!}>{children}</SiteChrome>}
+      <Analytics />
     </body>
   </html>;
 }

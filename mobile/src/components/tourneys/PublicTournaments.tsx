@@ -1,12 +1,14 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
-﻿import { useCallback, useEffect, useRef, useState } from "react";
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { router } from "expo-router";
 import { AppState, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { publicSection, type CodeTournament, type PublicCodeTournament } from "@/lib/platform/codeTournaments";
 import { TournamentDetail } from "~/components/tourneys/TournamentDetail.tsx";
 import { apiJson } from "~/lib/api.ts";
+import { useLiveSignal } from "~/lib/liveSignal.ts";
+import { checkEveryMs, tourneyChannel } from "@/lib/platform/liveSignals";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 
 type Results = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; items: PublicCodeTournament[] };
@@ -41,13 +43,18 @@ export function PublicTournaments() {
     if (reply.ok && reply.body.tournament) { setDetailError(""); setDetail(reply.body.tournament); }
     else { if (!reply.ok && (reply.code === "missing" || reply.code === "signed_out")) setDetail(null); setDetailError(!reply.ok && reply.code === "missing" ? "This tournament is no longer available." : silent ? "Could not refresh scores. Try again when connected." : reply.ok ? "Could not load this tournament." : reply.error); }
   }, []);
+  // Scores arrive as "tourney" on the tourney's channel (docs/architecture/scaling.md); the timer is the backup.
+  const again = useRef<(() => void) | null>(null);
+  const tourneyId = detail ? selected : null;
+  const every = checkEveryMs(useLiveSignal(useMemo(() => tourneyId ? { channel: tourneyChannel(tourneyId), event: "tourney" as const } : null, [tourneyId]), () => again.current?.()), 5000);
   useEffect(() => {
     if (!selected || !detail) return;
     const refresh = () => { if (AppState.currentState === "active" && activeReads.current === 0) void open(selected, true); };
-    const timer = setInterval(refresh, 5000);
+    again.current = refresh;
+    const timer = setInterval(refresh, every);
     const listener = AppState.addEventListener("change", state => { if (state === "active") refresh(); });
-    return () => { clearInterval(timer); listener.remove(); };
-  }, [selected, detail?.id, open]);
+    return () => { again.current = null; clearInterval(timer); listener.remove(); };
+  }, [selected, detail?.id, open, every]);
   function close() { request.current++; setSelected(null); setDetail(null); setDetailError(""); setBusy(false); }
   const today = new Date().toLocaleDateString("en-CA");
   return <View style={styles.content}>

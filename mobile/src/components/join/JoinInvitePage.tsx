@@ -4,23 +4,21 @@ import { SymbolView, type SFSymbol } from "expo-symbols";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Avatar } from "~/components/Avatar.tsx";
-import { BackButton } from "~/components/BackButton.tsx";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { PageHeader } from "~/components/PageHeader.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
-import { greeting } from "~/lib/startRoundData.ts";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 
 /**
  * The page that opens when you're invited (link, Messages invite, Activity; spec "Join pages for Trips, Tourneys and
- * Leagues", owner 2026-12-16): the Start Round look. One static screen: Hi {name} · the event box · Who's in (the match
+ * Leagues", owner 2026-12-16): the Start Round look. One static screen: "You've been invited to" · the event box · Who's in (the match
  * box's faces + "+N" row; tap = everyone in a slide-up) · spare room · my card · Join. Play keeps the old top row.
  */
 export type JoinKind = "play" | "trip" | "tourney" | "league";
 export type JoinInvite = { title: string; subtitle?: string | null; lines: { icon: SFSymbol; text: string }[]; chips?: string[] };
-export type JoinPlayer = { id: string; name: string; photo?: string | null; organizer?: boolean };
+export type JoinPlayer = { id: string; name: string; photo?: string | null; organizer?: boolean; username?: string | null };
 export type JoinMe = { name: string; photo?: string | null; line?: string | null };
 
 const ICON: Record<JoinKind, SFSymbol> = { play: "figure.golf", trip: "suitcase.fill", tourney: "trophy.fill", league: "person.3.fill" };
@@ -28,7 +26,7 @@ export const JOIN_NOUN: Record<JoinKind, string> = { play: "Round", trip: "Trip"
 /** Faces shown before the "+N" circle (same as the match box). */
 const FACES = 4;
 
-export function JoinInvitePage({ kind, invite, loading = false, notice, action, busy = false, problem, onBack, firstName, me, players, onOpenPlayer, handicap, decline }: {
+export function JoinInvitePage({ kind, invite, loading = false, notice, action, busy = false, problem, onBack, invited = false, me, players, onOpenPlayer, handicap, decline }: {
   kind: JoinKind;
   /** The event; null = nothing to show (a broken link). */
   invite: JoinInvite | null;
@@ -40,8 +38,8 @@ export function JoinInvitePage({ kind, invite, loading = false, notice, action, 
   busy?: boolean;
   problem?: string | null;
   onBack?: () => void;
-  /** Given = the new Start Round top ("Good Morning Cade"); missing = the old "Join a Trip" top row. */
-  firstName?: string | null;
+  /** The new Start Round top ("You've been invited to"); false = the old "Join a Trip" top row (Play). */
+  invited?: boolean;
   /** My card at the bottom, right above the button. */
   me?: JoinMe | null;
   /** Who's in (organizer first). Missing = no Who's in row. */
@@ -55,16 +53,19 @@ export function JoinInvitePage({ kind, invite, loading = false, notice, action, 
   const noun = JOIN_NOUN[kind];
   const compact = useWindowDimensions().height < 760;
   const [listOpen, setListOpen] = useState(false);
-  const greet = firstName != null;
+  const greet = invited;
   return (
     <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
       {greet ? (
+        <>
+        {/* The back arrow in its normal top-left spot (owner 2026-12-16), "You've been invited to" below it (owner 2026-12-16). */}
+        <View style={styles.topRow}><PageHeader title="" back={!!onBack} onBack={onBack} tone="dark" /></View>
         <View style={[styles.hiRow, compact && styles.hiRowCompact]}>
-          {onBack ? <BackButton onPress={onBack} /> : null}
-          <Text style={[styles.hi, onBack && styles.hiWithBack, compact && styles.hiCompact]} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
-            {`${greeting(new Date())}${firstName ? ` ${firstName}` : ""}`}
+          <Text style={[styles.hi, compact && styles.hiCompact]} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+            You&apos;ve been invited to
           </Text>
         </View>
+        </>
       ) : (
         <>
           <PageHeader title={`Join a ${noun}`} back onBack={onBack} tone="dark" />
@@ -96,7 +97,6 @@ export function JoinInvitePage({ kind, invite, loading = false, notice, action, 
                 {invite.chips.map((chip) => <View key={chip} style={styles.chip}><Text style={styles.chipText} numberOfLines={1}>{chip}</Text></View>)}
               </View>
             ) : null}
-            <View style={styles.band}><Text style={styles.bandText} numberOfLines={1}>You&apos;re invited</Text></View>
           </LiftedBox>
         ) : null}
 
@@ -178,7 +178,9 @@ function PlayersSheet({ players, noun, onClose, onOpenPlayer }: { players: JoinP
       <Text style={styles.sheetSub}>{`${players.length} ${players.length === 1 ? "player" : "players"} in this ${noun.toLowerCase()}`}</Text>
       <ScrollView contentContainerStyle={styles.sheetList}>
         {players.map((p) => (
-          <Pressable key={p.id} accessibilityRole="button" disabled={!onOpenPlayer} onPress={() => onOpenPlayer?.(p)} style={({ pressed }) => [styles.person, pressed && styles.pressed]}>
+          <Pressable key={p.id} accessibilityRole="button" disabled={!onOpenPlayer || p.username === null}
+            // The sheet slides away first, then their profile opens (a page can't open over a slide-up).
+            onPress={() => { onClose(); setTimeout(() => onOpenPlayer?.(p), 350); }} style={({ pressed }) => [styles.person, pressed && styles.pressed]}>
             <Avatar name={p.name} photoUrl={p.photo ?? null} size={40} />
             <Text style={[styles.cardName, styles.flex]} numberOfLines={1}>{p.name}</Text>
             {p.organizer ? <View style={styles.tag}><Text style={styles.tagText}>Organizer</Text></View> : null}
@@ -194,10 +196,11 @@ function PlayersSheet({ players, noun, onClose, onOpenPlayer }: { players: JoinP
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
   heading: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream, textAlign: "center", paddingBottom: 4 },
-  hiRow: { minHeight: 44, justifyContent: "center", marginTop: 38, paddingHorizontal: gutter },
-  hiRowCompact: { marginTop: 14 },
+  topRow: { paddingHorizontal: gutter },
+  // The top row is 52pt, so the greeting lands where Start Round's does (38pt down); a short phone gets a little less.
+  hiRow: { minHeight: 44, justifyContent: "center", marginTop: 38 - 52, paddingHorizontal: gutter },
+  hiRowCompact: { marginTop: 0 },
   hi: { textAlign: "center", paddingHorizontal: 24 - gutter, fontFamily: fonts.bold, fontSize: 32, lineHeight: 38, color: colors.cream },
-  hiWithBack: { paddingHorizontal: 48 },
   hiCompact: { fontSize: 28, lineHeight: 34 },
   gap24: { height: 24 - 8 },
   body: { flex: 1, paddingHorizontal: gutter, paddingBottom: 32, gap: 8 },
@@ -214,8 +217,6 @@ const styles = StyleSheet.create({
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 2 },
   chip: { flexGrow: 1, minHeight: 32, paddingHorizontal: 10, alignItems: "center", justifyContent: "center", borderRadius: 10, borderWidth: 1, borderColor: colors.wizardLine },
   chipText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
-  band: { marginTop: 2, marginHorizontal: -12, marginBottom: -12, paddingVertical: 7, alignItems: "center", backgroundColor: "rgba(201,168,110,0.18)", borderBottomLeftRadius: 16, borderBottomRightRadius: 16 },
-  bandText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.goldBright },
   // Who's in: the match box's commenters row (TripGolf MatchCommentsRow), fixed 44pt tall.
   whosIn: { height: 44, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 4 },
   faces: { flexDirection: "row", alignItems: "center" },

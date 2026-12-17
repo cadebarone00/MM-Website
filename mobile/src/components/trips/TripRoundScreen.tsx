@@ -190,7 +190,12 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
       const merged = { ...latest, ...patch };
       const field = (name: string) => ({ ...((merged[name] as object) ?? {}) });
       patch.pickedCourses = { ...field("pickedCourses"), [target!]: course.ref ? { ref: course.ref, name: course.name.trim(), place: course.place, par: course.par, ...(tee ? { settings: { tees: tee } } : {}) } : { name: course.name.trim() } };
-      patch.roundTees = { ...field("roundTees"), [target!]: { tee, perHole: false, holeTees: {} } };
+      // The tee's rating and slope go with it, for the round box (owner 2026-12-16); kept from before when not looked up this time.
+      const before = (latest.roundTees as Record<string, { tee?: string | null; rating?: number | null; slope?: number | null }> | undefined)?.[key ?? ""];
+      const looked = tee ? teeInfo[tee] : undefined;
+      const rating = looked?.rating ?? (before?.tee === tee ? before?.rating : null) ?? null;
+      const slope = looked?.slope ?? (before?.tee === tee ? before?.slope : null) ?? null;
+      patch.roundTees = { ...field("roundTees"), [target!]: { tee, perHole: false, holeTees: {}, ...(rating != null ? { rating } : {}), ...(slope != null ? { slope } : {}) } };
       patch.teeTimes = { ...field("teeTimes"), [target!]: teeTimes };
       patch.roundStartHoles = { ...field("roundStartHoles"), [target!]: startHole };
       if (teamCompEdits) {

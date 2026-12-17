@@ -70,6 +70,10 @@ export function useLiveSignal(target: SignalTarget | null, onSignal: (payload: u
   return connected && channel !== null;
 }
 
+/** The secret personal channel name the server sent (inbox / invites), only if it looks like one. */
+const PERSONAL_CHANNEL = /^inbox:[0-9a-f]{32}$/;
+export const personalChannelFrom = (value: unknown): string | null => typeof value === "string" && PERSONAL_CHANNEL.test(value) ? value : null;
+
 /** Signals this close together count as one look-again. */
 export const SIGNAL_GATHER_MS = 400;
 

@@ -30,7 +30,8 @@ import { useTripColors } from "~/lib/tripModContext.ts";
 import { GoldBox } from "./GoldBox.tsx";
 import { useTripSettingsDetail } from "~/lib/tripSettingsDetail.ts";
 import { TripRoundScreen } from "./TripRoundScreen.tsx";
-import { ScheduleRoundBox } from "./TripGolfSchedule.tsx";
+import { RoundBox, ScheduleRoundBox } from "./TripGolfSchedule.tsx";
+import { roundBoxInfo } from "@/lib/platform/roundBoxInfo";
 import { FormatSlider } from "./FormatSlider.tsx";
 import { SelectField } from "~/components/SelectField.tsx";
 import { drawTeams } from "@/lib/platform/randomTeams";
@@ -271,13 +272,9 @@ export function Competition({ values, write, saveWith, basis, trip, readOnly, sc
         const expanded = expandedTeamRound === slot.key;
         return <View key={slot.key} style={styles.teamRound}>
           <Pressable accessibilityRole="button" accessibilityLabel={`Round ${slot.number}, ${slot.course} settings`}
-            accessibilityState={{ expanded }} onPress={() => setExpandedTeamRound(expanded ? null : slot.key)} style={styles.teamRoundHeader}>
-            <GlassBacking radius={radius.control} tint={glassGoldTint} />
-            <View style={styles.teamRoundHeading}>
-              <Text style={styles.teamRoundNumber}>ROUND {slot.number}</Text>
-              <Text style={styles.teamRoundCourse} numberOfLines={1}>{courseDisplayName(slot.course)}</Text>
-            </View>
-            <Text style={styles.teamRoundChevron}>{expanded ? "⌄" : "›"}</Text>
+            accessibilityState={{ expanded }} onPress={() => setExpandedTeamRound(expanded ? null : slot.key)} style={({ pressed }) => pressed && { opacity: 0.78 }}>
+            {/* The one round box (owner 2026-12-16); tap opens this round's format selectors under it. */}
+            <RoundBox number={slot.number} date={slot.date} course={slot.course} info={roundBoxInfo(values, slot.key)} />
           </Pressable>
           {expanded && <RoundFormat key={`${slot.key}-${JSON.stringify(fmt)}-${on}`} value={fmt} inComp={on} disabled={locked || !saveWith} stablefordBlocked={stablefordBlocked}
             hideHeadings dense nassauFirst liquidGlassSelectors
@@ -292,8 +289,7 @@ export function Competition({ values, write, saveWith, basis, trip, readOnly, sc
       })}
     </View>)}
     {kind === "individual" && current && view.slots.map((slot) => {
-      return <ScheduleRoundBox key={slot.key} round={{ ...slot, formatLine: null }} competitive size="settings" comp={roundCompParts(values, slot.key)}>
-      </ScheduleRoundBox>;
+      return <RoundBox key={slot.key} number={slot.number} date={slot.date} course={slot.course} info={roundBoxInfo(values, slot.key)} />;
     })}
   </>;
 }
@@ -1166,7 +1162,7 @@ export function ScheduleCompetition({ values, saveWith, basis, trip, readOnly, s
     {view.slots.filter((slot) => matching.some((match) => match.key === slot.key)).map((slot) =>
       <Pressable key={slot.key} accessibilityRole="button" accessibilityLabel={`Edit round ${slot.number}, ${courseDisplayName(slot.course)}`} accessibilityState={{ disabled: readOnly }} disabled={readOnly}
         onPress={() => setEditing(slot)} style={({ pressed }) => [readOnly && styles.dim, pressed && { opacity: 0.78 }]}>
-        <ScheduleRoundBox round={{ ...slot, formatLine: null }} competitive={false} size="settings" />
+        <RoundBox number={slot.number} date={slot.date} course={slot.course} info={roundBoxInfo(values, slot.key)} />
       </Pressable>)}
   </>;
 }
