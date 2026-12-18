@@ -1,6 +1,7 @@
 import { bearingDegrees, distanceMeters, moveAlong } from "../distance";
 import type { GolfCoordinate, GolfPolygon } from "../domain";
 import { bearingBetween, greenCenter, greenFrontBack } from "../targets/greenTargets";
+import { chaikin, simplify } from "./autoTrace";
 import { toCoordinate, toPosition, type CourseMapFeature, type MapGeometry, type Position } from "./features";
 
 /** Yardage math on map shapes (see features.ts for the coordinate conventions). */
@@ -87,7 +88,7 @@ export const TEE_BOX_WIDTH_YARDS = 8;
 
 /** One-click preset shapes on the HQ Map (owner 2026-12-17). "draw" = trace it by hand. */
 export type PresetShape = "rectangle" | "square" | "oval" | "circle";
-export type ShapeChoice = PresetShape | "draw";
+export type ShapeChoice = PresetShape | "draw" | "auto";
 /** Which presets each kind offers, the default, and each preset's starting size (length along the hole × width, yards). */
 export const SHAPE_PRESETS: Partial<Record<"tee" | "green" | "bunker", { shapes: PresetShape[]; initial: ShapeChoice; sizes: Partial<Record<PresetShape, [number, number]>> }>> = {
   tee: { shapes: ["rectangle", "square", "oval", "circle"], initial: "rectangle",
@@ -114,8 +115,9 @@ export function presetShape(center: GolfCoordinate, bearing: number, shape: Pres
 }
 /** The preset for a kind at its starting size (null when the kind has none or the choice is "draw"). */
 export function presetFor(kind: string, choice: ShapeChoice, center: GolfCoordinate, bearing: number): Extract<MapGeometry, { type: "Polygon" }> | null {
-  const size = choice === "draw" ? undefined : SHAPE_PRESETS[kind as "tee"]?.sizes[choice];
-  return size && choice !== "draw" ? presetShape(center, bearing, choice, size[0], size[1]) : null;
+  if (choice === "draw" || choice === "auto") return null;
+  const size = SHAPE_PRESETS[kind as "tee"]?.sizes[choice];
+  return size ? presetShape(center, bearing, choice, size[0], size[1]) : null;
 }
 /**
  * The starting tee box the mapping tool drops on a click: 12 by 8 yards around the click, long side along the hole.
@@ -152,4 +154,39 @@ export function transformShape(geometry: MapGeometry, change: { degrees?: number
   };
   if (geometry.type === "LineString") return { type: "LineString", coordinates: geometry.coordinates.map(move) };
   return { type: "Polygon", coordinates: geometry.coordinates.map((ring) => ring.map(move)) };
+}
+
+/**
+ * Smooth button (owner 2026-12-18): rounds jagged corners and drops extra dots, keeping the shape's size and place.
+ * Outlines are scaled back to their area (corner cutting shrinks them a touch). Press again for smoother.
+ */
+export function smoothShape(geometry: MapGeometry): MapGeometry {
+  if (geometry.type !== "Polygon" && geometry.type !== "LineString") return geometry;
+  const closed = geometry.type === "Polygon";
+  const points = closed ? geometry.coordinates[0].slice(0, -1) : geometry.coordinates;
+  if (points.length < 3) return geometry;
+  const lng0 = points.reduce((sum, p) => sum + p[0], 0) / points.length, lat0 = points.reduce((sum, p) => sum + p[1], 0) / points.length;
+  const mPerLat = 111_195, mPerLng = 111_195 * Math.cos((lat0 * Math.PI) / 180);
+  const local = points.map((p): [number, number] => [(p[0] - lng0) * mPerLng, (p[1] - lat0) * mPerLat]);
+  const area = (ring: [number, number][]) => Math.abs(ring.reduce((sum, p, i) => { const q = ring[(i + 1) % ring.length]; return sum + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+  // Shake out: each dot moves to the average of itself and two neighbors each side (ends of a line stay put).
+  const n = local.length;
+  const steady = local.map((p, i): [number, number] => {
+    if (!closed && (i < 2 || i > n - 3)) return p;
+    let x = 0, y = 0;
+    for (let d = -2; d <= 2; d++) { const q = local[(i + d + n) % n]; x += q[0]; y += q[1]; }
+    return [x / 5, y / 5];
+  });
+  // Then trim dots that sit in a line, and round what's left.
+  let out = chaikin(simplify(steady, 0.3), closed);
+  if (closed && out.length < 3) return geometry;
+  if (closed) {
+    const before = area(local), after = area(out);
+    if (before > 0 && after > 0) {
+      const k = Math.sqrt(before / after), cx = out.reduce((sum, p) => sum + p[0], 0) / out.length, cy = out.reduce((sum, p) => sum + p[1], 0) / out.length;
+      out = out.map(([x, y]) => [cx + (x - cx) * k, cy + (y - cy) * k]);
+    }
+  }
+  const back = out.map(([x, y]): Position => [Number((lng0 + x / mPerLng).toFixed(9)), Number((lat0 + y / mPerLat).toFixed(9))]);
+  return closed ? { type: "Polygon", coordinates: [[...back, back[0]], ...geometry.coordinates.slice(1)] } : { type: "LineString", coordinates: back };
 }

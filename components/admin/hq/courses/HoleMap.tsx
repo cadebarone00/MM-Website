@@ -67,6 +67,8 @@ export function HoleMap({ view, hole, skip, onReady, recenter = 0, label, childr
       const map = created = new maplibre.Map({
         container: containerRef.current, style: usgsSatelliteStyle("#102a20", { bigTiles: true }), attributionControl: { compact: false },
         pitchWithRotate: false, touchPitch: false, maxPitch: 0, renderWorldCopies: false, center: [-98, 39], zoom: 3,
+        // Auto-Trace reads the photo's pixels off the screen (owner 2026-12-18).
+        canvasContextAttributes: { preserveDrawingBuffer: true },
       });
       map.on("load", () => {
         if (cancelled) return;

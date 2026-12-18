@@ -1,3 +1,15 @@
+## BUILT (owner 2026-12-18, approved): Auto-Trace on the HQ Map
+**Side:** Website (Balata HQ, Courses → Map). Admin tool only; no app, server or database changes.
+- Every outline kind (green, bunker, water, penalty area, fairway, tee) gets **Auto-Trace** in its Shape dropdown.
+- Tap or click inside the area on the photo. The tool reads the photo pixels already on screen (with our shapes briefly hidden so their colors don't get in the way), spreads out from that spot to every connected pixel of a similar color, fills small gaps (a flagstick, a rake, a shadow speck), follows the outer edge, smooths it, trims the dots, and saves it as a normal outline.
+- Several at once (owner 2026-12-18): Auto-Trace stays picked, so each tap traces and saves another (bunker after bunker) until Done; Tighter / Looser redo the last one.
+- After it draws, **Tighter / Looser** buttons redo the same tap with a stricter or looser color match, so a bunker that leaked into the fringe (or stopped short) is one tap to fix. Then drag dots as usual.
+- Safety limits: it won't grow past about 300 yards across, and if it leaks off the screen it stops and says "Zoom in and try again" instead of saving a giant shape.
+- Expect: sand bunkers, water and greens trace well; fairways work where the fairway/rough color difference is clear on the photo, otherwise use Freehand. Works on the Mac and iPad (tap).
+- **Smooth button** (owner 2026-12-18) on the shape card for any outline or line: rounds jagged corners and removes extra dots (keeps the shape's size and position), saved like a drag. Press again for smoother.
+- Uses only the USGS photos already on the map (public domain); nothing is sent anywhere.
+- Done = a tap inside a bunker / green / pond on Mission Hills gives a closed outline in about a second; Tighter / Looser redo it; it saves and edits like any other shape; tests cover the color fill, edge following and smoothing on made-up images; root tsc, eslint and app-first pass.
+
 HQ Map on iPad (owner 2026-12-18): while a shape is picked on a touch screen, one finger / the Pencil drags its dots and two fingers move the map.
 
 HQ Map fix (owner 2026-12-18): a delayed switch to another shape is cancelled when you reach a dot or press down, so dragging dots no longer lets go mid-drag.

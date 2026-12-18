@@ -3,7 +3,7 @@ import test from "node:test";
 import { distanceMeters, distanceYards, offsetByYards } from "../distance";
 import type { GolfCoordinate } from "../domain";
 import type { CourseMapFeature, Position } from "./features";
-import { autoHoleLine, defaultTarget, featureCenter, greenFromPoint, lineLengthYards, presetFor, presetShape, SHAPE_PRESETS, teeBox, transformShape } from "./measurements";
+import { autoHoleLine, defaultTarget, featureCenter, greenFromPoint, lineLengthYards, presetFor, presetShape, SHAPE_PRESETS, smoothShape, teeBox, transformShape } from "./measurements";
 
 const ORIGIN: GolfCoordinate = { lat: 36.5, lng: -121.9 };
 const YARD = 0.9144;
@@ -166,4 +166,33 @@ test("transformShape stretches along one direction only", () => {
   near(spanNS(longer), 18, 0.2); near(spanEW(longer), 8, 0.2);
   const narrower = (transformShape(box, { stretch: { bearing: 90, factor: 0.5 } }) as typeof box).coordinates[0];
   near(spanNS(narrower), 12, 0.2); near(spanEW(narrower), 4, 0.2);
+});
+
+test("smoothShape rounds a jagged freehand outline, drops dots and keeps its size and place", () => {
+  // A 30-yard square traced with a shaky hand: a small zig-zag along every side.
+  const corners: GolfCoordinate[] = [];
+  const side = (from: [number, number], to: [number, number]) => {
+    for (let i = 0; i < 30; i++) {
+      const t = i / 30, wobble = i % 2 ? 0.4 : -0.4;
+      const n = from[0] + (to[0] - from[0]) * t, e = from[1] + (to[1] - from[1]) * t;
+      corners.push(at(n + (to[1] !== from[1] ? wobble : 0), e + (to[0] !== from[0] ? wobble : 0)));
+    }
+  };
+  side([0, 0], [0, 30]); side([0, 30], [30, 30]); side([30, 30], [30, 0]); side([30, 0], [0, 0]);
+  const ring = [...corners.map(pos), pos(corners[0])];
+  const shaky = { type: "Polygon" as const, coordinates: [ring] };
+  const smooth = smoothShape(shaky) as typeof shaky;
+  const out = smooth.coordinates[0];
+  assert.deepEqual(out[0], out[out.length - 1]);
+  assert.ok(out.length < ring.length / 2, `${out.length} dots, was ${ring.length}`);
+  const feature = (g: typeof shaky): CourseMapFeature => ({ id: "s", kind: "green", source: "balata", holes: [1], geometry: g });
+  near(distanceMeters(featureCenter(feature(smooth)), featureCenter(feature(shaky))), 0, 0.3);
+  const yards2 = (r: Position[]) => {
+    const pts = r.slice(0, -1).map((p) => [(p[0] - ORIGIN.lng) * 111_195 * Math.cos((36.5 * Math.PI) / 180) / YARD, (p[1] - ORIGIN.lat) * 111_195 / YARD]);
+    return Math.abs(pts.reduce((sum, p, i) => { const q = pts[(i + 1) % pts.length]; return sum + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+  };
+  near(yards2(out) / yards2(ring), 1, 0.02);
+  assert.ok(out.flat().every((n) => Number(n.toFixed(9)) === n));
+  const point = { type: "Point" as const, coordinates: pos(at(0, 0)) };
+  assert.deepEqual(smoothShape(point), point);
 });

@@ -6,9 +6,11 @@ import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import type { FeatureRevision } from "@/lib/platform/golfGps/courseMap/courseMapStore";
 import type { CourseView, HoleView } from "@/lib/platform/golfGps/courseMap/courseView";
 import { GEOMETRY_FOR_KIND, joinPiece, kindName, MAP_FEATURE_KINDS, toCoordinate, untangleRing, type Position, type CourseMapFeature, type MapFeatureKind, type MapGeometry } from "@/lib/platform/golfGps/courseMap/features";
-import { featureCenter, presetFor, SHAPE_PRESETS, teeBox, transformShape, type ShapeChoice } from "@/lib/platform/golfGps/courseMap/measurements";
+import { featureCenter, presetFor, SHAPE_PRESETS, smoothShape, teeBox, transformShape, type ShapeChoice } from "@/lib/platform/golfGps/courseMap/measurements";
 import s from "../hq.module.css";
 import c from "./coursePage.module.css";
+import { AUTO_TRACE_LOOSER, AUTO_TRACE_TIGHTER, AUTO_TRACE_TOLERANCE, clampTolerance, traceRegion, type Pixels } from "@/lib/platform/golfGps/courseMap/autoTrace";
+import { distanceMeters } from "@/lib/platform/golfGps/distance";
 import { courseApi, NOT_SET_UP_NOTE } from "./courseApi";
 import { KIND_LABELS } from "./courseLabels";
 import { featureColor, holeAxis, HoleMap, KIND_COLORS, type HoleMapHandle } from "./HoleMap";
@@ -26,14 +28,47 @@ const drawMode = (kind: MapFeatureKind) => (kind === "tee" || kind === "tree" ? 
 /** The same tool drawn freehand: one sweep of the mouse along the edge, not a click per corner. A single click stays a single click. */
 const toolMode = (kind: MapFeatureKind, freehand: boolean, choice?: ShapeChoice) => {
   // A preset shape is one click. "Draw It Myself" traces the edge (tees included): by clicking points or freehand.
-  if (presetOn(kind, choice)) return "point";
+  if (presetOn(kind, choice) || (choice === "auto" && AUTO_KINDS.includes(kind))) return "point";
   const mode = kind === "tee" ? "polygon" : drawMode(kind);
   // Freehand traces in pieces (owner 2026-12-18): each stroke is a line; Done joins them into the outline.
   return !freehand || mode === "point" ? mode : "freehand-linestring";
 };
 /** Preset shapes (owner 2026-12-17): a kind with a preset picked is one click that drops the shape. */
-const presetOn = (kind: MapFeatureKind, choice?: ShapeChoice) => !!choice && choice !== "draw" && !!SHAPE_PRESETS[kind as "tee"];
-const SHAPE_NAMES: Record<ShapeChoice, string> = { rectangle: "Rectangle", square: "Square", oval: "Oval", circle: "Circle", draw: "Draw It Myself" };
+const presetOn = (kind: MapFeatureKind, choice?: ShapeChoice) => !!choice && choice !== "draw" && choice !== "auto" && !!SHAPE_PRESETS[kind as "tee"];
+const SHAPE_NAMES: Record<ShapeChoice, string> = { rectangle: "Rectangle", square: "Square", oval: "Oval", circle: "Circle", draw: "Draw It Myself", auto: "Auto-Trace" };
+/** Auto-Trace (owner 2026-12-18): tap inside one of these on the photo and its outline is found from the colors. */
+const AUTO_KINDS: MapFeatureKind[] = ["green", "bunker", "water", "penalty_area", "fairway", "tee"];
+const autoOn = (kind: MapFeatureKind, choice?: ShapeChoice) => choice === "auto" && AUTO_KINDS.includes(kind);
+/** The Shape dropdown's choices for a kind (empty = no dropdown). */
+const shapeChoices = (kind: MapFeatureKind): ShapeChoice[] => {
+  const presets = SHAPE_PRESETS[kind as "tee"]?.shapes ?? [];
+  return presets.length || AUTO_KINDS.includes(kind) ? ["draw", ...(AUTO_KINDS.includes(kind) ? ["auto" as const] : []), ...presets] : [];
+};
+/** Most yards an auto-traced shape may span (anything bigger leaked into the rough). */
+const AUTO_MAX_METERS = 275;
+/** The photo layers; every other layer (our shapes, OpenStreetMap's, the drawing tool's) is hidden while the photo is read. */
+const PHOTO_LAYERS = new Set(["background", "usgs", "sharp"]);
+/** Reads the photo pixels on screen with every drawn shape hidden for a moment, so only the photo's colors count. */
+async function readPhoto(map: HoleMapHandle["map"]): Promise<Pixels> {
+  const hidden: string[] = [];
+  for (const layer of map.getStyle().layers) {
+    if (PHOTO_LAYERS.has(layer.id) || map.getLayoutProperty(layer.id, "visibility") === "none") continue;
+    map.setLayoutProperty(layer.id, "visibility", "none");
+    hidden.push(layer.id);
+  }
+  try {
+    await new Promise<void>((done) => { map.once("render", () => done()); map.triggerRepaint(); });
+    const canvas = map.getCanvas(), copy = document.createElement("canvas");
+    copy.width = canvas.width; copy.height = canvas.height;
+    const ctx = copy.getContext("2d", { willReadFrequently: true });
+    if (!ctx) throw new Error("no 2d");
+    ctx.drawImage(canvas, 0, 0);
+    const { data, width, height } = ctx.getImageData(0, 0, copy.width, copy.height);
+    return { data, width, height };
+  } finally {
+    for (const id of hidden) map.setLayoutProperty(id, "visibility", "visible");
+  }
+}
 const START_SHAPES = Object.fromEntries(Object.entries(SHAPE_PRESETS).map(([kind, p]) => [kind, p!.initial])) as Partial<Record<MapFeatureKind, ShapeChoice>>;
 /** Shapes of ours the drawing tool can hold (it has no multi-part outlines; those stay on the plain map). */
 const editable = (f: CourseMapFeature) => f.source === "balata" && f.geometry.type !== "MultiPolygon";
@@ -78,6 +113,10 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
   // joined path after each piece (so Undo Piece just steps back), `ids` the pieces the drawing tool is showing.
   const pieces = useRef<{ ids: string[]; paths: Position[][] }>({ ids: [], paths: [] });
   const [pieceCount, setPieceCount] = useState(0);
+  // The last auto-traced shape, so Tighter / Looser can redo the same tap.
+  const [lastAuto, setLastAuto] = useState<{ id: string; revision: number; kind: MapFeatureKind; at: [number, number]; tolerance: number } | null>(null);
+  const autoQueue = useRef(Promise.resolve());
+  const autoRef = useRef<(kind: MapFeatureKind, at: [number, number], tolerance: number, replace: { id: string; revision: number } | null) => void>(() => {});
 
   /** Our shapes on this hole, by id: what the drawing tool is holding. */
   // The whole course stays on the map whichever hole you're on: every hole's shapes, each once.
@@ -102,16 +141,18 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
   const fail = useCallback((e: unknown) => setMessage((e as Error).message), [setMessage]);
 
   /** Saves a drawing (new, or a new version) and refreshes the page's data. */
-  const save = useCallback(async (body: Record<string, unknown>) => {
+  const save = useCallback(async (body: Record<string, unknown>): Promise<CourseMapFeature | null> => {
     setBusy(true);
+    let saved: CourseMapFeature | null = null;
     try {
-      await courseApi(`/${latest.current.view.id}/features`, { method: "PUT", body: { ...body, imagery: IMAGERY } });
+      saved = (await courseApi<{ feature: CourseMapFeature }>(`/${latest.current.view.id}/features`, { method: "PUT", body: { ...body, imagery: IMAGERY } })).feature;
       setMessage("");
     } catch (e) {
       fail(e);
     }
     await latest.current.reload(); // also puts back the saved version when the save was refused
     setBusy(false);
+    return saved;
   }, [fail, setMessage]);
 
   /**
@@ -174,6 +215,12 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
         return;
       }
       let geometry = feature.geometry as MapGeometry;
+      if (geometry.type === "Point" && autoOn(kind, picked[kind])) {
+        // Auto-Trace: the tap only marks the spot. The tool stays in hand so the next bunker is one more tap.
+        td.removeFeatures([feature.id!]);
+        autoRef.current(kind, geometry.coordinates as [number, number], AUTO_TRACE_TOLERANCE, null);
+        return;
+      }
       if (geometry.type === "Point" && SHAPE_PRESETS[kind as "tee"]) {
         const center = toCoordinate(geometry.coordinates), bearing = holeAxis(onHole)?.bearing ?? 0;
         geometry = presetFor(kind, picked[kind] ?? "draw", center, bearing) ?? (kind === "tee" ? teeBox(center, bearing) : geometry);
@@ -328,6 +375,35 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
     void save({ kind, geometry, holes: kind === "course_boundary" ? [] : [hole.number],
       ...(kind === "tee" && teeSets.length > 0 && { teeSetKeys: teeSets }), ...(kind === "penalty_area" && { penaltyColor }) });
   };
+  /** Auto-Trace one tap (taps are done one at a time, in order). `replace` = Tighter / Looser on the last one. */
+  useEffect(() => { autoRef.current = (kind, at, tolerance, replace) => {
+    autoQueue.current = autoQueue.current.then(async () => {
+      const map = handle?.map;
+      if (!map) return;
+      let photo: Pixels;
+      try { photo = await readPhoto(map); } catch { setMessage("Couldn't read the photo here. Wait for it to finish loading and try again."); return; }
+      const ratio = photo.width / map.getCanvas().clientWidth;
+      const spot = map.project(at);
+      const found = traceRegion(photo, [spot.x * ratio, spot.y * ratio], { tolerance, gap: Math.max(2, Math.round(2 * ratio)) });
+      if (!found) { setMessage(`Couldn't find the edge of that ${kindName(kind)}. Try Looser, or zoom in.`); return; }
+      if (found.touchesEdge) { setMessage(`That ran off the screen. Zoom in so the whole ${kindName(kind)} shows, or try Tighter.`); return; }
+      const ring = found.ring.map(([x, y]): Position => { const p = map.unproject([x / ratio, y / ratio]); return [Number(p.lng.toFixed(9)), Number(p.lat.toFixed(9))]; });
+      const lngs = ring.map((p) => p[0]), lats = ring.map((p) => p[1]);
+      const across = distanceMeters({ lat: Math.min(...lats), lng: Math.min(...lngs) }, { lat: Math.max(...lats), lng: Math.max(...lngs) });
+      if (across > AUTO_MAX_METERS) { setMessage(`That spread too far for a ${kindName(kind)}. Try Tighter.`); return; }
+      const geometry: MapGeometry = { type: "Polygon", coordinates: [untangleRing(ring)] };
+      const saved = await save({ ...(replace && { id: replace.id, expectedRevision: versions.current.get(replace.id) ?? replace.revision }), kind, geometry,
+        holes: [hole.number], ...(kind === "tee" && teeSets.length > 0 && { teeSetKeys: teeSets }), ...(kind === "penalty_area" && { penaltyColor }) });
+      if (saved) setLastAuto({ id: saved.id, revision: saved.revision ?? 1, kind, at, tolerance });
+    });
+  }; });
+  const redoAuto = (factor: number) => {
+    if (!lastAuto) return;
+    autoRef.current(lastAuto.kind, lastAuto.at, clampTolerance(lastAuto.tolerance * factor), { id: lastAuto.id, revision: lastAuto.revision });
+  };
+  // A new tool or hole forgets the last auto-trace.
+  useEffect(() => { queueMicrotask(() => setLastAuto(null)); }, [tool, hole.number]);
+
   // Changing tool, hole or drawing style starts a fresh trace.
   useEffect(() => { queueMicrotask(dropPieces); }, [tool, hole.number, freehand, dropPieces]);
   // Enter finishes a freehand trace too (keyboard on a Mac or an iPad keyboard).
@@ -445,7 +521,7 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
       change = { stretch: { bearing: (handle?.map.getBearing() ?? 0) + (sideways ? 90 : 0), factor: change.pull === "longer" || change.pull === "wider" ? 1.05 : 0.95 } };
     }
     const now = (draw?.getSnapshotFeature(feature.id)?.geometry as MapGeometry | undefined) ?? feature.geometry;
-    reshape.current(feature.id, forTool(transformShape(now, change)) as DrawnFeature["geometry"]);
+    reshape.current(feature.id, forTool(change.smooth ? smoothShape(now) : transformShape(now, change)) as DrawnFeature["geometry"]);
   };
   const replacedKinds = MAP_FEATURE_KINDS.filter((kind) => view.layers[kind] === "balata" && view.osmKinds.includes(kind));
 
@@ -466,17 +542,17 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
     <div className={c.toolOptions} role="group" aria-label="How to draw">
       <span>Draw by</span>
       <label><input type="radio" name="draw-style" checked={!freehand} onChange={() => { setFreehand(false); if (tool) draw?.setMode(toolMode(tool, false, shapes[tool])); }} />Clicking points</label>
-      <label><input type="radio" name="draw-style" checked={freehand} onChange={() => { setFreehand(true); if (!tool) return; if (presetOn(tool, shapes[tool])) setShapes((now) => ({ ...now, [tool]: "draw" })); draw?.setMode(toolMode(tool, true, "draw")); }} />Freehand</label>
+      <label><input type="radio" name="draw-style" checked={freehand} onChange={() => { setFreehand(true); if (!tool) return; if (shapes[tool] && shapes[tool] !== "draw") setShapes((now) => ({ ...now, [tool]: "draw" })); draw?.setMode(toolMode(tool, true, "draw")); }} />Freehand</label>
       <em>Either way, you can drag the dots afterwards to fix the shape.</em>
     </div>
 
-    {tool && SHAPE_PRESETS[tool as "tee"] && <div className={c.toolOptions}>
+    {tool && shapeChoices(tool).length > 0 && <div className={c.toolOptions}>
       <label>Shape <select className={c.textBox} value={shapes[tool] ?? "draw"} onChange={(event) => {
         const choice = event.target.value as ShapeChoice;
         setShapes((now) => ({ ...now, [tool]: choice }));
         draw?.setMode(toolMode(tool, freehand, choice));
       }}>
-        {["draw" as const, ...SHAPE_PRESETS[tool as "tee"]!.shapes].map((choice) => <option key={choice} value={choice}>{SHAPE_NAMES[choice]}</option>)}
+        {shapeChoices(tool).map((choice) => <option key={choice} value={choice}>{SHAPE_NAMES[choice]}</option>)}
       </select></label>
     </div>}
     {tool === "tee" && <div className={c.toolOptions}>
@@ -495,11 +571,17 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
       <span>Click each tree.</span>
       <button className={s.button} onClick={() => { setTool(null); draw?.setMode("select"); }}>Done</button>
     </div>}
+    {tool && autoOn(tool, shapes[tool]) && <div className={c.toolOptions} role="group" aria-label="Auto-Trace">
+      <span>Tap inside each {kindName(tool)}.</span>
+      <button className={s.button} disabled={!lastAuto || busy} title="Stricter color match" onClick={() => redoAuto(AUTO_TRACE_TIGHTER)}>Tighter</button>
+      <button className={s.button} disabled={!lastAuto || busy} title="Looser color match" onClick={() => redoAuto(AUTO_TRACE_LOOSER)}>Looser</button>
+      <button className={s.button} onClick={() => { setTool(null); draw?.setMode("select"); }}>Done</button>
+    </div>}
     {tool === "penalty_area" && <div className={c.toolOptions}>
       <span>Stakes:</span>
       {(["red", "yellow"] as const).map((value) => <label key={value}><input type="radio" name="penalty-color" checked={penaltyColor === value} onChange={() => setPenaltyColor(value)} />{value === "red" ? "Red" : "Yellow"}</label>)}
     </div>}
-    {tool && tool !== "tree" && !(tool === "tee" && presetOn(tool, shapes[tool])) && <p className={c.hint}>{presetOn(tool, shapes[tool]) ? `Click the middle of the ${kindName(tool)} on the photo, then drag the dots to fit.`
+    {tool && tool !== "tree" && !autoOn(tool, shapes[tool]) && !(tool === "tee" && presetOn(tool, shapes[tool])) && <p className={c.hint}>{presetOn(tool, shapes[tool]) ? `Click the middle of the ${kindName(tool)} on the photo, then drag the dots to fit.`
       : toolMode(tool, freehand, shapes[tool]) === "point" ? `Click the ${kindName(tool)} on the photo.`
       : freehand ? `Trace along the edge of the ${kindName(tool)}. Lift to move the map (two fingers on an iPad), then keep tracing. Press Done when it's all traced.`
       : `Click around the ${kindName(tool)} on the photo. ${toolMode(tool, false, shapes[tool]) === "polygon" ? "Click the first point again" : "Click the last point again"} or press Enter to finish. Esc cancels.`}</p>}
@@ -523,7 +605,7 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
 
 /** One press of a turn / resize / move button. `nudge` = slide 1 yard toward that edge of the screen. */
 type ShapeChange = { degrees?: number; scale?: number; moveYards?: { north: number; east: number }; stretch?: { bearing: number; factor: number };
-  nudge?: "up" | "down" | "left" | "right"; pull?: "longer" | "shorter" | "wider" | "narrower" };
+  nudge?: "up" | "down" | "left" | "right"; pull?: "longer" | "shorter" | "wider" | "narrower"; smooth?: boolean };
 
 /** The card for a selected shape of ours: which holes it belongs to, delete, and its saved history. */
 function ShapeCard({ view, feature, busy, onSaveHoles, onChanged, onError, onTransform }: {
@@ -544,6 +626,7 @@ function ShapeCard({ view, feature, busy, onSaveHoles, onChanged, onError, onTra
       <button className={s.button} disabled={busy} title="Turn right 5°" onClick={() => onTransform({ degrees: 5 })}>↻ Turn</button>
       <button className={s.button} disabled={busy} title="5% smaller" onClick={() => onTransform({ scale: 0.95 })}>− Smaller</button>
       <button className={s.button} disabled={busy} title="5% bigger" onClick={() => onTransform({ scale: 1.05 })}>+ Bigger</button>
+      <button className={s.button} disabled={busy} title="Round jagged edges and remove extra dots" onClick={() => onTransform({ smooth: true })}>Smooth</button>
     </div>}
     {feature.geometry.type !== "Point" && <div className={c.cardActions} role="group" aria-label="Stretch">
       {([["longer", "↕ Longer"], ["shorter", "Shorter"], ["wider", "↔ Wider"], ["narrower", "Narrower"]] as const).map(([pull, label]) =>
