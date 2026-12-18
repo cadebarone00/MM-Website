@@ -13,6 +13,7 @@ import { courseApi, NOT_SET_UP_NOTE } from "./courseApi";
 import { KIND_LABELS } from "./courseLabels";
 import { featureColor, holeAxis, HoleMap, KIND_COLORS, type HoleMapHandle } from "./HoleMap";
 import { MapAddressSearch } from "./MapAddressSearch";
+import { teeColor } from "./ScorecardTab";
 
 /** The photo product every shape here is drawn on (free USGS aerial photos, public domain). Never Google's. */
 const IMAGERY = { product: "USGSImageryOnly" };
@@ -66,7 +67,10 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
   const [freehand, setFreehand] = useState(false);
 
   /** Our shapes on this hole, by id: what the drawing tool is holding. */
-  const ours = useMemo(() => new Map(hole.features.filter(editable).map((f) => [f.id, f])), [hole.features]);
+  // The whole course stays on the map whichever hole you're on: every hole's shapes, each once.
+  const everything = useMemo(() => [...new Map(view.holes.flatMap((h) => h.features).map((f) => [f.id, f])).values()], [view.holes]);
+  const mapHole = useMemo<HoleView>(() => ({ ...hole, features: everything }), [hole, everything]);
+  const ours = useMemo(() => new Map(everything.filter(editable).map((f) => [f.id, f])), [everything]);
   /** The geometry last saved (or sent to be saved) per shape, so one change is never saved twice. */
   const savedGeometry = useRef(new Map<string, string>());
   // The drawing tool's callbacks outlive renders, so they read the latest values from here.
@@ -307,22 +311,22 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
   useEffect(() => {
     if (!focus || !draw || !handle || handledFocus.current === focus.n) return;
     handledFocus.current = focus.n;
-    const matching = [...ours.values()].filter((f) => f.kind === focus.kind);
+    const matching = [...ours.values()].filter((f) => f.kind === focus.kind && (f.holes.length === 0 || f.holes.includes(hole.number)));
     if (!matching.length) { queueMicrotask(() => void pickRef.current(focus.kind)); return; }
     const target = matching[(focus.n - 1) % matching.length];
     draw.setMode("select");
     try { draw.selectFeature(target.id); } catch { /* the tool no longer holds it */ }
     const at = featureCenter(target);
     handle.map.easeTo({ center: [at.lng, at.lat], duration: 500 });
-  }, [focus, draw, handle, ours]);
+  }, [focus, draw, handle, ours, hole.number]);
 
   const selected = selection ? ours.get(selection.id) ?? null : null;
   /** Changes which holes a shape belongs to, keeping whatever shape it has in the tool right now (quiet saves included). */
-  const saveHoles = async (feature: CourseMapFeature, holes: number[]) => {
+  const saveHoles = async (feature: CourseMapFeature, holes: number[], teeSetKeys: string[] | undefined = feature.teeSetKeys) => {
     await saving.current;
     await save({ id: feature.id, expectedRevision: versions.current.get(feature.id) ?? feature.revision, kind: feature.kind,
       geometry: (draw?.getSnapshotFeature(feature.id)?.geometry as MapGeometry | undefined) ?? feature.geometry, holes,
-      ...(feature.teeSetKeys && { teeSetKeys: feature.teeSetKeys }), ...(feature.penaltyColor && { penaltyColor: feature.penaltyColor }) });
+      ...(feature.kind === "tee" && teeSetKeys?.length && { teeSetKeys }), ...(feature.penaltyColor && { penaltyColor: feature.penaltyColor }) });
   };
   const replacedKinds = MAP_FEATURE_KINDS.filter((kind) => view.layers[kind] === "balata" && view.osmKinds.includes(kind));
 
@@ -358,7 +362,7 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
     {tool && tool !== "tee" && <p className={c.hint}>{drawMode(tool) === "point" ? `Click the ${kindName(tool)} on the photo.`
       : freehand ? `Click once on the edge of the ${kindName(tool)}, move the mouse along it without holding the button, then click again to finish. Esc cancels.`
       : `Click around the ${kindName(tool)} on the photo. ${drawMode(tool) === "polygon" ? "Click the first point again" : "Click the last point again"} or press Enter to finish. Esc cancels.`}</p>}
-    {!tool && <p className={c.hint}>Move the cursor over a shape and its dots appear. Drag a dot to reshape it, drag the shape to move it. Click a dot to pick it (it gets a gold ring), then press Backspace to remove it; the two dots beside it join up. Hold Ctrl+R and drag to turn a shape, Ctrl+S and drag to resize it.</p>}
+    {!tool && <p className={c.hint}>Every hole&apos;s shapes are on the map and can be edited from any hole. Move the cursor over a shape and its dots appear. Drag a dot to reshape it, drag the shape to move it. Click a dot to pick it (it gets a gold ring), then press Backspace to remove it; the two dots beside it join up. Hold Ctrl+R and drag to turn a shape, Ctrl+S and drag to resize it.</p>}
 
     {confirm && <div className={c.confirm} role="alertdialog" aria-label="Replace OpenStreetMap's shapes">
       <p>Replace OpenStreetMap&apos;s {KIND_LABELS[confirm].toLowerCase()} for the whole course with your own? Theirs will be hidden on every hole.</p>
@@ -368,9 +372,9 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
 
     {/* Owner 2026-12-17: type an address and the map flies there (moves the map only). */}
     <MapAddressSearch courseId={view.id} onGo={(place) => handle?.map.flyTo({ center: [place.lng, place.lat], zoom: 17, bearing: 0, duration: 900 })} />
-    <HoleMap view={view} hole={hole} skip={editable} onReady={setHandle} recenter={recenter} label={`Hole ${hole.number} on the USGS photo. Draw shapes with the buttons above.`}>
+    <HoleMap view={view} hole={mapHole} skip={editable} onReady={setHandle} recenter={recenter} label={`Hole ${hole.number} on the USGS photo. Draw shapes with the buttons above.`}>
       {selected && <ShapeCard key={`${selected.id}:${selected.revision}`} view={view} feature={selected} busy={busy} onError={fail}
-        onChanged={reload} onSaveHoles={(holes) => saveHoles(selected, holes)} />}
+        onChanged={reload} onSaveHoles={(holes, teeSetKeys) => saveHoles(selected, holes, teeSetKeys)} />}
     </HoleMap>
 
     {replacedKinds.length > 0 && <p className={c.hint}>Using your own shapes instead of OpenStreetMap&apos;s for: {replacedKinds.map((kind, i) => <span key={kind}>{i > 0 && ", "}
@@ -381,22 +385,34 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
 /** The card for a selected shape of ours: which holes it belongs to, delete, and its saved history. */
 function ShapeCard({ view, feature, busy, onSaveHoles, onChanged, onError }: {
   view: CourseView; feature: CourseMapFeature; busy: boolean;
-  onSaveHoles: (holes: number[]) => Promise<void>; onChanged: () => Promise<void>; onError: (e: unknown) => void;
+  onSaveHoles: (holes: number[], teeSetKeys?: string[]) => Promise<void>; onChanged: () => Promise<void>; onError: (e: unknown) => void;
 }) {
   const [holesText, setHolesText] = useState(feature.holes.join(", "));
   const [history, setHistory] = useState<FeatureRevision[] | null>(null);
+  const [tees, setTees] = useState<string[]>(feature.teeSetKeys ?? []);
   const run = async (action: () => Promise<unknown>) => { try { await action(); await onChanged(); } catch (e) { onError(e); } };
   const parsed = holesText.split(/[\s,]+/).filter(Boolean).map(Number);
   const holesValid = parsed.every((n) => Number.isInteger(n) && n >= 1 && n <= view.holeCount) && new Set(parsed).size === parsed.length;
 
   return <div className={c.shapeCard}>
     <strong><span className={c.swatch} style={{ background: featureColor(feature) }} />{KIND_LABELS[feature.kind]}</strong>
-    <label>Holes it belongs to
+    <label>{feature.kind === "tee" ? "Hole" : "Holes it belongs to"}
       <input className={c.textBox} value={holesText} onChange={(event) => setHolesText(event.target.value)} placeholder="Whole course" aria-invalid={!holesValid} />
     </label>
-    <small>{feature.kind === "tee" && feature.teeSetKeys?.length ? `Tee sets: ${feature.teeSetKeys.map((key) => view.teeSets.find((set) => set.key === key)?.name ?? key).join(", ")}. ` : ""}Leave empty for a shape that belongs to the whole course.</small>
+    {feature.kind !== "tee" && <small>Leave empty for a shape that belongs to the whole course.</small>}
+    {feature.kind === "tee" && <fieldset className={c.teePicker}>
+      <legend>Which tees play from this box?</legend>
+      {view.teeSets.map((set) => {
+        const yards = view.holes.find((h) => h.number === parsed[0])?.tees.find((t) => t.teeSetKey === set.key)?.yardage;
+        return <label key={set.key}><input type="checkbox" checked={tees.includes(set.key)}
+          onChange={(event) => setTees((keys) => (event.target.checked ? [...keys, set.key] : keys.filter((k) => k !== set.key)))} />
+          <span className={c.teeDot} style={{ background: teeColor(set.color ?? set.name) }} />{set.name}{yards !== undefined && <em>{yards} yds</em>}</label>;
+      })}
+      <small>A tee box belongs to one hole. Tick every tee that shares this box.</small>
+    </fieldset>}
     <div className={c.cardActions}>
-      <button className={s.button} disabled={busy || !holesValid || parsed.join() === feature.holes.join()} onClick={() => void onSaveHoles(parsed)}>Save holes</button>
+      <button className={s.button} disabled={busy || !holesValid || (feature.kind === "tee" && parsed.length !== 1) || (parsed.join() === feature.holes.join() && [...tees].sort().join() === [...(feature.teeSetKeys ?? [])].sort().join())}
+        onClick={() => void onSaveHoles(parsed, tees)}>Save</button>
       <button className={s.button} disabled={busy} onClick={() => void run(() => courseApi(`/${view.id}/features/${feature.id}`, { method: "DELETE" }))}>Delete</button>
       <button className={s.button} onClick={() => void courseApi<{ revisions: FeatureRevision[] }>(`/${view.id}/features/${feature.id}/revisions`).then((r) => setHistory(r.revisions)).catch(onError)}>History</button>
     </div>

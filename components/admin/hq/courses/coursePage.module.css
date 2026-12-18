@@ -144,3 +144,8 @@ button.checkRow[aria-pressed="true"]{background:#e3eedd;box-shadow:inset 2px 0 0
 
 /* Go to an address above the map (owner 2026-12-17). */
 .addressSearch { display: grid; gap: 6px; margin: 4px 0 8px; }
+.teePicker{display:grid;gap:5px;margin:0;padding:8px 0 0;border:0;border-top:1px solid var(--hq-line)}
+.teePicker legend{padding:0;font-weight:500;font-size:12px}
+.teePicker label{display:flex!important;grid-template-columns:none;align-items:center;gap:6px;font-weight:400!important}
+.teePicker em{margin-left:auto;font-style:normal;color:var(--hq-muted);font-size:11px;font-variant-numeric:tabular-nums}
+.teePicker .teeDot{margin-right:0}
