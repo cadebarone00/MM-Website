@@ -1,4 +1,5 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
+import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { useEffect, useState } from "react";
 import { useDarkStatusBar } from "~/lib/statusBar.ts";
 import { useLocalSearchParams } from "expo-router";
@@ -6,7 +7,6 @@ import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Button } from "~/components/Button.tsx";
 import { PageHeader } from "~/components/PageHeader.tsx";
 import { apiJson } from "~/lib/api.ts";
 import { coursePlace } from "~/lib/courses.ts";
@@ -28,10 +28,10 @@ type Load = { status: "loading" } | { status: "ready"; course: CoursePreview } |
  * then View Course for the tee yardages and the scorecard. The GPS map needs a native map and comes to the app later.
  */
 export default function CoursePreviewScreen() {
+  useLightStatusBar(); // dark page (owner 2026-12-17): light status bar text
   useDarkStatusBar(); // cream page
   const params = useLocalSearchParams<{ ref: string; name?: string; city?: string; state?: string; par?: string }>();
   const [load, setLoad] = useState<Load>({ status: "loading" });
-  const [view, setView] = useState<"preview" | "profile">("preview");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -54,16 +54,16 @@ export default function CoursePreviewScreen() {
   return (
     <SafeAreaView style={styles.page} edges={["top"]}>
       <View style={styles.gutter}>
-        <PageHeader title={view === "profile" ? "Course profile" : "Course"} back onBack={view === "profile" ? () => setView("preview") : undefined} />
+        <PageHeader title="Course" back tone="dark" />
       </View>
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.name}>{courseDisplayName(info?.name ?? params.name) || "Course"}</Text>
-        {place ? <View style={styles.placeRow}><SymbolView name="mappin" size={13} tintColor={colors.inkMuted} /><Text style={styles.place}>{place}</Text></View> : null}
+        {place ? <View style={styles.placeRow}><SymbolView name="mappin" size={13} tintColor={colors.wizardMuted} /><Text style={styles.place}>{place}</Text></View> : null}
         <View style={styles.facts}>
           {par !== null && Number.isFinite(par) ? <Text style={styles.fact}>Par {par}</Text> : null}
           {info?.holeCount ? <Text style={styles.fact}>{info.holeCount} holes</Text> : null}
         </View>
-        {load.status === "loading" && <View style={styles.row}><ActivityIndicator color={colors.maroon700} /><Text style={styles.hint}>Loading course details…</Text></View>}
+        {load.status === "loading" && <View style={styles.row}><ActivityIndicator color={colors.goldBright} /><Text style={styles.hint}>Loading course details…</Text></View>}
         {load.status === "error" && <Text style={styles.error} accessibilityRole="alert">{load.message}</Text>}
         {status && (
           <View style={styles.row}>
@@ -74,8 +74,8 @@ export default function CoursePreviewScreen() {
         {info && info.teeSets.length > 0 && (
           <View style={styles.block}>
             <Text style={styles.caps}>TEES</Text>
-            {view === "preview" ? <Text style={styles.body}>{info.teeSets.map((tee) => tee.name).join(" · ")}</Text>
-              : info.teeSets.map((tee) => (
+            {/* One page (owner 2026-12-17): no "View Course" step; tees with yards and the scorecard show straight away. */}
+            {info.teeSets.map((tee) => (
                 <View key={tee.name} style={styles.teeRow}>
                   <Text style={styles.body}>{tee.name}</Text>
                   {tee.totalYards ? <Text style={styles.body}>{tee.totalYards.toLocaleString("en-US")} yds</Text> : null}
@@ -83,10 +83,8 @@ export default function CoursePreviewScreen() {
               ))}
           </View>
         )}
-        {view === "profile" && info?.scorecard && <Scorecard holes={info.scorecard} tees={info.teeSets.map((tee) => tee.name)} />}
-        {view === "profile" && <Text style={styles.soon}>{info?.scorecard ? "Hole-by-hole maps and reviews are on the way." : "More of this course — scorecard, hole-by-hole maps and reviews — is on the way."}</Text>}
-        {info && view === "preview" && <Button label="View Course" onPress={() => setView("profile")} style={styles.action} />}
-        {info?.attribution ? <Text style={styles.credit}>{info.attribution}</Text> : null}
+        {info?.scorecard && <Scorecard holes={info.scorecard} tees={info.teeSets.map((tee) => tee.name)} />}
+        {/* The library's "Entered by The Maroon from…" source note isn't shown (owner 2026-12-17). */}
       </ScrollView>
     </SafeAreaView>
   );
@@ -125,29 +123,26 @@ function Scorecard({ holes, tees }: { holes: Hole[]; tees: string[] }) {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.cream },
+  page: { flex: 1, backgroundColor: colors.darkBackground },
   gutter: { paddingHorizontal: gutter },
   content: { paddingHorizontal: gutter, paddingBottom: 48, gap: 10 },
-  name: { fontFamily: fonts.bold, fontSize: 28, color: colors.ink },
+  name: { fontFamily: fonts.bold, fontSize: 28, color: colors.cream },
   placeRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  place: { fontFamily: fonts.regular, fontSize: 15, color: colors.inkMuted },
+  place: { fontFamily: fonts.regular, fontSize: 15, color: colors.wizardMuted },
   facts: { flexDirection: "row", gap: 14 },
-  fact: { fontFamily: fonts.semibold, fontSize: 15, color: colors.ink },
+  fact: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
-  hint: { fontFamily: fonts.regular, fontSize: 15, color: colors.inkMuted },
+  hint: { fontFamily: fonts.regular, fontSize: 15, color: colors.wizardMuted },
   good: { color: colors.money.up },
   error: { fontFamily: fonts.regular, fontSize: 15, color: colors.error },
   block: { gap: 6, marginTop: 6 },
-  caps: { fontFamily: fonts.capsSemibold, fontSize: 10, letterSpacing: 1.4, color: colors.inkMuted },
-  body: { fontFamily: fonts.regular, fontSize: 16, color: colors.ink },
-  teeRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
-  card: { borderRadius: radius.control, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
-  cardRow: { flexDirection: "row", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
-  cardHead: { width: 64, paddingVertical: 7, paddingHorizontal: 8, fontFamily: fonts.regular, fontSize: 13, color: colors.ink },
+  caps: { fontFamily: fonts.capsSemibold, fontSize: 10, letterSpacing: 1.4, color: colors.wizardMuted },
+  body: { fontFamily: fonts.regular, fontSize: 16, color: colors.cream },
+  teeRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.wizardLine },
+  card: { borderRadius: radius.control, borderWidth: 1, borderColor: colors.wizardLine, backgroundColor: colors.wizardFill },
+  cardRow: { flexDirection: "row", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.wizardLine },
+  cardHead: { width: 64, paddingVertical: 7, paddingHorizontal: 8, fontFamily: fonts.regular, fontSize: 13, color: colors.cream },
   cardStrong: { fontFamily: fonts.semibold },
-  cell: { width: 34, paddingVertical: 7, textAlign: "center", fontFamily: fonts.regular, fontSize: 13, color: colors.ink },
-  cellTotal: { width: 46, backgroundColor: colors.cream },
-  soon: { marginTop: 8, fontFamily: fonts.regular, fontSize: 14, color: colors.inkMuted },
-  action: { marginTop: 12 },
-  credit: { marginTop: 14, fontFamily: fonts.regular, fontSize: 12, color: colors.inkMuted },
+  cell: { width: 34, paddingVertical: 7, textAlign: "center", fontFamily: fonts.regular, fontSize: 13, color: colors.cream },
+  cellTotal: { width: 46, backgroundColor: "rgba(244,239,230,0.08)" },
 });

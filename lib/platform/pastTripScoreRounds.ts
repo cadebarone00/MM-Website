@@ -23,7 +23,10 @@ export function sheetRounds(draft: TripDraft): SheetRound[] {
     // A forfeit (owner 2026-12-14): the shared-ball card is skipped, but whoever didn't forfeit still played their own
     // ball and keeps their row, so their round counts (and they aren't shown as DNF).
     const matches = all.filter((m) => m.forfeit === undefined);
-    if (draft.remember === "holes" && isMatchRound(kind, r.format)) {
+    // Match rounds: hole by hole needs every hole; "Who won the matches" (owner 2026-12-17) asks each player's total on
+    // the same scorecard / template so the individual leaderboard has scores. Shared-ball cards only hole by hole.
+    if (isMatchRound(kind, r.format)) {
+      if (!ownBall(r.format as PastFormat) && draft.remember !== "holes") return [];
       if (!ownBall(r.format as PastFormat)) return [{ ...base, stats: false, rows: matches.flatMap((m) => ([0, 1] as const).map((s) => ({ key: `${m.id}:${s}`, name: m.sides[s].map(name).join(" & "), side: { match: m.id, side: s } }))) }];
       // Everyone in a match this round keeps a row, forfeits included (owner 2026-12-14: a blank row is fine, a missing one
       // drops a real score); when individual scores count, every player does.

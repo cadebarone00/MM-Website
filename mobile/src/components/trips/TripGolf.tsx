@@ -175,6 +175,7 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
     ? { ...source, round: standingsRound, format: schedule[`round${standingsRound}Format`] ?? source.format, formatDef: undefined } : source;
 
   return (
+    <PastTrip.Provider value={spectator}>
     <ScrollView onScroll={tripScroll} scrollEventThrottle={16} contentContainerStyle={styles.scroll}>
       {/* Board · Games · Stats · Predict (owner 2026-12-14): a slider only, like Team / Indi; the golf day moved to Home → My Performance. */}
       {!spectator && <GlassSegments label="Golf sections" style={styles.boardTabs} value={(pillTabs.find(({ id }) => id === "Overview" || id === "Competition" ? boardActive : id === area)?.id ?? pillTabs[0]?.id) as Slot}
@@ -221,6 +222,7 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
       {active === "Stats" && <View style={styles.section}><TripStats stats={tripStats} /></View>}
       {active === "Predict" && games && <View style={styles.section}><TripPredict tripId={games.tripId} match={source} structure={structure} off={predict.off} sample={sample} saved={predictMatches ?? null} teamStrokes={predictTeamStrokes ?? null} me={viewerName} openBet={openBet ?? null} roundDays={rounds.map((r) => r.dayNumber)} /></View>}
     </ScrollView>
+    </PastTrip.Provider>
   );
 }
 
@@ -588,6 +590,8 @@ function RoundStats({ side, align }: { side?: GolfMatchSide; align: "left" | "ri
 export const TurnedOnRound = createContext<number | null>(null);
 /** Inside one round's matches: is that round turned on? (MatchCardBody reads it.) */
 const MatchesStarting = createContext(false);
+/** An imported past trip (owner 2026-12-17): every match is finished, so no "F" in the middle. */
+const PastTrip = createContext(false);
 
 /** The round's matches: Match n, each side and its score, the status (tee time / THRU / final) in the middle. */
 function Matches({ full, match, course, format, roundStarted, showStats, predictOn, paint, setup, onMatchSelection, pairs = false }: { /** A Pairs trip: each side is a pair, not a team. */ pairs?: boolean; full: GolfMatchPreview; match: GolfMatchPreview; /** The round's course and format line, as the round header shows them. */ course: string | null; format: string | null; roundStarted: boolean; showStats: boolean; predictOn: boolean; paint: [TeamPaint, TeamPaint]; setup?: Record<string, unknown>; onMatchSelection?: (round: number) => void }) {
@@ -802,6 +806,7 @@ function MatchCardBody({ number, status, leader, paint, left, right, winPct, sta
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const starting = useContext(MatchesStarting);
+  const past = useContext(PastTrip) && status.kind === "final";
   return (
     <>
       <Text style={styles.matchNumber}>MATCH {number}</Text>
@@ -810,8 +815,9 @@ function MatchCardBody({ number, status, leader, paint, left, right, winPct, sta
         <MatchCardHalf side={left} align="left" leading={leader === "left"} />
         {/* The middle value (holes / tee time / F) sits on the row's center line, level with the match score and the
             middle of the names; its small label (THRU / TEE TIME) floats just above it. */}
-        <View style={styles.matchMiddle}>
-          {status.kind === "final" ? <Text style={styles.matchStatus} accessibilityLabel={`Final ${status.text}`}>F</Text>
+        {/* A finished match only shows "F" (owner 2026-12-17): a narrow middle pulls the points in so longer names fit. */}
+        <View style={[styles.matchMiddle, status.kind === "final" && styles.matchMiddleFinal, past && styles.matchMiddlePast]}>
+          {past ? null : status.kind === "final" ? <Text style={styles.matchStatus} accessibilityLabel={`Final ${status.text}`}>F</Text>
             : status.kind === "thru" ? <View><Text style={[styles.matchThru, styles.matchAbove]}>THRU</Text><Text style={styles.matchStatus}>{status.holes || " "}</Text></View>
             : <View accessibilityLabel={`Tees off ${teeTimeLabel(status.time) || "time not set"}`}>
                 <Text style={[styles.matchThru, styles.matchAbove]} numberOfLines={1}>{starting ? "STARTING" : "TEE TIME"}</Text>
@@ -927,13 +933,15 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   matchBoxFormat: { paddingHorizontal: 14, marginBottom: 6, textAlign: "center", fontFamily: fonts.regular, fontSize: 13, color: colors.avatarGold },
   matchNumber: { alignSelf: "center", fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.6, color: colors.tripGold },
   matchRow: { flexDirection: "row", alignItems: "center", minHeight: 41, paddingHorizontal: 10 },
-  matchHalf: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 },
+  matchHalf: { flex: 1, flexDirection: "row", alignItems: "center", gap: 4, minWidth: 0 },
   // Nudged down 2px: with their tight lineHeight the names sat a touch above the match score / middle value.
   matchNames: { flex: 1, minWidth: 0, gap: 1, transform: [{ translateY: 2 }] },
   matchName: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 17, color: colors.white },
   matchScore: { fontFamily: fonts.bold, fontSize: 14, color: colors.white },
   onGlow: { color: colors.cream, textShadowColor: "rgba(36,0,1,0.8)", textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
   matchMiddle: { width: 64, alignItems: "center", justifyContent: "center" },
+  matchMiddleFinal: { width: 26 },
+  matchMiddlePast: { width: 10 },
   matchAbove: { position: "absolute", bottom: "100%", left: -12, right: -12, marginBottom: 1, textAlign: "center" },
   matchThru: { fontFamily: fonts.capsBold, fontSize: 9, letterSpacing: 1, color: colors.white },
   matchStatus: { fontFamily: fonts.bold, fontSize: 14, color: colors.white },

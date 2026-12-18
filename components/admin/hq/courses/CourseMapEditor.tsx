@@ -12,6 +12,7 @@ import c from "./coursePage.module.css";
 import { courseApi, NOT_SET_UP_NOTE } from "./courseApi";
 import { KIND_LABELS } from "./courseLabels";
 import { featureColor, holeAxis, HoleMap, KIND_COLORS, type HoleMapHandle } from "./HoleMap";
+import { MapAddressSearch } from "./MapAddressSearch";
 
 /** The photo product every shape here is drawn on (free USGS aerial photos, public domain). Never Google's. */
 const IMAGERY = { product: "USGSImageryOnly" };
@@ -365,6 +366,8 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
     </div>}
     {message && <p className={s.toast} role="alert">{message}</p>}
 
+    {/* Owner 2026-12-17: type an address and the map flies there (moves the map only). */}
+    <MapAddressSearch courseId={view.id} onGo={(place) => handle?.map.flyTo({ center: [place.lng, place.lat], zoom: 17, bearing: 0, duration: 900 })} />
     <HoleMap view={view} hole={hole} skip={editable} onReady={setHandle} recenter={recenter} label={`Hole ${hole.number} on the USGS photo. Draw shapes with the buttons above.`}>
       {selected && <ShapeCard key={`${selected.id}:${selected.revision}`} view={view} feature={selected} busy={busy} onError={fail}
         onChanged={reload} onSaveHoles={(holes) => saveHoles(selected, holes)} />}

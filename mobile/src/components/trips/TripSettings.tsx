@@ -72,8 +72,8 @@ const setOf = (value: unknown): string[] => Array.isArray(value) ? value.filter(
  * trip's corrections), Predict, Delete Trip. (Golf Schedule lives in the trip's ☰ menu, owner 2026-11-30.) Games, competitions, Skins, Match Selection and History come in
  * slices 2-3. Organizer-only changes; players see read only.
  */
-export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, scoring, onClose, onChanged, onLeft, startPage, onOpenSelection }: {
-  trip: SavedGolfTrip; draft: GolfTripDraft; viewer: { profileId: string; memberId: string; isOrganizer: boolean }; setupValues: Record<string, unknown>; basis: SetupBasis;
+export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, scoring, onClose, onChanged, onLeft, startPage, onOpenSelection, runsTrip = false }: {
+  trip: SavedGolfTrip; draft: GolfTripDraft; viewer: { profileId: string; memberId: string; isOrganizer: boolean; isOwner?: boolean }; setupValues: Record<string, unknown>; basis: SetupBasis;
   /** Today's round's scoring groups (Start round: who has started, the organizer's Start group). */
   scoring?: TripRoundScoring | null;
   onClose: () => void; onChanged: () => void; onLeft: () => void;
@@ -82,6 +82,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
   /** Match Selection boxes: save, close Settings and open this round's Selection Room (a Manual box's "Make selections"). */
   onOpenSelection?: (roundKey: string) => void;
   invite: ReturnType<typeof useInviteLink>;
+  /** Organizer or co-organizer (owner 2026-12-17): a co-organizer can change Match Selection too. */ runsTrip?: boolean;
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -271,7 +272,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
           {/* Pairs (owner 2026-12-08): pair-vs-pair matchups set by the organizer or drawn at random. */}
           {page === "Match Selection" && (setup.values.localCompetitionType as { team?: string | null } | undefined)?.team === "Pairs"
             ? <PairsMatchups {...editorProps} />
-            : page === "Match Selection" && <MatchSelection {...editorProps} onOpenRoom={onOpenSelection ? setOpenRoom : undefined} />}
+            : page === "Match Selection" && <MatchSelection {...editorProps} readOnly={!organizer && !runsTrip} onOpenRoom={onOpenSelection ? setOpenRoom : undefined} />}
           {page === "Players" && <><PlayerAmountSetting values={setup.values} write={setup.write} trip={trip} readOnly={!organizer} /><Players scoring={scoring} basis={basis} trip={trip} viewer={viewer} values={setup.values} writeMany={setup.writeMany} saveWith={setup.saveWith} onChanged={onChanged} onLeft={onLeft} invitePermission={organizer ? { value: invitePermission, onChange: setInvitePermission } : undefined} /></>}
           {page === "Balata Live" && organizer && <BalataLiveSettings trip={trip} onChanged={onChanged} />}
           {page === "Notifications" && <Note text="Push notifications aren't in the new app yet. Trip news shows in the trip's Feed, and the current Balata app still sends reminders." />}
@@ -284,7 +285,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
         </ScrollView></TripSettingsDetailContext.Provider>
         {page === "home" && (!organizer || section === "General") && <View style={styles.bottomButtons}>
           <Pressable accessibilityRole="button" onPress={() => setPage("History")} style={({ pressed }) => [styles.bottomButton, pressed && { opacity: 0.8 }]}><Text style={styles.bottomText}>History</Text></Pressable>
-          {organizer && <Pressable accessibilityRole="button" onPress={() => setPage("Delete Trip")} style={({ pressed }) => [styles.bottomButton, styles.bottomDanger, pressed && { opacity: 0.8 }]}><Text style={[styles.bottomText, styles.bottomDangerText]}>Delete Trip</Text></Pressable>}
+          {(viewer.isOwner ?? organizer) && <Pressable accessibilityRole="button" onPress={() => setPage("Delete Trip")} style={({ pressed }) => [styles.bottomButton, styles.bottomDanger, pressed && { opacity: 0.8 }]}><Text style={[styles.bottomText, styles.bottomDangerText]}>Delete Trip</Text></Pressable>}
         </View>}
       </FullScreenPage>
     </Modal>

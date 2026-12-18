@@ -1,4 +1,5 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
+import { BackButton } from "~/components/BackButton.tsx";
 import { TripAreaHeader } from "./TripAreaHeader.tsx";
 import { SimPillSlot } from "~/components/dev/SimulatorShell.tsx";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -21,7 +22,6 @@ import type { MyProfileReply, ProfileModel } from "~/lib/profileTypes.ts";
 import { LinearGradient } from "expo-linear-gradient";
 import { useAppMatchSelection } from "~/lib/useAppMatchSelection.ts";
 import { useMockMatchSelection } from "~/lib/useMockMatchSelection.ts";
-import { MOCK_PILLS } from "@/lib/platform/mockSelection";
 import { boxRoundView } from "@/lib/platform/matchSelectionBox";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, lift, minTap, radius } from "~/lib/theme.ts";
@@ -122,36 +122,13 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
   }), [screenHeight, sheetHeight]);
   useEffect(() => { sheetHeight.setValue(screenHeight * [0.08, 0.30, 0.50][levelRef.current]); }, [screenHeight, sheetHeight]);
   const [profile, setProfile] = useState<SelectionMember | null>(null);
-  // Tapping a name (owner 2026-12-17): their profile stats as one easy list, the same stats as a live round's player card.
-  const [profileStats, setProfileStats] = useState<{ id: string; rows: { label: string; value: string }[] } | null>(null);
-  useEffect(() => {
-    const username = profile?.username;
-    if (!profile || !username || mock) return;
-    let on = true;
-    const show = (p: ProfileModel) => {
-      const rounds: TripRound[] = (p.rounds.status === "ok" ? p.rounds.value : []).map((r) => ({ ...r, profileId: "me" }));
-      const found = playerStats(rounds, () => "me");
-      const value = (unit: string, n: number) => unit === "pct" ? `${n}%` : unit === "toPar" ? (n > 0 ? `+${n.toFixed(1)}` : n === 0 ? "E" : n.toFixed(1)) : n.toFixed(1);
-      if (on) setProfileStats({ id: profile.profileId, rows: PLAYER_STAT_DEFS.map((def) => {
-        const n = found.find((x) => x.id === def.id)?.ranking[0]?.value;
-        return { label: def.label, value: n === undefined ? "—" : value(def.unit, n) };
-      }) });
-    };
-    void (async () => {
-      const one = await apiGet<{ status: string; profile?: ProfileModel }>(`/api/app/profile?view=user&username=${encodeURIComponent(username)}`);
-      if (!one.ok) return;
-      if (one.data.status === "ok" && one.data.profile) show(one.data.profile);
-      else if (one.data.status === "self") { const mine = await apiGet<MyProfileReply>("/api/app/profile"); if (mine.ok && mine.data.page?.status === "ok") show(mine.data.page.profile); }
-    })();
-    return () => { on = false; };
-  }, [profile, mock]);
   const [now, setNow] = useState(Date.now);
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
 
   const source = rounds.find((r) => r.key === roundKey);
   const paint = teamPaint({ teamColors });
   const round = data?.round, viewer = data?.viewer;
-  // Settings always show the organizer's setup (in a mock too, whatever pill is picked).
+  // Settings always show the organizer's setup; a mock runs the same way (owner 2026-12-17: no format pills).
   const settingsType = mock ? mockLive.organizerType : round?.type ?? source?.type;
   useEffect(() => {
     if (!viewer || choseInitialTeam.current) return;
@@ -179,7 +156,8 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
   const [stats, setStats] = useState<Record<string, { handicap: number | null; average: number | null }>>({});
   const people = (data?.members ?? []).map((m) => `${m.profileId}:${m.username ?? ""}`).join(",");
   useEffect(() => {
-    if (mock || !people) return;
+    // The mock (owner 2026-12-17) shows the same stats as the real room.
+    if (!people) return;
     let on = true;
     const fromProfile = (profile: ProfileModel) => {
       const rounds = profile.rounds.status === "ok" ? profile.rounds.value : [];
@@ -210,6 +188,63 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
   const locked = !mock && !!source?.locked && !data?.completed;
   // The mock player acts for both teams.
   const canActFor = (team: Side) => mock || (!!viewer && mayActFor(viewer, team));
+  // Tapping a name (owner 2026-12-17): their profile stats as one easy list, the same stats as a live round's player card.
+  type StatRow = { label: string; value: string; n: number | null; higher: boolean };
+  const [statCache, setStatCache] = useState<Record<string, StatRow[]>>({});
+  // Matchup Stats (owner 2026-12-17): a button on Available Players opens one column per player (2 for singles, 4 for
+  // pairs), each with a drop-down of that team's players still to pick for this round (plus anyone already put forward in
+  // the match on turn, so a captain can compare against who they'd face).
+  const [matchupOpen, setMatchupOpen] = useState(false);
+  const [matchupPicks, setMatchupPicks] = useState<(string | null)[]>([]);
+  const matchupPool = (team: Side): SelectionMember[] => {
+    if (!data) return [];
+    const open = selectionAvailability(data, team);
+    const left = open.hidden ? data.rosters[team].map((id) => member(id)).filter((m): m is SelectionMember => !!m) : open.players;
+    const turn = data.turn;
+    const facing = turn && !turn.opening && turn.team !== team ? data.spots.filter((x) => x.match === turn.match && x.team === team && x.submitted && x.profileId).map((x) => member(x.profileId)).filter((m): m is SelectionMember => !!m) : [];
+    return [...facing, ...left.filter((m) => !facing.some((f) => f.profileId === m.profileId))];
+  };
+  const matchupPerSide = Math.min(2, Math.max(1, data?.round.perSide ?? 1));
+  const openMatchup = () => {
+    // Start with the first players in each team's list (who they'd face first, when responding).
+    const picks: (string | null)[] = [];
+    for (const team of [0, 1] as const) { const pool = matchupPool(team); for (let i = 0; i < matchupPerSide; i++) picks.push(pool[i]?.profileId ?? null); }
+    setMatchupPicks(picks); setMatchupOpen(true);
+  };
+  const matchupMembers = matchupOpen ? matchupPicks.map((id) => member(id)).filter((m): m is SelectionMember => !!m) : [];
+  const shown = [...(profile ? [profile] : []), ...matchupMembers];
+  const shownKey = shown.map((m) => m.profileId).join(",");
+  useEffect(() => {
+    if (!shown.length) return;
+    let on = true;
+    const value = (unit: string, n: number) => unit === "pct" ? `${n}%` : unit === "toPar" ? (n > 0 ? `+${n.toFixed(1)}` : n === 0 ? "E" : n.toFixed(1)) : n.toFixed(1);
+    const rowsFrom = (p: ProfileModel): StatRow[] => {
+      const rounds: TripRound[] = (p.rounds.status === "ok" ? p.rounds.value : []).map((r) => ({ ...r, profileId: "me" }));
+      const found = playerStats(rounds, () => "me");
+      return PLAYER_STAT_DEFS.map((def) => {
+        const n = found.find((x) => x.id === def.id)?.ranking[0]?.value;
+        return { label: def.label, value: n === undefined ? "—" : value(def.unit, n), n: n ?? null, higher: def.higher };
+      });
+    };
+    for (const m of shown) {
+      if (statCache[m.profileId] || !m.username) continue;
+      const username = m.username;
+      void (async () => {
+        const one = await apiGet<{ status: string; profile?: ProfileModel }>(`/api/app/profile?view=user&username=${encodeURIComponent(username)}`);
+        if (!one.ok) return;
+        let model: ProfileModel | null = one.data.status === "ok" && one.data.profile ? one.data.profile : null;
+        if (!model && one.data.status === "self") { const mine = await apiGet<MyProfileReply>("/api/app/profile"); if (mine.ok && mine.data.page?.status === "ok") model = mine.data.page.profile; }
+        if (on && model) { const rows = rowsFrom(model); setStatCache((c) => ({ ...c, [m.profileId]: rows })); }
+      })();
+    }
+    return () => { on = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shownKey, mock]);
+  const rowsOf = (m: SelectionMember): StatRow[] => [
+    { label: "Handicap", value: formatHandicapIndex(stats[m.profileId]?.handicap ?? null), n: stats[m.profileId]?.handicap ?? null, higher: false },
+    { label: "Average score", value: String(stats[m.profileId]?.average ?? "—"), n: stats[m.profileId]?.average ?? null, higher: false },
+    ...(statCache[m.profileId] ?? PLAYER_STAT_DEFS.map((def) => ({ label: def.label, value: "—", n: null, higher: def.higher }))),
+  ];
   // Manual (boxes): the organizer places everyone; it stays editable until Confirm.
   const manual = round?.type === "Manual";
   const active = !!data?.started && (manual ? !data.confirmed : !data.completed) && !locked;
@@ -365,18 +400,12 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
           </View>
         </GoldBox>
         </View>
-        {mock && <View style={styles.mockPills} accessibilityRole="tablist" accessibilityLabel="How the mock runs">
-          {MOCK_PILLS.map((pill) => { const on = mockLive.type === pill.type; return <Pressable key={pill.type} accessibilityRole="tab" accessibilityState={{ selected: on }}
-            onPress={() => { if (!on) { mockLive.setType(pill.type); setTarget(null); snapSheet(0); } }} style={[styles.mockPill, on && styles.mockPillOn]}>
-            <Text style={[styles.mockPillText, on && styles.mockPillTextOn]}>{pill.label}</Text></Pressable>; })}
-        </View>}
-
         <View style={[styles.controls, active && styles.controlsActive]} accessibilityLabel="Selection controls">
           {showSelectionMade ? <Text style={styles.clockTitle} accessibilityLiveRegion="polite">Selection made</Text>
             : active && clockTeams.length > 0 && <View style={styles.clockInfo}><Text style={styles.clockTitle}>{round?.type === "Response" && data?.turn && !data.turn.opening ? `${label(data.turn.team)} Response` : `${clockTeams.map(label).join(" & ")}'s Selection`}</Text>{remaining !== null && <Text style={styles.timer} accessibilityRole="timer">{countdown}</Text>}</View>}
           {!showSelectionMade && !data?.completed && !!status && <Text style={styles.status} accessibilityLiveRegion="polite">{status}</Text>}
           {/* Owner 2026-12-16: only the organizer starts it (Randomized draws straight away); the whole trip gets a push. */}
-          {viewer?.isOrganizer && data && !data.started && !locked && <Pressable accessibilityRole="button" disabled={live.busy || !!data.startError}
+          {!mock && viewer?.isOrganizer && data && !data.started && !locked && <Pressable accessibilityRole="button" disabled={live.busy || !!data.startError}
             onPress={() => void live.act({ action: round?.type === "Randomized" ? "randomize" : "start" })} style={[styles.confirm, { alignSelf: "center" }, (live.busy || !!data.startError) && styles.dim]}>
             <Text style={styles.confirmText}>Start Match Selection</Text></Pressable>}
         </View>
@@ -424,7 +453,14 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
           </View>
           <View {...pan.panHandlers} accessible accessibilityRole="button" accessibilityState={{ expanded: sheetLevel > 0 }} accessibilityHint="Drag up or down, or tap to change the panel height" onAccessibilityTap={() => snapSheet(sheetLevel === 0 ? 1 : sheetLevel === 1 ? 2 : 0)} style={styles.handle}>
             <View style={styles.grabber} />
-            <View style={styles.handleRow}><Text style={styles.handleText}>Available Players</Text>{!!source && <Text style={styles.handleRound}>{`Round ${source.number}`}</Text>}</View>
+            {/* Owner 2026-12-17: Available Players on the left, the round in the middle, Matchup Stats on the right. */}
+            <View style={styles.handleRow}>
+              {/* The round sits dead centre across the whole row, whatever the two ends measure. */}
+              {!!source && <Text pointerEvents="none" style={styles.handleRound} numberOfLines={1}>{`Round ${source.number}`}</Text>}
+              <Text style={styles.handleText} numberOfLines={1}>Available Players</Text>
+              {!!data && <Pressable accessibilityRole="button" accessibilityLabel="Matchup stats" onPress={openMatchup} hitSlop={8} style={styles.matchupButton}>
+                <Text style={styles.matchupButtonText} numberOfLines={1}>Matchup Stats</Text></Pressable>}
+            </View>
           </View>
           {sheetLevel > 0 && <>
             <View style={styles.teamTabs} accessibilityRole="tablist">{([0, 1] as const).map(team => <Pressable key={team} accessibilityRole="tab" accessibilityLabel={`${label(team)} available players`} accessibilityState={{ selected: playerTeam === team }}
@@ -442,7 +478,7 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
                         <View style={styles.rowStats}><Text style={styles.rowStat}>{`HCP ${formatHandicapIndex(stats[m.profileId]?.handicap ?? null)}`}</Text><Text style={styles.rowStat}>{`Avg ${stats[m.profileId]?.average ?? "—"}`}</Text></View></View>
                     </Pressable>
                     {/* Owner 2026-12-17: only that team's captain or co-captain gets the button (the organizer only on Manual). */}
-                    {nextOpen(playerTeam) && (mock || (manual ? !!viewer?.isOrganizer : viewer?.captainOf === playerTeam)) && <Pressable accessibilityRole="button" disabled={live.busy} accessibilityLabel={`Select ${m.name}`} onPress={() => { const next = nextOpen(playerTeam); if (next) { setTarget(next); void live.act({ action: "place", round: roundKey, ...next, player: m.profileId }); } }} style={styles.pick}><Text style={styles.pickText}>Select</Text></Pressable>}
+                    {nextOpen(playerTeam) && (mock || (manual ? !!viewer?.isOrganizer : viewer?.captainOf === playerTeam)) && <Pressable accessibilityRole="button" disabled={live.busy} accessibilityLabel={`Draft ${m.name}`} onPress={() => { const next = nextOpen(playerTeam); if (next) { setTarget(next); void live.act({ action: "place", round: roundKey, ...next, player: m.profileId }); } }} style={styles.pick}><Text style={styles.pickText}>Draft</Text></Pressable>}
                   </View>)}
               </View>
             </ScrollView>
@@ -457,7 +493,6 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
             <Text style={styles.selectionSettingsText}>Date: {source?.when || "Not set"}</Text>
             {settingsType === "Ranks" && round && <Text style={styles.selectionSettingsText}>Time to select: {round.rankMinutes} min</Text>}
             {settingsType === "Response" && round && <><Text style={styles.selectionSettingsText}>Put forward: {round.putForwardMinutes} min</Text><Text style={styles.selectionSettingsText}>Response: {round.responseMinutes} min</Text></>}
-            {mock && <Text style={styles.selectionSettingsText}>Set by the organizer. Your mock runs the way you pick below the board.</Text>}
             {viewer?.isOrganizer && !mock && <Pressable accessibilityRole="button" onPress={onSettings}><Text style={styles.link}>Edit Match Selection settings</Text></Pressable>}
             {viewer?.isOrganizer && data?.started && !data.confirmed && <Pressable accessibilityRole="button" disabled={live.busy} onPress={() => mock ? void live.act({ action: "reset" }).then((ok) => { if (ok) { setTarget(null); snapSheet(0); setSettingsExpanded(false); } }) : Alert.alert("Reset this round's selection?", "This deletes all selection progress for this round. You will need to start again.", [
               { text: "Cancel", style: "cancel" }, { text: "Reset selection", style: "destructive", onPress: async () => { if (await live.act({ action: "reset" })) { setTarget(null); snapSheet(0); setSettingsExpanded(false); } } },
@@ -468,21 +503,91 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
         {profile && <Modal visible transparent animationType="fade" onRequestClose={() => setProfile(null)}>
           <Pressable style={styles.overlay} onPress={() => setProfile(null)}>
             <GoldBox style={styles.profile}>
-              <Avatar name={profile.name} photoUrl={profile.avatarUrl} size={56} />
-              <Text style={styles.teamName}>{profile.name}</Text>
-              <ScrollView style={{ alignSelf: "stretch", maxHeight: 420 }}><View style={styles.statList}>
-                {[{ label: "Handicap", value: formatHandicapIndex(stats[profile.profileId]?.handicap ?? null) }, { label: "Average score", value: String(stats[profile.profileId]?.average ?? "—") },
-                  ...(profileStats?.id === profile.profileId ? profileStats.rows : PLAYER_STAT_DEFS.map((def) => ({ label: def.label, value: "—" })))].map((row, i) =>
-                  <View key={row.label} style={[styles.statLine, i > 0 && styles.statLineRule]}>
-                    <Text style={styles.statLabel} numberOfLines={1}>{row.label}</Text><Text style={styles.statValue}>{row.value}</Text>
-                  </View>)}
-              </View></ScrollView>
+              {(() => {
+                return <>
+                  <Avatar name={profile.name} photoUrl={profile.avatarUrl} size={56} />
+                  <Text style={styles.teamName}>{profile.name}</Text>
+                  <ScrollView style={{ alignSelf: "stretch", maxHeight: 420 }}><View style={styles.statList}>
+                    {rowsOf(profile).map((row, i) => <View key={row.label} style={[styles.statLine, i > 0 && styles.statLineRule]}>
+                      <Text style={styles.statLabel} numberOfLines={1}>{row.label}</Text><Text style={styles.statValue}>{row.value}</Text>
+                    </View>)}
+                  </View></ScrollView>
+                </>;
+              })()}
             </GoldBox>
           </Pressable>
         </Modal>}
+        {matchupOpen && <MatchupStats perSide={matchupPerSide} picks={matchupPicks} onPick={(i, id) => setMatchupPicks((p) => p.map((x, k) => (k === i ? id : x)))}
+          pools={[matchupPool(0), matchupPool(1)]} member={member} rowsOf={rowsOf} teamNames={[label(0), label(1)]} teamColors={[paint[0].glow, paint[1].glow]}
+          round={source?.number ?? null} onClose={() => setMatchupOpen(false)} />}
       </FullScreenPage>
   );
   return embedded ? content : <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>{content}</Modal>;
+}
+
+/** Matchup Stats (owner 2026-12-17): one column per player, team against team, with a drop-down of players on each. */
+function MatchupStats({ perSide, picks, onPick, pools, member, rowsOf, teamNames, teamColors, round, onClose }: {
+  perSide: number; picks: (string | null)[]; onPick: (column: number, id: string) => void; pools: [SelectionMember[], SelectionMember[]];
+  member: (id: string | null) => SelectionMember | undefined; rowsOf: (m: SelectionMember) => { label: string; value: string; n: number | null; higher: boolean }[];
+  teamNames: [string, string]; teamColors: [string, string]; round: number | null; onClose: () => void;
+}) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const [choosing, setChoosing] = useState<number | null>(null);
+  // Owner 2026-12-17: every stat on the card at once (Handicap, Average score and the full list), the card as tall as it needs.
+  const { height: screenHeight } = useWindowDimensions();
+  const columns = picks.map((id, i) => ({ i, team: (i < perSide ? 0 : 1) as Side, who: member(id) ?? null }));
+  const blank = rowsOf({ profileId: "", name: "" } as SelectionMember).map((r) => ({ ...r, value: "—", n: null }));
+  const cols = columns.map((c) => (c.who ? rowsOf(c.who) : blank));
+  const cell = (c: (typeof columns)[number]) => <Pressable key={c.i} accessibilityRole="button" accessibilityLabel={`${teamNames[c.team]} player: ${c.who?.name ?? "choose"}. Change`}
+    onPress={() => setChoosing(c.i)} style={[styles.matchupHead, { borderBottomColor: teamColors[c.team] }]}>
+    {c.who ? <Avatar name={c.who.name} photoUrl={c.who.avatarUrl} size={36} /> : <View style={styles.matchupEmpty} />}
+    <Text style={styles.matchupName} numberOfLines={1}>{c.who ? c.who.name.split(" ")[0] : "Choose"}</Text>
+  </Pressable>;
+  const left = columns.filter((c) => c.team === 0), right = columns.filter((c) => c.team === 1);
+  return <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+    <Pressable style={styles.overlay} onPress={onClose}>
+      <Pressable onPress={() => {}} style={{ alignSelf: "stretch" }}>
+      <GoldBox style={[styles.profile, styles.matchupBox]}>
+        <View style={styles.matchupTop}>
+          <BackButton onPress={onClose} />
+          <Text style={[styles.teamName, styles.matchupTitle]} numberOfLines={1}>{round ? `Matchup Stats  Round ${round}` : "Matchup Stats"}</Text>
+        </View>
+        <View style={styles.matchupRow}>
+          <View style={styles.matchupLabel} />
+          {left.map(cell)}<Text style={styles.matchupVs}>VS</Text>{right.map(cell)}
+        </View>
+        <ScrollView style={{ alignSelf: "stretch", maxHeight: screenHeight * 0.72 }}><View style={styles.statList}>
+          {cols[0].map((row, r) => {
+            const known = cols.map((c) => c[r].n).filter((n): n is number => n != null);
+            const best = known.length > 1 && new Set(known).size > 1 ? (row.higher ? Math.max(...known) : Math.min(...known)) : null;
+            const value = (c: (typeof columns)[number]) => <Text key={c.i} style={[styles.statValue, styles.matchupValue, best != null && cols[c.i][r].n === best && { color: colors.goldBright }]} numberOfLines={1}>{cols[c.i][r].value}</Text>;
+            return <View key={row.label} style={[styles.statLine, styles.matchupLine, r > 0 && styles.statLineRule]}>
+              <Text style={[styles.statLabel, styles.matchupLabel]} numberOfLines={2}>{row.label}</Text>
+              {left.map(value)}<View style={styles.matchupVsSpace} />{right.map(value)}
+            </View>;
+          })}
+        </View></ScrollView>
+      </GoldBox>
+      </Pressable>
+      {choosing !== null && <Modal visible transparent animationType="fade" onRequestClose={() => setChoosing(null)}>
+        <Pressable style={styles.overlay} onPress={() => setChoosing(null)}>
+          <GoldBox style={styles.profile}>
+            <Text style={styles.teamName}>{teamNames[columns[choosing].team]}</Text>
+            <ScrollView style={{ alignSelf: "stretch", maxHeight: 380 }}>
+              {pools[columns[choosing].team].length ? pools[columns[choosing].team].map((m) => {
+                const taken = picks.some((id, k) => id === m.profileId && k !== choosing);
+                return <Pressable key={m.profileId} accessibilityRole="button" disabled={taken} onPress={() => { onPick(choosing, m.profileId); setChoosing(null); }}
+                  style={[styles.matchupOption, taken && styles.dim, picks[choosing] === m.profileId && styles.matchupOptionOn]}>
+                  <Avatar name={m.name} photoUrl={m.avatarUrl} size={30} /><Text style={styles.rowName} numberOfLines={1}>{m.name}</Text>
+                </Pressable>;
+              }) : <Text style={styles.small}>No players left</Text>}
+            </ScrollView>
+          </GoldBox>
+        </Pressable>
+      </Modal>}
+    </Pressable>
+  </Modal>;
 }
 
 export function SelectionReveal({ children, token, team, width, reduceMotion }: { children: ReactNode; token?: { id: number; delay: number; buzz: boolean }; team: Side; width: number; reduceMotion: boolean }) {
@@ -522,11 +627,6 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   pageTitle: { position: "absolute", left: 60, right: 60, fontFamily: fonts.bold, fontSize: 24, color: colors.cream, textAlign: "center" },
   summaryTop: { minHeight: 62, alignItems: "center", justifyContent: "center", paddingHorizontal: 12, paddingVertical: 6, gap: 2 },
   startNow: { position: "absolute", right: 8, top: 8, minHeight: 32, justifyContent: "center", paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.goldBright },
-  mockPills: { flexDirection: "row", gap: 8, justifyContent: "center", flexWrap: "wrap" },
-  mockPill: { minHeight: minTap, paddingHorizontal: 14, justifyContent: "center", borderRadius: radius.pill, borderWidth: 1, borderColor: colors.tripPillLine, backgroundColor: colors.tripPillFill },
-  mockPillOn: { backgroundColor: colors.goldBright, borderColor: colors.goldBright },
-  mockPillText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.tripGold },
-  mockPillTextOn: { color: colors.maroon900 },
   startNowText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.maroon900 },
   selectionGear: { position: "absolute", left: 8, top: 6, width: 36, height: 36, alignItems: "center", justifyContent: "center" },
   settingsBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(0,0,0,0.45)" },
@@ -615,11 +715,27 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   sheetGlow: { position: "absolute", top: 0, bottom: 0, left: 0, right: 0 },
   handle: { alignItems: "center", paddingVertical: 8, gap: 6 },
   grabber: { width: 40, height: 4, borderRadius: 2, backgroundColor: colors.boardBorder },
-  handleText: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
-  handleRow: { flexDirection: "row", alignItems: "baseline", gap: 10 },
-  handleRound: { fontFamily: fonts.semibold, fontSize: 13, color: colors.goldBright },
+  handleText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
+  handleRow: { alignSelf: "stretch", flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14, minHeight: 28 },
+  handleRound: { position: "absolute", left: 0, right: 0, fontFamily: fonts.bold, fontSize: 18, color: colors.white, textAlign: "center" },
   rowStats: { flexDirection: "row", gap: 10, marginTop: 1 },
   statList: { alignSelf: "stretch", marginTop: 8 },
+  matchupButton: { flexShrink: 0, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.goldBright },
+  matchupButtonText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.goldBright },
+  matchupTop: { alignSelf: "stretch", flexDirection: "row", alignItems: "center", minHeight: 36, paddingLeft: 8 },
+  matchupTitle: { position: "absolute", left: 56, right: 56, textAlign: "center" },
+  matchupBox: { width: "100%", paddingHorizontal: 10, paddingVertical: 14, gap: 8 },
+  matchupLine: { paddingVertical: 6 },
+  matchupRow: { alignSelf: "stretch", flexDirection: "row", alignItems: "flex-end" },
+  matchupLabel: { width: 86 },
+  matchupHead: { flex: 1, alignItems: "center", gap: 3, paddingBottom: 6, borderBottomWidth: 2 },
+  matchupEmpty: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderStyle: "dashed", borderColor: colors.cream },
+  matchupName: { fontFamily: fonts.bold, fontSize: 12, color: colors.white, maxWidth: "100%" },
+  matchupVs: { width: 22, textAlign: "center", fontFamily: fonts.bold, fontSize: 11, color: colors.goldBright, paddingBottom: 24 },
+  matchupVsSpace: { width: 22 },
+  matchupValue: { flex: 1, textAlign: "center", fontSize: 13 },
+  matchupOption: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, paddingHorizontal: 6, borderRadius: 10 },
+  matchupOptionOn: { backgroundColor: "rgba(255,255,255,0.1)" },
   statLine: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 7 },
   statLineRule: { borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
   statLabel: { flexShrink: 1, fontFamily: fonts.regular, fontSize: 14, color: colors.cream },

@@ -7,6 +7,7 @@ import type { TripStatsRow, TripStatsTotals } from "@/lib/platform/tripStats";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { GoldBox } from "./GoldBox.tsx";
+import { TripStatDetail, type StatDetail } from "./TripStatDetail.tsx";
 
 /**
  * Golf → Stats in the app (website GolfTripStats, project_specs.md Golf Trips part 2d slice 2): the trip's stats from
@@ -94,34 +95,43 @@ function CourseView({ rounds, nameOf }: { rounds: TripRound[]; nameOf: (id: stri
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const c = courseInsights(rounds, nameOf);
-  const tiles: { label: string; main: string; sub: string; hard: boolean }[] = [
-    ...(c.hardestHole ? [{ label: "Hardest hole", main: toPar(c.hardestHole.avgToPar), sub: holeLine(c.hardestHole), hard: true }] : []),
-    ...(c.easiestHole ? [{ label: "Easiest hole", main: toPar(c.easiestHole.avgToPar), sub: holeLine(c.easiestHole), hard: false }] : []),
-    ...(c.mostBirdied ? [{ label: "Most birdies", main: `${c.mostBirdied.birdies} of ${c.mostBirdied.plays}`, sub: holeLine(c.mostBirdied), hard: false }] : []),
-    ...(c.mostBogeyed ? [{ label: "Most bogeys", main: `${c.mostBogeyed.bogeys} of ${c.mostBogeyed.plays}`, sub: holeLine(c.mostBogeyed), hard: true }] : []),
-    ...(c.hardestStretch ? [{ label: "Hardest stretch", main: toPar(c.hardestStretch.avgToPar), sub: stretchLine(c.hardestStretch), hard: true }] : []),
-    ...(c.easiestStretch ? [{ label: "Easiest stretch", main: toPar(c.easiestStretch.avgToPar), sub: stretchLine(c.easiestStretch), hard: false }] : []),
-    ...(c.bestRound ? [{ label: "Best round", main: `${c.bestRound.total} (${toPar(c.bestRound.toPar, 0)})`, sub: `${first(c.bestRound.name)} · ${shortCourse(c.bestRound.course)}`, hard: false }] : []),
-    ...(c.worstRound ? [{ label: "Toughest round", main: `${c.worstRound.total} (${toPar(c.worstRound.toPar, 0)})`, sub: `${first(c.worstRound.name)} · ${shortCourse(c.worstRound.course)}`, hard: true }] : []),
+  const [open, setOpen] = useState<StatDetail | null>(null);
+  // Every tile opens its detail (owner 2026-12-17): who made what on that hole / stretch, or that round's scorecard.
+  const hole = (label: string, h: HoleStat): StatDetail => ({ kind: "holes", title: label, course: h.course, from: h.hole, to: h.hole });
+  const tiles: { label: string; main: string; sub: string; hard: boolean; detail: StatDetail }[] = [
+    ...(c.hardestHole ? [{ label: "Hardest hole", main: toPar(c.hardestHole.avgToPar), sub: holeLine(c.hardestHole), hard: true, detail: hole("Hardest hole", c.hardestHole) }] : []),
+    ...(c.easiestHole ? [{ label: "Easiest hole", main: toPar(c.easiestHole.avgToPar), sub: holeLine(c.easiestHole), hard: false, detail: hole("Easiest hole", c.easiestHole) }] : []),
+    ...(c.mostBirdied ? [{ label: "Most birdies", main: `${c.mostBirdied.birdies} of ${c.mostBirdied.plays}`, sub: holeLine(c.mostBirdied), hard: false, detail: hole("Most birdies", c.mostBirdied) }] : []),
+    ...(c.mostBogeyed ? [{ label: "Most bogeys", main: `${c.mostBogeyed.bogeys} of ${c.mostBogeyed.plays}`, sub: holeLine(c.mostBogeyed), hard: true, detail: hole("Most bogeys", c.mostBogeyed) }] : []),
+    ...(c.hardestStretch ? [{ label: "Hardest stretch", main: toPar(c.hardestStretch.avgToPar), sub: stretchLine(c.hardestStretch), hard: true,
+      detail: { kind: "holes" as const, title: "Hardest stretch", course: c.hardestStretch.course, from: c.hardestStretch.from, to: c.hardestStretch.to } }] : []),
+    ...(c.easiestStretch ? [{ label: "Easiest stretch", main: toPar(c.easiestStretch.avgToPar), sub: stretchLine(c.easiestStretch), hard: false,
+      detail: { kind: "holes" as const, title: "Easiest stretch", course: c.easiestStretch.course, from: c.easiestStretch.from, to: c.easiestStretch.to } }] : []),
+    ...(c.bestRound ? [{ label: "Best round", main: `${c.bestRound.total} (${toPar(c.bestRound.toPar, 0)})`, sub: `${first(c.bestRound.name)}  ${shortCourse(c.bestRound.course)}`, hard: false,
+      detail: { kind: "round" as const, title: "Best round", index: c.bestRound.index } }] : []),
+    ...(c.worstRound ? [{ label: "Toughest round", main: `${c.worstRound.total} (${toPar(c.worstRound.toPar, 0)})`, sub: `${first(c.worstRound.name)}  ${shortCourse(c.worstRound.course)}`, hard: true,
+      detail: { kind: "round" as const, title: "Toughest round", index: c.worstRound.index } }] : []),
   ];
   // Every hole's colors (website GolfTripStats.module.css .mix).
   const t = c.totals, mix = [["Eagles+", t.eagles, "#e7c76a"], ["Birdies", t.birdies, "#8fd0a5"], ["Pars", t.pars, "rgba(251,248,241,0.55)"], ["Bogeys", t.bogeys, "#e0a17a"], ["Doubles+", t.doubles, "#d0606a"]] as const;
   const totalHoles = mix.reduce((a, [, n]) => a + n, 0);
   return <View>
     {c.courses.length > 0 && <>
-      <Text style={[styles.heading, { marginTop: 0 }]}>Courses · hardest first</Text>
+      <Text style={[styles.heading, { marginTop: 0 }]}>Courses  Hardest First</Text>
       <View style={{ gap: 2 }}>
         {c.courses.map((course, i) => <View key={course.course} style={[styles.ranked, i % 2 === 0 && styles.stripe]}><Text style={styles.rank}>{i + 1}</Text><Text style={styles.rankName} numberOfLines={1}>{courseDisplayName(course.course)}</Text><Text style={styles.rankValue}>{toPar(course.avgToPar, 1)}</Text></View>)}
       </View>
     </>}
     {/* Standout tiles: a red edge for the hard ones, green for the easy ones. */}
     <View style={styles.tiles}>
-      {tiles.map((tile) => <View key={tile.label} style={[styles.tile, { borderLeftColor: tile.hard ? HARD : EASY }]}>
+      {tiles.map((tile) => <Pressable key={tile.label} accessibilityRole="button" onPress={() => setOpen(tile.detail)}
+        style={({ pressed }) => [styles.tile, { borderLeftColor: tile.hard ? HARD : EASY }, pressed && { opacity: 0.7 }]}>
         <Text style={styles.tileLabel}>{tile.label}</Text>
         <Text style={styles.tileMain}>{tile.main}</Text>
         <Text style={styles.tileSub} numberOfLines={1}>{tile.sub}</Text>
-      </View>)}
+      </Pressable>)}
     </View>
+    {open && <TripStatDetail detail={open} rounds={rounds} nameOf={nameOf} onClose={() => setOpen(null)} />}
     <Text style={styles.heading}>By par</Text>
     <View style={styles.parRow}>{c.byPar.map((p) => <View key={p.par} style={styles.parTile}><Text style={styles.parLabel}>Par {p.par}s</Text><Text style={styles.parValue}>{p.avgToPar === null ? "—" : toPar(p.avgToPar)}</Text></View>)}</View>
     {totalHoles > 0 && <>

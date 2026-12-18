@@ -19,7 +19,7 @@ async function savePOST(request: Request, { params }: Context) {
   const { tripId } = await params;
   const view = await getGolfTrip(tripId);
   if (view.status !== "ok") return NextResponse.json({ error: "Trip not found." }, { status: view.status === "signed-out" ? 401 : 404 });
-  if (!view.viewer.isOrganizer) return NextResponse.json({ error: "Only the organizer can manage co-organizers." }, { status: 403 });
+  if (!view.viewer.isOwner) return NextResponse.json({ error: "Only the organizer can manage co-organizers." }, { status: 403 });
   const input = await request.json().catch(() => null);
   if (!input || typeof input.memberId !== "string" || typeof input.enabled !== "boolean" || !view.trip.members.some(m => m.id === input.memberId && m.role === "member" && m.profileId && m.invitationStatus === "accepted")) return NextResponse.json({ error: "Choose an accepted trip member." }, { status: 400 });
   // One co-organizer per trip (owner 2026-12-06).

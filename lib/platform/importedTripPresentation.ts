@@ -29,6 +29,8 @@ export interface ImportedTripView {
   results: PastTripResults;
   /** The Stats section, from the hole-by-hole cards that have pars (null when no card has any). */
   tripStats: TripStatsView | null;
+  /** Per round (owner 2026-12-17): false when that round kept no stats, so the match boxes only show stats that exist. */
+  roundStats: Record<string, boolean>;
   /** Shown above the trip: the final team score and the champion, by name. */
   headline: { team: string | null; champion: string | null };
 }
@@ -121,7 +123,7 @@ export function importedTripView(trip: ImportedTrip, members: SavedGolfTrip["mem
     const round = rounds.find((r) => r.number === m.round);
     const course = round?.course ?? "";
     const sidesShown = filledSides(m);
-    // What the match card shows (owner 2026-12-14): a Nassau round its points earned ("1½ PTS", the side with more
+    // What the match card shows (owner 2026-12-14): a Nassau round its points earned ("1½", the side with more
     // leads); any other round its result ("3&2", "1 UP", "FORFEIT").
     const nassau = round?.points === "nassau" && round.holes !== 9;
     const pts = nassau ? matchPoints(m, true) : null;
@@ -129,8 +131,8 @@ export function importedTripView(trip: ImportedTrip, members: SavedGolfTrip["mem
     const standing = leaderOf === "halved" ? { leader: null, up: 0 } : { leader: leaderOf === 0 ? "left" as const : "right" as const, up: 1 };
     // Nassau: each side shows its own points ("1½" and "½"); otherwise the leader shows how it ended ("3 & 2").
     const text = m.result === "Forfeit" ? "FORFEIT" : leaderOf === "halved" && !pts ? "AS"
-      : pts ? `${halves(Math.max(pts[0], pts[1]))} PTS` : m.result ? m.result.replace(/\s*&\s*/, " & ").toUpperCase() : "WON";
-    const sideScores: [string, string] | undefined = pts && m.result !== "Forfeit" ? [`${halves(pts[0])} PTS`, `${halves(pts[1])} PTS`] : undefined;
+      : pts ? halves(Math.max(pts[0], pts[1])) : m.result ? m.result.replace(/\s*&\s*/, " & ").toUpperCase() : "WON";
+    const sideScores: [string, string] | undefined = pts && m.result !== "Forfeit" ? [halves(pts[0]), halves(pts[1])] : undefined;
     // A finished match: 100 / 0 for the winner, 50 each when halved (matchWinPct's rule for a match that's over).
     const left = m.winner === "halved" ? 50 : m.winner === 0 ? 100 : 0;
     const sides: [GolfMatchSide, GolfMatchSide] = [FINAL_SIDE("", left), FINAL_SIDE("", 100 - left)];
@@ -191,6 +193,10 @@ export function importedTripView(trip: ImportedTrip, members: SavedGolfTrip["mem
     },
     teamNames: trip.teamNames,
     tripStats: statsFor(trip, members),
+    // Only that round's own cards (owner 2026-12-17): a shared-ball round (Alternate Shot, Scramble…) has no player
+    // stats, so none are shown, instead of the earlier round its leaderboard borrows.
+    roundStats: Object.fromEntries(rounds.map((r) => [String(r.number), ownBall(r.format) && r.stats !== false
+      && trip.scores.some((s) => s.round === r.number && [s.putts, s.fairway, s.green].some((a) => a?.some((v) => v !== null && v !== undefined)))])),
     results,
     headline: { team: teamLine, champion: trip.method ? championName ?? "Tied" : null },
   };
@@ -202,11 +208,13 @@ export function importedTripView(trip: ImportedTrip, members: SavedGolfTrip["mem
  */
 function statsFor(trip: ImportedTrip, members: SavedGolfTrip["members"]): TripStatsView | null {
   const STATS_TRIP = "imported";
+  const roundOf: number[] = []; // each card's trip round number, same order as cards
   const cards: PlayerRound[] = trip.scores.flatMap((score, i) => {
     const round = trip.rounds.find((r) => r.number === score.round);
     if (!round || !ownBall(round.format) || round.format === "Stableford") return [];
     const holes = cardHoles(round, score);
     if (holes.length !== 9 && holes.length !== 18) return [];
+    roundOf.push(round.number);
     return [{
       id: `imported-${i}`, profileId: score.player, source: "trip", tripId: STATS_TRIP, datePlayed: round.date ?? trip.startDate,
       course: { ref: null, name: round.course, place: "" }, tee: null, holesPlayed: holes.length as 9 | 18, format: round.format, holes,
@@ -218,5 +226,5 @@ function statsFor(trip: ImportedTrip, members: SavedGolfTrip["members"]): TripSt
   const name = (id: string) => trip.players.find((p) => p.id === id)?.name ?? members.find((m) => m.id === id)?.displayName ?? "Player";
   const totals = tripStats(cards, STATS_TRIP);
   return { players: totals.players.map((row) => ({ ...row, name: name(row.profileId) })), trip: totals.trip,
-    rounds: cards.map((c) => ({ profileId: c.profileId, course: c.course, holes: c.holes, total: c.total, holesPlayed: c.holesPlayed })) };
+    rounds: cards.map((c, i) => ({ profileId: c.profileId, course: c.course, holes: c.holes, total: c.total, holesPlayed: c.holesPlayed, roundNumber: roundOf[i] })) };
 }

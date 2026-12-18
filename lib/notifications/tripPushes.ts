@@ -319,3 +319,12 @@ export function pushRoundEndedEarly(tripId: string, roundNumber: number) {
   });
 }
 
+
+/** Asked to take over as organizer (owner 2026-12-17): the member asked hears it, so they can accept in Settings. */
+export function pushOrganizerOffer(tripId: string, organizerId: string, profileId: string) {
+  if (profileId === organizerId) return;
+  quietly(async () => {
+    const [who, trip] = await Promise.all([names([organizerId]), tripName(tripId)]);
+    await sendPush({ to: [profileId], kind: "organizerOffer", values: { Player: who.get(organizerId) ?? "The organizer", Trip: trip, "Trip ID": tripId }, groupId: tripId });
+  });
+}

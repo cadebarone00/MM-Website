@@ -87,7 +87,7 @@ test("past trip matches (owner 2026-12-14): an old forfeit with an empty side ge
   t.rounds = t.rounds.map((r) => r.number === n.round ? { ...r, points: "nassau" as const } : r);
   n.nassau = [0, 1, 0]; n.winner = 0; delete n.result;
   const shown = importedTripView(t).previewMatch.matches.find((m) => m.round === n.round && m.left && names(m.left).join() === names(importedTripView(t).previewMatch.matches.find((x) => x.round === n.round)!.left).join())!;
-  assert.equal(shown.result, "1½ PTS");
-  assert.deepEqual(shown.sideScores, ["1½ PTS", "½ PTS"]);
+  assert.equal(shown.result, "1½");
+  assert.deepEqual(shown.sideScores, ["1½", "½"]);
   assert.equal(shown.gross?.leader, "left");
 });

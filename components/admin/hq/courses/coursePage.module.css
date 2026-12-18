@@ -141,3 +141,6 @@ button.checkRow[aria-pressed="true"]{background:#e3eedd;box-shadow:inset 2px 0 0
 .new3d{margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:7px 16px;border:0;border-radius:5px;background:var(--hq-green);color:white;font-size:13px;font-weight:600;min-height:34px;cursor:pointer}
 .new3d:hover:not(:disabled){background:#1c4433}
 .new3d:disabled{opacity:.5}
+
+/* Go to an address above the map (owner 2026-12-17). */
+.addressSearch { display: grid; gap: 6px; margin: 4px 0 8px; }

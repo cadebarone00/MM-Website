@@ -8,7 +8,7 @@ import { apiRaw } from "./api.ts";
  * Mock Selection on the phone (docs/superpowers/specs/2026-12-06-mock-selection-design.md). Same shape as
  * useAppMatchSelection so the Selection Room draws it unchanged, but it only READS the real box once (players, teams,
  * rounds, the organizer's timers), then runs the shared rules locally. Nothing is ever sent; closing the room drops it.
- * `type` / `setType` are the Manual / Response / Ranks / Random pills (switching clears the board).
+ * The mock runs the organizer's own format (owner 2026-12-17: the format pills are gone); `setType` is kept for the dev screen.
  */
 export function useMockMatchSelection(tripId: string, round: string | null, box: string | null) {
   const [base, setBase] = useState<MockBase | null>(null);
@@ -54,6 +54,14 @@ export function useMockMatchSelection(tripId: string, round: string | null, box:
     if (out.error) { setMessage(out.error); return false; }
     setState(out.state); setNow(at); setMessage("");
     return true;
+  }, [base, type, state]);
+
+  // Owner 2026-12-17: no Start button in a mock; it starts the moment it loads.
+  useEffect(() => {
+    if (!base || state) return;
+    const at = Date.now();
+    const out = mockAct(base, type, null, { action: type === "Randomized" ? "randomize" : "start" } as BoxAction, at);
+    if (!out.error) { setState(out.state); setNow(at); }
   }, [base, type, state]);
 
   const setType = useCallback((next: MockType) => { setTypeState(next); setState(null); setMessage(""); }, []);

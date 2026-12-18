@@ -26,5 +26,5 @@ export function tapInStats({ savedTrip, scoring }: SpectatorTrip): TripStatsView
   });
   const totals = tripStats(rounds, savedTrip.trip.id);
   return { ...totals, players: totals.players.map(player => ({ ...player,
-    name: savedTrip.members.find(member => member.profileId === player.profileId)?.displayName ?? "Player" })), rounds };
+    name: savedTrip.members.find(member => member.profileId === player.profileId)?.displayName ?? "Player" })), rounds: rounds.map(r => ({ ...r, roundNumber: scoring.roundNumber })) };
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { courseInsights, playerStats, type TripRound } from "./tripInsights";
+import { courseInsights, playerStats, standoutPlays, type TripRound } from "./tripInsights";
 
 const PAR = [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5];
 function round(profileId: string, course: string, over: number[], extra: Partial<TripRound["holes"][number]> = {}): TripRound {
@@ -35,4 +35,13 @@ test("individual view: bounce back, fall off, par types and putts rank best firs
 test("not enough chances: a stat with too few holes is left out rather than showing 100% from one hole", () => {
   const stats = playerStats([round("a", "X", [1, -1])], name);
   assert.equal(stats.find((s) => s.id === "bounceBack"), undefined);
+});
+
+test("tap a Course tile (owner 2026-12-17): everyone's play of that hole / stretch, best first; best round knows its round", () => {
+  const rounds = [round("a", "Easy CC", [0, 1, -1]), round("b", "Easy CC", [-1, 0, 2]), round("c", "Other GC", [])];
+  assert.deepEqual(standoutPlays(rounds, name, "Easy CC", 1), [{ name: "B", strokes: [3], toPar: -1 }, { name: "A", strokes: [4], toPar: 0 }]);
+  assert.deepEqual(standoutPlays(rounds, name, "Easy CC", 1, 3), [{ name: "A", strokes: [4, 6, 2], toPar: 0 }, { name: "B", strokes: [3, 5, 5], toPar: 1 }]);
+  const c = courseInsights(rounds, name);
+  assert.equal(rounds[c.bestRound!.index].profileId, "a");
+  assert.equal(rounds[c.worstRound!.index].profileId, "b");
 });

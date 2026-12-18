@@ -8,10 +8,10 @@ import { tripStats, type TripStatsRow, type TripStatsTotals } from "./tripStats"
  * same round number replace earlier ones.
  */
 export function liveTripStats(tripId: string, played: TripRoundScoring[], members: { profileId: string; name: string }[]):
-  { players: (TripStatsRow & { name: string })[]; trip: TripStatsTotals | null; rounds: PlayerRound[] } {
+  { players: (TripStatsRow & { name: string })[]; trip: TripStatsTotals | null; rounds: (PlayerRound & { roundNumber: number })[] } {
   const byNumber = new Map<number, TripRoundScoring>();
   for (const round of played) byNumber.set(round.roundNumber, round);
-  const rounds: PlayerRound[] = [];
+  const rounds: (PlayerRound & { roundNumber: number })[] = [];
   for (const round of byNumber.values()) {
     const pars = round.pars?.pars ?? [];
     for (const { profileId } of members) {
@@ -21,7 +21,7 @@ export function liveTripStats(tripId: string, played: TripRoundScoring[], member
       if (holes.length !== 18) continue;
       rounds.push({ id: `${round.roundId}:${profileId}`, profileId, source: "trip", tripId, datePlayed: "", course: { ref: round.pars?.courseRef ?? null, name: round.pars?.courseName ?? "", place: "" },
         tee: null, holesPlayed: 18, format: "", holes, total: holes.reduce((sum, h) => sum + h.strokes, 0), countsForHandicap: false, notCountedReason: null,
-        differential: null, enteredBy: "player", status: "submitted" });
+        differential: null, enteredBy: "player", status: "submitted", roundNumber: round.roundNumber });
     }
   }
   const stats = tripStats(rounds, tripId);

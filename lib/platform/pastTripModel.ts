@@ -402,7 +402,7 @@ export function checkDraft(draft: TripDraft, today: string): { trip: ImportedTri
   });
 
   // Kept scores: an individual winner's rounds, Counting Scores, and (hole by hole) every own-ball match round.
-  const keepScore = (s: TripDraft["scores"][number]) => { const f = round(s.round)?.format; return !onlyWinner && (solo || f === COUNTING || (strokes && !!f && ownBall(f)) || (remember === "holes" && !!f && isMatchRound(kind, f) && ownBall(f))); };
+  const keepScore = (s: TripDraft["scores"][number]) => { const f = round(s.round)?.format; return !onlyWinner && (solo || f === COUNTING || (strokes && !!f && ownBall(f)) || (!!f && isMatchRound(kind, f) && ownBall(f))); };
   draft.scores.forEach((s, i) => {
     const r = round(s.round), p = player(s.player);
     if (!keepScore(s)) return;
@@ -598,9 +598,14 @@ export function forfeitWinnerOf(m: TripDraft["matches"][number]): 0 | 1 | null {
   if (m.forfeit === 1) return 0;
   return m.sides[0].length && !m.sides[1].length ? 0 : m.sides[1].length && !m.sides[0].length ? 1 : null;
 }
-export function draftMatchResult(draft: TripDraft, m: TripDraft["matches"][number]) {
+export function draftMatchResult(draft: TripDraft, m: TripDraft["matches"][number]): { winner: MatchWinner; nassau?: [MatchWinner, MatchWinner, MatchWinner]; result?: string } | null {
   const r = draft.rounds.find((x) => x.number === m.round);
   if (!r?.format) return null;
   if (m.forfeit !== undefined) { const w = forfeitWinnerOf(m); return w === null ? null : { winner: w, result: "Forfeit" }; }
+  // "Who won the matches" (owner 2026-12-17): the picked winner (and Nassau parts) is the result.
+  if ((draft.remember ?? "matches") !== "holes") {
+    const parts = m.nassau && m.nassau.length === 3 && m.nassau.every((x) => x !== null) ? m.nassau as [MatchWinner, MatchWinner, MatchWinner] : undefined;
+    return m.winner === null ? null : { winner: m.winner, ...(parts && r.points === "nassau" ? { nassau: parts } : {}) };
+  }
   return matchFromHoles(draft, m, r, (id) => draft.players.find((p) => p.id === id));
 }
