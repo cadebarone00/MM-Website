@@ -4,6 +4,10 @@
 - One click on the photo drops that shape at a normal tee size (Rectangle 12 × 8 yd, Square 10 × 10, Oval 12 × 8, Circle 10 across), turned to face down the hole. Fix it afterwards the same way as now: drag dots, Ctrl+S to resize, Ctrl+R to turn.
 - The dropdown remembers the last shape picked while you work, so a course of round tees is one click each.
 - Optional (owner to confirm): the same one-click Oval / Circle for **Green** and **Bunker** (green about 30 × 25 yd, bunker about 12 × 8), with "Draw it myself" as the default so tracing still works.
+- Fix (owner 2026-12-17): a new outline that crosses itself (e.g. a freehand fairway whose end runs over its start) is untangled before saving, keeping the big part, instead of being refused and vanishing.
+- Freehand (owner 2026-12-17) never drops a preset: the Shape dropdown hides and every outline, tees included, is traced by hand.
+- Stretch (owner 2026-12-17): ↕ Longer / Shorter (up-down the screen, i.e. down the hole) and ↔ Wider / Narrower (left-right), 5% each.
+- Move / delete (owner 2026-12-17): the card also has ← ↑ ↓ → (slides the whole shape 1 yard toward that edge of the screen) and Delete Shape (moved up from the bottom row).
 - Turn / resize buttons (owner 2026-12-17): the selected shape's card has ↺ Turn / ↻ Turn (5° each) and − Smaller / + Bigger (5% each), around its middle, saved quietly like a drag. Ctrl+R / Ctrl+S drags still work.
 - Shapes are saved exactly like hand-drawn ones (plain outlines), so yardages, GPS and 3D work unchanged.
 - Done = each preset drops at the right size and angle, can be reshaped and saves; tests cover the shape maths; root tsc, eslint and app-first pass.

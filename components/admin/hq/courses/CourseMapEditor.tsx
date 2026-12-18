@@ -5,7 +5,7 @@ import { TerraDraw, TerraDrawFreehandLineStringMode, TerraDrawFreehandMode, Terr
 import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import type { FeatureRevision } from "@/lib/platform/golfGps/courseMap/courseMapStore";
 import type { CourseView, HoleView } from "@/lib/platform/golfGps/courseMap/courseView";
-import { GEOMETRY_FOR_KIND, kindName, MAP_FEATURE_KINDS, toCoordinate, type CourseMapFeature, type MapFeatureKind, type MapGeometry } from "@/lib/platform/golfGps/courseMap/features";
+import { GEOMETRY_FOR_KIND, kindName, MAP_FEATURE_KINDS, toCoordinate, untangleRing, type CourseMapFeature, type MapFeatureKind, type MapGeometry } from "@/lib/platform/golfGps/courseMap/features";
 import { featureCenter, presetFor, SHAPE_PRESETS, teeBox, transformShape, type ShapeChoice } from "@/lib/platform/golfGps/courseMap/measurements";
 import s from "../hq.module.css";
 import c from "./coursePage.module.css";
@@ -25,8 +25,9 @@ const hex = (color: string) => color as Hex;
 const drawMode = (kind: MapFeatureKind) => (kind === "tee" || kind === "tree" ? "point" : GEOMETRY_FOR_KIND[kind][0] === "LineString" ? "linestring" : "polygon");
 /** The same tool drawn freehand: one sweep of the mouse along the edge, not a click per corner. A single click stays a single click. */
 const toolMode = (kind: MapFeatureKind, freehand: boolean, choice?: ShapeChoice) => {
-  const mode = presetOn(kind, choice) ? "point" : drawMode(kind);
-  return !freehand || mode === "point" ? mode : mode === "polygon" ? "freehand" : "freehand-linestring";
+  // Freehand (owner 2026-12-17) never drops a preset: you trace the edge yourself, tees included.
+  if (freehand) return kind === "tee" ? "freehand" : drawMode(kind) === "point" ? "point" : drawMode(kind) === "polygon" ? "freehand" : "freehand-linestring";
+  return presetOn(kind, choice) ? "point" : drawMode(kind);
 };
 /** Preset shapes (owner 2026-12-17): a kind with a preset picked is one click that drops the shape. */
 const presetOn = (kind: MapFeatureKind, choice?: ShapeChoice) => !!choice && choice !== "draw" && !!SHAPE_PRESETS[kind as "tee"];
@@ -163,6 +164,8 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
         const center = toCoordinate(geometry.coordinates), bearing = holeAxis(onHole)?.bearing ?? 0;
         geometry = presetFor(kind, picked[kind] ?? "draw", center, bearing) ?? (kind === "tee" ? teeBox(center, bearing) : geometry);
       }
+      // A trace that crosses itself (freehand end running over its start) is fixed here instead of being refused.
+      if (geometry.type === "Polygon") geometry = { type: "Polygon", coordinates: [untangleRing(geometry.coordinates[0]), ...geometry.coordinates.slice(1)] };
       setTool(null);
       td.setMode("select");
       void save({ kind, geometry, holes: kind === "course_boundary" ? [] : [onHole.number],
@@ -343,8 +346,18 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
       geometry: (draw?.getSnapshotFeature(feature.id)?.geometry as MapGeometry | undefined) ?? feature.geometry, holes,
       ...(feature.kind === "tee" && teeSetKeys?.length && { teeSetKeys }), ...(feature.penaltyColor && { penaltyColor: feature.penaltyColor }) });
   };
-  /** Turn / resize buttons (owner 2026-12-17): change the selected shape as the tool holds it right now. */
-  const transform = (feature: CourseMapFeature, change: { degrees?: number; scale?: number }) => {
+  /** Turn / resize / move buttons (owner 2026-12-17): change the selected shape as the tool holds it right now. */
+  const transform = (feature: CourseMapFeature, change: ShapeChange) => {
+    // Move arrows are screen directions: "up" is the top of the map, which is turned to face down the hole.
+    if (change.nudge) {
+      const b = ((handle?.map.getBearing() ?? 0) + { up: 0, right: 90, down: 180, left: 270 }[change.nudge]) * Math.PI / 180;
+      change = { moveYards: { north: Math.cos(b), east: Math.sin(b) } };
+    }
+    // Longer / Shorter run up-down the screen (down the hole); Wider / Narrower run left-right.
+    if (change.pull) {
+      const sideways = change.pull === "wider" || change.pull === "narrower";
+      change = { stretch: { bearing: (handle?.map.getBearing() ?? 0) + (sideways ? 90 : 0), factor: change.pull === "longer" || change.pull === "wider" ? 1.05 : 0.95 } };
+    }
     const now = (draw?.getSnapshotFeature(feature.id)?.geometry as MapGeometry | undefined) ?? feature.geometry;
     reshape.current(feature.id, forTool(transformShape(now, change)) as DrawnFeature["geometry"]);
   };
@@ -371,7 +384,7 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
       <em>Either way, you can drag the dots afterwards to fix the shape.</em>
     </div>
 
-    {tool && SHAPE_PRESETS[tool as "tee"] && <div className={c.toolOptions}>
+    {tool && !freehand && SHAPE_PRESETS[tool as "tee"] && <div className={c.toolOptions}>
       <label>Shape <select className={c.textBox} value={shapes[tool] ?? "draw"} onChange={(event) => {
         const choice = event.target.value as ShapeChoice;
         setShapes((now) => ({ ...now, [tool]: choice }));
@@ -384,13 +397,13 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
       <span>Which tee sets play from this box?</span>
       {view.teeSets.map((set) => <label key={set.key}><input type="checkbox" checked={teeSets.includes(set.key)}
         onChange={(event) => setTeeSets((keys) => (event.target.checked ? [...keys, set.key] : keys.filter((k) => k !== set.key)))} />{set.name}</label>)}
-      <em>Then click the middle of the tee box on the photo.</em>
+      {!freehand && <em>Then click the middle of the tee box on the photo.</em>}
     </div>}
     {tool === "penalty_area" && <div className={c.toolOptions}>
       <span>Stakes:</span>
       {(["red", "yellow"] as const).map((value) => <label key={value}><input type="radio" name="penalty-color" checked={penaltyColor === value} onChange={() => setPenaltyColor(value)} />{value === "red" ? "Red" : "Yellow"}</label>)}
     </div>}
-    {tool && tool !== "tee" && <p className={c.hint}>{presetOn(tool, shapes[tool]) ? `Click the middle of the ${kindName(tool)} on the photo, then drag the dots to fit.`
+    {tool && (tool !== "tee" || freehand) && <p className={c.hint}>{!freehand && presetOn(tool, shapes[tool]) ? `Click the middle of the ${kindName(tool)} on the photo, then drag the dots to fit.`
       : drawMode(tool) === "point" ? `Click the ${kindName(tool)} on the photo.`
       : freehand ? `Click once on the edge of the ${kindName(tool)}, move the mouse along it without holding the button, then click again to finish. Esc cancels.`
       : `Click around the ${kindName(tool)} on the photo. ${drawMode(tool) === "polygon" ? "Click the first point again" : "Click the last point again"} or press Enter to finish. Esc cancels.`}</p>}
@@ -412,9 +425,13 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
   </div>;
 }
 
+/** One press of a turn / resize / move button. `nudge` = slide 1 yard toward that edge of the screen. */
+type ShapeChange = { degrees?: number; scale?: number; moveYards?: { north: number; east: number }; stretch?: { bearing: number; factor: number };
+  nudge?: "up" | "down" | "left" | "right"; pull?: "longer" | "shorter" | "wider" | "narrower" };
+
 /** The card for a selected shape of ours: which holes it belongs to, delete, and its saved history. */
 function ShapeCard({ view, feature, busy, onSaveHoles, onChanged, onError, onTransform }: {
-  view: CourseView; feature: CourseMapFeature; busy: boolean; onTransform: (change: { degrees?: number; scale?: number }) => void;
+  view: CourseView; feature: CourseMapFeature; busy: boolean; onTransform: (change: ShapeChange) => void;
   onSaveHoles: (holes: number[], teeSetKeys?: string[]) => Promise<void>; onChanged: () => Promise<void>; onError: (e: unknown) => void;
 }) {
   const [holesText, setHolesText] = useState(feature.holes.join(", "));
@@ -432,6 +449,16 @@ function ShapeCard({ view, feature, busy, onSaveHoles, onChanged, onError, onTra
       <button className={s.button} disabled={busy} title="5% smaller" onClick={() => onTransform({ scale: 0.95 })}>− Smaller</button>
       <button className={s.button} disabled={busy} title="5% bigger" onClick={() => onTransform({ scale: 1.05 })}>+ Bigger</button>
     </div>}
+    {feature.geometry.type !== "Point" && <div className={c.cardActions} role="group" aria-label="Stretch">
+      {([["longer", "↕ Longer"], ["shorter", "Shorter"], ["wider", "↔ Wider"], ["narrower", "Narrower"]] as const).map(([pull, label]) =>
+        <button key={pull} className={s.button} disabled={busy} title={`5% ${pull}`} onClick={() => onTransform({ pull })}>{label}</button>)}
+    </div>}
+    <div className={c.cardActions} role="group" aria-label="Move or delete">
+      {feature.geometry.type !== "Point" && (["left", "up", "down", "right"] as const).map((way) =>
+        <button key={way} className={s.button} disabled={busy} title={`Move 1 yard ${way}`} aria-label={`Move ${way}`}
+          onClick={() => onTransform({ nudge: way })}>{{ left: "←", up: "↑", down: "↓", right: "→" }[way]}</button>)}
+      <button className={s.button} disabled={busy} onClick={() => void run(() => courseApi(`/${view.id}/features/${feature.id}`, { method: "DELETE" }))}>Delete Shape</button>
+    </div>
     <label>{feature.kind === "tee" ? "Hole" : "Holes it belongs to"}
       <input className={c.textBox} value={holesText} onChange={(event) => setHolesText(event.target.value)} placeholder="Whole course" aria-invalid={!holesValid} />
     </label>
@@ -449,7 +476,6 @@ function ShapeCard({ view, feature, busy, onSaveHoles, onChanged, onError, onTra
     <div className={c.cardActions}>
       <button className={s.button} disabled={busy || !holesValid || (feature.kind === "tee" && parsed.length !== 1) || (parsed.join() === feature.holes.join() && [...tees].sort().join() === [...(feature.teeSetKeys ?? [])].sort().join())}
         onClick={() => void onSaveHoles(parsed, tees)}>Save</button>
-      <button className={s.button} disabled={busy} onClick={() => void run(() => courseApi(`/${view.id}/features/${feature.id}`, { method: "DELETE" }))}>Delete</button>
       <button className={s.button} onClick={() => void courseApi<{ revisions: FeatureRevision[] }>(`/${view.id}/features/${feature.id}/revisions`).then((r) => setHistory(r.revisions)).catch(onError)}>History</button>
     </div>
     {history && <ol className={c.history}>{[...history].reverse().map((r) => <li key={r.revision}>

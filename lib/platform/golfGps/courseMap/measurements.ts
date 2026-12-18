@@ -127,10 +127,11 @@ export function teeBox(center: GolfCoordinate, bearing: number): Extract<MapGeom
 
 /**
  * Turns an outline or line `degrees` clockwise and/or resizes it by `scale` (1.1 = 10% bigger) around its middle
- * (HQ Map turn / resize buttons, owner 2026-12-17). Points and multi-part outlines come back unchanged. Positions are
+ * and/or stretches it by `stretch.factor` along compass direction `stretch.bearing` only (longer / narrower),
+ * and/or slides it `moveYards` north / east (HQ Map turn / resize / move buttons, owner 2026-12-17). Points and multi-part outlines come back unchanged. Positions are
  * rounded to 9 decimals, the most the drawing tool accepts.
  */
-export function transformShape(geometry: MapGeometry, change: { degrees?: number; scale?: number }): MapGeometry {
+export function transformShape(geometry: MapGeometry, change: { degrees?: number; scale?: number; moveYards?: { north: number; east: number }; stretch?: { bearing: number; factor: number } }): MapGeometry {
   if (geometry.type !== "Polygon" && geometry.type !== "LineString") return geometry;
   const points = geometry.type === "Polygon" ? geometry.coordinates[0].slice(0, -1) : geometry.coordinates;
   if (points.length === 0) return geometry;
@@ -138,10 +139,15 @@ export function transformShape(geometry: MapGeometry, change: { degrees?: number
   const lng0 = points.reduce((sum, p) => sum + p[0], 0) / points.length, lat0 = points.reduce((sum, p) => sum + p[1], 0) / points.length;
   const mPerLat = 111_195, mPerLng = 111_195 * Math.cos((lat0 * Math.PI) / 180);
   const turn = ((change.degrees ?? 0) * Math.PI) / 180, k = change.scale ?? 1;
+  const dx = (change.moveYards?.east ?? 0) * 0.9144, dy = (change.moveYards?.north ?? 0) * 0.9144;
+  const along = ((change.stretch?.bearing ?? 0) * Math.PI) / 180, ux = Math.sin(along), uy = Math.cos(along), f = change.stretch?.factor ?? 1;
   const move = (p: Position): Position => {
-    const x = (p[0] - lng0) * mPerLng, y = (p[1] - lat0) * mPerLat;
+    let x = (p[0] - lng0) * mPerLng, y = (p[1] - lat0) * mPerLat;
+    // Stretch: grow only the part of the offset that runs along the chosen direction.
+    const d = (x * ux + y * uy) * (f - 1);
+    x += d * ux; y += d * uy;
     // Clockwise on the map (compass direction): east-north axes, so negative math angle.
-    const nx = k * (x * Math.cos(turn) + y * Math.sin(turn)), ny = k * (-x * Math.sin(turn) + y * Math.cos(turn));
+    const nx = k * (x * Math.cos(turn) + y * Math.sin(turn)) + dx, ny = k * (-x * Math.sin(turn) + y * Math.cos(turn)) + dy;
     return [Number((lng0 + nx / mPerLng).toFixed(9)), Number((lat0 + ny / mPerLat).toFixed(9))];
   };
   if (geometry.type === "LineString") return { type: "LineString", coordinates: geometry.coordinates.map(move) };

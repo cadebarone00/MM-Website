@@ -156,6 +156,36 @@ const cross = (o: Position, a: Position, b: Position) => (a[0] - o[0]) * (b[1] -
 const segmentsCross = (a: Position, b: Position, c: Position, d: Position) =>
   cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0;
 
+/**
+ * Fixes an outline that crosses itself (owner 2026-12-17: a freehand fairway whose end runs over its start, or that
+ * loops on a bend, used to be refused and vanish). At each crossing it cuts the outline there and keeps the bigger of
+ * the two loops, until nothing crosses. Takes and returns a closed ring; gives the ring back unchanged if it can't fix it.
+ */
+export function untangleRing(closed: Position[]): Position[] {
+  let open = closed.slice(0, -1);
+  const area = (pts: Position[]) => Math.abs(pts.reduce((sum, p, k) => { const q = pts[(k + 1) % pts.length]; return sum + p[0] * q[1] - q[0] * p[1]; }, 0));
+  for (let guard = 0; guard < 200; guard++) {
+    const n = open.length;
+    if (n < 3) return closed;
+    let hit: [number, number] | null = null;
+    for (let i = 0; i < n && !hit; i++) {
+      for (let j = i + 2; j < n; j++) {
+        if (i === 0 && j === n - 1) continue; // neighbours through the closing corner
+        if (segmentsCross(open[i], open[i + 1], open[j], open[(j + 1) % n])) { hit = [i, j]; break; }
+      }
+    }
+    if (!hit) return [...open, open[0]];
+    const [i, j] = hit;
+    const a = open[i], b = open[i + 1], c = open[j], d = open[(j + 1) % n];
+    const t = cross(c, d, a) / (cross(c, d, a) - cross(c, d, b));
+    const meet: Position = [Number((a[0] + t * (b[0] - a[0])).toFixed(9)), Number((a[1] + t * (b[1] - a[1])).toFixed(9))];
+    const inner = [meet, ...open.slice(i + 1, j + 1)];
+    const outer = [meet, ...open.slice(j + 1), ...open.slice(0, i + 1)];
+    open = area(inner) >= area(outer) ? inner : outer;
+  }
+  return closed;
+}
+
 function ring(raw: unknown): Position[] {
   if (!Array.isArray(raw)) throw new MapInputError("That shape has an outline that isn't a list of points.");
   const points = raw.map(position);

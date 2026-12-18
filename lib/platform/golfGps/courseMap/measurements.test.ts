@@ -148,3 +148,22 @@ test("transformShape turns clockwise and resizes around the middle; points stay 
   const point = { type: "Point" as const, coordinates: pos(at(0, 0)) };
   assert.deepEqual(transformShape(point, { degrees: 45, scale: 2 }), point);
 });
+
+test("transformShape slides a shape north / east by yards without changing its size", () => {
+  const box = teeBox(at(0, 0), 0);
+  const moved = transformShape(box, { moveYards: { north: 3, east: -2 } }) as typeof box;
+  const feature = (g: typeof box): CourseMapFeature => ({ id: "t", kind: "tee", source: "balata", holes: [1], geometry: g });
+  near(distanceMeters(featureCenter(feature(moved)), at(3, -2)), 0, 0.1);
+  const side = (r: Position[], i: number) => distanceMeters({ lat: r[i][1], lng: r[i][0] }, { lat: r[i + 1][1], lng: r[i + 1][0] });
+  near(side(moved.coordinates[0], 0), side(box.coordinates[0], 0), 0.01);
+});
+
+test("transformShape stretches along one direction only", () => {
+  const box = teeBox(at(0, 0), 0); // 12 yd north-south, 8 yd east-west
+  const spanNS = (ring: Position[]) => { const lats = ring.map((p) => p[1]); return (Math.max(...lats) - Math.min(...lats)) * 111_195 / YARD; };
+  const spanEW = (ring: Position[]) => { const lngs = ring.map((p) => p[0]); return (Math.max(...lngs) - Math.min(...lngs)) * 111_195 * Math.cos((36.5 * Math.PI) / 180) / YARD; };
+  const longer = (transformShape(box, { stretch: { bearing: 0, factor: 1.5 } }) as typeof box).coordinates[0];
+  near(spanNS(longer), 18, 0.2); near(spanEW(longer), 8, 0.2);
+  const narrower = (transformShape(box, { stretch: { bearing: 90, factor: 0.5 } }) as typeof box).coordinates[0];
+  near(spanNS(narrower), 12, 0.2); near(spanEW(narrower), 4, 0.2);
+});
