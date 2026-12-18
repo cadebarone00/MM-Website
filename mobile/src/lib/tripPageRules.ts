@@ -16,6 +16,8 @@ export type ImportedTripView = {
   teamNames: [string, string] | null; tripStats: TripStatsView | null; headline: { team: string | null; champion: string | null };
   /** Counting Scores rounds (owner 2026-12-08); absent from servers before that. */
   countingRounds?: CountingRoundView[];
+  /** Per round: kept stats (owner 2026-12-17); absent from servers before that. */
+  roundStats?: Record<string, boolean>;
 };
 /** imported: a past trip brought in with Import past trip — its results (worked out on the server), read only. */
 export type ImportedTripData = { status: "imported"; savedTrip: SavedGolfTrip; view?: ImportedTripView };

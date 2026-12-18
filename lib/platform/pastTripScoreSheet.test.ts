@@ -120,3 +120,25 @@ test("stats pasted into a round with Stats off are still read (owner 2026-12-14:
   const ann = readPastedScores(grid.map((r) => r.join("\t")).join("\n"), off).players.find((p) => p.player === "a" && p.round === 2)!;
   assert.equal(ann.putts?.[0], 2);
 });
+
+test("who won the matches (owner 2026-12-17): match rounds ask totals on the same card; the picked winner is the result", async () => {
+  const { draftMatchResult } = await import("./pastTripModel.ts");
+  const d = emptyDraft();
+  Object.assign(d, { kind: "team", remember: "matches", teamWinBy: "points", name: "Trip", place: "NC", startDate: "2025-06-06", endDate: "2025-06-07" });
+  d.players = [{ id: "a", name: "Ann", handicap: null, team: 0 }, { id: "b", name: "Ben", handicap: null, team: 1 }, { id: "c", name: "Cal", handicap: null, team: 0 }, { id: "e", name: "Eve", handicap: null, team: 1 }];
+  d.rounds = [
+    { number: 1, date: null, course: "No. 2", format: "Singles", par: 72, holePars: Array(18).fill(4) },
+    { number: 2, date: null, course: "No. 4", format: "Scramble", par: 72, holePars: Array(18).fill(4), points: "nassau" },
+  ];
+  d.matches = [
+    { id: "m1", round: 1, sides: [["a"], ["b"]], winner: 0 },
+    { id: "m2", round: 2, sides: [["a", "c"], ["b", "e"]], winner: 1, nassau: [0, 1, 1] },
+  ];
+  const rounds = sheetRounds(d);
+  assert.deepEqual(rounds.map((r) => r.number), [1], "own-ball match round gets a card; the shared-ball Scramble doesn't");
+  assert.deepEqual(rounds[0].rows.map((r) => r.name), ["Ann", "Ben"]);
+  assert.equal(rounds[0].stats, false);
+  assert.deepEqual(draftMatchResult(d, d.matches[0]), { winner: 0 });
+  assert.deepEqual(draftMatchResult(d, d.matches[1]), { winner: 1, nassau: [0, 1, 1] });
+  assert.equal(draftMatchResult(d, { ...d.matches[0], winner: null }), null);
+});

@@ -170,7 +170,11 @@ export function golfTripCreateFailure(error: { code?: string; message?: string }
 export type GolfTripRole = "organizer" | "member";
 
 /** The signed-in person's place on a trip, for UI that differs for the organizer. */
-export interface GolfTripViewer { profileId: string; memberId: string; role: GolfTripRole; isOrganizer: boolean }
+/**
+ * isOrganizer: runs the trip (the organizer or a co-organizer, owner 2026-12-17). isOwner: the one true organizer,
+ * the only one who can delete the trip, hand it off, or add / remove the co-organizer.
+ */
+export interface GolfTripViewer { profileId: string; memberId: string; role: GolfTripRole; isOrganizer: boolean; isOwner?: boolean }
 
 /** One row of the My Trips list (list_my_golf_trips). */
 export interface GolfTripSummary {
@@ -234,9 +238,12 @@ export function savedTripAsDraft({ trip, members, rounds }: SavedGolfTrip): Golf
 }
 
 /** This person's membership on a saved trip, or null if they aren't on it. */
-export function golfTripViewer(saved: SavedGolfTrip, profileId: string): GolfTripViewer | null {
+export function golfTripViewer(saved: SavedGolfTrip, profileId: string, coOrganizerIds: readonly string[] = []): GolfTripViewer | null {
   const member = saved.members.find((m) => m.profileId === profileId);
-  return member ? { profileId, memberId: member.id, role: member.role, isOrganizer: member.role === "organizer" } : null;
+  if (!member) return null;
+  const isOwner = member.role === "organizer";
+  const co = member.invitationStatus === "accepted" && coOrganizerIds.includes(member.id);
+  return { profileId, memberId: member.id, role: member.role, isOrganizer: isOwner || co, isOwner };
 }
 
 /** list_my_golf_trips's reply, keeping only well-formed rows. */

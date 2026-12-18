@@ -13,6 +13,7 @@ import { importedTripFromJson, type ImportedTrip } from "./pastTripImport.ts";
 import { canShareLiveLink, liveSettingsFrom } from "./liveVisibility.ts";
 import { pushTripInvite, pushTripInviteTo } from "@/lib/notifications/tripPushes";
 import { pushTripMemberRemoved } from "@/lib/notifications/eventPushes";
+import { coOrganizerIds } from "./golfTripCoOrganizersServer.ts";
 
 /**
  * Server-side Golf Trips (supabase/golf_trips.sql, golf_trip_invitations.sql). The golfer is the signed-in
@@ -47,7 +48,8 @@ export async function getGolfTripForProfile(tripId: string, current: CurrentProf
   const turnedOn = saved ? await loadTurnedOn(tripId) : null;
   const trip = saved ? { ...saved, members: withWithdrawnPlaces(members, withdrawals), ...(withdrawals ? { withdrawals } : {}),
     rounds: turnedOn ? saved.rounds.map((r) => ({ ...r, turnedOnAt: turnedOn.get(r.roundNumber) ?? null })) : saved.rounds } : null;
-  const viewer = trip ? golfTripViewer(trip, profileId) : null;
+  // Co-organizers run the trip like the organizer (owner 2026-12-17); a failed lookup fails closed to organizer only.
+  const viewer = trip ? golfTripViewer(trip, profileId, (await coOrganizerIds(tripId)) ?? []) : null;
   // The Maroon Live: the share link (watch code) only reaches people allowed to share it (lib/platform/liveVisibility.ts).
   if (trip && viewer && !canShareLiveLink(liveSettingsFrom(trip.trip.live_visibility, trip.trip.live_players_can_share, "link"), viewer.isOrganizer)) {
     trip.trip = { ...trip.trip, watch_code: null };

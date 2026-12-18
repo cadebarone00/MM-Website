@@ -1,6 +1,7 @@
 import { bearingDegrees, distanceMeters, moveAlong } from "../distance";
 import type { GolfCoordinate, GolfPolygon } from "../domain";
 import { bearingBetween, greenCenter, greenFrontBack } from "../targets/greenTargets";
+import { chaikin, simplify } from "./autoTrace";
 import { toCoordinate, toPosition, type CourseMapFeature, type MapGeometry, type Position } from "./features";
 
 /** Yardage math on map shapes (see features.ts for the coordinate conventions). */
@@ -84,16 +85,108 @@ export function defaultTarget(par: number, line: Position[]): GolfCoordinate {
 
 export const TEE_BOX_LENGTH_YARDS = 12;
 export const TEE_BOX_WIDTH_YARDS = 8;
+
+/** One-click preset shapes on the HQ Map (owner 2026-12-17). "draw" = trace it by hand. */
+export type PresetShape = "rectangle" | "square" | "oval" | "circle";
+export type ShapeChoice = PresetShape | "draw" | "auto";
+/** Which presets each kind offers, the default, and each preset's starting size (length along the hole × width, yards). */
+export const SHAPE_PRESETS: Partial<Record<"tee" | "green" | "bunker", { shapes: PresetShape[]; initial: ShapeChoice; sizes: Partial<Record<PresetShape, [number, number]>> }>> = {
+  tee: { shapes: ["rectangle", "square", "oval", "circle"], initial: "rectangle",
+    sizes: { rectangle: [TEE_BOX_LENGTH_YARDS, TEE_BOX_WIDTH_YARDS], square: [10, 10], oval: [12, 8], circle: [10, 10] } },
+  green: { shapes: ["oval", "circle"], initial: "draw", sizes: { oval: [30, 25], circle: [28, 28] } },
+  bunker: { shapes: ["oval", "circle"], initial: "draw", sizes: { oval: [12, 8], circle: [10, 10] } },
+};
+/** Points around an oval or circle: enough to look round, few enough to drag. */
+const ROUND_POINTS = 24;
+
 /**
- * The starting tee box the mapping tool drops on a click: 12 by 8 yards around the click, long side along the hole
- * (`bearing` = compass direction of play). It's then dragged, turned and resized to fit the photo. Positions are
- * rounded to 9 decimals (well under a millimeter), the most the drawing tool accepts.
+ * A preset outline around `center`, `lengthYards` along the hole (`bearing` = compass direction of play) by
+ * `widthYards` across. Positions are rounded to 9 decimals (well under a millimeter), the most the drawing tool accepts.
  */
-export function teeBox(center: GolfCoordinate, bearing: number): Extract<MapGeometry, { type: "Polygon" }> {
-  const corner = (along: number, across: number): Position => {
-    const p = moveAlong(moveAlong(center, bearing, along * (TEE_BOX_LENGTH_YARDS / 2)), bearing + 90, across * (TEE_BOX_WIDTH_YARDS / 2));
+export function presetShape(center: GolfCoordinate, bearing: number, shape: PresetShape, lengthYards: number, widthYards: number): Extract<MapGeometry, { type: "Polygon" }> {
+  const at = (along: number, across: number): Position => {
+    const p = moveAlong(moveAlong(center, bearing, along * (lengthYards / 2)), bearing + 90, across * (widthYards / 2));
     return [Number(p.lng.toFixed(9)), Number(p.lat.toFixed(9))];
   };
-  const first = corner(-1, -1);
-  return { type: "Polygon", coordinates: [[first, corner(-1, 1), corner(1, 1), corner(1, -1), first]] };
+  const ring = shape === "oval" || shape === "circle"
+    ? Array.from({ length: ROUND_POINTS }, (_, i) => at(Math.cos((2 * Math.PI * i) / ROUND_POINTS), Math.sin((2 * Math.PI * i) / ROUND_POINTS)))
+    : [at(-1, -1), at(-1, 1), at(1, 1), at(1, -1)];
+  return { type: "Polygon", coordinates: [[...ring, ring[0]]] };
+}
+/** The preset for a kind at its starting size (null when the kind has none or the choice is "draw"). */
+export function presetFor(kind: string, choice: ShapeChoice, center: GolfCoordinate, bearing: number): Extract<MapGeometry, { type: "Polygon" }> | null {
+  if (choice === "draw" || choice === "auto") return null;
+  const size = SHAPE_PRESETS[kind as "tee"]?.sizes[choice];
+  return size ? presetShape(center, bearing, choice, size[0], size[1]) : null;
+}
+/**
+ * The starting tee box the mapping tool drops on a click: 12 by 8 yards around the click, long side along the hole.
+ * It's then dragged, turned and resized to fit the photo.
+ */
+export function teeBox(center: GolfCoordinate, bearing: number): Extract<MapGeometry, { type: "Polygon" }> {
+  return presetShape(center, bearing, "rectangle", TEE_BOX_LENGTH_YARDS, TEE_BOX_WIDTH_YARDS);
+}
+
+/**
+ * Turns an outline or line `degrees` clockwise and/or resizes it by `scale` (1.1 = 10% bigger) around its middle
+ * and/or stretches it by `stretch.factor` along compass direction `stretch.bearing` only (longer / narrower),
+ * and/or slides it `moveYards` north / east (HQ Map turn / resize / move buttons, owner 2026-12-17). Points and multi-part outlines come back unchanged. Positions are
+ * rounded to 9 decimals, the most the drawing tool accepts.
+ */
+export function transformShape(geometry: MapGeometry, change: { degrees?: number; scale?: number; moveYards?: { north: number; east: number }; stretch?: { bearing: number; factor: number } }): MapGeometry {
+  if (geometry.type !== "Polygon" && geometry.type !== "LineString") return geometry;
+  const points = geometry.type === "Polygon" ? geometry.coordinates[0].slice(0, -1) : geometry.coordinates;
+  if (points.length === 0) return geometry;
+  // Middle = average of the corners; meters east / north from it on a flat local grid (fine at golf-hole size).
+  const lng0 = points.reduce((sum, p) => sum + p[0], 0) / points.length, lat0 = points.reduce((sum, p) => sum + p[1], 0) / points.length;
+  const mPerLat = 111_195, mPerLng = 111_195 * Math.cos((lat0 * Math.PI) / 180);
+  const turn = ((change.degrees ?? 0) * Math.PI) / 180, k = change.scale ?? 1;
+  const dx = (change.moveYards?.east ?? 0) * 0.9144, dy = (change.moveYards?.north ?? 0) * 0.9144;
+  const along = ((change.stretch?.bearing ?? 0) * Math.PI) / 180, ux = Math.sin(along), uy = Math.cos(along), f = change.stretch?.factor ?? 1;
+  const move = (p: Position): Position => {
+    let x = (p[0] - lng0) * mPerLng, y = (p[1] - lat0) * mPerLat;
+    // Stretch: grow only the part of the offset that runs along the chosen direction.
+    const d = (x * ux + y * uy) * (f - 1);
+    x += d * ux; y += d * uy;
+    // Clockwise on the map (compass direction): east-north axes, so negative math angle.
+    const nx = k * (x * Math.cos(turn) + y * Math.sin(turn)) + dx, ny = k * (-x * Math.sin(turn) + y * Math.cos(turn)) + dy;
+    return [Number((lng0 + nx / mPerLng).toFixed(9)), Number((lat0 + ny / mPerLat).toFixed(9))];
+  };
+  if (geometry.type === "LineString") return { type: "LineString", coordinates: geometry.coordinates.map(move) };
+  return { type: "Polygon", coordinates: geometry.coordinates.map((ring) => ring.map(move)) };
+}
+
+/**
+ * Smooth button (owner 2026-12-18): rounds jagged corners and drops extra dots, keeping the shape's size and place.
+ * Outlines are scaled back to their area (corner cutting shrinks them a touch). Press again for smoother.
+ */
+export function smoothShape(geometry: MapGeometry): MapGeometry {
+  if (geometry.type !== "Polygon" && geometry.type !== "LineString") return geometry;
+  const closed = geometry.type === "Polygon";
+  const points = closed ? geometry.coordinates[0].slice(0, -1) : geometry.coordinates;
+  if (points.length < 3) return geometry;
+  const lng0 = points.reduce((sum, p) => sum + p[0], 0) / points.length, lat0 = points.reduce((sum, p) => sum + p[1], 0) / points.length;
+  const mPerLat = 111_195, mPerLng = 111_195 * Math.cos((lat0 * Math.PI) / 180);
+  const local = points.map((p): [number, number] => [(p[0] - lng0) * mPerLng, (p[1] - lat0) * mPerLat]);
+  const area = (ring: [number, number][]) => Math.abs(ring.reduce((sum, p, i) => { const q = ring[(i + 1) % ring.length]; return sum + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+  // Shake out: each dot moves to the average of itself and two neighbors each side (ends of a line stay put).
+  const n = local.length;
+  const steady = local.map((p, i): [number, number] => {
+    if (!closed && (i < 2 || i > n - 3)) return p;
+    let x = 0, y = 0;
+    for (let d = -2; d <= 2; d++) { const q = local[(i + d + n) % n]; x += q[0]; y += q[1]; }
+    return [x / 5, y / 5];
+  });
+  // Then trim dots that sit in a line, and round what's left.
+  let out = chaikin(simplify(steady, 0.3), closed);
+  if (closed && out.length < 3) return geometry;
+  if (closed) {
+    const before = area(local), after = area(out);
+    if (before > 0 && after > 0) {
+      const k = Math.sqrt(before / after), cx = out.reduce((sum, p) => sum + p[0], 0) / out.length, cy = out.reduce((sum, p) => sum + p[1], 0) / out.length;
+      out = out.map(([x, y]) => [cx + (x - cx) * k, cy + (y - cy) * k]);
+    }
+  }
+  const back = out.map(([x, y]): Position => [Number((lng0 + x / mPerLng).toFixed(9)), Number((lat0 + y / mPerLat).toFixed(9))]);
+  return closed ? { type: "Polygon", coordinates: [[...back, back[0]], ...geometry.coordinates.slice(1)] } : { type: "LineString", coordinates: back };
 }

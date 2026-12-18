@@ -1,4 +1,5 @@
 import "server-only";
+import { pushOrganizerOffer } from "@/lib/notifications/tripPushes";
 import { createClient } from "@supabase/supabase-js";
 import { createSupabaseServerClient, createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { accountForRequest } from "@/lib/profile/profileInitialization";
@@ -185,7 +186,9 @@ export async function offerTripToMember(profileId: string, tripId: string, membe
   const toProfile = (member as { profile_id?: string | null } | null)?.profile_id;
   if (!toProfile) return { status: "invalid", error: "Pick a member who has joined the trip and finished their profile." };
   const { error } = await service.rpc("offer_golf_trip_organizer", { p_profile: profileId, p_trip: tripId, p_to_profile: toProfile });
-  return error ? handoffFailure("offer_golf_trip_organizer", error) : { status: "ok" };
+  if (error) return handoffFailure("offer_golf_trip_organizer", error);
+  pushOrganizerOffer(tripId, profileId, toProfile); // "Take over {Trip}?" (owner 2026-12-17)
+  return { status: "ok" };
 }
 
 export async function cancelTripOffer(profileId: string, tripId: string): Promise<HandoffResult> {

@@ -7,12 +7,14 @@ import { isBirdieOrBetter, isBogeyOrWorse, isParOrBetter, markerForToPar, type H
  * player for each stat (with everyone ranked). A hole only counts for a stat when it was recorded (blank = not tracked).
  */
 
-export type TripRound = Pick<PlayerRound, "profileId" | "course" | "holes" | "total" | "holesPlayed">;
+/** `roundNumber`: which trip round it was (owner 2026-12-17: the same course can be played more than once). */
+export type TripRound = Pick<PlayerRound, "profileId" | "course" | "holes" | "total" | "holesPlayed"> & { roundNumber?: number };
 
 export interface HoleStat { course: string; hole: number; par: number; plays: number; avgToPar: number; birdies: number; bogeys: number }
 export interface StretchStat { course: string; from: number; to: number; plays: number; avgToPar: number }
 export interface CourseRank { course: string; rounds: number; avgToPar: number; avgScore: number; birdies: number }
-export interface RoundHighlight { name: string; course: string; total: number; toPar: number }
+/** `index`: the round's place in the rounds given, so its scorecard can be opened (owner 2026-12-17). */
+export interface RoundHighlight { name: string; course: string; total: number; toPar: number; index: number }
 export interface CourseInsights {
   courses: CourseRank[];
   mostBirdied: HoleStat | null; mostBogeyed: HoleStat | null; hardestHole: HoleStat | null; easiestHole: HoleStat | null;
@@ -67,7 +69,7 @@ export function courseInsights(rounds: TripRound[], nameOf: (id: string) => stri
     birdies: list.reduce((a, r) => a + r.holes.filter((h) => isBirdieOrBetter(toPar(h))).length, 0) })).sort((a, b) => b.avgToPar - a.avgToPar);
 
   const all = rounds.flatMap((r) => r.holes);
-  const scored = rounds.filter(full).map((r) => ({ name: nameOf(r.profileId), course: r.course.name, total: r.total, toPar: r.holes.reduce((a, h) => a + toPar(h), 0) }));
+  const scored = rounds.flatMap((r, index) => full(r) ? [{ name: nameOf(r.profileId), course: r.course.name, total: r.total, toPar: r.holes.reduce((a, h) => a + toPar(h), 0), index }] : []);
   return {
     courses,
     mostBirdied: pick(holes.filter((h) => h.birdies > 0), (a, b) => b.birdies / b.plays - a.birdies / a.plays || b.birdies - a.birdies),
@@ -154,3 +156,18 @@ export const PLAYER_STAT_DEFS: { id: string; label: string; detail: string; unit
   { id: "birdies", label: "Birdies per round", detail: "Birdie or better, average per round", unit: "num", higher: true },
   { id: "parOrBetter", label: "Par or better", detail: "Share of holes", unit: "pct", higher: true },
 ];
+
+/** One player's play of a standout hole or stretch (owner 2026-12-17: tap a Course tile to see everyone). */
+export interface StandoutPlay { name: string; strokes: number[]; toPar: number; roundNumber?: number }
+
+/** Everyone who played that course's holes `from`–`to` (one hole when from = to), one line per round, best first. */
+export function standoutPlays(rounds: TripRound[], nameOf: (id: string) => string, course: string, from: number, to = from): StandoutPlay[] {
+  const numbers = Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  return rounds.flatMap((r) => {
+    if (r.course.name !== course) return [];
+    const holes = numbers.map((n) => r.holes.find((h) => h.number === n));
+    if (holes.some((h) => !h)) return [];
+    const played = holes as TripRound["holes"];
+    return [{ name: nameOf(r.profileId), strokes: played.map((h) => h.strokes), toPar: played.reduce((a, h) => a + toPar(h), 0), ...(r.roundNumber ? { roundNumber: r.roundNumber } : {}) }];
+  }).sort((a, b) => a.toPar - b.toPar || a.name.localeCompare(b.name));
+}

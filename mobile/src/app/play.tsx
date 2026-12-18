@@ -76,6 +76,10 @@ export default function PlayScreen() {
         <PageHeader title="Tee Sheet" back tone="dark" />
       </LiftedBox>
       <View ref={searchAnchor} collapsable={false}><Pressable accessibilityRole="button" accessibilityLabel="Search courses" style={[styles.searchField, glass && styles.glassField]} onPress={() => searchAnchor.current?.measureInWindow((_x, y) => router.push({ pathname: "/courses/search", params: { for: "explore", fromPlay: "1", originY: String(y) } }))}>{glass && <GlassBacking radius={12} />}<SymbolView name="magnifyingglass" size={17} tintColor={colors.searchMuted} /><Text style={styles.searchPlaceholder}>Search courses</Text></Pressable></View>
+      {/* Owner 2026-12-17: Create a Round sits above the upcoming rounds; Find Rounds removed. */}
+      <View style={styles.grid}>
+        <PlayCard title="Create a Round" icon="plus" accent onPress={() => router.push("/rounds/new")} />
+      </View>
         {loading ? <ActivityIndicator color={colors.goldBright} style={styles.loading} /> : <>
         {activeId && <Pressable accessibilityRole="button" style={styles.round} onPress={() => router.push({ pathname: "/rounds/[id]", params: { id: activeId } })}><Text style={styles.roundTitle}>Continue Round</Text><Text style={styles.chevron}>›</Text></Pressable>}
         {rounds.map(round => round.invited ? <View key={round.id} style={styles.inviteCard}><Text style={styles.roundTitle}>{courseDisplayName(round.course) || "Round invitation"}</Text>{round.scheduledAt && <Text style={styles.muted}>{date(round.scheduledAt)}</Text>}<Text style={styles.players}>{round.hostName ?? "Player"} invited you</Text><View style={styles.inviteActions}><Pressable accessibilityRole="button" disabled={busyInvite !== null} onPress={() => void answerInvite(round.id, true)} style={styles.accept}><Text style={styles.acceptText}>Accept</Text></Pressable><Pressable accessibilityRole="button" disabled={busyInvite !== null} onPress={() => void answerInvite(round.id, false)} style={styles.decline}><Text style={styles.declineText}>Decline</Text></Pressable></View></View> : <Pressable accessibilityRole="button" key={round.id} onPress={() => openRound(round)} style={styles.round}>
@@ -84,10 +88,6 @@ export default function PlayScreen() {
         {inviteError && <Text accessibilityRole="alert" style={styles.muted}>{inviteError}</Text>}
         {!error && !activeId && !rounds.length && <Text style={styles.emptySheet}>No upcoming rounds</Text>}
         </>}
-      <View style={styles.grid}>
-        <PlayCard title="Find Rounds" icon="magnifyingglass" disabled />
-        <PlayCard title="Create a Round" icon="plus" accent onPress={() => router.push("/rounds/new")} />
-      </View>
     </ScrollView>
   </View>;
 }

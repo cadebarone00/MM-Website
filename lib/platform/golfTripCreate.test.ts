@@ -213,8 +213,12 @@ test("each person's trips list holds only the trips they're on, with their role,
 
   // The trip page knows who is the organizer and who is a member.
   const saved = (await fetchTrip(db, drew, later.tripId))!;
-  assert.deepEqual(golfTripViewer(saved, cade), { profileId: cade, memberId: saved.members[0].id, role: "organizer", isOrganizer: true });
-  assert.deepEqual(golfTripViewer(saved, drew), { profileId: drew, memberId: saved.members[1].id, role: "member", isOrganizer: false });
+  assert.deepEqual(golfTripViewer(saved, cade), { profileId: cade, memberId: saved.members[0].id, role: "organizer", isOrganizer: true, isOwner: true });
+  assert.deepEqual(golfTripViewer(saved, drew), { profileId: drew, memberId: saved.members[1].id, role: "member", isOrganizer: false, isOwner: false });
+  // A co-organizer runs the trip like the organizer but isn't the owner (owner 2026-12-17).
+  const asCo = golfTripViewer({ ...saved, members: saved.members.map((m, i) => i === 1 ? { ...m, invitationStatus: "accepted" as const } : m) }, drew, [saved.members[1].id]);
+  assert.equal(asCo?.isOrganizer, true);
+  assert.equal(asCo?.isOwner, false);
   assert.equal(golfTripViewer(saved, stranger), null);
   await db.close();
 });

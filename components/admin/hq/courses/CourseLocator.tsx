@@ -41,7 +41,7 @@ export function CourseLocator({ view, reload }: { view: CourseView; reload: () =
 
   return <section className={c.locator} aria-label="Find this course on the map">
     <h2><MapPin size={15} />Where is this course?</h2>
-    <p>We have its scorecard but not its spot on the map. Look it up and pick the right one, and the map will open on it.</p>
+    <p>We have its scorecard but not its spot on the map. Type its name or street address, pick the right one, and the map will open on it.</p>
     <form className={c.locatorForm} onSubmit={search}>
       <input className={c.textBox} value={text} onChange={(event) => setText(event.target.value)} aria-label="Course name and town" />
       <button className={s.button} type="submit" disabled={busy || text.trim().length < 3}><Search size={14} />{busy ? "Looking" : "Look up"}</button>

@@ -116,7 +116,7 @@ export default function CourseSearch() {
                 )} />
             ))}
           </>
-        ) : <SearchNote>Search for a course by name, club or city.</SearchNote>}
+        ) : null}
       </ScrollView></Animated.View>
     </SafeAreaView>
   );

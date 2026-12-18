@@ -56,12 +56,13 @@ function stepsFor(draft: TripDraft): Step[] {
   const hasScores = !!kind && draft.rounds.some((r) => r.format && hasRoundScores(kind, r.format, teamByStrokes(draft)));
   // What was remembered (owner 2026-12-09) decides the rest: hole by hole, match winners, or only who won the trip.
   const remember = draft.remember ?? "matches", matchSteps = remember !== "winner" && hasMatches;
-  const scores = remember === "winner" ? false : remember === "holes" ? hasScores || hasMatches : hasScores;
+  // Who won the matches (owner 2026-12-17): Scores asks each match round's totals too, then a Results page.
+  const scores = remember === "winner" ? false : hasScores || hasMatches;
   // Only who won (owner 2026-12-12): no Rounds page; nothing on it decides anything.
   return ["kind", "basics", "won", "remember", ...(remember === "winner" ? [] : ["rounds" as const]), ...(kind && kind !== "individual" ? ["teams" as const] : []), "players",
     ...(matchSteps ? ["matches" as const] : []), ...(scores ? ["scores" as const] : []),
     // Hole by hole with matches (owner 2026-12-12): a Results page after Scores shows each match's worked-out winner.
-    ...(remember === "holes" && hasMatches ? ["results" as const] : []), ...(remember === "winner" ? ["winner" as const] : []), "review"];
+    ...(remember !== "winner" && hasMatches ? ["results" as const] : []), ...(remember === "winner" ? ["winner" as const] : []), "review"];
 }
 
 /**
@@ -959,7 +960,7 @@ function MatchHoles({ round, team, teamNames, draft }: { round: TripDraft["round
         <View style={{ flex: 1 }}><Text style={[styles.boardName, won(0) && styles.boardWon]} numberOfLines={2}>{sideName(m, 0)}</Text>
           {m.forfeit === 0 && <Text style={styles.boardHint}>FORFEITED</Text>}</View>
         <View style={styles.boardMid}>{result ? <ResultPencil text={middle} toward={won(0) ? "left" : won(1) ? "right" : null} />
-          : <><Text style={styles.boardResult} numberOfLines={1}>{middle}</Text><Text style={styles.boardHint}>Holes missing</Text></>}</View>
+          : <><Text style={styles.boardResult} numberOfLines={1}>{middle}</Text><Text style={styles.boardHint}>{(draft.remember ?? "matches") === "holes" ? "Holes missing" : "Not picked"}</Text></>}</View>
         <View style={{ flex: 1 }}><Text style={[styles.boardName, { textAlign: "right" }, won(1) && styles.boardWon]} numberOfLines={2}>{sideName(m, 1)}</Text>
           {m.forfeit === 1 && <Text style={[styles.boardHint, { textAlign: "right" }]}>FORFEITED</Text>}</View>
       </View>;

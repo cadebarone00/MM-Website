@@ -241,6 +241,11 @@ export const NOTIFICATION_CATALOG = [
     { title: "{Trip}: co-organizer role removed", body: "The organizer runs the trip from here. You're still playing." },
     { title: "Role change on {Trip}", body: "You're no longer the co-organizer." },
   ] },
+  { kind: "organizerOffer", name: "Asked to be organizer", switch: "tripInvites", icon: "users", audience: "The member the organizer asks", trigger: "The organizer asks me to take over the trip", link: TRIP, surfaces: ALL, approved: true, wording: [
+    { title: "Take over {Trip}?", body: "{Player} asked you to be the organizer. Accept in Settings." },
+    { title: "{Player} wants you as organizer", body: "{Trip}: accept in Settings." },
+    { title: "You've been asked to run {Trip}", body: "{Player} asked you to take over. Accept in Settings." },
+  ] },
   { kind: "tourneyResults", name: "Tourney results", switch: "scoresPosted", icon: "trophy", audience: "Every player with a score", trigger: "The organizer ends the tourney", link: "/tourneys/{Tourney ID}", surfaces: ALL, approved: true, personal: true, wording: [
     { title: "Final: you finished {Place}", body: "{Tourney} · {Score} ({ToPar})" },
     { title: "{Tourney} results are in", body: "You finished {Place} · {Score} ({ToPar})" },
@@ -556,7 +561,7 @@ export function pickWording(kind: NotificationKind, lastVersion?: number | null,
 export type NotificationLevel = "all" | "important" | "big" | "none";
 export const NOTIFICATION_LEVELS: { id: NotificationLevel; label: string }[] = [
   { id: "all", label: "All" }, { id: "important", label: "Important" }, { id: "big", label: "Big moments" }, { id: "none", label: "None" }];
-const IMPORTANT = new Set(["teeTime", "startRound", "cardReminder", "opponentSubmitted", "cardMismatch", "leagueTeeTime", "matchSet", "matchesSet", "teamsSet", "teamRole", "teamTrade", "teamMove", "teamsChanged",
+const IMPORTANT = new Set(["teeTime", "startRound", "cardReminder", "opponentSubmitted", "cardMismatch", "leagueTeeTime", "matchSet", "matchesSet", "teamsSet", "teamRole", "organizerOffer", "teamTrade", "teamMove", "teamsChanged",
   "tripJoined", "tripInviteAccepted", "tripMemberRemoved", "friendRequestAccepted",
   "invited", "pastTripInvited", "roundAppealed", "roundAppealAnswered", "tourneyInvited", "leagueInvited", "roundInvite", "playTeeReminder", "playInviteReminder", "joinRequest", "requestAccepted", "requestDeclined", "linkRequest",
   "planInvite", "planAssigned", "planChanged", "planCancelled", "travel", "draftStarting", "draftLive", "matchDraftLive", "matchesNotSet", "yourPick", "friendRequest", "directMessage"]);

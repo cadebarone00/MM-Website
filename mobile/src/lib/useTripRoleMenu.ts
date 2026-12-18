@@ -17,7 +17,7 @@ import { captainPatch, tripRoleOptions, type RoleAction } from "./tripRoleOption
  */
 export function useTripRoleMenu({ trip, values, viewer, coCaptains, onChanged }: {
   trip: SavedGolfTrip | null; values: Record<string, unknown> | null;
-  viewer: { profileId: string; isOrganizer: boolean } | null;
+  viewer: { profileId: string; isOrganizer: boolean; isOwner?: boolean } | null;
   coCaptains: { team: number; profileId: string }[]; onChanged: () => void;
 }): (name: string) => HoldAction[] {
   const tripId = trip?.trip.id ?? null;

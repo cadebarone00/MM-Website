@@ -1,4 +1,107 @@
-Match Selection gear → Group Rounds (owner 2026-12-17): no more press-and-drag. Rounds listed in order; tap Join / Split between two rounds to pick them together or apart; a joined selection sits in one gold box. All at Once / Reset kept.
+Freehand on the Mac back to how it was (owner 2026-12-18): click, move along the edge, click to finish; dragging moves the map; no pieces / Done. Touch screens (iPad) keep tracing in pieces with the map locked to two fingers.
+
+Auto-Trace bar (owner 2026-12-18): Smooth and Undo (delete) for the last traced shape sit next to Tighter / Looser; any other shape is edited or deleted after Done (click it, use its card).
+
+Auto-Trace smoother (owner 2026-12-18): tidying is set per kind in ground meters (fairway fills shadow bites up to ~8 m wide and averages wobble over ~4 m; water/penalty 2 m; green 1.2 m; bunkers/tees small) so edges come out smooth at any zoom.
+
+Auto-Trace fix (owner 2026-12-18): a trace that reaches the screen edge (a long fairway) is saved, cut off at the edge, with a note to check the ends; the spill guard is a size limit (fairway 600 m, water 450 m, others 275 m).
+
+## BUILT (owner 2026-12-18, approved): Auto-Trace on the HQ Map
+**Side:** Website (Balata HQ, Courses → Map). Admin tool only; no app, server or database changes.
+- Every outline kind (green, bunker, water, penalty area, fairway, tee) gets **Auto-Trace** in its Shape dropdown.
+- Tap or click inside the area on the photo. The tool reads the photo pixels already on screen (with our shapes briefly hidden so their colors don't get in the way), spreads out from that spot to every connected pixel of a similar color, fills small gaps (a flagstick, a rake, a shadow speck), follows the outer edge, smooths it, trims the dots, and saves it as a normal outline.
+- Several at once (owner 2026-12-18): Auto-Trace stays picked, so each tap traces and saves another (bunker after bunker) until Done; Tighter / Looser redo the last one.
+- After it draws, **Tighter / Looser** buttons redo the same tap with a stricter or looser color match, so a bunker that leaked into the fringe (or stopped short) is one tap to fix. Then drag dots as usual.
+- Safety limits: it won't grow past about 300 yards across, and if it leaks off the screen it stops and says "Zoom in and try again" instead of saving a giant shape.
+- Expect: sand bunkers, water and greens trace well; fairways work where the fairway/rough color difference is clear on the photo, otherwise use Freehand. Works on the Mac and iPad (tap).
+- **Smooth button** (owner 2026-12-18) on the shape card for any outline or line: rounds jagged corners and removes extra dots (keeps the shape's size and position), saved like a drag. Press again for smoother.
+- Uses only the USGS photos already on the map (public domain); nothing is sent anywhere.
+- Done = a tap inside a bunker / green / pond on Mission Hills gives a closed outline in about a second; Tighter / Looser redo it; it saves and edits like any other shape; tests cover the color fill, edge following and smoothing on made-up images; root tsc, eslint and app-first pass.
+
+HQ Map on iPad (owner 2026-12-18): while a shape is picked on a touch screen, one finger / the Pencil drags its dots and two fingers move the map.
+
+HQ Map fix (owner 2026-12-18): a delayed switch to another shape is cancelled when you reach a dot or press down, so dragging dots no longer lets go mid-drag.
+
+HQ Map trees (owner 2026-12-18): the Tree tool stays in hand, so each click drops another tree (each saved straight away) until Done.
+
+HQ Map freehand in pieces (owner 2026-12-18): lifting the Pencil (or mouse) ends a piece, not the shape; the next stroke joins the nearest end; Done (or Enter) closes and saves the outline, with Undo Piece and Start Over.
+
+HQ Map on iPad (owner 2026-12-18): while a Freehand tool is in hand, Safari page scrolling (touch-action none) and map dragging are off so a finger or Apple Pencil draws (pinch still zooms/moves); dragging returns when the tool is put away.
+
+HQ Map fixes (owner 2026-12-18): ticking a tee on a tee box's card saves right away; passing the cursor over other shapes on the way to the card no longer switches the card (a shape is picked up only after the cursor rests on it; leaving the map cancels the switch).
+
+## BUILT (owner 2026-12-17, approved for all): Preset shapes on the HQ Map
+**Side:** Website (Balata HQ, Courses → Map). Admin tool only; no app or server changes.
+- Picking **Tee** shows a **Shape** dropdown: Rectangle (today's box, the default), Square, Oval, Circle.
+- One click on the photo drops that shape at a normal tee size (Rectangle 12 × 8 yd, Square 10 × 10, Oval 12 × 8, Circle 10 across), turned to face down the hole. Fix it afterwards the same way as now: drag dots, Ctrl+S to resize, Ctrl+R to turn.
+- The dropdown remembers the last shape picked while you work, so a course of round tees is one click each.
+- Optional (owner to confirm): the same one-click Oval / Circle for **Green** and **Bunker** (green about 30 × 25 yd, bunker about 12 × 8), with "Draw it myself" as the default so tracing still works.
+- Fix (owner 2026-12-17): a new outline that crosses itself (e.g. a freehand fairway whose end runs over its start) is untangled before saving, keeping the big part, instead of being refused and vanishing.
+- Freehand (owner 2026-12-17, revised): every Shape dropdown (tees too) has Draw It Myself; picking Freehand switches the shape to Draw It Myself, so tees can be traced by hand. Freehand works by holding the mouse button and tracing (or click, move, click).
+- Stretch (owner 2026-12-17): ↕ Longer / Shorter (up-down the screen, i.e. down the hole) and ↔ Wider / Narrower (left-right), 5% each.
+- Move / delete (owner 2026-12-17): the card also has ← ↑ ↓ → (slides the whole shape 1 yard toward that edge of the screen) and Delete Shape (moved up from the bottom row).
+- Turn / resize buttons (owner 2026-12-17): the selected shape's card has ↺ Turn / ↻ Turn (5° each) and − Smaller / + Bigger (5% each), around its middle, saved quietly like a drag. Ctrl+R / Ctrl+S drags still work.
+- Shapes are saved exactly like hand-drawn ones (plain outlines), so yardages, GPS and 3D work unchanged.
+- Done = each preset drops at the right size and angle, can be reshaped and saves; tests cover the shape maths; root tsc, eslint and app-first pass.
+
+HQ course maps load the sharp USGS NAIP Plus photos as a few big tiles (1024 px drawn from 2048 px photos, Retina-sharp, max tile zoom 17) because the photo server takes 11-18 s per request; the website GPS map keeps the small tiles.
+
+Matchup Stats → Form: no trip lines; adds Consistency (Steady / Normal / Streaky from the spread of the last 10 scores), Blow-ups per round (doubles or worse, last 5), Best recent (last 10), Last played, and a Last 5 Scores list per player (newest first). No Gap column on Form.
+
+Matchup Stats → Course: Rounds Here says "First" for a first visit; Par 3s / 4s / 5s use only that player's rounds at this course (none = dashes).
+
+Matchup Stats → Course: no par count line ("4 par 3s  10 par 4s  4 par 5s") under the course name.
+
+Map photos (HQ Courses, GPS map, 3D): sharper free USGS NAIP Plus photos (about 30 cm) drawn over the old USGS photo; same tools, public domain.
+
+## Matchup Stats: full page with tabs — BUILT (owner approved 2026-12-17); worked out on the phone (no new server request)
+**Side:** App (Selection Room + Mock Selection) + Server (one read-only request)
+- Matchup Stats becomes a full page (not a pop-up), opened from the Matchup Stats button. Apple back button top left. Title "Matchup Stats", "Round N" under it.
+- Always on top (every tab), the player picker: one column per player (photo + first name, a thin team-colour line under it; 2 columns for singles, 4 for pairs, VS in the middle). Tap a photo or name to open the list of that round's available players; tap a name to swap them in. Every tab updates for the new pick.
+- Tabs under that: plain white words, the open tab bold with a gold underline (same as Predict's Overall / Matches). No pills, no dots.
+  1. **Overview** (owner 2026-12-17: win chance lives here): **win chance** (e.g. 62% vs 38%) with a thin bar split in the team colours, **strokes given** (e.g. "Cam gets 3"), edge count ("7 to 4" stats won), the 3 biggest edges in words ("Cam: +12% greens hit"), hot or cold arrow next to each name.
+  2. **Stats:** every stat, one row each. A bar behind the row leans to the player with the edge, longer for bigger gaps. Only real gaps are coloured gold; near-ties stay white.
+  3. **Course:** that round's course: each player's average there (or "First time"), plus the stats that matter most at that course marked with a small flag.
+  4. **Form:** last 5 rounds vs their average (arrow up / down), and after Round 1 their trip scoring so far.
+  5. **Team Fit** (pairs formats only): each pair's styles ("Birdie maker", "Steady") and how well they cover each other.
+- Win chance uses the Predict model for that exact matchup on that round's format and course (with the same-course and trip-round weighting). Strokes given come from handicaps and that course's slope and rating; without them, from handicap difference.
+- Worked out on the phone (2026-12-17): win chance and strokes from Predict's player profiles (the existing predict-profiles request, loaded once per page open); course record, form and style from each player's profile rounds. Gap column instead of bars; dividers between the two teams and before Gap. Works in Mock Selection too.
+- Done = full page opens and closes with the back button; all 5 tabs (4 in singles) show real numbers or "—"; picking a different player updates everything; type checks and tests pass.
+
+HQ Courses: "Go to an address" is the first thing on the Map and Mark Holes tabs; the gold "Where is this course?" box says a street address works too.
+
+**Side:** Website (HQ). HQ → Courses → map editor (owner 2026-12-17): a "Go to an address" search above the map; pick a match (or one clear match goes straight there) and the map flies to it. Moves the map only, saves nothing.
+
+Imported trips (owner 2026-12-17): a player's sheet (tap a name on Individual) shows the shown round's course, Indi Comp and Team Comp like a built trip (no Indi Comp on shared-ball rounds).
+
+Trip Stats (owner 2026-12-17): no dot separators; spacing and separate lines instead (e.g. "Courses  Hardest First", round sheet: player over course, score over to par).
+
+Trip Stats → Course (owner 2026-12-17, live and imported trips): every standout tile opens a sheet. Hardest / Easiest hole, Most birdies / bogeys and the stretches show a mini scorecard (course name over the player names, "Hole 7" / hole numbers on the right, no par (the shapes show it), each score drawn as the card does: birdie circle, bogey square; best to worst, no rank or to-par numbers; "Round N" under each name, and on the round sheet, since a course can be played twice); Best / Toughest round opens that scorecard with the Stats / To Par slider (Stats only when the round took stats).
+
+Course search / course page (owner 2026-12-17): no helper line under the empty search; the course page uses the app's dark green colors (was cream / white); one page (no "View Course" step): tees with yards and the scorecard straight away; no "Entered by The Maroon from…" source note and no "maps and reviews on the way" line.
+
+Imported trip match boxes (owner 2026-12-17): no "F" in the middle (every match is finished) and a narrow middle so longer names fit; Nassau shows bare numbers ("1½", no PTS); stats only from that round's own cards, none on shared-ball rounds (Alternate Shot, Scramble).
+
+Imported trips (owner 2026-12-17): the Team board shows each match's FWY / GREEN / PUTTS / SCORE when the import kept stats (per round, only rounds with stats).
+
+Import "Who won the matches" (owner 2026-12-17): Scores asks each own-ball match round's totals on the same scorecard / copied template (shared-ball rounds have no card), then a Results page shows the picked winners as the scoreboard plus the individual leaderboard.
+
+Group Rounds (owner 2026-12-17): each selection box is itself the drop spot (dashed gold "Drop Here", solid gold "Let Go" when over it); "+ New Selection" at the top; a one-line hint under the title; played rounds sit under "Played / Set".
+
+## BUILT (owner 2026-12-17): Co-organizers can do everything the organizer can (run supabase/golf_trip_co_organizer_powers.sql)
+**Side:** App + Server + Database
+- **Rule:** a co-organizer has every organizer power on that trip, except 3 owner-only actions: delete the trip, hand the trip off to a new organizer, and add / remove the co-organizer.
+- **App:** every organizer-only control (Trip Settings pages, teams, Team Draft start / reset / confirm, Match Selection, rounds on / off / delays, scorecard corrections, members and invites, trip details, time zone, who can watch, Predict settings, imported results) shows for co-organizers too.
+- **Server:** the trip's viewer gets "runs the trip" = organizer or co-organizer; every organizer-only route uses it, except the 3 owner-only ones.
+- **Database:** one new SQL file re-creates each organizer-only function with a shared check (organizer or co-organizer). Run once in Supabase.
+- **Not changed:** who is shown as "Organizer" on the trip, notifications that go "to the organizer" (they also reach the co-organizer only where they already did).
+- **Done when:** a co-organizer can do every organizer action in the app with no "Only the organizer…" errors, the 3 owner-only actions still refuse them, and tests cover the shared check.
+
+Co-organizers (owner 2026-12-17): Home's Match Selection card (gear + settings) and Trip Settings → Match Selection work for co-organizers, not just the organizer.
+
+Promotion notifications (owner 2026-12-17): captain / co-captain already sent ("You're the captain of Team A"); new: made co-organizer ("You're a co-organizer") and asked to take over as organizer ("Take over {Trip}?", accept in Settings).
+
+Match Selection gear → Group Rounds (owner 2026-12-17): press and hold a round → it lifts as a solid card and a drop box opens under every selection plus New Selection; any round can go in any selection. Selections are numbered by their first round. Closing with rounds picked out of order warns "Selection is not in order" (Go Back / Save Anyway). New Selection box sits at the top; cards read "Fri, Apr 23 @ Pinehurst No. 2"; a hold let go without moving ends cleanly (the sheet slides down again).
 
 ## BUILT (owner 2026-12-17): Balata Press as a trip round format (run supabase/golf_trip_press.sql)
 **Side:** App + Server
@@ -404,7 +507,7 @@ Play setup Comp uses one Create Comp or Game entry when no game is configured. I
 
 Tee Sheet invitation and readiness change (owner 2026-12-13): show invitations inline with Accept/Decline and remove its Invites button. Local partial implementation supports lobby invitation responses; acceptance still opens the existing Invites waiting screen. Outstanding: a participant round page, server-controlled host Next readiness, and a concurrency-safe participant Start flow. Readiness must be revoked or recomputed when settings change, and all actions must remain authenticated and enforce existing one-live and membership rules. No deployment or phone verification.
 
-The Play board button opens a signed-in Play page with a profile-style Tee Sheet panel extending from the screen top to approximately 40% of its height plus 50 points. A course search bar immediately below it opens the existing course browser with a bottom-up screen transition and Cancel returns to Play. Active, hosted, joined and invited round rows appear below, followed by Find Rounds and Create a Round side by side. Create a Round opens the existing Play Setup; an existing unscheduled setup may be recovered there. Find Rounds is disabled until discovery is implemented. Loading, empty, live, scheduled, invitation and transition states need real-phone verification.
+The Play board button opens a signed-in Play page with a profile-style Tee Sheet panel extending from the screen top to approximately 40% of its height plus 50 points. A course search bar immediately below it opens the existing course browser with a bottom-up screen transition and Cancel returns to Play. Active, hosted, joined and invited round rows appear below Create a Round (owner 2026-12-17: Find Rounds removed). Create a Round opens the existing Play Setup; an existing unscheduled setup may be recovered there. Loading, empty, live, scheduled, invitation and transition states need real-phone verification.
 
 My rounds should show hosted, joined and invited scheduled rounds with group status and appropriate actions. The first local increment adds host and joined names to the existing hosted/joined list and a pending count for hosts; invited rounds remain on Invites. Future work: a round detail view, private/friends/public visibility, search, host-approved join requests and opt-in discovery notifications. Public availability is a player group, not a course booking. Capacity, authorization, blocks, abuse controls and notification preferences require server-side enforcement and verification. Migration, deployment and phone checks are pending.
 

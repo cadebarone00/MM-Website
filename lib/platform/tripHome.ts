@@ -103,6 +103,7 @@ export type TripHomeData = {
 export type TripHomeView = {
   tripName: string; destination: string | null; dateRange: string;
   isOrganizer: boolean; competitive: boolean;
+  /** Organizer or co-organizer (owner 2026-12-17): runs Match Selection and the Golf Schedule from Home. */ runsTrip: boolean;
   /** Settings → Competition's Individual / Team choices (null = no competition). */
   competitionTypes: { individual: string | null; team: string | null } | null;
   /** Big Board top half: the scores (competition trips, once a round is on or done), else Momentum. */
@@ -271,7 +272,7 @@ export function tripHomeView(data: TripHomeData, now: string, momentum: Momentum
     myTees: myTeeTimes(setup, data.setupSnapshot.basis, accepted.map((m) => m.displayName), competitive, viewerName) };
   return {
     tripName: draft.tripName || "Your Golf Trip", destination: draft.destination || null, dateRange: dateRangeLabel(draft.startDate, draft.endDate),
-    isOrganizer: viewer.isOrganizer, competitive, competitionTypes,
+    isOrganizer: viewer.isOrganizer, runsTrip: viewer.isOrganizer || coOrganizers.includes(savedTrip.members.find((m) => m.profileId === viewer.profileId)?.id ?? ""), competitive, competitionTypes,
     score, highlights: momentum,
     slides: homeSlides(going, now, data.flightSummary),
     mom: { travel, arrivalDay: draft.startDate, plans: going ?? [], rounds, afterRound },

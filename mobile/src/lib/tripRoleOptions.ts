@@ -16,7 +16,7 @@ export type RoleAction =
 export type RoleOption = { key: string; label: string; action?: RoleAction };
 
 export type RoleInputs = {
-  viewer: { profileId: string; isOrganizer: boolean };
+  viewer: { profileId: string; isOrganizer: boolean; isOwner?: boolean };
   /** `id` = trip member id (co-organizers are stored by it); `isOrganizer` = the trip's organizer row. */
   member: { id: string; profileId: string | null; isOrganizer: boolean; unaccepted: boolean };
   /** Team index (as a string) → captain's profile id. */
@@ -68,7 +68,8 @@ export function tripRoleOptions(input: RoleInputs): RoleOption[] {
   }
 
   // One co-organizer per trip: Assign only while there's none; the co-organizer gets Remove.
-  if (manage && !member.isOrganizer && coOrganizers && (coOrganizers.length === 0 || coOrganizers.includes(member.id))) {
+  // Only the organizer themself adds / removes the co-organizer (owner 2026-12-17).
+  if (manage && (viewer.isOwner ?? true) && !member.isOrganizer && coOrganizers && (coOrganizers.length === 0 || coOrganizers.includes(member.id))) {
     const isCo = coOrganizers.includes(member.id);
     options.push({ key: "coorg", label: isCo ? "Remove Co-Organizer" : "Assign Co-Organizer", action: { kind: "coOrganizer", assign: !isCo } });
   }

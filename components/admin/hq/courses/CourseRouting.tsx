@@ -11,6 +11,7 @@ import s from "../hq.module.css";
 import c from "./coursePage.module.css";
 import { courseApi, NOT_SET_UP_NOTE } from "./courseApi";
 import { HoleMap, type HoleMapHandle } from "./HoleMap";
+import { MapAddressSearch } from "./MapAddressSearch";
 
 type End = "tee" | "green" | "bend";
 /** A hole's marks: its back tee, its green, and (on a dogleg) the corners the hole turns at, in playing order. */
@@ -231,6 +232,8 @@ export function CourseRouting({ view, reload }: { view: CourseView; reload: () =
 
   return <div className={c.editor}>
     {!view.setUp && <p className={c.note} role="status">{NOT_SET_UP_NOTE}</p>}
+    {/* Owner 2026-12-17: type an address and the map flies there (moves the map only); first thing on the tab so it is easy to find. */}
+    <MapAddressSearch courseId={view.id} onGo={(place) => handle?.map.flyTo({ center: [place.lng, place.lat], zoom: 17, bearing: 0, duration: 900 })} />
     {theirs && <p className={c.note} role="status">OpenStreetMap already has this course&apos;s hole lines, so there&apos;s nothing to mark here.</p>}
     {!view.location && <p className={c.note} role="status">Tell us where this course is first (the gold box above), so the photo opens on it.</p>}
 
