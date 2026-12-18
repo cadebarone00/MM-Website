@@ -109,7 +109,7 @@ export function Hole3dPreview({ view, hole, onNew3d, onEdit }: { view: CourseVie
     loadMapLibre().then((maplibre) => {
       if (cancelled || !containerRef.current) return;
       const map = created = new maplibre.Map({
-        container: containerRef.current, style: usgsSatelliteStyle("#0c1a12"), attributionControl: { compact: false },
+        container: containerRef.current, style: usgsSatelliteStyle("#0c1a12", { bigTiles: true }), attributionControl: { compact: false },
         center: view.location ? [view.location.lng, view.location.lat] : [-98, 39], zoom: view.location ? 16 : 3, pitch: 68, maxPitch: 80, renderWorldCopies: false,
       });
       map.on("load", () => {

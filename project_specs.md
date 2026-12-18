@@ -1,3 +1,5 @@
+HQ course maps load the sharp USGS NAIP Plus photos as a few big tiles (1024 px drawn from 2048 px photos, Retina-sharp, max tile zoom 17) because the photo server takes 11-18 s per request; the website GPS map keeps the small tiles.
+
 Matchup Stats → Form: no trip lines; adds Consistency (Steady / Normal / Streaky from the spread of the last 10 scores), Blow-ups per round (doubles or worse, last 5), Best recent (last 10), Last played, and a Last 5 Scores list per player (newest first). No Gap column on Form.
 
 Matchup Stats → Course: Rounds Here says "First" for a first visit; Par 3s / 4s / 5s use only that player's rounds at this course (none = dashes).

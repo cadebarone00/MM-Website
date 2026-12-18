@@ -65,7 +65,7 @@ export function HoleMap({ view, hole, skip, onReady, recenter = 0, label, childr
     loadMapLibre().then((maplibre) => {
       if (cancelled || !containerRef.current) return;
       const map = created = new maplibre.Map({
-        container: containerRef.current, style: usgsSatelliteStyle("#102a20"), attributionControl: { compact: false },
+        container: containerRef.current, style: usgsSatelliteStyle("#102a20", { bigTiles: true }), attributionControl: { compact: false },
         pitchWithRotate: false, touchPitch: false, maxPitch: 0, renderWorldCopies: false, center: [-98, 39], zoom: 3,
       });
       map.on("load", () => {

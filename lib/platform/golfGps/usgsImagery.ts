@@ -17,16 +17,25 @@ export const USGS_IMAGERY_TILE_URL = "https://basemap.nationalmap.gov/arcgis/res
  */
 export const USGS_SHARP_TILE_URL = "https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage"
   + "?bbox={bbox-epsg-3857}&bboxSR=3857&imageSR=3857&size=512,512&format=jpgpng&f=image";
+/**
+ * Big sharp tiles for HQ tracing (owner 2026-12-17): the NAIP Plus server takes 11-18 s per request whatever the size,
+ * so HQ asks for a few 1024-pixel tiles drawn from 2048-pixel photos (full sharpness on Retina screens) instead of many
+ * small ones. Zoom 17 tiles are already finer than the 30 cm photos, so zooming in past that reuses them (no new waits).
+ */
+export const USGS_SHARP_BIG_TILE_URL = USGS_SHARP_TILE_URL.replace("size=512,512", "size=2048,2048");
 /** Credit line shown on the map. */
 export const USGS_IMAGERY_ATTRIBUTION = "Imagery: USGS The National Map";
 
 /** A MapLibre map style that is just the USGS photos over a dark background. */
-export function usgsSatelliteStyle(background = "#2a0a12"): StyleSpecification {
+export function usgsSatelliteStyle(background = "#2a0a12", opts: { bigTiles?: boolean } = {}): StyleSpecification {
+  const sharp = opts.bigTiles
+    ? { type: "raster" as const, tiles: [USGS_SHARP_BIG_TILE_URL], tileSize: 1024, maxzoom: 17 }
+    : { type: "raster" as const, tiles: [USGS_SHARP_TILE_URL], tileSize: 512, maxzoom: 20 };
   return {
     version: 8,
     sources: {
       usgs: { type: "raster", tiles: [USGS_IMAGERY_TILE_URL], tileSize: 512, maxzoom: 19, attribution: USGS_IMAGERY_ATTRIBUTION },
-      sharp: { type: "raster", tiles: [USGS_SHARP_TILE_URL], tileSize: 512, maxzoom: 20 },
+      sharp,
     },
     layers: [
       { id: "background", type: "background", paint: { "background-color": background } },
