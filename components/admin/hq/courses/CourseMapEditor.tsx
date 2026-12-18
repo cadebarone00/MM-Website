@@ -44,8 +44,8 @@ const shapeChoices = (kind: MapFeatureKind): ShapeChoice[] => {
   const presets = SHAPE_PRESETS[kind as "tee"]?.shapes ?? [];
   return presets.length || AUTO_KINDS.includes(kind) ? ["draw", ...(AUTO_KINDS.includes(kind) ? ["auto" as const] : []), ...presets] : [];
 };
-/** Most yards an auto-traced shape may span (anything bigger leaked into the rough). */
-const AUTO_MAX_METERS = 275;
+/** Most an auto-traced shape may span corner to corner (anything bigger leaked into the rough). Fairways run long. */
+const autoMaxMeters = (kind: MapFeatureKind) => (kind === "fairway" ? 600 : kind === "water" ? 450 : 275);
 /** The photo layers; every other layer (our shapes, OpenStreetMap's, the drawing tool's) is hidden while the photo is read. */
 const PHOTO_LAYERS = new Set(["background", "usgs", "sharp"]);
 /** Reads the photo pixels on screen with every drawn shape hidden for a moment, so only the photo's colors count. */
@@ -386,15 +386,16 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
       const spot = map.project(at);
       const found = traceRegion(photo, [spot.x * ratio, spot.y * ratio], { tolerance, gap: Math.max(2, Math.round(2 * ratio)) });
       if (!found) { setMessage(`Couldn't find the edge of that ${kindName(kind)}. Try Looser, or zoom in.`); return; }
-      if (found.touchesEdge) { setMessage(`That ran off the screen. Zoom in so the whole ${kindName(kind)} shows, or try Tighter.`); return; }
       const ring = found.ring.map(([x, y]): Position => { const p = map.unproject([x / ratio, y / ratio]); return [Number(p.lng.toFixed(9)), Number(p.lat.toFixed(9))]; });
       const lngs = ring.map((p) => p[0]), lats = ring.map((p) => p[1]);
       const across = distanceMeters({ lat: Math.min(...lats), lng: Math.min(...lngs) }, { lat: Math.max(...lats), lng: Math.max(...lngs) });
-      if (across > AUTO_MAX_METERS) { setMessage(`That spread too far for a ${kindName(kind)}. Try Tighter.`); return; }
+      if (across > autoMaxMeters(kind)) { setMessage(`That spread too far for a ${kindName(kind)}. Try Tighter, or zoom in.`); return; }
       const geometry: MapGeometry = { type: "Polygon", coordinates: [untangleRing(ring)] };
       const saved = await save({ ...(replace && { id: replace.id, expectedRevision: versions.current.get(replace.id) ?? replace.revision }), kind, geometry,
         holes: [hole.number], ...(kind === "tee" && teeSets.length > 0 && { teeSetKeys: teeSets }), ...(kind === "penalty_area" && { penaltyColor }) });
       if (saved) setLastAuto({ id: saved.id, revision: saved.revision ?? 1, kind, at, tolerance });
+      // Owner 2026-12-18: a fairway rarely fits on screen, so reaching the edge is saved (cut off there), with a nudge to check the ends.
+      if (saved && found.touchesEdge) setMessage(`Part of that ${kindName(kind)} runs off the screen, so it stops at the edge. Drag its end dots out, or zoom out and tap it again.`);
     });
   }; });
   const redoAuto = (factor: number) => {

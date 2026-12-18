@@ -1,3 +1,5 @@
+Auto-Trace fix (owner 2026-12-18): a trace that reaches the screen edge (a long fairway) is saved, cut off at the edge, with a note to check the ends; the spill guard is a size limit (fairway 600 m, water 450 m, others 275 m).
+
 ## BUILT (owner 2026-12-18, approved): Auto-Trace on the HQ Map
 **Side:** Website (Balata HQ, Courses → Map). Admin tool only; no app, server or database changes.
 - Every outline kind (green, bunker, water, penalty area, fairway, tee) gets **Auto-Trace** in its Shape dropdown.
