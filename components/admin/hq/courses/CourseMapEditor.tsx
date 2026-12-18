@@ -285,8 +285,11 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
   const tracing = !!tool && toolMode(tool, freehand, shapes[tool]).startsWith("freehand");
   useEffect(() => {
     if (!handle) return;
-    if (tracing) handle.map.dragPan.disable(); else handle.map.dragPan.enable();
-    return () => { try { handle.map.dragPan.enable(); } catch { /* the map was already removed */ } };
+    // Safari also needs telling not to scroll the page with that drag, or the stroke never reaches the drawing tool.
+    const surfaces = [handle.map.getCanvasContainer(), handle.map.getCanvas()];
+    const touch = (value: string) => surfaces.forEach((el) => { el.style.touchAction = value; });
+    if (tracing) { handle.map.dragPan.disable(); touch("none"); } else { handle.map.dragPan.enable(); touch(""); }
+    return () => { try { handle.map.dragPan.enable(); touch(""); } catch { /* the map was already removed */ } };
   }, [handle, tracing]);
 
   // Hand the drawing tool this hole's saved shapes (again after every save and hole change), tools put away.

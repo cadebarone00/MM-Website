@@ -1,4 +1,4 @@
-HQ Map on iPad (owner 2026-12-18): while a Freehand tool is in hand, map dragging is off so a finger or Apple Pencil draws (pinch still zooms/moves); dragging returns when the tool is put away.
+HQ Map on iPad (owner 2026-12-18): while a Freehand tool is in hand, Safari page scrolling (touch-action none) and map dragging are off so a finger or Apple Pencil draws (pinch still zooms/moves); dragging returns when the tool is put away.
 
 HQ Map fixes (owner 2026-12-18): ticking a tee on a tee box's card saves right away; passing the cursor over other shapes on the way to the card no longer switches the card (a shape is picked up only after the cursor rests on it; leaving the map cancels the switch).
 
