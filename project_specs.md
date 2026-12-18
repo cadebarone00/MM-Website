@@ -1,3 +1,25 @@
+Matchup Stats → Form: no trip lines; adds Consistency (Steady / Normal / Streaky from the spread of the last 10 scores), Blow-ups per round (doubles or worse, last 5), Best recent (last 10), Last played, and a Last 5 Scores list per player (newest first). No Gap column on Form.
+
+Matchup Stats → Course: Rounds Here says "First" for a first visit; Par 3s / 4s / 5s use only that player's rounds at this course (none = dashes).
+
+Matchup Stats → Course: no par count line ("4 par 3s  10 par 4s  4 par 5s") under the course name.
+
+Map photos (HQ Courses, GPS map, 3D): sharper free USGS NAIP Plus photos (about 30 cm) drawn over the old USGS photo; same tools, public domain.
+
+## Matchup Stats: full page with tabs — BUILT (owner approved 2026-12-17); worked out on the phone (no new server request)
+**Side:** App (Selection Room + Mock Selection) + Server (one read-only request)
+- Matchup Stats becomes a full page (not a pop-up), opened from the Matchup Stats button. Apple back button top left. Title "Matchup Stats", "Round N" under it.
+- Always on top (every tab), the player picker: one column per player (photo + first name, a thin team-colour line under it; 2 columns for singles, 4 for pairs, VS in the middle). Tap a photo or name to open the list of that round's available players; tap a name to swap them in. Every tab updates for the new pick.
+- Tabs under that: plain white words, the open tab bold with a gold underline (same as Predict's Overall / Matches). No pills, no dots.
+  1. **Overview** (owner 2026-12-17: win chance lives here): **win chance** (e.g. 62% vs 38%) with a thin bar split in the team colours, **strokes given** (e.g. "Cam gets 3"), edge count ("7 to 4" stats won), the 3 biggest edges in words ("Cam: +12% greens hit"), hot or cold arrow next to each name.
+  2. **Stats:** every stat, one row each. A bar behind the row leans to the player with the edge, longer for bigger gaps. Only real gaps are coloured gold; near-ties stay white.
+  3. **Course:** that round's course: each player's average there (or "First time"), plus the stats that matter most at that course marked with a small flag.
+  4. **Form:** last 5 rounds vs their average (arrow up / down), and after Round 1 their trip scoring so far.
+  5. **Team Fit** (pairs formats only): each pair's styles ("Birdie maker", "Steady") and how well they cover each other.
+- Win chance uses the Predict model for that exact matchup on that round's format and course (with the same-course and trip-round weighting). Strokes given come from handicaps and that course's slope and rating; without them, from handicap difference.
+- Worked out on the phone (2026-12-17): win chance and strokes from Predict's player profiles (the existing predict-profiles request, loaded once per page open); course record, form and style from each player's profile rounds. Gap column instead of bars; dividers between the two teams and before Gap. Works in Mock Selection too.
+- Done = full page opens and closes with the back button; all 5 tabs (4 in singles) show real numbers or "—"; picking a different player updates everything; type checks and tests pass.
+
 HQ Courses: "Go to an address" is the first thing on the Map and Mark Holes tabs; the gold "Where is this course?" box says a street address works too.
 
 **Side:** Website (HQ). HQ → Courses → map editor (owner 2026-12-17): a "Go to an address" search above the map; pick a match (or one clear match goes straight there) and the map flies to it. Moves the map only, saves nothing.

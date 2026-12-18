@@ -1,4 +1,9 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
+import { courseLayout, playerInsight } from "@/lib/platform/matchupInsights";
+import { headToHeadChances, matchStrokes } from "@/lib/platform/tripCardOdds";
+import { predictProfilesFromJson, type PredictProfiles } from "@/lib/platform/predictProfiles";
+import type { ProfileHistoryRound } from "@/lib/platform/playerRoundsRows";
+import { edgeSummary, gapText, rowEdge, sinceText, teamFit, type Edge, type EdgeRow, type PlayerInsight, type StatUnit } from "@/lib/platform/matchupInsights";
 import { BackButton } from "~/components/BackButton.tsx";
 import { TripAreaHeader } from "./TripAreaHeader.tsx";
 import { SimPillSlot } from "~/components/dev/SimulatorShell.tsx";
@@ -14,10 +19,11 @@ import { Avatar } from "~/components/Avatar.tsx";
 import { FullScreenPage } from "~/components/FullScreenPage.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { SymbolView } from "expo-symbols";
-import { apiGet } from "~/lib/api.ts";
+import { apiGet, apiRaw } from "~/lib/api.ts";
 import { formatHandicapIndex } from "@/lib/handicap/format";
 import { roundStats } from "@/lib/profile/roundStats";
 import { PLAYER_STAT_DEFS, playerStats, type TripRound } from "@/lib/platform/tripInsights";
+import { sameCourse } from "@/lib/platform/predictModel";
 import type { MyProfileReply, ProfileModel } from "~/lib/profileTypes.ts";
 import { LinearGradient } from "expo-linear-gradient";
 import { useAppMatchSelection } from "~/lib/useAppMatchSelection.ts";
@@ -189,8 +195,9 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
   // The mock player acts for both teams.
   const canActFor = (team: Side) => mock || (!!viewer && mayActFor(viewer, team));
   // Tapping a name (owner 2026-12-17): their profile stats as one easy list, the same stats as a live round's player card.
-  type StatRow = { label: string; value: string; n: number | null; higher: boolean };
+  type StatRow = MatchupRow;
   const [statCache, setStatCache] = useState<Record<string, StatRow[]>>({});
+  const [historyCache, setHistoryCache] = useState<Record<string, ProfileHistoryRound[]>>({});
   // Matchup Stats (owner 2026-12-17): a button on Available Players opens one column per player (2 for singles, 4 for
   // pairs), each with a drop-down of that team's players still to pick for this round (plus anyone already put forward in
   // the match on turn, so a captain can compare against who they'd face).
@@ -223,7 +230,7 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
       const found = playerStats(rounds, () => "me");
       return PLAYER_STAT_DEFS.map((def) => {
         const n = found.find((x) => x.id === def.id)?.ranking[0]?.value;
-        return { label: def.label, value: n === undefined ? "—" : value(def.unit, n), n: n ?? null, higher: def.higher };
+        return { id: def.id, label: def.label, value: n === undefined ? "—" : value(def.unit, n), n: n ?? null, higher: def.higher, unit: def.unit };
       });
     };
     for (const m of shown) {
@@ -234,16 +241,16 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
         if (!one.ok) return;
         let model: ProfileModel | null = one.data.status === "ok" && one.data.profile ? one.data.profile : null;
         if (!model && one.data.status === "self") { const mine = await apiGet<MyProfileReply>("/api/app/profile"); if (mine.ok && mine.data.page?.status === "ok") model = mine.data.page.profile; }
-        if (on && model) { const rows = rowsFrom(model); setStatCache((c) => ({ ...c, [m.profileId]: rows })); }
+        if (on && model) { const rows = rowsFrom(model), history = model.rounds.status === "ok" ? model.rounds.value : []; setStatCache((c) => ({ ...c, [m.profileId]: rows })); setHistoryCache((c) => ({ ...c, [m.profileId]: history })); }
       })();
     }
     return () => { on = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shownKey, mock]);
   const rowsOf = (m: SelectionMember): StatRow[] => [
-    { label: "Handicap", value: formatHandicapIndex(stats[m.profileId]?.handicap ?? null), n: stats[m.profileId]?.handicap ?? null, higher: false },
-    { label: "Average score", value: String(stats[m.profileId]?.average ?? "—"), n: stats[m.profileId]?.average ?? null, higher: false },
-    ...(statCache[m.profileId] ?? PLAYER_STAT_DEFS.map((def) => ({ label: def.label, value: "—", n: null, higher: def.higher }))),
+    { id: "handicap", label: "Handicap", value: formatHandicapIndex(stats[m.profileId]?.handicap ?? null), n: stats[m.profileId]?.handicap ?? null, higher: false, unit: "num" },
+    { id: "average", label: "Average score", value: String(stats[m.profileId]?.average ?? "—"), n: stats[m.profileId]?.average ?? null, higher: false, unit: "num" },
+    ...(statCache[m.profileId] ?? PLAYER_STAT_DEFS.map((def) => ({ id: def.id, label: def.label, value: "—", n: null, higher: def.higher, unit: def.unit }))),
   ];
   // Manual (boxes): the organizer places everyone; it stays editable until Confirm.
   const manual = round?.type === "Manual";
@@ -517,7 +524,7 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
             </GoldBox>
           </Pressable>
         </Modal>}
-        {matchupOpen && <MatchupStats perSide={matchupPerSide} picks={matchupPicks} onPick={(i, id) => setMatchupPicks((p) => p.map((x, k) => (k === i ? id : x)))}
+        {matchupOpen && <MatchupStats tripId={tripId} courseName={source?.course ?? null} historyOf={(id) => historyCache[id] ?? null} perSide={matchupPerSide} picks={matchupPicks} onPick={(i, id) => setMatchupPicks((p) => p.map((x, k) => (k === i ? id : x)))}
           pools={[matchupPool(0), matchupPool(1)]} member={member} rowsOf={rowsOf} teamNames={[label(0), label(1)]} teamColors={[paint[0].glow, paint[1].glow]}
           round={source?.number ?? null} onClose={() => setMatchupOpen(false)} />}
       </FullScreenPage>
@@ -526,50 +533,249 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
 }
 
 /** Matchup Stats (owner 2026-12-17): one column per player, team against team, with a drop-down of players on each. */
-function MatchupStats({ perSide, picks, onPick, pools, member, rowsOf, teamNames, teamColors, round, onClose }: {
-  perSide: number; picks: (string | null)[]; onPick: (column: number, id: string) => void; pools: [SelectionMember[], SelectionMember[]];
-  member: (id: string | null) => SelectionMember | undefined; rowsOf: (m: SelectionMember) => { label: string; value: string; n: number | null; higher: boolean }[];
+type MatchupRow = { id: string; label: string; value: string; n: number | null; higher: boolean; unit: StatUnit };
+type MatchupReply = { chances: [number, number, number] | null; net: boolean; course: { name: string | null; counts: Record<3 | 4 | 5, number>; heavy: (3 | 4 | 5)[] };
+  players: Record<string, PlayerInsight & { strokes: number }> };
+const DEFAULT_MATCHUP_PAR = [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5];
+type MatchupTab = "Overview" | "Stats" | "Course" | "Form" | "Team Fit";
+
+/**
+ * Matchup Stats, full page (owner 2026-12-17, project_specs.md "Matchup Stats: full page with tabs"): the player picker
+ * stays on top; tabs underneath (underline style, no pills). Win chance, strokes, course and form come from the server
+ * (once per set of picks); the stat rows come from each player's profile.
+ */
+function MatchupStats({ tripId, courseName, historyOf, perSide, picks, onPick, pools, member, rowsOf, teamNames, teamColors, round, onClose }: {
+  tripId: string; courseName: string | null; historyOf: (profileId: string) => ProfileHistoryRound[] | null; perSide: number; picks: (string | null)[]; onPick: (column: number, id: string) => void; pools: [SelectionMember[], SelectionMember[]];
+  member: (id: string | null) => SelectionMember | undefined; rowsOf: (m: SelectionMember) => MatchupRow[];
   teamNames: [string, string]; teamColors: [string, string]; round: number | null; onClose: () => void;
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [choosing, setChoosing] = useState<number | null>(null);
-  // Owner 2026-12-17: every stat on the card at once (Handicap, Average score and the full list), the card as tall as it needs.
-  const { height: screenHeight } = useWindowDimensions();
+  const [tab, setTab] = useState<MatchupTab>("Overview");
+  const [profiles, setProfiles] = useState<PredictProfiles | null | "error">(null);
   const columns = picks.map((id, i) => ({ i, team: (i < perSide ? 0 : 1) as Side, who: member(id) ?? null }));
+  const sides = columns.map((c) => c.team);
+  const left = columns.filter((c) => c.team === 0), right = columns.filter((c) => c.team === 1);
+  // Predict's player profiles (the same numbers as the Predict tab), loaded once when the page opens.
+  useEffect(() => {
+    let on = true;
+    void apiRaw<unknown>(`/api/golf-trips/${encodeURIComponent(tripId)}/predict-profiles`).then(({ status, body }) => {
+      if (on) setProfiles((status === 200 ? predictProfilesFromJson(body) : null) ?? "error");
+    });
+    return () => { on = false; };
+  }, [tripId]);
+  const reply = useMemo<MatchupReply | null>(() => {
+    if (!profiles || profiles === "error" || !round || !picks.every(Boolean)) return null;
+    const index = round - 1, info = profiles.rounds[index];
+    const course = { par: info?.par ?? DEFAULT_MATCHUP_PAR, rating: info?.rating ?? null, slope: info?.slope ?? null, ...(info?.strokeIndex ? { strokeIndex: info.strokeIndex } : {}) };
+    const people = columns.map((c) => (c.who ? profiles.players[c.who.name] : undefined));
+    let chances: [number, number, number] | null = null, strokes = columns.map(() => 0);
+    if (people.every(Boolean)) {
+      const models = people.map((p) => p!.atRound?.[index]?.model ?? p!.model);
+      const match = matchStrokes(people.map((p) => p!.handicapIndex), course);
+      strokes = match.strokes;
+      chances = headToHeadChances(models.slice(0, perSide), models.slice(perSide), course, profiles.net ? match.perHole : null);
+    }
+    const players: MatchupReply["players"] = {};
+    columns.forEach((c, i) => { if (c.who) players[c.who.profileId] = { ...playerInsight(historyOf(c.who.profileId) ?? [], { ref: null, name: courseName }, tripId), strokes: strokes[i] }; });
+    return { chances, net: !!profiles.net, course: { name: courseName, ...courseLayout(course.par) }, players };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profiles, round, picks.join(","), courseName, historyOf]);
+  const loading = profiles === null;
+  const info = (c: (typeof columns)[number]) => (c.who ? reply?.players[c.who.profileId] ?? null : null);
   const blank = rowsOf({ profileId: "", name: "" } as SelectionMember).map((r) => ({ ...r, value: "—", n: null }));
   const cols = columns.map((c) => (c.who ? rowsOf(c.who) : blank));
-  const cell = (c: (typeof columns)[number]) => <Pressable key={c.i} accessibilityRole="button" accessibilityLabel={`${teamNames[c.team]} player: ${c.who?.name ?? "choose"}. Change`}
-    onPress={() => setChoosing(c.i)} style={[styles.matchupHead, { borderBottomColor: teamColors[c.team] }]}>
-    {c.who ? <Avatar name={c.who.name} photoUrl={c.who.avatarUrl} size={36} /> : <View style={styles.matchupEmpty} />}
-    <Text style={styles.matchupName} numberOfLines={1}>{c.who ? c.who.name.split(" ")[0] : "Choose"}</Text>
-  </Pressable>;
-  const left = columns.filter((c) => c.team === 0), right = columns.filter((c) => c.team === 1);
-  return <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-    <Pressable style={styles.overlay} onPress={onClose}>
-      <Pressable onPress={() => {}} style={{ alignSelf: "stretch" }}>
-      <GoldBox style={[styles.profile, styles.matchupBox]}>
-        <View style={styles.matchupTop}>
-          <BackButton onPress={onClose} />
-          <Text style={[styles.teamName, styles.matchupTitle]} numberOfLines={1}>{round ? `Matchup Stats  Round ${round}` : "Matchup Stats"}</Text>
+  const rows: EdgeRow[] = cols[0].map((row, r) => ({ id: row.id, label: row.label, unit: row.unit, higher: row.higher, values: cols.map((c) => c[r].n) }));
+  const first = (c: (typeof columns)[number]) => (c.who ? c.who.name.split(" ")[0] : "—");
+  const dash = loading ? "…" : "—";
+  const num = (n: number | null | undefined) => (n == null ? dash : String(n));
+  const heat = (c: (typeof columns)[number]) => {
+    const p = info(c);
+    if (!p || p.recentAverage == null || p.overallAverage == null) return null;
+    return p.recentAverage <= p.overallAverage - 1 ? "hot" : p.recentAverage >= p.overallAverage + 1 ? "cold" : null;
+  };
+
+  const cell = (c: (typeof columns)[number]) => {
+    const h = heat(c);
+    return <Pressable key={c.i} accessibilityRole="button" accessibilityLabel={`${teamNames[c.team]} player: ${c.who?.name ?? "choose"}. Change`}
+      onPress={() => setChoosing(c.i)} style={[styles.matchupHead, { borderBottomColor: teamColors[c.team] }]}>
+      {c.who ? <Avatar name={c.who.name} photoUrl={c.who.avatarUrl} size={perSide > 1 ? 40 : 52} /> : <View style={[styles.matchupEmpty, perSide === 1 && { width: 52, height: 52, borderRadius: 26 }]} />}
+      <View style={styles.matchupNameRow}>
+        <Text style={styles.matchupName} numberOfLines={1}>{c.who ? first(c) : "Choose"}</Text>
+        {h && <SymbolView name={h === "hot" ? "flame.fill" : "snowflake"} size={11} tintColor={h === "hot" ? colors.goldBright : colors.cream} accessibilityLabel={h === "hot" ? "Playing well lately" : "Playing worse lately"} />}
+      </View>
+    </Pressable>;
+  };
+  // One table row: label, then each column's value; `edge` adds the bar leaning to the side with the edge.
+  const line = (label: string, values: string[], r: number, opts: { edge?: Edge; gold?: boolean[]; flag?: boolean; gap?: string; noGap?: boolean } = {}) =>
+    <View key={label} style={[styles.statLine, styles.matchupLine, r > 0 && styles.statLineRule]}>
+      <View style={[styles.matchupLabel, styles.matchupLabelRow]}>
+        {opts.flag && <SymbolView name="flag.fill" size={10} tintColor={colors.goldBright} accessibilityLabel="Matters here" />}
+        <Text style={styles.statLabel} numberOfLines={2}>{label}</Text>
+      </View>
+      <View style={styles.matchupCells}>
+        <View style={styles.matchupSide}>{left.map((c) => <Text key={c.i} style={[styles.statValue, styles.matchupValue, opts.gold?.[c.i] && { color: colors.goldBright }]} numberOfLines={1}>{values[c.i]}</Text>)}</View>
+        <View style={styles.matchupDivider} />
+        <View style={styles.matchupSide}>{right.map((c) => <Text key={c.i} style={[styles.statValue, styles.matchupValue, opts.gold?.[c.i] && { color: colors.goldBright }]} numberOfLines={1}>{values[c.i]}</Text>)}</View>
+      </View>
+      {!opts.noGap && <View style={styles.matchupDivider} />}
+      {!opts.noGap && <Text style={[styles.matchupGap, opts.edge?.side != null && { color: teamColors[opts.edge.side] }]} numberOfLines={1}>{opts.gap ?? ""}</Text>}
+    </View>;
+  const statLine = (row: EdgeRow, r: number, flag = false) => {
+    const e = rowEdge(row, sides);
+    const best = row.values.filter((v, i): v is number => v != null && sides[i] === e.side);
+    const top = best.length ? (row.higher ? Math.max(...best) : Math.min(...best)) : null;
+    const source = cols[0].findIndex((x) => x.id === row.id);
+    return line(row.label, cols.map((c) => c[source]?.value ?? "—"), r, { edge: e, flag, gap: e.side != null ? gapText(row.unit, e.gap) : "", gold: row.values.map((v, i) => e.side != null && sides[i] === e.side && v === top) });
+  };
+  const heading = (text: string) => <Text style={styles.matchupSection}>{text}</Text>;
+  const tableHead = (noGap = false) => <View style={[styles.statLine, styles.matchupLine]}>
+    <View style={styles.matchupLabel} />
+    <View style={styles.matchupCells}>
+      <View style={styles.matchupSide}>{left.map((c) => <Text key={c.i} style={[styles.matchupColHead, { color: teamColors[0] }]} numberOfLines={1}>{perSide > 1 ? first(c) : teamNames[0]}</Text>)}</View>
+      <View style={styles.matchupDivider} />
+      <View style={styles.matchupSide}>{right.map((c) => <Text key={c.i} style={[styles.matchupColHead, { color: teamColors[1] }]} numberOfLines={1}>{perSide > 1 ? first(c) : teamNames[1]}</Text>)}</View>
+    </View>
+    {!noGap && <View style={styles.matchupDivider} />}
+    {!noGap && <Text style={styles.matchupGap}>Gap</Text>}
+  </View>;
+
+  const overview = () => {
+    const ch = reply?.chances, sum = edgeSummary(rows, sides);
+    const strokesOf = (side: Side) => columns.filter((c) => c.team === side).map((c) => info(c)?.strokes ?? 0).filter((n) => n > 0);
+    const strokes = ([0, 1] as const).filter((side) => strokesOf(side).length).map((side) => `${teamNames[side]} gets ${strokesOf(side).join(" and ")}`);
+    const pct = (n: number | undefined) => (n == null ? dash : `${Math.round(n * 100)}%`);
+    const big = (value: string, under: string, color: string, align: "left" | "center" | "right") => <View style={{ flex: 1, alignItems: align === "left" ? "flex-start" : align === "right" ? "flex-end" : "center" }}>
+      <Text style={[styles.matchupBig, { color }]}>{value}</Text><Text style={styles.small} numberOfLines={1}>{under}</Text></View>;
+    return <View style={styles.matchupPane}>
+      {heading("Win chance")}
+      <View style={styles.matchupOdds}>
+        {big(pct(ch?.[0]), teamNames[0], colors.white, "left")}
+        {!!ch && ch[1] >= 0.005 && big(pct(ch[1]), "Halve", colors.cream, "center")}
+        {big(pct(ch?.[2]), teamNames[1], colors.white, "right")}
+      </View>
+      <View style={styles.matchupSplit}>
+        <View style={{ flex: Math.max(0.01, ch?.[0] ?? 0.5), backgroundColor: teamColors[0] }} />
+        <View style={{ flex: Math.max(0.01, ch?.[1] ?? 0), backgroundColor: "rgba(255,255,255,0.3)" }} />
+        <View style={{ flex: Math.max(0.01, ch?.[2] ?? 0.5), backgroundColor: teamColors[1] }} />
+      </View>
+      {reply?.net && <>{heading("Strokes")}
+        <Text style={styles.matchupText}>{strokes.length ? strokes.join("   ") : "No strokes"}</Text></>}
+      {heading("Stats won")}
+      <View style={styles.matchupOdds}>
+        {big(String(sum.wins[0]), teamNames[0], colors.white, "left")}
+        {big(String(sum.even), "Even", colors.cream, "center")}
+        {big(String(sum.wins[1]), teamNames[1], colors.white, "right")}
+      </View>
+      {heading("Biggest edges")}
+      {sum.top.length ? sum.top.map((t) => <View key={t.label} style={styles.matchupEdge}>
+        <View style={[styles.matchupEdgeMark, { backgroundColor: teamColors[t.side] }]} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.matchupText} numberOfLines={1}>{t.label}</Text>
+          <Text style={styles.small} numberOfLines={1}>{teamNames[t.side]}</Text>
         </View>
-        <View style={styles.matchupRow}>
-          <View style={styles.matchupLabel} />
-          {left.map(cell)}<Text style={styles.matchupVs}>VS</Text>{right.map(cell)}
+        <Text style={styles.matchupText}>{`${t.lead}  vs  ${t.trail}`}</Text>
+        <Text style={[styles.matchupGap, { color: teamColors[t.side], fontSize: 15 }]}>{t.gap}</Text>
+      </View>) : <Text style={styles.matchupText}>Even across the board</Text>}
+    </View>;
+  };
+  const course = () => {
+    // Par 3s / 4s / 5s from this player's rounds at this course only (owner 2026-12-17); first time there = no numbers.
+    const parDefs = PLAYER_STAT_DEFS.filter((d) => d.id === "par3" || d.id === "par4" || d.id === "par5");
+    const atCourse = columns.map((c) => {
+      const here = c.who && courseName ? (historyOf(c.who.profileId) ?? []).filter((r) => r.holesPlayed === 18 && sameCourse(r, { ref: null, name: courseName })) : [];
+      const found = here.length ? playerStats(here.map((r) => ({ ...r, profileId: "me" })), () => "me", { anySample: true }) : [];
+      return parDefs.map((d) => found.find((x) => x.id === d.id)?.ranking[0]?.value ?? null);
+    });
+    const shown = (unit: string, n: number | null) => (n == null ? dash : unit === "toPar" ? (n > 0 ? `+${n.toFixed(1)}` : n === 0 ? "E" : n.toFixed(1)) : n.toFixed(1));
+    const parLine = (d: (typeof parDefs)[number], k: number, r: number) => {
+      const row: EdgeRow = { id: d.id, label: d.label, unit: d.unit, higher: d.higher, values: atCourse.map((v) => v[k]) };
+      const e = rowEdge(row, sides);
+      const best = row.values.filter((v, i): v is number => v != null && sides[i] === e.side);
+      const top = best.length ? (row.higher ? Math.max(...best) : Math.min(...best)) : null;
+      return line(d.label, row.values.map((v) => shown(d.unit, v)), r, { edge: e, flag: !!reply?.course.heavy.includes(Number(d.id.slice(3)) as 3 | 4 | 5),
+        gap: e.side != null ? gapText(d.unit, e.gap) : "", gold: row.values.map((v, i) => e.side != null && sides[i] === e.side && v === top) });
+    };
+    return <View style={styles.matchupPane}>
+      {heading(reply?.course.name ?? "Course")}
+      <View style={styles.statList}>
+        {tableHead()}
+        {line("Average here", columns.map((c) => num(info(c)?.courseAverage)), 0)}
+        {line("Rounds here", columns.map((c) => (info(c) ? (info(c)!.courseRounds ? String(info(c)!.courseRounds) : "First") : dash)), 1)}
+        {parDefs.map((d, k) => parLine(d, k, k + 2))}
+      </View>
+    </View>;
+  };
+  // Form (owner 2026-12-17): no trip lines; Consistency, Blow-ups, Best recent, Last played, then each player's last 5 scores.
+  const formLine = (label: string, values: (number | null)[], higher: boolean, r: number, shownAs: (n: number) => string) => {
+    const row: EdgeRow = { id: label, label, unit: "num", higher, values };
+    const e = rowEdge(row, sides);
+    const best = values.filter((v, i): v is number => v != null && sides[i] === e.side);
+    const top = best.length ? (higher ? Math.max(...best) : Math.min(...best)) : null;
+    return line(label, values.map((v) => (v == null ? dash : shownAs(v))), r, { edge: e, noGap: true,
+      gold: values.map((v, i) => e.side != null && sides[i] === e.side && v === top) });
+  };
+  const form = () => <View style={styles.matchupPane}><View style={styles.statList}>
+    {tableHead(true)}
+    {line("Last 5 average", columns.map((c) => num(info(c)?.recentAverage)), 0, { noGap: true })}
+    {line("Overall average", columns.map((c) => num(info(c)?.overallAverage)), 1, { noGap: true })}
+    {line("Trend", columns.map((c) => (!info(c) ? dash : heat(c) === "hot" ? "Hot" : heat(c) === "cold" ? "Cold" : info(c)!.recentAverage == null ? "—" : "Steady")), 2,
+      { gold: columns.map((c) => heat(c) === "hot"), noGap: true })}
+    {line("Consistency", columns.map((c) => (info(c) ? info(c)!.form.consistency ?? "—" : dash)), 3, { gold: columns.map((c) => info(c)?.form.consistency === "Steady"), noGap: true })}
+    {formLine("Blow-ups per round", columns.map((c) => info(c)?.form.blowUps ?? null), false, 4, (n) => n.toFixed(1))}
+    {formLine("Best recent", columns.map((c) => info(c)?.form.bestRecent ?? null), false, 5, String)}
+    {line("Last played", columns.map((c) => (info(c) ? sinceText(info(c)!.form.lastPlayed) ?? "—" : dash)), 6, { noGap: true })}
+  </View>
+    {heading("Last 5 Scores")}
+    <View style={styles.statList}>
+      {columns.filter((c) => c.who).map((c, r) => <View key={c.i} style={[styles.statLine, styles.matchupLine, r > 0 && styles.statLineRule]}>
+        <Text style={[styles.statLabel, { flex: 1, color: teamColors[c.team] }]} numberOfLines={1}>{c.who!.name}</Text>
+        <Text style={styles.matchupText}>{info(c)?.form.lastFive.length ? info(c)!.form.lastFive.join("   ") : dash}</Text>
+      </View>)}
+    </View>
+  </View>;
+  const fit = () => <View style={styles.matchupPane}>
+    {([0, 1] as const).map((side) => {
+      const pair = columns.filter((c) => c.team === side);
+      const verdict = teamFit(info(pair[0])?.style ?? null, info(pair[1])?.style ?? null);
+      return <View key={side} style={styles.matchupFit}>
+        <View style={styles.matchupFitTop}>
+          <Text style={[styles.matchupSection, { color: teamColors[side] }]}>{teamNames[side]}</Text>
+          <Text style={[styles.matchupText, verdict?.good && { color: colors.goldBright }]}>{verdict?.label ?? dash}</Text>
         </View>
-        <ScrollView style={{ alignSelf: "stretch", maxHeight: screenHeight * 0.72 }}><View style={styles.statList}>
-          {cols[0].map((row, r) => {
-            const known = cols.map((c) => c[r].n).filter((n): n is number => n != null);
-            const best = known.length > 1 && new Set(known).size > 1 ? (row.higher ? Math.max(...known) : Math.min(...known)) : null;
-            const value = (c: (typeof columns)[number]) => <Text key={c.i} style={[styles.statValue, styles.matchupValue, best != null && cols[c.i][r].n === best && { color: colors.goldBright }]} numberOfLines={1}>{cols[c.i][r].value}</Text>;
-            return <View key={row.label} style={[styles.statLine, styles.matchupLine, r > 0 && styles.statLineRule]}>
-              <Text style={[styles.statLabel, styles.matchupLabel]} numberOfLines={2}>{row.label}</Text>
-              {left.map(value)}<View style={styles.matchupVsSpace} />{right.map(value)}
-            </View>;
-          })}
-        </View></ScrollView>
-      </GoldBox>
-      </Pressable>
+        {pair.map((c) => <View key={c.i} style={styles.matchupFitRow}>
+          <Text style={styles.matchupText}>{c.who?.name ?? "—"}</Text>
+          <Text style={styles.small}>{info(c)?.style ?? dash}</Text>
+        </View>)}
+      </View>;
+    })}
+  </View>;
+  const tabs: MatchupTab[] = perSide > 1 ? ["Overview", "Stats", "Course", "Form", "Team Fit"] : ["Overview", "Stats", "Course", "Form"];
+
+  return <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
+    <FullScreenPage style={styles.page}>
+      <View style={styles.matchupTop}>
+        <BackButton onPress={onClose} />
+        <View style={styles.matchupTitle} pointerEvents="none">
+          <Text style={styles.teamName} numberOfLines={1}>Matchup Stats</Text>
+          {!!round && <Text style={styles.small}>{`Round ${round}`}</Text>}
+        </View>
+      </View>
+      <View style={[styles.matchupRow, styles.matchupPicker]}>
+        {left.map(cell)}<Text style={styles.matchupVs}>VS</Text>{right.map(cell)}
+      </View>
+      <View style={styles.matchupTabs} accessibilityRole="tablist">
+        {tabs.map((t) => <Pressable key={t} accessibilityRole="tab" accessibilityState={{ selected: tab === t }} onPress={() => setTab(t)} hitSlop={6}
+          style={[styles.matchupTab, tab === t && styles.matchupTabOn]}>
+          <Text style={[styles.matchupTabText, tab === t && styles.matchupTabTextOn]} numberOfLines={1}>{t}</Text>
+        </Pressable>)}
+      </View>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.matchupScroll}>
+        {profiles === "error" && <Text style={styles.status}>Couldn't load win chance</Text>}
+        {tab === "Overview" ? overview() : tab === "Stats" ? <View style={styles.statList}>{tableHead()}{rows.map((row, r) => statLine(row, r))}</View>
+          : tab === "Course" ? course() : tab === "Form" ? form() : fit()}
+      </ScrollView>
       {choosing !== null && <Modal visible transparent animationType="fade" onRequestClose={() => setChoosing(null)}>
         <Pressable style={styles.overlay} onPress={() => setChoosing(null)}>
           <GoldBox style={styles.profile}>
@@ -586,7 +792,7 @@ function MatchupStats({ perSide, picks, onPick, pools, member, rowsOf, teamNames
           </GoldBox>
         </Pressable>
       </Modal>}
-    </Pressable>
+    </FullScreenPage>
   </Modal>;
 }
 
@@ -722,18 +928,42 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   statList: { alignSelf: "stretch", marginTop: 8 },
   matchupButton: { flexShrink: 0, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.goldBright },
   matchupButtonText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.goldBright },
-  matchupTop: { alignSelf: "stretch", flexDirection: "row", alignItems: "center", minHeight: 36, paddingLeft: 8 },
-  matchupTitle: { position: "absolute", left: 56, right: 56, textAlign: "center" },
-  matchupBox: { width: "100%", paddingHorizontal: 10, paddingVertical: 14, gap: 8 },
-  matchupLine: { paddingVertical: 6 },
+  matchupTop: { alignSelf: "stretch", flexDirection: "row", alignItems: "center", minHeight: 44, paddingHorizontal: gutter },
+  matchupTitle: { position: "absolute", left: 64, right: 64, alignItems: "center" },
+  matchupPicker: { paddingHorizontal: gutter, paddingTop: 14 },
+  matchupLine: { paddingVertical: 0, alignItems: "stretch" },
   matchupRow: { alignSelf: "stretch", flexDirection: "row", alignItems: "flex-end" },
-  matchupLabel: { width: 86 },
-  matchupHead: { flex: 1, alignItems: "center", gap: 3, paddingBottom: 6, borderBottomWidth: 2 },
-  matchupEmpty: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderStyle: "dashed", borderColor: colors.cream },
-  matchupName: { fontFamily: fonts.bold, fontSize: 12, color: colors.white, maxWidth: "100%" },
-  matchupVs: { width: 22, textAlign: "center", fontFamily: fonts.bold, fontSize: 11, color: colors.goldBright, paddingBottom: 24 },
-  matchupVsSpace: { width: 22 },
-  matchupValue: { flex: 1, textAlign: "center", fontSize: 13 },
+  matchupLabel: { width: 96 },
+  matchupLabelRow: { flexDirection: "row", alignItems: "center", gap: 4, paddingVertical: 9 },
+  matchupHead: { flex: 1, alignItems: "center", gap: 4, paddingBottom: 8, borderBottomWidth: 2 },
+  matchupEmpty: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderStyle: "dashed", borderColor: colors.cream },
+  matchupNameRow: { flexDirection: "row", alignItems: "center", gap: 3, maxWidth: "100%" },
+  matchupName: { fontFamily: fonts.bold, fontSize: 13, color: colors.white, flexShrink: 1 },
+  matchupVs: { width: 26, textAlign: "center", fontFamily: fonts.bold, fontSize: 12, color: colors.goldBright, paddingBottom: 30 },
+  matchupVsSpace: { width: 26 },
+  matchupCells: { flex: 1, flexDirection: "row", alignItems: "stretch" },
+  matchupSide: { flex: 1, flexDirection: "row", alignItems: "center", paddingVertical: 9 },
+  matchupDivider: { width: 1, marginHorizontal: 10, backgroundColor: "rgba(255,255,255,0.3)" },
+  matchupValue: { flex: 1, textAlign: "center", fontSize: 14 },
+  matchupColHead: { flex: 1, textAlign: "center", fontFamily: fonts.bold, fontSize: 12 },
+  matchupGap: { width: 42, alignSelf: "center", textAlign: "center", fontFamily: fonts.bold, fontSize: 12, color: colors.cream },
+  matchupTabs: { flexDirection: "row", justifyContent: "space-around", paddingHorizontal: gutter, paddingTop: 16 },
+  matchupTab: { paddingVertical: 6, paddingHorizontal: 2, borderBottomWidth: 2, borderBottomColor: "transparent" },
+  matchupTabOn: { borderBottomColor: colors.goldBright },
+  matchupTabText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.white },
+  matchupTabTextOn: { fontFamily: fonts.bold },
+  matchupScroll: { paddingHorizontal: gutter, paddingTop: 14, paddingBottom: 40 },
+  matchupPane: { gap: 6 },
+  matchupSection: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 0.6, color: colors.cream, textTransform: "uppercase", marginTop: 14 },
+  matchupText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.white, flexShrink: 1 },
+  matchupBig: { flex: 1, fontFamily: fonts.bold, fontSize: 32, color: colors.white },
+  matchupOdds: { flexDirection: "row", alignItems: "center" },
+  matchupSplit: { flexDirection: "row", height: 8, borderRadius: 4, overflow: "hidden" },
+  matchupEdge: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 4 },
+  matchupEdgeMark: { width: 4, height: 18, borderRadius: 2 },
+  matchupFit: { gap: 6, paddingBottom: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(255,255,255,0.15)" },
+  matchupFitTop: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" },
+  matchupFitRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" },
   matchupOption: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, paddingHorizontal: 6, borderRadius: 10 },
   matchupOptionOn: { backgroundColor: "rgba(255,255,255,0.1)" },
   statLine: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 7 },

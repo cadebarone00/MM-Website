@@ -1,4 +1,4 @@
-import { buildPlayerModel, forCourse, OUTCOMES, profileMean, tiltTo, todayForm, type PlayerModel } from "./predictModel";
+import { buildPlayerModel, forCourse, OUTCOMES, profileMean, tiltTo, todayForm, type CourseSetup, type PlayerModel } from "./predictModel";
 import { courseHandicap, strokesReceived } from "./roundGames";
 import type { TripSetup } from "./predictBets";
 
@@ -167,4 +167,26 @@ export function nextMatchFor(setup: TripSetup, odds: CardOdds, playerId: string)
     }
   }
   return null;
+}
+
+/**
+ * Matchup Stats (owner 2026-12-17): the chance one side beats the other in a match that isn't set yet, on one course,
+ * by the same hole-by-hole rules as the card (best ball for pairs). `received`: each player's strokes per hole (left
+ * players first, then right), or null for gross. Returns the left side's [win, halve, lose].
+ */
+export function headToHeadChances(left: PlayerModel[], right: PlayerModel[], course: CourseSetup, received: number[][] | null): Chances {
+  const tuned = [...left, ...right].map((m) => forCourse(m, course));
+  const side = (from: number, count: number, h: number) =>
+    bestOf(tuned.slice(from, from + count).map((m, k) => holeDist(m, course.par[h], null, received?.[from + k]?.[h] ?? 0)));
+  const holes = course.par.map((_, h) => holeChances(side(0, left.length, h), side(left.length, right.length, h)));
+  return matchOdds(holes, false, 1).odds.chances;
+}
+
+/** Net match strokes: each player's course handicap less the lowest one in the match, spread over the hardest holes. */
+export function matchStrokes(handicaps: (number | null)[], course: CourseSetup): { strokes: number[]; perHole: number[][] } {
+  const range: [number, number] = [0, course.par.length];
+  const full = handicaps.map((h) => courseHandicap(h ?? 0, course, range));
+  const low = Math.min(...full);
+  const strokes = full.map((c) => c - low);
+  return { strokes, perHole: strokes.map((s) => strokesReceived(s, course, range)) };
 }
