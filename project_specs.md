@@ -1,3 +1,5 @@
+Freehand on the Mac back to how it was (owner 2026-12-18): click, move along the edge, click to finish; dragging moves the map; no pieces / Done. Touch screens (iPad) keep tracing in pieces with the map locked to two fingers.
+
 Auto-Trace bar (owner 2026-12-18): Smooth and Undo (delete) for the last traced shape sit next to Tighter / Looser; any other shape is edited or deleted after Done (click it, use its card).
 
 Auto-Trace smoother (owner 2026-12-18): tidying is set per kind in ground meters (fairway fills shadow bites up to ~8 m wide and averages wobble over ~4 m; water/penalty 2 m; green 1.2 m; bunkers/tees small) so edges come out smooth at any zoom.

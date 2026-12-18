@@ -31,8 +31,13 @@ const toolMode = (kind: MapFeatureKind, freehand: boolean, choice?: ShapeChoice)
   if (presetOn(kind, choice) || (choice === "auto" && AUTO_KINDS.includes(kind))) return "point";
   const mode = kind === "tee" ? "polygon" : drawMode(kind);
   // Freehand traces in pieces (owner 2026-12-18): each stroke is a line; Done joins them into the outline.
-  return !freehand || mode === "point" ? mode : "freehand-linestring";
+  if (!freehand || mode === "point") return mode;
+  // Mac (owner 2026-12-18, back to how it was): click, move along the edge, click to finish; dragging still moves the map.
+  // Touch screen: traced in pieces with the finger / Pencil (lifting ends a piece), Done joins them.
+  return onTouchScreen() ? "freehand-linestring" : mode === "polygon" ? "freehand" : "freehand-linestring";
 };
+/** iPad / phone: the main pointer is a finger or Pencil, not a mouse. */
+const onTouchScreen = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 /** Preset shapes (owner 2026-12-17): a kind with a preset picked is one click that drops the shape. */
 const presetOn = (kind: MapFeatureKind, choice?: ShapeChoice) => !!choice && choice !== "draw" && choice !== "auto" && !!SHAPE_PRESETS[kind as "tee"];
 const SHAPE_NAMES: Record<ShapeChoice, string> = { rectangle: "Rectangle", square: "Square", oval: "Oval", circle: "Circle", draw: "Draw It Myself", auto: "Auto-Trace" };
@@ -205,8 +210,8 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
         new TerraDrawPolygonMode({ styles: { fillColor: color, fillOpacity: 0.32, outlineColor: color, outlineWidth: 2 } }),
         new TerraDrawLineStringMode({ styles: { lineStringColor: color, lineStringWidth: 3 } }),
         new TerraDrawPointMode({ styles: { pointColor: color, pointWidth: 6, pointOutlineColor: "#ffffff", pointOutlineWidth: 2 } }),
-        new TerraDrawFreehandMode({ minDistance: 10, drawInteraction: "click-move-or-drag", styles: { fillColor: color, fillOpacity: 0.32, outlineColor: color, outlineWidth: 2 } }),
-        new TerraDrawFreehandLineStringMode({ minDistance: 10, drawInteraction: "click-move-or-drag", styles: { lineStringColor: color, lineStringWidth: 3 } }),
+        new TerraDrawFreehandMode({ minDistance: 10, drawInteraction: onTouchScreen() ? "click-move-or-drag" : "click-move", styles: { fillColor: color, fillOpacity: 0.32, outlineColor: color, outlineWidth: 2 } }),
+        new TerraDrawFreehandLineStringMode({ minDistance: 10, drawInteraction: onTouchScreen() ? "click-move-or-drag" : "click-move", styles: { lineStringColor: color, lineStringWidth: 3 } }),
         new TerraDrawSelectMode({ flags: selectFlags, keyEvents: { deselect: "Escape", delete: null, rotate: ["Control", "r"], scale: ["Control", "s"] },
           // Small dots, so a shape with a dot every few yards is still readable: corners solid, the in-between "add a dot here" ones smaller and fainter.
           styles: { selectionPointWidth: 4, selectionPointOutlineWidth: 1.5, midPointWidth: 2.5, midPointOutlineWidth: 1, midPointOpacity: 0.75 } }),
@@ -218,7 +223,7 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
     const drawn = (feature: DrawnFeature) => {
       const { hole: onHole, tool: kind, teeSets: tees, penaltyColor: penalty, shapes: picked } = latest.current;
       if (!kind) { td.removeFeatures([feature.id!]); return; }
-      if (latest.current.freehand && feature.geometry.type === "LineString") {
+      if (latest.current.freehand && onTouchScreen() && feature.geometry.type === "LineString") {
         // One freehand piece: keep it on screen and add it to the path; Done turns the path into the shape.
         const p = pieces.current, before = p.paths[p.paths.length - 1] ?? [];
         p.paths.push(joinPiece(before, feature.geometry.coordinates as Position[]));
@@ -451,8 +456,8 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
   // moving the map (pinch still zooms and moves it). Map dragging comes back as soon as the tool is put away.
   const tracing = !!tool && toolMode(tool, freehand, shapes[tool]).startsWith("freehand");
   // On a touch screen, a picked shape's dots are dragged with one finger / the Pencil too, so the map moves with two.
-  const touchScreen = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
-  const lockMap = tracing || (touchScreen && !!selection);
+  const touchScreen = onTouchScreen();
+  const lockMap = touchScreen && (tracing || !!selection);
   useEffect(() => {
     if (!handle) return;
     // Safari also needs telling not to scroll the page with that drag, or the stroke never reaches the drawing tool.
@@ -593,7 +598,7 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
         onChange={(event) => setTeeSets((keys) => (event.target.checked ? [...keys, set.key] : keys.filter((k) => k !== set.key)))} />{set.name}</label>)}
       {presetOn(tool, shapes[tool]) && <em>Then click the middle of the tee box on the photo.</em>}
     </div>}
-    {tool && freehand && toolMode(tool, true, shapes[tool]) === "freehand-linestring" && <div className={c.toolOptions} role="group" aria-label="Freehand pieces">
+    {tool && freehand && touchScreen && toolMode(tool, true, shapes[tool]) === "freehand-linestring" && <div className={c.toolOptions} role="group" aria-label="Freehand pieces">
       <span>{pieceCount === 1 ? "1 piece" : `${pieceCount} pieces`}</span>
       <button className={s.button} disabled={pieceCount === 0 || busy} onClick={finishPieces}>Done</button>
       <button className={s.button} disabled={pieceCount === 0} onClick={undoPiece}>Undo Piece</button>
@@ -617,7 +622,8 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
     </div>}
     {tool && tool !== "tree" && !autoOn(tool, shapes[tool]) && !(tool === "tee" && presetOn(tool, shapes[tool])) && <p className={c.hint}>{presetOn(tool, shapes[tool]) ? `Click the middle of the ${kindName(tool)} on the photo, then drag the dots to fit.`
       : toolMode(tool, freehand, shapes[tool]) === "point" ? `Click the ${kindName(tool)} on the photo.`
-      : freehand ? `Trace along the edge of the ${kindName(tool)}. Lift to move the map (two fingers on an iPad), then keep tracing. Press Done when it's all traced.`
+      : freehand && touchScreen ? `Trace along the edge of the ${kindName(tool)}. Lift to move the map with two fingers, then keep tracing. Press Done when it's all traced.`
+      : freehand ? `Click once on the edge of the ${kindName(tool)}, move the mouse along it without holding the button, then click again to finish. Esc cancels.`
       : `Click around the ${kindName(tool)} on the photo. ${toolMode(tool, false, shapes[tool]) === "polygon" ? "Click the first point again" : "Click the last point again"} or press Enter to finish. Esc cancels.`}</p>}
     {!tool && <p className={c.hint}>Every hole&apos;s shapes are on the map and can be edited from any hole. Move the cursor over a shape and its dots appear. Drag a dot to reshape it, drag the shape to move it. Click a dot to pick it (it gets a gold ring), then press Backspace to remove it; the two dots beside it join up. Hold Ctrl+R and drag to turn a shape, Ctrl+S and drag to resize it.</p>}
 
