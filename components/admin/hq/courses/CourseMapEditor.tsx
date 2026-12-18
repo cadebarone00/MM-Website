@@ -25,9 +25,10 @@ const hex = (color: string) => color as Hex;
 const drawMode = (kind: MapFeatureKind) => (kind === "tee" || kind === "tree" ? "point" : GEOMETRY_FOR_KIND[kind][0] === "LineString" ? "linestring" : "polygon");
 /** The same tool drawn freehand: one sweep of the mouse along the edge, not a click per corner. A single click stays a single click. */
 const toolMode = (kind: MapFeatureKind, freehand: boolean, choice?: ShapeChoice) => {
-  // Freehand (owner 2026-12-17) never drops a preset: you trace the edge yourself, tees included.
-  if (freehand) return kind === "tee" ? "freehand" : drawMode(kind) === "point" ? "point" : drawMode(kind) === "polygon" ? "freehand" : "freehand-linestring";
-  return presetOn(kind, choice) ? "point" : drawMode(kind);
+  // A preset shape is one click. "Draw It Myself" traces the edge (tees included): by clicking points or freehand.
+  if (presetOn(kind, choice)) return "point";
+  const mode = kind === "tee" ? "polygon" : drawMode(kind);
+  return !freehand || mode === "point" ? mode : mode === "polygon" ? "freehand" : "freehand-linestring";
 };
 /** Preset shapes (owner 2026-12-17): a kind with a preset picked is one click that drops the shape. */
 const presetOn = (kind: MapFeatureKind, choice?: ShapeChoice) => !!choice && choice !== "draw" && !!SHAPE_PRESETS[kind as "tee"];
@@ -146,8 +147,8 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
         new TerraDrawPolygonMode({ styles: { fillColor: color, fillOpacity: 0.32, outlineColor: color, outlineWidth: 2 } }),
         new TerraDrawLineStringMode({ styles: { lineStringColor: color, lineStringWidth: 3 } }),
         new TerraDrawPointMode({ styles: { pointColor: color, pointWidth: 6, pointOutlineColor: "#ffffff", pointOutlineWidth: 2 } }),
-        new TerraDrawFreehandMode({ minDistance: 10, styles: { fillColor: color, fillOpacity: 0.32, outlineColor: color, outlineWidth: 2 } }),
-        new TerraDrawFreehandLineStringMode({ minDistance: 10, styles: { lineStringColor: color, lineStringWidth: 3 } }),
+        new TerraDrawFreehandMode({ minDistance: 10, drawInteraction: "click-move-or-drag", styles: { fillColor: color, fillOpacity: 0.32, outlineColor: color, outlineWidth: 2 } }),
+        new TerraDrawFreehandLineStringMode({ minDistance: 10, drawInteraction: "click-move-or-drag", styles: { lineStringColor: color, lineStringWidth: 3 } }),
         new TerraDrawSelectMode({ flags: selectFlags, keyEvents: { deselect: "Escape", delete: null, rotate: ["Control", "r"], scale: ["Control", "s"] },
           // Small dots, so a shape with a dot every few yards is still readable: corners solid, the in-between "add a dot here" ones smaller and fainter.
           styles: { selectionPointWidth: 4, selectionPointOutlineWidth: 1.5, midPointWidth: 2.5, midPointOutlineWidth: 1, midPointOpacity: 0.75 } }),
@@ -245,6 +246,10 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
     // there to drag. Where shapes overlap (a green inside a fairway) the smallest one wins. Never switches mid-drag, and
     // a shape stays picked until the cursor reaches another one.
     let hoverAt = 0;
+    // Owner 2026-12-18: passing over shapes on the way to the card used to switch the card to them. Now a shape is only
+    // picked up after the cursor rests on it, and leaving the map (onto the card) cancels a pending switch.
+    let pending: { id: string; timer: ReturnType<typeof setTimeout> } | null = null;
+    const cancelPending = () => { if (pending) clearTimeout(pending.timer); pending = null; };
     const span = (feature: DrawnFeature) => {
       const flat = JSON.stringify(feature.geometry.coordinates).match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [];
       const lngs = flat.filter((_, i) => i % 2 === 0), lats = flat.filter((_, i) => i % 2 === 1);
@@ -258,15 +263,31 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
       if (td.getFeaturesAtPointerEvent(event.originalEvent, { pointerDistance: 9 }).some((feature) => feature.properties.selectionPoint || feature.properties.midPoint)) return;
       const under = td.getFeaturesAtPointerEvent(event.originalEvent, { ignoreSelectFeatures: true, pointerDistance: 2 })
         .filter((feature) => feature.id !== undefined && latest.current.ours.has(String(feature.id)));
-      if (!under.length || under.some((feature) => feature.properties.selected)) return;
+      if (!under.length || under.some((feature) => feature.properties.selected)) { cancelPending(); return; }
       const smallest = under.reduce((best, feature) => (span(feature) < span(best) ? feature : best));
-      try { if (held && held !== String(smallest.id)) td.deselectFeature(held); td.selectFeature(smallest.id!); } catch { /* it was removed a moment ago */ }
+      const id = String(smallest.id);
+      if (pending?.id === id) return;
+      cancelPending();
+      // Nothing picked yet: pick it straight away. Switching away from a picked shape waits for the cursor to rest.
+      const pickUp = () => { pending = null; try { if (td.getMode() !== "select") return; if (held && held !== id) td.deselectFeature(held); td.selectFeature(id); } catch { /* it was removed a moment ago */ } };
+      if (!held) { pickUp(); return; }
+      pending = { id, timer: setTimeout(pickUp, 350) };
     };
     handle.map.on("mousemove", onHover);
+    handle.map.on("mouseout", cancelPending);
     // Handed over a moment later, once this effect has finished.
     queueMicrotask(() => setDraw(td));
-    return () => { handle.map.off("mousemove", onHover); handle.map.off("click", onDotClick); window.removeEventListener("keydown", onKey); dotMarker.remove(); queueMicrotask(() => setDraw((now) => (now === td ? null : now))); try { td.stop(); } catch { /* the map was already removed */ } };
+    return () => { cancelPending(); handle.map.off("mouseout", cancelPending); handle.map.off("mousemove", onHover); handle.map.off("click", onDotClick); window.removeEventListener("keydown", onKey); dotMarker.remove(); queueMicrotask(() => setDraw((now) => (now === td ? null : now))); try { td.stop(); } catch { /* the map was already removed */ } };
   }, [handle, save, saveQuietly, setTool, setMessage]);
+
+  // iPad / Apple Pencil (owner 2026-12-18): while a freehand tool is in hand, one-finger / Pencil drags draw instead of
+  // moving the map (pinch still zooms and moves it). Map dragging comes back as soon as the tool is put away.
+  const tracing = !!tool && toolMode(tool, freehand, shapes[tool]).startsWith("freehand");
+  useEffect(() => {
+    if (!handle) return;
+    if (tracing) handle.map.dragPan.disable(); else handle.map.dragPan.enable();
+    return () => { try { handle.map.dragPan.enable(); } catch { /* the map was already removed */ } };
+  }, [handle, tracing]);
 
   // Hand the drawing tool this hole's saved shapes (again after every save and hole change), tools put away.
   useEffect(() => {
@@ -380,33 +401,33 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
     <div className={c.toolOptions} role="group" aria-label="How to draw">
       <span>Draw by</span>
       <label><input type="radio" name="draw-style" checked={!freehand} onChange={() => { setFreehand(false); if (tool) draw?.setMode(toolMode(tool, false, shapes[tool])); }} />Clicking points</label>
-      <label><input type="radio" name="draw-style" checked={freehand} onChange={() => { setFreehand(true); if (tool) draw?.setMode(toolMode(tool, true, shapes[tool])); }} />Freehand</label>
+      <label><input type="radio" name="draw-style" checked={freehand} onChange={() => { setFreehand(true); if (!tool) return; if (presetOn(tool, shapes[tool])) setShapes((now) => ({ ...now, [tool]: "draw" })); draw?.setMode(toolMode(tool, true, "draw")); }} />Freehand</label>
       <em>Either way, you can drag the dots afterwards to fix the shape.</em>
     </div>
 
-    {tool && !freehand && SHAPE_PRESETS[tool as "tee"] && <div className={c.toolOptions}>
+    {tool && SHAPE_PRESETS[tool as "tee"] && <div className={c.toolOptions}>
       <label>Shape <select className={c.textBox} value={shapes[tool] ?? "draw"} onChange={(event) => {
         const choice = event.target.value as ShapeChoice;
         setShapes((now) => ({ ...now, [tool]: choice }));
         draw?.setMode(toolMode(tool, freehand, choice));
       }}>
-        {[...(tool === "tee" ? [] : ["draw" as const]), ...SHAPE_PRESETS[tool as "tee"]!.shapes].map((choice) => <option key={choice} value={choice}>{SHAPE_NAMES[choice]}</option>)}
+        {["draw" as const, ...SHAPE_PRESETS[tool as "tee"]!.shapes].map((choice) => <option key={choice} value={choice}>{SHAPE_NAMES[choice]}</option>)}
       </select></label>
     </div>}
     {tool === "tee" && <div className={c.toolOptions}>
       <span>Which tee sets play from this box?</span>
       {view.teeSets.map((set) => <label key={set.key}><input type="checkbox" checked={teeSets.includes(set.key)}
         onChange={(event) => setTeeSets((keys) => (event.target.checked ? [...keys, set.key] : keys.filter((k) => k !== set.key)))} />{set.name}</label>)}
-      {!freehand && <em>Then click the middle of the tee box on the photo.</em>}
+      {presetOn(tool, shapes[tool]) && <em>Then click the middle of the tee box on the photo.</em>}
     </div>}
     {tool === "penalty_area" && <div className={c.toolOptions}>
       <span>Stakes:</span>
       {(["red", "yellow"] as const).map((value) => <label key={value}><input type="radio" name="penalty-color" checked={penaltyColor === value} onChange={() => setPenaltyColor(value)} />{value === "red" ? "Red" : "Yellow"}</label>)}
     </div>}
-    {tool && (tool !== "tee" || freehand) && <p className={c.hint}>{!freehand && presetOn(tool, shapes[tool]) ? `Click the middle of the ${kindName(tool)} on the photo, then drag the dots to fit.`
-      : drawMode(tool) === "point" ? `Click the ${kindName(tool)} on the photo.`
-      : freehand ? `Click once on the edge of the ${kindName(tool)}, move the mouse along it without holding the button, then click again to finish. Esc cancels.`
-      : `Click around the ${kindName(tool)} on the photo. ${drawMode(tool) === "polygon" ? "Click the first point again" : "Click the last point again"} or press Enter to finish. Esc cancels.`}</p>}
+    {tool && !(tool === "tee" && presetOn(tool, shapes[tool])) && <p className={c.hint}>{presetOn(tool, shapes[tool]) ? `Click the middle of the ${kindName(tool)} on the photo, then drag the dots to fit.`
+      : toolMode(tool, freehand, shapes[tool]) === "point" ? `Click the ${kindName(tool)} on the photo.`
+      : freehand ? `Hold the mouse button and trace along the edge of the ${kindName(tool)}; let go to finish. (Or click, move, click.) Esc cancels.`
+      : `Click around the ${kindName(tool)} on the photo. ${toolMode(tool, false, shapes[tool]) === "polygon" ? "Click the first point again" : "Click the last point again"} or press Enter to finish. Esc cancels.`}</p>}
     {!tool && <p className={c.hint}>Every hole&apos;s shapes are on the map and can be edited from any hole. Move the cursor over a shape and its dots appear. Drag a dot to reshape it, drag the shape to move it. Click a dot to pick it (it gets a gold ring), then press Backspace to remove it; the two dots beside it join up. Hold Ctrl+R and drag to turn a shape, Ctrl+S and drag to resize it.</p>}
 
     {confirm && <div className={c.confirm} role="alertdialog" aria-label="Replace OpenStreetMap's shapes">
@@ -467,8 +488,14 @@ function ShapeCard({ view, feature, busy, onSaveHoles, onChanged, onError, onTra
       <legend>Which tees play from this box?</legend>
       {view.teeSets.map((set) => {
         const yards = view.holes.find((h) => h.number === parsed[0])?.tees.find((t) => t.teeSetKey === set.key)?.yardage;
-        return <label key={set.key}><input type="checkbox" checked={tees.includes(set.key)}
-          onChange={(event) => setTees((keys) => (event.target.checked ? [...keys, set.key] : keys.filter((k) => k !== set.key)))} />
+        return <label key={set.key}><input type="checkbox" checked={tees.includes(set.key)} disabled={busy}
+          onChange={(event) => {
+            // Owner 2026-12-18: a tick saves straight away (no Save press needed).
+            const next = event.target.checked ? [...tees, set.key] : tees.filter((k) => k !== set.key);
+            setTees(next);
+            const holes = holesValid && parsed.length === 1 ? parsed : feature.holes;
+            void onSaveHoles(holes, next);
+          }} />
           <span className={c.teeDot} style={{ background: teeColor(set.color ?? set.name) }} />{set.name}{yards !== undefined && <em>{yards} yds</em>}</label>;
       })}
       <small>A tee box belongs to one hole. Tick every tee that shares this box.</small>

@@ -1,3 +1,7 @@
+HQ Map on iPad (owner 2026-12-18): while a Freehand tool is in hand, map dragging is off so a finger or Apple Pencil draws (pinch still zooms/moves); dragging returns when the tool is put away.
+
+HQ Map fixes (owner 2026-12-18): ticking a tee on a tee box's card saves right away; passing the cursor over other shapes on the way to the card no longer switches the card (a shape is picked up only after the cursor rests on it; leaving the map cancels the switch).
+
 ## BUILT (owner 2026-12-17, approved for all): Preset shapes on the HQ Map
 **Side:** Website (Balata HQ, Courses → Map). Admin tool only; no app or server changes.
 - Picking **Tee** shows a **Shape** dropdown: Rectangle (today's box, the default), Square, Oval, Circle.
@@ -5,7 +9,7 @@
 - The dropdown remembers the last shape picked while you work, so a course of round tees is one click each.
 - Optional (owner to confirm): the same one-click Oval / Circle for **Green** and **Bunker** (green about 30 × 25 yd, bunker about 12 × 8), with "Draw it myself" as the default so tracing still works.
 - Fix (owner 2026-12-17): a new outline that crosses itself (e.g. a freehand fairway whose end runs over its start) is untangled before saving, keeping the big part, instead of being refused and vanishing.
-- Freehand (owner 2026-12-17) never drops a preset: the Shape dropdown hides and every outline, tees included, is traced by hand.
+- Freehand (owner 2026-12-17, revised): every Shape dropdown (tees too) has Draw It Myself; picking Freehand switches the shape to Draw It Myself, so tees can be traced by hand. Freehand works by holding the mouse button and tracing (or click, move, click).
 - Stretch (owner 2026-12-17): ↕ Longer / Shorter (up-down the screen, i.e. down the hole) and ↔ Wider / Narrower (left-right), 5% each.
 - Move / delete (owner 2026-12-17): the card also has ← ↑ ↓ → (slides the whole shape 1 yard toward that edge of the screen) and Delete Shape (moved up from the bottom row).
 - Turn / resize buttons (owner 2026-12-17): the selected shape's card has ↺ Turn / ↻ Turn (5° each) and − Smaller / + Bigger (5% each), around its middle, saved quietly like a drag. Ctrl+R / Ctrl+S drags still work.
