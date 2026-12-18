@@ -186,6 +186,25 @@ export function untangleRing(closed: Position[]): Position[] {
   return closed;
 }
 
+/**
+ * Adds one traced piece to an outline being traced in pieces (owner 2026-12-18: on an iPad, lifting the Pencil to move
+ * the map ends a stroke, so an outline is traced in several). The piece joins whichever end of the path it starts or
+ * finishes nearest, turned round if it was traced the other way.
+ */
+export function joinPiece(path: Position[], piece: Position[]): Position[] {
+  if (path.length === 0) return [...piece];
+  if (piece.length === 0) return [...path];
+  const gap = (a: Position, b: Position) => Math.hypot(a[0] - b[0], (a[1] - b[1]));
+  const head = path[0], tail = path[path.length - 1], first = piece[0], last = piece[piece.length - 1];
+  const options: [number, () => Position[]][] = [
+    [gap(tail, first), () => [...path, ...piece]],
+    [gap(tail, last), () => [...path, ...[...piece].reverse()]],
+    [gap(head, last), () => [...piece, ...path]],
+    [gap(head, first), () => [...[...piece].reverse(), ...path]],
+  ];
+  return options.reduce((best, option) => (option[0] < best[0] ? option : best))[1]();
+}
+
 function ring(raw: unknown): Position[] {
   if (!Array.isArray(raw)) throw new MapInputError("That shape has an outline that isn't a list of points.");
   const points = raw.map(position);

@@ -5,7 +5,7 @@ import { TerraDraw, TerraDrawFreehandLineStringMode, TerraDrawFreehandMode, Terr
 import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import type { FeatureRevision } from "@/lib/platform/golfGps/courseMap/courseMapStore";
 import type { CourseView, HoleView } from "@/lib/platform/golfGps/courseMap/courseView";
-import { GEOMETRY_FOR_KIND, kindName, MAP_FEATURE_KINDS, toCoordinate, untangleRing, type CourseMapFeature, type MapFeatureKind, type MapGeometry } from "@/lib/platform/golfGps/courseMap/features";
+import { GEOMETRY_FOR_KIND, joinPiece, kindName, MAP_FEATURE_KINDS, toCoordinate, untangleRing, type Position, type CourseMapFeature, type MapFeatureKind, type MapGeometry } from "@/lib/platform/golfGps/courseMap/features";
 import { featureCenter, presetFor, SHAPE_PRESETS, teeBox, transformShape, type ShapeChoice } from "@/lib/platform/golfGps/courseMap/measurements";
 import s from "../hq.module.css";
 import c from "./coursePage.module.css";
@@ -28,7 +28,8 @@ const toolMode = (kind: MapFeatureKind, freehand: boolean, choice?: ShapeChoice)
   // A preset shape is one click. "Draw It Myself" traces the edge (tees included): by clicking points or freehand.
   if (presetOn(kind, choice)) return "point";
   const mode = kind === "tee" ? "polygon" : drawMode(kind);
-  return !freehand || mode === "point" ? mode : mode === "polygon" ? "freehand" : "freehand-linestring";
+  // Freehand traces in pieces (owner 2026-12-18): each stroke is a line; Done joins them into the outline.
+  return !freehand || mode === "point" ? mode : "freehand-linestring";
 };
 /** Preset shapes (owner 2026-12-17): a kind with a preset picked is one click that drops the shape. */
 const presetOn = (kind: MapFeatureKind, choice?: ShapeChoice) => !!choice && choice !== "draw" && !!SHAPE_PRESETS[kind as "tee"];
@@ -73,6 +74,10 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
   const [freehand, setFreehand] = useState(false);
   // The preset shape picked per kind; kept while you work so the next tee / green / bunker uses it too.
   const [shapes, setShapes] = useState<Partial<Record<MapFeatureKind, ShapeChoice>>>(START_SHAPES);
+  // Freehand pieces traced so far (owner 2026-12-18): lifting the Pencil ends a piece, not the shape. `paths` holds the
+  // joined path after each piece (so Undo Piece just steps back), `ids` the pieces the drawing tool is showing.
+  const pieces = useRef<{ ids: string[]; paths: Position[][] }>({ ids: [], paths: [] });
+  const [pieceCount, setPieceCount] = useState(0);
 
   /** Our shapes on this hole, by id: what the drawing tool is holding. */
   // The whole course stays on the map whichever hole you're on: every hole's shapes, each once.
@@ -160,6 +165,14 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
     const drawn = (feature: DrawnFeature) => {
       const { hole: onHole, tool: kind, teeSets: tees, penaltyColor: penalty, shapes: picked } = latest.current;
       if (!kind) { td.removeFeatures([feature.id!]); return; }
+      if (latest.current.freehand && feature.geometry.type === "LineString") {
+        // One freehand piece: keep it on screen and add it to the path; Done turns the path into the shape.
+        const p = pieces.current, before = p.paths[p.paths.length - 1] ?? [];
+        p.paths.push(joinPiece(before, feature.geometry.coordinates as Position[]));
+        p.ids.push(String(feature.id));
+        setPieceCount(p.ids.length);
+        return;
+      }
       let geometry = feature.geometry as MapGeometry;
       if (geometry.type === "Point" && SHAPE_PRESETS[kind as "tee"]) {
         const center = toCoordinate(geometry.coordinates), bearing = holeAxis(onHole)?.bearing ?? 0;
@@ -167,8 +180,8 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
       }
       // A trace that crosses itself (freehand end running over its start) is fixed here instead of being refused.
       if (geometry.type === "Polygon") geometry = { type: "Polygon", coordinates: [untangleRing(geometry.coordinates[0]), ...geometry.coordinates.slice(1)] };
-      setTool(null);
-      td.setMode("select");
+      // Trees (owner 2026-12-18): the tool stays in hand, so every click drops another tree until you press Done.
+      if (kind !== "tree") { setTool(null); td.setMode("select"); }
       void save({ kind, geometry, holes: kind === "course_boundary" ? [] : [onHole.number],
         ...(kind === "tee" && tees.length > 0 && { teeSetKeys: tees }), ...(kind === "penalty_area" && { penaltyColor: penalty }) });
     };
@@ -250,6 +263,10 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
     // picked up after the cursor rests on it, and leaving the map (onto the card) cancels a pending switch.
     let pending: { id: string; timer: ReturnType<typeof setTimeout> } | null = null;
     const cancelPending = () => { if (pending) clearTimeout(pending.timer); pending = null; };
+    // Owner 2026-12-18: a pending switch must never fire while a dot or shape is being dragged.
+    let pressed = false;
+    const onPress = () => { pressed = true; cancelPending(); };
+    const onRelease = () => { pressed = false; };
     const span = (feature: DrawnFeature) => {
       const flat = JSON.stringify(feature.geometry.coordinates).match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [];
       const lngs = flat.filter((_, i) => i % 2 === 0), lats = flat.filter((_, i) => i % 2 === 1);
@@ -260,7 +277,7 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
       if (now - hoverAt < 90 || event.originalEvent.buttons !== 0 || td.getMode() !== "select") return;
       hoverAt = now;
       // Reaching for a dot of the shape already picked (dots sit on its edge, often over a neighbor): leave it picked.
-      if (td.getFeaturesAtPointerEvent(event.originalEvent, { pointerDistance: 9 }).some((feature) => feature.properties.selectionPoint || feature.properties.midPoint)) return;
+      if (td.getFeaturesAtPointerEvent(event.originalEvent, { pointerDistance: 9 }).some((feature) => feature.properties.selectionPoint || feature.properties.midPoint)) { cancelPending(); return; }
       const under = td.getFeaturesAtPointerEvent(event.originalEvent, { ignoreSelectFeatures: true, pointerDistance: 2 })
         .filter((feature) => feature.id !== undefined && latest.current.ours.has(String(feature.id)));
       if (!under.length || under.some((feature) => feature.properties.selected)) { cancelPending(); return; }
@@ -269,28 +286,73 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
       if (pending?.id === id) return;
       cancelPending();
       // Nothing picked yet: pick it straight away. Switching away from a picked shape waits for the cursor to rest.
-      const pickUp = () => { pending = null; try { if (td.getMode() !== "select") return; if (held && held !== id) td.deselectFeature(held); td.selectFeature(id); } catch { /* it was removed a moment ago */ } };
+      const pickUp = () => { pending = null; if (pressed) return; try { if (td.getMode() !== "select") return; if (held && held !== id) td.deselectFeature(held); td.selectFeature(id); } catch { /* it was removed a moment ago */ } };
       if (!held) { pickUp(); return; }
       pending = { id, timer: setTimeout(pickUp, 350) };
     };
     handle.map.on("mousemove", onHover);
     handle.map.on("mouseout", cancelPending);
+    const surface = handle.map.getCanvasContainer();
+    surface.addEventListener("pointerdown", onPress, true);
+    window.addEventListener("pointerup", onRelease, true);
+    window.addEventListener("pointercancel", onRelease, true);
     // Handed over a moment later, once this effect has finished.
     queueMicrotask(() => setDraw(td));
-    return () => { cancelPending(); handle.map.off("mouseout", cancelPending); handle.map.off("mousemove", onHover); handle.map.off("click", onDotClick); window.removeEventListener("keydown", onKey); dotMarker.remove(); queueMicrotask(() => setDraw((now) => (now === td ? null : now))); try { td.stop(); } catch { /* the map was already removed */ } };
+    return () => { cancelPending(); surface.removeEventListener("pointerdown", onPress, true); window.removeEventListener("pointerup", onRelease, true); window.removeEventListener("pointercancel", onRelease, true); handle.map.off("mouseout", cancelPending); handle.map.off("mousemove", onHover); handle.map.off("click", onDotClick); window.removeEventListener("keydown", onKey); dotMarker.remove(); queueMicrotask(() => setDraw((now) => (now === td ? null : now))); try { td.stop(); } catch { /* the map was already removed */ } };
   }, [handle, save, saveQuietly, setTool, setMessage]);
+
+  /** Takes the traced pieces off the map and forgets them. */
+  const dropPieces = useCallback(() => {
+    const p = pieces.current;
+    for (const id of p.ids) { try { draw?.removeFeatures([id]); } catch { /* already cleared */ } }
+    pieces.current = { ids: [], paths: [] };
+    setPieceCount(0);
+  }, [draw]);
+  const undoPiece = () => {
+    const p = pieces.current, id = p.ids.pop();
+    p.paths.pop();
+    if (id) { try { draw?.removeFeatures([id]); } catch { /* already cleared */ } }
+    setPieceCount(p.ids.length);
+  };
+  /** Done: the pieces become one outline (or line), saved like any other drawing. */
+  const finishPieces = () => {
+    const path = pieces.current.paths[pieces.current.paths.length - 1] ?? [];
+    if (!draw || !tool) return;
+    const outline = tool === "tee" || GEOMETRY_FOR_KIND[tool][0] !== "LineString";
+    if (path.length < (outline ? 3 : 2)) { setMessage("Trace a bit more first."); return; }
+    const geometry: MapGeometry = outline ? { type: "Polygon", coordinates: [untangleRing([...path, path[0]])] } : { type: "LineString", coordinates: path };
+    dropPieces();
+    const kind = tool;
+    setTool(null);
+    draw.setMode("select");
+    void save({ kind, geometry, holes: kind === "course_boundary" ? [] : [hole.number],
+      ...(kind === "tee" && teeSets.length > 0 && { teeSetKeys: teeSets }), ...(kind === "penalty_area" && { penaltyColor }) });
+  };
+  // Changing tool, hole or drawing style starts a fresh trace.
+  useEffect(() => { queueMicrotask(dropPieces); }, [tool, hole.number, freehand, dropPieces]);
+  // Enter finishes a freehand trace too (keyboard on a Mac or an iPad keyboard).
+  const finishRef = useRef(finishPieces);
+  useEffect(() => { finishRef.current = finishPieces; });
+  useEffect(() => {
+    const onEnter = (event: KeyboardEvent) => { if (event.key === "Enter" && pieces.current.ids.length) { event.preventDefault(); finishRef.current(); } };
+    window.addEventListener("keydown", onEnter);
+    return () => window.removeEventListener("keydown", onEnter);
+  }, []);
 
   // iPad / Apple Pencil (owner 2026-12-18): while a freehand tool is in hand, one-finger / Pencil drags draw instead of
   // moving the map (pinch still zooms and moves it). Map dragging comes back as soon as the tool is put away.
   const tracing = !!tool && toolMode(tool, freehand, shapes[tool]).startsWith("freehand");
+  // On a touch screen, a picked shape's dots are dragged with one finger / the Pencil too, so the map moves with two.
+  const touchScreen = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+  const lockMap = tracing || (touchScreen && !!selection);
   useEffect(() => {
     if (!handle) return;
     // Safari also needs telling not to scroll the page with that drag, or the stroke never reaches the drawing tool.
     const surfaces = [handle.map.getCanvasContainer(), handle.map.getCanvas()];
     const touch = (value: string) => surfaces.forEach((el) => { el.style.touchAction = value; });
-    if (tracing) { handle.map.dragPan.disable(); touch("none"); } else { handle.map.dragPan.enable(); touch(""); }
+    if (lockMap) { handle.map.dragPan.disable(); touch("none"); } else { handle.map.dragPan.enable(); touch(""); }
     return () => { try { handle.map.dragPan.enable(); touch(""); } catch { /* the map was already removed */ } };
-  }, [handle, tracing]);
+  }, [handle, lockMap]);
 
   // Hand the drawing tool this hole's saved shapes (again after every save and hole change), tools put away.
   useEffect(() => {
@@ -423,13 +485,23 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
         onChange={(event) => setTeeSets((keys) => (event.target.checked ? [...keys, set.key] : keys.filter((k) => k !== set.key)))} />{set.name}</label>)}
       {presetOn(tool, shapes[tool]) && <em>Then click the middle of the tee box on the photo.</em>}
     </div>}
+    {tool && freehand && toolMode(tool, true, shapes[tool]) === "freehand-linestring" && <div className={c.toolOptions} role="group" aria-label="Freehand pieces">
+      <span>{pieceCount === 1 ? "1 piece" : `${pieceCount} pieces`}</span>
+      <button className={s.button} disabled={pieceCount === 0 || busy} onClick={finishPieces}>Done</button>
+      <button className={s.button} disabled={pieceCount === 0} onClick={undoPiece}>Undo Piece</button>
+      <button className={s.button} disabled={pieceCount === 0} onClick={dropPieces}>Start Over</button>
+    </div>}
+    {tool === "tree" && <div className={c.toolOptions} role="group" aria-label="Trees">
+      <span>Click each tree.</span>
+      <button className={s.button} onClick={() => { setTool(null); draw?.setMode("select"); }}>Done</button>
+    </div>}
     {tool === "penalty_area" && <div className={c.toolOptions}>
       <span>Stakes:</span>
       {(["red", "yellow"] as const).map((value) => <label key={value}><input type="radio" name="penalty-color" checked={penaltyColor === value} onChange={() => setPenaltyColor(value)} />{value === "red" ? "Red" : "Yellow"}</label>)}
     </div>}
-    {tool && !(tool === "tee" && presetOn(tool, shapes[tool])) && <p className={c.hint}>{presetOn(tool, shapes[tool]) ? `Click the middle of the ${kindName(tool)} on the photo, then drag the dots to fit.`
+    {tool && tool !== "tree" && !(tool === "tee" && presetOn(tool, shapes[tool])) && <p className={c.hint}>{presetOn(tool, shapes[tool]) ? `Click the middle of the ${kindName(tool)} on the photo, then drag the dots to fit.`
       : toolMode(tool, freehand, shapes[tool]) === "point" ? `Click the ${kindName(tool)} on the photo.`
-      : freehand ? `Hold the mouse button and trace along the edge of the ${kindName(tool)}; let go to finish. (Or click, move, click.) Esc cancels.`
+      : freehand ? `Trace along the edge of the ${kindName(tool)}. Lift to move the map (two fingers on an iPad), then keep tracing. Press Done when it's all traced.`
       : `Click around the ${kindName(tool)} on the photo. ${toolMode(tool, false, shapes[tool]) === "polygon" ? "Click the first point again" : "Click the last point again"} or press Enter to finish. Esc cancels.`}</p>}
     {!tool && <p className={c.hint}>Every hole&apos;s shapes are on the map and can be edited from any hole. Move the cursor over a shape and its dots appear. Drag a dot to reshape it, drag the shape to move it. Click a dot to pick it (it gets a gold ring), then press Backspace to remove it; the two dots beside it join up. Hold Ctrl+R and drag to turn a shape, Ctrl+S and drag to resize it.</p>}
 

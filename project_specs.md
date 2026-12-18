@@ -1,3 +1,11 @@
+HQ Map on iPad (owner 2026-12-18): while a shape is picked on a touch screen, one finger / the Pencil drags its dots and two fingers move the map.
+
+HQ Map fix (owner 2026-12-18): a delayed switch to another shape is cancelled when you reach a dot or press down, so dragging dots no longer lets go mid-drag.
+
+HQ Map trees (owner 2026-12-18): the Tree tool stays in hand, so each click drops another tree (each saved straight away) until Done.
+
+HQ Map freehand in pieces (owner 2026-12-18): lifting the Pencil (or mouse) ends a piece, not the shape; the next stroke joins the nearest end; Done (or Enter) closes and saves the outline, with Undo Piece and Start Over.
+
 HQ Map on iPad (owner 2026-12-18): while a Freehand tool is in hand, Safari page scrolling (touch-action none) and map dragging are off so a finger or Apple Pencil draws (pinch still zooms/moves); dragging returns when the tool is put away.
 
 HQ Map fixes (owner 2026-12-18): ticking a tee on a tee box's card saves right away; passing the cursor over other shapes on the way to the card no longer switches the card (a shape is picked up only after the cursor rests on it; leaving the map cancels the switch).

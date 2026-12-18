@@ -4,7 +4,7 @@ import type { GolfCoordinate, GolfCourse, GolfSourceMetadata } from "../domain";
 import { offsetByYards } from "../distance";
 import {
   effectiveLayers, featuresForHole, MAP_FEATURE_KINDS, MapInputError, mergeCourseFeatures, osmFeaturesOf, parseFeatureInput,
-  type CourseMapFeature, type Position, untangleRing } from "./features";
+  type CourseMapFeature, type Position, joinPiece, untangleRing } from "./features";
 
 const ORIGIN: GolfCoordinate = { lat: 36.5, lng: -121.9 };
 const OSM: GolfSourceMetadata = { provider: "openstreetmap", providerRecordId: "way/1" };
@@ -134,4 +134,13 @@ test("untangleRing cuts off the small loop where an outline crosses itself and k
   // A clean outline comes back the same.
   const square: Position[] = [[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]];
   assert.deepEqual(untangleRing(square), square);
+});
+
+test("joinPiece adds a traced piece to the nearest end of the path, turned round when traced the other way", () => {
+  const path: Position[] = [[0, 0], [5, 0], [10, 0]];
+  assert.deepEqual(joinPiece([], [[1, 1], [2, 2]]), [[1, 1], [2, 2]]);
+  assert.deepEqual(joinPiece(path, [[11, 1], [12, 5]]), [[0, 0], [5, 0], [10, 0], [11, 1], [12, 5]]); // carries on from the end
+  assert.deepEqual(joinPiece(path, [[12, 5], [11, 1]]), [[0, 0], [5, 0], [10, 0], [11, 1], [12, 5]]); // traced backwards toward the end
+  assert.deepEqual(joinPiece(path, [[-3, 4], [-1, 1]]), [[-3, 4], [-1, 1], [0, 0], [5, 0], [10, 0]]); // runs into the start
+  assert.deepEqual(joinPiece(path, [[-1, 1], [-3, 4]]), [[-3, 4], [-1, 1], [0, 0], [5, 0], [10, 0]]); // leaves from the start
 });
