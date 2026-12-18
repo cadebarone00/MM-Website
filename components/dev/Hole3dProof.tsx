@@ -170,7 +170,8 @@ export function Hole3dProof() {
         map.addLayer({ id: "shadows", type: "fill", source: "shadows", paint: { "fill-color": "#04120a", "fill-opacity": ["get", "o"] } });
         map.addSource("trees", { type: "geojson", data: collection(sized.flatMap(({ at, size, seed }) => tree(at, size, seed))) });
         map.addSource("arcs", { type: "geojson", data: collection([]) });
-        const extrude = { "fill-extrusion-color": ["get", "c"], "fill-extrusion-base": ["get", "b"], "fill-extrusion-height": ["get", "h"] } as const;
+        const get = (key: string): ["get", string] => ["get", key];
+        const extrude = { "fill-extrusion-color": get("c"), "fill-extrusion-base": get("b"), "fill-extrusion-height": get("h") };
         map.addLayer({ id: "trees", type: "fill-extrusion", source: "trees", paint: { ...extrude, "fill-extrusion-vertical-gradient": true } });
         map.addLayer({ id: "arcs", type: "fill-extrusion", source: "arcs", paint: { ...extrude, "fill-extrusion-vertical-gradient": false } });
 

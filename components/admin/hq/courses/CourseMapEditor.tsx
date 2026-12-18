@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { TerraDraw, TerraDrawLineStringMode, TerraDrawPointMode, TerraDrawPolygonMode, TerraDrawSelectMode } from "terra-draw";
+import { TerraDraw, TerraDrawFreehandLineStringMode, TerraDrawFreehandMode, TerraDrawLineStringMode, TerraDrawPointMode, TerraDrawPolygonMode, TerraDrawSelectMode } from "terra-draw";
 import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import type { FeatureRevision } from "@/lib/platform/golfGps/courseMap/courseMapStore";
 import type { CourseView, HoleView } from "@/lib/platform/golfGps/courseMap/courseView";
 import { GEOMETRY_FOR_KIND, kindName, MAP_FEATURE_KINDS, toCoordinate, type CourseMapFeature, type MapFeatureKind, type MapGeometry } from "@/lib/platform/golfGps/courseMap/features";
-import { teeBox } from "@/lib/platform/golfGps/courseMap/measurements";
+import { featureCenter, teeBox } from "@/lib/platform/golfGps/courseMap/measurements";
 import s from "../hq.module.css";
 import c from "./coursePage.module.css";
 import { courseApi, NOT_SET_UP_NOTE } from "./courseApi";
@@ -21,10 +21,18 @@ const hex = (color: string) => color as Hex;
 
 /** The drawing tool for each kind: an outline, a line, or a single click. A tee is one click that drops a box. */
 const drawMode = (kind: MapFeatureKind) => (kind === "tee" || kind === "tree" ? "point" : GEOMETRY_FOR_KIND[kind][0] === "LineString" ? "linestring" : "polygon");
+/** The same tool drawn freehand: one sweep of the mouse along the edge, not a click per corner. A single click stays a single click. */
+const toolMode = (kind: MapFeatureKind, freehand: boolean) => {
+  const mode = drawMode(kind);
+  return !freehand || mode === "point" ? mode : mode === "polygon" ? "freehand" : "freehand-linestring";
+};
 /** Shapes of ours the drawing tool can hold (it has no multi-part outlines; those stay on the plain map). */
 const editable = (f: CourseMapFeature) => f.source === "balata" && f.geometry.type !== "MultiPolygon";
 type EditorUi = { hole: number; tool: MapFeatureKind | null; confirm: MapFeatureKind | null; message: string };
 const CLEAN_UI: Omit<EditorUi, "hole"> = { tool: null, confirm: null, message: "" };
+/** The drawing tool takes at most 9 decimals (well under a millimeter). Marks clicked on the map come with more. */
+const trimmed = (value: unknown): unknown => (typeof value === "number" ? Number(value.toFixed(9)) : Array.isArray(value) ? value.map(trimmed) : value);
+const forTool = (geometry: MapGeometry) => ({ ...geometry, coordinates: trimmed(geometry.coordinates) }) as MapGeometry;
 const selectFlags = {
   polygon: { feature: { draggable: true, rotateable: true, scaleable: true, coordinates: { midpoints: true, draggable: true, deletable: true } } },
   linestring: { feature: { draggable: true, coordinates: { midpoints: true, draggable: true, deletable: true } } },
@@ -36,7 +44,13 @@ const selectFlags = {
  * are shown but never edited. Per course and kind it's one or the other (never mixed), so drawing a kind OpenStreetMap
  * already has first asks to replace theirs for the whole course, and theirs are hidden while ours are drawn.
  */
-export function CourseMapEditor({ view, hole, reload }: { view: CourseView; hole: HoleView; reload: () => Promise<void> }) {
+export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
+  view: CourseView; hole: HoleView; reload: () => Promise<void>;
+  /** "New 3D": everything saved so far is read back and the 3D view is rebuilt from it, all at once. */
+  onNew3d?: () => void;
+  /** A kind picked in the checklist: select one of our shapes of that kind (the next one on each new pick), or start drawing it when there is none. */
+  focus?: { kind: MapFeatureKind; n: number } | null;
+}) {
   const [handle, setHandle] = useState<HoleMapHandle | null>(null);
   const [draw, setDraw] = useState<TerraDraw | null>(null);
   // The tool in hand, the question on screen and the last message belong to one hole: on another hole they start over.
@@ -48,14 +62,15 @@ export function CourseMapEditor({ view, hole, reload }: { view: CourseView; hole
   const [teeSets, setTeeSets] = useState<string[]>([]);
   const [penaltyColor, setPenaltyColor] = useState<"red" | "yellow">("red");
   const [recenter, setRecenter] = useState(0);
+  const [freehand, setFreehand] = useState(false);
 
   /** Our shapes on this hole, by id: what the drawing tool is holding. */
   const ours = useMemo(() => new Map(hole.features.filter(editable).map((f) => [f.id, f])), [hole.features]);
   /** The geometry last saved (or sent to be saved) per shape, so one change is never saved twice. */
   const savedGeometry = useRef(new Map<string, string>());
   // The drawing tool's callbacks outlive renders, so they read the latest values from here.
-  const latest = useRef({ view, hole, tool, teeSets, penaltyColor, reload, ours });
-  useEffect(() => { latest.current = { view, hole, tool, teeSets, penaltyColor, reload, ours }; });
+  const latest = useRef({ view, hole, tool, teeSets, penaltyColor, reload, ours, freehand });
+  useEffect(() => { latest.current = { view, hole, tool, teeSets, penaltyColor, reload, ours, freehand }; });
 
   const patch = useCallback((change: Partial<typeof CLEAN_UI>) => setUi((now) => {
     const number = latest.current.hole.number;
@@ -79,6 +94,30 @@ export function CourseMapEditor({ view, hole, reload }: { view: CourseView; hole
     setBusy(false);
   }, [fail, setMessage]);
 
+  /**
+   * Reshaping or moving a shape saves QUIETLY: one at a time, in the order made, with no page refresh and nothing
+   * redrawn, so editing stays smooth. The checklist and the 3D view catch up when you press New 3D (or change tab).
+   * Each save uses the version number the last one handed back.
+   */
+  const versions = useRef(new Map<string, number>());
+  const saving = useRef<Promise<void>>(Promise.resolve());
+  const [unsaved, setUnsaved] = useState(0);
+  const saveQuietly = useCallback((id: string, body: Record<string, unknown>) => {
+    setUnsaved((n) => n + 1);
+    saving.current = saving.current.then(async () => {
+      try {
+        const { feature } = await courseApi<{ feature: CourseMapFeature }>(`/${latest.current.view.id}/features`, { method: "PUT",
+          body: { ...body, id, expectedRevision: versions.current.get(id) ?? latest.current.ours.get(id)?.revision, imagery: IMAGERY } });
+        if (feature.revision) versions.current.set(id, feature.revision);
+      } catch (e) {
+        fail(e);
+        await latest.current.reload(); // put back what's really saved
+      }
+      setUnsaved((n) => n - 1);
+    });
+    return saving.current;
+  }, [fail]);
+
   // Start the drawing tool on the live map.
   useEffect(() => {
     if (!handle) return;
@@ -93,7 +132,11 @@ export function CourseMapEditor({ view, hole, reload }: { view: CourseView; hole
         new TerraDrawPolygonMode({ styles: { fillColor: color, fillOpacity: 0.32, outlineColor: color, outlineWidth: 2 } }),
         new TerraDrawLineStringMode({ styles: { lineStringColor: color, lineStringWidth: 3 } }),
         new TerraDrawPointMode({ styles: { pointColor: color, pointWidth: 6, pointOutlineColor: "#ffffff", pointOutlineWidth: 2 } }),
-        new TerraDrawSelectMode({ flags: selectFlags }),
+        new TerraDrawFreehandMode({ minDistance: 10, styles: { fillColor: color, fillOpacity: 0.32, outlineColor: color, outlineWidth: 2 } }),
+        new TerraDrawFreehandLineStringMode({ minDistance: 10, styles: { lineStringColor: color, lineStringWidth: 3 } }),
+        new TerraDrawSelectMode({ flags: selectFlags, keyEvents: { deselect: "Escape", delete: null, rotate: ["Control", "r"], scale: ["Control", "s"] },
+          // Small dots, so a shape with a dot every few yards is still readable: corners solid, the in-between "add a dot here" ones smaller and fainter.
+          styles: { selectionPointWidth: 4, selectionPointOutlineWidth: 1.5, midPointWidth: 2.5, midPointOutlineWidth: 1, midPointOpacity: 0.75 } }),
       ],
     });
     td.start();
@@ -115,32 +158,110 @@ export function CourseMapEditor({ view, hole, reload }: { view: CourseView; hole
       const shape = now && JSON.stringify(now.geometry);
       if (!before || !now || !shape || savedGeometry.current.get(id) === shape) return;
       savedGeometry.current.set(id, shape);
-      void save({ id, expectedRevision: before.revision, kind: before.kind, geometry: now.geometry, holes: before.holes,
+      void saveQuietly(id, { kind: before.kind, geometry: now.geometry, holes: before.holes,
         ...(before.teeSetKeys && { teeSetKeys: before.teeSetKeys }), ...(before.penaltyColor && { penaltyColor: before.penaltyColor }) });
     };
     td.on("finish", (id, context) => {
+      clearDot();
       const feature = td.getSnapshotFeature(id);
       if (context.action === "draw") { if (feature) drawn(feature); } else changed(String(id));
     });
-    td.on("select", (id) => setSelection({ id: String(id), of: latest.current.hole.features }));
-    td.on("deselect", (id) => { changed(String(id)); setSelection(null); });
+    /** The shape the tool is holding right now, if any. */
+    let held: string | null = null;
+    td.on("select", (id) => { held = String(id); setSelection({ id: String(id), of: latest.current.hole.features }); });
+    td.on("deselect", (id) => { if (held === String(id)) held = null; clearDot(); changed(String(id)); setSelection(null); });
+
+    // Pick one dot, then Backspace (or Delete) removes it and its two neighbors join up.
+    let dot: { id: string; index: number } | null = null;
+    const ring = document.createElement("div");
+    ring.className = c.pickedDot;
+    const dotMarker = new handle.maplibre.Marker({ element: ring });
+    function clearDot() { dot = null; dotMarker.remove(); }
+    /** A shape's corners in order (an outline's closing point left off). */
+    const corners = (geometry: DrawnFeature["geometry"]): [number, number][] =>
+      (geometry.type === "Polygon" ? geometry.coordinates[0].slice(0, -1) : geometry.type === "LineString" ? geometry.coordinates : []) as [number, number][];
+    const onDotClick = (event: { point: { x: number; y: number } }) => {
+      const feature = held && td.getMode() === "select" ? td.getSnapshotFeature(held) : undefined;
+      if (!feature || !held) { clearDot(); return; }
+      const points = corners(feature.geometry);
+      let best = -1, nearest = 12;
+      points.forEach((point, i) => {
+        const on = handle.map.project(point), away = Math.hypot(on.x - event.point.x, on.y - event.point.y);
+        if (away < nearest) { nearest = away; best = i; }
+      });
+      if (best < 0) { clearDot(); return; }
+      dot = { id: held, index: best };
+      dotMarker.setLngLat(points[best]).addTo(handle.map);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.key !== "Backspace" && event.key !== "Delete") || !dot) return;
+      const typing = event.target as HTMLElement | null;
+      if (typing && (typing.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(typing.tagName))) return;
+      const feature = td.getSnapshotFeature(dot.id);
+      if (!feature) { clearDot(); return; }
+      event.preventDefault();
+      const points = corners(feature.geometry), geometry = feature.geometry;
+      let next: DrawnFeature["geometry"];
+      if (geometry.type === "Polygon") {
+        if (points.length <= 3) { setMessage("An outline needs at least 3 corners, so this dot has to stay."); return; }
+        points.splice(dot.index, 1);
+        next = { type: "Polygon", coordinates: [[...points, points[0]], ...geometry.coordinates.slice(1)] };
+      } else if (geometry.type === "LineString") {
+        if (points.length <= 2) { setMessage("A line needs at least 2 points, so this dot has to stay."); return; }
+        points.splice(dot.index, 1);
+        next = { type: "LineString", coordinates: points };
+      } else return;
+      const id = dot.id;
+      clearDot();
+      try { td.deselectFeature(id); td.updateFeatureGeometry(id, next); td.selectFeature(id); } catch { return; }
+      changed(id);
+    };
+    handle.map.on("click", onDotClick);
+    window.addEventListener("keydown", onKey);
+    // Hover to edit: with no drawing tool in hand, resting the cursor on one of our shapes picks it up, so its dots are
+    // there to drag. Where shapes overlap (a green inside a fairway) the smallest one wins. Never switches mid-drag, and
+    // a shape stays picked until the cursor reaches another one.
+    let hoverAt = 0;
+    const span = (feature: DrawnFeature) => {
+      const flat = JSON.stringify(feature.geometry.coordinates).match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [];
+      const lngs = flat.filter((_, i) => i % 2 === 0), lats = flat.filter((_, i) => i % 2 === 1);
+      return (Math.max(...lngs) - Math.min(...lngs)) * (Math.max(...lats) - Math.min(...lats));
+    };
+    const onHover = (event: { originalEvent: MouseEvent }) => {
+      const now = performance.now();
+      if (now - hoverAt < 90 || event.originalEvent.buttons !== 0 || td.getMode() !== "select") return;
+      hoverAt = now;
+      // Reaching for a dot of the shape already picked (dots sit on its edge, often over a neighbor): leave it picked.
+      if (td.getFeaturesAtPointerEvent(event.originalEvent, { pointerDistance: 9 }).some((feature) => feature.properties.selectionPoint || feature.properties.midPoint)) return;
+      const under = td.getFeaturesAtPointerEvent(event.originalEvent, { ignoreSelectFeatures: true, pointerDistance: 2 })
+        .filter((feature) => feature.id !== undefined && latest.current.ours.has(String(feature.id)));
+      if (!under.length || under.some((feature) => feature.properties.selected)) return;
+      const smallest = under.reduce((best, feature) => (span(feature) < span(best) ? feature : best));
+      try { if (held && held !== String(smallest.id)) td.deselectFeature(held); td.selectFeature(smallest.id!); } catch { /* it was removed a moment ago */ }
+    };
+    handle.map.on("mousemove", onHover);
     // Handed over a moment later, once this effect has finished.
     queueMicrotask(() => setDraw(td));
-    return () => { queueMicrotask(() => setDraw((now) => (now === td ? null : now))); try { td.stop(); } catch { /* the map was already removed */ } };
-  }, [handle, save, setTool]);
+    return () => { handle.map.off("mousemove", onHover); handle.map.off("click", onDotClick); window.removeEventListener("keydown", onKey); dotMarker.remove(); queueMicrotask(() => setDraw((now) => (now === td ? null : now))); try { td.stop(); } catch { /* the map was already removed */ } };
+  }, [handle, save, saveQuietly, setTool, setMessage]);
 
   // Hand the drawing tool this hole's saved shapes (again after every save and hole change), tools put away.
   useEffect(() => {
     if (!draw) return;
+    const inHand = latest.current.tool;
+    versions.current = new Map([...ours].flatMap(([id, f]) => (f.revision ? [[id, f.revision] as [string, number]] : [])));
+    const fresh = new Map([...ours].map(([id, f]) => [id, JSON.stringify(forTool(f.geometry))]));
+    const holding = draw.getSnapshot().filter((f) => !f.properties.selectionPoint && !f.properties.midPoint);
+    if (!inHand && holding.length === fresh.size && holding.every((f) => fresh.get(String(f.id)) === JSON.stringify(f.geometry))) { savedGeometry.current = fresh; return; }
     draw.setMode("select");
     draw.clear();
+    queueMicrotask(() => setSelection(null)); // the tool let go of everything, so nothing is picked any more
     // A tool that was just picked stays in hand (picking one can refresh the shapes first).
-    const inHand = latest.current.tool;
-    if (inHand) draw.setMode(drawMode(inHand));
-    savedGeometry.current = new Map([...ours].map(([id, f]) => [id, JSON.stringify(f.geometry)]));
+    if (inHand) draw.setMode(toolMode(inHand, latest.current.freehand));
+    savedGeometry.current = new Map([...ours].map(([id, f]) => [id, JSON.stringify(forTool(f.geometry))]));
     if (!ours.size) return;
     const results = draw.addFeatures([...ours.values()].map((f) => ({
-      type: "Feature" as const, id: f.id, geometry: f.geometry as DrawnFeature["geometry"],
+      type: "Feature" as const, id: f.id, geometry: forTool(f.geometry) as DrawnFeature["geometry"],
       properties: { mode: f.geometry.type === "Point" ? "point" : f.geometry.type === "LineString" ? "linestring" : "polygon", kind: f.kind, ...(f.penaltyColor && { penaltyColor: f.penaltyColor }) },
     })));
     const refused = results.filter((r) => !r.valid);
@@ -151,7 +272,7 @@ export function CourseMapEditor({ view, hole, reload }: { view: CourseView; hole
     if (!draw) return;
     setMessage("");
     setTool(kind);
-    draw.setMode(drawMode(kind));
+    draw.setMode(toolMode(kind, freehand));
   };
   const setLayer = async (kind: MapFeatureKind, source: "osm" | "balata") => {
     setBusy(true);
@@ -178,7 +299,30 @@ export function CourseMapEditor({ view, hole, reload }: { view: CourseView; hole
     if (await setLayer(kind, "balata")) begin(kind);
   };
 
-  const selected = selection && selection.of === hole.features ? ours.get(selection.id) ?? null : null;
+  // A checklist pick: grab the next shape of that kind (so its dots show), or pick up the tool to draw one.
+  const handledFocus = useRef(0);
+  const pickRef = useRef(pick);
+  useEffect(() => { pickRef.current = pick; });
+  useEffect(() => {
+    if (!focus || !draw || !handle || handledFocus.current === focus.n) return;
+    handledFocus.current = focus.n;
+    const matching = [...ours.values()].filter((f) => f.kind === focus.kind);
+    if (!matching.length) { queueMicrotask(() => void pickRef.current(focus.kind)); return; }
+    const target = matching[(focus.n - 1) % matching.length];
+    draw.setMode("select");
+    try { draw.selectFeature(target.id); } catch { /* the tool no longer holds it */ }
+    const at = featureCenter(target);
+    handle.map.easeTo({ center: [at.lng, at.lat], duration: 500 });
+  }, [focus, draw, handle, ours]);
+
+  const selected = selection ? ours.get(selection.id) ?? null : null;
+  /** Changes which holes a shape belongs to, keeping whatever shape it has in the tool right now (quiet saves included). */
+  const saveHoles = async (feature: CourseMapFeature, holes: number[]) => {
+    await saving.current;
+    await save({ id: feature.id, expectedRevision: versions.current.get(feature.id) ?? feature.revision, kind: feature.kind,
+      geometry: (draw?.getSnapshotFeature(feature.id)?.geometry as MapGeometry | undefined) ?? feature.geometry, holes,
+      ...(feature.teeSetKeys && { teeSetKeys: feature.teeSetKeys }), ...(feature.penaltyColor && { penaltyColor: feature.penaltyColor }) });
+  };
   const replacedKinds = MAP_FEATURE_KINDS.filter((kind) => view.layers[kind] === "balata" && view.osmKinds.includes(kind));
 
   return <div className={c.editor}>
@@ -187,6 +331,17 @@ export function CourseMapEditor({ view, hole, reload }: { view: CourseView; hole
       {MAP_FEATURE_KINDS.map((kind) => <button key={kind} className={c.toolButton} aria-pressed={tool === kind} disabled={!view.setUp || !draw || busy}
         onClick={() => void pick(kind)}><span className={c.swatch} style={{ background: KIND_COLORS[kind] }} />{KIND_LABELS[kind]}</button>)}
       <button className={c.toolButton} onClick={() => setRecenter((n) => n + 1)}>Re-center</button>
+    </div>
+    <div className={c.savedLine} data-state={unsaved ? "saving" : "saved"} role="status">
+      <strong>{unsaved ? "Saving your changes" : "All changes saved"}</strong>
+      <span>Reshaping saves quietly as you go. The 3D view only rebuilds when you ask for it.</span>
+      <button className={c.new3d} disabled={!onNew3d} onClick={() => void saving.current.then(() => onNew3d?.())}>New 3D</button>
+    </div>
+    <div className={c.toolOptions} role="group" aria-label="How to draw">
+      <span>Draw by</span>
+      <label><input type="radio" name="draw-style" checked={!freehand} onChange={() => { setFreehand(false); if (tool) draw?.setMode(toolMode(tool, false)); }} />Clicking points</label>
+      <label><input type="radio" name="draw-style" checked={freehand} onChange={() => { setFreehand(true); if (tool) draw?.setMode(toolMode(tool, true)); }} />Freehand</label>
+      <em>Either way, you can drag the dots afterwards to fix the shape.</em>
     </div>
 
     {tool === "tee" && <div className={c.toolOptions}>
@@ -200,8 +355,9 @@ export function CourseMapEditor({ view, hole, reload }: { view: CourseView; hole
       {(["red", "yellow"] as const).map((value) => <label key={value}><input type="radio" name="penalty-color" checked={penaltyColor === value} onChange={() => setPenaltyColor(value)} />{value === "red" ? "Red" : "Yellow"}</label>)}
     </div>}
     {tool && tool !== "tee" && <p className={c.hint}>{drawMode(tool) === "point" ? `Click the ${kindName(tool)} on the photo.`
+      : freehand ? `Click once on the edge of the ${kindName(tool)}, move the mouse along it without holding the button, then click again to finish. Esc cancels.`
       : `Click around the ${kindName(tool)} on the photo. ${drawMode(tool) === "polygon" ? "Click the first point again" : "Click the last point again"} or press Enter to finish. Esc cancels.`}</p>}
-    {!tool && <p className={c.hint}>Click one of your shapes to select it. Drag it to move it, drag a corner to reshape it. Hold Ctrl+R and drag to turn it, Ctrl+S and drag to resize it. Press Delete to remove a corner.</p>}
+    {!tool && <p className={c.hint}>Move the cursor over a shape and its dots appear. Drag a dot to reshape it, drag the shape to move it. Click a dot to pick it (it gets a gold ring), then press Backspace to remove it; the two dots beside it join up. Hold Ctrl+R and drag to turn a shape, Ctrl+S and drag to resize it.</p>}
 
     {confirm && <div className={c.confirm} role="alertdialog" aria-label="Replace OpenStreetMap's shapes">
       <p>Replace OpenStreetMap&apos;s {KIND_LABELS[confirm].toLowerCase()} for the whole course with your own? Theirs will be hidden on every hole.</p>
@@ -211,8 +367,7 @@ export function CourseMapEditor({ view, hole, reload }: { view: CourseView; hole
 
     <HoleMap view={view} hole={hole} skip={editable} onReady={setHandle} recenter={recenter} label={`Hole ${hole.number} on the USGS photo. Draw shapes with the buttons above.`}>
       {selected && <ShapeCard key={`${selected.id}:${selected.revision}`} view={view} feature={selected} busy={busy} onError={fail}
-        onChanged={reload} onSaveHoles={(holes) => save({ id: selected.id, expectedRevision: selected.revision, kind: selected.kind, geometry: selected.geometry, holes,
-          ...(selected.teeSetKeys && { teeSetKeys: selected.teeSetKeys }), ...(selected.penaltyColor && { penaltyColor: selected.penaltyColor }) })} />}
+        onChanged={reload} onSaveHoles={(holes) => saveHoles(selected, holes)} />}
     </HoleMap>
 
     {replacedKinds.length > 0 && <p className={c.hint}>Using your own shapes instead of OpenStreetMap&apos;s for: {replacedKinds.map((kind, i) => <span key={kind}>{i > 0 && ", "}

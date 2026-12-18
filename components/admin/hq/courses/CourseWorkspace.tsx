@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import type { ChecklistItem, CourseView } from "@/lib/platform/golfGps/courseMap/courseView";
+import type { MapFeatureKind } from "@/lib/platform/golfGps/courseMap/features";
 import { HqLoading } from "../HqUi";
 import s from "../hq.module.css";
 import c from "./coursePage.module.css";
@@ -13,17 +14,20 @@ import { courseApi, NOT_SET_UP_NOTE } from "./courseApi";
 import { CourseLocator } from "./CourseLocator";
 import { KIND_LABELS } from "./courseLabels";
 import { CourseMapEditor } from "./CourseMapEditor";
+import { CourseRouting } from "./CourseRouting";
+import { Hole3dPreview } from "./Hole3dPreview";
 import { HoleGpsPreview } from "./HoleGpsPreview";
 import { HoleSketch } from "./HoleSketch";
 import { ScorecardTab } from "./ScorecardTab";
 
 const TABS = [
+  { key: "route", label: "Mark holes", live: true },
   { key: "scorecard", label: "Scorecard", live: true },
   { key: "map", label: "Map", live: true },
   { key: "gps", label: "GPS preview", live: true },
   { key: "wrapped", label: "Wrapped", live: true },
   { key: "style", label: "Balata style", live: false },
-  { key: "3d", label: "3D", live: false },
+  { key: "3d", label: "3D", live: true },
   { key: "shots", label: "Shots", live: false },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
@@ -37,6 +41,8 @@ export function CourseWorkspace({ courseId }: { courseId: string }) {
   const params = useSearchParams();
   const [view, setView] = useState<CourseView | null>(null);
   const [error, setError] = useState("");
+  /** The checklist row last clicked: the Map tab picks up that kind of shape so it can be edited. */
+  const [focus, setFocus] = useState<{ kind: MapFeatureKind; n: number } | null>(null);
 
   const reload = useCallback(() => courseApi<{ course: CourseView }>(`/${courseId}`)
     .then(({ course }) => { setView(course); setError(""); })
@@ -70,19 +76,23 @@ export function CourseWorkspace({ courseId }: { courseId: string }) {
           <span>{t.label}</span><small>{t.live ? "Live" : "Coming soon"}</small>
         </button>)}
       </div>
-      <div className={c.workspace}>
+      <div className={c.workspace} data-wide={tab === "route"}>
         <section className={c.stage} aria-label={TABS.find((t) => t.key === tab)!.label}>
+          {tab === "route" && <CourseRouting view={view} reload={reload} />}
           {tab === "scorecard" && <ScorecardTab view={view} hole={hole} reload={reload} />}
-          {tab === "map" && <CourseMapEditor view={view} hole={hole} reload={reload} />}
+          {tab === "map" && <CourseMapEditor view={view} hole={hole} reload={reload} focus={focus} onNew3d={() => void reload().then(() => go({ tab: "3d" }))} />}
           {tab === "gps" && <HoleGpsPreview view={view} hole={hole} onHole={(n) => go({ hole: n })} />}
           {tab === "wrapped" && <HoleSketch view={view} hole={hole} />}
-          {(tab === "style" || tab === "3d" || tab === "shots") && <ComingSoonTab tab={tab} />}
+          {tab === "3d" && <Hole3dPreview view={view} hole={hole} onNew3d={() => void reload()} onEdit={() => go({ tab: "map" })} />}
+          {(tab === "style" || tab === "shots") && <ComingSoonTab tab={tab} />}
         </section>
-        <aside className={c.checklist} aria-label={`Hole ${hole.number} checklist`}>
+        {tab !== "route" && <aside className={c.checklist} aria-label={`Hole ${hole.number} checklist`}>
           <h2>Hole {hole.number} checklist</h2>
-          <ul>{hole.checklist.map((item) => <ChecklistRow key={item.kind} item={item} />)}</ul>
+          <ul>{hole.checklist.map((item) => <ChecklistRow key={item.kind} item={item} current={focus?.kind === item.kind && tab === "map"}
+            onPick={() => { setFocus((now) => ({ kind: item.kind, n: (now?.n ?? 0) + 1 })); if (tab !== "map") go({ tab: "map" }); }} />)}</ul>
+          <p className={c.credit}>Click a row to edit that shape on the Map tab. Click again to step to the next one of that kind.</p>
           {view.showsOsm && <p className={c.credit}>Shapes marked OSM are © OpenStreetMap contributors.</p>}
-        </aside>
+        </aside>}
       </div>
     </>}
   </>;
@@ -96,11 +106,14 @@ function Crumbs({ course, hole }: { course?: string; hole?: number }) {
   </nav>;
 }
 
-function ChecklistRow({ item }: { item: ChecklistItem }) {
+function ChecklistRow({ item, current, onPick }: { item: ChecklistItem; current: boolean; onPick: () => void }) {
   const done = item.count > 0;
-  return <li className={c.checkRow} data-done={done} data-required={item.required}>
-    <span className={c.mark} data-on={done} aria-hidden="true">{done ? "✓" : "✗"}</span>
-    <span>{KIND_LABELS[item.kind]}{item.required && !done && <em> needed for GPS</em>}</span>
-    {done && <small>{item.count > 1 ? `${item.count} ` : ""}({SOURCE_LABELS[item.source!]})</small>}
+  return <li data-required={item.required}>
+    <button className={c.checkRow} data-done={done} aria-pressed={current} onClick={onPick}
+      title={done ? `Edit the ${KIND_LABELS[item.kind].toLowerCase()} on the map` : `Draw the ${KIND_LABELS[item.kind].toLowerCase()} on the map`}>
+      <span className={c.mark} data-on={done} aria-hidden="true">{done ? "✓" : "✗"}</span>
+      <span>{KIND_LABELS[item.kind]}{item.required && !done && <em> needed for GPS</em>}</span>
+      {done && <small>{item.count > 1 ? `${item.count} ` : ""}({SOURCE_LABELS[item.source!]})</small>}
+    </button>
   </li>;
 }

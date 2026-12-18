@@ -106,3 +106,38 @@
 .places button{width:100%;text-align:left;padding:9px 10px;border:1px solid #e6d9b4;border-radius:4px;background:white;color:var(--hq-ink);font-size:12px;line-height:1.5}
 .places button:hover:not(:disabled){background:#eef3e9}
 .places button:disabled{opacity:.5}
+
+/* Mark holes */
+.routeBar{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 18px;padding:11px 14px;border-radius:5px;background:var(--hq-green);color:white;font-size:13px}
+.routeBar strong{font-size:15px;font-weight:600}
+.routeBar span{opacity:.75}
+.routeTools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.routeEnds{display:flex;gap:6px;padding:4px;border:1px solid var(--hq-line);border-radius:7px;background:var(--hq-surface)}
+.routeEnds .toolButton{min-width:128px;justify-content:center;font-size:13px;min-height:36px}
+.routeEnds .routeTee{position:static;box-shadow:none;cursor:inherit}
+.routeTee,.routeGreen{display:flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 5px;border-radius:11px;border:2px solid white;color:white;font-size:11px;font-weight:700;box-shadow:0 1px 5px #00000080;cursor:grab}
+.routeTee{background:#102a20}
+.routeGreen{background:#2f9a55}
+.routeCurrent{border-color:#e8c860;box-shadow:0 0 0 2px #e8c860,0 1px 6px #000000a6;z-index:2}
+.holeButton[data-half="true"]{border-color:#e6d9b4;background:#fbf6e6;color:#6b5a22}
+.holeButton[data-half="true"][aria-current="true"]{background:var(--hq-green);border-color:var(--hq-green);color:white}
+.workspace[data-wide="true"]{grid-template-columns:minmax(0,1fr)}
+.savedLine{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:9px 12px;border-radius:5px;border:1px solid #bcdcc4;background:#eef8f0;color:#1f5d36;font-size:12px}
+.savedLine strong{font-size:13px;font-weight:600}
+.savedLine[data-state="waiting"],.savedLine[data-state="saving"]{border-color:#e6d9b4;background:#fbf6e6;color:#6b5a22}
+.savedLine .linkButton{display:inline-flex;align-items:center;gap:4px;margin-left:auto;color:inherit}
+.savedCaption{caption-side:top;text-align:left;padding:12px 18px;font-size:12px;color:var(--hq-muted)}
+.routeBend{width:13px;height:13px;border:2px solid #102a20;background:white;transform:rotate(45deg);box-shadow:0 1px 5px #00000080;cursor:grab}
+.routeBend.routeCurrent{border-color:#102a20;box-shadow:0 0 0 2px #e8c860,0 1px 6px #000000a6}
+.routeEnds .toolButton{min-width:108px}
+.routeMiddle{width:14px;height:14px;border-radius:50%;border:2px solid white;background:#102a2099;box-shadow:0 1px 4px #00000080;cursor:grab;opacity:.75}
+.routeMiddle:hover,.routeMiddle.routeCurrent{opacity:1}
+.routeMiddle.routeCurrent{width:18px;height:18px;background:#e8c860;border-color:#102a20;box-shadow:0 1px 6px #000000a6}
+button.checkRow{width:100%;padding:5px 6px;margin:-5px -6px;border:0;border-radius:4px;background:none;text-align:left;cursor:pointer;font:inherit;font-size:12px}
+button.checkRow:hover{background:#eef3e9}
+button.checkRow[aria-pressed="true"]{background:#e3eedd;box-shadow:inset 2px 0 0 var(--hq-gold)}
+.checklist li[data-required="true"]:nth-of-type(3){padding-bottom:10px;border-bottom:1px solid var(--hq-line)}
+.pickedDot{width:22px;height:22px;border-radius:50%;border:3px solid #e8c860;background:#e8c86055;box-shadow:0 0 0 2px #102a20,0 1px 6px #000000a6;pointer-events:none}
+.new3d{margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:7px 16px;border:0;border-radius:5px;background:var(--hq-green);color:white;font-size:13px;font-weight:600;min-height:34px;cursor:pointer}
+.new3d:hover:not(:disabled){background:#1c4433}
+.new3d:disabled{opacity:.5}

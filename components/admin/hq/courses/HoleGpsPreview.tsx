@@ -24,6 +24,8 @@ const lngLat = (p: GolfCoordinate): [number, number] => [p.lng, p.lat];
 export function HoleGpsPreview({ view, hole, onHole }: { view: CourseView; hole: HoleView; onHole: (hole: number) => void }) {
   const own = useMemo(() => hole.features.filter((f) => f.holes.includes(hole.number)), [hole]);
   const tees = useMemo(() => own.filter((f) => f.kind === "tee"), [own]);
+  /** This hole with every other hole's shapes drawn too (hole lines aside), so the holes next door are in the picture. */
+  const withNeighbors = useMemo<HoleView>(() => ({ ...hole, features: [...new Map([...hole.features, ...view.holes.flatMap((h) => h.features.filter((f) => f.kind !== "hole_line"))].map((f) => [f.id, f])).values()] }), [hole, view.holes]);
   const green = own.find((f) => f.kind === "green");
   const teeName = (tee: CourseMapFeature, index: number) =>
     tee.teeSetKeys?.map((key) => view.teeSets.find((set) => set.key === key)?.name ?? key).join(" / ") || (tees.length > 1 ? `Tee box ${index + 1}` : "Tee box");
@@ -102,7 +104,7 @@ export function HoleGpsPreview({ view, hole, onHole }: { view: CourseView; hole:
       <button className={c.toolButton} onClick={() => { setMoved(null); setRecenter((n) => n + 1); }}>Re-center</button>
       <em>Drag the white circle to move the target.</em>
     </div>
-    <HoleMap view={view} hole={hole} onReady={setHandle} recenter={recenter} label={`GPS preview of hole ${hole.number}, tee at the bottom`}>
+    <HoleMap view={view} hole={withNeighbors} onReady={setHandle} recenter={recenter} label={`GPS preview of hole ${hole.number}, tee at the bottom`}>
       <div className={c.gpsHeader}>
         <button onClick={() => step(-1)} aria-label="Previous hole"><ChevronLeft size={16} /></button>
         <strong>{ordinal(hole.number)}</strong>

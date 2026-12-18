@@ -193,3 +193,11 @@ Claude (Fable, owner's larger allowance) is the main builder. Codex Astra review
 3. Cam hand-off (section 7): owner to tell Cam before either branch merges.
 4. GolfCourseAPI storage/reuse terms: Claude reads them in Step 1 and reports.
 5. Licensing check on the merged data: who signs it off (owner reading OSMF guidance, or a lawyer) before Step 2 reaches players.
+
+## 14. Card fit (owner decision 2026-12-17)
+The drawn model of a hole (3D view, Balata style, Wrapped, shot replay) must play the scorecard's yardage. When the marked hole line (measured along its bends, back tee to green center) differs from the card, the MODEL is stretched or shrunk evenly along the hole line by `card yards / line yards` (a few percent; Pete Dye's worst is about 6%). Rules:
+- The stored shapes and marks are never changed: they stay at their true photo positions. The stretch is a per-hole number worked out when the hole file is built.
+- Live GPS distances always use the true positions, never the stretched model.
+- A real position (a GPS shot, the player) is placed in the model by its distance along the hole line times the same factor, so it lands in the right spot relative to the fairway, bunkers and green.
+- The hole's label always shows the card yardage.
+- A hole whose line is more than about 10% off the card is flagged for a re-mark instead of being stretched.
