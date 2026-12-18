@@ -85,7 +85,7 @@ function stripes(): ImageData {
   context.fillStyle = "#5dac57"; context.fillRect(0, 0, 32, 64);
   return context.getImageData(0, 0, 64, 64);
 }
-const DRAPED = ["fade", "water-edge", "water", "first-cut", "fairway", "tee", "fringe", "green", "sand-lip", "sand", "sand-edge", "woods", "shadows"];
+const DRAPED = ["fade", "water-edge", "water", "first-cut", "fairway", "tee", "fringe", "green", "sand-lip", "sand", "sand-edge", "woods", "bushes", "bushes-edge", "shadows"];
 
 export function Hole3dPreview({ view, hole, onNew3d, onEdit }: { view: CourseView; hole: HoleView; onNew3d?: () => void; onEdit?: () => void }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -125,6 +125,8 @@ export function Hole3dPreview({ view, hole, onNew3d, onEdit }: { view: CourseVie
         map.addLayer({ id: "water-edge", type: "line", source: "course", filter: only("water"), paint: { "line-color": "#1f4f33", "line-width": 5 } });
         map.addLayer({ id: "water", type: "fill", source: "course", filter: only("water"), paint: { "fill-color": "#3f86c9", "fill-opacity": 0.95 } });
         map.addLayer({ id: "woods", type: "fill", source: "course", filter: only("trees"), paint: { "fill-color": "#1b4027", "fill-opacity": 0.85 } });
+        map.addLayer({ id: "bushes", type: "fill", source: "course", filter: only("bushes"), paint: { "fill-color": "#4f6f2c", "fill-opacity": 0.9 } });
+        map.addLayer({ id: "bushes-edge", type: "line", source: "course", filter: only("bushes"), paint: { "line-color": "#35501f", "line-width": 2 } });
         map.addLayer({ id: "first-cut", type: "line", source: "course", filter: only("fairway"), paint: { "line-color": "#3b7d3d", "line-width": 9, "line-opacity": 0.9 } });
         map.addLayer({ id: "fairway", type: "fill", source: "course", filter: only("fairway"), paint: { "fill-pattern": "stripes", "fill-opacity": 0.92 } });
         map.addLayer({ id: "tee", type: "fill", source: "course", filter: only("tee"), paint: { "fill-color": "#6fbf69", "fill-opacity": 0.96 } });

@@ -3,7 +3,7 @@
 -- Sits beside the course-data library (supabase/golf_course_data.sql) and never changes its rows.
 --
 -- What each table is for, in plain words:
---   course_map_features           shapes WE drew on a course (tee boxes, greens, tree areas, …) over USGS photos.
+--   course_map_features           shapes WE drew on a course (tee boxes, greens, tree areas, bush areas, …) over USGS photos.
 --                                 100% Balata's. Never mixed into the OpenStreetMap rows (those are share-alike).
 --   course_map_feature_revisions  every saved version of every shape, so nothing drawn is ever lost and any old
 --                                 version can be brought back.
@@ -26,7 +26,7 @@ begin;
 create table if not exists public.course_map_features (
   id uuid primary key default gen_random_uuid(),
   course_id uuid not null references public.golf_courses(id) on delete cascade,
-  kind text not null check (kind in ('tee', 'green', 'hole_line', 'fairway', 'bunker', 'water', 'penalty_area', 'trees', 'tree', 'cart_path', 'course_boundary', 'out_of_bounds')),
+  kind text not null check (kind in ('tee', 'green', 'hole_line', 'fairway', 'bunker', 'water', 'penalty_area', 'trees', 'tree', 'bushes', 'cart_path', 'course_boundary', 'out_of_bounds')),
   -- GeoJSON-style geometry, positions as [lng, lat], full precision, exactly as drawn.
   geometry jsonb not null check (jsonb_typeof(geometry) = 'object'),
   -- Hole numbers this shape belongs to. Empty = the whole course. One shape can belong to several holes.
@@ -57,7 +57,7 @@ create table if not exists public.course_map_feature_revisions (
 
 create table if not exists public.course_map_layers (
   course_id uuid not null references public.golf_courses(id) on delete cascade,
-  kind text not null check (kind in ('tee', 'green', 'hole_line', 'fairway', 'bunker', 'water', 'penalty_area', 'trees', 'tree', 'cart_path', 'course_boundary', 'out_of_bounds')),
+  kind text not null check (kind in ('tee', 'green', 'hole_line', 'fairway', 'bunker', 'water', 'penalty_area', 'trees', 'tree', 'bushes', 'cart_path', 'course_boundary', 'out_of_bounds')),
   source text not null check (source in ('osm', 'balata')),
   set_by uuid not null,
   set_at timestamptz not null default now(),
@@ -84,6 +84,15 @@ create table if not exists public.course_scorecard_overrides (
   updated_at timestamptz not null default now(),
   primary key (course_id, hole_number, tee_set_key)
 );
+
+-- Kinds added after the tables were first created ('bushes', 2026-12-17): bring the allowed list up to date on a
+-- database that already has the tables. Safe to run again.
+alter table public.course_map_features drop constraint if exists course_map_features_kind_check;
+alter table public.course_map_features add constraint course_map_features_kind_check
+  check (kind in ('tee', 'green', 'hole_line', 'fairway', 'bunker', 'water', 'penalty_area', 'trees', 'tree', 'bushes', 'cart_path', 'course_boundary', 'out_of_bounds''trees', 'tree', 'bushes', 'cart_path', 'course_boundary', 'out_of_bounds'));
+alter table public.course_map_layers drop constraint if exists course_map_layers_kind_check;
+alter table public.course_map_layers add constraint course_map_layers_kind_check
+  check (kind in ('tee', 'green', 'hole_line', 'fairway', 'bunker', 'water', 'penalty_area', 'trees', 'tree', 'bushes', 'cart_path', 'course_boundary', 'out_of_bounds'));
 
 -- The board counts player rounds per course by course_ref.
 create index if not exists player_rounds_course_ref_idx on public.player_rounds (course_ref);
