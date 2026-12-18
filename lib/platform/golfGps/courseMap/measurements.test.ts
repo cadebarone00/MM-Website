@@ -3,7 +3,7 @@ import test from "node:test";
 import { distanceMeters, distanceYards, offsetByYards } from "../distance";
 import type { GolfCoordinate } from "../domain";
 import type { CourseMapFeature, Position } from "./features";
-import { autoHoleLine, defaultTarget, featureCenter, greenFromPoint, lineLengthYards, teeBox } from "./measurements";
+import { autoHoleLine, defaultTarget, featureCenter, greenFromPoint, lineLengthYards, presetFor, presetShape, SHAPE_PRESETS, teeBox, transformShape } from "./measurements";
 
 const ORIGIN: GolfCoordinate = { lat: 36.5, lng: -121.9 };
 const YARD = 0.9144;
@@ -97,4 +97,54 @@ test("teeBox makes a 12 by 8 yard box around a click, long side along the hole",
   const eastLngs = east.map((p) => p[0]);
   near((Math.max(...eastLngs) - Math.min(...eastLngs)) * 111_195 * Math.cos((36.5 * Math.PI) / 180) / YARD, 12, 0.2);
   assert.ok(lngs.length === 5);
+});
+
+test("preset shapes: square, oval and circle sizes, round ones closed with 24 points, no preset when drawing by hand", () => {
+  const center = at(0, 0);
+  const spanNS = (ring: Position[]) => { const lats = ring.map((p) => p[1]); return (Math.max(...lats) - Math.min(...lats)) * 111_195 / YARD; };
+  const spanEW = (ring: Position[]) => { const lngs = ring.map((p) => p[0]); return (Math.max(...lngs) - Math.min(...lngs)) * 111_195 * Math.cos((36.5 * Math.PI) / 180) / YARD; };
+
+  const square = presetShape(center, 0, "square", 10, 10).coordinates[0];
+  assert.equal(square.length, 5);
+  near(spanNS(square), 10, 0.2); near(spanEW(square), 10, 0.2);
+
+  const oval = presetShape(center, 0, "oval", 30, 25).coordinates[0];
+  assert.equal(oval.length, 25);
+  assert.deepEqual(oval[0], oval[24]);
+  near(spanNS(oval), 30, 0.3); near(spanEW(oval), 25, 0.3); // long side along the hole (north here)
+  const turned = presetShape(center, 90, "oval", 30, 25).coordinates[0];
+  near(spanEW(turned), 30, 0.3); // hole running east: long side east-west
+  assert.ok(oval.flat().every((n) => Number(n.toFixed(9)) === n));
+
+  const circle = presetShape(center, 37, "circle", 10, 10).coordinates[0];
+  for (const p of circle) near(distanceMeters({ lat: p[1], lng: p[0] }, center) / YARD, 5, 0.05);
+
+  near(spanNS(presetFor("green", "oval", center, 0)!.coordinates[0]), SHAPE_PRESETS.green!.sizes.oval![0], 0.3);
+  assert.equal(presetFor("green", "draw", center, 0), null);
+  assert.equal(presetFor("green", "square", center, 0), null); // greens offer only oval and circle
+  assert.equal(presetFor("fairway", "oval", center, 0), null);
+  assert.equal(SHAPE_PRESETS.tee!.initial, "rectangle");
+  assert.equal(SHAPE_PRESETS.bunker!.initial, "draw");
+});
+
+test("transformShape turns clockwise and resizes around the middle; points stay put", () => {
+  const box = teeBox(at(0, 0), 0); // 12 yd north-south, 8 yd east-west
+  const spanNS = (ring: Position[]) => { const lats = ring.map((p) => p[1]); return (Math.max(...lats) - Math.min(...lats)) * 111_195 / YARD; };
+  const spanEW = (ring: Position[]) => { const lngs = ring.map((p) => p[0]); return (Math.max(...lngs) - Math.min(...lngs)) * 111_195 * Math.cos((36.5 * Math.PI) / 180) / YARD; };
+  const turned = transformShape(box, { degrees: 90 });
+  assert.equal(turned.type, "Polygon");
+  const ring = (turned as typeof box).coordinates[0];
+  near(spanEW(ring), 12, 0.2); near(spanNS(ring), 8, 0.2);
+  assert.deepEqual(ring[0], ring[ring.length - 1]);
+  // Clockwise: the north-west corner (first is south-west) moves toward the north-east.
+  const first = box.coordinates[0][0], firstTurned = ring[0];
+  assert.ok(firstTurned[1] > first[1], "south-west corner turned clockwise ends up north-west");
+  const bigger = (transformShape(box, { scale: 1.5 }) as typeof box).coordinates[0];
+  near(spanNS(bigger), 18, 0.2); near(spanEW(bigger), 12, 0.2);
+  const feature = (g: typeof box): CourseMapFeature => ({ id: "t", kind: "tee", source: "balata", holes: [1], geometry: g });
+  near(distanceMeters(featureCenter(feature(transformShape(box, { scale: 1.5 }) as typeof box)), at(0, 0)), 0, 0.1);
+  const line = transformShape({ type: "LineString", coordinates: [pos(at(0, 0)), pos(at(10, 0))] }, { degrees: 90 });
+  assert.equal(line.type, "LineString");
+  const point = { type: "Point" as const, coordinates: pos(at(0, 0)) };
+  assert.deepEqual(transformShape(point, { degrees: 45, scale: 2 }), point);
 });

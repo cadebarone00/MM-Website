@@ -1,3 +1,13 @@
+## BUILT (owner 2026-12-17, approved for all): Preset shapes on the HQ Map
+**Side:** Website (Balata HQ, Courses → Map). Admin tool only; no app or server changes.
+- Picking **Tee** shows a **Shape** dropdown: Rectangle (today's box, the default), Square, Oval, Circle.
+- One click on the photo drops that shape at a normal tee size (Rectangle 12 × 8 yd, Square 10 × 10, Oval 12 × 8, Circle 10 across), turned to face down the hole. Fix it afterwards the same way as now: drag dots, Ctrl+S to resize, Ctrl+R to turn.
+- The dropdown remembers the last shape picked while you work, so a course of round tees is one click each.
+- Optional (owner to confirm): the same one-click Oval / Circle for **Green** and **Bunker** (green about 30 × 25 yd, bunker about 12 × 8), with "Draw it myself" as the default so tracing still works.
+- Turn / resize buttons (owner 2026-12-17): the selected shape's card has ↺ Turn / ↻ Turn (5° each) and − Smaller / + Bigger (5% each), around its middle, saved quietly like a drag. Ctrl+R / Ctrl+S drags still work.
+- Shapes are saved exactly like hand-drawn ones (plain outlines), so yardages, GPS and 3D work unchanged.
+- Done = each preset drops at the right size and angle, can be reshaped and saves; tests cover the shape maths; root tsc, eslint and app-first pass.
+
 HQ course maps load the sharp USGS NAIP Plus photos as a few big tiles (1024 px drawn from 2048 px photos, Retina-sharp, max tile zoom 17) because the photo server takes 11-18 s per request; the website GPS map keeps the small tiles.
 
 Matchup Stats → Form: no trip lines; adds Consistency (Steady / Normal / Streaky from the spread of the last 10 scores), Blow-ups per round (doubles or worse, last 5), Best recent (last 10), Last played, and a Last 5 Scores list per player (newest first). No Gap column on Form.

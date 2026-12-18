@@ -6,7 +6,7 @@ import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import type { FeatureRevision } from "@/lib/platform/golfGps/courseMap/courseMapStore";
 import type { CourseView, HoleView } from "@/lib/platform/golfGps/courseMap/courseView";
 import { GEOMETRY_FOR_KIND, kindName, MAP_FEATURE_KINDS, toCoordinate, type CourseMapFeature, type MapFeatureKind, type MapGeometry } from "@/lib/platform/golfGps/courseMap/features";
-import { featureCenter, teeBox } from "@/lib/platform/golfGps/courseMap/measurements";
+import { featureCenter, presetFor, SHAPE_PRESETS, teeBox, transformShape, type ShapeChoice } from "@/lib/platform/golfGps/courseMap/measurements";
 import s from "../hq.module.css";
 import c from "./coursePage.module.css";
 import { courseApi, NOT_SET_UP_NOTE } from "./courseApi";
@@ -24,10 +24,14 @@ const hex = (color: string) => color as Hex;
 /** The drawing tool for each kind: an outline, a line, or a single click. A tee is one click that drops a box. */
 const drawMode = (kind: MapFeatureKind) => (kind === "tee" || kind === "tree" ? "point" : GEOMETRY_FOR_KIND[kind][0] === "LineString" ? "linestring" : "polygon");
 /** The same tool drawn freehand: one sweep of the mouse along the edge, not a click per corner. A single click stays a single click. */
-const toolMode = (kind: MapFeatureKind, freehand: boolean) => {
-  const mode = drawMode(kind);
+const toolMode = (kind: MapFeatureKind, freehand: boolean, choice?: ShapeChoice) => {
+  const mode = presetOn(kind, choice) ? "point" : drawMode(kind);
   return !freehand || mode === "point" ? mode : mode === "polygon" ? "freehand" : "freehand-linestring";
 };
+/** Preset shapes (owner 2026-12-17): a kind with a preset picked is one click that drops the shape. */
+const presetOn = (kind: MapFeatureKind, choice?: ShapeChoice) => !!choice && choice !== "draw" && !!SHAPE_PRESETS[kind as "tee"];
+const SHAPE_NAMES: Record<ShapeChoice, string> = { rectangle: "Rectangle", square: "Square", oval: "Oval", circle: "Circle", draw: "Draw It Myself" };
+const START_SHAPES = Object.fromEntries(Object.entries(SHAPE_PRESETS).map(([kind, p]) => [kind, p!.initial])) as Partial<Record<MapFeatureKind, ShapeChoice>>;
 /** Shapes of ours the drawing tool can hold (it has no multi-part outlines; those stay on the plain map). */
 const editable = (f: CourseMapFeature) => f.source === "balata" && f.geometry.type !== "MultiPolygon";
 type EditorUi = { hole: number; tool: MapFeatureKind | null; confirm: MapFeatureKind | null; message: string };
@@ -65,6 +69,8 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
   const [penaltyColor, setPenaltyColor] = useState<"red" | "yellow">("red");
   const [recenter, setRecenter] = useState(0);
   const [freehand, setFreehand] = useState(false);
+  // The preset shape picked per kind; kept while you work so the next tee / green / bunker uses it too.
+  const [shapes, setShapes] = useState<Partial<Record<MapFeatureKind, ShapeChoice>>>(START_SHAPES);
 
   /** Our shapes on this hole, by id: what the drawing tool is holding. */
   // The whole course stays on the map whichever hole you're on: every hole's shapes, each once.
@@ -73,9 +79,11 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
   const ours = useMemo(() => new Map(everything.filter(editable).map((f) => [f.id, f])), [everything]);
   /** The geometry last saved (or sent to be saved) per shape, so one change is never saved twice. */
   const savedGeometry = useRef(new Map<string, string>());
+  /** Swaps in a new shape for one of ours (turn / resize buttons) and saves it quietly. Set once the drawing tool starts. */
+  const reshape = useRef<(id: string, next: DrawnFeature["geometry"]) => void>(() => {});
   // The drawing tool's callbacks outlive renders, so they read the latest values from here.
-  const latest = useRef({ view, hole, tool, teeSets, penaltyColor, reload, ours, freehand });
-  useEffect(() => { latest.current = { view, hole, tool, teeSets, penaltyColor, reload, ours, freehand }; });
+  const latest = useRef({ view, hole, tool, teeSets, penaltyColor, reload, ours, freehand, shapes });
+  useEffect(() => { latest.current = { view, hole, tool, teeSets, penaltyColor, reload, ours, freehand, shapes }; });
 
   const patch = useCallback((change: Partial<typeof CLEAN_UI>) => setUi((now) => {
     const number = latest.current.hole.number;
@@ -148,10 +156,13 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
     td.setMode("select");
 
     const drawn = (feature: DrawnFeature) => {
-      const { hole: onHole, tool: kind, teeSets: tees, penaltyColor: penalty } = latest.current;
+      const { hole: onHole, tool: kind, teeSets: tees, penaltyColor: penalty, shapes: picked } = latest.current;
       if (!kind) { td.removeFeatures([feature.id!]); return; }
       let geometry = feature.geometry as MapGeometry;
-      if (kind === "tee" && geometry.type === "Point") geometry = teeBox(toCoordinate(geometry.coordinates), holeAxis(onHole)?.bearing ?? 0);
+      if (geometry.type === "Point" && SHAPE_PRESETS[kind as "tee"]) {
+        const center = toCoordinate(geometry.coordinates), bearing = holeAxis(onHole)?.bearing ?? 0;
+        geometry = presetFor(kind, picked[kind] ?? "draw", center, bearing) ?? (kind === "tee" ? teeBox(center, bearing) : geometry);
+      }
       setTool(null);
       td.setMode("select");
       void save({ kind, geometry, holes: kind === "course_boundary" ? [] : [onHole.number],
@@ -221,6 +232,10 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
       try { td.deselectFeature(id); td.updateFeatureGeometry(id, next); td.selectFeature(id); } catch { return; }
       changed(id);
     };
+    reshape.current = (id, next) => {
+      try { td.deselectFeature(id); td.updateFeatureGeometry(id, next); td.selectFeature(id); } catch { return; }
+      changed(id);
+    };
     handle.map.on("click", onDotClick);
     window.addEventListener("keydown", onKey);
     // Hover to edit: with no drawing tool in hand, resting the cursor on one of our shapes picks it up, so its dots are
@@ -262,7 +277,7 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
     draw.clear();
     queueMicrotask(() => setSelection(null)); // the tool let go of everything, so nothing is picked any more
     // A tool that was just picked stays in hand (picking one can refresh the shapes first).
-    if (inHand) draw.setMode(toolMode(inHand, latest.current.freehand));
+    if (inHand) draw.setMode(toolMode(inHand, latest.current.freehand, latest.current.shapes[inHand]));
     savedGeometry.current = new Map([...ours].map(([id, f]) => [id, JSON.stringify(forTool(f.geometry))]));
     if (!ours.size) return;
     const results = draw.addFeatures([...ours.values()].map((f) => ({
@@ -277,7 +292,7 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
     if (!draw) return;
     setMessage("");
     setTool(kind);
-    draw.setMode(toolMode(kind, freehand));
+    draw.setMode(toolMode(kind, freehand, shapes[kind]));
   };
   const setLayer = async (kind: MapFeatureKind, source: "osm" | "balata") => {
     setBusy(true);
@@ -328,6 +343,11 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
       geometry: (draw?.getSnapshotFeature(feature.id)?.geometry as MapGeometry | undefined) ?? feature.geometry, holes,
       ...(feature.kind === "tee" && teeSetKeys?.length && { teeSetKeys }), ...(feature.penaltyColor && { penaltyColor: feature.penaltyColor }) });
   };
+  /** Turn / resize buttons (owner 2026-12-17): change the selected shape as the tool holds it right now. */
+  const transform = (feature: CourseMapFeature, change: { degrees?: number; scale?: number }) => {
+    const now = (draw?.getSnapshotFeature(feature.id)?.geometry as MapGeometry | undefined) ?? feature.geometry;
+    reshape.current(feature.id, forTool(transformShape(now, change)) as DrawnFeature["geometry"]);
+  };
   const replacedKinds = MAP_FEATURE_KINDS.filter((kind) => view.layers[kind] === "balata" && view.osmKinds.includes(kind));
 
   return <div className={c.editor}>
@@ -346,11 +366,20 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
     </div>
     <div className={c.toolOptions} role="group" aria-label="How to draw">
       <span>Draw by</span>
-      <label><input type="radio" name="draw-style" checked={!freehand} onChange={() => { setFreehand(false); if (tool) draw?.setMode(toolMode(tool, false)); }} />Clicking points</label>
-      <label><input type="radio" name="draw-style" checked={freehand} onChange={() => { setFreehand(true); if (tool) draw?.setMode(toolMode(tool, true)); }} />Freehand</label>
+      <label><input type="radio" name="draw-style" checked={!freehand} onChange={() => { setFreehand(false); if (tool) draw?.setMode(toolMode(tool, false, shapes[tool])); }} />Clicking points</label>
+      <label><input type="radio" name="draw-style" checked={freehand} onChange={() => { setFreehand(true); if (tool) draw?.setMode(toolMode(tool, true, shapes[tool])); }} />Freehand</label>
       <em>Either way, you can drag the dots afterwards to fix the shape.</em>
     </div>
 
+    {tool && SHAPE_PRESETS[tool as "tee"] && <div className={c.toolOptions}>
+      <label>Shape <select className={c.textBox} value={shapes[tool] ?? "draw"} onChange={(event) => {
+        const choice = event.target.value as ShapeChoice;
+        setShapes((now) => ({ ...now, [tool]: choice }));
+        draw?.setMode(toolMode(tool, freehand, choice));
+      }}>
+        {[...(tool === "tee" ? [] : ["draw" as const]), ...SHAPE_PRESETS[tool as "tee"]!.shapes].map((choice) => <option key={choice} value={choice}>{SHAPE_NAMES[choice]}</option>)}
+      </select></label>
+    </div>}
     {tool === "tee" && <div className={c.toolOptions}>
       <span>Which tee sets play from this box?</span>
       {view.teeSets.map((set) => <label key={set.key}><input type="checkbox" checked={teeSets.includes(set.key)}
@@ -361,7 +390,8 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
       <span>Stakes:</span>
       {(["red", "yellow"] as const).map((value) => <label key={value}><input type="radio" name="penalty-color" checked={penaltyColor === value} onChange={() => setPenaltyColor(value)} />{value === "red" ? "Red" : "Yellow"}</label>)}
     </div>}
-    {tool && tool !== "tee" && <p className={c.hint}>{drawMode(tool) === "point" ? `Click the ${kindName(tool)} on the photo.`
+    {tool && tool !== "tee" && <p className={c.hint}>{presetOn(tool, shapes[tool]) ? `Click the middle of the ${kindName(tool)} on the photo, then drag the dots to fit.`
+      : drawMode(tool) === "point" ? `Click the ${kindName(tool)} on the photo.`
       : freehand ? `Click once on the edge of the ${kindName(tool)}, move the mouse along it without holding the button, then click again to finish. Esc cancels.`
       : `Click around the ${kindName(tool)} on the photo. ${drawMode(tool) === "polygon" ? "Click the first point again" : "Click the last point again"} or press Enter to finish. Esc cancels.`}</p>}
     {!tool && <p className={c.hint}>Every hole&apos;s shapes are on the map and can be edited from any hole. Move the cursor over a shape and its dots appear. Drag a dot to reshape it, drag the shape to move it. Click a dot to pick it (it gets a gold ring), then press Backspace to remove it; the two dots beside it join up. Hold Ctrl+R and drag to turn a shape, Ctrl+S and drag to resize it.</p>}
@@ -374,7 +404,7 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
 
     <HoleMap view={view} hole={mapHole} skip={editable} onReady={setHandle} recenter={recenter} label={`Hole ${hole.number} on the USGS photo. Draw shapes with the buttons above.`}>
       {selected && <ShapeCard key={`${selected.id}:${selected.revision}`} view={view} feature={selected} busy={busy} onError={fail}
-        onChanged={reload} onSaveHoles={(holes, teeSetKeys) => saveHoles(selected, holes, teeSetKeys)} />}
+        onChanged={reload} onSaveHoles={(holes, teeSetKeys) => saveHoles(selected, holes, teeSetKeys)} onTransform={(change) => transform(selected, change)} />}
     </HoleMap>
 
     {replacedKinds.length > 0 && <p className={c.hint}>Using your own shapes instead of OpenStreetMap&apos;s for: {replacedKinds.map((kind, i) => <span key={kind}>{i > 0 && ", "}
@@ -383,8 +413,8 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
 }
 
 /** The card for a selected shape of ours: which holes it belongs to, delete, and its saved history. */
-function ShapeCard({ view, feature, busy, onSaveHoles, onChanged, onError }: {
-  view: CourseView; feature: CourseMapFeature; busy: boolean;
+function ShapeCard({ view, feature, busy, onSaveHoles, onChanged, onError, onTransform }: {
+  view: CourseView; feature: CourseMapFeature; busy: boolean; onTransform: (change: { degrees?: number; scale?: number }) => void;
   onSaveHoles: (holes: number[], teeSetKeys?: string[]) => Promise<void>; onChanged: () => Promise<void>; onError: (e: unknown) => void;
 }) {
   const [holesText, setHolesText] = useState(feature.holes.join(", "));
@@ -396,6 +426,12 @@ function ShapeCard({ view, feature, busy, onSaveHoles, onChanged, onError }: {
 
   return <div className={c.shapeCard}>
     <strong><span className={c.swatch} style={{ background: featureColor(feature) }} />{KIND_LABELS[feature.kind]}</strong>
+    {feature.geometry.type !== "Point" && <div className={c.cardActions} role="group" aria-label="Turn or resize">
+      <button className={s.button} disabled={busy} title="Turn left 5°" onClick={() => onTransform({ degrees: -5 })}>↺ Turn</button>
+      <button className={s.button} disabled={busy} title="Turn right 5°" onClick={() => onTransform({ degrees: 5 })}>↻ Turn</button>
+      <button className={s.button} disabled={busy} title="5% smaller" onClick={() => onTransform({ scale: 0.95 })}>− Smaller</button>
+      <button className={s.button} disabled={busy} title="5% bigger" onClick={() => onTransform({ scale: 1.05 })}>+ Bigger</button>
+    </div>}
     <label>{feature.kind === "tee" ? "Hole" : "Holes it belongs to"}
       <input className={c.textBox} value={holesText} onChange={(event) => setHolesText(event.target.value)} placeholder="Whole course" aria-invalid={!holesValid} />
     </label>

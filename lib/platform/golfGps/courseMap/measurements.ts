@@ -84,16 +84,66 @@ export function defaultTarget(par: number, line: Position[]): GolfCoordinate {
 
 export const TEE_BOX_LENGTH_YARDS = 12;
 export const TEE_BOX_WIDTH_YARDS = 8;
+
+/** One-click preset shapes on the HQ Map (owner 2026-12-17). "draw" = trace it by hand. */
+export type PresetShape = "rectangle" | "square" | "oval" | "circle";
+export type ShapeChoice = PresetShape | "draw";
+/** Which presets each kind offers, the default, and each preset's starting size (length along the hole × width, yards). */
+export const SHAPE_PRESETS: Partial<Record<"tee" | "green" | "bunker", { shapes: PresetShape[]; initial: ShapeChoice; sizes: Partial<Record<PresetShape, [number, number]>> }>> = {
+  tee: { shapes: ["rectangle", "square", "oval", "circle"], initial: "rectangle",
+    sizes: { rectangle: [TEE_BOX_LENGTH_YARDS, TEE_BOX_WIDTH_YARDS], square: [10, 10], oval: [12, 8], circle: [10, 10] } },
+  green: { shapes: ["oval", "circle"], initial: "draw", sizes: { oval: [30, 25], circle: [28, 28] } },
+  bunker: { shapes: ["oval", "circle"], initial: "draw", sizes: { oval: [12, 8], circle: [10, 10] } },
+};
+/** Points around an oval or circle: enough to look round, few enough to drag. */
+const ROUND_POINTS = 24;
+
 /**
- * The starting tee box the mapping tool drops on a click: 12 by 8 yards around the click, long side along the hole
- * (`bearing` = compass direction of play). It's then dragged, turned and resized to fit the photo. Positions are
- * rounded to 9 decimals (well under a millimeter), the most the drawing tool accepts.
+ * A preset outline around `center`, `lengthYards` along the hole (`bearing` = compass direction of play) by
+ * `widthYards` across. Positions are rounded to 9 decimals (well under a millimeter), the most the drawing tool accepts.
  */
-export function teeBox(center: GolfCoordinate, bearing: number): Extract<MapGeometry, { type: "Polygon" }> {
-  const corner = (along: number, across: number): Position => {
-    const p = moveAlong(moveAlong(center, bearing, along * (TEE_BOX_LENGTH_YARDS / 2)), bearing + 90, across * (TEE_BOX_WIDTH_YARDS / 2));
+export function presetShape(center: GolfCoordinate, bearing: number, shape: PresetShape, lengthYards: number, widthYards: number): Extract<MapGeometry, { type: "Polygon" }> {
+  const at = (along: number, across: number): Position => {
+    const p = moveAlong(moveAlong(center, bearing, along * (lengthYards / 2)), bearing + 90, across * (widthYards / 2));
     return [Number(p.lng.toFixed(9)), Number(p.lat.toFixed(9))];
   };
-  const first = corner(-1, -1);
-  return { type: "Polygon", coordinates: [[first, corner(-1, 1), corner(1, 1), corner(1, -1), first]] };
+  const ring = shape === "oval" || shape === "circle"
+    ? Array.from({ length: ROUND_POINTS }, (_, i) => at(Math.cos((2 * Math.PI * i) / ROUND_POINTS), Math.sin((2 * Math.PI * i) / ROUND_POINTS)))
+    : [at(-1, -1), at(-1, 1), at(1, 1), at(1, -1)];
+  return { type: "Polygon", coordinates: [[...ring, ring[0]]] };
+}
+/** The preset for a kind at its starting size (null when the kind has none or the choice is "draw"). */
+export function presetFor(kind: string, choice: ShapeChoice, center: GolfCoordinate, bearing: number): Extract<MapGeometry, { type: "Polygon" }> | null {
+  const size = choice === "draw" ? undefined : SHAPE_PRESETS[kind as "tee"]?.sizes[choice];
+  return size && choice !== "draw" ? presetShape(center, bearing, choice, size[0], size[1]) : null;
+}
+/**
+ * The starting tee box the mapping tool drops on a click: 12 by 8 yards around the click, long side along the hole.
+ * It's then dragged, turned and resized to fit the photo.
+ */
+export function teeBox(center: GolfCoordinate, bearing: number): Extract<MapGeometry, { type: "Polygon" }> {
+  return presetShape(center, bearing, "rectangle", TEE_BOX_LENGTH_YARDS, TEE_BOX_WIDTH_YARDS);
+}
+
+/**
+ * Turns an outline or line `degrees` clockwise and/or resizes it by `scale` (1.1 = 10% bigger) around its middle
+ * (HQ Map turn / resize buttons, owner 2026-12-17). Points and multi-part outlines come back unchanged. Positions are
+ * rounded to 9 decimals, the most the drawing tool accepts.
+ */
+export function transformShape(geometry: MapGeometry, change: { degrees?: number; scale?: number }): MapGeometry {
+  if (geometry.type !== "Polygon" && geometry.type !== "LineString") return geometry;
+  const points = geometry.type === "Polygon" ? geometry.coordinates[0].slice(0, -1) : geometry.coordinates;
+  if (points.length === 0) return geometry;
+  // Middle = average of the corners; meters east / north from it on a flat local grid (fine at golf-hole size).
+  const lng0 = points.reduce((sum, p) => sum + p[0], 0) / points.length, lat0 = points.reduce((sum, p) => sum + p[1], 0) / points.length;
+  const mPerLat = 111_195, mPerLng = 111_195 * Math.cos((lat0 * Math.PI) / 180);
+  const turn = ((change.degrees ?? 0) * Math.PI) / 180, k = change.scale ?? 1;
+  const move = (p: Position): Position => {
+    const x = (p[0] - lng0) * mPerLng, y = (p[1] - lat0) * mPerLat;
+    // Clockwise on the map (compass direction): east-north axes, so negative math angle.
+    const nx = k * (x * Math.cos(turn) + y * Math.sin(turn)), ny = k * (-x * Math.sin(turn) + y * Math.cos(turn));
+    return [Number((lng0 + nx / mPerLng).toFixed(9)), Number((lat0 + ny / mPerLat).toFixed(9))];
+  };
+  if (geometry.type === "LineString") return { type: "LineString", coordinates: geometry.coordinates.map(move) };
+  return { type: "Polygon", coordinates: geometry.coordinates.map((ring) => ring.map(move)) };
 }
