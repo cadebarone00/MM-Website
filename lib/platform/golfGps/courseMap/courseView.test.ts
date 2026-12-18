@@ -61,7 +61,7 @@ test("a hole with a tee and a green gets one auto hole line and a checklist", ()
   assert.deepEqual(item("hole_line"), { kind: "hole_line", count: 1, source: "auto", required: true });
   assert.deepEqual(item("trees"), { kind: "trees", count: 0, source: null, required: false });
   assert.deepEqual(first.checklist.slice(0, 3).map((c) => c.kind), ["tee", "green", "hole_line"]);
-  assert.equal(first.checklist.length, 12);
+  assert.equal(first.checklist.length, 13);
 });
 
 test("switching greens to Balata with none drawn leaves no hole GPS-ready (no mixing)", () => {

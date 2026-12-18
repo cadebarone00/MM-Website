@@ -16,7 +16,7 @@ import type { GolfCoordinate, GolfCourse, GolfHazardGeometry, GolfPolygon, GolfS
  * kind, shown shapes come from ONE source (no mixing inside a layer): see mergeCourseFeatures.
  */
 
-export const MAP_FEATURE_KINDS = ["tee", "green", "hole_line", "fairway", "bunker", "water", "penalty_area", "trees", "tree", "cart_path", "course_boundary", "out_of_bounds"] as const;
+export const MAP_FEATURE_KINDS = ["tee", "green", "hole_line", "fairway", "bunker", "water", "penalty_area", "trees", "tree", "bushes", "cart_path", "course_boundary", "out_of_bounds"] as const;
 export type MapFeatureKind = (typeof MAP_FEATURE_KINDS)[number];
 
 export type Position = [lng: number, lat: number];
@@ -29,7 +29,7 @@ export type MapGeometry =
 const OUTLINE: MapGeometry["type"][] = ["Polygon", "MultiPolygon"];
 /** How each kind may be drawn by us. (OpenStreetMap sometimes maps a tee as one point; osmFeaturesOf keeps those.) */
 export const GEOMETRY_FOR_KIND: Record<MapFeatureKind, MapGeometry["type"][]> = {
-  tee: OUTLINE, green: OUTLINE, fairway: OUTLINE, bunker: OUTLINE, water: OUTLINE, penalty_area: OUTLINE, trees: OUTLINE, course_boundary: OUTLINE,
+  tee: OUTLINE, green: OUTLINE, fairway: OUTLINE, bunker: OUTLINE, water: OUTLINE, penalty_area: OUTLINE, trees: OUTLINE, bushes: OUTLINE, course_boundary: OUTLINE,
   hole_line: ["LineString"], cart_path: ["LineString"], tree: ["Point"], out_of_bounds: ["LineString", "Polygon"],
 };
 
@@ -137,7 +137,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DRAWN_AS: Record<MapGeometry["type"], string> = { Point: "a point", LineString: "a line", Polygon: "an outline", MultiPolygon: "an outline" };
 const NAMES: Record<MapFeatureKind, string> = {
   tee: "tee box", green: "green", hole_line: "hole line", fairway: "fairway", bunker: "bunker", water: "water", penalty_area: "penalty area",
-  trees: "tree area", tree: "tree", cart_path: "cart path", course_boundary: "course boundary", out_of_bounds: "out of bounds",
+  trees: "tree area", tree: "tree", bushes: "bush area", cart_path: "cart path", course_boundary: "course boundary", out_of_bounds: "out of bounds",
 };
 /** Plain-English name of a kind ("tee box", "tree area"). */
 export const kindName = (kind: MapFeatureKind) => NAMES[kind];

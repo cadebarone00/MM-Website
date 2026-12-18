@@ -13299,3 +13299,8 @@ Owner requested implementation of a separate visual comparison at /dev/hole-styl
 - **New (BUILT 2026-12-17, uncommitted; wording APPROVED 2026-12-17):** `teamRoleRemoved` (captain or co-captain removed or replaced; the player is told they're still on the team), `coOrganizer` (made co-organizer), `coOrganizerRemoved`. Each goes only to that player, once per change. Losing a role clears the old "You're the captain" claim, so being given it again sends again.
 - Where: captains = Trip Settings save (setup route, once teams are saved); co-captains = co-captains route (the previous co-captain of that team hears it when removed or replaced); co-organizer = co-organizers route (only when it actually changed).
 
+
+## Course Kit Phase 1 (owner request 2026-12-17)
+**Side:** Website (development route; HQ mounting by Claude)
+Approved brief: docs/superpowers/specs/2026-12-17-course-kit-brief.md. Build only reusable procedural Mission Hills vegetation, minimal flat mapped ground and CourseScene at /dev/course-kit. Own components/courseKit and lib/courseKit; do not touch Claude's mapping/admin/SQL files. Stop after Phase 1. Review: docs/course-kit-phase1-review.md.
+

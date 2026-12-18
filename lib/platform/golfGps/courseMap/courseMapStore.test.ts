@@ -130,6 +130,14 @@ test("a course's location can be set and changed, beside the imported course", a
   assert.equal(rows[0].latitude, null); // the imported row is untouched
 });
 
+test("a bush area can be saved, also on a database made before bush areas existed", async () => {
+  const { store, courseId, db } = await database();
+  await db.exec("alter table course_map_features drop constraint course_map_features_kind_check; alter table course_map_features add constraint course_map_features_kind_check check (kind in ('tee', 'green'));");
+  await db.exec(SQL());
+  await store.setLayer(courseId, "bushes", "balata", USER);
+  assert.equal((await store.saveFeature(courseId, trees({ kind: "bushes" }), USER)).kind, "bushes");
+});
+
 test("scorecard fixes round-trip", async () => {
   const { store, courseId } = await database();
   await store.saveScorecardOverride(courseId, { holeNumber: 18, teeSetKey: "", par: 5, strokeIndex: 8 }, USER);

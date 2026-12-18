@@ -9,7 +9,7 @@ import { featureColor, holeAxis } from "./HoleMap";
 const WIDTH = 360, HEIGHT = 640, PADDING = 24;
 const INK = "#5a1a24";
 /** Back to front, so greens and bunkers sit on top of fairways and trees. */
-const DRAW_ORDER: MapFeatureKind[] = ["course_boundary", "out_of_bounds", "trees", "water", "penalty_area", "fairway", "cart_path", "bunker", "tee", "green", "hole_line", "tree"];
+const DRAW_ORDER: MapFeatureKind[] = ["course_boundary", "out_of_bounds", "trees", "bushes", "water", "penalty_area", "fairway", "cart_path", "bunker", "tee", "green", "hole_line", "tree"];
 
 /**
  * The Wrapped tab: this hole drawn top-down from its shapes alone (no photo), tee at the bottom. A simple preview of

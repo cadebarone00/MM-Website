@@ -15,7 +15,7 @@ import c from "./coursePage.module.css";
 /** One color per kind of shape, used by the map, the drawing tools and the Wrapped preview. */
 export const KIND_COLORS: Record<MapFeatureKind, string> = {
   tee: "#dcc495", green: "#3fae6a", hole_line: "#fbf8f1", fairway: "#7fc98f", bunker: "#f1e3b8", water: "#4a90d9", penalty_area: "#d9534a",
-  trees: "#1f6b3a", tree: "#1f6b3a", cart_path: "#c9c9c9", course_boundary: "#ffffff", out_of_bounds: "#ffffff",
+  trees: "#1f6b3a", tree: "#1f6b3a", bushes: "#6f8f3a", cart_path: "#c9c9c9", course_boundary: "#ffffff", out_of_bounds: "#ffffff",
 };
 export const featureColor = (f: Pick<CourseMapFeature, "kind" | "penaltyColor">) => (f.kind === "penalty_area" && f.penaltyColor === "yellow" ? "#e8c840" : KIND_COLORS[f.kind]);
 
