@@ -1,3 +1,5 @@
+HQ Courses: "Go to an address" is the first thing on the Map and Mark Holes tabs; the gold "Where is this course?" box says a street address works too.
+
 **Side:** Website (HQ). HQ → Courses → map editor (owner 2026-12-17): a "Go to an address" search above the map; pick a match (or one clear match goes straight there) and the map flies to it. Moves the map only, saves nothing.
 
 Imported trips (owner 2026-12-17): a player's sheet (tap a name on Individual) shows the shown round's course, Indi Comp and Team Comp like a built trip (no Indi Comp on shared-ball rounds).

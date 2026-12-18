@@ -332,6 +332,8 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
 
   return <div className={c.editor}>
     {!view.setUp && <p className={c.note} role="status">{NOT_SET_UP_NOTE}</p>}
+    {/* Owner 2026-12-17: type an address and the map flies there (moves the map only); first thing on the tab so it is easy to find. */}
+    <MapAddressSearch courseId={view.id} onGo={(place) => handle?.map.flyTo({ center: [place.lng, place.lat], zoom: 17, bearing: 0, duration: 900 })} />
     <div className={c.toolbar} role="toolbar" aria-label="Draw a shape">
       {MAP_FEATURE_KINDS.map((kind) => <button key={kind} className={c.toolButton} aria-pressed={tool === kind} disabled={!view.setUp || !draw || busy}
         onClick={() => void pick(kind)}><span className={c.swatch} style={{ background: KIND_COLORS[kind] }} />{KIND_LABELS[kind]}</button>)}
@@ -370,8 +372,6 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
     </div>}
     {message && <p className={s.toast} role="alert">{message}</p>}
 
-    {/* Owner 2026-12-17: type an address and the map flies there (moves the map only). */}
-    <MapAddressSearch courseId={view.id} onGo={(place) => handle?.map.flyTo({ center: [place.lng, place.lat], zoom: 17, bearing: 0, duration: 900 })} />
     <HoleMap view={view} hole={mapHole} skip={editable} onReady={setHandle} recenter={recenter} label={`Hole ${hole.number} on the USGS photo. Draw shapes with the buttons above.`}>
       {selected && <ShapeCard key={`${selected.id}:${selected.revision}`} view={view} feature={selected} busy={busy} onError={fail}
         onChanged={reload} onSaveHoles={(holes, teeSetKeys) => saveHoles(selected, holes, teeSetKeys)} />}
