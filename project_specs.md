@@ -1,3 +1,7 @@
+Auto-Trace bar (owner 2026-12-18): Smooth and Undo (delete) for the last traced shape sit next to Tighter / Looser; any other shape is edited or deleted after Done (click it, use its card).
+
+Auto-Trace smoother (owner 2026-12-18): tidying is set per kind in ground meters (fairway fills shadow bites up to ~8 m wide and averages wobble over ~4 m; water/penalty 2 m; green 1.2 m; bunkers/tees small) so edges come out smooth at any zoom.
+
 Auto-Trace fix (owner 2026-12-18): a trace that reaches the screen edge (a long fairway) is saved, cut off at the edge, with a note to check the ends; the spill guard is a size limit (fairway 600 m, water 450 m, others 275 m).
 
 ## BUILT (owner 2026-12-18, approved): Auto-Trace on the HQ Map

@@ -38,7 +38,15 @@ function toLab(r: number, g: number, b: number): [number, number, number] {
 }
 
 /** Traces the area around `seed`; null when the tap is off the picture or nothing sensible was found. */
-export function traceRegion(img: Pixels, seed: PixelPoint, opts: { tolerance?: number; gap?: number } = {}): TraceResult | null {
+export function traceRegion(img: Pixels, seed: PixelPoint, opts: {
+  tolerance?: number;
+  /** Bites narrower than about twice this (pixels) are filled in: tree shadows along a fairway edge, a rake in a bunker. */
+  gap?: number;
+  /** How hard to smooth the edge: each edge point is averaged with this many neighbors each side (0 = none). */
+  smoothing?: number;
+  /** Dots closer than this (pixels) to the line through their neighbors are dropped. */
+  detail?: number;
+} = {}): TraceResult | null {
   const { width: W, height: H, data } = img;
   const sx = Math.round(seed[0]), sy = Math.round(seed[1]);
   if (sx < 0 || sy < 0 || sx >= W || sy >= H) return null;
@@ -91,7 +99,7 @@ export function traceRegion(img: Pixels, seed: PixelPoint, opts: { tolerance?: n
   const found = tidyAndFollow(cropped, cw, ch, sx - ox, sy - oy, gap);
   if (!found) return null;
   const path = found.path.map(([x, y]) => [x + ox, y + oy] as PixelPoint);
-  const smooth = simplify(chaikin(simplify(path, 1.2), true), 0.6);
+  const smooth = simplify(chaikin(simplify(averaged(path, opts.smoothing ?? 0), opts.detail ?? 1.2), true), 0.6);
   if (smooth.length < 3) return null;
   return { ring: [...smooth, smooth[0]], area: found.area, touchesEdge };
 }
@@ -111,28 +119,20 @@ function tidyAndFollow(start: Uint8Array, W: number, H: number, sx: number, sy: 
   };
   // 3. Close small gaps (grow by `gap` then shrink by `gap`), then fill holes, then keep the part joined to the tap.
   const spread = (src: Uint8Array, on: 0 | 1) => {
-    // on = 1: dilate (a pixel turns on if any pixel within `gap` is on). on = 0: erode.
-    const rows = new Uint8Array(W * H), out = new Uint8Array(W * H);
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      let hit = on === 0 ? 1 : 0;
-      for (let d = -gap; d <= gap; d++) {
-        const xx = x + d;
-        const v = xx < 0 || xx >= W ? 0 : src[y * W + xx];
-        if (on === 1 && v) { hit = 1; break; }
-        if (on === 0 && !v) { hit = 0; break; }
+    // on = 1: dilate (on if any pixel within `gap` is on). on = 0: erode (on only if every pixel within `gap` is on;
+    // off the picture counts as off). Counts in a sliding window, so a big gap costs the same as a small one.
+    const width = 2 * gap + 1, rows = new Uint8Array(W * H), out = new Uint8Array(W * H);
+    const pass = (get: (i: number) => number, set: (i: number, v: number) => void, length: number) => {
+      let count = 0;
+      for (let i = 0; i < Math.min(gap, length); i++) count += get(i);
+      for (let i = 0; i < length; i++) {
+        if (i + gap < length) count += get(i + gap);
+        if (i - gap - 1 >= 0) count -= get(i - gap - 1);
+        set(i, on === 1 ? (count > 0 ? 1 : 0) : (count === width ? 1 : 0));
       }
-      rows[y * W + x] = hit;
-    }
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      let hit = on === 0 ? 1 : 0;
-      for (let d = -gap; d <= gap; d++) {
-        const yy = y + d;
-        const v = yy < 0 || yy >= H ? 0 : rows[yy * W + x];
-        if (on === 1 && v) { hit = 1; break; }
-        if (on === 0 && !v) { hit = 0; break; }
-      }
-      out[y * W + x] = hit;
-    }
+    };
+    for (let y = 0; y < H; y++) pass((x) => src[y * W + x], (x, v) => { rows[y * W + x] = v; }, W);
+    for (let x = 0; x < W; x++) pass((y) => rows[y * W + x], (y, v) => { out[y * W + x] = v; }, H);
     return out;
   };
   if (gap > 0) mask = spread(spread(mask, 1), 0);
@@ -176,6 +176,17 @@ function tidyAndFollow(start: Uint8Array, W: number, H: number, sx: number, sy: 
   }
   if (path.length < 4) return null;
   return { path, area };
+}
+
+/** Each point of a closed loop moved to the average of itself and `k` neighbors each side (evens out a wobbly edge). */
+export function averaged(points: PixelPoint[], k: number): PixelPoint[] {
+  if (k <= 0 || points.length < 2 * k + 3) return points;
+  const n = points.length;
+  return points.map((_, i) => {
+    let x = 0, y = 0;
+    for (let d = -k; d <= k; d++) { const q = points[(i + d + n) % n]; x += q[0]; y += q[1]; }
+    return [x / (2 * k + 1), y / (2 * k + 1)] as PixelPoint;
+  });
 }
 
 /** One round of Chaikin corner cutting: each corner is replaced by two points a quarter of the way along its sides. */

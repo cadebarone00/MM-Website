@@ -44,6 +44,18 @@ const shapeChoices = (kind: MapFeatureKind): ShapeChoice[] => {
   const presets = SHAPE_PRESETS[kind as "tee"]?.shapes ?? [];
   return presets.length || AUTO_KINDS.includes(kind) ? ["draw", ...(AUTO_KINDS.includes(kind) ? ["auto" as const] : []), ...presets] : [];
 };
+/**
+ * How Auto-Trace tidies each kind, in meters on the ground (owner 2026-12-18: fairway edges were lumpy from tree
+ * shadows). gap: bites narrower than about twice this are filled. smoothing: how far along the edge wobble is averaged.
+ * detail: smallest wiggle kept.
+ */
+const AUTO_TIDY: Partial<Record<MapFeatureKind, { gap: number; smoothing: number; detail: number }>> = {
+  fairway: { gap: 4, smoothing: 4, detail: 0.6 },
+  water: { gap: 2, smoothing: 1.5, detail: 0.4 },
+  penalty_area: { gap: 2, smoothing: 1.5, detail: 0.4 },
+  green: { gap: 1.2, smoothing: 1, detail: 0.25 },
+};
+const TIDY_DEFAULT = { gap: 0.5, smoothing: 0.4, detail: 0.15 };
 /** Most an auto-traced shape may span corner to corner (anything bigger leaked into the rough). Fairways run long. */
 const autoMaxMeters = (kind: MapFeatureKind) => (kind === "fairway" ? 600 : kind === "water" ? 450 : 275);
 /** The photo layers; every other layer (our shapes, OpenStreetMap's, the drawing tool's) is hidden while the photo is read. */
@@ -384,7 +396,11 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
       try { photo = await readPhoto(map); } catch { setMessage("Couldn't read the photo here. Wait for it to finish loading and try again."); return; }
       const ratio = photo.width / map.getCanvas().clientWidth;
       const spot = map.project(at);
-      const found = traceRegion(photo, [spot.x * ratio, spot.y * ratio], { tolerance, gap: Math.max(2, Math.round(2 * ratio)) });
+      // Ground meters per screen pixel (map tiles are 512 px), then per photo pixel.
+      const metersPerPixel = (40_075_016 * Math.cos((at[1] * Math.PI) / 180)) / (512 * 2 ** map.getZoom()) / ratio;
+      const tidy = AUTO_TIDY[kind] ?? TIDY_DEFAULT, px = (meters: number) => meters / metersPerPixel;
+      const found = traceRegion(photo, [spot.x * ratio, spot.y * ratio], { tolerance,
+        gap: Math.max(2, Math.round(px(tidy.gap))), smoothing: Math.round(px(tidy.smoothing)), detail: Math.max(1, px(tidy.detail)) });
       if (!found) { setMessage(`Couldn't find the edge of that ${kindName(kind)}. Try Looser, or zoom in.`); return; }
       const ring = found.ring.map(([x, y]): Position => { const p = map.unproject([x / ratio, y / ratio]); return [Number(p.lng.toFixed(9)), Number(p.lat.toFixed(9))]; });
       const lngs = ring.map((p) => p[0]), lats = ring.map((p) => p[1]);
@@ -398,6 +414,21 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
       if (saved && found.touchesEdge) setMessage(`Part of that ${kindName(kind)} runs off the screen, so it stops at the edge. Drag its end dots out, or zoom out and tap it again.`);
     });
   }; });
+  /** Smooth / Undo for the last auto-traced shape, without leaving Auto-Trace (owner 2026-12-18). */
+  const smoothLastAuto = async () => {
+    const f = lastAuto && ours.get(lastAuto.id);
+    if (!lastAuto || !f) return;
+    const saved = await save({ id: f.id, expectedRevision: versions.current.get(f.id) ?? f.revision, kind: f.kind, geometry: smoothShape(f.geometry), holes: f.holes,
+      ...(f.teeSetKeys && { teeSetKeys: f.teeSetKeys }), ...(f.penaltyColor && { penaltyColor: f.penaltyColor }) });
+    if (saved) setLastAuto({ ...lastAuto, revision: saved.revision ?? lastAuto.revision });
+  };
+  const undoLastAuto = async () => {
+    if (!lastAuto) return;
+    setBusy(true);
+    try { await courseApi(`/${view.id}/features/${lastAuto.id}`, { method: "DELETE" }); setLastAuto(null); } catch (e) { fail(e); }
+    await reload();
+    setBusy(false);
+  };
   const redoAuto = (factor: number) => {
     if (!lastAuto) return;
     autoRef.current(lastAuto.kind, lastAuto.at, clampTolerance(lastAuto.tolerance * factor), { id: lastAuto.id, revision: lastAuto.revision });
@@ -573,9 +604,11 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
       <button className={s.button} onClick={() => { setTool(null); draw?.setMode("select"); }}>Done</button>
     </div>}
     {tool && autoOn(tool, shapes[tool]) && <div className={c.toolOptions} role="group" aria-label="Auto-Trace">
-      <span>Tap inside each {kindName(tool)}.</span>
+      <span>Tap inside each {kindName(tool)}. Press Done to pick a shape and edit or delete it.</span>
       <button className={s.button} disabled={!lastAuto || busy} title="Stricter color match" onClick={() => redoAuto(AUTO_TRACE_TIGHTER)}>Tighter</button>
       <button className={s.button} disabled={!lastAuto || busy} title="Looser color match" onClick={() => redoAuto(AUTO_TRACE_LOOSER)}>Looser</button>
+      <button className={s.button} disabled={!lastAuto || busy} title="Round the last one's edges" onClick={() => void smoothLastAuto()}>Smooth</button>
+      <button className={s.button} disabled={!lastAuto || busy} title="Delete the last one" onClick={() => void undoLastAuto()}>Undo</button>
       <button className={s.button} onClick={() => { setTool(null); draw?.setMode("select"); }}>Done</button>
     </div>}
     {tool === "penalty_area" && <div className={c.toolOptions}>

@@ -57,3 +57,20 @@ test("simplify drops in-line points; chaikin rounds corners", () => {
   assert.equal(round.length, 8);
   assert.ok(!round.some((p) => (p[0] === 0 || p[0] === 10) && (p[1] === 0 || p[1] === 10)), "corners are cut");
 });
+
+test("fairway settings fill tree-shadow bites along the edge and give a smooth, light outline", () => {
+  // A 120 px wide fairway band down the picture, with dark shadow bites (6 px deep, 10 px wide) along both edges.
+  const FAIRWAY: [number, number, number] = [120, 175, 100], ROUGH: [number, number, number] = [60, 105, 55];
+  const img = photo(300, 400, (x, y) => {
+    const inBand = x >= 90 && x <= 210 && y >= 20 && y <= 380;
+    const bite = [60, 140, 220, 300].some((by) => Math.hypot(x - 90, y - by) < 6 || Math.hypot(x - 210, y - by - 30) < 6);
+    return inBand && !bite ? FAIRWAY : bite ? [25, 40, 25] : ROUGH;
+  });
+  const plain = traceRegion(img, [150, 200])!;
+  const fairway = traceRegion(img, [150, 200], { gap: 8, smoothing: 4, detail: 2.5 })!;
+  // Every point of the fairway outline sits on the band's edge (no dents toward the middle where the bites were).
+  const dents = (ring: PixelPoint[]) => ring.filter(([x, y]) => y > 40 && y < 360 && x > 93 && x < 207).length;
+  assert.ok(dents(plain.ring) > 0, "without the fairway settings the bites show");
+  assert.equal(dents(fairway.ring), 0);
+  assert.ok(fairway.ring.length < plain.ring.length, `${fairway.ring.length} dots vs ${plain.ring.length}`);
+});
