@@ -1,3 +1,7 @@
+HQ Auto-Trace fairways cut necks (owner 2026-12-18): any strip narrower than about 10 m is snipped and only the side with the tap is kept, so a light patch can't lead the fairway trace into the rough (a tap inside a thin strip still traces it).
+
+HQ Auto-Trace knows what each area looks like (owner 2026-12-18): bunkers count tree shadows across the sand as sand (not shadows on the grass); fairways, greens and tees count lighter patches but not darker rough or anything not green, after evening out speckle; the starting color is the middle value around the tap.
+
 Freehand on the Mac back to how it was (owner 2026-12-18): click, move along the edge, click to finish; dragging moves the map; no pieces / Done. Touch screens (iPad) keep tracing in pieces with the map locked to two fingers.
 
 Auto-Trace bar (owner 2026-12-18): Smooth and Undo (delete) for the last traced shape sit next to Tighter / Looser; any other shape is edited or deleted after Done (click it, use its card).

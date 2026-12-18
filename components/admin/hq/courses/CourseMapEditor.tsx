@@ -54,13 +54,19 @@ const shapeChoices = (kind: MapFeatureKind): ShapeChoice[] => {
  * shadows). gap: bites narrower than about twice this are filled. smoothing: how far along the edge wobble is averaged.
  * detail: smallest wiggle kept.
  */
-const AUTO_TIDY: Partial<Record<MapFeatureKind, { gap: number; smoothing: number; detail: number }>> = {
-  fairway: { gap: 4, smoothing: 4, detail: 0.6 },
+type AutoTidy = { gap: number; smoothing: number; detail: number; look?: "sand" | "grass"; blur?: number; shadow?: number; neck?: number };
+const AUTO_TIDY: Partial<Record<MapFeatureKind, AutoTidy>> = {
+  // look: what the area looks like (grass = lighter patches count, darker rough doesn't; sand = tree shadows count).
+  // blur: meters of speckle evened out first. shadow: how far (meters) a shadow may run across sand.
+  // neck: strips narrower than about twice this (meters) are snipped off, so a light patch can't lead into the rough.
+  fairway: { gap: 4, smoothing: 4, detail: 0.6, look: "grass", blur: 0.6, neck: 5 },
   water: { gap: 2, smoothing: 1.5, detail: 0.4 },
   penalty_area: { gap: 2, smoothing: 1.5, detail: 0.4 },
-  green: { gap: 1.2, smoothing: 1, detail: 0.25 },
+  green: { gap: 1.2, smoothing: 1, detail: 0.25, look: "grass", blur: 0.3 },
+  tee: { gap: 0.5, smoothing: 0.4, detail: 0.15, look: "grass", blur: 0.3 },
+  bunker: { gap: 0.8, smoothing: 0.5, detail: 0.15, look: "sand", shadow: 15 },
 };
-const TIDY_DEFAULT = { gap: 0.5, smoothing: 0.4, detail: 0.15 };
+const TIDY_DEFAULT: AutoTidy = { gap: 0.5, smoothing: 0.4, detail: 0.15 };
 /** Most an auto-traced shape may span corner to corner (anything bigger leaked into the rough). Fairways run long. */
 const autoMaxMeters = (kind: MapFeatureKind) => (kind === "fairway" ? 600 : kind === "water" ? 450 : 275);
 /** The photo layers; every other layer (our shapes, OpenStreetMap's, the drawing tool's) is hidden while the photo is read. */
@@ -403,9 +409,11 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
       const spot = map.project(at);
       // Ground meters per screen pixel (map tiles are 512 px), then per photo pixel.
       const metersPerPixel = (40_075_016 * Math.cos((at[1] * Math.PI) / 180)) / (512 * 2 ** map.getZoom()) / ratio;
-      const tidy = AUTO_TIDY[kind] ?? TIDY_DEFAULT, px = (meters: number) => meters / metersPerPixel;
+      const tidy: AutoTidy = AUTO_TIDY[kind] ?? TIDY_DEFAULT, px = (meters: number) => meters / metersPerPixel;
       const found = traceRegion(photo, [spot.x * ratio, spot.y * ratio], { tolerance,
-        gap: Math.max(2, Math.round(px(tidy.gap))), smoothing: Math.round(px(tidy.smoothing)), detail: Math.max(1, px(tidy.detail)) });
+        gap: Math.max(2, Math.round(px(tidy.gap))), smoothing: Math.round(px(tidy.smoothing)), detail: Math.max(1, px(tidy.detail)),
+        look: tidy.look, blur: tidy.blur ? Math.round(px(tidy.blur)) : 0, shadowReach: tidy.shadow ? Math.round(px(tidy.shadow)) : 0,
+        neck: tidy.neck ? Math.round(px(tidy.neck)) : 0 });
       if (!found) { setMessage(`Couldn't find the edge of that ${kindName(kind)}. Try Looser, or zoom in.`); return; }
       const ring = found.ring.map(([x, y]): Position => { const p = map.unproject([x / ratio, y / ratio]); return [Number(p.lng.toFixed(9)), Number(p.lat.toFixed(9))]; });
       const lngs = ring.map((p) => p[0]), lats = ring.map((p) => p[1]);
