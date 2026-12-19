@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
   row: { height: RUNDOWN_ROW, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   label: { flex: 1, minWidth: 0, fontFamily: fonts.semibold, fontSize: 17, color: colors.cream },
   choices: { flexDirection: "row", alignItems: "center", gap: 6 },
-  chip: { width: 36, height: 36, borderRadius: radius.close, alignItems: "center", justifyContent: "center", backgroundColor: colors.maroon500 },
+  chip: { width: 36, height: 36, borderRadius: radius.close, alignItems: "center", justifyContent: "center", backgroundColor: colors.fairway500 },
   chipHit: { backgroundColor: colors.gold },
   chipMiss: { backgroundColor: colors.tripPillLine },
   chipText: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },

@@ -13,8 +13,34 @@ export type PendingSave = { hole: number; shots: HoleShots };
 
 const courseKey = (ref: string) => `balata-gps-course:${ref}`;
 const shotsKey = (roundKey: string) => `balata-gps-shots:${roundKey}`;
+const draftsKey = (roundKey: string) => `balata-gps-drafts:${roundKey}`;
+/** Holes being played but not submitted yet, by hole number: only ever on the phone, never sent. */
+export type HoleDrafts = Record<number, HoleShots>;
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const byHole = (a: HoleShots, b: HoleShots) => a.hole - b.hole;
+
+/** Saved drafts as drafts. A broken draft, or one filed under another hole's number, is dropped. */
+export function draftsFromSaved(text: string | null): HoleDrafts {
+  let raw: unknown = null;
+  try { raw = text === null ? null : JSON.parse(text); } catch { raw = null; }
+  if (!isRecord(raw)) return {};
+  const drafts: HoleDrafts = {};
+  for (const [key, value] of Object.entries(raw)) {
+    const shots = parseHoleShots(value);
+    if (shots && String(shots.hole) === key) drafts[shots.hole] = shots;
+  }
+  return drafts;
+}
+
+/** The drafts with this hole's set (or replaced). */
+export const withDraft = (drafts: HoleDrafts, hole: HoleShots): HoleDrafts => ({ ...drafts, [hole.hole]: hole });
+
+/** The drafts without hole `hole`'s. */
+export function withoutDraft(drafts: HoleDrafts, hole: number): HoleDrafts {
+  const next = { ...drafts };
+  delete next[hole];
+  return next;
+}
 
 /** One entry per hole, newest wins, kept in the order each hole was first queued. */
 export function queueSave(pending: PendingSave[], next: PendingSave): PendingSave[] {
@@ -106,7 +132,25 @@ const writeShots = serializedWrites<{ roundKey: string; value: { holes: HoleShot
   else await AsyncStorage.removeItem(shotsKey(roundKey));
 });
 
-/** null = forget this round's shots on the phone. */
+/** null = forget this round's shots on the phone (its drafts too). */
 export async function saveRoundShots(roundKey: string, value: { holes: HoleShots[]; pending: PendingSave[] } | null): Promise<void> {
   try { await writeShots({ roundKey, value }); } catch { /* kept in memory; the next save tries again */ }
+  if (value === null) await saveDrafts(roundKey, null);
+}
+
+/** A round's drafts from a device store. A failed read is no drafts. */
+export async function readDraftsFrom(device: { getItem(key: string): Promise<string | null> }, roundKey: string): Promise<HoleDrafts> {
+  try { return draftsFromSaved(await device.getItem(draftsKey(roundKey))); } catch { return {}; }
+}
+
+export const readDrafts = (roundKey: string) => readDraftsFrom(AsyncStorage, roundKey);
+
+const writeDrafts = serializedWrites<{ roundKey: string; value: HoleDrafts | null }>(async ({ roundKey, value }) => {
+  if (value && Object.keys(value).length > 0) await AsyncStorage.setItem(draftsKey(roundKey), JSON.stringify(value));
+  else await AsyncStorage.removeItem(draftsKey(roundKey));
+});
+
+/** null (or none left) = forget this round's drafts on the phone. */
+export async function saveDrafts(roundKey: string, value: HoleDrafts | null): Promise<void> {
+  try { await writeDrafts({ roundKey, value }); } catch { /* kept in memory; the next draft save tries again */ }
 }

@@ -10,7 +10,7 @@ import { isWholeScore, pinDistance, shotStart, type HoleShots } from "@/lib/plat
 import { HoleMap } from "~/components/gps/HoleMap.tsx";
 import { HoleRundown } from "~/components/gps/HoleRundown.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
-import { gpsStrokes } from "~/lib/gpsCard.ts";
+import { gpsStrokes, movedShotDistance } from "~/lib/gpsCard.ts";
 import type { useGpsRound } from "~/lib/useGpsRound.ts";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 
@@ -40,7 +40,7 @@ export function GpsHoleScreen({ visible, hole, par, gps, partnerName, partnerStr
   partnerName?: string; partnerStrokes?: number | null; onPartnerStrokes?(strokes: number | null): void;
   onSubmitHole(hole: HoleShots, card: HoleCard): void; onManualScore(): void; onClose(): void;
 }) {
-  const { state, saveMarker } = gps;
+  const { state, saveMarker, saveDraft, draftFor } = gps;
   const insets = useSafeAreaInsets();
   const ready = state.status === "ready" ? state : null;
   const courseHole = ready?.course.holes.find((h) => h.number === hole) ?? null;
@@ -52,8 +52,6 @@ export function GpsHoleScreen({ visible, hole, par, gps, partnerName, partnerStr
 
   const [flow, setFlowState] = useState<HoleFlow | null>(null);
   const flowRef = useRef<HoleFlow | null>(null);
-  // Unsubmitted holes, so going to another hole and back (or closing) keeps the dots.
-  const drafts = useRef(new Map<number, HoleFlow>());
   const holeRef = useRef(hole);
   holeRef.current = hole;
   const [setting, setSetting] = useState<Setting | null>(null);
@@ -64,8 +62,12 @@ export function GpsHoleScreen({ visible, hole, par, gps, partnerName, partnerStr
 
   /** Show a hole's flow without keeping it as a draft (nothing dropped yet, or straight from the saved shots). */
   const show = (next: HoleFlow | null) => { flowRef.current = next; setFlowState(next); };
-  /** A change the player made: kept as this hole's draft until Submit Hole. */
-  const setFlow = (next: HoleFlow) => { show(next); drafts.current.set(hole, next); };
+  /** A change the player made: its hole is kept on the phone as a draft (never sent) until Submit Hole. */
+  const setFlow = (next: HoleFlow) => {
+    const before = flowRef.current?.hole;
+    show(next);
+    if (next.hole !== before) saveDraft(next.hole);
+  };
   const act = (action: HoleAction) => { if (flowRef.current) setFlow(holeStep(flowRef.current, action, features)); };
 
   // A new hole (or the round becoming ready): its draft, else its saved shots, else its markers, else set them.
@@ -75,8 +77,9 @@ export function GpsHoleScreen({ visible, hole, par, gps, partnerName, partnerStr
     setNote(null);
     setDrag(null);
     setSaving(false);
-    const draft = drafts.current.get(hole);
-    if (draft) { show(draft); setSetting(null); return; }
+    // Draft first (played since the last Submit Hole, even before an app restart), then saved shots, then markers.
+    const draft = draftFor(hole);
+    if (draft) { show(startHole(hole, draft.tee, draft.pin, draft)); setSetting(null); return; }
     if (saved) { show(startHole(hole, saved.tee, saved.pin, saved)); setSetting(null); return; }
     if (markers.tee && markers.pin) { show(startHole(hole, markers.tee.point, markers.pin.point)); setSetting(null); return; }
     show(null);
@@ -137,7 +140,10 @@ export function GpsHoleScreen({ visible, hole, par, gps, partnerName, partnerStr
   function onDrag(point: GolfCoordinate) {
     const current = flowRef.current;
     if (setting || !current) return;
-    setDrag({ point, label: distanceText(liveDistance(current, point, features)) });
+    // Moving a dot: that shot's own distance (feet only for a putt); otherwise the next shot's.
+    const index = movingIndex.current;
+    const distance = index !== null ? movedShotDistance(current.hole, index, point) : liveDistance(current, point, features);
+    setDrag({ point, label: distanceText(distance) });
   }
   function onDrop(point: GolfCoordinate) {
     setDrag(null);
@@ -165,7 +171,6 @@ export function GpsHoleScreen({ visible, hole, par, gps, partnerName, partnerStr
     // A score corrected away from the dots: the dots are kept, but the hole counts as typed (spec 5.7).
     if (final.ending !== "picked_up" && card.strokes !== gpsStrokes(final)) final.manual = true;
     if (partnerName && onPartnerStrokes && partner !== (partnerStrokes ?? null)) onPartnerStrokes(partner);
-    drafts.current.delete(hole);
     onSubmitHole(final, card);
   }
 

@@ -7,8 +7,8 @@ import type { HoleShots } from "@/lib/platform/golfGps/shots/model";
 import { parseHoleShots } from "@/lib/platform/golfGps/shots/parse";
 import { apiRaw } from "./api.ts";
 import {
-  courseAfterFetch, mergeHoles, parseCourse, parseMarker, queueSave, readCourse, readRoundShots, saveCourse, saveRoundShots,
-  type PendingSave,
+  courseAfterFetch, mergeHoles, parseCourse, parseMarker, queueSave, readCourse, readDrafts, readRoundShots, saveCourse, saveDrafts, saveRoundShots,
+  withDraft, withoutDraft, type HoleDrafts, type PendingSave,
 } from "./gpsScoringStore.ts";
 
 export type GpsRoundState =
@@ -50,7 +50,10 @@ export function useGpsRound(roundId: string, courseRef: string | null, localKey?
   const holes = useRef<HoleShots[]>([]);
   const pending = useRef<PendingSave[]>([]);
   const problem = useRef<string | null>(null);
-  const sending = useRef(false);
+  // The send loop running now, if any: a second flush waits on it instead of starting another.
+  const sending = useRef<Promise<void> | null>(null);
+  // Holes being played but not submitted: on the phone only, never sent.
+  const drafts = useRef<HoleDrafts>({});
 
   const show = useCallback(() => {
     if (!course.current) return;
@@ -60,28 +63,35 @@ export function useGpsRound(roundId: string, courseRef: string | null, localKey?
   const keep = useCallback(() => saveRoundShots(roundKey, { holes: holes.current, pending: pending.current }), [roundKey]);
 
   /** Sends the waiting hole saves one at a time, oldest first, stopping at the first that doesn't go through. */
-  const flush = useCallback(async () => {
-    if (sending.current || !course.current) return;
+  const sendLoop = useCallback(async () => {
     const mine = run.current;
-    sending.current = true;
-    try {
-      while (pending.current.length > 0 && course.current) {
-        const next = pending.current[0];
-        const reply = await call(`/api/rounds/shared/${encodeURIComponent(roundId)}/shots`, { method: "PUT", body: { hole: next.shots } });
-        if (run.current !== mine) return;
-        const sent = okBody(reply) !== null;
-        // 400 / 403: the server will never take it, so drop it and say so. Anything else: keep it for the next try.
-        if (!sent && reply.status !== 400 && reply.status !== 403) break;
-        if (!sent) problem.current = errorText(reply, SHOTS_DROPPED);
-        // A newer save for the same hole made while this one was sending stays queued.
-        pending.current = pending.current.filter((p) => p !== next);
-        void keep();
-        show();
-      }
-    } finally {
-      if (run.current === mine) sending.current = false;
+    while (pending.current.length > 0 && course.current) {
+      const next = pending.current[0];
+      const reply = await call(`/api/rounds/shared/${encodeURIComponent(roundId)}/shots`, { method: "PUT", body: { hole: next.shots } });
+      if (run.current !== mine) return;
+      const sent = okBody(reply) !== null;
+      // 400 / 403: the server will never take it, so drop it and say so. Anything else: keep it for the next try.
+      if (!sent && reply.status !== 400 && reply.status !== 403) break;
+      if (!sent) problem.current = errorText(reply, SHOTS_DROPPED);
+      // A newer save for the same hole made while this one was sending stays queued.
+      pending.current = pending.current.filter((p) => p !== next);
+      void keep();
+      show();
     }
   }, [roundId, keep, show]);
+
+  /**
+   * Sends the waiting saves now, or waits for the send already going, and answers how many are still unsent.
+   * Submit & Save awaits it so the last holes reach the server before the round is saved.
+   */
+  const flush = useCallback(async (): Promise<number> => {
+    if (!sending.current && course.current && pending.current.length > 0) {
+      const loop: Promise<void> = sendLoop().catch(() => {}).finally(() => { if (sending.current === loop) sending.current = null; });
+      sending.current = loop;
+    }
+    await sending.current;
+    return pending.current.length;
+  }, [sendLoop]);
 
   useEffect(() => {
     const mine = ++run.current;
@@ -90,7 +100,8 @@ export function useGpsRound(roundId: string, courseRef: string | null, localKey?
     holes.current = [];
     pending.current = [];
     problem.current = null;
-    sending.current = false;
+    sending.current = null;
+    drafts.current = {};
     if (!courseRef) { setState({ status: "off" }); return; }
     setState({ status: "loading" });
     const base = `/api/rounds/shared/${encodeURIComponent(roundId)}`;
@@ -99,8 +110,9 @@ export function useGpsRound(roundId: string, courseRef: string | null, localKey?
     const markersCall = call(`${base}/markers`);
     const shotsCall = call(`${base}/shots`);
     void (async () => {
-      const [saved, phone] = await Promise.all([readCourse(courseRef), readRoundShots(roundKey)]);
+      const [saved, phone, phoneDrafts] = await Promise.all([readCourse(courseRef), readRoundShots(roundKey), readDrafts(roundKey)]);
       if (run.current !== mine) return;
+      drafts.current = phoneDrafts;
       // phone null = the read failed: start empty, but never write that over the phone's copy (it may hold unsent saves).
       pending.current = phone?.pending ?? [];
       holes.current = mergeHoles([], phone?.holes ?? [], pending.current);
@@ -145,11 +157,21 @@ export function useGpsRound(roundId: string, courseRef: string | null, localKey?
     if (!course.current) return;
     const mine = run.current;
     holes.current = [...holes.current.filter((h) => h.hole !== hole.hole), hole].sort((a, b) => a.hole - b.hole);
+    if (hole.hole in drafts.current) { drafts.current = withoutDraft(drafts.current, hole.hole); void saveDrafts(roundKey, drafts.current); }
     pending.current = queueSave(pending.current, { hole: hole.hole, shots: hole });
     problem.current = null;
     show();
     void keep().then(() => { if (run.current === mine) void flush(); });
-  }, [keep, show, flush]);
+  }, [keep, show, flush, roundKey]);
+
+  /** A hole being played, kept on this phone only (never sent) until Submit Hole. */
+  const saveDraft = useCallback((hole: HoleShots) => {
+    if (!course.current) return;
+    drafts.current = withDraft(drafts.current, hole);
+    void saveDrafts(roundKey, drafts.current);
+  }, [roundKey]);
+  /** The phone's unsubmitted copy of a hole, if any. Loaded with the round's other phone data, before it is ready. */
+  const draftFor = useCallback((hole: number): HoleShots | null => drafts.current[hole] ?? null, []);
 
   const markManual = useCallback((hole: number) => {
     const saved = holes.current.find((h) => h.hole === hole);
@@ -187,5 +209,5 @@ export function useGpsRound(roundId: string, courseRef: string | null, localKey?
     return { ok: true, marker };
   }, [roundId, show, refetchMarkers]);
 
-  return { state, saveMarker, submitHole, markManual };
+  return { state, saveMarker, submitHole, markManual, flush, saveDraft, draftFor };
 }

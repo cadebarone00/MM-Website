@@ -1,5 +1,6 @@
 import type { HoleCard } from "@/lib/platform/golfGps/shots/card";
-import { isWholeScore, strokesFromShots, type HoleShots } from "@/lib/platform/golfGps/shots/model";
+import type { GolfCoordinate } from "@/lib/platform/golfGps/domain";
+import { isWholeScore, pinDistance, strokesFromShots, type HoleShots } from "@/lib/platform/golfGps/shots/model";
 import type { MyStats } from "./useRoundScoring.ts";
 
 /** MyStats with hole `h` (0-based) filled from the card. Never changes `stats`. */
@@ -22,4 +23,12 @@ export function gpsStrokes(hole: HoleShots): number {
 export function becomesManual(saved: HoleShots | undefined, typed: number | null): boolean {
   if (!saved || saved.manual || saved.ending === null || typed === null) return false;
   return typed !== gpsStrokes(saved);
+}
+
+/**
+ * The live label while moving shot `index`'s dot to `point`: the distance from there to the pin, in feet only when that
+ * shot is a putt that stayed on the green (stored lie "green"), else yards (fringe too).
+ */
+export function movedShotDistance(hole: HoleShots, index: number, point: GolfCoordinate): { value: number; unit: "yd" | "ft" } {
+  return pinDistance(point, hole.pin, hole.shots[index]?.lie === "green");
 }

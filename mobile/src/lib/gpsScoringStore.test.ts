@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { HoleShots } from "@/lib/platform/golfGps/shots/model";
 import type { GpsScoringCourse } from "@/lib/platform/golfGps/courseMap/gpsScoringCourse";
-import { courseAfterFetch, courseFromSaved, courseIsStale, mergeHoles, queueSave, readRoundShotsFrom, shotsFromSaved, type PendingSave } from "./gpsScoringStore.ts";
+import { courseAfterFetch, courseFromSaved, courseIsStale, draftsFromSaved, mergeHoles, queueSave, readDraftsFrom, readRoundShotsFrom, shotsFromSaved, withDraft, withoutDraft, type PendingSave } from "./gpsScoringStore.ts";
 
 const tee = { lat: 32.9, lng: -96.8 };
 const pin = { lat: 32.901, lng: -96.801 };
@@ -126,4 +126,38 @@ test("readRoundShotsFrom: nothing saved is empty; saved shots read back under th
   const read = await readRoundShotsFrom(full, "r1");
   assert.deepEqual(read?.holes.map((h) => h.hole), [2]);
   assert.deepEqual(read?.pending.map((p) => p.hole), [2]);
+});
+
+test("drafts read back by hole; broken ones and ones filed under the wrong hole are dropped", () => {
+  const text = JSON.stringify({ 3: hole(3, 2), 4: { hole: 4, junk: true }, 5: hole(6) });
+  const drafts = draftsFromSaved(text);
+  assert.deepEqual(Object.keys(drafts), ["3"]);
+  assert.equal(drafts[3].shots.length, 2);
+});
+
+test("nothing or junk saved reads as no drafts", () => {
+  assert.deepEqual(draftsFromSaved(null), {});
+  assert.deepEqual(draftsFromSaved("not json"), {});
+  assert.deepEqual(draftsFromSaved(JSON.stringify([hole(1)])), {});
+});
+
+test("withDraft sets or replaces a hole's draft; withoutDraft removes it; neither changes its input", () => {
+  const start = { 2: hole(2) };
+  const added = withDraft(start, hole(3, 2));
+  assert.deepEqual(Object.keys(added), ["2", "3"]);
+  const replaced = withDraft(added, hole(3, 4));
+  assert.equal(replaced[3].shots.length, 4);
+  const removed = withoutDraft(replaced, 2);
+  assert.deepEqual(Object.keys(removed), ["3"]);
+  assert.deepEqual(Object.keys(start), ["2"]);
+  assert.equal(added[3].shots.length, 2);
+});
+
+test("readDraftsFrom: a failed read is no drafts; saved drafts read back under the round's key", async () => {
+  const broken = { getItem: async () => { throw new Error("disk"); } };
+  assert.deepEqual(await readDraftsFrom(broken, "r1"), {});
+  const keys: string[] = [];
+  const full = { getItem: async (key: string) => { keys.push(key); return JSON.stringify({ 7: hole(7) }); } };
+  assert.deepEqual(Object.keys(await readDraftsFrom(full, "r1")), ["7"]);
+  assert.deepEqual(keys, ["balata-gps-drafts:r1"]);
 });

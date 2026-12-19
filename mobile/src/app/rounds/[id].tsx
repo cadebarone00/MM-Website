@@ -100,11 +100,10 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
   const [saveError, setSaveError] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [actionProblem, setActionProblem] = useState<string | null>(null);
-  // GPS scoring: mounted once per round, never per hole (each mount downloads from the server), and only while I can
-  // still score (same rule as canScore below). The hole screen is index-based like the sheet (0-based).
-  const gpsCourse = state.status === "ready" && state.round.status !== "ended" && !saved
-    && !state.round.players.find((p) => p.profileId === state.me)?.submittedAt
-    && (state.round.host === state.me || state.round.setup.scoring === "everyone") ? state.round.setup.course.ref : null;
+  // GPS scoring: mounted once per round, never per hole (each mount downloads from the server). It stays on for as long
+  // as the round is loaded, so shots still waiting to send are not dropped when I submit; only the GPS buttons and
+  // screen are limited to canScore. The hole screen is index-based like the sheet (0-based).
+  const gpsCourse = state.status === "ready" ? state.round.setup.course.ref : null;
   const gps = useGpsRound(id, gpsCourse, local);
   const [gpsHole, setGpsHole] = useState<number | null>(null);
   const [gpsOpen, setGpsOpen] = useState(false);
@@ -219,6 +218,8 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
   async function submit(withoutStats = false) {
     setSubmitting(true);
     setSaveError(null);
+    // Best effort: the server copies my shots into the saved round, so send the holes still waiting first.
+    await gps.flush();
     // My own tee on my card (tees per player); the host's is setup.tee.
     const mine = isHost ? setup : { ...setup, tee: setup.players?.find((p) => p.profileId === meKey)?.tee ?? setup.tee };
     const result = await submitRound(withoutStats ? noStats(mine) : mine, scoring.strokesOf(state.status === "ready" ? state.me : ""), myStats, id);

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { HoleCard } from "@/lib/platform/golfGps/shots/card";
 import type { HoleShots } from "@/lib/platform/golfGps/shots/model";
 import type { MyStats } from "./useRoundScoring.ts";
-import { becomesManual, statsWithHole } from "./gpsCard.ts";
+import { becomesManual, movedShotDistance, statsWithHole } from "./gpsCard.ts";
 
 // Same shape as useRoundScoring's emptyStats (that module needs the app runtime).
 const none = () => Array.from({ length: 18 }, () => null);
@@ -72,4 +72,20 @@ test("becomesManual: a picked-up hole compares with its typed score", () => {
 
 test("becomesManual: false when the score is cleared", () => {
   assert.equal(becomesManual(holed, null), false);
+});
+
+test("movedShotDistance: yards to the pin from the dragged spot for a shot off the green", () => {
+  // 0.0005 degrees of latitude is about 55.6 m, about 61 yards.
+  const d = movedShotDistance(holed, 0, { lat: pin.lat - 0.0005, lng: pin.lng });
+  assert.deepEqual(d, { value: 61, unit: "yd" });
+});
+
+test("movedShotDistance: feet when the moved shot is a putt (stored lie green)", () => {
+  const d = movedShotDistance(holed, 1, { lat: pin.lat - 0.00005, lng: pin.lng });
+  assert.deepEqual(d, { value: 18, unit: "ft" });
+});
+
+test("movedShotDistance: a fringe shot stays in yards even close to the pin", () => {
+  const fringe: HoleShots = { ...holed, shots: [{ end: { lat: pin.lat - 0.00005, lng: pin.lng }, lie: "fringe" }] };
+  assert.equal(movedShotDistance(fringe, 0, { lat: pin.lat - 0.00005, lng: pin.lng }).unit, "yd");
 });
