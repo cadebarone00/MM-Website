@@ -8,7 +8,7 @@
 --   a second save gets "already_set" with the marker that is there. Changing a marker needs its current revision,
 --   and every old spot is kept in "previous" (oldest first).
 -- * Who may save on a trip round reads golf_trip_setup.settings (lib/platform/tripGpsScoring.ts):
---     teesAndPins = 'setters' -> shared markers only, by the people in pinSetters or the organizer / co-organizers;
+--     teesAndPins = 'setters' -> shared markers only, by accepted members in pinSetters or the organizer / co-organizers;
 --     anything else ('own')    -> personal markers only, by any accepted member.
 --   Play rounds (shared_rounds.sql): personal markers only, by the host or a joined player.
 -- * set_round_hole_marker / change_round_hole_marker / round_hole_markers_for: the server calls these with the
@@ -72,8 +72,11 @@ begin
     select coalesce(settings, '{}'::jsonb) into v_settings from golf_trip_setup where golf_trip_id = v_trip;
     v_setters := coalesce(v_settings->>'teesAndPins', '') = 'setters';
     if p_shared then
+      -- A pin setter must still be an accepted member; ids in settings may be any case.
       if not v_setters or not (
-           (jsonb_typeof(v_settings->'pinSetters') = 'array' and v_settings->'pinSetters' ? p_profile::text)
+           (jsonb_typeof(v_settings->'pinSetters') = 'array'
+             and exists (select 1 from jsonb_array_elements_text(v_settings->'pinSetters') s where lower(s) = p_profile::text)
+             and exists (select 1 from golf_trip_members where golf_trip_id = v_trip and profile_id = p_profile and invitation_status = 'accepted'))
            or golf_trip_runs_rounds(p_profile, v_trip)) then
         raise exception 'Only a pin setter or the organizer can set this.' using errcode = '42501';
       end if;

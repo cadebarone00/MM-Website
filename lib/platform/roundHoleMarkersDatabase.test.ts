@@ -109,6 +109,25 @@ test("a setter removed from the list is refused, their earlier markers stay", as
   await db.close();
 });
 
+test("a pin setter who is no longer on the trip is refused", async () => {
+  const db = await setupDatabase();
+  const { trip, round, a } = await tripWithSetters(db);
+  const pin = (await setMarker(db, a, "trip", round, 4, "pin", 33.80, -116.40, true)).marker;
+  await db.query("delete from golf_trip_members where golf_trip_id=$1 and profile_id=$2", [trip, a]);
+  await assert.rejects(setMarker(db, a, "trip", round, 5, "pin", 33.80, -116.40, true), code("42501"));
+  await assert.rejects(changeMarker(db, a, pin.id, 1, 33.81, -116.41), code("42501"));
+  assert.equal(await count(db, "hole=5"), 0);
+  await db.close();
+});
+
+test("a pin setter id saved in upper case still matches", async () => {
+  const db = await setupDatabase();
+  const { trip, round, a } = await tripWithSetters(db);
+  await setSettings(db, trip, { teesAndPins: "setters", pinSetters: [a.toUpperCase()] });
+  assert.equal((await setMarker(db, a, "trip", round, 7, "pin", 33.80, -116.40, true)).status, "saved");
+  await db.close();
+});
+
 test("changing a marker needs the current revision", async () => {
   const db = await setupDatabase();
   const { round, a, b } = await tripWithSetters(db);
