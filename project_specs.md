@@ -1,3 +1,5 @@
+HQ Map tab: the hole checklist moves below the map (in columns) so the map keeps its full width next to the tools panel (owner 2026-12-18).
+
 HQ Map tab: the drawing buttons (Tee, Green, Bunker, Fairway, …) and all their options sit in a panel on the right of the map that stays in view (owner 2026-12-18); narrow screens stack it above the map.
 
 ## PROPOSED (owner 2026-12-18): Fairway Auto-Trace follows the hole line

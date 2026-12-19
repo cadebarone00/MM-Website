@@ -156,3 +156,5 @@ button.checkRow[aria-pressed="true"]{background:#e3eedd;box-shadow:inset 2px 0 0
 .sidePanel .toolButton{justify-content:flex-start}
 .sidePanel .toolOptions{gap:8px;padding:8px 10px}
 @media (max-width:820px){.mapArea{grid-template-columns:1fr}.sidePanel{position:static;order:-1;max-height:none}}
+.workspace[data-wide="true"] .checklist ul{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.workspace[data-wide="true"] .checklist li[data-required="true"]:nth-of-type(3){padding-bottom:0;border-bottom:0}
