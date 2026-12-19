@@ -1,7 +1,7 @@
-import { geometryPositions, toCoordinate, type CourseMapFeature, type Position } from "../courseMap/features";
+import { geometryPositions, toCoordinate, type CourseMapFeature } from "../courseMap/features";
 import type { GolfCoordinate } from "../domain";
 import { offsetByYards } from "../distance";
-import { insideFeature, metersToOutline, polygonsOf } from "./lie";
+import { greenOutline } from "./lie";
 
 /** Fitting a golf hole onto a phone screen. Screen x grows right, y grows down. */
 export interface MapFrame {
@@ -60,32 +60,18 @@ export function mapFrame(points: GolfCoordinate[], from: GolfCoordinate, to: Gol
   };
 }
 
-/** The outline of the green that holds the pin, else the one whose outline is nearest it. Each MultiPolygon part counts on its own. */
-function pinGreenOutline(features: CourseMapFeature[], pin: GolfCoordinate): Position[] | null {
-  const parts = features.filter((f) => f.kind === "green").flatMap((f) =>
-    polygonsOf(f).filter((rings) => rings[0]?.length).map((rings) => ({ outline: rings[0], shape: { ...f, geometry: { type: "Polygon" as const, coordinates: rings } } })));
-  const holder = parts.find((p) => insideFeature(pin, p.shape));
-  if (holder) return holder.outline;
-  let nearest: (typeof parts)[number] | null = null, nearestMeters = Infinity;
-  for (const part of parts) {
-    const meters = metersToOutline(pin, part.shape);
-    if (meters < nearestMeters) { nearest = part; nearestMeters = meters; }
-  }
-  return nearest?.outline ?? null;
-}
-
 const positionsOfKind = (features: CourseMapFeature[], kind: CourseMapFeature["kind"]) =>
   features.filter((f) => f.kind === kind).flatMap((f) => geometryPositions(f.geometry));
 
 /** Tee, pin, hole line, fairway and green outline points: what the whole-hole view must show. */
 export function holeFramePoints(features: CourseMapFeature[], tee: GolfCoordinate, pin: GolfCoordinate): GolfCoordinate[] {
-  const green = pinGreenOutline(features, pin) ?? [];
+  const green = greenOutline(features, pin) ?? [];
   return [tee, pin, ...[...positionsOfKind(features, "hole_line"), ...positionsOfKind(features, "fairway"), ...green].map(toCoordinate)];
 }
 
 /** The green holding the pin, plus 5 yards all round (every outline point pushed 5 yards in eight directions). */
 export function greenFramePoints(features: CourseMapFeature[], pin: GolfCoordinate): GolfCoordinate[] {
-  const outline = pinGreenOutline(features, pin);
+  const outline = greenOutline(features, pin);
   const around = (p: GolfCoordinate, yards: number) => {
     const diagonal = yards / Math.SQRT2;
     return [[yards, 0], [-yards, 0], [0, yards], [0, -yards], [diagonal, diagonal], [diagonal, -diagonal], [-diagonal, diagonal], [-diagonal, -diagonal]]

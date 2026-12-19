@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { holeCardFromShots } from "./card";
-import { holeStep, liveDistance, startHole, type HoleAction, type HoleFlow } from "./flow";
+import { holeStep, liveDistance, moveAllowed, startHole, type HoleAction, type HoleFlow } from "./flow";
 import { shotStart } from "./model";
 import { MAX_SHOTS_PER_HOLE } from "./parse";
 import { HOLE, PIN, TEE, at, holeOf, rect } from "./fixtures";
@@ -174,6 +174,48 @@ test("moving a non-green shot onto the green stores fringe", () => {
   const flow = run(fresh(), drop(FAIRWAY), drop(at(330, 0)), { type: "move", index: 1, point: ON_GREEN });
   assert.deepEqual(flow.hole.shots[1], { end: ON_GREEN, lie: "fringe" });
   assert.equal(flow.onGreen, false);
+});
+test("a move never changes the penalty: only moves within the same penalty kind go through", () => {
+  const clean = run(fresh(), drop(FAIRWAY));
+  const rough = run(clean, { type: "move", index: 0, point: at(240, 40) });
+  assert.deepEqual(rough.hole.shots[0], { end: at(240, 40), lie: "rough" }, "fairway to rough is fine");
+  const wet = run(fresh(), drop(IN_WATER), yes, drop(at(205, 10)));
+  const stillWet = run(wet, { type: "move", index: 0, point: at(212, 30) });
+  assert.deepEqual(stillWet.hole.shots[0].end, at(212, 30), "water to another point in water is fine");
+  assert.equal(stillWet.hole.shots[0].penalty, 1);
+  assert.deepEqual(run(clean, { type: "move", index: 0, point: IN_WATER }), clean, "fairway to water is ignored");
+  assert.deepEqual(run(wet, { type: "move", index: 0, point: FAIRWAY }), wet, "water to fairway is ignored");
+  const ob = run(fresh(), drop(IN_OB), yes);
+  assert.deepEqual(run(ob, { type: "move", index: 0, point: FAIRWAY }), ob, "out of bounds to fairway is ignored");
+  assert.deepEqual(run(clean, { type: "move", index: 0, point: IN_OB }), clean, "fairway to out of bounds is ignored");
+  const area = rect("penalty_area", 100, 120, -10, 10);
+  assert.deepEqual(holeStep(wet, { type: "move", index: 0, point: at(110, 0) }, [...FEATURES, area]), wet, "water to a penalty area is ignored");
+});
+test("moveAllowed says which moves the reducer takes", () => {
+  const clean = run(fresh(), drop(FAIRWAY));
+  assert.equal(moveAllowed(clean, 0, at(240, 40), FEATURES), true);
+  assert.equal(moveAllowed(clean, 0, IN_WATER, FEATURES), false);
+  assert.equal(moveAllowed(clean, 0, IN_OB, FEATURES), false);
+  assert.equal(moveAllowed(clean, 3, FAIRWAY, FEATURES), false, "no such shot");
+  const lost = run(clean, { type: "lost_ob" });
+  assert.equal(moveAllowed(lost, 1, FAIRWAY, FEATURES), false, "a lost ball has no dot");
+  const holed = run(fresh(), drop(ON_GREEN), yes, { type: "tap_pin" });
+  assert.equal(moveAllowed(holed, 1, at(349, 0), FEATURES), false, "the holed shot stays at the pin");
+  assert.equal(moveAllowed(run(fresh(), drop(ON_GREEN)), 0, FAIRWAY, FEATURES), false, "nothing moves while a question is open");
+});
+test("a penalty without its drop spot is still placing after pick up and keep editing", () => {
+  const flow = run(fresh(), drop(IN_WATER), yes, { type: "pick_up" }, { type: "keep_editing" });
+  assert.equal(flow.placingDrop, true);
+  assert.deepEqual(flow, startHole(1, TEE, PIN, flow.hole));
+  const placed = run(flow, drop(at(205, 10)));
+  assert.equal(placed.hole.shots.length, 1);
+  assert.deepEqual(placed.hole.shots[0].drop, at(205, 10));
+  assert.equal(placed.placingDrop, false);
+});
+test("undoing back onto a penalty without its drop spot is placing again", () => {
+  const flow = run(fresh(), drop(IN_WATER), yes, drop(at(205, 10)), drop(FAIRWAY));
+  // Undo removes the fairway shot; the drop spot is still placed, so not placing.
+  assert.equal(run(flow, { type: "undo" }).placingDrop, false);
 });
 test("move ignores a bad index, a lost ball and the holed shot", () => {
   const flow = run(fresh(), drop(FAIRWAY), { type: "lost_ob" });

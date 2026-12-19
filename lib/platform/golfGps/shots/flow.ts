@@ -46,10 +46,28 @@ const awaitingDrop = (hole: HoleShots) => {
   return !!last && !!last.penalty && !last.replay && !last.drop && (last.lie === "water" || last.lie === "penalty_area");
 };
 
-/** The flow for a hole with these shots and no open question. */
-function settle(hole: HoleShots, placingDrop = false): HoleFlow {
+/** The flow for a hole with these shots and no open question. Everything but the prompt is worked out from the hole. */
+function settle(hole: HoleShots): HoleFlow {
   const done = hole.ending !== null;
-  return { hole, prompt: null, placingDrop: !done && placingDrop, onGreen: !done && isPutting(hole), done };
+  return { hole, prompt: null, placingDrop: !done && awaitingDrop(hole), onGreen: !done && isPutting(hole), done };
+}
+
+type PenaltyKind = "none" | "water" | "penalty_area" | "out_of_bounds";
+function penaltyKind(point: GolfCoordinate, features: CourseMapFeature[]): PenaltyKind {
+  const { lie } = lieAt(point, features);
+  return lie === "water" || lie === "penalty_area" || lie === "out_of_bounds" ? lie : "none";
+}
+
+/**
+ * Can shot `index`'s dot be dragged to `point`? Nudging a dot never changes the score, so a move that would change the
+ * shot's penalty kind (none, water, penalty area, out of bounds) is refused. Lost balls and the holed shot never move,
+ * and nothing moves while a question is open.
+ */
+export function moveAllowed(flow: HoleFlow, index: number, point: GolfCoordinate, features: CourseMapFeature[]): boolean {
+  if (flow.prompt) return false;
+  const shot = flow.hole.shots[index];
+  if (!shot || !shot.end || shot.holed) return false;
+  return penaltyKind(shot.end, features) === penaltyKind(point, features);
 }
 
 /** A shot at `point` with its mapped lie (and surface). A dot physically on the green is stored as `greenAs`. */
@@ -70,7 +88,7 @@ function withoutTypedStrokes(hole: HoleShots): HoleShots {
 export function startHole(hole: number, tee: GolfCoordinate, pin: GolfCoordinate, saved?: HoleShots | null): HoleFlow {
   if (!saved) return settle({ hole, tee, pin, shots: [], ending: null });
   // Saved shots were placed against the saved hole's own tee and pin, so those win.
-  return settle(saved, awaitingDrop(saved));
+  return settle(saved);
 }
 
 export function holeStep(flow: HoleFlow, action: HoleAction, features: CourseMapFeature[]): HoleFlow {
@@ -119,14 +137,14 @@ export function holeStep(flow: HoleFlow, action: HoleAction, features: CourseMap
 
     case "move": {
       const shot = hole.shots[action.index];
-      if (!shot || !shot.end || shot.holed) return flow;
+      if (!shot || !moveAllowed(flow, action.index, action.point, features)) return flow;
       // Still on the green: a putt stays a putt; anything else on the green was not a putt, so it is the fringe.
       const read = shotAt(action.point, features, shot.lie === "green" ? "green" : "fringe");
       const moved: Shot = { ...shot, end: read.end, lie: read.lie };
       if (read.surface) moved.surface = read.surface;
       else delete moved.surface;
       const shots = hole.shots.map((s, i) => (i === action.index ? moved : s));
-      return settle({ ...hole, shots }, flow.placingDrop);
+      return settle({ ...hole, shots });
     }
 
     case "undo":
@@ -150,7 +168,7 @@ function answer(flow: HoleFlow, yes: boolean): HoleFlow {
       return settle(withShot(hole, { end: prompt.point, lie: yes ? "green" : "fringe" }));
     case "penalty":
       if (!yes) return settle(withShot(hole, { end: prompt.point, lie: prompt.lie }));
-      return settle(withShot(hole, { end: prompt.point, lie: prompt.lie, penalty: 1 }), true);
+      return settle(withShot(hole, { end: prompt.point, lie: prompt.lie, penalty: 1 }));
     case "out_of_bounds":
       if (!yes) return { ...flow, prompt: null };
       return settle(withShot(hole, { end: prompt.point, lie: "out_of_bounds", penalty: 1, replay: true }));

@@ -1,8 +1,8 @@
 import type { HolePenalties, ShotResult } from "@/lib/platform/playerRounds";
-import { toCoordinate, type CourseMapFeature, type Position } from "../courseMap/features";
+import { toCoordinate, type CourseMapFeature } from "../courseMap/features";
 import type { GolfCoordinate } from "../domain";
 import { bearingDegrees, distanceMeters } from "../distance";
-import { insideFeature, metersToOutline, outlineCenter, polygonsOf } from "./lie";
+import { greenOutline, outlineCenter } from "./lie";
 import { isWholeScore, shotStart, strokesFromShots, type HoleShots } from "./model";
 
 export interface HoleCard {
@@ -69,15 +69,6 @@ function fairwayResult(hole: HoleShots, par: number, features: CourseMapFeature[
   if (first.lie === "fairway") return "center";
   const side = fairwaySide(hole, features, first.end);
   return side > 0 ? "left" : side < 0 ? "right" : null;
-}
-
-/** The outline ring of the green shape that holds the pin, else the one whose outline is nearest it. A MultiPolygon is judged part by part. */
-function greenOutline(features: CourseMapFeature[], pin: GolfCoordinate): Position[] | null {
-  const parts = features.filter((f) => f.kind === "green").flatMap((f) =>
-    polygonsOf(f).map((rings) => ({ outline: rings[0], shape: { ...f, geometry: { type: "Polygon" as const, coordinates: rings } } })));
-  const holder = parts.find((p) => p.outline && insideFeature(pin, p.shape));
-  const nearest = parts.reduce<(typeof parts)[number] | null>((best, p) => (best && metersToOutline(pin, best.shape) <= metersToOutline(pin, p.shape) ? best : p), null);
-  return (holder ?? nearest)?.outline ?? null;
 }
 
 /**
