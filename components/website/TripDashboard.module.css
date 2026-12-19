@@ -1,50 +1,47 @@
-/* Website → Golf trips → one trip (WebsiteTripDashboard). Balata Live colors: dark maroon bar, cream text, gold. */
-.page{max-width:1280px;margin:0 auto;padding:24px var(--page-gutter,16px) 56px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px}
-.back{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;color:#500001;font:700 13px/1 var(--font-barlow),Arial,sans-serif;text-decoration:none}
-.back:hover{text-decoration:underline}
+/* Website → Golf trips → one trip (WebsiteTripDashboard), in HQ's look. Colors and pieces come from
+   components/admin/hq/hq.module.css (`look`, Panel, Badge, button) and courses/coursePage.module.css (crumbs, tabs).
+   This file only lays the page out and resets the website's own big h1/h2 styles inside it. */
+.page{min-height:100%;padding:24px 28px 56px}
+.page .title{margin:0;font-size:30px;line-height:1.2;letter-spacing:-.7px;color:var(--hq-green)}
+/* HQ's rule: Spectral for the page title only. The site-wide h2 rule forces Spectral bold, so panel titles say Barlow again. */
+.page section>header h2{margin:0;letter-spacing:normal;font:600 14px/1.5 var(--font-barlow),Arial,sans-serif!important;color:var(--hq-ink)}
+/* The website dims every link on hover and gives it a big outline; HQ does neither. Tabs are links here, so they get HQ's tab colors back. */
+.page a:hover{opacity:1}
+.page a[href]:focus-visible{outline:2px solid #9b782d;outline-offset:3px}
+.page [role=tab]{color:var(--hq-muted)}
+.page [role=tab][aria-selected=true]{color:var(--hq-ink)}
 
-.bar{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:24px 28px;border-radius:12px;background:radial-gradient(ellipse 60% 120% at 0 0,#5a0a10,transparent 70%),#240001;color:#fbf8f1;box-shadow:0 10px 28px rgba(36,0,1,.25)}
-.barMain{min-width:0}
-.eyebrow{margin:0 0 8px;color:#dcc495;font:700 11px/1 var(--font-barlow),Arial,sans-serif;letter-spacing:.16em}
-.bar h1{margin:0;color:#fbf8f1;font:600 clamp(28px,4vw,40px)/1.1 var(--font-spectral),Georgia,serif;overflow-wrap:anywhere}
-.facts{display:flex;flex-wrap:wrap;gap:6px 18px;margin:12px 0 0;color:color-mix(in srgb,#fbf8f1 75%,transparent);font:500 15px/1.3 var(--font-spectral),Georgia,serif}
-.facts span{display:inline-flex;align-items:center;gap:6px}
-.facts svg{color:#dcc495}
-.appLink{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border:1px solid color-mix(in srgb,#dcc495 60%,transparent);border-radius:999px;color:#dcc495;text-decoration:none;font:700 13px/1 var(--font-barlow),Arial,sans-serif;white-space:nowrap}
-.appLink:hover{background:color-mix(in srgb,#dcc495 12%,transparent)}
-
-.tabs{display:flex;gap:4px;border-bottom:1px solid #dcd2bf;overflow-x:auto}
-.tab{position:relative;padding:12px 16px;border:0;background:transparent;color:#746c60;font:600 16px/1 var(--font-spectral),Georgia,serif;cursor:pointer;white-space:nowrap}
-.tab[aria-selected=true]{color:#500001}
-.tab[aria-selected=true]::after{content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:2px;background:#500001}
-.tab:focus-visible{outline:2px solid #8f703b;outline-offset:-2px;border-radius:6px}
+.header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.headerMain{min-width:0}
+.titleRow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.title{overflow-wrap:anywhere}
+.facts{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:6px!important;color:var(--hq-muted);font-size:13px}
 .panel{min-width:0}
+.body{display:grid;gap:8px;padding:20px}
+.muted{color:var(--hq-muted);font-size:13px;line-height:1.6}
 
-.card{background:#fff;border:1px solid #dcd2bf;border-radius:12px;padding:22px 24px;min-width:0}
-.card h2{margin:0 0 14px;color:#240001;font:600 20px/1.2 var(--font-spectral),Georgia,serif}
-.muted{margin:0;color:#746c60;font:400 15px/1.4 var(--font-spectral),Georgia,serif}
-
-.members{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
-.members li{display:flex;align-items:center;gap:10px;min-width:0;color:#240001;font:500 15px/1.2 var(--font-spectral),Georgia,serif}
+.members{list-style:none;margin:0;padding:20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.members li{display:flex;align-items:center;gap:10px;min-width:0;font-size:13px;font-weight:500}
 .members li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.members small{color:#8f703b;font:700 10px/1 var(--font-barlow),Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase}
-.schedule{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
-.schedule li{display:grid;grid-template-columns:90px minmax(0,1fr) auto;gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid #eee6d6;font:500 15px/1.3 var(--font-spectral),Georgia,serif;color:#240001}
-.schedule li:last-child{border-bottom:0}
-.schedule b{color:#500001;font-weight:600}
-.schedule span{overflow-wrap:anywhere}
-.schedule small{color:#746c60;font-size:14px;white-space:nowrap}
 
+/* Golf Schedule placeholder (the next task replaces it). */
+.schedule{list-style:none;margin:0;padding:0}
+.schedule li{display:grid;grid-template-columns:90px minmax(0,1fr) auto;gap:12px;align-items:baseline;padding:11px 20px;border-bottom:1px solid var(--hq-line);font-size:13px}
+.schedule li:last-child{border-bottom:0}
+.schedule b{color:var(--hq-green);font-weight:600}
+.schedule span{overflow-wrap:anywhere}
+.schedule small{color:var(--hq-muted);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* Competition: the Balata Live board with the trip's stats beside it. */
 .golfGrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+.frame{position:relative;width:100%;aspect-ratio:16 / 9;container-type:size;overflow:hidden;border-radius:4px;background:var(--hq-green)}
 .frame h1{color:inherit}
-.statsCard{background:#240001;border-color:color-mix(in srgb,#dcc495 25%,transparent);color:#fbf8f1}
-.statsCard h2{color:#fbf8f1}
-.statsCard .muted{color:color-mix(in srgb,#fbf8f1 70%,transparent)}
-.frame{position:relative;width:100%;aspect-ratio:16 / 9;container-type:size;overflow:hidden;border-radius:12px;background:#240001;box-shadow:0 10px 28px rgba(36,0,1,.25)}
+/* GolfTripStats is drawn for a dark card; its own color variables are pointed at HQ's ink here so it reads on white. */
+.stats{--lm-ink-fbf8f1:var(--hq-ink);--lm-ink-ffffff:var(--hq-ink);--lm-ink-dcc495:#796026;--lm-bg-000000:#c9d2c6;--brand-2a0d16:var(--hq-green);--color-gold-500:#796026}
 
 @media (max-width:1000px){.golfGrid{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:700px){
-  .page{padding-top:16px}
-  .bar{padding:18px 16px}
+  .page{padding:16px 16px 40px}
+  .page .title{font-size:27px}
   .schedule li{grid-template-columns:minmax(0,1fr);gap:2px}
 }
