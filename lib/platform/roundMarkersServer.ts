@@ -7,6 +7,8 @@ import { findLibraryCourse } from "./golfGps/repository/courseLibrarySearch";
 import type { HoleMarker, MarkerInput, MarkerScope } from "./golfGps/shots/markers";
 import { getGolfTripForProfile } from "./golfTripsServer";
 import { notifyTripChanged } from "./tripLiveSignal";
+import { pushMarkerSet } from "@/lib/notifications/tripPushes";
+import { tripGpsSettings } from "./tripGpsScoring";
 import { loadSavedTripSetup } from "./savedTripSetupServer";
 import { loadSharedRound } from "./sharedRoundSave";
 import { roundCoursePick } from "./tripRoundPars";
@@ -101,6 +103,9 @@ export function markerDeps(request: Request, target: MarkerTarget): RoundMarkers
   let who: Promise<{ current: Awaited<ReturnType<typeof getCurrentProfileForRequest>>; profileId: string | null }> | null = null;
   const identity = () => (who ??= getCurrentProfileForRequest(request).then((current) => ({ current, profileId: tripProfileId(current) })));
 
+  // The trip's saved setup, kept from course() so pushSet need not load it again.
+  let setupValues: Awaited<ReturnType<typeof loadSavedTripSetup>>["values"] | null = null;
+
   return {
     profileId: async () => (await identity()).profileId,
 
@@ -118,6 +123,7 @@ export function markerDeps(request: Request, target: MarkerTarget): RoundMarkers
         .eq("id", target.roundId).eq("golf_trip_id", target.tripId).maybeSingle();
       if (error || !data) return null;
       const setup = await loadSavedTripSetup(view.trip);
+      setupValues = setup.values;
       const pick = roundCoursePick(setup.basis, setup.values, (data as { round_number: number }).round_number);
       return pick ? courseInfo(pick.ref) : { gpsScoringReady: false, location: null };
     },
@@ -128,7 +134,8 @@ export function markerDeps(request: Request, target: MarkerTarget): RoundMarkers
 
     // Only a trip's shared markers tell the other phones; a Play round has personal markers only.
     signal() { if (target.scope === "trip") { try { notifyTripChanged(target.tripId, "markers"); } catch { /* a signal never fails the save */ } } },
-    pushSet() { /* Task 5 sends "{Name} set Hole {Hole} pin" */ },
+    // Only a first shared save reaches here, and only on a trip; the other pin setters hear it.
+    pushSet(marker) { if (target.scope === "trip" && setupValues) pushMarkerSet(target.tripId, marker, tripGpsSettings(setupValues).pinSetters); },
   };
 }
 

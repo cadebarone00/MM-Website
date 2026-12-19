@@ -103,6 +103,12 @@ export const NOTIFICATION_CATALOG = [
     { title: "Play suspended ⛈️", body: "Round {Round} is on hold ({Delay}). Hang tight." },
     { title: "{Delay} at {Course}", body: "Round {Round} is paused. Watch for the all clear." },
   ] },
+  // GPS scoring markers: wording approved by the owner 2026-12-18.
+  { kind: "markerSet", name: "Tee or pin set", switch: "scoresPosted", icon: "flame", audience: "The trip's other pin setters", trigger: "A pin setter saves a shared tee box or pin for a hole", link: TRIP, surfaces: ["phone", "bell"], approved: true, wording: [
+    { title: "{Name} set Hole {Hole} {What}", body: "{Trip}" },
+    { title: "{Name} set Hole {Hole} {What}", body: "{Trip}" },
+    { title: "{Name} set Hole {Hole} {What}", body: "{Trip}" },
+  ] },
   { kind: "roundResume", name: "Play resumed", switch: "scoresPosted", icon: "flame", audience: "Everyone playing the round", trigger: "The organizer resumes play after a delay", link: `${TRIP}#golf`, surfaces: ALL, approved: true, wording: [
     { title: "Play has resumed", body: "Round {Round} is back on at {Course}." },
     { title: "We're back on ⛳", body: "The delay is over. Round {Round} is live again." },
@@ -525,7 +531,7 @@ export const CATALOG_SAMPLE_VALUES: Record<string, string> = {
   Year: "2024", "New Score": "75", Answer: "accepted", When: "tomorrow",
   Player: "Collin Ross", Trip: "Desert Classic", Delay: "Rain delay", "Old Time": "8:10", "Trip ID": "00000000-0000-4000-8000-000000000001", Round: "2", Course: "PGA West Stadium",
   Time: "2:10 PM", Minutes: "30", Hole: "14", Count: "2", "Profile ID": "00000000-0000-4000-8000-000000000002", Tourney: "Member-Guest", League: "Tuesday Night League", Message: "Who's driving to dinner tonight? I can take four.", Score: "77", "A Score": "a 77", ToPar: "+5", "Tourney ID": "00000000-0000-4000-8000-000000000003", "League ID": "00000000-0000-4000-8000-000000000004", "Round ID": "00000000-0000-4000-8000-000000000005", Username: "collinross", Matchup: "you vs Ty Fox", Activity: "12 reactions and 4 comments", Rounds: "1–3", Team: "Team Maroon", "Team 2": "Team Gold", "Player 2": "Ty Fox", Moves: "Ty Fox → Team Gold, Sam Lee → Team Maroon, Cam Ross → Team Gold + 1 more", Role: "captain", Place: "3rd",
-  Plan: "Dinner at Ruth's Chris", Change: "moved it to Fri, Apr 23 · 7:30 PM",
+  Name: "Collin Ross", What: "pin", Plan: "Dinner at Ruth's Chris", Change: "moved it to Fri, Apr 23 · 7:30 PM",
   Coins: "250", Pick: "on you to shoot over 71.5", Line: "Collin -1.5 in Round 2", Against: "Ty Fox", Bet: "cm91bmRTY29yZTox", Outcome: "0",
 };
 /** Worst cases (long names) for the push length check. */
