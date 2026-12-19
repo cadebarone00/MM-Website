@@ -213,6 +213,18 @@ test("GPS scoring turns on for a fully drawn course, and off always", async () =
   assert.match(String((await json(notRun)).error), /course_gps_scoring_ready\.sql/);
 });
 
+test("GPS scoring names the right SQL file when something isn't set up", async () => {
+  // The map tables are missing: course_map_features.sql is the file to run.
+  const noMap = await setup({ store: { load: failing(new CourseMapStoreError("not_set_up")) } }).send("PUT", `/${COURSE_ID}/gps-scoring`, { ready: true });
+  assert.equal(noMap.status, 503);
+  assert.equal((await json(noMap)).error, "Run supabase/course_map_features.sql to save your own shapes.");
+  // Only the switch is missing: course_gps_scoring_ready.sql is the file to run.
+  const noSwitch = await setup({ store: { load: async () => DRAWN, setGpsScoringReady: failing(new CourseMapStoreError("not_set_up")) } })
+    .send("PUT", `/${COURSE_ID}/gps-scoring`, { ready: true });
+  assert.equal(noSwitch.status, 503);
+  assert.equal((await json(noSwitch)).error, "Run supabase/course_gps_scoring_ready.sql to switch GPS scoring on.");
+});
+
 test("the GPS scoring switch is for admins only", async () => {
   const forbidden = setup({ deps: { authorize: async () => ({ status: "forbidden" }) } });
   assert.equal((await forbidden.send("PUT", `/${COURSE_ID}/gps-scoring`, { ready: false })).status, 403);

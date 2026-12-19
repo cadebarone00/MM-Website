@@ -20,6 +20,8 @@ alter table public.course_map_state add column if not exists gps_scoring_ready b
 
 -- Everything we hold for one course (same as in course_map_features.sql, which reads the switch the same way, so
 -- running that file again keeps it).
+-- WARNING: get_course_map is defined in TWO files, here and in supabase/course_map_features.sql. The two bodies must
+-- stay identical: change both or neither (courseMapStore.test.ts fails if they differ).
 create or replace function public.get_course_map(p_course uuid)
 returns jsonb
 language sql stable security definer set search_path = public, pg_temp as $$

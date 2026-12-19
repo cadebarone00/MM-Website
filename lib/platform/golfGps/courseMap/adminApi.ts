@@ -169,13 +169,9 @@ async function route(request: Request, segments: string[], deps: CourseAdminDeps
     const { ready } = await readBody(request);
     if (typeof ready !== "boolean") throw bad("Say whether GPS scoring is ready (true or false).");
     if (ready) {
-      // Turning it on needs a fully drawn course. Turning it off always works.
-      let state: CourseMapState;
-      try { state = await deps.store.load(id); } catch (error) {
-        if (error instanceof CourseMapStoreError && error.code === "not_set_up") throw new HttpError(503, GPS_SCORING_NOT_SET_UP);
-        throw error;
-      }
-      const { gpsScoring } = buildCourseView(found, state);
+      // Turning it on needs a fully drawn course. Turning it off always works. A load that isn't set up means the map
+      // tables are missing, so it answers with the store's own message (course_map_features.sql).
+      const { gpsScoring } = buildCourseView(found, await deps.store.load(id));
       if (!gpsScoring.canTurnOn) {
         return reply({ ok: false, error: "This course isn't fully drawn yet.", problems: gpsScoring.problems, boundaryProblem: gpsScoring.boundaryProblem }, 409);
       }

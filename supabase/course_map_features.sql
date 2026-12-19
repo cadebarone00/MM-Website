@@ -132,7 +132,10 @@ language sql security definer set search_path = public, pg_temp as $$
 $$;
 
 -- Everything we hold for one course: our shapes, the layer choices, the change counter, the scorecard fixes and the
--- "GPS scoring ready" switch.
+-- "GPS scoring ready" switch. The switch's column is added by supabase/course_gps_scoring_ready.sql; it is read by name
+-- from the row (to_jsonb), so this file still runs before that one, and running it again keeps the switch.
+-- WARNING: get_course_map is defined in TWO files, here and in supabase/course_gps_scoring_ready.sql. The two bodies
+-- must stay identical: change both or neither (courseMapStore.test.ts fails if they differ).
 create or replace function public.get_course_map(p_course uuid)
 returns jsonb
 language sql stable security definer set search_path = public, pg_temp as $$
@@ -145,8 +148,6 @@ language sql stable security definer set search_path = public, pg_temp as $$
         'holeNumber', o.hole_number, 'teeSetKey', o.tee_set_key, 'par', o.par, 'strokeIndex', o.stroke_index, 'yardage', o.yardage))
         order by o.hole_number, o.tee_set_key)
       from course_scorecard_overrides o where o.course_id = p_course), '[]'::jsonb),
-    -- The "GPS scoring ready" switch (supabase/course_gps_scoring_ready.sql adds the column; read by name from the row,
-    -- so this file still runs before that one, and running it again keeps the switch).
     'gpsScoringReady', coalesce((select (to_jsonb(s)->>'gps_scoring_ready')::boolean from course_map_state s where s.course_id = p_course), false))
     || coalesce((select jsonb_build_object('location', s.location) from course_map_state s where s.course_id = p_course and s.location is not null), '{}'::jsonb);
 $$;

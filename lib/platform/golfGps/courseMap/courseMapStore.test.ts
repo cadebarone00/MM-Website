@@ -59,6 +59,15 @@ test("the GPS scoring switch round-trips, and survives course_map_features.sql b
   assert.equal(rows[0].open, false);
 });
 
+test("both SQL files define get_course_map exactly the same way", () => {
+  const definition = (file: string) => {
+    const match = readFileSync(file, "utf8").match(/create or replace function public\.get_course_map\(p_course uuid\)[\s\S]*?\$\$;/);
+    assert.ok(match, file);
+    return match[0].replace(/\s+/g, " ").trim();
+  };
+  assert.equal(definition("supabase/course_gps_scoring_ready.sql"), definition("supabase/course_map_features.sql"));
+});
+
 test("the GPS scoring switch reports not set up until its SQL file is run", async () => {
   const { store, courseId } = await database();
   await assert.rejects(store.setGpsScoringReady(courseId, true), refused("not_set_up"));
