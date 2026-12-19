@@ -1,26 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { offsetByYards } from "../distance";
-import { toPosition, type CourseMapFeature, type MapFeatureKind, type Position } from "../courseMap/features";
+import { toPosition, type CourseMapFeature } from "../courseMap/features";
 import { insideFeature, lieAt, metersToOutline } from "./lie";
+import { GREEN, HOLE, at, rect, ring } from "./fixtures";
 
-const TEE = { lat: 33.8, lng: -116.4 };
-const at = (north: number, east: number) => offsetByYards(TEE, north, east);
-const ring = (north0: number, north1: number, east0: number, east1: number): Position[] =>
-  [at(north0, east0), at(north0, east1), at(north1, east1), at(north1, east0), at(north0, east0)].map(toPosition);
-/** A rectangle shape, `north0..north1` yards north of the tee and `east0..east1` yards east. */
-const rect = (kind: MapFeatureKind, north0: number, north1: number, east0: number, east1: number, id = kind): CourseMapFeature =>
-  ({ id, kind, source: "balata", geometry: { type: "Polygon", coordinates: [ring(north0, north1, east0, east1)] }, holes: [1] });
-
-const GREEN = rect("green", 340, 360, -10, 10);
-const HOLE: CourseMapFeature[] = [
-  rect("tee", -10, 10, -10, 10),
-  rect("fairway", 150, 300, -20, 20),
-  GREEN,
-  rect("bunker", 345, 350, 10, 16),
-  rect("water", 200, 220, 15, 35),
-  rect("trees", 150, 300, -60, -25),
-];
 const GREEN_WITH_HOLE: CourseMapFeature = { ...GREEN, geometry: { type: "Polygon", coordinates: [ring(340, 360, -10, 10), ring(348, 352, -2, 2)] } };
 const MULTI_GREEN: CourseMapFeature = { ...GREEN, geometry: { type: "MultiPolygon", coordinates: [[ring(340, 360, -10, 10)], [ring(400, 410, -10, 10)]] } };
 const BOUNDARY = rect("course_boundary", -50, 500, -400, 400);
