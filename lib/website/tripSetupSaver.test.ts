@@ -169,3 +169,43 @@ test("adopt takes a snapshot only when its revision is higher, and updates basis
   assert.equal(saver.basis(), newBasis);
   assert.equal(changes(), before + 1);
 });
+
+test("a refresh that was pending while a save completed does not overwrite the saved values or revision", async () => {
+  let releaseRead: (r: Reply) => void = () => {};
+  const { saver, calls } = setup([
+    () => new Promise<Reply>((resolve) => { releaseRead = resolve; }),
+    { status: 200, body: { ok: true, revision: 6 } },
+    { status: 200, body: { ok: true, revision: 7 } },
+  ]);
+  const reading = saver.refresh();
+  assert.equal((await saver.save(() => ({ b: 2 }))).kind, "saved");
+  releaseRead({ status: 200, body: snap({ a: 1 }, 5) });
+  assert.equal(await reading, false);
+  assert.deepEqual(saver.values(), { a: 1, b: 2 });
+  assert.equal(saver.revision(), 6);
+  assert.equal((await saver.save(() => ({ c: 3 }))).kind, "saved");
+  assert.equal(sent(calls[2]).revision, 6);
+  assert.equal(saver.stopped(), false);
+});
+
+test("a refresh reply with a lower revision or no basis is ignored", async () => {
+  const { saver } = setup([
+    { status: 200, body: snap({ a: 0 }, 4) },
+    { status: 200, body: { values: { a: 9 }, revision: 9 } },
+  ]);
+  assert.equal(await saver.refresh(), false);
+  assert.equal(await saver.refresh(), false);
+  assert.deepEqual(saver.values(), { a: 1 });
+  assert.equal(saver.revision(), 5);
+});
+
+test("adopt is refused while a save is running, so the saved values are not lost", async () => {
+  let release: (r: Reply) => void = () => {};
+  const { saver } = setup([() => new Promise<Reply>((resolve) => { release = resolve; })]);
+  const running = saver.save(() => ({ b: 2 }));
+  assert.equal(saver.adopt(snap({ z: 1 }, 9)), false);
+  release({ status: 200, body: { ok: true, revision: 6 } });
+  await running;
+  assert.deepEqual(saver.values(), { a: 1, b: 2 });
+  assert.equal(saver.revision(), 6);
+});

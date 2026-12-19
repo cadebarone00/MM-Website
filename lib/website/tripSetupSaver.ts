@@ -27,12 +27,14 @@ export function createSaver(opts: { tripId: string; snapshot: TripSetupSnapshot;
   let running = false;
   let stopped = false;
   let conflictMessage = "";
+  let generation = 0; // bumped whenever a save starts or a snapshot is taken, so a slower read can tell it is out of date
 
   const take = (next: TripSetupSnapshot): boolean => {
     const nextValues = decode(next.values);
     const changed = next.revision !== revision || encode(nextValues) !== encode(values);
+    generation++;
     values = nextValues; revision = next.revision; basis = next.basis;
-    opts.onChange();
+    if (changed) opts.onChange();
     return changed;
   };
 
@@ -54,6 +56,7 @@ export function createSaver(opts: { tripId: string; snapshot: TripSetupSnapshot;
         return { kind: "saved", revision };
       }
       running = true;
+      generation++;
       opts.onChange();
       let outcome: SetupSaveOutcome;
       try {
@@ -72,17 +75,18 @@ export function createSaver(opts: { tripId: string; snapshot: TripSetupSnapshot;
     async refresh() {
       if (opts.local || running || stopped) return false;
       try {
+        const started = generation;
         const reply = await opts.send(url, { cache: "no-store" });
-        if (reply.status !== 200 || !reply.body || typeof reply.body.revision !== "number" || !reply.body.values) return false;
-        // A save may have started while the read was in flight; its result is newer than this read.
-        if (running) return false;
+        if (reply.status !== 200 || !reply.body || typeof reply.body.revision !== "number" || !reply.body.values || !reply.body.basis) return false;
+        // A save or newer snapshot may have come in while the read was in flight; this read is older than that.
+        if (running || generation !== started || reply.body.revision < revision) return false;
         return take(reply.body as TripSetupSnapshot);
       } catch {
         return false;
       }
     },
     adopt(snapshot) {
-      if (snapshot.revision <= revision) return false;
+      if (running || snapshot.revision <= revision) return false;
       take(snapshot);
       return true;
     },

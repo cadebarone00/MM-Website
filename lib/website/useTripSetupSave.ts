@@ -15,6 +15,7 @@ async function send(url: string, init?: RequestInit): Promise<SendReply> {
 
 export function useTripSetupSave(tripId: string, snapshot: TripSetupSnapshot, local: boolean): { values: Record<string, unknown>; basis: SetupBasis; busy: boolean; stopped: boolean; save: Saver["save"]; refresh: Saver["refresh"] } {
   const [, bump] = useReducer((n: number) => n + 1, 0);
+  // The saver is created once per mount, so the page must be keyed by trip.
   const [saver] = useState(() => createSaver({ tripId, snapshot, send, local, onChange: bump }));
 
   // A re-run server loader hands in a new snapshot; the saver keeps it only if it is newer.
