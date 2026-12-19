@@ -3,6 +3,7 @@ import { GolfProviderError } from "../providers/GolfCourseProvider";
 import { CourseMapStoreError, type CourseMapState, type CourseMapStore, type ScorecardOverride } from "./courseMapStore";
 import { buildCourseView, coverageFromSeed, type CoverageRow } from "./courseView";
 import { MAP_FEATURE_KINDS, MapInputError, parseFeatureInput, type MapFeatureKind } from "./features";
+import { parseSetupInput, SetupInputError, type TournamentSetup } from "../../../courseKit/tournamentSetup";
 
 /**
  * The HQ Courses API (/api/admin/course-library/*). Platform admins only. Everything it needs is passed in, so the
@@ -10,7 +11,7 @@ import { MAP_FEATURE_KINDS, MapInputError, parseFeatureInput, type MapFeatureKin
  *
  *   GET    /                               coverage board
  *   POST   /                { ref }        add a course to the library
- *   GET    /<id>                           one course, ready to draw
+ *   GET    /<id>                           one course, ready to draw, with its saved tournament layout
  *   PUT    /<id>/features                  save a shape (new, or a new version)
  *   DELETE /<id>/features/<fid>            remove a shape (history kept)
  *   GET    /<id>/features/<fid>/revisions  a shape's history
@@ -18,6 +19,7 @@ import { MAP_FEATURE_KINDS, MapInputError, parseFeatureInput, type MapFeatureKin
  *   PUT    /<id>/layers/<kind>             { source: "osm" | "balata" }
  *   PUT    /<id>/scorecard                 a scorecard fix
  *   PUT    /<id>/location   { lat, lng }   where the course is on the map
+ *   PUT    /<id>/tournament                save the course's whole tournament layout
  *   GET    /<id>/places?q=                 look a place up by name, to find where a course is
  */
 
@@ -35,7 +37,7 @@ export interface MapPlace { label: string; lat: number; lng: number }
 
 const MAX_BODY_BYTES = 256 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const STORE_STATUS: Record<CourseMapStoreError["code"], number> = { not_set_up: 503, layer_is_osm: 409, stale_revision: 409, not_found: 404, failed: 500 };
+const STORE_STATUS: Record<CourseMapStoreError["code"], number> = { not_set_up: 503, layer_is_osm: 409, stale_revision: 409, stale_setup: 409, not_found: 404, failed: 500 };
 
 class HttpError extends Error { constructor(readonly status: number, message: string) { super(message); } }
 const bad = (message: string) => new HttpError(400, message);
@@ -122,7 +124,18 @@ async function route(request: Request, segments: string[], deps: CourseAdminDeps
       if (!(error instanceof CourseMapStoreError) || error.code !== "not_set_up") throw error;
       state = null;
     }
-    return reply({ course: buildCourseView(found, state) });
+    // The tournament layout has its own SQL file: until that is run the course still opens, it just can't save one.
+    let tournament: TournamentSetup | null = null, tournamentSetUp = true;
+    try { tournament = await deps.store.loadTournament(id); } catch (error) {
+      if (!(error instanceof CourseMapStoreError) || error.code !== "not_set_up") throw error;
+      tournamentSetUp = false;
+    }
+    return reply({ course: buildCourseView(found, state), tournament, tournamentSetUp });
+  }
+  if (area === "tournament" && segments.length === 2 && method === "PUT") {
+    await course();
+    const input = parseSetupInput(await readBody(request));
+    return reply({ tournament: await deps.store.saveTournament(id, input, userId) });
   }
   if (area === "features" && segments.length === 2 && method === "PUT") {
     const found = await course();
@@ -178,7 +191,7 @@ export async function handleCourseAdminApi(request: Request, segments: string[],
     return await route(request, segments, deps, check.userId);
   } catch (error) {
     if (error instanceof HttpError) return reply({ error: error.message }, error.status);
-    if (error instanceof MapInputError) return reply({ error: error.message }, 400);
+    if (error instanceof MapInputError || error instanceof SetupInputError) return reply({ error: error.message }, 400);
     if (error instanceof CourseMapStoreError) return reply({ error: error.message }, STORE_STATUS[error.code]);
     console.error("course admin api failed:", error instanceof Error ? error.message : error);
     return reply({ error: "Something went wrong. Nothing was saved." }, 500);

@@ -121,11 +121,12 @@ export function standRadius(spec: GrandstandSpec) { return Math.max(...standOutl
 /**
  * Levels a stand on uneven ground the way real ones are: the floor sits just above the highest ground under it, and
  * the skirt hangs down past the lowest, so the low side simply shows more skirt. Heights are measured from the ground
- * at the stand's middle.
+ * at the stand's middle. "lift" then raises the whole stand (or sinks it, below zero) from where it settled; the skirt
+ * still reaches the same depth under the lowest ground, so a raised stand never shows a gap.
  */
-export function groundFit(heights: number[]) {
+export function groundFit(heights: number[], lift = 0) {
   const real = heights.filter(Number.isFinite);
-  return { floor: Math.max(0, ...real) + .1, bottom: Math.min(0, ...real) - .5 };
+  return { floor: Math.max(0, ...real) + .1 + (Number.isFinite(lift) ? lift : 0), bottom: Math.min(0, ...real) - .5 };
 }
 
 /** Where the stair aisles cut through the seat rows: none on a short stand, then about one every 14 m. */

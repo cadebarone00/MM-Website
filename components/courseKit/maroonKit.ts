@@ -15,9 +15,11 @@ import type { HeightAt } from "@/lib/courseKit/terrain";
 
 /** One size knob each, for tuning by eye. */
 const MARKER_SCALE = 1, SIGN_SCALE = 1;
-const MAROON = "#500001", CREAM = "#fffaf0", POST_WHITE = "#f7f4ec";
-/** The sign face: hole tab, oval, yardage tab, drawn on one canvas. */
-const FACE_W = .62, FACE_H = 1.24, FACE_PX_W = 512, FACE_PX_H = 1024;
+const MAROON = "#500001", WHITE = "#ffffff", POST_WHITE = "#fbfaf6";
+/** The sign face: hole tab, round badge, yardage tab, drawn on one canvas (sharp enough to read up close). */
+const FACE_W = .56, FACE_H = 1.04, FACE_PX_W = 1024, FACE_PX_H = Math.round(1024 * 1.04 / .56);
+/** The round "Maroon Masters" badge: how wide it is, and how far its middle sits below the top of the face. */
+const BADGE = .54, BADGE_DROP = .47, TAB_TOP = { w: .34, h: .26 }, TAB_BOTTOM = { w: .46, h: .36 };
 
 function roundedRect(path: T.Path, hx: number, hy: number, r: number) {
   path.moveTo(-hx + r, -hy); path.lineTo(hx - r, -hy); path.absarc(hx - r, -hy + r, r, -Math.PI / 2, 0, false);
@@ -28,31 +30,48 @@ function roundedRect(path: T.Path, hx: number, hy: number, r: number) {
 }
 
 /**
- * A little Kyle Field, long side along local x: a stepped seating bowl around the field, the towering decks down both
- * sidelines, a tall closed south end, and the lower north end with its scoreboard. About 0.64 m long and 0.3 m tall.
+ * A little Kyle Field, long side along local x, shaped from the real stadium: a fully closed bowl of three steep decks
+ * around the field, taller down both sidelines, a flat canopy roof over each sideline, a columned outer wall, and a
+ * tower at each corner. About 0.6 m long and 0.2 m tall.
  */
 function kyleFieldGeometry() {
   const parts: T.BufferGeometry[] = [];
-  const box = (w: number, h: number, d: number, x: number, y: number, z: number) => parts.push(new T.BoxGeometry(w, h, d).translate(x, y + h / 2, z).toNonIndexed());
-  const PLINTH = .05, STEP = .022, RISE = .022;
-  // The plinth, as a rounded slab.
-  const slab = new T.ExtrudeGeometry(roundedRect(new T.Shape(), .33, .265, .05) as T.Shape, { depth: PLINTH, bevelEnabled: false, curveSegments: 6 });
-  parts.push(slab.rotateX(-Math.PI / 2).toNonIndexed());
-  // The bowl: four rings of seats, each one further out and higher.
-  for (let k = 0; k < 4; k++) {
-    const shape = roundedRect(new T.Shape(), .16 + (k + 1) * STEP, .09 + (k + 1) * STEP, .03 + (k + 1) * STEP) as T.Shape;
-    shape.holes.push(roundedRect(new T.Path(), .16 + k * STEP, .09 + k * STEP, .03 + k * STEP));
-    parts.push(new T.ExtrudeGeometry(shape, { depth: (k + 1) * RISE, bevelEnabled: false, curveSegments: 6 }).rotateX(-Math.PI / 2).translate(0, PLINTH, 0).toNonIndexed());
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number, tilt = 0) => parts.push(new T.BoxGeometry(w, h, d).rotateX(tilt).translate(x, y + h / 2, z).toNonIndexed());
+  const ring = (hx: number, hz: number, r: number, thick: number, from: number, to: number) => {
+    const shape = roundedRect(new T.Shape(), hx + thick, hz + thick, r + thick) as T.Shape; shape.holes.push(roundedRect(new T.Path(), hx, hz, r));
+    parts.push(new T.ExtrudeGeometry(shape, { depth: to - from, bevelEnabled: false, curveSegments: 8 }).rotateX(-Math.PI / 2).translate(0, from, 0).toNonIndexed());
+  };
+  const PLINTH = .04, FIELD_X = .15, FIELD_Z = .075, RUN = .012;
+  parts.push(new T.ExtrudeGeometry(roundedRect(new T.Shape(), .305, .28, .03) as T.Shape, { depth: PLINTH, bevelEnabled: false, curveSegments: 6 }).rotateX(-Math.PI / 2).toNonIndexed());
+  // Three decks of three rows, all the way around. Each deck is steeper than the one below, with a wall between decks.
+  let top = PLINTH + .006, step = 0;
+  for (const [rise, wall] of [[.005, 0], [.008, .005], [.011, .006]]) {
+    top += wall;
+    for (let row = 0; row < 3; row++, step++) { top += rise; ring(FIELD_X + step * RUN, FIELD_Z + step * RUN, .02 + step * RUN, RUN, PLINTH, top); }
   }
-  const rim = PLINTH + 4 * RISE, edgeZ = .09 + 4 * STEP, edgeX = .16 + 4 * STEP;
-  // Both sidelines: three more decks, stepping up and back.
-  for (const side of [-1, 1]) for (let k = 0; k < 3; k++) box(.4, (k + 1) * .034, .026, 0, rim, side * (edgeZ + .013 + k * .026));
-  // The south end zone: two tall decks. The north end: one low deck and the scoreboard above it.
-  for (let k = 0; k < 2; k++) box(.026, (k + 1) * .03, .2, edgeX + .013 + k * .026, rim, 0);
-  box(.026, .02, .2, -(edgeX + .013), rim, 0);
-  box(.012, .075, .15, -(edgeX + .045), rim + .03, 0); box(.012, .03, .012, -(edgeX + .045), rim, -.05); box(.012, .03, .012, -(edgeX + .045), rim, .05);
-  // Yard lines pressed into the field, so the middle reads as a football field and not a tray.
-  for (let i = -4; i <= 4; i++) box(.004, .004, .15, i * .03, PLINTH, 0);
+  const edgeX = FIELD_X + 9 * RUN, edgeZ = FIELD_Z + 9 * RUN, rim = top;
+  // The outer wall, a touch above the last row.
+  ring(edgeX, edgeZ, .02 + 9 * RUN, .016, PLINTH, rim + .008);
+  const wallX = edgeX + .016, wallZ = edgeZ + .016;
+  // Both sidelines climb higher: three more rows behind the bowl, a back wall, and the flat canopy roof reaching in over them.
+  const LONG = .38, upper = rim + .012, ROW = .011;
+  for (const side of [-1, 1]) {
+    for (let row = 0; row < 3; row++) box(LONG, upper + (row + 1) * ROW - PLINTH, .013, 0, PLINTH, side * (wallZ + .0065 + row * .013));
+    const back = wallZ + .039, peak = upper + 3 * ROW;
+    box(LONG + .02, peak + .03 - PLINTH, .012, 0, PLINTH, side * (back + .006));
+    // Roof posts, then the roof itself, tipped up a little toward the field.
+    for (let i = -4; i <= 4; i++) box(.005, .032, .005, i * LONG / 8.4, peak, side * (back - .004));
+    box(LONG + .05, .006, .1, 0, peak + .036, side * (back - .034), side * .1);
+    // Tall columns down the outside wall.
+    for (let i = -5; i <= 5; i++) box(.009, peak + .018 - PLINTH, .006, i * LONG / 10.6, PLINTH, side * (back + .015));
+  }
+  // Columns on both end walls, and a tower at each corner.
+  for (const end of [-1, 1]) for (let i = -3; i <= 3; i++) box(.006, rim - PLINTH, .009, end * (wallX + .003), PLINTH, i * .034);
+  for (const cx of [-1, 1]) for (const cz of [-1, 1]) { box(.05, upper + .02 - PLINTH, .05, cx * (LONG / 2 + .035), PLINTH, cz * (wallZ + .012)); box(.058, .008, .058, cx * (LONG / 2 + .035), upper + .02, cz * (wallZ + .012)); }
+  // The field: yard lines and both end zones, raised a hair so they catch the light.
+  for (let i = -5; i <= 5; i++) box(.003, .003, FIELD_Z * 1.7, i * .022, PLINTH + .006, 0);
+  for (const end of [-1, 1]) box(.022, .004, FIELD_Z * 1.7, end * (FIELD_X - .017), PLINTH + .006, 0);
+  box(FIELD_X * 2, .006, FIELD_Z * 2, 0, PLINTH, 0);
   const merged = mergeGeometries(parts.map(g => { g.deleteAttribute("uv"); return g; }))!;
   parts.forEach(g => g.dispose());
   return merged;
@@ -70,13 +89,13 @@ function signBodyGeometry() {
   tint(new T.BoxGeometry(.13, .03, .13).translate(0, 2.315, 0), POST_WHITE);
   tint(new T.BoxGeometry(1.1, .09, .06).translate(.3, 1.8, 0), POST_WHITE);
   const { x, y, z } = FACE_CENTER;
-  tint(new T.BoxGeometry(.34, .26, .04).translate(x, y + FACE_H / 2 - .13, z), MAROON);
-  tint(new T.BoxGeometry(.46, .36, .04).translate(x, y - FACE_H / 2 + .18, z), MAROON);
-  tint(new T.CylinderGeometry(.5, .5, .04, 40).rotateX(Math.PI / 2).scale(FACE_W, .74, 1).translate(x, y + FACE_H / 2 - .2 - .37, z), MAROON);
+  tint(new T.BoxGeometry(TAB_TOP.w, TAB_TOP.h, .04).translate(x, y + FACE_H / 2 - TAB_TOP.h / 2, z), MAROON);
+  tint(new T.BoxGeometry(TAB_BOTTOM.w, TAB_BOTTOM.h, .04).translate(x, y - FACE_H / 2 + TAB_BOTTOM.h / 2, z), MAROON);
+  tint(new T.CylinderGeometry(BADGE / 2, BADGE / 2, .04, 64).rotateX(Math.PI / 2).translate(x, y + FACE_H / 2 - BADGE_DROP, z), MAROON);
   const merged = mergeGeometries(parts)!; parts.forEach(g => g.dispose());
   return merged;
 }
-const FACE_CENTER = { x: .38, y: 1.4, z: .055 };
+const FACE_CENTER = { x: .35, y: 1.5, z: .055 };
 
 let fonts: Promise<void> | undefined;
 /** Spectral, the brand's font: the italic for "Maroon Masters", the bold for the numbers. */
@@ -88,36 +107,37 @@ function loadSignFonts() {
 }
 
 /** One hole's sign face. Drawn at once with stand-in fonts, then again when the brand fonts have loaded. */
-function signFace(hole: number, yards: number | undefined, par: number) {
+function signFace(hole: number, yards: number | undefined, par: number, sharpness: number) {
   const canvas = document.createElement("canvas"); canvas.width = FACE_PX_W; canvas.height = FACE_PX_H;
-  const ctx = canvas.getContext("2d")!, texture = new T.CanvasTexture(canvas); texture.colorSpace = T.SRGBColorSpace; texture.anisotropy = 8;
-  const perM = FACE_PX_H / FACE_H, w = FACE_PX_W, mid = w / 2;
+  const ctx = canvas.getContext("2d")!, texture = new T.CanvasTexture(canvas); texture.colorSpace = T.SRGBColorSpace; texture.anisotropy = sharpness;
+  /** Pixels per meter, so every size below is a real size on the sign. */
+  const m = FACE_PX_W / FACE_W, w = FACE_PX_W, mid = w / 2;
   function draw(script: string, bold: string) {
     ctx.clearRect(0, 0, w, FACE_PX_H);
-    const tabTop = { w: .34 * perM, h: .26 * perM }, tabBottom = { w: .46 * perM, h: .36 * perM }, ovalY = (.2 + .37) * perM, rx = w / 2 - 2, ry = .37 * perM;
+    const top = { w: TAB_TOP.w * m, h: TAB_TOP.h * m }, bottom = { w: TAB_BOTTOM.w * m, h: TAB_BOTTOM.h * m }, badgeY = BADGE_DROP * m, r = BADGE / 2 * m - 2;
     ctx.fillStyle = MAROON;
-    ctx.beginPath(); ctx.roundRect(mid - tabTop.w / 2, 0, tabTop.w, tabTop.h, 14); ctx.fill();
-    ctx.beginPath(); ctx.roundRect(mid - tabBottom.w / 2, FACE_PX_H - tabBottom.h, tabBottom.w, tabBottom.h, 14); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(mid, ovalY, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = CREAM; ctx.beginPath(); ctx.ellipse(mid, ovalY, rx - 18, ry - 18, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = MAROON; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(mid, ovalY, rx - 34, ry - 34, 0, 0, Math.PI * 2); ctx.stroke();
-    // The hole number, in the tab above the oval.
-    ctx.fillStyle = CREAM; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
-    ctx.font = `700 132px ${bold}`; ctx.fillText(String(hole), mid, 126);
+    ctx.beginPath(); ctx.roundRect(mid - top.w / 2, 0, top.w, top.h, .012 * m); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(mid - bottom.w / 2, FACE_PX_H - bottom.h, bottom.w, bottom.h, .012 * m); ctx.fill();
+    ctx.beginPath(); ctx.arc(mid, badgeY, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = WHITE; ctx.beginPath(); ctx.arc(mid, badgeY, r - .02 * m, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = MAROON; ctx.lineWidth = .005 * m; ctx.beginPath(); ctx.arc(mid, badgeY, r - .036 * m, 0, Math.PI * 2); ctx.stroke();
+    // The hole number, in the tab above the badge.
+    ctx.fillStyle = WHITE; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+    ctx.font = `700 ${.19 * m}px ${bold}`; ctx.fillText(String(hole), mid, .17 * m);
     // "Maroon" over "Masters", stepped the same way as on the flag.
     ctx.fillStyle = MAROON; ctx.textAlign = "left";
-    let size = 118, step = 0, top = 0, bottom = 0; const room = (rx - 60) * 2;
+    let size = .15 * m, step = 0, upper = 0, lower = 0; const room = (r - .062 * m) * 2;
     for (let i = 0; i < 12; i++) {
       ctx.font = `600 italic ${size}px ${script}`;
-      step = ctx.measureText("Ma").width; top = ctx.measureText("Maroon").width; bottom = step + ctx.measureText("Masters").width;
-      if (Math.max(top, bottom) <= room) break; size *= room / Math.max(top, bottom);
+      step = ctx.measureText("Ma").width; upper = ctx.measureText("Maroon").width; lower = step + ctx.measureText("Masters").width;
+      if (Math.max(upper, lower) <= room) break; size *= room / Math.max(upper, lower);
     }
-    const left = mid - Math.max(top, bottom) / 2;
-    ctx.fillText("Maroon", left, ovalY - size * .08); ctx.fillText("Masters", left + step, ovalY + size * .8);
+    const left = mid - Math.max(upper, lower) / 2;
+    ctx.fillText("Maroon", left, badgeY - size * .08); ctx.fillText("Masters", left + step, badgeY + size * .8);
     // Yards and par, in the tab below.
-    ctx.fillStyle = CREAM; ctx.textAlign = "center";
-    ctx.font = `700 84px ${bold}`; ctx.fillText(yards ? `${yards} YDS` : "— YDS", mid, FACE_PX_H - tabBottom.h + 150, tabBottom.w - 30);
-    ctx.fillText(`PAR ${par}`, mid, FACE_PX_H - tabBottom.h + 248, tabBottom.w - 30);
+    ctx.fillStyle = WHITE; ctx.textAlign = "center";
+    ctx.font = `700 ${.115 * m}px ${bold}`; ctx.fillText(yards ? `${yards} YDS` : "— YDS", mid, FACE_PX_H - bottom.h + .2 * m, bottom.w - .04 * m);
+    ctx.fillText(`PAR ${par}`, mid, FACE_PX_H - bottom.h + .32 * m, bottom.w - .04 * m);
     texture.needsUpdate = true;
   }
   draw("Georgia, 'Times New Roman', serif", "Georgia, 'Times New Roman', serif");
@@ -170,14 +190,15 @@ export function createMaroonKit(view: CourseView, model: KitModel, surfaceAt: He
   const pmrem = new T.PMREMGenerator(renderer), room = new RoomEnvironment(), reflection = pmrem.fromScene(room, .04).texture; pmrem.dispose();
   room.traverse(o => { if (o instanceof T.Mesh) { o.geometry.dispose(); (o.material as T.Material).dispose(); } });
   const silver = new T.MeshStandardMaterial({ color: "#b4bac3", metalness: 1, roughness: .2, envMap: reflection, envMapIntensity: 1.1 });
-  const bodyMaterial = new T.MeshStandardMaterial({ vertexColors: true, roughness: .7, emissive: "#ffffff", emissiveIntensity: .06 });
+  const bodyMaterial = new T.MeshStandardMaterial({ vertexColors: true, roughness: .7, emissive: "#ffffff", emissiveIntensity: .2 });
   const stadiums = new T.InstancedMesh(kyleFieldGeometry(), silver, Math.max(1, markers.length)); stadiums.count = markers.length;
   const bodies = new T.InstancedMesh(signBodyGeometry(), bodyMaterial, Math.max(1, signs.length)); bodies.count = signs.length;
   stadiums.castShadow = bodies.castShadow = true; stadiums.receiveShadow = true;
   const faceGeometry = new T.PlaneGeometry(FACE_W, FACE_H), textures: T.Texture[] = [reflection], materials: T.Material[] = [silver, bodyMaterial];
+  const sharpness = renderer.capabilities.getMaxAnisotropy();
   const faces = signs.map(sign => {
-    const texture = signFace(sign.hole, sign.yards, sign.par), holder = new T.Group();
-    const material = new T.MeshStandardMaterial({ map: texture, emissive: "#ffffff", emissiveMap: texture, emissiveIntensity: .28, roughness: .8, alphaTest: .5 });
+    const texture = signFace(sign.hole, sign.yards, sign.par, sharpness), holder = new T.Group();
+    const material = new T.MeshStandardMaterial({ map: texture, emissive: "#ffffff", emissiveMap: texture, emissiveIntensity: .6, roughness: .8, alphaTest: .5 });
     const front = new T.Mesh(faceGeometry, material), rear = new T.Mesh(faceGeometry, material);
     front.position.set(FACE_CENTER.x, FACE_CENTER.y, FACE_CENTER.z + .022); rear.position.set(FACE_CENTER.x, FACE_CENTER.y, FACE_CENTER.z - .022); rear.rotation.y = Math.PI;
     holder.add(front, rear); group.add(holder); textures.push(texture); materials.push(material);

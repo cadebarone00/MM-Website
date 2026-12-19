@@ -13,6 +13,8 @@ export interface KitModel {
   polygons: { feature: KitFeature; rings: Polygon }[];
   plants: Plant[];
   project: (point: Position) => XY;
+  /** The other way: kit meters back to [lng, lat]. */
+  unproject: (point: XY) => Position;
   /** The lng/lat that sits at x 0, z 0. */
   origin: Position;
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
@@ -62,6 +64,7 @@ export function buildKitModel(view: CourseView): KitModel {
   const origin: Position = view.location ? [view.location.lng, view.location.lat] : all[0] ?? [0, 0];
   const meters = Math.PI * 6371008.8 / 180, c = Math.cos(origin[1] * Math.PI / 180);
   const project = ([lng, lat]: Position): XY => ({ x: (lng - origin[0]) * meters * c, z: -(lat - origin[1]) * meters });
+  const unproject = (p: XY): Position => [p.x / (meters * c) + origin[0], -p.z / meters + origin[1]];
   const polygons = features.flatMap(feature => polygonCoordinates(feature.geometry).map(rings => ({ feature, rings: rings.map(r => r.map(project)) })));
   const exclusions = polygons.filter(p => ["water", "fairway", "green", "tee", "bunker"].includes(p.feature.kind)).map(p => ({ ...p, bounds: boundsOf(p.rings[0]) }));
   const plants: Plant[] = [], buckets = new Map<string, Plant[]>();
@@ -100,7 +103,7 @@ export function buildKitModel(view: CourseView): KitModel {
     }
     if (truncated) break;
   }
-  return { features, polygons, plants, project, origin, bounds: boundsOf(all.map(project)), scaleAlongLine: 1, truncated };
+  return { features, polygons, plants, project, unproject, origin, bounds: boundsOf(all.map(project)), scaleAlongLine: 1, truncated };
 }
 
 export function holeFrame(model: KitModel, view: CourseView, hole: number) {

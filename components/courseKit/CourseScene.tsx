@@ -8,8 +8,10 @@ import type {TournamentOptions} from "@/lib/courseKit/tournament";
 import type {TerrainTile} from "@/lib/courseKit/terrain";
 
 /** Drop-in HQ adapter: no fetching, auth, mutations, or ownership of CourseView. */
-export function CourseScene({ view, hole, tournament, terrain, puttTest = false, puttReplay = 0 }: { view: CourseView; hole: number; tournament?:TournamentOptions; terrain?:TerrainTile; puttTest?:boolean; puttReplay?:number }) {
-  const host=useRef<HTMLDivElement>(null),engine=useRef<CourseRenderer|null>(null),holeRef=useRef(hole);
+/** onRenderer hands the Tournament Builder the live 3D view (and null when it is torn down), so it can edit single pieces. */
+export function CourseScene({ view, hole, tournament, terrain, puttTest = false, puttReplay = 0, onRenderer }: { view: CourseView; hole: number; tournament?:TournamentOptions; terrain?:TerrainTile; puttTest?:boolean; puttReplay?:number; onRenderer?:(renderer:CourseRenderer|null)=>void }) {
+  const host=useRef<HTMLDivElement>(null),engine=useRef<CourseRenderer|null>(null),holeRef=useRef(hole),hand=useRef(onRenderer);
+  useEffect(()=>{hand.current=onRenderer;},[onRenderer]);
   const [ready,setReady]=useState(false),[failed,setFailed]=useState(false),[mode,setMode]=useState<CameraMode>("orbit");
   const [tournamentError,setTournamentError]=useState(false);
   useEffect(()=>{holeRef.current=hole;engine.current?.setHole(hole);},[hole]);
@@ -18,9 +20,9 @@ export function CourseScene({ view, hole, tournament, terrain, puttTest = false,
     import("./renderer").then(({createCourseRenderer})=>{
       if(cancelled||!host.current)return;
       engine.current=createCourseRenderer(host.current,view,holeRef.current,()=>{setFailed(true);setReady(false);},terrain);
-      setReady(true);setFailed(false);
+      setReady(true);setFailed(false);hand.current?.(engine.current);
     }).catch((error:unknown)=>{if(!cancelled){console.error("Course Kit initialization failed",error);setFailed(true);setReady(false);}});
-    return()=>{cancelled=true;engine.current?.dispose();engine.current=null;setReady(false);};
+    return()=>{cancelled=true;hand.current?.(null);engine.current?.dispose();engine.current=null;setReady(false);};
   },[view,terrain]);
   useEffect(()=>{
     if(!ready||!engine.current)return;

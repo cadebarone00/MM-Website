@@ -13432,3 +13432,41 @@ Build order becomes: 3 photo surroundings; 4 moving water and wooden walls; 5 ca
 **Not in this work.** Placing a stand by hand on a real hole and saving it (needs a small table and an HQ tool; next step once the look is approved), leaderboards and other structures, the app.
 
 **Done looks like.** Owner opens `/dev/grandstands`, likes the look of each kind, and can size, bend and re-brand them; stands sit naturally on sloping ground; measurement tests pass.
+
+---
+
+## Tournament Builder (3D course kit) — approved and built 2026-12-19; owner still has to run the SQL file and try it
+
+**Side:** Website (HQ admin tool, 3D tab; nothing for players yet)
+
+Full design: `docs/superpowers/specs/2026-12-19-tournament-builder-design.md`.
+
+**What it is.** A Build panel in the HQ 3D tab for dressing a real course by hand with the grandstands and other tournament pieces, then saving it as the course's official Maroon Masters setup.
+
+**What the owner can do.**
+- Click a piece, click the ground, and it drops there facing the green.
+- Drag it to move it, turn it, raise or lower it until it sits flush in the ground, and reshape a grandstand (length, rows, bend, size, logos, colors).
+- Copy or remove a piece.
+- Name the layout, pick its look (Maroon Masters or Balata), mark it official, and save.
+- Flip one Tournament switch to show or hide everything.
+
+**Pieces.** The 8 ready-made grandstands, hospitality tent, leaderboard, TV tower, flag row, tee backdrop. Rope lines are not in this work.
+
+**Data and storage.** One new table, `course_tournament_setups` (one saved layout per course), in a new file `supabase/course_tournament_setups.sql` the owner runs once. Admin-only through the existing HQ course API. No third-party services.
+
+**Not in this work.** Players seeing it in the app, rope lines, more than one layout per course, undo history.
+
+**Done looks like.** On Pete Dye hole 18 the owner places a stand behind the green, turns and lowers it until it sits flush, saves, reloads, and it is exactly where it was; the Tournament switch hides and shows it; tests, type check and lint stay clean.
+
+
+## Feature: Website trip dashboard, part 1 — the HQ look + Golf Schedule and round setup (owner request 2026-12-19) — DRAFT, awaiting approval, nothing built
+
+**Side:** Website + Server
+
+Full design: `docs/superpowers/specs/2026-12-19-trip-dashboard-golf-schedule-design.md`. The single-trip page (`/dashboard/trips/<id>`) is rebuilt in the HQ layout and HQ colors (green, ivory, gold; maroon only as the Maroon Masters mod). Organizers and co-organizers add, edit and remove rounds on the desktop (course, tee box, day, tee times, starting hole) through the same shared save the app uses, so app and desktop always match. First of about ten parts.
+
+## Feature: Maroon Masters 3D kit — Kyle Field tee markers + yardage signs (owner request 2026-12-18) — look APPROVED 2026-12-19, build PARKED behind the trip dashboard
+
+**Side:** Website
+
+Draft design: `docs/superpowers/specs/2026-12-19-maroon-masters-kit-design.md`. Rough look test lives in `components/courseKit/maroonKit.ts` (always on for Pete Dye, local only).

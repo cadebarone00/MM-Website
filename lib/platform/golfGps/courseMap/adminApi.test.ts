@@ -5,6 +5,7 @@ import { GolfProviderError } from "../providers/GolfCourseProvider";
 import { handleCourseAdminApi, type CourseAdminDeps } from "./adminApi";
 import { CourseMapStoreError, type CourseMapState, type CourseMapStore } from "./courseMapStore";
 import type { CourseMapFeature } from "./features";
+import type { TournamentSetup } from "../../../courseKit/tournamentSetup";
 
 const COURSE_ID = "8c0a3c1e-1111-4222-8333-444455556666";
 const FEATURE_ID = "99999999-9999-4999-8999-999999999999";
@@ -24,6 +25,9 @@ const TREES = { kind: "trees", geometry: { type: "Polygon", coordinates: [SQUARE
 const SEED_HOLES = Array.from({ length: 18 }, (_, i) => ({ number: i + 1, yards: true, tee: i < 10, green: i < 10 }));
 const SAVED: CourseMapFeature = { ...(TREES as unknown as CourseMapFeature), id: FEATURE_ID, source: "balata", revision: 1 };
 
+const PIECE = { id: "piece-0001", kind: "grandstand", position: [-121.9, 36.5], rotationDeg: 90, lift: -1 };
+const LAYOUT: TournamentSetup = { name: "Maroon Masters", theme: "maroonMasters", official: true, show: true, pieces: [], version: 1 };
+
 function setup(overrides: { store?: Partial<CourseMapStore>; deps?: Partial<CourseAdminDeps> } = {}) {
   const calls: unknown[][] = [];
   const log = <T>(name: string, result: T) => async (...args: unknown[]) => { calls.push([name, ...args]); return result; };
@@ -35,6 +39,7 @@ function setup(overrides: { store?: Partial<CourseMapStore>; deps?: Partial<Cour
       { id: COURSE_ID, name: "Test Links", city: "Pebble Beach", state: "CA", holeCount: 18, playerRounds: 2, holes: SEED_HOLES, layers: {}, balata: [] },
       { id: "7c0a3c1e-1111-4222-8333-444455556666", name: "Busy Muni", city: null, state: null, holeCount: 18, playerRounds: 40, holes: [], layers: {}, balata: [] },
     ]),
+    loadTournament: log("loadTournament", null), saveTournament: log("saveTournament", LAYOUT),
     ...overrides.store,
   };
   const deps: CourseAdminDeps = {
@@ -204,4 +209,40 @@ test("unknown paths and methods are 404", async () => {
   assert.equal((await send("GET", `/${COURSE_ID}/nope`)).status, 404);
   assert.equal((await send("DELETE", `/${COURSE_ID}`)).status, 404);
   assert.equal((await send("PATCH", "", {})).status, 404);
+});
+
+test("a course page carries its saved tournament layout, and still opens before that SQL is run", async () => {
+  const none = await json(await setup().send("GET", `/${COURSE_ID}`));
+  assert.deepEqual([none.tournament, none.tournamentSetUp], [null, true]);
+  const saved = await json(await setup({ store: { loadTournament: async () => LAYOUT } }).send("GET", `/${COURSE_ID}`));
+  assert.deepEqual(saved.tournament, LAYOUT);
+  const notRun = await setup({ store: { loadTournament: failing(new CourseMapStoreError("not_set_up")) } }).send("GET", `/${COURSE_ID}`);
+  assert.equal(notRun.status, 200);
+  const body = await json(notRun) as { course: { setUp: boolean }; tournament: unknown; tournamentSetUp: boolean };
+  assert.deepEqual([body.course.setUp, body.tournament, body.tournamentSetUp], [true, null, false]);
+  assert.equal((await setup({ store: { loadTournament: failing(new CourseMapStoreError("failed", "boom")) } }).send("GET", `/${COURSE_ID}`)).status, 500);
+});
+
+test("saving a tournament layout checks it first, then stores it for the signed-in admin", async () => {
+  const good = { name: " Maroon Masters ", theme: "maroonMasters", official: true, show: false, pieces: [PIECE], expectedVersion: 0 };
+  const { send, calls } = setup();
+  const response = await send("PUT", `/${COURSE_ID}/tournament`, good);
+  assert.equal(response.status, 200);
+  assert.deepEqual((await json(response)).tournament, LAYOUT);
+  const [name, courseId, input, userId] = calls[0] as [string, string, { name: string; pieces: { lift: number; stand: { type: string } }[]; expectedVersion: number }, string];
+  assert.deepEqual([name, courseId, userId, input.name, input.expectedVersion], ["saveTournament", COURSE_ID, USER, "Maroon Masters", 0]);
+  assert.deepEqual([input.pieces[0].lift, input.pieces[0].stand.type], [-1, "bleacher"]);
+
+  for (const bad of [{ ...good, name: "" }, { ...good, theme: "pga" }, { ...good, pieces: [{ ...PIECE, kind: "rope_line" }] }, { ...good, pieces: [{ ...PIECE, position: [null, 36.5] }] }, { ...good, expectedVersion: undefined }]) {
+    const refusedSave = setup();
+    assert.equal((await refusedSave.send("PUT", `/${COURSE_ID}/tournament`, bad)).status, 400);
+    assert.deepEqual(refusedSave.calls, []);
+  }
+  assert.equal((await setup().send("PUT", "/00000000-0000-4000-8000-000000000000/tournament", good)).status, 404);
+  assert.equal((await setup({ deps: { authorize: async () => ({ status: "forbidden" }) } }).send("PUT", `/${COURSE_ID}/tournament`, good)).status, 403);
+
+  const stale = await setup({ store: { saveTournament: failing(new CourseMapStoreError("stale_setup")) } }).send("PUT", `/${COURSE_ID}/tournament`, good);
+  assert.deepEqual([stale.status, (await json(stale)).error], [409, "This layout changed. Reload."]);
+  const notRun = await setup({ store: { saveTournament: failing(new CourseMapStoreError("not_set_up", "Run supabase/course_tournament_setups.sql to save tournament layouts.")) } }).send("PUT", `/${COURSE_ID}/tournament`, good);
+  assert.deepEqual([notRun.status, (await json(notRun)).error], [503, "Run supabase/course_tournament_setups.sql to save tournament layouts."]);
 });

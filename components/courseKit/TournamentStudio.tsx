@@ -1,0 +1,273 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { CourseView } from "@/lib/platform/golfGps/courseMap/courseView";
+import type { Position } from "@/lib/platform/golfGps/courseMap/features";
+import { grandstandSpec, STAND_CREAM, STAND_LIMITS, STAND_MAROON, type GrandstandSpec, type StandBrand, type StandType } from "@/lib/courseKit/grandstands";
+import type { TerrainTile } from "@/lib/courseKit/terrain";
+import type { TournamentOptions } from "@/lib/courseKit/tournament";
+import {
+  EMPTY_SETUP, PIECE_CHOICES, piecesNear, pieceStructure, SETUP_LIMITS, tidyLift, tidyRotation,
+  type SetupInput, type SetupPiece, type SetupTheme, type TournamentSetup,
+} from "@/lib/courseKit/tournamentSetup";
+import { CourseScene } from "./CourseScene";
+import type { CourseRenderer } from "./renderer";
+import s from "./tournamentStudio.module.css";
+
+const BALATA_GREEN = "#163b2d";
+const WALLS = [["Maroon", STAND_MAROON], ["Cream", STAND_CREAM], ["Green", BALATA_GREEN], ["Black", "#15171a"]] as const;
+const KIND_NAMES: Record<SetupPiece["kind"], string> = { grandstand: "Grandstand", hospitality_tent: "Hospitality tent", leaderboard: "Leaderboard", tv_tower: "TV tower", flags: "Flag row", tee_backdrop: "Tee backdrop" };
+/** How long a slider rests before the piece is rebuilt properly on the ground. */
+const SETTLE_MS = 220;
+
+const sameLayout = (a: TournamentSetup, b: TournamentSetup) =>
+  a.name === b.name && a.theme === b.theme && a.official === b.official && a.show === b.show && JSON.stringify(a.pieces) === JSON.stringify(b.pieces);
+/** Moves a map position by meters east and north. */
+function shifted([lng, lat]: Position, east: number, north: number): Position {
+  const meters = Math.PI * 6371008.8 / 180;
+  return [lng + east / (meters * Math.cos(lat * Math.PI / 180)), lat + north / meters];
+}
+const liftWords = (lift: number) => lift === 0 ? "On the ground" : `${Math.abs(lift).toFixed(2)} m ${lift > 0 ? "up" : "down"}`;
+
+export interface TournamentStudioProps {
+  view: CourseView;
+  hole: number;
+  terrain?: TerrainTile;
+  puttTest?: boolean;
+  puttReplay?: number;
+  /** The course's last saved layout. Null = none yet. */
+  saved: TournamentSetup | null;
+  /** Unsaved edits to pick back up, when the page was left and come back to. */
+  resume?: TournamentSetup | null;
+  /** Told the unsaved layout after every change, or null once nothing is unsaved. */
+  onDraft?: (draft: TournamentSetup | null) => void;
+  /** Saves the layout and returns what was stored. Throws an Error whose message can be shown as is. */
+  save: (input: SetupInput) => Promise<TournamentSetup>;
+}
+
+/**
+ * The 3D course with the Tournament Builder: a switch that shows or hides the course's saved tournament layout, and a
+ * Build panel for placing, moving, turning, raising, sinking and reshaping its pieces by hand
+ * (spec: docs/superpowers/specs/2026-12-19-tournament-builder-design.md).
+ *
+ * The 3D view is only rebuilt whole when the hole, the look or the switch changes. Every edit goes to the one piece
+ * it touches, so a slider never waits on the whole course.
+ */
+export function TournamentStudio({ view, hole, terrain, puttTest = false, puttReplay = 0, saved, resume, onDraft, save }: TournamentStudioProps) {
+  const [stored, setStored] = useState<TournamentSetup>(saved ?? EMPTY_SETUP);
+  const [draft, setDraft] = useState<TournamentSetup>(resume ?? saved ?? EMPTY_SETUP);
+  const [on, setOn] = useState(() => { const first = resume ?? saved; return !!first && first.show && first.pieces.length > 0; });
+  const [building, setBuilding] = useState(false);
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const [armed, setArmed] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null);
+  const [engine, setEngine] = useState<CourseRenderer | null>(null);
+  /** What the 3D view was last built from whole. Edits since then went to single pieces and are not in it. */
+  const [base, setBase] = useState({ hole, theme: draft.theme, pieces: draft.pieces });
+
+  const dirty = !sameLayout(draft, stored), shown = on || building;
+  const picked = draft.pieces.find((p) => p.id === pickedId) ?? null;
+  const rebase = (pieces = draft.pieces, theme = draft.theme) => setBase({ hole, theme, pieces });
+  // A new hole draws a different set of pieces: build from the layout as it stands now.
+  if (base.hole !== hole) { setBase({ hole, theme: draft.theme, pieces: draft.pieces }); setPickedId(null); }
+
+  const tournament = useMemo<TournamentOptions | undefined>(
+    () => shown ? { theme: base.theme, structures: piecesNear(view, base.pieces, base.hole).map(pieceStructure) } : undefined,
+    [shown, base, view]);
+  const nearCount = useMemo(() => piecesNear(view, draft.pieces, hole).length, [view, draft.pieces, hole]);
+
+  // ---- Talking to the 3D view.
+  const draftRef = useRef(draft), timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  useEffect(() => { draftRef.current = draft; }, [draft]);
+  useEffect(() => { const pending = timers.current; return () => { pending.forEach(clearTimeout); pending.clear(); }; }, []);
+  /** A fresh 3D view (first load, real ground switched, course redrawn) starts from the layout as it stands now. */
+  const onRenderer = useCallback((renderer: CourseRenderer | null) => {
+    setEngine(renderer);
+    if (renderer) setBase((now) => ({ ...now, theme: draftRef.current.theme, pieces: draftRef.current.pieces }));
+  }, []);
+  const failed = (error: unknown) => { console.error("Tournament piece failed", error); setNote({ text: "That piece could not be drawn. Try again.", bad: true }); };
+  /** Rebuilds one piece on the ground. If the 3D view has no tournament to put it in (it failed to load), the whole layout is built again. */
+  function commit(piece: SetupPiece) {
+    void engine?.tournamentEdit.commit(pieceStructure(piece)).then((done) => {
+      if (!done) setBase((now) => ({ ...now, theme: draftRef.current.theme, pieces: draftRef.current.pieces }));
+    }).catch(failed);
+  }
+  function rebuildNow(piece: SetupPiece) {
+    const waiting = timers.current.get(piece.id); if (waiting) { clearTimeout(waiting); timers.current.delete(piece.id); }
+    commit(piece);
+  }
+  /** Shows the change at once (slide, turn, lift) and rebuilds the piece on the ground once the slider rests. */
+  function rebuildSoon(piece: SetupPiece) {
+    engine?.tournamentEdit.preview(pieceStructure(piece));
+    const waiting = timers.current.get(piece.id); if (waiting) clearTimeout(waiting);
+    timers.current.set(piece.id, setTimeout(() => { timers.current.delete(piece.id); commit(piece); }, SETTLE_MS));
+  }
+  const putPiece = (piece: SetupPiece) => setDraft((d) => ({ ...d, pieces: d.pieces.some((p) => p.id === piece.id) ? d.pieces.map((p) => p.id === piece.id ? piece : p) : [...d.pieces, piece] }));
+
+  function change(patch: Partial<Pick<SetupPiece, "position" | "rotationDeg" | "lift" | "size" | "lengthM">>, stand?: Partial<GrandstandSpec>) {
+    if (!picked) return;
+    const next: SetupPiece = { ...picked, ...patch };
+    next.rotationDeg = tidyRotation(next.rotationDeg); next.lift = tidyLift(next.lift);
+    if (stand && picked.stand) next.stand = grandstandSpec({ ...picked.stand, ...stand });
+    putPiece(next); rebuildSoon(next);
+  }
+  function add(piece: SetupPiece) {
+    if (draft.pieces.length >= SETUP_LIMITS.pieces) { setNote({ text: `A course can hold ${SETUP_LIMITS.pieces} pieces at most. Remove one first.`, bad: true }); return; }
+    putPiece(piece); rebuildNow(piece); setPickedId(piece.id); setNote(null);
+  }
+  function place(position: Position, facingDeg: number) {
+    const choice = PIECE_CHOICES.find((c) => c.key === armed);
+    if (!choice) { setPickedId(null); return; }
+    const made = choice.make();
+    // A stand dropped on a Balata course starts in Balata's green with Balata's logo. A cream suite stays cream.
+    if (made.stand && draft.theme === "balata") made.stand = grandstandSpec({ ...made.stand, brand: "balata", skirt: made.stand.type === "suite" ? made.stand.skirt : BALATA_GREEN });
+    add({ ...made, id: crypto.randomUUID(), position, rotationDeg: tidyRotation(facingDeg), lift: 0 });
+    setArmed(null);
+  }
+  function copy() {
+    if (!picked) return;
+    add({ ...picked, ...(picked.stand && { stand: { ...picked.stand, seed: picked.stand.seed + 1 } }), id: crypto.randomUUID(), position: shifted(picked.position, 6, -6) });
+  }
+  function remove() {
+    if (!picked) return;
+    const waiting = timers.current.get(picked.id); if (waiting) { clearTimeout(waiting); timers.current.delete(picked.id); }
+    engine?.tournamentEdit.remove(picked.id);
+    setDraft((d) => ({ ...d, pieces: d.pieces.filter((p) => p.id !== picked.id) })); setPickedId(null);
+  }
+  function moved(id: string, position: Position) {
+    const piece = draft.pieces.find((p) => p.id === id); if (!piece) return;
+    const next = { ...piece, position }; putPiece(next); rebuildNow(next);
+  }
+
+  // The 3D view calls these long after it was handed them, so they always go through the newest ones.
+  const latest = useRef({ place, moved });
+  useEffect(() => { latest.current = { place, moved }; });
+  const handlers = useMemo(() => ({
+    onPick: (id: string) => { setPickedId(id); setArmed(null); },
+    onGround: (position: Position, facingDeg: number) => latest.current.place(position, facingDeg),
+    onMove: (id: string, position: Position) => latest.current.moved(id, position),
+  }), []);
+  useEffect(() => { engine?.tournamentEdit.enable(building ? handlers : null); }, [engine, building, handlers]);
+  useEffect(() => { engine?.tournamentEdit.select(building ? pickedId : null); }, [engine, building, pickedId]);
+
+  // ---- Unsaved work.
+  useEffect(() => { onDraft?.(dirty ? draft : null); }, [onDraft, dirty, draft]);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  function switchOn(next: boolean) {
+    if (next) rebase(); else { setBuilding(false); setPickedId(null); setArmed(null); }
+    setOn(next);
+  }
+  function build(next: boolean) {
+    if (next && !shown) rebase();
+    if (next) setOn(true); else { setPickedId(null); setArmed(null); }
+    setBuilding(next);
+  }
+  function look(theme: SetupTheme) { setDraft((d) => ({ ...d, theme })); rebase(draft.pieces, theme); }
+  function throwAway() {
+    timers.current.forEach(clearTimeout); timers.current.clear();
+    setDraft(stored); rebase(stored.pieces, stored.theme); setPickedId(null); setArmed(null); setNote(null);
+  }
+  async function saveNow() {
+    const name = draft.name.trim();
+    if (!name) { setNote({ text: "Give the layout a name first.", bad: true }); return; }
+    setBusy(true); setNote(null);
+    try {
+      const result = await save({ name, theme: draft.theme, official: draft.official, show: draft.show, pieces: draft.pieces, expectedVersion: stored.version });
+      setStored(result); setDraft(result); setNote({ text: "Saved.", bad: false });
+    } catch (error) {
+      setNote({ text: error instanceof Error ? error.message : "Could not save. Try again.", bad: true });
+    } finally { setBusy(false); }
+  }
+
+  const stand = picked?.stand, limit = STAND_LIMITS;
+  return <div className={s.studio} data-testid="tournament-studio" data-pieces={draft.pieces.length} data-dirty={dirty} data-version={stored.version}>
+    <div className={s.bar}>
+      <button role="switch" aria-checked={shown} onClick={() => switchOn(!shown)}>Tournament <span>{shown ? "On" : "Off"}</span></button>
+      <button aria-pressed={building} onClick={() => build(!building)}>{building ? "Done building" : "Build"}</button>
+      <span className={s.status} data-dirty={dirty} role="status">{dirty ? "Unsaved changes" : stored.version > 0 ? `${stored.name}${stored.official ? ", official course" : ""}` : "No tournament layout saved yet"}</span>
+    </div>
+    <div className={s.body} data-building={building}>
+      <div className={s.stage}>
+        <CourseScene view={view} hole={hole} tournament={tournament} terrain={terrain} puttTest={puttTest && !building} puttReplay={puttReplay} onRenderer={onRenderer} />
+      </div>
+      {building && <aside className={s.panel} aria-label="Tournament build">
+        <fieldset disabled={busy}>
+          <section className={s.section}>
+            <h3>Add a piece</h3>
+            <p>{armed ? "Now click the ground where it should go." : "Pick a piece, then click the ground."}</p>
+            <div className={s.choices}>{PIECE_CHOICES.map((c) => <button key={c.key} aria-pressed={armed === c.key} onClick={() => { setArmed(armed === c.key ? null : c.key); setPickedId(null); }}>{c.label}</button>)}</div>
+          </section>
+
+          <section className={s.section}>
+            <h3>{picked ? KIND_NAMES[picked.kind] : "Picked piece"}</h3>
+            {!picked && <p>Click a piece on the course to change it. Drag it to move it.</p>}
+            {picked && <>
+              <Slider label="Turn" value={Math.round(picked.rotationDeg)} min={0} max={359} step={1} show={`${Math.round(picked.rotationDeg)} degrees`} set={(v) => change({ rotationDeg: v })} />
+              <div className={s.turn}>
+                <button onClick={() => change({ rotationDeg: picked.rotationDeg - 15 })}>Turn left 15</button>
+                <button onClick={() => change({ rotationDeg: picked.rotationDeg + 15 })}>Turn right 15</button>
+              </div>
+              <Slider label="Up or down" value={picked.lift} min={SETUP_LIMITS.lift[0]} max={SETUP_LIMITS.lift[1]} step={.05} show={liftWords(picked.lift)} set={(v) => change({ lift: v })} />
+              <div className={s.nudge} role="group" aria-label="Nudge half a meter. Up is north.">
+                <button aria-label="Nudge north" onClick={() => change({ position: shifted(picked.position, 0, .5) })}>↑</button>
+                <button aria-label="Nudge south" onClick={() => change({ position: shifted(picked.position, 0, -.5) })}>↓</button>
+                <button aria-label="Nudge west" onClick={() => change({ position: shifted(picked.position, -.5, 0) })}>←</button>
+                <button aria-label="Nudge east" onClick={() => change({ position: shifted(picked.position, .5, 0) })}>→</button>
+              </div>
+              {stand && <>
+                <label className={s.row}><span>Kind</span><select aria-label="Kind" value={stand.type} onChange={(e) => change({}, grandstandSpec({ type: e.target.value as StandType, widthM: stand.widthM, rows: stand.rows, curveDeg: stand.curveDeg, brand: stand.brand, crowd: stand.crowd, scale: stand.scale, seed: stand.seed }))}>
+                  <option value="bleacher">Bleacher</option><option value="pavilion">Pavilion</option><option value="suite">Suite</option></select></label>
+                <Slider label="Length" value={stand.widthM} min={limit.widthM[0]} max={limit.widthM[1]} step={1} show={`${Math.round(stand.widthM)} m`} set={(v) => change({}, { widthM: v })} />
+                {stand.type !== "suite" && <Slider label="Rows of seats" value={stand.rows} min={limit.rows[0]} max={limit.rows[1]} step={1} show={String(stand.rows)} set={(v) => change({}, { rows: v })} />}
+                <Slider label="Bend around the green" value={Math.round(stand.curveDeg)} min={0} max={limit.curveDeg[1]} step={5} show={stand.curveDeg ? `${Math.round(stand.curveDeg)} degrees` : "Straight"} set={(v) => change({}, { curveDeg: v })} />
+                <Slider label="Whole size" value={stand.scale} min={limit.scale[0]} max={limit.scale[1]} step={.05} show={`${Math.round(stand.scale * 100)}%`} set={(v) => change({}, { scale: v })} />
+                <Slider label="Crowd" value={stand.crowd} min={0} max={1} step={.05} show={`${Math.round(stand.crowd * 100)}% full`} set={(v) => change({}, { crowd: v })} />
+                <label className={s.row}><span>Logos</span><select aria-label="Logos" value={stand.brand} onChange={(e) => change({}, { brand: e.target.value as StandBrand })}>
+                  <option value="both">Balata and Maroon Masters</option><option value="balata">Balata</option><option value="maroonMasters">Maroon Masters</option></select></label>
+                <label className={s.row}><span>Wall color</span><select aria-label="Wall color" value={stand.skirt.toLowerCase()} onChange={(e) => change({}, { skirt: e.target.value })}>
+                  {WALLS.map(([name, hex]) => <option key={hex} value={hex}>{name}</option>)}</select></label>
+                <div className={s.checks}>
+                  {stand.type === "bleacher" && <label><input type="checkbox" checked={stand.roof} onChange={(e) => change({}, { roof: e.target.checked })} />Roof</label>}
+                  <label><input type="checkbox" checked={stand.flags} onChange={(e) => change({}, { flags: e.target.checked })} />Flags</label>
+                  <label><input type="checkbox" checked={stand.stairs} onChange={(e) => change({}, { stairs: e.target.checked })} />Stairs</label>
+                </div>
+              </>}
+              <div className={s.actions}><button onClick={copy}>Copy</button><button className={s.remove} onClick={remove}>Remove</button></div>
+            </>}
+          </section>
+
+          <section className={s.section}>
+            <h3>This layout</h3>
+            <label className={s.row}><span>Name</span><input type="text" aria-label="Layout name" maxLength={SETUP_LIMITS.name} value={draft.name} onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} /></label>
+            <label className={s.row}><span>Look</span><select aria-label="Look" value={draft.theme} onChange={(e) => look(e.target.value as SetupTheme)}><option value="maroonMasters">Maroon Masters</option><option value="balata">Balata</option></select></label>
+            <div className={s.checks}>
+              <label><input type="checkbox" checked={draft.official} onChange={(e) => setDraft((d) => ({ ...d, official: e.target.checked }))} />Official course</label>
+              <label><input type="checkbox" checked={draft.show} onChange={(e) => setDraft((d) => ({ ...d, show: e.target.checked }))} />Show by default</label>
+            </div>
+            <p>{draft.pieces.length === 1 ? "1 piece" : `${draft.pieces.length} pieces`} on this course, {nearCount} near hole {hole}.</p>
+          </section>
+
+          <section className={`${s.section} ${s.save}`}>
+            {note && <div className={s.note} data-bad={note.bad} role={note.bad ? "alert" : "status"}>{note.text}</div>}
+            <button className={s.saveButton} disabled={!dirty} onClick={() => void saveNow()}>{busy ? "Saving" : "Save"}</button>
+            <button className={s.resetButton} disabled={!dirty} onClick={throwAway}>Throw away changes</button>
+          </section>
+        </fieldset>
+      </aside>}
+    </div>
+  </div>;
+}
+
+function Slider({ label, value, min, max, step, show, set }: { label: string; value: number; min: number; max: number; step: number; show: string; set: (value: number) => void }) {
+  return <label className={s.row}>
+    <span>{label}<b>{show}</b></span>
+    <input type="range" aria-label={label} min={min} max={max} step={step} value={value} onChange={(e) => set(Number(e.target.value))} />
+  </label>;
+}
