@@ -11,6 +11,7 @@ import { pushTeamRole, pushTeamRoleRemoved, pushTeamsChanged, pushTeamsSet } fro
 import { newCaptains, planTeamChange, removedCaptains, teamMap, withLockedTeams } from "@/lib/notifications/eventPushPlans";
 import { signalsTrip } from "@/lib/platform/tripLiveSignal";
 import { competitionLockError } from "@/lib/platform/competitionLock";
+import { setupDatabaseRefusal } from "@/lib/platform/setupSaveReply";
 import { DEFAULT_TRIP_TIME_ZONE, isTimeZone, localNow, teeTimeChanges } from "@/lib/notifications/reminders";
 
 async function savePUT(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
@@ -36,13 +37,13 @@ async function savePUT(request: Request, { params }: { params: Promise<{ tripId:
   if (!snapshot.available) return NextResponse.json({ error: "Trip setup storage is not installed yet." }, { status: 503 });
   // Started match selections keep their rounds / method / type, and running ones lock the teams (checked against what's saved now).
   const locked = matchSelectionLockError((snapshot.values ?? {}) as Record<string, unknown>, body.values);
-  if (locked) return NextResponse.json({ error: locked }, { status: 409 });
+  if (locked) return NextResponse.json({ error: locked, code: "locked" }, { status: 409 });
   // The competition lock (Round Moments Step 5d): once a counting round is turned on, its type, teams, how it's won
   // and started rounds' formats can't change. Before golf_trip_round_moments.sql: nothing is turned on, nothing locks.
   const turned = await createSupabaseServiceRoleClient().from("golf_trip_rounds").select("round_number").eq("golf_trip_id", tripId).not("turned_on_at", "is", null);
   const compLocked = turned.error ? null : competitionLockError((snapshot.values ?? {}) as Record<string, unknown>, body.values, snapshot.basis,
     ((turned.data ?? []) as { round_number: number }[]).map((r) => r.round_number));
-  if (compLocked) return NextResponse.json({ error: compLocked }, { status: 409 });
+  if (compLocked) return NextResponse.json({ error: compLocked, code: "locked" }, { status: 409 });
   const before = (snapshot.values ?? null) as Record<string, unknown> | null;
   const memberIds = view.trip.members.filter(member => member.invitationStatus === "accepted" && member.profileId).map(member => member.profileId!);
   body.values = withLockedTeams(before, body.values, memberIds);
@@ -52,7 +53,7 @@ async function savePUT(request: Request, { params }: { params: Promise<{ tripId:
       p_profile: view.viewer.profileId, p_trip: tripId, p_revision: body.revision, p_write: body.writeId, p_settings: body.values,
       p_basis: snapshot.basis, p_arrival: plan.arrival, p_departure: plan.departure, p_capacity: plan.capacity, p_rounds: plan.rounds,
     });
-    if (error) return NextResponse.json({ error: ["40001", "42501", "22023"].includes(error.code) ? error.message : "Couldn't save trip settings." }, { status: error.code === "40001" ? 409 : error.code === "42501" ? 403 : 400 });
+    if (error) { const refusal = setupDatabaseRefusal(error.code, error.message); return NextResponse.json(refusal.body, { status: refusal.status }); }
     notifyTeams(tripId, memberIds, before, body.values, view.viewer.profileId);
     void recordTeeChanges(tripId, before ?? {}, body.values, snapshot.basis).catch(() => undefined); // "Tee time changed" (Round Moments A5)
     return NextResponse.json({ ok: true, revision: data.revision });
