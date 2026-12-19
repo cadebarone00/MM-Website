@@ -23,8 +23,8 @@ export type TripTab = "schedule" | "competition" | "players" | "organizer";
 const TRIP_TABS: readonly TripTab[] = ["schedule", "competition", "players", "organizer"];
 const TAB_LABEL: Record<TripTab, string> = { schedule: "Golf Schedule", competition: "Competition", players: "Players", organizer: "Organizer" };
 const ROLE_LABEL: Record<WebsiteTrip["role"], string> = { organizer: "Organizer", "co-organizer": "Co-organizer", player: "Player" };
-/** How often the Competition tab re-reads the trip from the server (Balata Live checks every 15s; a dashboard can wait a bit longer). */
-const REFRESH_MS = 30_000;
+/** How often the Competition tab re-reads the trip from the server: once a minute, the most this page may ask (global rule). */
+const REFRESH_MS = 60_000;
 
 const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const day = (iso: string | null) => iso ? new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : null;
@@ -73,7 +73,7 @@ export function WebsiteTripDashboard({ data, sampleQuery, tab, round }: { data: 
       <div className={c.tabs} role="tablist" aria-label="Trip">
         {tabs.map((key) => <Link key={key} href={hrefFor(key)} scroll={false} replace role="tab" id={`trip-tab-${key}`} aria-controls="trip-panel"
           aria-selected={tab === key} className={c.tab}>
-          <span>{TAB_LABEL[key]}</span><small>{tabStatus(key, data) || " "}</small>
+          <span>{TAB_LABEL[key]}</span><small>{tabStatus(key, data) || "\u00a0"}</small>
         </Link>)}
       </div>
       <section id="trip-panel" role="tabpanel" aria-labelledby={`trip-tab-${tab}`} className={styles.panel}>
