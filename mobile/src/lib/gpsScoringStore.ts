@@ -35,6 +35,18 @@ export function courseIsStale(saved: { version: string } | null, fresh: { versio
   return saved === null || saved.version !== fresh.version;
 }
 
+/**
+ * What to draw after the course download answers. `reply.course` is the parsed course from a 2xx reply (null otherwise).
+ * - a course: use it; `save` when it differs from the saved one.
+ * - 409 (not GPS-ready) or 401 (signed out): off.
+ * - 404 (a library outage reads the same), 5xx, no connection (0): keep the saved course; off only when none is saved.
+ */
+export function courseAfterFetch(saved: GpsScoringCourse | null, reply: { status: number; course: GpsScoringCourse | null }): { use: GpsScoringCourse | null; save: boolean; off: boolean } {
+  if (reply.course) return { use: reply.course, save: courseIsStale(saved, reply.course), off: false };
+  if (reply.status === 409 || reply.status === 401) return { use: null, save: false, off: true };
+  return { use: saved, save: false, off: saved === null };
+}
+
 /** A course from the server or from the phone, checked enough to draw from. null = not one. */
 export function parseCourse(raw: unknown): GpsScoringCourse | null {
   if (!isRecord(raw)) return null;
@@ -78,9 +90,15 @@ export async function saveCourse(course: GpsScoringCourse): Promise<void> {
   try { await AsyncStorage.setItem(courseKey(course.ref), JSON.stringify(course)); } catch { /* downloaded again next time */ }
 }
 
-export async function readRoundShots(roundKey: string): Promise<{ holes: HoleShots[]; pending: PendingSave[] }> {
-  try { return shotsFromSaved(await AsyncStorage.getItem(shotsKey(roundKey))); } catch { return { holes: [], pending: [] }; }
+/** A round's shots from a device store. null = the read itself failed (not the same as nothing saved: don't write over it). */
+export async function readRoundShotsFrom(device: { getItem(key: string): Promise<string | null> }, roundKey: string): Promise<{ holes: HoleShots[]; pending: PendingSave[] } | null> {
+  let text: string | null;
+  try { text = await device.getItem(shotsKey(roundKey)); } catch { return null; }
+  return shotsFromSaved(text);
 }
+
+/** null = the phone couldn't be read. */
+export const readRoundShots = (roundKey: string) => readRoundShotsFrom(AsyncStorage, roundKey);
 
 // One write at a time, so an older save can never land after a newer one.
 const writeShots = serializedWrites<{ roundKey: string; value: { holes: HoleShots[]; pending: PendingSave[] } | null }>(async ({ roundKey, value }) => {

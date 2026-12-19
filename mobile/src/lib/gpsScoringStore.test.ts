@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { HoleShots } from "@/lib/platform/golfGps/shots/model";
-import { courseFromSaved, courseIsStale, mergeHoles, queueSave, shotsFromSaved, type PendingSave } from "./gpsScoringStore.ts";
+import type { GpsScoringCourse } from "@/lib/platform/golfGps/courseMap/gpsScoringCourse";
+import { courseAfterFetch, courseFromSaved, courseIsStale, mergeHoles, queueSave, readRoundShotsFrom, shotsFromSaved, type PendingSave } from "./gpsScoringStore.ts";
 
 const tee = { lat: 32.9, lng: -96.8 };
 const pin = { lat: 32.901, lng: -96.801 };
@@ -78,4 +79,51 @@ test("nothing or junk saved reads as no shots", () => {
   assert.deepEqual(shotsFromSaved(null), { holes: [], pending: [] });
   assert.deepEqual(shotsFromSaved("{"), { holes: [], pending: [] });
   assert.deepEqual(shotsFromSaved(JSON.stringify([1, 2])), { holes: [], pending: [] });
+});
+
+const savedCourse: GpsScoringCourse = { ref: "gca:1", name: "Pine Hills", version: "v1", holes: [] };
+const newCourse: GpsScoringCourse = { ...savedCourse, version: "v2" };
+
+test("courseAfterFetch: 200 with the same version uses it and doesn't save", () => {
+  assert.deepEqual(courseAfterFetch(savedCourse, { status: 200, course: { ...savedCourse } }), { use: savedCourse, save: false, off: false });
+});
+
+test("courseAfterFetch: 200 with a new version replaces the saved one and saves it", () => {
+  assert.deepEqual(courseAfterFetch(savedCourse, { status: 200, course: newCourse }), { use: newCourse, save: true, off: false });
+  assert.deepEqual(courseAfterFetch(null, { status: 200, course: newCourse }), { use: newCourse, save: true, off: false });
+});
+
+test("courseAfterFetch: 401 and 409 switch off, even with a saved course", () => {
+  for (const status of [401, 409]) {
+    assert.deepEqual(courseAfterFetch(savedCourse, { status, course: null }), { use: null, save: false, off: true });
+    assert.deepEqual(courseAfterFetch(null, { status, course: null }), { use: null, save: false, off: true });
+  }
+});
+
+test("courseAfterFetch: 404, 500 and no connection keep the saved course", () => {
+  for (const status of [404, 500, 503, 0]) {
+    assert.deepEqual(courseAfterFetch(savedCourse, { status, course: null }), { use: savedCourse, save: false, off: false });
+  }
+});
+
+test("courseAfterFetch: 404, 500 and no connection with nothing saved are off", () => {
+  for (const status of [404, 500, 0]) {
+    assert.deepEqual(courseAfterFetch(null, { status, course: null }), { use: null, save: false, off: true });
+  }
+});
+
+test("readRoundShotsFrom: a failed read is null, not empty", async () => {
+  const broken = { getItem: async () => { throw new Error("disk"); } };
+  assert.equal(await readRoundShotsFrom(broken, "r1"), null);
+});
+
+test("readRoundShotsFrom: nothing saved is empty; saved shots read back under the round's key", async () => {
+  const keys: string[] = [];
+  const empty = { getItem: async (key: string) => { keys.push(key); return null; } };
+  assert.deepEqual(await readRoundShotsFrom(empty, "r1"), { holes: [], pending: [] });
+  assert.deepEqual(keys, ["balata-gps-shots:r1"]);
+  const full = { getItem: async () => JSON.stringify({ holes: [hole(2)], pending: [save(2)] }) };
+  const read = await readRoundShotsFrom(full, "r1");
+  assert.deepEqual(read?.holes.map((h) => h.hole), [2]);
+  assert.deepEqual(read?.pending.map((p) => p.hole), [2]);
 });

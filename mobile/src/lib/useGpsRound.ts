@@ -7,7 +7,7 @@ import type { HoleShots } from "@/lib/platform/golfGps/shots/model";
 import { parseHoleShots } from "@/lib/platform/golfGps/shots/parse";
 import { apiRaw } from "./api.ts";
 import {
-  courseIsStale, mergeHoles, parseCourse, parseMarker, queueSave, readCourse, readRoundShots, saveCourse, saveRoundShots,
+  courseAfterFetch, mergeHoles, parseCourse, parseMarker, queueSave, readCourse, readRoundShots, saveCourse, saveRoundShots,
   type PendingSave,
 } from "./gpsScoringStore.ts";
 
@@ -65,7 +65,7 @@ export function useGpsRound(roundId: string, courseRef: string | null, localKey?
     const mine = run.current;
     sending.current = true;
     try {
-      while (pending.current.length > 0) {
+      while (pending.current.length > 0 && course.current) {
         const next = pending.current[0];
         const reply = await call(`/api/rounds/shared/${encodeURIComponent(roundId)}/shots`, { method: "PUT", body: { hole: next.shots } });
         if (run.current !== mine) return;
@@ -94,34 +94,43 @@ export function useGpsRound(roundId: string, courseRef: string | null, localKey?
     if (!courseRef) { setState({ status: "off" }); return; }
     setState({ status: "loading" });
     const base = `/api/rounds/shared/${encodeURIComponent(roundId)}`;
+    // The downloads start at once; their answers are applied after the phone has been read.
+    const courseCall = call(`/api/courses/${encodeURIComponent(courseRef)}/gps-scoring`);
+    const markersCall = call(`${base}/markers`);
+    const shotsCall = call(`${base}/shots`);
     void (async () => {
-      const [saved, phone, courseReply, markersReply, shotsReply] = await Promise.all([
-        readCourse(courseRef),
-        readRoundShots(roundKey),
-        call(`/api/courses/${encodeURIComponent(courseRef)}/gps-scoring`),
-        call(`${base}/markers`),
-        call(`${base}/shots`),
-      ]);
+      const [saved, phone] = await Promise.all([readCourse(courseRef), readRoundShots(roundKey)]);
       if (run.current !== mine) return;
-      const fresh = parseCourse(okBody(courseReply)?.course);
-      let use: GpsScoringCourse | null;
-      if (fresh) {
-        use = fresh;
-        if (courseIsStale(saved, fresh)) void saveCourse(fresh);
-      } else if (courseReply.status === 409 || courseReply.status === 401) {
-        use = null;
-      } else {
-        // 404 (a library outage reads the same), no connection, or a server error: the saved shapes if there are any.
-        use = saved;
-      }
-      if (!use) { setState({ status: "off" }); return; }
-      course.current = use;
-      markers.current = markersFrom(okBody(markersReply)?.markers);
-      pending.current = phone.pending;
-      holes.current = mergeHoles(holesFrom(okBody(shotsReply)?.holes), phone.holes, phone.pending);
-      void keep();
-      show();
-      void flush();
+      // phone null = the read failed: start empty, but never write that over the phone's copy (it may hold unsent saves).
+      pending.current = phone?.pending ?? [];
+      holes.current = mergeHoles([], phone?.holes ?? [], pending.current);
+      // Weak signal is the normal case on a course: with saved shapes, the map is ready now and the downloads update it.
+      if (saved) { course.current = saved; show(); void flush(); }
+
+      void courseCall.then((reply) => {
+        if (run.current !== mine) return;
+        const next = courseAfterFetch(saved, { status: reply.status, course: parseCourse(okBody(reply)?.course) });
+        if (next.save && next.use) void saveCourse(next.use);
+        if (next.off || !next.use) { course.current = null; setState({ status: "off" }); return; }
+        const wasReady = course.current !== null;
+        course.current = next.use;
+        show();
+        if (!wasReady) void flush();
+      });
+      void markersCall.then((reply) => {
+        const body = okBody(reply);
+        if (run.current !== mine || !body) return;
+        markers.current = markersFrom(body.markers);
+        show();
+      });
+      void shotsCall.then((reply) => {
+        const body = okBody(reply);
+        if (run.current !== mine || !body) return;
+        // What is on the phone now (including holes saved since the screen opened) against the server's.
+        holes.current = mergeHoles(holesFrom(body.holes), holes.current, pending.current);
+        if (phone) void keep();
+        show();
+      });
     })();
     return () => { run.current++; };
   }, [roundId, courseRef, roundKey, keep, show, flush]);
