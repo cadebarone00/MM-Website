@@ -9,6 +9,7 @@ function validRoundRobinResults(value: unknown): boolean {
 import { COURSE_SHORT_NAME_MAX } from "./courseShortName";
 import { draftScheduleError } from "./draftSchedule";
 import { validBoxes, validStartedBoxes } from "./matchSelectionBoxes";
+import { MAX_PIN_SETTERS, PROFILE_ID } from "./tripGpsScoring";
 import type { SavedGolfTrip } from "./golfTripCreate";
 
 export type SetupValues = Record<string, unknown>;
@@ -24,12 +25,14 @@ export const setupDecode = (_key: string, value: unknown) => value && typeof val
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 export const datePlus = (date: string, days: number) => { const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
 const dayDifference = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86400000);
-const fields = new Set("teamWinBy teamWinCount teamsSaved allowSittingOut pastTrips scoringFieldsOff playerTotal localCompetitionType competitionTypeParked lockedComp teamChoiceSaved typePlayers teamNames teamColors teamPicks teamTotalChoice unevenTeams unevenSizes teamTie teamSelection draftDate draftTime draftType draftMethod draftCaptains matchSelectionResults completedMatchDrafts submittedTeams gameSettings dayCount roundsPerDay arrivalShift pickedCourses yardageCorrections roundTees compRounds skinsOn skinsRounds driveRounds pinRounds skinsPlayers compFormats teeTimes roundRobinResults matchSelections matchPerRound allRoundsMatch teePlayers teeMatches slotCourseNames courseShortNames golfOnArrival golfOnDeparture playerStats inAppScoring predictSettings gameRounds skinsScoring unlockedRounds endedEarly roundStartHoles competitionParked matchSelectionBoxes startedMatchBoxes pairsMode roundStats lockedTeams longestDriveOn closestPinOn roundGroups".split(" "));
-const bools = new Set("teamsSaved allowSittingOut teamChoiceSaved unevenTeams skinsOn matchPerRound golfOnArrival golfOnDeparture playerStats inAppScoring longestDriveOn closestPinOn".split(" "));
-const arrays = new Set("completedMatchDrafts pastTrips teamNames teamColors unevenSizes".split(" "));
+const fields = new Set("teamWinBy teamWinCount teamsSaved allowSittingOut pastTrips scoringFieldsOff playerTotal localCompetitionType competitionTypeParked lockedComp teamChoiceSaved typePlayers teamNames teamColors teamPicks teamTotalChoice unevenTeams unevenSizes teamTie teamSelection draftDate draftTime draftType draftMethod draftCaptains matchSelectionResults completedMatchDrafts submittedTeams gameSettings dayCount roundsPerDay arrivalShift pickedCourses yardageCorrections roundTees compRounds skinsOn skinsRounds driveRounds pinRounds skinsPlayers compFormats teeTimes roundRobinResults matchSelections matchPerRound allRoundsMatch teePlayers teeMatches slotCourseNames courseShortNames golfOnArrival golfOnDeparture playerStats inAppScoring predictSettings gameRounds skinsScoring unlockedRounds endedEarly roundStartHoles competitionParked matchSelectionBoxes startedMatchBoxes pairsMode roundStats lockedTeams longestDriveOn closestPinOn roundGroups teesAndPins pinSetters requireGpsScoring".split(" "));
+const bools = new Set("teamsSaved allowSittingOut teamChoiceSaved unevenTeams skinsOn matchPerRound golfOnArrival golfOnDeparture playerStats inAppScoring longestDriveOn closestPinOn requireGpsScoring".split(" "));
+const arrays = new Set("completedMatchDrafts pastTrips teamNames teamColors unevenSizes pinSetters".split(" "));
 const records = new Set("matchSelectionResults draftCaptains scoringFieldsOff typePlayers teamPicks lockedComp roundsPerDay pickedCourses yardageCorrections roundTees compRounds skinsRounds driveRounds pinRounds skinsPlayers compFormats teeTimes roundRobinResults matchSelections allRoundsMatch teePlayers teeMatches slotCourseNames courseShortNames gameSettings predictSettings gameRounds unlockedRounds endedEarly roundStartHoles competitionParked competitionTypeParked roundStats lockedTeams roundGroups".split(" "));
 const enums: Record<string, readonly unknown[]> = {
   pairsMode: ["match", "score"], teamWinBy: ["points", "strokes", "counting", "players"], skinsScoring: ["Gross", "Net"], teamTie: ["Retain", "Teams Tie", "Playoff"], teamSelection: [null, "Manual", "Draft", "Random"], draftType: ["Snake", "Straight"], draftMethod: ["Captain's Picks", "Duck Race"],
+  // GPS scoring (2026-12-18): who saves the shared tee and pin markers.
+  teesAndPins: ["setters", "own"],
 };
 const text = (value: unknown, max = 200): value is string => typeof value === "string" && value.length <= max;
 const int = (value: unknown, min = 0, max = 64): value is number => typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
@@ -97,7 +100,7 @@ function safeJson(value: unknown, depth = 0, field = ""): boolean {
   if (Array.isArray(value)) return value.length <= 2000 && value.every(item => safeJson(item, depth + 1));
   return object(value) && Object.keys(value).length <= (field === "outcomes" ? 2048 : 2000) && Object.entries(value).every(([key, item]) => !["__proto__", "constructor", "prototype"].includes(key) && safeJson(item, depth + 1, key));
 }
-/** Bounded, whitelisted presentation configuration. Never accepts profile/member IDs or score overrides. */
+/** Bounded, whitelisted presentation configuration. Never accepts score overrides. Profile ids are accepted only in lockedTeams, draftCaptains and pinSetters, each UUID-checked. */
 export function validSetup(value: unknown): value is SetupValues {
   if (!object(value) || JSON.stringify(value).length > 262144 || !safeJson(value)) return false;
   for (const [key, item] of Object.entries(value)) {
@@ -116,6 +119,8 @@ export function validSetup(value: unknown): value is SetupValues {
     if (key === "lockedTeams" && !Object.entries(item as SetupValues).every(([id, team]) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) && Number.isInteger(team) && Number(team) >= 0 && Number(team) < 64)) return false;
     // Team Draft captains: team number ("0" = Team A) → the captain's account (profile id).
     if (key === "draftCaptains" && !Object.entries(item as SetupValues).every(([team, id]) => /^([0-9]|[1-5][0-9]|6[0-3])$/.test(team) && typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))) return false;
+    // GPS scoring pin setters: up to MAX_PIN_SETTERS different accounts (profile ids).
+    if (key === "pinSetters" && !((item as unknown[]).length <= MAX_PIN_SETTERS && new Set(item as unknown[]).size === (item as unknown[]).length && (item as unknown[]).every(id => typeof id === "string" && PROFILE_ID.test(id)))) return false;
     // Match Selection results (saved by the server when a round finishes): round key → per match, Team A's and Team B's
     // players as member positions; completedMatchDrafts: the round keys that are done.
     if (key === "completedMatchDrafts" && !(item as unknown[]).every(round => typeof round === "string" && /^[0-9]{1,2}-[0-9]$/.test(round))) return false;
