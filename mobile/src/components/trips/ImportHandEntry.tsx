@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import * as Haptics from "expo-haptics";
 import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import type { FairwayResult, GreenResult, TripDraft } from "@/lib/platform/pastTripModel";
@@ -27,6 +27,21 @@ export function ImportHandEntry({ rounds, draft, update }: { rounds: SheetRound[
   // The box being typed in glows (owner 2026-12-19); `fresh` = nothing typed in it yet since it was tapped.
   const [focused, setFocused] = useState<string | null>(null);
   const fresh = useRef(false);
+  // A par 3 has no fairway box (owner 2026-12-19): clear any fairway left on one (filled in before its par was set,
+  // or pasted), so Next never stops on a box you can't see.
+  const stale = draft.scores.some((sc) => {
+    const pars = rounds.find((x) => x.number === sc.round)?.par ?? [];
+    return (sc.fairway ?? []).some((f, h) => f != null && pars[h] === 3);
+  });
+  useEffect(() => {
+    if (!stale) return;
+    update((d) => {
+      for (const sc of d.scores) {
+        const pars = rounds.find((x) => x.number === sc.round)?.par ?? [];
+        if (sc.fairway?.some((f, h) => f != null && pars[h] === 3)) sc.fairway = sc.fairway.map((f, h) => pars[h] === 3 ? null : f);
+      }
+    });
+  }, [stale, rounds, update]);
   if (!r) return null;
 
   const holes = Array.from({ length: r.holes }, (_, h) => h);
