@@ -5,6 +5,7 @@ import { createGolfCourseApiProvider } from "@/lib/platform/golfGps/providers/go
 import { libraryIdFromRef } from "@/lib/platform/golfGps/courseRefs";
 import { findLibraryCourse } from "@/lib/platform/golfGps/repository/courseLibrarySearch";
 import { getGpsProvisioner } from "@/lib/platform/golfGps/gpsProvisioningServer";
+import { libraryCourseGpsScoringReady } from "@/lib/platform/golfGps/courseMap/courseMapServer";
 
 /**
  * One picked course for Explore → Courses: GET /api/courses/<ref> (ref = the search result's handle).
@@ -19,6 +20,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ ref
       findSaved: (id) => findLibraryCourse(id),
       getDetail: (id) => libraryIdFromRef(id) ? Promise.resolve(null) : createGolfCourseApiProvider().getCourseDetail(id),
       canPrepare: (stored) => getGpsProvisioner().canPrepare(stored),
+      gpsScoringReady: (id) => libraryCourseGpsScoringReady(id),
     });
     if (!course) return NextResponse.json({ ok: false, code: "not_found" }, { status: 404, headers });
     return NextResponse.json({ ok: true, course }, { headers });

@@ -18,6 +18,7 @@ import { MAP_FEATURE_KINDS, MapInputError, parseFeatureInput, type MapFeatureKin
  *   PUT    /<id>/layers/<kind>             { source: "osm" | "balata" }
  *   PUT    /<id>/scorecard                 a scorecard fix
  *   PUT    /<id>/location   { lat, lng }   where the course is on the map
+ *   PUT    /<id>/gps-scoring { ready }     the "GPS scoring ready" switch (on only when the course is fully drawn)
  *   GET    /<id>/places?q=                 look a place up by name, to find where a course is
  */
 
@@ -35,6 +36,7 @@ export interface MapPlace { label: string; lat: number; lng: number }
 
 const MAX_BODY_BYTES = 256 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const GPS_SCORING_NOT_SET_UP = "Run supabase/course_gps_scoring_ready.sql to switch GPS scoring on.";
 const STORE_STATUS: Record<CourseMapStoreError["code"], number> = { not_set_up: 503, layer_is_osm: 409, stale_revision: 409, not_found: 404, failed: 500 };
 
 class HttpError extends Error { constructor(readonly status: number, message: string) { super(message); } }
@@ -160,6 +162,28 @@ async function route(request: Request, segments: string[], deps: CourseAdminDeps
     // 0, 0 is the sea off Africa: what a map hands back when nothing was actually picked.
     if (!inRange || (lat === 0 && lng === 0)) throw bad("That isn't a place on the map.");
     await deps.store.setLocation(id, { lat, lng }, userId);
+    return reply({ ok: true });
+  }
+  if (area === "gps-scoring" && segments.length === 2 && method === "PUT") {
+    const found = await course();
+    const { ready } = await readBody(request);
+    if (typeof ready !== "boolean") throw bad("Say whether GPS scoring is ready (true or false).");
+    if (ready) {
+      // Turning it on needs a fully drawn course. Turning it off always works.
+      let state: CourseMapState;
+      try { state = await deps.store.load(id); } catch (error) {
+        if (error instanceof CourseMapStoreError && error.code === "not_set_up") throw new HttpError(503, GPS_SCORING_NOT_SET_UP);
+        throw error;
+      }
+      const { gpsScoring } = buildCourseView(found, state);
+      if (!gpsScoring.canTurnOn) {
+        return reply({ ok: false, error: "This course isn't fully drawn yet.", problems: gpsScoring.problems, boundaryProblem: gpsScoring.boundaryProblem }, 409);
+      }
+    }
+    try { await deps.store.setGpsScoringReady(id, ready); } catch (error) {
+      if (error instanceof CourseMapStoreError && error.code === "not_set_up") throw new HttpError(503, GPS_SCORING_NOT_SET_UP);
+      throw error;
+    }
     return reply({ ok: true });
   }
   if (area === "scorecard" && segments.length === 2 && method === "PUT") {

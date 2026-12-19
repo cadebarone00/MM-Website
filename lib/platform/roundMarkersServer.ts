@@ -3,6 +3,7 @@ import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { isAppOrigin } from "@/lib/app/appCors";
 import { getCurrentProfileForRequest, tripProfileId } from "@/lib/profile/currentProfile";
 import type { GolfCoordinate } from "./golfGps/domain";
+import { libraryCourseGpsScoringReady } from "./golfGps/courseMap/courseMapServer";
 import { findLibraryCourse } from "./golfGps/repository/courseLibrarySearch";
 import type { HoleMarker, MarkerInput, MarkerScope } from "./golfGps/shots/markers";
 import { getGolfTripForProfile } from "./golfTripsServer";
@@ -78,11 +79,12 @@ export async function changeRoundMarker(profileId: string, scope: MarkerScope, r
 }
 
 /**
- * Is GPS scoring on for this library course? Task 6 adds the flag; until it is installed (and while this reads nothing)
- * every course answers false, so the marker routes answer 409.
+ * Is GPS scoring on for this library course? Only when HQ's "GPS scoring ready" switch is on AND the course is still
+ * fully drawn. Until supabase/course_gps_scoring_ready.sql is run (or on any failure) every course answers false, so
+ * the marker routes answer 409.
  */
-export async function courseGpsScoringReady(_courseId: string): Promise<boolean> {
-  return false;
+export async function courseGpsScoringReady(courseId: string): Promise<boolean> {
+  return libraryCourseGpsScoringReady(courseId);
 }
 
 /** The library course behind a search ref: whether GPS scoring is on, and where it is. A course we do not have is not ready. */

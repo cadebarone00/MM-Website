@@ -4,6 +4,7 @@ import { libraryIdFromRef } from "../courseRefs";
 import { getCourseLibrary } from "../repository/courseLibrary";
 import type { CourseAdminDeps, MapPlace } from "./adminApi";
 import { createCourseMapStore, type CourseMapStore } from "./courseMapStore";
+import { buildCourseView } from "./courseView";
 
 /**
  * The real wiring for the Course Library's map data. Server-only: Supabase is called with the service-role key (never
@@ -15,6 +16,21 @@ export function getCourseMapStore(): CourseMapStore {
     if (error) throw new Error(`${error.message}${error.details ? ` (${error.details})` : ""}`);
     return data;
   });
+}
+
+/**
+ * Is GPS scoring on for this library course? Only when HQ's switch is on AND the course is still fully drawn (a later
+ * edit can leave a switched-on course incomplete). A missing course, missing SQL or any failure answers false, never throws.
+ */
+export async function libraryCourseGpsScoringReady(courseId: string): Promise<boolean> {
+  try {
+    const course = (await getCourseLibrary().getCourseById(courseId))?.course;
+    if (!course) return false;
+    const view = buildCourseView(course, await getCourseMapStore().load(courseId));
+    return view.gpsScoringReady && view.gpsScoring.canTurnOn;
+  } catch {
+    return false;
+  }
 }
 
 /**
