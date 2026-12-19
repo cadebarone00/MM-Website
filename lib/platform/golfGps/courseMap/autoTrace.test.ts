@@ -74,3 +74,53 @@ test("fairway settings fill tree-shadow bites along the edge and give a smooth, 
   assert.equal(dents(fairway.ring), 0);
   assert.ok(fairway.ring.length < plain.ring.length, `${fairway.ring.length} dots vs ${plain.ring.length}`);
 });
+
+test("sand look: a tree shadow across a bunker is part of it, the shadow on the grass is not", () => {
+  const SAND_SHADE: [number, number, number] = [92, 94, 104], GRASS_SHADE: [number, number, number] = [30, 62, 28];
+  const inside = (x: number, y: number) => ((x - 100) / 50) ** 2 + ((y - 80) / 30) ** 2 <= 1;
+  // A shadow band over the right third of the bunker and on into the grass.
+  const shade = (x: number) => x > 125 && x < 175;
+  const img = photo(200, 160, (x, y) => (inside(x, y) ? (shade(x) ? SAND_SHADE : SAND) : shade(x) ? GRASS_SHADE : GRASS));
+  const plain = traceRegion(img, [80, 80])!;
+  const sand = traceRegion(img, [80, 80], { look: "sand", shadowReach: 40 })!;
+  assert.ok(span(plain.ring, 0) < 80, `plain trace stops at the shadow (${span(plain.ring, 0)})`);
+  assert.ok(span(sand.ring, 0) > 95, `sand trace includes the shadowed part (${span(sand.ring, 0)})`);
+  assert.ok(span(sand.ring, 1) < 66, `but not the shadow on the grass (${span(sand.ring, 1)})`);
+});
+
+test("grass look: lighter patches at the edge count, darker rough doesn't", () => {
+  const FAIRWAY: [number, number, number] = [120, 175, 100], LIGHT: [number, number, number] = [150, 196, 124], ROUGH: [number, number, number] = [88, 138, 76];
+  const img = photo(300, 300, (x, y) => {
+    if (x < 90 || x > 210) return ROUGH;
+    // Light dry patches sitting on the left edge.
+    if (x < 110 && ((y > 60 && y < 110) || (y > 180 && y < 240))) return LIGHT;
+    return (x + y) % 7 === 0 ? LIGHT : FAIRWAY; // speckle
+  });
+  const plain = traceRegion(img, [150, 150])!;
+  const fairway = traceRegion(img, [150, 150], { look: "grass", blur: 1 })!;
+  const inRing = (ring: PixelPoint[], [x, y]: PixelPoint) => ring.reduce((o, p, i) => {
+    const q = ring[(i + 1) % ring.length];
+    return (p[1] > y) !== (q[1] > y) && x < p[0] + ((y - p[1]) * (q[0] - p[0])) / (q[1] - p[1]) ? !o : o;
+  }, false);
+  assert.ok(!inRing(plain.ring, [96, 85]), "plain trace bites around the light patch");
+  assert.ok(inRing(fairway.ring, [96, 85]) && inRing(fairway.ring, [96, 210]), "fairway trace keeps both patches");
+  assert.ok(span(fairway.ring, 0) < 130, `and stays off the rough (${span(fairway.ring, 0)})`);
+});
+
+test("neck cut: a light strip bridging the fairway to a light area in the rough is snipped off", () => {
+  const FAIRWAY: [number, number, number] = [120, 175, 100], LIGHT: [number, number, number] = [150, 196, 124], ROUGH: [number, number, number] = [88, 138, 76];
+  const img = photo(400, 300, (x, y) => {
+    if (x >= 60 && x <= 180 && y >= 20 && y <= 280) return FAIRWAY;
+    if (x > 180 && x < 260 && y > 140 && y < 150) return LIGHT; // 10 px light strip out into the rough
+    if (x >= 260 && x <= 380 && y >= 60 && y <= 240) return LIGHT; // a big dry patch of rough
+    return ROUGH;
+  });
+  const opts = { look: "grass" as const, blur: 1, gap: 4, smoothing: 3 };
+  const loose = traceRegion(img, [120, 150], opts)!;
+  const cut = traceRegion(img, [120, 150], { ...opts, neck: 8 })!;
+  assert.ok(span(loose.ring, 0) > 250, `without it, it wanders into the dry patch (${span(loose.ring, 0)})`);
+  assert.ok(span(cut.ring, 0) < 135, `with it, only the fairway (${span(cut.ring, 0)})`);
+  assert.ok(span(cut.ring, 1) > 250, `and the whole fairway (${span(cut.ring, 1)})`);
+  // Tapping the thin part on purpose still traces it.
+  assert.ok(traceRegion(img, [220, 145], { ...opts, neck: 8 }), "a tap inside the strip still traces");
+});

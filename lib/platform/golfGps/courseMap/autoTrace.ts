@@ -7,6 +7,11 @@
  *      Colors are compared in Lab (how far apart they look to a person), `tolerance` = how far apart is still "same".
  *   3. Tidy: close small gaps (a flagstick, a rake, a speck of shadow) and fill holes inside.
  *   4. Follow the outer edge, then smooth it and trim the dots.
+ * What each kind looks like (owner 2026-12-18, `look`):
+ *   - sand: a tree shadow across a bunker is sand too: darker pixels count when they aren't green
+ *     (shadowed sand goes grey-blue, shadowed grass stays green), up to `shadowReach` pixels from lit sand.
+ *   - grass (fairways, greens, tees): mown grass is the lightest green around. Lighter patches (dry spots, mowing stripes) count easily,
+ *     darker (rough) counts hard, and anything not green never counts. `blur` evens out speckle first.
  * Pure maths, no browser: the HQ map hands it the pixels and turns the result back into map positions.
  */
 
@@ -37,6 +42,32 @@ function toLab(r: number, g: number, b: number): [number, number, number] {
   return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
 }
 
+/** 0 for grey or sand, about 0.3 for grass: how much greener a pixel is than its red and blue. */
+function greenness(r: number, g: number, b: number) { return (2 * g - r - b) / (r + g + b + 1); }
+
+/** Reads a pixel's color, averaged over a (2 * radius + 1) square when radius > 0 (evens out stripes and speckle).
+ *  Uses running totals (one pass over the picture), so any radius costs the same. */
+function colorReader(img: Pixels, radius: number): (p: number) => [number, number, number] {
+  const { width: W, height: H, data } = img;
+  if (radius <= 0) return (p) => [data[p * 4], data[p * 4 + 1], data[p * 4 + 2]];
+  // sums[(y + 1) * (W + 1) + (x + 1)] = total of every pixel above and left of (x, y), per channel.
+  const S = W + 1, sums = [new Float64Array(S * (H + 1)), new Float64Array(S * (H + 1)), new Float64Array(S * (H + 1))];
+  for (let c = 0; c < 3; c++) {
+    const t = sums[c];
+    for (let y = 0; y < H; y++) {
+      let row = 0;
+      for (let x = 0; x < W; x++) { row += data[(y * W + x) * 4 + c]; t[(y + 1) * S + x + 1] = t[y * S + x + 1] + row; }
+    }
+  }
+  return (p) => {
+    const x = p % W, y = (p - x) / W;
+    const x0 = Math.max(0, x - radius), x1 = Math.min(W, x + radius + 1), y0 = Math.max(0, y - radius), y1 = Math.min(H, y + radius + 1);
+    const n = (x1 - x0) * (y1 - y0);
+    const at = (t: Float64Array) => (t[y1 * S + x1] - t[y0 * S + x1] - t[y1 * S + x0] + t[y0 * S + x0]) / n;
+    return [at(sums[0]), at(sums[1]), at(sums[2])];
+  };
+}
+
 /** Traces the area around `seed`; null when the tap is off the picture or nothing sensible was found. */
 export function traceRegion(img: Pixels, seed: PixelPoint, opts: {
   tolerance?: number;
@@ -46,44 +77,78 @@ export function traceRegion(img: Pixels, seed: PixelPoint, opts: {
   smoothing?: number;
   /** Dots closer than this (pixels) to the line through their neighbors are dropped. */
   detail?: number;
+  /** What the area should look like (see the top of this file). */
+  look?: "sand" | "grass";
+  /** Average each pixel with this many (pixels) around it before comparing: evens out stripes and speckle. */
+  blur?: number;
+  /** sand: how far (pixels) a shadow may reach from lit sand. */
+  shadowReach?: number;
+  /** Cut necks narrower than about twice this (pixels) and keep only the side with the tap: a light patch that
+   *  bridges a fairway into the rough or another light area gets snipped off. */
+  neck?: number;
 } = {}): TraceResult | null {
-  const { width: W, height: H, data } = img;
+  const { width: W, height: H } = img;
   const sx = Math.round(seed[0]), sy = Math.round(seed[1]);
   if (sx < 0 || sy < 0 || sx >= W || sy >= H) return null;
   const tolerance = clampTolerance(opts.tolerance ?? AUTO_TRACE_TOLERANCE);
   const gap = opts.gap ?? 2;
 
-  // 1. Seed color: average of a 5 x 5 square.
-  let r = 0, g = 0, b = 0, n = 0;
-  for (let y = sy - 2; y <= sy + 2; y++) for (let x = sx - 2; x <= sx + 2; x++) {
+  const look = opts.look;
+  const color = colorReader(img, Math.max(0, Math.round(opts.blur ?? 0)));
+
+  // 1. Seed color: the middle value (per channel) of a square around the tap, so a stripe or speck under the finger
+  //    doesn't set it.
+  const half = Math.max(2, Math.round(opts.blur ?? 0));
+  const rs: number[] = [], gs: number[] = [], bs: number[] = [];
+  for (let y = sy - half; y <= sy + half; y++) for (let x = sx - half; x <= sx + half; x++) {
     if (x < 0 || y < 0 || x >= W || y >= H) continue;
-    const i = (y * W + x) * 4; r += data[i]; g += data[i + 1]; b += data[i + 2]; n++;
+    const [r, g, b] = color(y * W + x); rs.push(r); gs.push(g); bs.push(b);
   }
-  const [L0, A0, B0] = toLab(r / n, g / n, b / n);
+  const mid = (v: number[]) => v.sort((p, q) => p - q)[v.length >> 1];
+  const r0 = mid(rs), g0 = mid(gs), b0 = mid(bs);
+  const [L0, A0, B0] = toLab(r0, g0, b0);
+  const seedGreen = greenness(r0, g0, b0);
   const limit = tolerance * tolerance;
-  // Each pixel is judged once (0 = not yet, 1 = close, 2 = not).
+  // Each pixel is judged once: 1 = same, 3 = shadow (sand only), 2 = not.
   const judged = new Uint8Array(W * H);
-  const close = (p: number) => {
-    if (judged[p]) return judged[p] === 1;
-    const [L, A, B] = toLab(data[p * 4], data[p * 4 + 1], data[p * 4 + 2]);
-    const ok = (L - L0) ** 2 + (A - A0) ** 2 + (B - B0) ** 2 <= limit;
-    judged[p] = ok ? 1 : 2;
-    return ok;
+  const judge = (p: number) => {
+    if (judged[p]) return judged[p];
+    const [r, g, b] = color(p);
+    const [L, A, B] = toLab(r, g, b);
+    let dL = L - L0;
+    if (look === "grass") dL *= dL > 0 ? 0.45 : 1.15;
+    let verdict = dL * dL + (A - A0) ** 2 + (B - B0) ** 2 <= limit ? 1 : 2;
+    const green = greenness(r, g, b);
+    if (look === "grass" && green < 0.04) verdict = 2;
+    if (look === "sand") {
+      if (verdict === 1 && green > seedGreen + 0.08) verdict = 2;
+      else if (verdict === 2 && L < L0 - tolerance && L > 4 && green <= Math.max(seedGreen, 0) + 0.05 && Math.hypot(A, B) < 25) verdict = 3;
+    }
+    judged[p] = verdict;
+    return verdict;
   };
 
-  // 2. Grow from the tap.
+  // 2. Grow from the tap. Shadow pixels (sand) carry how far they are from lit sand and stop at `shadowReach`.
   const mask: Uint8Array = new Uint8Array(W * H);
-  const stack = new Int32Array(W * H);
-  const grow = (from: number, ok: (p: number) => boolean, into: Uint8Array) => {
-    let top = 0;
-    stack[top++] = from; into[from] = 1;
-    while (top) {
-      const p = stack[--top], x = p % W;
+  const reach = Math.max(0, Math.round(opts.shadowReach ?? 0));
+  const depth = new Uint16Array(look === "sand" ? W * H : 0);
+  const queue = new Int32Array(W * H);
+  {
+    let head = 0, tail = 0;
+    const start = sy * W + sx;
+    queue[tail++] = start; mask[start] = 1;
+    while (head < tail) {
+      const p = queue[head++], x = p % W;
       const next = [x > 0 ? p - 1 : -1, x < W - 1 ? p + 1 : -1, p >= W ? p - W : -1, p < W * (H - 1) ? p + W : -1];
-      for (const q of next) if (q >= 0 && !into[q] && ok(q)) { into[q] = 1; stack[top++] = q; }
+      for (const q of next) {
+        if (q < 0 || mask[q]) continue;
+        const v = judge(q);
+        if (v === 2) continue;
+        if (v === 3) { const d = depth[p] + 1; if (d > reach) continue; depth[q] = d; }
+        mask[q] = 1; queue[tail++] = q;
+      }
     }
-  };
-  grow(sy * W + sx, close, mask);
+  }
   // Did it reach the picture's edge? (Checked now: tidying below shaves the outermost pixels.)
   let touchesEdge = false;
   for (let x = 0; x < W && !touchesEdge; x++) touchesEdge = mask[x] === 1 || mask[(H - 1) * W + x] === 1;
@@ -96,7 +161,7 @@ export function traceRegion(img: Pixels, seed: PixelPoint, opts: {
   const cw = Math.min(W, maxX + gap + 3) - ox, ch = Math.min(H, maxY + gap + 3) - oy;
   const cropped = new Uint8Array(cw * ch);
   for (let y = 0; y < ch; y++) cropped.set(mask.subarray((y + oy) * W + ox, (y + oy) * W + ox + cw), y * cw);
-  const found = tidyAndFollow(cropped, cw, ch, sx - ox, sy - oy, gap);
+  const found = tidyAndFollow(cropped, cw, ch, sx - ox, sy - oy, gap, Math.max(0, Math.round(opts.neck ?? 0)));
   if (!found) return null;
   const path = found.path.map(([x, y]) => [x + ox, y + oy] as PixelPoint);
   const smooth = simplify(chaikin(simplify(averaged(path, opts.smoothing ?? 0), opts.detail ?? 1.2), true), 0.6);
@@ -105,7 +170,7 @@ export function traceRegion(img: Pixels, seed: PixelPoint, opts: {
 }
 
 /** Closes small gaps, fills holes, keeps the part joined to the tap and walks its outer edge (pixel corners, open loop). */
-function tidyAndFollow(start: Uint8Array, W: number, H: number, sx: number, sy: number, gap: number): { path: PixelPoint[]; area: number } | null {
+function tidyAndFollow(start: Uint8Array, W: number, H: number, sx: number, sy: number, gap: number, neck: number): { path: PixelPoint[]; area: number } | null {
   let mask = start;
   const stack = new Int32Array(W * H);
   const grow = (from: number, ok: (p: number) => boolean, into: Uint8Array) => {
@@ -118,7 +183,7 @@ function tidyAndFollow(start: Uint8Array, W: number, H: number, sx: number, sy: 
     }
   };
   // 3. Close small gaps (grow by `gap` then shrink by `gap`), then fill holes, then keep the part joined to the tap.
-  const spread = (src: Uint8Array, on: 0 | 1) => {
+  const spread = (src: Uint8Array, on: 0 | 1, gap: number) => {
     // on = 1: dilate (on if any pixel within `gap` is on). on = 0: erode (on only if every pixel within `gap` is on;
     // off the picture counts as off). Counts in a sliding window, so a big gap costs the same as a small one.
     const width = 2 * gap + 1, rows = new Uint8Array(W * H), out = new Uint8Array(W * H);
@@ -135,12 +200,27 @@ function tidyAndFollow(start: Uint8Array, W: number, H: number, sx: number, sy: 
     for (let x = 0; x < W; x++) pass((y) => rows[y * W + x], (y, v) => { out[y * W + x] = v; }, H);
     return out;
   };
-  if (gap > 0) mask = spread(spread(mask, 1), 0);
+  const seedP = sy * W + sx;
+  if (gap > 0) mask = spread(spread(mask, 1, gap), 0, gap);
   const outside = new Uint8Array(W * H);
   for (let x = 0; x < W; x++) for (const y of [0, H - 1]) { const p = y * W + x; if (!mask[p] && !outside[p]) grow(p, (q) => !mask[q], outside); }
   for (let y = 0; y < H; y++) for (const x of [0, W - 1]) { const p = y * W + x; if (!mask[p] && !outside[p]) grow(p, (q) => !mask[q], outside); }
   for (let p = 0; p < W * H; p++) if (!outside[p]) mask[p] = 1;
-  const seedP = sy * W + sx;
+  // Neck cut, after gaps and holes are filled (so tree shadows inside don't count as thin): shrink by `neck`
+  // (thin bridges vanish), keep the piece by the tap, grow it back, and keep only what
+  // was there to start with. Skipped when the tap itself sits in a thin part (it was meant).
+  if (neck > 0) {
+    const core = spread(mask, 0, neck);
+    let from = -1;
+    for (let y = Math.max(0, sy - neck); y <= Math.min(H - 1, sy + neck) && from < 0; y++)
+      for (let x = Math.max(0, sx - neck); x <= Math.min(W - 1, sx + neck); x++) if (core[y * W + x]) { from = y * W + x; break; }
+    if (from >= 0) {
+      const piece = new Uint8Array(W * H);
+      grow(from, (q) => core[q] === 1, piece);
+      const back = spread(piece, 1, neck);
+      if (back[seedP]) mask = mask.map((v, p) => (v && back[p] ? 1 : 0));
+    }
+  }
   if (!mask[seedP]) return null;
   const region = new Uint8Array(W * H);
   grow(seedP, (q) => mask[q] === 1, region);

@@ -1,3 +1,20 @@
+HQ Map tab: the hole checklist moves below the map (in columns) so the map keeps its full width next to the tools panel (owner 2026-12-18).
+
+HQ Map tab: the drawing buttons (Tee, Green, Bunker, Fairway, …) and all their options sit in a panel on the right of the map that stays in view (owner 2026-12-18); narrow screens stack it above the map.
+
+## PROPOSED (owner 2026-12-18): Fairway Auto-Trace follows the hole line
+**Side:** Website (Balata HQ Map tab).
+- Problem: fairway and rough are nearly the same green in the USGS photos, so filling by color spreads into the rough and gives shapes no fairway has.
+- New fairway Auto-Trace: tap the fairway; it uses that hole's hole line (needs one drawn) as the spine. Every 2 m along the line it looks left and right for where the mown fairway color ends, then evens those widths out along the hole, so the result is always a smooth band.
+- Fairway rules: each side 6 to 35 m from the line; width changes gradually (no sudden bites or bulges); bunkers along the edge are left outside; the band starts and ends where the line stops being on fairway (rough in front of the tee, the green at the end).
+- Same Tighter / Looser / Smooth / Undo; dots stay draggable. No hole line: "Draw the hole line first."
+- Greens, bunkers, water and tees keep the current color fill (it works for those).
+- Done: on made-up photos with almost-same rough it gives a smooth band of the right width; on real photos it stays on the fairway; all checks pass.
+
+HQ Auto-Trace fairways cut necks (owner 2026-12-18): any strip narrower than about 10 m is snipped and only the side with the tap is kept, so a light patch can't lead the fairway trace into the rough (a tap inside a thin strip still traces it).
+
+HQ Auto-Trace knows what each area looks like (owner 2026-12-18): bunkers count tree shadows across the sand as sand (not shadows on the grass); fairways, greens and tees count lighter patches but not darker rough or anything not green, after evening out speckle; the starting color is the middle value around the tap.
+
 Freehand on the Mac back to how it was (owner 2026-12-18): click, move along the edge, click to finish; dragging moves the map; no pieces / Done. Touch screens (iPad) keep tracing in pieces with the map locked to two fingers.
 
 Auto-Trace bar (owner 2026-12-18): Smooth and Undo (delete) for the last traced shape sit next to Tighter / Looser; any other shape is edited or deleted after Done (click it, use its card).

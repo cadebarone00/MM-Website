@@ -76,7 +76,8 @@ export function CourseWorkspace({ courseId }: { courseId: string }) {
           <span>{t.label}</span><small>{t.live ? "Live" : "Coming soon"}</small>
         </button>)}
       </div>
-      <div className={c.workspace} data-wide={tab === "route"}>
+      {/* Map tab (owner 2026-12-18): the drawing tools sit right of the map, so the checklist moves below it to keep the map full size. */}
+      <div className={c.workspace} data-wide={tab === "route" || tab === "map"}>
         <section className={c.stage} aria-label={TABS.find((t) => t.key === tab)!.label}>
           {tab === "route" && <CourseRouting view={view} reload={reload} />}
           {tab === "scorecard" && <ScorecardTab view={view} hole={hole} reload={reload} />}

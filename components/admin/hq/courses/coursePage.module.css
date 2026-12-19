@@ -152,3 +152,12 @@ button.checkRow[aria-pressed="true"]{background:#e3eedd;box-shadow:inset 2px 0 0
 
 /* The Balata 3D kit inside the 3D tab: one fixed size, whatever is loading. */
 .kitBox{position:relative;height:min(72vh,680px);min-height:460px;border-radius:8px;overflow:hidden}
+/* Map tab: map on the left, drawing tools on the right (owner 2026-12-18). Narrow screens stack the tools above. */
+.mapArea{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:10px;align-items:start}
+.sidePanel{position:sticky;top:10px;display:grid;gap:8px;max-height:calc(100vh - 20px);overflow:auto;align-content:start}
+.sidePanel .toolbar{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.sidePanel .toolButton{justify-content:flex-start}
+.sidePanel .toolOptions{gap:8px;padding:8px 10px}
+@media (max-width:820px){.mapArea{grid-template-columns:1fr}.sidePanel{position:static;order:-1;max-height:none}}
+.workspace[data-wide="true"] .checklist ul{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.workspace[data-wide="true"] .checklist li[data-required="true"]:nth-of-type(3){padding-bottom:0;border-bottom:0}
