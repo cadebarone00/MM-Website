@@ -1,6 +1,14 @@
 import type { SetupBasis } from "../platform/savedTripSetup.ts";
 import { tripSchedule } from "../platform/tripScheduleView.ts";
 
+/**
+ * `?sample=1` opens the dev sample trip (edits kept in memory) on the local dev server only. Anywhere else the page loads
+ * the real trip and saves for real, whatever the query says.
+ */
+export function isSampleTrip(sampleAsked: boolean, nodeEnv: string | undefined): boolean {
+  return sampleAsked && nodeEnv === "development";
+}
+
 /** The round numbers dated `today` (at most two a day). Pure, so it can be tested; tripDashboard.ts re-exports it. */
 export function todaysRounds(values: Record<string, unknown>, basis: SetupBasis, today: string): number[] {
   return tripSchedule(values, basis).slots.filter((slot) => slot.date === today).map((slot) => slot.number);

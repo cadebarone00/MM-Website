@@ -2,7 +2,7 @@
 
 import hq from "@/components/admin/hq/hq.module.css";
 import s from "./tripSchedule.module.css";
-import { Dash, TeeDot, showYards } from "./TripRoundPanel";
+import { Dash, TeeDot, showYards } from "./tripParts";
 
 /** One tee box of a course: total yards from GET /api/courses/<ref>, rating and slope from GET /api/rounds/course/<ref>. */
 export type TeeRow = { name: string; yards: number | null; rating: number | null; slope: number | null };

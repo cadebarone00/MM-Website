@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Panel } from "@/components/admin/hq/HqUi";
-import { teeColor } from "@/components/admin/hq/courses/ScorecardTab";
 import type { CourseHit } from "@/lib/platform/golfGps/courseRefs";
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
@@ -15,33 +14,10 @@ import type { Saver } from "@/lib/website/tripSetupSaver";
 import { CoursePicker, hitPlace } from "./CoursePicker";
 import { RoundTeeTable, fetchCourseTees, type CourseTees } from "./RoundTeeTable";
 import { RoundTeeTimes } from "./RoundTeeTimes";
+import { Dash, Parts, TeeDot, dayHeading, formatParts, showYards } from "./tripParts";
 import hq from "@/components/admin/hq/hq.module.css";
 import c from "@/components/admin/hq/courses/coursePage.module.css";
 import s from "./tripSchedule.module.css";
-
-/** "2027-02-04" → "Thu Feb 4". Read at noon local time so the day never slips. */
-export function dayHeading(iso: string): string {
-  const d = new Date(`${iso}T12:00:00`);
-  if (Number.isNaN(d.getTime())) return iso;
-  const part = (options: Intl.DateTimeFormatOptions) => d.toLocaleDateString("en-US", options);
-  return `${part({ weekday: "short" })} ${part({ month: "short" })} ${part({ day: "numeric" })}`;
-}
-
-/** 6037 → "6,037". */
-export const showYards = (yards: number) => yards.toLocaleString("en-US");
-
-/** Shown where a column would otherwise be empty. */
-export const Dash = () => <span className={s.dash}>–</span>;
-
-/** Short pieces side by side with space between (the owner's rule: never join them with a dot). */
-export function Parts({ items }: { items: string[] }) {
-  return <span className={s.parts}>{items.map((item, i) => <span key={i}>{i > 0 && " "}{item}</span>)}</span>;
-}
-
-/** The format line comes joined with " · " (roundFormatLine); the page shows its parts separately instead. */
-export const formatParts = (format: string) => format.split(" · ").filter(Boolean);
-
-export const TeeDot = ({ tee }: { tee: string }) => <span className={c.teeDot} style={{ background: teeColor(tee) }} aria-hidden />;
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return <div><dt>{label}</dt><dd>{children}</dd></div>;
@@ -146,7 +122,6 @@ export function TripRoundEditor(props: RoundEditorProps) {
   const guard = working || busy ? "busy" : dirty ? "dirty" : null;
   useEffect(() => { onGuard(guard); }, [guard, onGuard]);
   useEffect(() => () => onGuard(null), [onGuard]);
-
   if (!opening || !draft) return <NoRound />;
   const locks = row?.locks ?? null;
   const roundLocked = !!locks?.round;
@@ -189,7 +164,10 @@ export function TripRoundEditor(props: RoundEditorProps) {
     let flash: string | null = null;
     const pars = tees?.status === "ready" ? tees.pars : null;
     const number = tripSchedule(done.after, basis).slots.find((slot) => slot.key === done.key)?.number;
-    if (!props.local && pars && number && courseOrTeeChanged(opening, draft, key)) flash = await confirmPars(props.tripId, number, pars);
+    if (!props.local && draft.course.ref && courseOrTeeChanged(opening, draft, key)) {
+      if (tees?.status === "failed") flash = "The round saved, but its pars couldn't be checked. Open the round and pick the course again.";
+      else if (pars && number) flash = await confirmPars(props.tripId, number, pars);
+    }
     if (done.key !== key) setMoved(true);
     else { const next = openingDraft(done.after, basis, done.key) ?? draft; setOpening(next); setDraft(next); }
     setWorking(null);

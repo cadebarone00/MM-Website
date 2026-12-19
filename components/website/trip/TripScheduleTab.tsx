@@ -8,13 +8,12 @@ import { followRound, scheduleRows, showTeeTime, type RoundTag, type ScheduleRow
 import { savedTee } from "@/lib/website/tripRoundDraft";
 import { useTripSetupSave } from "@/lib/website/useTripSetupSave";
 import type { WebsiteTrip } from "@/lib/website/tripDashboard";
-import { Dash, NoRound, Parts, TeeDot, TripRoundEditor, TripRoundPanel, dayHeading, formatParts, showYards, type RoundSaved } from "./TripRoundPanel";
+import { NoRound, TripRoundEditor, TripRoundPanel, type RoundSaved } from "./TripRoundPanel";
+import { Dash, Parts, TeeDot, dayHeading, formatParts, localToday, showYards } from "./tripParts";
 import hq from "@/components/admin/hq/hq.module.css";
 import c from "@/components/admin/hq/courses/coursePage.module.css";
 import s from "./tripSchedule.module.css";
 
-/** The viewer's own date, "YYYY-MM-DD" (rounds are planned in the trip's local days). */
-export const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const noSubscribe = () => () => {};
 /** The server can't know the viewer's date, so the first paint uses its own and the browser's follows right after (no hydration mismatch). */
 const serverToday = () => new Date().toISOString().slice(0, 10);
@@ -31,7 +30,7 @@ export function TripScheduleTab({ data, round, sampleQuery }: { data: WebsiteTri
   const pathname = usePathname();
   const router = useRouter();
   const today = useSyncExternalStore(noSubscribe, localToday, serverToday);
-  const { values, basis, busy, stopped, save } = useTripSetupSave(data.trip.id, data.setup, !!sampleQuery);
+  const { values, basis, busy, stopped, save } = useTripSetupSave(data.trip.id, data.setup, data.sample);
   // Yards of a just-saved tee, shown until the server's reload brings them (kept while that round still has that tee).
   const [savedYards, setSavedYards] = useState<Record<string, { tee: string | null; yards: number }>>({});
   const yards = useMemo(() => {
@@ -58,34 +57,40 @@ export function TripScheduleTab({ data, round, sampleQuery }: { data: WebsiteTri
   const go = useCallback((href: string) => {
     if (new URL(href, location.href).pathname === pathname) router.replace(href, { scroll: false }); else router.push(href);
   }, [pathname, router]);
+  // The round open now (null once this tab is gone). A save's result moves the address only if the viewer is still on the
+  // round it saved, so leaving during a save (browser back) isn't undone when the save finishes.
+  const here = useRef<string | null>(round);
+  useEffect(() => { here.current = round; return () => { here.current = null; }; }, [round]);
   const onSaved = useCallback((saved: RoundSaved) => {
     const { from, key, tee, yards: shown, flash: text } = saved;
     // A round that moved days shifts others' keys, so yards kept for them no longer fit.
     setSavedYards((kept) => ({ ...(from && from !== key ? {} : kept), ...(shown !== null ? { [key]: { tee, yards: shown } } : {}) }));
     setFlash(text ? { key, text } : null);
-    if (key !== round) go(roundHref(key));
+    if (here.current === (from ?? "new") && key !== from) go(roundHref(key));
     router.refresh();
-  }, [go, round, roundHref, router]);
+  }, [go, roundHref, router]);
   const onRemoved = useCallback((key: string) => {
     setSavedYards({}); setFlash(null);
-    go(roundHref(followRound(round, key)));
+    if (here.current === key) go(roundHref(followRound(here.current, key)));
     router.refresh();
-  }, [go, round, roundHref, router]);
+  }, [go, roundHref, router]);
   const onChanged = useCallback(() => router.refresh(), [router]);
 
-  // Don't lose a draft: links (rows, tabs, Add round, the rest of the page) ask first; leaving the page asks the browser's way.
+  // Don't lose a draft: links (rows, tabs, Add round, the rest of the page) ask first, and do nothing while a save runs;
+  // leaving the page asks the browser's way.
   useEffect(() => {
     if (!guard) return;
     const onUnload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
     const onClick = (event: MouseEvent) => {
-      if (guard !== "dirty" || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
       if (!(link instanceof HTMLAnchorElement) || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
       const url = new URL(link.href, location.href);
       if (url.origin !== location.origin || url.href === location.href) return;
       // Before Next's own link handler (on React's root) sees it.
       event.preventDefault(); event.stopPropagation();
-      setLeaving(url.pathname + url.search + url.hash);
+      // While a save is running the click is ignored: the save's own move to the saved round would pull the viewer back.
+      if (guard === "dirty") setLeaving(url.pathname + url.search + url.hash);
     };
     window.addEventListener("beforeunload", onUnload);
     document.addEventListener("click", onClick, true);
@@ -120,7 +125,7 @@ export function TripScheduleTab({ data, round, sampleQuery }: { data: WebsiteTri
         </div>}
         {editing
           ? <TripRoundEditor key={round} roundKey={open?.key ?? null} row={open} values={values} basis={basis} tripId={data.trip.id} players={data.players}
-            local={!!sampleQuery} save={save} busy={busy} stopped={stopped} flash={flash && flash.key === round ? flash.text : null}
+            local={data.sample} save={save} busy={busy} stopped={stopped} flash={flash && flash.key === round ? flash.text : null}
             onSaved={onSaved} onRemoved={onRemoved} onChanged={onChanged} onGuard={setGuard} />
           : open ? <TripRoundPanel row={open} /> : <NoRound />}
       </aside>

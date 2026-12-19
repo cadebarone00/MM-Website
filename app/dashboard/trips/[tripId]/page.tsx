@@ -26,5 +26,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const asked = isTab(query.tab) ? query.tab : "schedule";
   const tab: TripTab = asked === "organizer" && !data.isOrganizer ? "schedule" : asked;
   const round = typeof query.round === "string" && (ROUND.test(query.round) || query.round === "new") ? query.round : null;
-  return <WebsiteTripDashboard data={data} sampleQuery={sample ? "?sample=1" : ""} tab={tab} round={round} />;
+  // Links keep ?sample=1 only when the loader really gave the dev sample (never in production, where it loads the real trip).
+  return <WebsiteTripDashboard data={data} sampleQuery={sample && data.sample ? "?sample=1" : ""} tab={tab} round={round} />;
 }

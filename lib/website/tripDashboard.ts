@@ -13,7 +13,7 @@ import { findLibraryCourse } from "@/lib/platform/golfGps/repository/courseLibra
 import { createGolfCourseApiProvider } from "@/lib/platform/golfGps/providers/golfCourseApi/provider";
 import { getGpsProvisioner } from "@/lib/platform/golfGps/gpsProvisioningServer";
 import { libraryCourseGpsScoringReady } from "@/lib/platform/golfGps/courseMap/courseMapServer";
-import { teeLookups, todaysRounds, totalYardsOf } from "@/lib/website/tripToday";
+import { isSampleTrip, teeLookups, todaysRounds, totalYardsOf } from "@/lib/website/tripToday";
 import { spectatorTrip, type WatchView } from "@/lib/platform/watchView";
 import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
 import { sampleLiveSavedTrip, sampleLiveTrip } from "@/lib/dev/sampleLive";
@@ -44,12 +44,14 @@ export interface WebsiteTrip {
   mod: TripMod | null;
   /** Accepted members. */
   players: number;
+  /** The local dev sample trip: edits stay in memory and nothing is sent to the server. Only ever true in development. */
+  sample: boolean;
 }
 export type WebsiteTripLoad = WebsiteTrip | "signed-out" | "unfinished" | "not-found" | "failed";
 
 export { todaysRounds };
 
-type Extras = Pick<WebsiteTrip, "role" | "canEdit" | "setup" | "scoring" | "teeYards">;
+type Extras = Pick<WebsiteTrip, "role" | "canEdit" | "setup" | "scoring" | "teeYards" | "sample">;
 
 /** One course's tee sets, the same way GET /api/courses/[ref] reads them. A failed or thrown lookup is null (never fails the page). */
 async function courseTeeSets(ref: string): Promise<{ name: string; totalYards?: number }[] | null> {
@@ -101,11 +103,11 @@ function shape(saved: SavedGolfTrip, displayName: string, isOrganizer: boolean, 
  * settings count as saveable so the schedule's editing can be tried (the page's saver sends nothing in sample mode).
  */
 function sampleExtras(trip: SavedGolfTrip): Extras {
-  return { role: "organizer", canEdit: true, setup: { ...initialSetup(trip), available: true }, scoring: {}, teeYards: {} };
+  return { role: "organizer", canEdit: true, setup: { ...initialSetup(trip), available: true }, scoring: {}, teeYards: {}, sample: true };
 }
 
 export async function loadWebsiteTrip(tripId: string, sample = false, today = new Date().toISOString().slice(0, 10)): Promise<WebsiteTripLoad> {
-  if (sample && process.env.NODE_ENV === "development") {
+  if (isSampleTrip(sample, process.env.NODE_ENV)) {
     const { trip } = sampleLiveSavedTrip({ visibility: "link", playersCanShare: true, organizer: true });
     return shape(trip, "Sample Golfer", true, sampleLiveTrip(), sampleExtras(trip));
   }
@@ -138,7 +140,7 @@ export async function loadWebsiteTrip(tripId: string, sample = false, today = ne
     // A copy: spectatorTrip only keeps what the board needs. Members see the trip's place, so it rides along.
     const watch: WatchView = { kind: "trip", trip: { ...spectatorTrip(trip, boardScore, setup, trip.trip.id), place: trip.trip.destination.trim() || null } };
     const role = viewer.isOrganizer ? "organizer" : canEdit ? "co-organizer" : "player";
-    return shape(trip, current.profile.displayName, viewer.isOrganizer, watch, { role, canEdit, setup, scoring, teeYards });
+    return shape(trip, current.profile.displayName, viewer.isOrganizer, watch, { role, canEdit, setup, scoring, teeYards, sample: false });
   } catch (error) {
     console.error("Website trip failed:", error instanceof Error ? error.message : error);
     return "failed";

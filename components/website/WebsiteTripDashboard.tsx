@@ -9,7 +9,8 @@ import { ProfileAvatar } from "@/components/profile/ProfileAvatar";
 import { GolfTripStats } from "@/components/platform/GolfTripStats";
 import { LiveTvBoard } from "@/components/tap-in/LiveTvBoard";
 import { Badge, EmptyState, Panel } from "@/components/admin/hq/HqUi";
-import { TripScheduleTab, localToday } from "./trip/TripScheduleTab";
+import { TripScheduleTab } from "./trip/TripScheduleTab";
+import { localToday } from "./trip/tripParts";
 import { tvFromWatch } from "@/lib/platform/liveTvFromWatch";
 import { tapInStats } from "@/lib/platform/tapInStats";
 import type { WebsiteTrip } from "@/lib/website/tripDashboard";
@@ -32,6 +33,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 
 /** The small line under each tab's name. Blank (kept one line tall) when there is nothing to say. */
 function tabStatus(tab: TripTab, data: WebsiteTrip): string {
+  // From the server's data: after a save it updates when router.refresh() lands; on the in-memory sample trip it stays as loaded.
   if (tab === "schedule") return data.rounds.length === 0 ? "No rounds yet" : count(data.rounds.length, "round", "rounds");
   if (tab === "competition") return "Live board";
   if (tab === "players") return `${data.players} joined`;
@@ -78,7 +80,7 @@ export function WebsiteTripDashboard({ data, sampleQuery, tab, round }: { data: 
       <section id="trip-panel" role="tabpanel" aria-labelledby={`trip-tab-${tab}`} className={styles.panel}>
         {/* Keyed by trip: the schedule's saver is created once per mount. */}
         {tab === "schedule" ? <TripScheduleTab key={trip.id} data={data} round={round} sampleQuery={sampleQuery} />
-          : tab === "competition" ? <CompetitionTab data={data} live={!sampleQuery} />
+          : tab === "competition" ? <CompetitionTab data={data} live={!data.sample} />
           : tab === "players" ? <PlayersTab data={data} />
           : <OrganizerTab data={data} />}
       </section>

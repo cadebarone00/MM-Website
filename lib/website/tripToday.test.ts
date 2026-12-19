@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { teeLookups, todaysRounds, totalYardsOf } from "./tripToday.ts";
+import { isSampleTrip, teeLookups, todaysRounds, totalYardsOf } from "./tripToday.ts";
 import type { SetupBasis } from "../platform/savedTripSetup.ts";
 
 const basis: SetupBasis = { startDate: "2027-04-22", endDate: "2027-04-24", rounds: [] };
@@ -36,4 +36,12 @@ test("totalYardsOf: finds the tee, ignores case, null when missing", () => {
   assert.equal(totalYardsOf(sets, "blue"), 6800);
   assert.equal(totalYardsOf(sets, "White"), null);
   assert.equal(totalYardsOf(sets, "Red"), null);
+});
+
+test("the sample trip only opens on the local dev server: ?sample=1 elsewhere is the real trip", () => {
+  assert.equal(isSampleTrip(true, "development"), true);
+  assert.equal(isSampleTrip(true, "production"), false);
+  assert.equal(isSampleTrip(true, "test"), false);
+  assert.equal(isSampleTrip(true, undefined), false);
+  assert.equal(isSampleTrip(false, "development"), false);
 });
