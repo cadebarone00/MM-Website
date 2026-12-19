@@ -15,15 +15,29 @@ test("hole states", () => {
 test("holes still needing shots, for 18 and for 9", () => {
   const done = { ...holeOf([{ end: PIN, lie: "green", holed: true }]), ending: "holed" as const };
   const round = Array.from({ length: 18 }, (_, i) => ([1, 6, 10].includes(i) ? undefined : { ...done, hole: i + 1 }));
-  assert.deepEqual(holesNeedingShots(round, 18), [2, 7, 11]);
-  assert.deepEqual(holesNeedingShots(round, 9), [2, 7]);
-  assert.deepEqual(holesNeedingShots([], 18), Array.from({ length: 18 }, (_, i) => i + 1));
+  const nums = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  assert.deepEqual(holesNeedingShots(round, nums(1, 18)), [2, 7, 11]);
+  assert.deepEqual(holesNeedingShots(round, nums(1, 9)), [2, 7]);
+  assert.deepEqual(holesNeedingShots(round, nums(10, 18)), [11]);
+  assert.deepEqual(holesNeedingShots([], nums(1, 18)), nums(1, 18));
+});
+test("holes are matched by number, not by position", () => {
+  const done = (hole: number) => ({ ...holeOf([{ end: PIN, lie: "green", holed: true }]), hole, ending: "holed" as const });
+  assert.deepEqual(holesNeedingShots([done(3), done(1)], [1, 2, 3]), [2]);
+  assert.deepEqual(holesNeedingShots([null, done(2)], [1, 2]), [1]);
+});
+test("a hole typed on the card still needs its shots", () => {
+  const typed = { ...holeOf([{ end: PIN, lie: "green", holed: true }]), ending: "holed" as const, manual: true };
+  assert.equal(holeGpsState(typed), "in_progress");
+  assert.equal(holeGpsState({ ...holeOf([]), manual: true }), "none");
+  assert.deepEqual(holesNeedingShots([typed], [1]), [1]);
 });
 test("typed score against the dots", () => {
   const six = { ...holeOf([...Array(5).fill({ end: at(100, 0), lie: "rough" }), { end: PIN, lie: "green", holed: true }]), ending: "holed" as const };
   assert.equal(scoreMismatch(5, six), true);
   assert.equal(scoreMismatch(6, six), false);
   assert.equal(scoreMismatch(null, six), false);
+  for (const bad of [NaN, 0, 2.5]) assert.equal(scoreMismatch(bad, six), false);
   assert.equal(scoreMismatch(5, { ...holeOf([]), ending: "picked_up", typedStrokes: 7 }), false);
   assert.equal(scoreMismatch(5, holeOf([{ end: at(250, 0), lie: "fairway" }])), false);
 });

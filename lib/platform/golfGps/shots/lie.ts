@@ -8,7 +8,7 @@ const METERS_PER_DEGREE_LNG = 111320;
 
 type Xy = [x: number, y: number];
 /** Every polygon of a shape as a list of rings (outline first, cut-outs after). Non-polygon shapes have none. */
-function polygonsOf(feature: CourseMapFeature): Position[][][] {
+export function polygonsOf(feature: CourseMapFeature): Position[][][] {
   const { geometry } = feature;
   if (geometry.type === "Polygon") return [geometry.coordinates];
   if (geometry.type === "MultiPolygon") return geometry.coordinates;
