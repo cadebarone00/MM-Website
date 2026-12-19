@@ -28,6 +28,8 @@ const MAGNIFIER_ZOOM = 2;
 const PIN_TAP_RADIUS = 22;
 const TAP_SLOP = 8;
 const DOT_RADIUS = 10;
+/** A drag that starts this close to a dot moves that dot instead of placing the next shot. */
+const DOT_GRAB_RADIUS = 22;
 
 type Xy = { x: number; y: number };
 type Size = { width: number; height: number };
@@ -42,6 +44,11 @@ export interface HoleMapProps {
   marker?: { kind: "tee" | "pin"; point: GolfCoordinate } | null;
   showMe: boolean;
   onDrag(point: GolfCoordinate): void; onDrop(point: GolfCoordinate): void; onTapPin(): void;
+  /**
+   * Called first on every gesture. `nearDotKey`: the dot within 22pt of the finger (none while a marker is set); that
+   * dot is then drawn under the finger in its own place in the line, instead of a new dot after the last.
+   */
+  onDragStart?(point: GolfCoordinate, nearDotKey: string | null): void;
 }
 
 /** Fits the hole (or the green) into the box, tee-to-pin pointing up. */
@@ -77,6 +84,7 @@ export function HoleMap(props: HoleMapProps) {
   const { features, tee, pin, zoom, dots, drag, marker, showMe } = props;
   const [size, setSize] = useState<Size | null>(null);
   const [finger, setFinger] = useState<Xy | null>(null);
+  const [movingKey, setMovingKey] = useState<string | null>(null);
   const me = useMyLocation(showMe);
 
   const frame = useMemo(() => (size ? buildFrame(features, tee, pin, zoom, size) : null), [features, tee, pin, zoom, size]);
@@ -108,6 +116,9 @@ export function HoleMap(props: HoleMapProps) {
       const pinAt = f.toScreen(p.pin);
       const nearPin = !p.marker && Math.hypot(start.x - pinAt.x, start.y - pinAt.y) <= PIN_TAP_RADIUS;
       gesture.current = { start, nearPin, moved: false, last: start };
+      const near = p.marker ? null : nearestDot(p.dots, f, start);
+      setMovingKey(near);
+      p.onDragStart?.(f.toPoint(start.x, start.y), near);
       if (!nearPin) { setFinger(start); p.onDrag(f.toPoint(start.x, start.y)); }
     },
     onPanResponderMove: (_e: GestureResponderEvent, g: PanResponderGestureState) => {
@@ -130,6 +141,7 @@ export function HoleMap(props: HoleMapProps) {
     const now = gesture.current;
     gesture.current = null;
     setFinger(null);
+    setMovingKey(null);
     if (!f || !now) return;
     if (now.nearPin && !now.moved) p.onTapPin();
     else p.onDrop(f.toPoint(now.last.x, now.last.y));
@@ -145,10 +157,11 @@ export function HoleMap(props: HoleMapProps) {
   const screen = (p: GolfCoordinate) => frame.toScreen(p);
   // While a finger is down, the thing being dragged is drawn exactly under it; otherwise where the parent says.
   const markerAt = marker ? (finger ?? screen(marker.point)) : null;
-  const dragAt = !marker ? (finger ?? (drag ? screen(drag.point) : null)) : null;
+  const moving = !marker && finger && movingKey && dots.some((dot) => dot.key === movingKey) ? movingKey : null;
+  const dragAt = !marker && !moving ? (finger ?? (drag ? screen(drag.point) : null)) : null;
   const teeAt = marker?.kind === "tee" && markerAt ? markerAt : screen(tee);
   const pinAt = marker?.kind === "pin" && markerAt ? markerAt : screen(pin);
-  const chain = [...dots.map((dot) => screen(dot.point)), ...(dragAt ? [dragAt] : [])];
+  const chain = [...dots.map((dot) => (moving && dot.key === moving && finger ? finger : screen(dot.point))), ...(dragAt ? [dragAt] : [])];
 
   const content: ReactNode = (
     <>
@@ -177,6 +190,16 @@ export function HoleMap(props: HoleMapProps) {
       {finger && <Magnifier finger={finger} size={size} label={drag?.label ?? null}>{content}</Magnifier>}
     </View>
   );
+}
+
+function nearestDot(dots: HoleMapProps["dots"], frame: MapFrame, at: Xy): string | null {
+  let best: { key: string; distance: number } | null = null;
+  for (const dot of dots) {
+    const p = frame.toScreen(dot.point);
+    const distance = Math.hypot(p.x - at.x, p.y - at.y);
+    if (distance <= DOT_GRAB_RADIUS && (!best || distance < best.distance)) best = { key: dot.key, distance };
+  }
+  return best?.key ?? null;
 }
 
 const clampTo = (frame: MapFrame, p: Xy): Xy => ({ x: Math.min(frame.width, Math.max(0, p.x)), y: Math.min(frame.height, Math.max(0, p.y)) });
