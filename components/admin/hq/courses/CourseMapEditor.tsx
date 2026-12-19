@@ -574,77 +574,81 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
     {!view.setUp && <p className={c.note} role="status">{NOT_SET_UP_NOTE}</p>}
     {/* Owner 2026-12-17: type an address and the map flies there (moves the map only); first thing on the tab so it is easy to find. */}
     <MapAddressSearch courseId={view.id} onGo={(place) => handle?.map.flyTo({ center: [place.lng, place.lat], zoom: 17, bearing: 0, duration: 900 })} />
-    <div className={c.toolbar} role="toolbar" aria-label="Draw a shape">
-      {MAP_FEATURE_KINDS.map((kind) => <button key={kind} className={c.toolButton} aria-pressed={tool === kind} disabled={!view.setUp || !draw || busy}
-        onClick={() => void pick(kind)}><span className={c.swatch} style={{ background: KIND_COLORS[kind] }} />{KIND_LABELS[kind]}</button>)}
-      <button className={c.toolButton} onClick={() => setRecenter((n) => n + 1)}>Re-center</button>
-    </div>
     <div className={c.savedLine} data-state={unsaved ? "saving" : "saved"} role="status">
       <strong>{unsaved ? "Saving your changes" : "All changes saved"}</strong>
       <span>Reshaping saves quietly as you go. The 3D view only rebuilds when you ask for it.</span>
       <button className={c.new3d} disabled={!onNew3d} onClick={() => void saving.current.then(() => onNew3d?.())}>New 3D</button>
     </div>
-    <div className={c.toolOptions} role="group" aria-label="How to draw">
-      <span>Draw by</span>
-      <label><input type="radio" name="draw-style" checked={!freehand} onChange={() => { setFreehand(false); if (tool) draw?.setMode(toolMode(tool, false, shapes[tool])); }} />Clicking points</label>
-      <label><input type="radio" name="draw-style" checked={freehand} onChange={() => { setFreehand(true); if (!tool) return; if (shapes[tool] && shapes[tool] !== "draw") setShapes((now) => ({ ...now, [tool]: "draw" })); draw?.setMode(toolMode(tool, true, "draw")); }} />Freehand</label>
-      <em>Either way, you can drag the dots afterwards to fix the shape.</em>
+    {/* Owner 2026-12-18: the drawing buttons and their options sit beside the map (right), so they're always in reach. */}
+    <div className={c.mapArea}>
+      <HoleMap view={view} hole={mapHole} skip={editable} onReady={setHandle} recenter={recenter} label={`Hole ${hole.number} on the USGS photo. Draw shapes with the buttons on the right.`}>
+        {selected && <ShapeCard key={`${selected.id}:${selected.revision}`} view={view} feature={selected} busy={busy} onError={fail}
+          onChanged={reload} onSaveHoles={(holes, teeSetKeys) => saveHoles(selected, holes, teeSetKeys)} onTransform={(change) => transform(selected, change)} />}
+      </HoleMap>
+      <aside className={c.sidePanel} aria-label="Drawing tools">
+        <div className={c.toolbar} role="toolbar" aria-label="Draw a shape">
+          {MAP_FEATURE_KINDS.map((kind) => <button key={kind} className={c.toolButton} aria-pressed={tool === kind} disabled={!view.setUp || !draw || busy}
+            onClick={() => void pick(kind)}><span className={c.swatch} style={{ background: KIND_COLORS[kind] }} />{KIND_LABELS[kind]}</button>)}
+          <button className={c.toolButton} onClick={() => setRecenter((n) => n + 1)}>Re-center</button>
+        </div>
+        <div className={c.toolOptions} role="group" aria-label="How to draw">
+          <span>Draw by</span>
+          <label><input type="radio" name="draw-style" checked={!freehand} onChange={() => { setFreehand(false); if (tool) draw?.setMode(toolMode(tool, false, shapes[tool])); }} />Clicking points</label>
+          <label><input type="radio" name="draw-style" checked={freehand} onChange={() => { setFreehand(true); if (!tool) return; if (shapes[tool] && shapes[tool] !== "draw") setShapes((now) => ({ ...now, [tool]: "draw" })); draw?.setMode(toolMode(tool, true, "draw")); }} />Freehand</label>
+          <em>Either way, you can drag the dots afterwards to fix the shape.</em>
+        </div>
+
+        {tool && shapeChoices(tool).length > 0 && <div className={c.toolOptions}>
+          <label>Shape <select className={c.textBox} value={shapes[tool] ?? "draw"} onChange={(event) => {
+            const choice = event.target.value as ShapeChoice;
+            setShapes((now) => ({ ...now, [tool]: choice }));
+            draw?.setMode(toolMode(tool, freehand, choice));
+          }}>
+            {shapeChoices(tool).map((choice) => <option key={choice} value={choice}>{SHAPE_NAMES[choice]}</option>)}
+          </select></label>
+        </div>}
+        {tool === "tee" && <div className={c.toolOptions}>
+          <span>Which tee sets play from this box?</span>
+          {view.teeSets.map((set) => <label key={set.key}><input type="checkbox" checked={teeSets.includes(set.key)}
+            onChange={(event) => setTeeSets((keys) => (event.target.checked ? [...keys, set.key] : keys.filter((k) => k !== set.key)))} />{set.name}</label>)}
+          {presetOn(tool, shapes[tool]) && <em>Then click the middle of the tee box on the photo.</em>}
+        </div>}
+        {tool && freehand && touchScreen && toolMode(tool, true, shapes[tool]) === "freehand-linestring" && <div className={c.toolOptions} role="group" aria-label="Freehand pieces">
+          <span>{pieceCount === 1 ? "1 piece" : `${pieceCount} pieces`}</span>
+          <button className={s.button} disabled={pieceCount === 0 || busy} onClick={finishPieces}>Done</button>
+          <button className={s.button} disabled={pieceCount === 0} onClick={undoPiece}>Undo Piece</button>
+          <button className={s.button} disabled={pieceCount === 0} onClick={dropPieces}>Start Over</button>
+        </div>}
+        {tool === "tree" && <div className={c.toolOptions} role="group" aria-label="Trees">
+          <span>Click each tree.</span>
+          <button className={s.button} onClick={() => { setTool(null); draw?.setMode("select"); }}>Done</button>
+        </div>}
+        {tool && autoOn(tool, shapes[tool]) && <div className={c.toolOptions} role="group" aria-label="Auto-Trace">
+          <span>Tap inside each {kindName(tool)}. Press Done to pick a shape and edit or delete it.</span>
+          <button className={s.button} disabled={!lastAuto || busy} title="Stricter color match" onClick={() => redoAuto(AUTO_TRACE_TIGHTER)}>Tighter</button>
+          <button className={s.button} disabled={!lastAuto || busy} title="Looser color match" onClick={() => redoAuto(AUTO_TRACE_LOOSER)}>Looser</button>
+          <button className={s.button} disabled={!lastAuto || busy} title="Round the last one's edges" onClick={() => void smoothLastAuto()}>Smooth</button>
+          <button className={s.button} disabled={!lastAuto || busy} title="Delete the last one" onClick={() => void undoLastAuto()}>Undo</button>
+          <button className={s.button} onClick={() => { setTool(null); draw?.setMode("select"); }}>Done</button>
+        </div>}
+        {tool === "penalty_area" && <div className={c.toolOptions}>
+          <span>Stakes:</span>
+          {(["red", "yellow"] as const).map((value) => <label key={value}><input type="radio" name="penalty-color" checked={penaltyColor === value} onChange={() => setPenaltyColor(value)} />{value === "red" ? "Red" : "Yellow"}</label>)}
+        </div>}
+        {tool && tool !== "tree" && !autoOn(tool, shapes[tool]) && !(tool === "tee" && presetOn(tool, shapes[tool])) && <p className={c.hint}>{presetOn(tool, shapes[tool]) ? `Click the middle of the ${kindName(tool)} on the photo, then drag the dots to fit.`
+          : toolMode(tool, freehand, shapes[tool]) === "point" ? `Click the ${kindName(tool)} on the photo.`
+          : freehand && touchScreen ? `Trace along the edge of the ${kindName(tool)}. Lift to move the map with two fingers, then keep tracing. Press Done when it's all traced.`
+          : freehand ? `Click once on the edge of the ${kindName(tool)}, move the mouse along it without holding the button, then click again to finish. Esc cancels.`
+          : `Click around the ${kindName(tool)} on the photo. ${toolMode(tool, false, shapes[tool]) === "polygon" ? "Click the first point again" : "Click the last point again"} or press Enter to finish. Esc cancels.`}</p>}
+        {!tool && <p className={c.hint}>Every hole&apos;s shapes are on the map and can be edited from any hole. Move the cursor over a shape and its dots appear. Drag a dot to reshape it, drag the shape to move it. Click a dot to pick it (it gets a gold ring), then press Backspace to remove it; the two dots beside it join up. Hold Ctrl+R and drag to turn a shape, Ctrl+S and drag to resize it.</p>}
+
+        {confirm && <div className={c.confirm} role="alertdialog" aria-label="Replace OpenStreetMap's shapes">
+          <p>Replace OpenStreetMap&apos;s {KIND_LABELS[confirm].toLowerCase()} for the whole course with your own? Theirs will be hidden on every hole.</p>
+          <div><button className={s.button} onClick={() => void replace(confirm)} disabled={busy}>Replace with my own</button><button className={s.button} onClick={() => setConfirm(null)}>Keep OpenStreetMap&apos;s</button></div>
+        </div>}
+        {message && <p className={s.toast} role="alert">{message}</p>}
+      </aside>
     </div>
-
-    {tool && shapeChoices(tool).length > 0 && <div className={c.toolOptions}>
-      <label>Shape <select className={c.textBox} value={shapes[tool] ?? "draw"} onChange={(event) => {
-        const choice = event.target.value as ShapeChoice;
-        setShapes((now) => ({ ...now, [tool]: choice }));
-        draw?.setMode(toolMode(tool, freehand, choice));
-      }}>
-        {shapeChoices(tool).map((choice) => <option key={choice} value={choice}>{SHAPE_NAMES[choice]}</option>)}
-      </select></label>
-    </div>}
-    {tool === "tee" && <div className={c.toolOptions}>
-      <span>Which tee sets play from this box?</span>
-      {view.teeSets.map((set) => <label key={set.key}><input type="checkbox" checked={teeSets.includes(set.key)}
-        onChange={(event) => setTeeSets((keys) => (event.target.checked ? [...keys, set.key] : keys.filter((k) => k !== set.key)))} />{set.name}</label>)}
-      {presetOn(tool, shapes[tool]) && <em>Then click the middle of the tee box on the photo.</em>}
-    </div>}
-    {tool && freehand && touchScreen && toolMode(tool, true, shapes[tool]) === "freehand-linestring" && <div className={c.toolOptions} role="group" aria-label="Freehand pieces">
-      <span>{pieceCount === 1 ? "1 piece" : `${pieceCount} pieces`}</span>
-      <button className={s.button} disabled={pieceCount === 0 || busy} onClick={finishPieces}>Done</button>
-      <button className={s.button} disabled={pieceCount === 0} onClick={undoPiece}>Undo Piece</button>
-      <button className={s.button} disabled={pieceCount === 0} onClick={dropPieces}>Start Over</button>
-    </div>}
-    {tool === "tree" && <div className={c.toolOptions} role="group" aria-label="Trees">
-      <span>Click each tree.</span>
-      <button className={s.button} onClick={() => { setTool(null); draw?.setMode("select"); }}>Done</button>
-    </div>}
-    {tool && autoOn(tool, shapes[tool]) && <div className={c.toolOptions} role="group" aria-label="Auto-Trace">
-      <span>Tap inside each {kindName(tool)}. Press Done to pick a shape and edit or delete it.</span>
-      <button className={s.button} disabled={!lastAuto || busy} title="Stricter color match" onClick={() => redoAuto(AUTO_TRACE_TIGHTER)}>Tighter</button>
-      <button className={s.button} disabled={!lastAuto || busy} title="Looser color match" onClick={() => redoAuto(AUTO_TRACE_LOOSER)}>Looser</button>
-      <button className={s.button} disabled={!lastAuto || busy} title="Round the last one's edges" onClick={() => void smoothLastAuto()}>Smooth</button>
-      <button className={s.button} disabled={!lastAuto || busy} title="Delete the last one" onClick={() => void undoLastAuto()}>Undo</button>
-      <button className={s.button} onClick={() => { setTool(null); draw?.setMode("select"); }}>Done</button>
-    </div>}
-    {tool === "penalty_area" && <div className={c.toolOptions}>
-      <span>Stakes:</span>
-      {(["red", "yellow"] as const).map((value) => <label key={value}><input type="radio" name="penalty-color" checked={penaltyColor === value} onChange={() => setPenaltyColor(value)} />{value === "red" ? "Red" : "Yellow"}</label>)}
-    </div>}
-    {tool && tool !== "tree" && !autoOn(tool, shapes[tool]) && !(tool === "tee" && presetOn(tool, shapes[tool])) && <p className={c.hint}>{presetOn(tool, shapes[tool]) ? `Click the middle of the ${kindName(tool)} on the photo, then drag the dots to fit.`
-      : toolMode(tool, freehand, shapes[tool]) === "point" ? `Click the ${kindName(tool)} on the photo.`
-      : freehand && touchScreen ? `Trace along the edge of the ${kindName(tool)}. Lift to move the map with two fingers, then keep tracing. Press Done when it's all traced.`
-      : freehand ? `Click once on the edge of the ${kindName(tool)}, move the mouse along it without holding the button, then click again to finish. Esc cancels.`
-      : `Click around the ${kindName(tool)} on the photo. ${toolMode(tool, false, shapes[tool]) === "polygon" ? "Click the first point again" : "Click the last point again"} or press Enter to finish. Esc cancels.`}</p>}
-    {!tool && <p className={c.hint}>Every hole&apos;s shapes are on the map and can be edited from any hole. Move the cursor over a shape and its dots appear. Drag a dot to reshape it, drag the shape to move it. Click a dot to pick it (it gets a gold ring), then press Backspace to remove it; the two dots beside it join up. Hold Ctrl+R and drag to turn a shape, Ctrl+S and drag to resize it.</p>}
-
-    {confirm && <div className={c.confirm} role="alertdialog" aria-label="Replace OpenStreetMap's shapes">
-      <p>Replace OpenStreetMap&apos;s {KIND_LABELS[confirm].toLowerCase()} for the whole course with your own? Theirs will be hidden on every hole.</p>
-      <div><button className={s.button} onClick={() => void replace(confirm)} disabled={busy}>Replace with my own</button><button className={s.button} onClick={() => setConfirm(null)}>Keep OpenStreetMap&apos;s</button></div>
-    </div>}
-    {message && <p className={s.toast} role="alert">{message}</p>}
-
-    <HoleMap view={view} hole={mapHole} skip={editable} onReady={setHandle} recenter={recenter} label={`Hole ${hole.number} on the USGS photo. Draw shapes with the buttons above.`}>
-      {selected && <ShapeCard key={`${selected.id}:${selected.revision}`} view={view} feature={selected} busy={busy} onError={fail}
-        onChanged={reload} onSaveHoles={(holes, teeSetKeys) => saveHoles(selected, holes, teeSetKeys)} onTransform={(change) => transform(selected, change)} />}
-    </HoleMap>
 
     {replacedKinds.length > 0 && <p className={c.hint}>Using your own shapes instead of OpenStreetMap&apos;s for: {replacedKinds.map((kind, i) => <span key={kind}>{i > 0 && ", "}
       {KIND_LABELS[kind].toLowerCase()} (<button className={c.linkButton} disabled={busy} onClick={() => void setLayer(kind, "osm")}>use OpenStreetMap&apos;s again</button>)</span>)}. Your shapes stay saved either way.</p>}
