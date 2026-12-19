@@ -7,7 +7,7 @@ import type { HoleShots } from "@/lib/platform/golfGps/shots/model";
 import { parseHoleShots } from "@/lib/platform/golfGps/shots/parse";
 import { apiRaw } from "./api.ts";
 import {
-  courseAfterFetch, mergeHoles, parseCourse, parseMarker, queueSave, readCourse, readDrafts, readRoundShots, saveCourse, saveDrafts, saveRoundShots,
+  courseAfterFetch, gpsRequestPlan, mergeHoles, parseCourse, parseMarker, queueSave, readCourse, readDrafts, readRoundShots, saveCourse, saveDrafts, saveRoundShots,
   withDraft, withoutDraft, type HoleDrafts, type PendingSave,
 } from "./gpsScoringStore.ts";
 
@@ -21,6 +21,8 @@ type Reply = { status: number; body: { ok?: unknown; error?: unknown; [field: st
 const SAVE_FAILED = "Couldn't save that. Try again.";
 const MARKER_STALE = "That marker was just changed. Check it and try again.";
 const SHOTS_DROPPED = "Couldn't save those shots.";
+/** Course refs that answered "not GPS-ready" (409) this app session: never asked again until the app restarts. */
+const notReadyThisSession = new Set<string>();
 
 // apiRaw, not apiJson: these routes answer { ok: false, error } with no code, so only the HTTP status tells a
 // course that isn't GPS-ready (409) from no connection (status 0).
@@ -102,46 +104,56 @@ export function useGpsRound(roundId: string, courseRef: string | null, localKey?
     problem.current = null;
     sending.current = null;
     drafts.current = {};
-    if (!courseRef) { setState({ status: "off" }); return; }
+    if (!courseRef || notReadyThisSession.has(courseRef)) { setState({ status: "off" }); return; }
     setState({ status: "loading" });
     const base = `/api/rounds/shared/${encodeURIComponent(roundId)}`;
-    // The downloads start at once; their answers are applied after the phone has been read.
-    const courseCall = call(`/api/courses/${encodeURIComponent(courseRef)}/gps-scoring`);
-    const markersCall = call(`${base}/markers`);
-    const shotsCall = call(`${base}/shots`);
     void (async () => {
       const [saved, phone, phoneDrafts] = await Promise.all([readCourse(courseRef), readRoundShots(roundKey), readDrafts(roundKey)]);
       if (run.current !== mine) return;
+      const plan = gpsRequestPlan({ hasSavedCourse: saved !== null, knownNotReady: notReadyThisSession.has(courseRef) });
+      if (!plan.fetchCourse) { setState({ status: "off" }); return; }
       drafts.current = phoneDrafts;
       // phone null = the read failed: start empty, but never write that over the phone's copy (it may hold unsent saves).
       pending.current = phone?.pending ?? [];
       holes.current = mergeHoles([], phone?.holes ?? [], pending.current);
+
+      // The round's markers and shots: asked for once, and only for a course known to be GPS-ready.
+      let roundAsked = false;
+      const askRound = () => {
+        if (roundAsked) return;
+        roundAsked = true;
+        void call(`${base}/markers`).then((reply) => {
+          const body = okBody(reply);
+          if (run.current !== mine || !body) return;
+          markers.current = markersFrom(body.markers);
+          show();
+        });
+        void call(`${base}/shots`).then((reply) => {
+          const body = okBody(reply);
+          if (run.current !== mine || !body) return;
+          // What is on the phone now (including holes saved since the screen opened) against the server's.
+          holes.current = mergeHoles(holesFrom(body.holes), holes.current, pending.current);
+          if (phone) void keep();
+          show();
+        });
+      };
+
       // Weak signal is the normal case on a course: with saved shapes, the map is ready now and the downloads update it.
       if (saved) { course.current = saved; show(); void flush(); }
+      if (plan.fetchRoundNow) askRound();
 
-      void courseCall.then((reply) => {
+      void call(`/api/courses/${encodeURIComponent(courseRef)}/gps-scoring`).then((reply) => {
         if (run.current !== mine) return;
+        // Not GPS-ready: remembered for this app session, so later rounds on this course don't ask again.
+        if (reply.status === 409) notReadyThisSession.add(courseRef);
         const next = courseAfterFetch(saved, { status: reply.status, course: parseCourse(okBody(reply)?.course) });
         if (next.save && next.use) void saveCourse(next.use);
         if (next.off || !next.use) { course.current = null; setState({ status: "off" }); return; }
         const wasReady = course.current !== null;
         course.current = next.use;
         show();
+        askRound();
         if (!wasReady) void flush();
-      });
-      void markersCall.then((reply) => {
-        const body = okBody(reply);
-        if (run.current !== mine || !body) return;
-        markers.current = markersFrom(body.markers);
-        show();
-      });
-      void shotsCall.then((reply) => {
-        const body = okBody(reply);
-        if (run.current !== mine || !body) return;
-        // What is on the phone now (including holes saved since the screen opened) against the server's.
-        holes.current = mergeHoles(holesFrom(body.holes), holes.current, pending.current);
-        if (phone) void keep();
-        show();
       });
     })();
     return () => { run.current++; };
@@ -172,6 +184,16 @@ export function useGpsRound(roundId: string, courseRef: string | null, localKey?
   }, [roundKey]);
   /** The phone's unsubmitted copy of a hole, if any. Loaded with the round's other phone data, before it is ready. */
   const draftFor = useCallback((hole: number): HoleShots | null => drafts.current[hole] ?? null, []);
+
+  /** Forget this round's shots, unsent saves and drafts on the phone (after a submit with nothing left to send). */
+  const clear = useCallback(() => {
+    holes.current = [];
+    pending.current = [];
+    drafts.current = {};
+    problem.current = null;
+    void saveRoundShots(roundKey, null);
+    show();
+  }, [roundKey, show]);
 
   const markManual = useCallback((hole: number) => {
     const saved = holes.current.find((h) => h.hole === hole);
@@ -209,5 +231,5 @@ export function useGpsRound(roundId: string, courseRef: string | null, localKey?
     return { ok: true, marker };
   }, [roundId, show, refetchMarkers]);
 
-  return { state, saveMarker, submitHole, markManual, flush, saveDraft, draftFor };
+  return { state, saveMarker, submitHole, markManual, flush, saveDraft, draftFor, clear };
 }

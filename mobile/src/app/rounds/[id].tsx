@@ -70,6 +70,9 @@ export default function RoundScreen() {
   return id === "phone" ? <PhoneRoundScreen /> : <SharedRoundScreen id={id} />;
 }
 
+/** Who can ever score a round: the host, or everyone in an Everyone round (canScore adds: not ended, not yet submitted). */
+const canEverScore = (round: SharedRound, me: string) => round.host === me || round.setup.scoring === "everyone";
+
 /** Finish Round → Submit Without Stats (owner 2026-12-09): the card goes in with no stats. */
 const noStats = (setup: PersonalRoundSetup): PersonalRoundSetup => ({ ...setup, stats: false, playerStats: undefined, statsTracked: undefined });
 
@@ -100,10 +103,10 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
   const [saveError, setSaveError] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [actionProblem, setActionProblem] = useState<string | null>(null);
-  // GPS scoring: mounted once per round, never per hole (each mount downloads from the server). It stays on for as long
-  // as the round is loaded, so shots still waiting to send are not dropped when I submit; only the GPS buttons and
-  // screen are limited to canScore. The hole screen is index-based like the sheet (0-based).
-  const gpsCourse = state.status === "ready" ? state.round.setup.course.ref : null;
+  // GPS scoring: mounted once per round, never per hole (each mount downloads from the server), and only for someone
+  // who can ever score this round (canEverScore, below with canScore). It stays on after I submit or the round ends, so
+  // shots still waiting to send are not dropped; the GPS buttons and screen follow canScore. Holes are 0-based here.
+  const gpsCourse = state.status === "ready" && canEverScore(state.round, state.me) ? state.round.setup.course.ref : null;
   const gps = useGpsRound(id, gpsCourse, local);
   const [gpsHole, setGpsHole] = useState<number | null>(null);
   const [gpsOpen, setGpsOpen] = useState(false);
@@ -153,7 +156,7 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
   // (never other players' cards), makes the game picks, and can Finish round. The round ends with the last card.
   const everyone = setup.scoring === "everyone";
   const iSubmitted = !!state.round.players.find((p) => p.profileId === state.me)?.submittedAt;
-  const canScore = !ended && !saved && !iSubmitted && (isHost || everyone);
+  const canScore = !ended && !saved && !iSubmitted && canEverScore(state.round, state.me);
   const guestKeys = (setup.guests ?? []).map((g) => g.id);
   // Attesting: in my pair I also keep my partner's score (a second column, "attest:<id>"); both cards must match to submit.
   const partner = everyone ? attestPartner(setup, state.me) : null;
@@ -219,13 +222,15 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
     setSubmitting(true);
     setSaveError(null);
     // Best effort: the server copies my shots into the saved round, so send the holes still waiting first.
-    await gps.flush();
+    const unsent = await gps.flush();
     // My own tee on my card (tees per player); the host's is setup.tee.
     const mine = isHost ? setup : { ...setup, tee: setup.players?.find((p) => p.profileId === meKey)?.tee ?? setup.tee };
     const result = await submitRound(withoutStats ? noStats(mine) : mine, scoring.strokesOf(state.status === "ready" ? state.me : ""), myStats, id);
     setSubmitting(false);
     if (!result.ok) { setSaveError(result.message); return; }
     void saveMyStats(local, null);
+    // Everything reached the server: forget this round's GPS copy. Anything unsent stays so its retry can finish.
+    if (unsent === 0) gps.clear();
     setSheetOpen(false);
     setSaved(result.saved);
     const me = people.findIndex((p) => p.key === meKey);

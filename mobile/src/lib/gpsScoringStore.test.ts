@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { HoleShots } from "@/lib/platform/golfGps/shots/model";
 import type { GpsScoringCourse } from "@/lib/platform/golfGps/courseMap/gpsScoringCourse";
-import { courseAfterFetch, courseFromSaved, courseIsStale, draftsFromSaved, mergeHoles, queueSave, readDraftsFrom, readRoundShotsFrom, shotsFromSaved, withDraft, withoutDraft, type PendingSave } from "./gpsScoringStore.ts";
+import { courseAfterFetch, courseFromSaved, courseIsStale, draftsFromSaved, gpsRequestPlan, mergeHoles, queueSave, readDraftsFrom, readRoundShotsFrom, shotsFromSaved, withDraft, withoutDraft, type PendingSave } from "./gpsScoringStore.ts";
 
 const tee = { lat: 32.9, lng: -96.8 };
 const pin = { lat: 32.901, lng: -96.801 };
@@ -160,4 +160,17 @@ test("readDraftsFrom: a failed read is no drafts; saved drafts read back under t
   const full = { getItem: async (key: string) => { keys.push(key); return JSON.stringify({ 7: hole(7) }); } };
   assert.deepEqual(Object.keys(await readDraftsFrom(full, "r1")), ["7"]);
   assert.deepEqual(keys, ["balata-gps-drafts:r1"]);
+});
+
+test("gpsRequestPlan: a saved course asks for the course and the round's markers and shots at once", () => {
+  assert.deepEqual(gpsRequestPlan({ hasSavedCourse: true, knownNotReady: false }), { fetchCourse: true, fetchRoundNow: true });
+});
+
+test("gpsRequestPlan: no saved course asks only for the course (round data waits for a ready answer)", () => {
+  assert.deepEqual(gpsRequestPlan({ hasSavedCourse: false, knownNotReady: false }), { fetchCourse: true, fetchRoundNow: false });
+});
+
+test("gpsRequestPlan: a course already answered not-ready this session asks for nothing", () => {
+  assert.deepEqual(gpsRequestPlan({ hasSavedCourse: false, knownNotReady: true }), { fetchCourse: false, fetchRoundNow: false });
+  assert.deepEqual(gpsRequestPlan({ hasSavedCourse: true, knownNotReady: true }), { fetchCourse: false, fetchRoundNow: false });
 });

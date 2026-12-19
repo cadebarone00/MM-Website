@@ -56,6 +56,17 @@ export function mergeHoles(server: HoleShots[], phone: HoleShots[], pending: Pen
   return [...merged.values()].sort(byHole);
 }
 
+/**
+ * Which requests a round's GPS scoring makes when it opens (scaling rule: never ask needlessly).
+ * - The course answered "not GPS-ready" earlier this app session: nothing (off).
+ * - Otherwise ask for the course. The round's markers and shots only once the course is known ready: now when it is
+ *   saved on the phone, else after the course answer comes back ready.
+ */
+export function gpsRequestPlan({ hasSavedCourse, knownNotReady }: { hasSavedCourse: boolean; knownNotReady: boolean }): { fetchCourse: boolean; fetchRoundNow: boolean } {
+  if (knownNotReady) return { fetchCourse: false, fetchRoundNow: false };
+  return { fetchCourse: true, fetchRoundNow: hasSavedCourse };
+}
+
 /** The fresh download should replace what is saved: nothing saved, or the shapes changed. */
 export function courseIsStale(saved: { version: string } | null, fresh: { version: string }): boolean {
   return saved === null || saved.version !== fresh.version;
