@@ -11,6 +11,7 @@ import {createHeightAt,flatGround,holeFocus,type Area,type HeightAt,type Terrain
 import {courseLook} from "@/lib/courseKit/surfaces";
 import {greenPins} from "@/lib/courseKit/pins";
 import {createPins} from "./pins";
+import {createMaroonKit} from "./maroonKit";
 import {photoRequest,type PhotoRequest} from "@/lib/courseKit/photo";
 import {solvePutt} from "@/lib/courseKit/putt";
 import {createPuttView} from "./puttView";
@@ -49,7 +50,7 @@ export function createCourseRenderer(host:HTMLDivElement,view:CourseView,hole:nu
     const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(ownedMaterials);
     scene.traverse(o=>{if(o instanceof T.Mesh){geometries.add(o.geometry);(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>materials.add(m));if(o instanceof T.InstancedMesh)o.dispose();}if(o instanceof T.DirectionalLight)o.shadow.dispose();});
     geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());ownedTextures.forEach(t=>t.dispose());renderer.dispose();renderer.domElement.remove();
-    for(const key of ["ready","fps","trees","drawCalls","triangles","renderer","limited","tournament","photo"])delete host.dataset[key];
+    for(const key of ["ready","fps","trees","drawCalls","triangles","renderer","limited","tournament","photo","maroonKit"])delete host.dataset[key];
   }
   function lost(e:Event){e.preventDefault();cancelAnimationFrame(frame);onError();}
   try{
@@ -82,6 +83,10 @@ export function createCourseRenderer(host:HTMLDivElement,view:CourseView,hole:nu
     // The top of the putting surface: the real ground where it is shown (it sits .03 up), the flat green elsewhere (.075).
     const greenSurface=(x:number,z:number)=>Math.max(heightAt(x,z)+.03,.075);
     const pinSpots=greenPins(model),pins=createPins(pinSpots,greenSurface,courseLook(view.id).flag);ownedTextures.push(...pins.textures);scene.add(pins.group);ownedMaterials.push(...pins.materials);
+    // ROUGH LOOK TEST: the Maroon Masters tee markers and yardage signs (see maroonKit.ts). The top of a tee box sits like a green's, a little lower.
+    const teeSurface=(x:number,z:number)=>Math.max(heightAt(x,z)+.03,.055);
+    const maroonKit=courseLook(view.id).flag==="maroonMasters"?createMaroonKit(view,model,teeSurface,renderer):null;
+    if(maroonKit){scene.add(maroonKit.group);ownedTextures.push(...maroonKit.textures);ownedMaterials.push(...maroonKit.materials);host.dataset.maroonKit=`${maroonKit.counts.markers} ${maroonKit.counts.signs}`;}
     let selected=hole,mode:CameraMode="orbit",transition:{from:T.Vector3;to:T.Vector3;targetFrom:T.Vector3;target:T.Vector3;time:number}|null=null;
     const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const vec=(p:{x:number;z:number},y=0)=>new T.Vector3(p.x,y,p.z);
@@ -161,7 +166,7 @@ export function createCourseRenderer(host:HTMLDivElement,view:CourseView,hole:nu
       if(!terrainTile)return;
       focus=focusOf(n);heightAt=focus?createHeightAt(terrainTile,model.origin,focus):flatGround;
       const made=ground.setTerrain(focus?{heightAt,bounds:focus}:undefined);ownedTextures.push(...made.textures);ownedMaterials.push(...made.materials);
-      endPutt();plants.setGround(heightAt);pins.setGround(greenSurface);
+      endPutt();plants.setGround(heightAt);pins.setGround(greenSurface);maroonKit?.setGround(teeSurface);
       if(focus)loadPhoto("sharp",photoRequest(focus,model.origin,2048,"sharp"));
       renderer.shadowMap.needsUpdate=true;
     }

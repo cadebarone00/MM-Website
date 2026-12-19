@@ -13406,3 +13406,29 @@ Build order becomes: 3 photo surroundings; 4 moving water and wooden walls; 5 ca
 - On any Pete Dye green, clicking a spot rolls a ball from there into the cup along a believable breaking line, and Again replays it.
 - On hole 6 (the most tilted green) the break is clearly visible; on hole 1 (the flattest) the putt is nearly straight.
 - Roll math tests pass; kit tests, lint and type checks stay clean.
+
+---
+
+## Grandstands (3D course kit) — look test built 2026-12-19, waiting on owner's eye
+
+**Side:** Website (HQ 3D course kit; nothing for players yet)
+
+**What it is.** Make-believe tournament grandstands for the 3D courses, with Balata and Maroon Masters logos, in the feel of the US Open and BMW Championship stands the owner sent as pictures.
+
+**Three kinds, all stretchable.**
+- Bleacher: open rows of seats above a branded front wall. Small, medium and large, plus a horseshoe that wraps a green.
+- Pavilion: front rows, then a covered upper deck with a white roof and a row of flags.
+- Suite: a tall branded wall, an open terrace on top, a glass-fronted box behind it.
+- Every stand can be made longer or shorter, given more or fewer rows, bent around a green, scaled as a whole, switched between logos (Balata, Maroon Masters, or both taking turns) and wall colors, with roof, flags, stairs and crowd on or off.
+
+**Fits the ground.** A stand is always level. Its floor sits just above the highest ground under it and the skirt hangs down past the lowest, so on a slope the low side simply shows more skirt, like real ones.
+
+**Where to see it.** `/dev/grandstands` (dev only): a practice hillside with every control. Tournament mode on `/dev/course-kit` and the HQ 3D tab now uses these stands behind the greens.
+
+**Code.** Measurements and tests in `lib/courseKit/grandstands.ts`; drawing in `components/courseKit/grandstands.ts`; the look-test page in `components/courseKit/GrandstandLab.tsx`.
+
+**Data and storage.** Nothing saved. No database change. No third-party services.
+
+**Not in this work.** Placing a stand by hand on a real hole and saving it (needs a small table and an HQ tool; next step once the look is approved), leaderboards and other structures, the app.
+
+**Done looks like.** Owner opens `/dev/grandstands`, likes the look of each kind, and can size, bend and re-brand them; stands sit naturally on sloping ground; measurement tests pass.
