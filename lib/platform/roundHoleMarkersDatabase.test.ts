@@ -177,6 +177,34 @@ test("pin setters mode refuses personal markers", async () => {
   await db.close();
 });
 
+test("switching own -> setters: the list shows the shared marker, not a player's own", async () => {
+  const db = await setupDatabase();
+  const { trip, round, a, c } = await tripWithSetters(db);
+  await setSettings(db, trip, { teesAndPins: "own", pinSetters: [a] });
+  const mine = (await setMarker(db, c, "trip", round, 2, "pin", 33.80, -116.40, false)).marker;
+  await setSettings(db, trip, { teesAndPins: "setters", pinSetters: [a] });
+  const shared = (await setMarker(db, a, "trip", round, 2, "pin", 33.81, -116.41, true)).marker;
+  assert.deepEqual((await markersFor(db, c, "trip", round)).map((m) => m.id), [shared.id]);
+  // C's own pin stays in the table untouched.
+  assert.equal(await count(db, "id=$1 and revision=1", [mine.id]), 1);
+  await db.close();
+});
+
+test("switching setters -> own: the list shows the player's own marker, not the shared one; switching back shows each again", async () => {
+  const db = await setupDatabase();
+  const { trip, round, a, c } = await tripWithSetters(db);
+  const shared = (await setMarker(db, a, "trip", round, 3, "tee", 33.80, -116.40, true)).marker;
+  await setSettings(db, trip, { teesAndPins: "own", pinSetters: [a] });
+  assert.deepEqual(await markersFor(db, c, "trip", round), []);
+  const mine = (await setMarker(db, c, "trip", round, 3, "tee", 33.81, -116.41, false)).marker;
+  assert.deepEqual((await markersFor(db, c, "trip", round)).map((m) => m.id), [mine.id]);
+  await setSettings(db, trip, { teesAndPins: "setters", pinSetters: [a] });
+  assert.deepEqual((await markersFor(db, c, "trip", round)).map((m) => m.id), [shared.id]);
+  await setSettings(db, trip, { teesAndPins: "own", pinSetters: [a] });
+  assert.deepEqual((await markersFor(db, c, "trip", round)).map((m) => m.id), [mine.id]);
+  await db.close();
+});
+
 test("Play rounds: a player's own markers, never shared", async () => {
   const db = await setupDatabase();
   const h = await profile(db, "hank"), p = await profile(db, "pat"), stranger = await profile(db, "stranger");

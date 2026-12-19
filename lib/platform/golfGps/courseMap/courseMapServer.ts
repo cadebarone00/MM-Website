@@ -1,6 +1,8 @@
 import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { libraryIdFromRef } from "../courseRefs";
+import type { GolfCoordinate, GolfCourse } from "../domain";
+import { markerCourseLocation } from "../shots/markers";
 import { getCourseLibrary } from "../repository/courseLibrary";
 import type { CourseAdminDeps, MapPlace } from "./adminApi";
 import { createCourseMapStore, type CourseMapStore } from "./courseMapStore";
@@ -25,11 +27,23 @@ export function getCourseMapStore(): CourseMapStore {
 export async function libraryCourseGpsScoringReady(courseId: string): Promise<boolean> {
   try {
     const course = (await getCourseLibrary().getCourseById(courseId))?.course;
-    if (!course) return false;
-    const view = buildCourseView(course, await getCourseMapStore().load(courseId));
-    return view.gpsScoringReady && view.gpsScoring.canTurnOn;
+    return course ? (await libraryCourseGpsInfo(course)).ready : false;
   } catch {
     return false;
+  }
+}
+
+/**
+ * For a library course already loaded: whether GPS scoring is on (same rule as above) and where the course is for the
+ * markers' "too far" check (markerCourseLocation: HQ's pin, else the library's, else hole 1's green or tee middle).
+ * Any failure answers not ready and no location, never throws.
+ */
+export async function libraryCourseGpsInfo(course: GolfCourse): Promise<{ ready: boolean; location: GolfCoordinate | null }> {
+  try {
+    const view = buildCourseView(course, await getCourseMapStore().load(course.id));
+    return { ready: view.gpsScoringReady && view.gpsScoring.canTurnOn, location: markerCourseLocation(view) };
+  } catch {
+    return { ready: false, location: null };
   }
 }
 

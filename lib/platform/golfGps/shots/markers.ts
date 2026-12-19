@@ -58,3 +58,29 @@ export function defaultMarkerSpots(features: CourseMapFeature[]): { tee: GolfCoo
   };
   return { tee: middleOf("tee"), pin: middleOf("green") };
 }
+
+/**
+ * Where the course is, for the "too far from the course" check: the course view's location (HQ's pin, else the
+ * library's), else the middle of hole 1's green, else of its tee box. null = cannot tell.
+ */
+export function markerCourseLocation(view: { location: GolfCoordinate | null; holes: { features: CourseMapFeature[] }[] }): GolfCoordinate | null {
+  if (view.location) return view.location;
+  const first = view.holes[0];
+  if (!first) return null;
+  const spots = defaultMarkerSpots(first.features);
+  return spots.pin ?? spots.tee;
+}
+
+/** One marker as round_hole_markers_for and the save functions return it (supabase/round_hole_markers.sql). */
+export interface MarkerRow {
+  id: string; hole: number; kind: MarkerKind; lat: number; lng: number; owner_profile_id: string | null;
+  set_by: string; set_by_name: string | null; set_at: string; revision: number;
+}
+
+/** A saved row as a HoleMarker. A missing or empty name reads "Someone" (as the push does). */
+export function markerFromRow(row: MarkerRow): HoleMarker {
+  return {
+    id: row.id, hole: row.hole, kind: row.kind, point: { lat: row.lat, lng: row.lng }, shared: row.owner_profile_id === null,
+    setBy: { profileId: row.set_by, name: row.set_by_name?.trim() || "Someone" }, setAt: row.set_at, revision: row.revision,
+  };
+}

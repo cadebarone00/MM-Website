@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { defaultMarkerSpots, markerTooFar, markersForHole, parseMarkerInput, type HoleMarker, type MarkerKind } from "./markers";
+import { defaultMarkerSpots, markerCourseLocation, markerFromRow, markerTooFar, markersForHole, parseMarkerInput, type HoleMarker, type MarkerKind, type MarkerRow } from "./markers";
 import { distanceMeters } from "../distance";
-import { HOLE, at } from "./fixtures";
+import { HOLE, GREEN, at, rect } from "./fixtures";
 
 test("accepts a real marker", () => assert.deepEqual(parseMarkerInput({ hole: 2, kind: "pin", lat: 33.8, lng: -116.4 }), { hole: 2, kind: "pin", point: { lat: 33.8, lng: -116.4 } }));
 test("refuses bad markers", () => {
@@ -29,4 +29,20 @@ test("default spots are the middle of the tee box and the green", () => {
   assert.ok(spots.pin && distanceMeters(spots.pin, at(350, 0)) < 1);
   assert.ok(spots.tee && distanceMeters(spots.tee, at(5, 5)) < 15);
   assert.deepEqual(defaultMarkerSpots([]), { tee: null, pin: null });
+});
+test("the course location for the distance check: the view's own, else hole 1's green middle, else its tee middle, else none", () => {
+  const pinned = { lat: 35.1, lng: -79.4 };
+  assert.deepEqual(markerCourseLocation({ location: pinned, holes: [{ features: HOLE }] }), pinned);
+  const green = markerCourseLocation({ location: null, holes: [{ features: HOLE }, { features: [] }] });
+  assert.ok(green && distanceMeters(green, at(350, 0)) < 1);
+  const tee = markerCourseLocation({ location: null, holes: [{ features: [rect("tee", -10, 10, -10, 10)] }] });
+  assert.ok(tee && distanceMeters(tee, at(0, 0)) < 15);
+  assert.equal(markerCourseLocation({ location: null, holes: [{ features: [] }, { features: [GREEN] }] }), null);
+  assert.equal(markerCourseLocation({ location: null, holes: [] }), null);
+});
+test("a saved row becomes a marker; a missing or empty name reads Someone", () => {
+  const row: MarkerRow = { id: "m1", hole: 4, kind: "pin", lat: 33.8, lng: -116.4, owner_profile_id: null, set_by: "p1", set_by_name: "Alex", set_at: "2027-01-06T16:00:00Z", revision: 2 };
+  assert.deepEqual(markerFromRow(row), { id: "m1", hole: 4, kind: "pin", point: { lat: 33.8, lng: -116.4 }, shared: true, setBy: { profileId: "p1", name: "Alex" }, setAt: "2027-01-06T16:00:00Z", revision: 2 });
+  assert.equal(markerFromRow({ ...row, owner_profile_id: "p1" }).shared, false);
+  for (const name of [null, "", "   "]) assert.equal(markerFromRow({ ...row, set_by_name: name }).setBy.name, "Someone");
 });

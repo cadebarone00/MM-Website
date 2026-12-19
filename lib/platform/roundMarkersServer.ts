@@ -3,9 +3,9 @@ import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { isAppOrigin } from "@/lib/app/appCors";
 import { getCurrentProfileForRequest, tripProfileId } from "@/lib/profile/currentProfile";
 import type { GolfCoordinate } from "./golfGps/domain";
-import { libraryCourseGpsScoringReady } from "./golfGps/courseMap/courseMapServer";
+import { libraryCourseGpsInfo, libraryCourseGpsScoringReady } from "./golfGps/courseMap/courseMapServer";
 import { findLibraryCourse } from "./golfGps/repository/courseLibrarySearch";
-import type { HoleMarker, MarkerInput, MarkerScope } from "./golfGps/shots/markers";
+import { markerFromRow, type HoleMarker, type MarkerInput, type MarkerRow, type MarkerScope } from "./golfGps/shots/markers";
 import { getGolfTripForProfile } from "./golfTripsServer";
 import { notifyTripChanged } from "./tripLiveSignal";
 import { pushMarkerSet } from "@/lib/notifications/tripPushes";
@@ -21,18 +21,6 @@ import type { MarkerSaveResult, RoundMarkersDeps } from "./roundMarkersApi";
  * into HoleMarker. A table or function the owner has not installed yet is "not_set_up", never a crash.
  */
 
-type Row = {
-  id: string; hole: number; kind: "tee" | "pin"; lat: number; lng: number; owner_profile_id: string | null;
-  set_by: string; set_by_name: string | null; set_at: string; revision: number;
-};
-
-export function markerFromRow(row: Row): HoleMarker {
-  return {
-    id: row.id, hole: row.hole, kind: row.kind, point: { lat: row.lat, lng: row.lng }, shared: row.owner_profile_id === null,
-    setBy: { profileId: row.set_by, name: row.set_by_name ?? "" }, setAt: row.set_at, revision: row.revision,
-  };
-}
-
 type DbError = { code?: string; message?: string };
 const MISSING = new Set(["42P01", "42883", "PGRST202", "PGRST205"]);
 
@@ -47,21 +35,24 @@ export function markerFailure(error: DbError): "forbidden" | "not_found" | "bad_
 }
 
 function saveResult(data: unknown): MarkerSaveResult {
-  const reply = (data ?? {}) as { status?: string; marker?: Row };
+  const reply = (data ?? {}) as { status?: string; marker?: MarkerRow };
   if (reply.marker && (reply.status === "saved" || reply.status === "already_set" || reply.status === "changed" || reply.status === "stale"))
     return { status: reply.status, marker: markerFromRow(reply.marker) };
   console.error("Round marker call answered something unexpected.");
   throw new Error("Round marker call failed.");
 }
 
-/** The round's shared markers plus the person's own. A round they may not see (42501, P0002) is an empty list: course() already answered 404 for it. */
+/**
+ * The markers the person scores against: on a trip, the current mode's only (shared in pin setters mode, else their own);
+ * on a Play round, their own. A round they may not see (42501, P0002) is an empty list: course() already answered 404 for it.
+ */
 export async function listRoundMarkers(profileId: string, scope: MarkerScope, roundId: string): Promise<HoleMarker[] | "not_set_up"> {
   const { data, error } = await createSupabaseServiceRoleClient().rpc("round_hole_markers_for", { p_profile: profileId, p_scope: scope, p_round: roundId });
   if (error) {
     const failure = markerFailure(error);
     return failure === "not_set_up" ? failure : [];
   }
-  return ((data ?? []) as Row[]).map(markerFromRow);
+  return ((data ?? []) as MarkerRow[]).map(markerFromRow);
 }
 
 export async function saveRoundMarker(profileId: string, scope: MarkerScope, roundId: string, input: MarkerInput, shared: boolean): Promise<MarkerSaveResult> {
@@ -87,12 +78,16 @@ export async function courseGpsScoringReady(courseId: string): Promise<boolean> 
   return libraryCourseGpsScoringReady(courseId);
 }
 
-/** The library course behind a search ref: whether GPS scoring is on, and where it is. A course we do not have is not ready. */
+/**
+ * The library course behind a search ref: whether GPS scoring is on, and where it is (HQ's pin first, else the
+ * library's, else hole 1's green or tee middle), from one load of the course. A course we do not have is not ready.
+ */
 async function courseInfo(ref: string): Promise<{ gpsScoringReady: boolean; location: GolfCoordinate | null }> {
   let course = null;
   try { course = (await findLibraryCourse(ref))?.course ?? null; } catch { /* library not set up: not ready */ }
   if (!course) return { gpsScoringReady: false, location: null };
-  return { gpsScoringReady: await courseGpsScoringReady(course.id), location: course.location ?? null };
+  const { ready, location } = await libraryCourseGpsInfo(course);
+  return { gpsScoringReady: ready, location };
 }
 
 export type MarkerTarget = { scope: "trip"; tripId: string; roundId: string } | { scope: "play"; roundId: string };

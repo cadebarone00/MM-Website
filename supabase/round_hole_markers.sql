@@ -11,6 +11,9 @@
 --     teesAndPins = 'setters' -> shared markers only, by accepted members in pinSetters or the organizer / co-organizers;
 --     anything else ('own')    -> personal markers only, by any accepted member.
 --   Play rounds (shared_rounds.sql): personal markers only, by the host or a joined player.
+--   Reading (round_hole_markers_for) also follows the current mode: 'setters' lists only the shared markers, any other
+--   mode only the caller's own. Switching mode mid-trip hides the other mode's markers (nothing is deleted); switching
+--   back shows them again.
 -- * set_round_hole_marker / change_round_hole_marker / round_hole_markers_for: the server calls these with the
 --   signed-in user's id (service-role key only).
 --
@@ -163,13 +166,17 @@ begin
 end;
 $$;
 
--- The round's shared markers plus p_profile's own, by hole then kind. Only for people on the round
+-- The markers p_profile scores against, by hole then kind. Only for people on the round
 -- (trip: accepted member or organizer / co-organizer; play: host or joined player).
+-- Trip rounds follow the CURRENT "Tees and pins" mode: 'setters' -> the shared markers only; anything else -> p_profile's
+-- own only. Markers saved under the other mode stay in the table untouched and come back if the mode is switched back.
+-- Play rounds: p_profile's own (they never have shared ones).
 create or replace function public.round_hole_markers_for(p_profile uuid, p_scope text, p_round uuid)
 returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare
   v_trip uuid;
+  v_setters boolean := false;
 begin
   if p_scope is null or p_scope not in ('trip', 'play') then raise exception 'Pick trip or play.' using errcode = '22023'; end if;
   if p_scope = 'trip' then
@@ -179,6 +186,7 @@ begin
        and not golf_trip_runs_rounds(p_profile, v_trip) then
       raise exception 'You''re not on this trip.' using errcode = '42501';
     end if;
+    v_setters := coalesce((select settings->>'teesAndPins' from golf_trip_setup where golf_trip_id = v_trip), '') = 'setters';
   else
     if not exists (select 1 from shared_rounds where id = p_round) then raise exception 'Round not found.' using errcode = 'P0002'; end if;
     if not (shared_round_is_host(p_profile, p_round)
@@ -189,7 +197,7 @@ begin
   return coalesce((select jsonb_agg(round_hole_marker_json(m) order by m.hole, m.kind, m.owner_profile_id nulls first)
     from round_hole_markers m
     where (case when p_scope = 'trip' then m.golf_trip_round_id else m.shared_round_id end) = p_round
-      and (m.owner_profile_id is null or m.owner_profile_id = p_profile)), '[]'::jsonb);
+      and (case when v_setters then m.owner_profile_id is null else m.owner_profile_id = p_profile end)), '[]'::jsonb);
 end;
 $$;
 
