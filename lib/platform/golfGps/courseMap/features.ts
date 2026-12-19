@@ -218,6 +218,11 @@ function ring(raw: unknown): Position[] {
       if (segmentsCross(points[i], points[i + 1], points[j], points[j + 1])) throw new MapInputError("The outline crosses itself.");
     }
   }
+  // A double-click can finish an outline with only two different points: a flat sliver with no inside (under 1 square meter).
+  const east = Math.cos((first[1] * Math.PI) / 180) * 111_320, north = 110_540;
+  let twiceArea = 0;
+  for (let i = 0; i < points.length - 1; i++) twiceArea += (points[i][0] * points[i + 1][1] - points[i + 1][0] * points[i][1]) * east * north;
+  if (Math.abs(twiceArea) / 2 < 1) throw new MapInputError("That outline is flat (its corners are all in one spot or one line). Click at least 3 separate corners.");
   return points;
 }
 

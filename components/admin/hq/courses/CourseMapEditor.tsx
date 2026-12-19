@@ -157,6 +157,18 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
   const setMessage = useCallback((text: string) => patch({ message: text }), [patch]);
   const fail = useCallback((e: unknown) => setMessage((e as Error).message), [setMessage]);
 
+  /**
+   * Undo (owner 2026-12-18): every change made on this tab, newest last. `back` is the saved version to go back to
+   * (a reshape, a move, a delete); none means the shape was new, so undoing it deletes it. Nothing is ever lost:
+   * an undo is saved as one more version in the shape's History.
+   */
+  const undoSteps = useRef<{ id: string; back?: number }[]>([]);
+  const [undoCount, setUndoCount] = useState(0);
+  const remember = useCallback((step: { id: string; back?: number }) => {
+    undoSteps.current = [...undoSteps.current.slice(-99), step];
+    setUndoCount(undoSteps.current.length);
+  }, []);
+
   /** Saves a drawing (new, or a new version) and refreshes the page's data. */
   const save = useCallback(async (body: Record<string, unknown>): Promise<CourseMapFeature | null> => {
     setBusy(true);
@@ -164,13 +176,15 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
     try {
       saved = (await courseApi<{ feature: CourseMapFeature }>(`/${latest.current.view.id}/features`, { method: "PUT", body: { ...body, imagery: IMAGERY } })).feature;
       setMessage("");
+      if (typeof body.id !== "string") remember({ id: saved.id });
+      else if (typeof body.expectedRevision === "number") remember({ id: body.id, back: body.expectedRevision });
     } catch (e) {
       fail(e);
     }
     await latest.current.reload(); // also puts back the saved version when the save was refused
     setBusy(false);
     return saved;
-  }, [fail, setMessage]);
+  }, [fail, setMessage, remember]);
 
   /**
    * Reshaping or moving a shape saves QUIETLY: one at a time, in the order made, with no page refresh and nothing
@@ -184,9 +198,11 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
     setUnsaved((n) => n + 1);
     saving.current = saving.current.then(async () => {
       try {
+        const before = versions.current.get(id) ?? latest.current.ours.get(id)?.revision;
         const { feature } = await courseApi<{ feature: CourseMapFeature }>(`/${latest.current.view.id}/features`, { method: "PUT",
-          body: { ...body, id, expectedRevision: versions.current.get(id) ?? latest.current.ours.get(id)?.revision, imagery: IMAGERY } });
+          body: { ...body, id, expectedRevision: before, imagery: IMAGERY } });
         if (feature.revision) versions.current.set(id, feature.revision);
+        if (before) remember({ id, back: before });
       } catch (e) {
         fail(e);
         await latest.current.reload(); // put back what's really saved
@@ -194,7 +210,7 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
       setUnsaved((n) => n - 1);
     });
     return saving.current;
-  }, [fail]);
+  }, [fail, remember]);
 
   // Start the drawing tool on the live map.
   useEffect(() => {
@@ -430,7 +446,12 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
   const undoLastAuto = async () => {
     if (!lastAuto) return;
     setBusy(true);
-    try { await courseApi(`/${view.id}/features/${lastAuto.id}`, { method: "DELETE" }); setLastAuto(null); } catch (e) { fail(e); }
+    try {
+      await courseApi(`/${view.id}/features/${lastAuto.id}`, { method: "DELETE" });
+      undoSteps.current = undoSteps.current.filter((step) => step.id !== lastAuto.id);
+      setUndoCount(undoSteps.current.length);
+      setLastAuto(null);
+    } catch (e) { fail(e); }
     await reload();
     setBusy(false);
   };
@@ -489,6 +510,36 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
     const refused = results.filter((r) => !r.valid);
     if (refused.length) queueMicrotask(() => setMessage(`${refused.length} saved shape${refused.length > 1 ? "s" : ""} couldn't be shown for editing: ${refused[0].reason ?? "unknown reason"}.`));
   }, [draw, ours, setMessage]);
+
+  /** Takes back the last change: a new shape is deleted, a changed or deleted one goes back to how it was saved before. */
+  const undo = async () => {
+    if (busy) return;
+    await saving.current; // changes still on their way are saved first, so they can be undone too
+    const step = undoSteps.current.pop();
+    setUndoCount(undoSteps.current.length);
+    if (!step) return;
+    setBusy(true);
+    try {
+      if (step.back === undefined) await courseApi(`/${view.id}/features/${step.id}`, { method: "DELETE" });
+      else await courseApi(`/${view.id}/features/${step.id}/restore`, { method: "POST", body: { revision: step.back } });
+      setMessage("");
+    } catch (e) { fail(e); }
+    await reload();
+    setBusy(false);
+  };
+  const undoRef = useRef(undo);
+  useEffect(() => { undoRef.current = undo; });
+  useEffect(() => {
+    const onUndoKey = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "z" || !(event.ctrlKey || event.metaKey) || event.shiftKey) return;
+      const typing = event.target as HTMLElement | null;
+      if (typing && (typing.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(typing.tagName))) return;
+      event.preventDefault();
+      void undoRef.current();
+    };
+    window.addEventListener("keydown", onUndoKey);
+    return () => window.removeEventListener("keydown", onUndoKey);
+  }, []);
 
   const begin = (kind: MapFeatureKind) => {
     if (!draw) return;
@@ -574,6 +625,7 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
     <div className={c.savedLine} data-state={unsaved ? "saving" : "saved"} role="status">
       <strong>{unsaved ? "Saving your changes" : "All changes saved"}</strong>
       <span>Reshaping saves quietly as you go. The 3D view only rebuilds when you ask for it.</span>
+      <button className={s.button} disabled={undoCount === 0 || busy} title="Take back the last change (Ctrl+Z)" onClick={() => void undo()}>Undo</button>
       <button className={c.new3d} disabled={!onNew3d} onClick={() => void saving.current.then(() => onNew3d?.())}>New 3D</button>
     </div>
     <div className={c.toolOptions} role="group" aria-label="How to draw">
@@ -625,7 +677,7 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
       : freehand && touchScreen ? `Trace along the edge of the ${kindName(tool)}. Lift to move the map with two fingers, then keep tracing. Press Done when it's all traced.`
       : freehand ? `Click once on the edge of the ${kindName(tool)}, move the mouse along it without holding the button, then click again to finish. Esc cancels.`
       : `Click around the ${kindName(tool)} on the photo. ${toolMode(tool, false, shapes[tool]) === "polygon" ? "Click the first point again" : "Click the last point again"} or press Enter to finish. Esc cancels.`}</p>}
-    {!tool && <p className={c.hint}>Every hole&apos;s shapes are on the map and can be edited from any hole. Move the cursor over a shape and its dots appear. Drag a dot to reshape it, drag the shape to move it. Click a dot to pick it (it gets a gold ring), then press Backspace to remove it; the two dots beside it join up. Hold Ctrl+R and drag to turn a shape, Ctrl+S and drag to resize it.</p>}
+    {!tool && <p className={c.hint}>Every hole&apos;s shapes are on the map and can be edited from any hole. Move the cursor over a shape and its dots appear. Drag a dot to reshape it, drag the shape to move it. Click a dot to pick it (it gets a gold ring), then press Backspace to remove it; the two dots beside it join up. Hold Ctrl+R and drag to turn a shape, Ctrl+S and drag to resize it. Undo (or Ctrl+Z) takes back the last change.</p>}
 
     {confirm && <div className={c.confirm} role="alertdialog" aria-label="Replace OpenStreetMap's shapes">
       <p>Replace OpenStreetMap&apos;s {KIND_LABELS[confirm].toLowerCase()} for the whole course with your own? Theirs will be hidden on every hole.</p>
@@ -635,7 +687,7 @@ export function CourseMapEditor({ view, hole, reload, focus, onNew3d }: {
 
     <HoleMap view={view} hole={mapHole} skip={editable} onReady={setHandle} recenter={recenter} label={`Hole ${hole.number} on the USGS photo. Draw shapes with the buttons above.`}>
       {selected && <ShapeCard key={`${selected.id}:${selected.revision}`} view={view} feature={selected} busy={busy} onError={fail}
-        onChanged={reload} onSaveHoles={(holes, teeSetKeys) => saveHoles(selected, holes, teeSetKeys)} onTransform={(change) => transform(selected, change)} />}
+        onChanged={reload} onDeleted={() => { const back = versions.current.get(selected.id) ?? selected.revision; if (back) remember({ id: selected.id, back }); }} onSaveHoles={(holes, teeSetKeys) => saveHoles(selected, holes, teeSetKeys)} onTransform={(change) => transform(selected, change)} />}
     </HoleMap>
 
     {replacedKinds.length > 0 && <p className={c.hint}>Using your own shapes instead of OpenStreetMap&apos;s for: {replacedKinds.map((kind, i) => <span key={kind}>{i > 0 && ", "}
@@ -648,8 +700,8 @@ type ShapeChange = { degrees?: number; scale?: number; moveYards?: { north: numb
   nudge?: "up" | "down" | "left" | "right"; pull?: "longer" | "shorter" | "wider" | "narrower"; smooth?: boolean };
 
 /** The card for a selected shape of ours: which holes it belongs to, delete, and its saved history. */
-function ShapeCard({ view, feature, busy, onSaveHoles, onChanged, onError, onTransform }: {
-  view: CourseView; feature: CourseMapFeature; busy: boolean; onTransform: (change: ShapeChange) => void;
+function ShapeCard({ view, feature, busy, onSaveHoles, onChanged, onDeleted, onError, onTransform }: {
+  view: CourseView; feature: CourseMapFeature; busy: boolean; onTransform: (change: ShapeChange) => void; onDeleted: () => void;
   onSaveHoles: (holes: number[], teeSetKeys?: string[]) => Promise<void>; onChanged: () => Promise<void>; onError: (e: unknown) => void;
 }) {
   const [holesText, setHolesText] = useState(feature.holes.join(", "));
@@ -676,7 +728,7 @@ function ShapeCard({ view, feature, busy, onSaveHoles, onChanged, onError, onTra
       {feature.geometry.type !== "Point" && (["left", "up", "down", "right"] as const).map((way) =>
         <button key={way} className={s.button} disabled={busy} title={`Move 1 yard ${way}`} aria-label={`Move ${way}`}
           onClick={() => onTransform({ nudge: way })}>{{ left: "←", up: "↑", down: "↓", right: "→" }[way]}</button>)}
-      <button className={s.button} disabled={busy} onClick={() => void run(() => courseApi(`/${view.id}/features/${feature.id}`, { method: "DELETE" }))}>Delete Shape</button>
+      <button className={s.button} disabled={busy} onClick={() => void run(async () => { await courseApi(`/${view.id}/features/${feature.id}`, { method: "DELETE" }); onDeleted(); })}>Delete Shape</button>
     </div>
     <label>{feature.kind === "tee" ? "Hole" : "Holes it belongs to"}
       <input className={c.textBox} value={holesText} onChange={(event) => setHolesText(event.target.value)} placeholder="Whole course" aria-invalid={!holesValid} />

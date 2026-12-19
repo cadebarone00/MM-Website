@@ -1,0 +1,12 @@
+{
+ "west": -116.44079160220642,
+ "south": 33.79767557410946,
+ "east": -116.42306046415685,
+ "north": 33.80945411581382,
+ "cols": 1960,
+ "rows": 1302,
+ "step": 0.002,
+ "fadeM": 30,
+ "floorMeters": 95.77,
+ "source": "USGS 3DEP 1 m lidar (CA_SaltonSea_EarthMRI_2021_D21), public domain, via the 3DEP ImageServer. Mission Hills CC - Pete Dye Challenge, whole course."
+}

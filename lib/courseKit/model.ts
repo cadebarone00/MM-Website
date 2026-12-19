@@ -13,6 +13,8 @@ export interface KitModel {
   polygons: { feature: KitFeature; rings: Polygon }[];
   plants: Plant[];
   project: (point: Position) => XY;
+  /** The lng/lat that sits at x 0, z 0. */
+  origin: Position;
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
   /** Reserved card-fit hook. Phase 1 always uses 1; no stretching implemented. */
   scaleAlongLine: 1;
@@ -98,7 +100,7 @@ export function buildKitModel(view: CourseView): KitModel {
     }
     if (truncated) break;
   }
-  return { features, polygons, plants, project, bounds: boundsOf(all.map(project)), scaleAlongLine: 1, truncated };
+  return { features, polygons, plants, project, origin, bounds: boundsOf(all.map(project)), scaleAlongLine: 1, truncated };
 }
 
 export function holeFrame(model: KitModel, view: CourseView, hole: number) {
