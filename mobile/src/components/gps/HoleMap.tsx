@@ -1,0 +1,254 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { PanResponder, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent, type PanResponderGestureState } from "react-native";
+import Svg, { Circle, G, Line, Path, Text as SvgText } from "react-native-svg";
+import * as Location from "expo-location";
+import type { CourseMapFeature } from "@/lib/platform/golfGps/courseMap/features";
+import type { GolfCoordinate } from "@/lib/platform/golfGps/domain";
+import { greenFramePoints, holeFramePoints, mapFrame, type MapFrame } from "@/lib/platform/golfGps/shots/mapFrame";
+import { colors, fonts, minTap } from "~/lib/theme.ts";
+import { DRAW_ORDER, featurePath } from "~/components/gps/holeMapPaths.ts";
+
+// Map-only colors the theme has no token for (trees darker than the rough, water, penalty stakes).
+const TREES = "#0b2419";
+const BUSHES = "#1a4a35";
+const WATER = "#3f7fa6";
+const PENALTY_RED = "#d84a3a";
+const PENALTY_YELLOW = "#e8c44a";
+
+const ROUGH = colors.fairway800;
+const FILL: Record<string, string> = {
+  course_boundary: colors.darkBackground, trees: TREES, bushes: BUSHES, fairway: colors.fairway500,
+  water: WATER, penalty_area: "transparent", bunker: colors.cream, green: colors.tripPlayInk, tee: colors.tripPlayInk,
+};
+
+const PADDING = { hole: 24, green: 32 } as const;
+const MAGNIFIER = 64;
+const MAGNIFIER_ZOOM = 2;
+const MAGNIFIER_LIFT = 72;
+const PIN_TAP_RADIUS = 22;
+const TAP_SLOP = 8;
+const DOT_RADIUS = 10;
+
+type Xy = { x: number; y: number };
+type Size = { width: number; height: number };
+
+export interface HoleMapProps {
+  features: CourseMapFeature[]; tee: GolfCoordinate; pin: GolfCoordinate; zoom: "hole" | "green";
+  /** Dropped shots, numbered: `label` is the number drawn in the dot. */
+  dots: { key: string; point: GolfCoordinate; label: string }[];
+  /** The dot being placed, with its live label from the parent ("88 yd"). */
+  drag: null | { point: GolfCoordinate; label: string };
+  /** A tee or pin marker being set: dragged instead of a shot dot. */
+  marker?: { kind: "tee" | "pin"; point: GolfCoordinate } | null;
+  showMe: boolean;
+  onDrag(point: GolfCoordinate): void; onDrop(point: GolfCoordinate): void; onTapPin(): void;
+}
+
+/** Fits the hole (or the green) into the box, tee-to-pin pointing up. */
+function buildFrame(features: CourseMapFeature[], tee: GolfCoordinate, pin: GolfCoordinate, zoom: "hole" | "green", size: Size): MapFrame {
+  if (zoom === "hole") return mapFrame(holeFramePoints(features, tee, pin), tee, pin, size, PADDING.hole);
+  // Same direction as the hole, but turned around the pin so the far-away tee isn't fitted in.
+  const ahead = { lat: pin.lat + (pin.lat - tee.lat) * 0.001, lng: pin.lng + (pin.lng - tee.lng) * 0.001 };
+  return mapFrame(greenFramePoints(features, pin), pin, ahead, size, PADDING.green);
+}
+
+/** The player's own spot, asked for once per app session and never again after a no. */
+let locationAsked = false;
+let locationAllowed = false;
+
+function useMyLocation(showMe: boolean): GolfCoordinate | null {
+  const [me, setMe] = useState<GolfCoordinate | null>(null);
+  useEffect(() => {
+    if (!showMe) { setMe(null); return; }
+    let stopped = false;
+    let subscription: Location.LocationSubscription | null = null;
+    (async () => {
+      if (!locationAsked) {
+        locationAsked = true;
+        const permission = await Location.requestForegroundPermissionsAsync().catch(() => null);
+        locationAllowed = permission?.status === "granted";
+      }
+      if (!locationAllowed || stopped) return;
+      const watch = await Location.watchPositionAsync({ accuracy: Location.Accuracy.Balanced, distanceInterval: 5 }, (position) => {
+        setMe({ lat: position.coords.latitude, lng: position.coords.longitude });
+      }).catch(() => null);
+      if (stopped) watch?.remove(); else subscription = watch;
+    })();
+    return () => { stopped = true; subscription?.remove(); };
+  }, [showMe]);
+  return me;
+}
+
+export function HoleMap(props: HoleMapProps) {
+  const { features, tee, pin, zoom, dots, drag, marker, showMe } = props;
+  const [size, setSize] = useState<Size | null>(null);
+  const [finger, setFinger] = useState<Xy | null>(null);
+  const me = useMyLocation(showMe);
+
+  const frame = useMemo(() => (size ? buildFrame(features, tee, pin, zoom, size) : null), [features, tee, pin, zoom, size]);
+  const shapes = useMemo(() => {
+    if (!frame) return null;
+    return DRAW_ORDER.flatMap((kind) => features.filter((f) => f.kind === kind).map((f) => {
+      const d = featurePath(f, frame);
+      if (!d) return null;
+      const isLine = f.geometry.type === "LineString";
+      const stroke = kind === "penalty_area" ? (f.penaltyColor === "yellow" ? PENALTY_YELLOW : PENALTY_RED) : kind === "out_of_bounds" ? colors.white : undefined;
+      return <Path key={f.id} d={d} fill={isLine || kind === "out_of_bounds" ? "none" : FILL[kind]} fillRule="evenodd"
+        stroke={stroke} strokeWidth={stroke ? 2 : 0} strokeDasharray={kind === "out_of_bounds" ? "6 4" : undefined} />;
+    }));
+  }, [features, frame]);
+
+  // The gesture reads the newest props and frame through a ref (PanResponder is made once).
+  const latest = useRef({ props, frame });
+  latest.current = { props, frame };
+  const gesture = useRef<{ start: Xy; nearPin: boolean; moved: boolean; last: Xy } | null>(null);
+
+  const responder = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: () => true,
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderGrant: (e: GestureResponderEvent) => {
+      const { frame: f, props: p } = latest.current;
+      if (!f) return;
+      const start = clampTo(f, { x: e.nativeEvent.locationX, y: e.nativeEvent.locationY });
+      const pinAt = f.toScreen(p.pin);
+      const nearPin = !p.marker && Math.hypot(start.x - pinAt.x, start.y - pinAt.y) <= PIN_TAP_RADIUS;
+      gesture.current = { start, nearPin, moved: false, last: start };
+      if (!nearPin) { setFinger(start); p.onDrag(f.toPoint(start.x, start.y)); }
+    },
+    onPanResponderMove: (_e: GestureResponderEvent, g: PanResponderGestureState) => {
+      const { frame: f, props: p } = latest.current;
+      const now = gesture.current;
+      if (!f || !now) return;
+      if (!now.moved && Math.hypot(g.dx, g.dy) > TAP_SLOP) now.moved = true;
+      if (now.nearPin && !now.moved) return;
+      now.last = clampTo(f, { x: now.start.x + g.dx, y: now.start.y + g.dy });
+      setFinger(now.last);
+      p.onDrag(f.toPoint(now.last.x, now.last.y));
+    },
+    onPanResponderRelease: () => finish(),
+    // Taken away by the system (a call, a sheet): keep the dot where the finger was.
+    onPanResponderTerminate: () => finish(),
+  })).current;
+
+  function finish() {
+    const { frame: f, props: p } = latest.current;
+    const now = gesture.current;
+    gesture.current = null;
+    setFinger(null);
+    if (!f || !now) return;
+    if (now.nearPin && !now.moved) p.onTapPin();
+    else p.onDrop(f.toPoint(now.last.x, now.last.y));
+  }
+
+  function onLayout(e: LayoutChangeEvent) {
+    const { width, height } = e.nativeEvent.layout;
+    setSize((old) => (old && old.width === width && old.height === height ? old : { width, height }));
+  }
+
+  if (!frame || !size) return <View style={styles.box} onLayout={onLayout} />;
+
+  const screen = (p: GolfCoordinate) => frame.toScreen(p);
+  // While a finger is down, the thing being dragged is drawn exactly under it; otherwise where the parent says.
+  const markerAt = marker ? (finger ?? screen(marker.point)) : null;
+  const dragAt = !marker ? (finger ?? (drag ? screen(drag.point) : null)) : null;
+  const teeAt = marker?.kind === "tee" && markerAt ? markerAt : screen(tee);
+  const pinAt = marker?.kind === "pin" && markerAt ? markerAt : screen(pin);
+  const chain = [...dots.map((dot) => screen(dot.point)), ...(dragAt ? [dragAt] : [])];
+
+  const content: ReactNode = (
+    <>
+      {shapes}
+      <TeeMark at={teeAt} />
+      <PinFlag at={pinAt} />
+      {chain.slice(1).map((b, i) => (
+        <Line key={`line-${i}`} x1={chain[i].x} y1={chain[i].y} x2={b.x} y2={b.y} stroke={colors.gold} strokeWidth={2} />
+      ))}
+      {dots.map((dot, i) => <ShotDot key={dot.key} at={chain[i]} label={dot.label} />)}
+      {dragAt && <ShotDot at={dragAt} label={String(dots.length + 1)} />}
+      {me && <MeDot at={screen(me)} />}
+    </>
+  );
+
+  return (
+    <View style={styles.box} onLayout={onLayout} {...responder.panHandlers}>
+      <View style={StyleSheet.absoluteFill} pointerEvents="none" accessible accessibilityRole="image" accessibilityLabel="Hole map">
+        <Svg width={size.width} height={size.height}>{content}</Svg>
+      </View>
+      {!marker && (
+        <View pointerEvents="none" accessible accessibilityRole="button" accessibilityLabel="Pin"
+          accessibilityActions={[{ name: "activate" }]} onAccessibilityAction={() => props.onTapPin()}
+          style={[styles.pinTarget, { left: pinAt.x - minTap / 2, top: pinAt.y - minTap / 2 }]} />
+      )}
+      {finger && <Magnifier finger={finger} size={size} label={drag?.label ?? null}>{content}</Magnifier>}
+    </View>
+  );
+}
+
+const clampTo = (frame: MapFrame, p: Xy): Xy => ({ x: Math.min(frame.width, Math.max(0, p.x)), y: Math.min(frame.height, Math.max(0, p.y)) });
+
+/** The map under the finger at 2x in a 64pt circle, 72pt above the finger (below it near the top edge), with the live label beside it. */
+function Magnifier({ finger, size, label, children }: { finger: Xy; size: Size; label: string | null; children: ReactNode }) {
+  const half = MAGNIFIER / 2;
+  const below = finger.y < MAGNIFIER_LIFT + MAGNIFIER;
+  const cx = Math.min(size.width - half, Math.max(half, finger.x));
+  const cy = finger.y + (below ? MAGNIFIER_LIFT : -MAGNIFIER_LIFT);
+  const span = MAGNIFIER / MAGNIFIER_ZOOM;
+  const labelOnLeft = cx + half + 96 > size.width;
+  return (
+    <>
+      <View pointerEvents="none" style={[styles.magnifier, { left: cx - half, top: cy - half }]}>
+        <Svg width={MAGNIFIER} height={MAGNIFIER} viewBox={`${finger.x - span / 2} ${finger.y - span / 2} ${span} ${span}`}>
+          {children}
+          <G stroke={colors.white} strokeWidth={0.75}>
+            <Line x1={finger.x - 4} y1={finger.y} x2={finger.x + 4} y2={finger.y} />
+            <Line x1={finger.x} y1={finger.y - 4} x2={finger.x} y2={finger.y + 4} />
+          </G>
+        </Svg>
+      </View>
+      {label && (
+        <View pointerEvents="none" style={[styles.label, { top: cy - 15 }, labelOnLeft ? { right: size.width - (cx - half - 6) } : { left: cx + half + 6 }]}>
+          <Text style={styles.labelText}>{label}</Text>
+        </View>
+      )}
+    </>
+  );
+}
+
+function ShotDot({ at, label }: { at: Xy; label: string }) {
+  return (
+    <G>
+      <Circle cx={at.x} cy={at.y} r={DOT_RADIUS} fill={colors.gold} stroke={colors.fairway800} strokeWidth={1.5} />
+      <SvgText x={at.x} y={at.y + 4.5} fontSize={13} fontFamily={fonts.bold} fill={colors.fairway800} textAnchor="middle">{label}</SvgText>
+    </G>
+  );
+}
+
+function PinFlag({ at }: { at: Xy }) {
+  return (
+    <G>
+      <Circle cx={at.x} cy={at.y} r={2.5} fill={colors.fairway800} />
+      <Line x1={at.x} y1={at.y} x2={at.x} y2={at.y - 20} stroke={colors.white} strokeWidth={1.5} />
+      <Path d={`M ${at.x} ${at.y - 20} L ${at.x + 11} ${at.y - 16} L ${at.x} ${at.y - 12} Z`} fill={colors.cream} stroke={colors.fairway800} strokeWidth={0.75} />
+    </G>
+  );
+}
+
+function TeeMark({ at }: { at: Xy }) {
+  return <Circle cx={at.x} cy={at.y} r={6} fill={colors.cream} stroke={colors.fairway800} strokeWidth={1.5} />;
+}
+
+function MeDot({ at }: { at: Xy }) {
+  return <Circle cx={at.x} cy={at.y} r={7} fill={colors.white} stroke={colors.fairway800} strokeWidth={2.5} />;
+}
+
+const styles = StyleSheet.create({
+  box: { flex: 1, alignSelf: "stretch", overflow: "hidden", backgroundColor: ROUGH },
+  pinTarget: { position: "absolute", width: minTap, height: minTap },
+  magnifier: {
+    position: "absolute", width: MAGNIFIER, height: MAGNIFIER, borderRadius: MAGNIFIER / 2, overflow: "hidden",
+    borderWidth: 2, borderColor: colors.cream, backgroundColor: ROUGH,
+  },
+  label: { position: "absolute", height: 30, paddingHorizontal: 10, justifyContent: "center", borderRadius: 15, backgroundColor: "rgba(16,42,32,0.85)" },
+  labelText: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
+});
