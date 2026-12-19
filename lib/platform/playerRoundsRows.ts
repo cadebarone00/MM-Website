@@ -1,4 +1,5 @@
 import { scoreTypeFrom, type PlayerRound, type PlayerRoundHole, type RoundProvenance, type RoundSource } from "./playerRounds";
+import { parseHoleShots } from "./golfGps/shots/parse";
 
 /**
  * Player rounds ↔ the database (supabase/player_rounds.sql). The payload is what save_player_round takes; the round's
@@ -20,6 +21,14 @@ const isObject = (value: unknown): value is Record<string, unknown> => Boolean(v
 const text = (value: unknown) => typeof value === "string" ? value : null;
 const num = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? value : null;
 
+/** A saved hole as read back: its GPS shots (plan 3) are kept only when parseHoleShots accepts them for this hole; else dropped, the hole kept. */
+function holeFromRow(hole: unknown): PlayerRoundHole {
+  if (!isObject(hole) || hole.shots === undefined) return hole as unknown as PlayerRoundHole;
+  const { shots, ...rest } = hole;
+  const parsed = parseHoleShots(shots);
+  return (parsed && parsed.hole === rest.number ? { ...rest, shots: parsed } : rest) as unknown as PlayerRoundHole;
+}
+
 function fromRow(row: unknown): PlayerRound | null {
   if (!isObject(row) || !isObject(row.course) || !Array.isArray(row.holes)) return null;
   const [id, profileId, datePlayed, name, format] = [text(row.sourceKey), text(row.profileId), text(row.datePlayed), text(row.course.name), text(row.format)];
@@ -39,7 +48,7 @@ function fromRow(row: unknown): PlayerRound | null {
   return {
     id, profileId, source, ...ids, ...(label && { sourceLabel: label }), datePlayed,
     course: { ref: text(row.course.ref), name, place: text(row.course.place) ?? "" }, tee,
-    holesPlayed: row.holesPlayed, format, holes: row.holes as PlayerRoundHole[], total,
+    holesPlayed: row.holesPlayed, format, holes: row.holes.map(holeFromRow), total,
     countsForHandicap: row.countsForHandicap === true, notCountedReason: text(row.notCountedReason), differential: num(row.differential),
     enteredBy: row.enteredBy === "organizer" ? "organizer" : "player", status: "submitted",
     ...(revision !== null && { submissionRevision: revision }), ...(visibility && { visibility }), ...(row.removedFromProfile === true && { removedFromProfile: true }), ...(provenance && { provenance }),
