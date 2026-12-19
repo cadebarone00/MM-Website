@@ -13,7 +13,8 @@ const downward = (g: PanResponderGestureState) => g.dy > 8 && Math.abs(g.dy) > M
  */
 export type SheetDrag = { report: (id: number, scrolled: boolean) => void; dragging: boolean;
   /** Slide the sheet away and close it (a list pulled down past its top, owner 2026-12-12). */ close: () => void;
-  /** Move the sheet down with a list pulled past its top (owner 2026-12-15: drag from anywhere); 0 springs it back. */ follow: (dy: number) => void };
+  /** Move the sheet down with a list pulled past its top (owner 2026-12-15: drag from anywhere); 0 springs it back. */ follow: (dy: number) => void;
+  /** Something inside is being dragged on purpose (a held card being reordered): the sheet leaves the drag alone. */ hold?: (on: boolean) => void };
 export const SheetDragContext = createContext<SheetDrag | null>(null);
 
 /** Drag a sheet from its grabber, its top strip, or anywhere on it (`bodyPanHandlers`, owner 2026-12-12). */
@@ -22,6 +23,7 @@ export function useDragToClose(onClose: () => void, height: number, visible = tr
   const close = useRef(onClose);
   close.current = onClose;
   const scrolled = useRef(new Map<number, boolean>());
+  const held = useRef(false);
   const [dragging, setDragging] = useState(false);
   useEffect(() => { if (visible) y.setValue(0); }, [visible, y]);
   // The visible grabber owns its touch, regardless of scroll position or modal geometry.
@@ -59,7 +61,7 @@ export function useDragToClose(onClose: () => void, height: number, visible = tr
   // swipes and upward drags still reach the content. Released past 12% of the way or flicked, it closes; otherwise it
   // springs back up.
   const bodyPan = useMemo(() => PanResponder.create({
-    onMoveShouldSetPanResponderCapture: (_, g) => downward(g) && ![...scrolled.current.values()].some(Boolean),
+    onMoveShouldSetPanResponderCapture: (_, g) => !held.current && downward(g) && ![...scrolled.current.values()].some(Boolean),
     onPanResponderGrant: () => { Keyboard.dismiss(); y.stopAnimation(); setDragging(true); },
     onPanResponderTerminationRequest: () => false,
     onPanResponderMove: (_, g) => { y.setValue(Math.max(0, g.dy)); },
@@ -70,7 +72,7 @@ export function useDragToClose(onClose: () => void, height: number, visible = tr
     },
     onPanResponderTerminate: () => { setDragging(false); Animated.spring(y, { toValue: 0, useNativeDriver: true, damping: 22, stiffness: 240 }).start(); },
   }), [y, height]);
-  const sheet = useMemo<SheetDrag>(() => ({ report: (id, isScrolled) => { scrolled.current.set(id, isScrolled); }, dragging,
+  const sheet = useMemo<SheetDrag>(() => ({ report: (id, isScrolled) => { scrolled.current.set(id, isScrolled); }, dragging, hold: (on) => { held.current = on; },
     close: () => { Keyboard.dismiss(); Animated.timing(y, { toValue: height, duration: 220, useNativeDriver: true }).start(() => close.current()); },
     follow: (dy) => { if (dy > 0) y.setValue(dy); else Animated.spring(y, { toValue: 0, useNativeDriver: true, damping: 22, stiffness: 240 }).start(); } }), [dragging, y, height]);
   /** The dimmed background fades as the sheet goes down. */

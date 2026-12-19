@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AppleStepper } from "~/components/AppleStepper.tsx";
 import { Animated, LayoutAnimation, PanResponder, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { SymbolView } from "expo-symbols";
 import * as Haptics from "expo-haptics";
 import type { TripDraft } from "@/lib/platform/pastTripModel";
 import { Avatar } from "~/components/Avatar.tsx";
@@ -49,6 +50,8 @@ export function ImportPlayers({ players, team, teamNames, showHcp, count, onCoun
   /** While a card is held (the page shouldn't scroll). */ onDragging: (on: boolean) => void;
 }) {
   const [query, setQuery] = useState("");
+  // Search shows only after an "Add Player" spot is tapped (owner 2026-12-19); the team of that spot gets the player.
+  const [searching, setSearching] = useState<{ team: 0 | 1 | null } | null>(null);
   const [typed, setTyped] = useState<string | null>(null);
   const [me, setMe] = useState<Person | null>(null);
   const [friends, setFriends] = useState<Person[]>([]);
@@ -88,10 +91,11 @@ export function ImportPlayers({ players, team, teamNames, showHcp, count, onCoun
     smooth();
     // Every spot taken: the count grows by one for this player.
     if (players.length >= count) onCount(players.length + 1);
-    const side = team ? nextTeam() : null;
+    const side = team ? searching?.team ?? nextTeam() : null;
     if (!p) onAdd({ name: query.trim().replace(/^@/, "").slice(0, 120), handicap: null, team: side }, false);
     else onAdd({ name: p.name, ...(p.me ? {} : { profileId: p.id }), username: p.username, photoUrl: p.photoUrl, handicap: null, team: side }, !!p.me);
     setQuery("");
+    setSearching(null);
   };
 
   // ——— Dragging between the two teams ———
@@ -111,8 +115,9 @@ export function ImportPlayers({ players, team, teamNames, showHcp, count, onCoun
   const spots: [number, number] = [Math.ceil(count / 2), Math.floor(count / 2)];
   const nextTeam = (): 0 | 1 => (spots[0] - columns[0].length >= spots[1] - columns[1].length ? 0 : 1);
   const search = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const open = (n: number) => Array.from({ length: Math.max(0, n) }, (_, i) => <Pressable key={`open-${i}`} accessibilityRole="button" accessibilityLabel="Open spot. Add a player"
-    onPress={() => search.current?.focus()} style={styles.openSpot}><Text style={styles.openText}>Open Spot</Text></Pressable>);
+  const open = (n: number, side: 0 | 1 | null = null) => Array.from({ length: Math.max(0, n) }, (_, i) => <Pressable key={`open-${i}`} accessibilityRole="button" accessibilityLabel="Add player"
+    onPress={() => { setSearching({ team: side }); setTimeout(() => search.current?.focus(), 50); }} style={({ pressed }) => [styles.openSpot, pressed && styles.pressed]}>
+    <SymbolView name="plus.circle.fill" size={18} tintColor={colors.goldBright} /><Text style={styles.openText}>Add Player</Text></Pressable>);
 
   const pickUp = (id: string, pageX: number, pageY: number) => {
     const slot = slots.current.get(id);
@@ -229,10 +234,11 @@ export function ImportPlayers({ players, team, teamNames, showHcp, count, onCoun
       <AppleStepper label="players" minusDisabled={count <= Math.max(1, players.length)} plusDisabled={count >= 64}
         onMinus={() => onCount(Math.max(1, players.length, count - 1))} onPlus={() => onCount(Math.min(64, count + 1))} />
     </View>
-    <TextInput ref={search} value={query} onChangeText={setQuery} placeholder="Search name or username" placeholderTextColor={colors.searchFaint} autoCapitalize="none" autoCorrect={false}
-      style={styles.search} accessibilityLabel="Search name or username" maxLength={120} />
+    {searching && <TextInput ref={search} value={query} onChangeText={setQuery} placeholder={searching.team === null ? "Search name or username" : `Add to ${teamNames[searching.team].trim() || `Team ${searching.team + 1}`}`}
+      placeholderTextColor={colors.searchFaint} autoCapitalize="none" autoCorrect={false} autoFocus returnKeyType="done"
+      onBlur={() => { if (!query.trim()) setSearching(null); }} style={styles.search} accessibilityLabel="Search name or username" maxLength={120} />}
     {/* Suggestions and friends only once something is typed (owner 2026-12-14). */}
-    {query.trim() !== "" && <View style={styles.results}>
+    {searching && query.trim() !== "" && <View style={styles.results}>
       {shown.map((p) => <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={`Add ${p.me ? "yourself" : p.name}`} onPress={() => add(p)} style={({ pressed }) => [styles.result, pressed && styles.pressed]}>
         <Avatar name={p.name} photoUrl={p.photoUrl} size={30} />
         <View style={{ flex: 1 }}><Text style={styles.resultName} numberOfLines={1}>{p.name}{p.me ? <Text style={styles.handle}>  You</Text> : null}</Text>{p.username ? <Text style={styles.handle} numberOfLines={1}>@{p.username}</Text> : null}</View>
@@ -252,7 +258,7 @@ export function ImportPlayers({ players, team, teamNames, showHcp, count, onCoun
           const list = columns[t].filter((p) => p.id !== drag?.id).map((p) => card(p, t));
           if (drag && drag.to === t) list.splice(drag.index, 0, gap!);
           if (held) list.push(card(held, t, true));
-          return [...list, ...open(spots[t] - columns[t].length)];
+          return [...list, ...open(spots[t] - columns[t].length, t)];
         })()}
       </View>)}
       {drag && (() => { const p = players.find((x) => x.id === drag.id); return p ? <Animated.View pointerEvents="none" style={[styles.lifted, { width: drag.w, transform: [...pos.getTranslateTransform(), { scale: lift }] }]}>
@@ -288,8 +294,8 @@ const styles = StyleSheet.create({
   countOff: { opacity: 0.35 },
   countSign: { fontFamily: fonts.bold, fontSize: 26, color: colors.goldBright, marginTop: -3 },
   countValue: { minWidth: 86, textAlign: "center", fontFamily: fonts.bold, fontSize: 52, color: colors.cream, padding: 0 },
-  openSpot: { minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: "rgba(255,255,255,0.03)", alignItems: "center", justifyContent: "center" },
-  openText: { fontFamily: fonts.regular, fontSize: 12, color: colors.boardInk },
+  openSpot: { minHeight: 44, flexDirection: "row", gap: 6, borderRadius: 10, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: "rgba(255,255,255,0.03)", alignItems: "center", justifyContent: "center" },
+  openText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
   search: { minHeight: 46, paddingHorizontal: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.inputOnMaroon, color: colors.cream, fontFamily: fonts.regular, fontSize: 15 },
   results: { borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom, overflow: "hidden" },
   result: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.boardBorderSoft },

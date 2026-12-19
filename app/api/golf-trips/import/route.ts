@@ -6,6 +6,7 @@ import { getCurrentProfile } from "@/lib/profile/currentProfile";
 import { golfTripUrl } from "@/lib/platform/golfTripCreate";
 import { importInput, importSummary } from "@/lib/platform/pastTripImport";
 import { readImportRequest } from "@/lib/platform/pastTripImportRequest";
+import { sendImportedTripInvites } from "@/lib/platform/importedTripInvitesServer";
 
 export const runtime = "nodejs";
 
@@ -35,6 +36,7 @@ export async function POST(request: Request) {
   }
   // Imported rounds landed on a profile (owner 2026-12-15): re-work the odds of every trip this player is on.
   refreshPredictOddsForPlayerAfter(current.profile.profileId);
-  // Players picked from search get their invite from the Lobby's Send button now (owner 2026-12-14), not on save.
+  // Every player with an account gets their invite straight away (owner 2026-12-19); the Lobby's Send can resend.
+  await sendImportedTripInvites(current.profile.profileId, tripId).catch((e) => console.error(e instanceof Error ? e.message : e));
   return NextResponse.json({ ok: true, tripId, url: golfTripUrl(tripId) }, { status: 201 });
 }

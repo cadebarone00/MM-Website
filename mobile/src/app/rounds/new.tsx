@@ -45,6 +45,7 @@ import { dayDate, dayText } from "~/lib/setupHelpers.ts";
 import { nudgeMyLiveActivity } from "~/lib/liveActivityNudge.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
+import { SymbolView } from "expo-symbols";
 import type { RoundPlayer } from "@/lib/platform/personalRound";
 import { personalChannelFrom, useLiveSignal } from "~/lib/liveSignal.ts";
 import { checkEveryMs } from "@/lib/platform/liveSignals";
@@ -547,8 +548,8 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
             <PillToggle tone="dark" label="Comments & Reactions" note="People watching can react and comment" value={form.engagement !== false} onChange={(engagement) => set({ engagement })} />
           </SetupSection>
           </View>
-          <View style={settingsTab !== "comp" && styles.hiddenSetting}>
-          {SHOW_GAMES && <Pressable accessibilityRole="button" onPress={() => { tap(); setCompetitionSide(form.gameId && (gameDef(form.gameId).teams && !(size === 2 && (form.gameId === "match" || form.gameId === "nassau" || form.gameId === "balata_press")) || form.gameId === "sixes") ? "partners" : "individual"); setSheet("competition"); }} style={styles.compEntry}><Text style={styles.compEntryText}>Create Comp or Game</Text><Text style={styles.compEntryArrow}>›</Text></Pressable>}
+          <View style={[styles.compTab, settingsTab !== "comp" && styles.hiddenSetting]}>
+          {SHOW_GAMES && !(def || form.greenies.on || form.longest.on || form.closest.on) && <Pressable accessibilityRole="button" onPress={() => { tap(); setCompetitionSide(form.gameId && (gameDef(form.gameId).teams && !(size === 2 && (form.gameId === "match" || form.gameId === "nassau" || form.gameId === "balata_press")) || form.gameId === "sixes") ? "partners" : "individual"); setSheet("competition"); }} style={styles.compEntry}><View style={styles.addGame}><SymbolView name="plus.circle.fill" size={22} tintColor={colors.goldBright} /><Text style={styles.compEntryText}>Add Game</Text></View><Text style={styles.compEntryArrow}>›</Text></Pressable>}
           {SHOW_GAMES && (def || form.greenies.on || form.longest.on || form.closest.on) && <Pressable accessibilityRole="button" onPress={() => { tap(); setCompetitionSide(def && (def.teams && !(size === 2 && (def.id === "match" || def.id === "nassau" || def.id === "balata_press")) || def.id === "sixes") ? "partners" : "individual"); setSheet("competition"); }} style={styles.compEntry}><Text style={styles.compEntryText}>{def?.name ?? "Side Games"}</Text><Text style={styles.compEntryArrow}>›</Text></Pressable>}
           {SHOW_GAMES && def && !fits && <View style={styles.notes}><WizardNote tone="warn">{def.name} needs {playersLabel(def.players)}</WizardNote></View>}
 
@@ -561,7 +562,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
               <Text style={styles.label}>Play As</Text>
               <GlassSegments label="Play as" value={competitionSide} onPress={setCompetitionSide} items={[{ id: "individual", text: "Individual" }, { id: "partners", text: "Partners" }]} style={styles.compSegments} />
               <Text style={styles.label}>Game Type</Text>
-              <GamePicker inline includeBalataPress gameId={form.gameId} hide={[...GAMES, gameDef("balata_press")].filter(game => game.id !== form.gameId && (game.id === "snake" || (competitionSide === "individual" ? (game.teams && (!(game.id === "match" || game.id === "nassau" || game.id === "balata_press") || size === 4)) || game.id === "sixes" : (!game.teams && game.id !== "sixes" && game.id !== "wolf") || ((game.id === "match" || game.id === "nassau" || game.id === "balata_press") && size === 2)))).map(game => game.id)} onPick={(gameId) => set({ gameId, teams: [], sixesPairs: undefined, ...(gameId !== form.gameId && (gameId === "bbb" || form.gameId === "bbb") ? { nassau: ["", "", ""] as [string, string, string] } : {}), ...(orderMatters(gameId) ? {} : { playerOrder: undefined }) })} />
+              <GamePicker inline includeBalataPress gameId={form.gameId} hide={[...GAMES, gameDef("balata_press")].filter(game => game.id !== form.gameId && (game.id === "snake" || (competitionSide === "individual" ? (game.teams && (!(game.id === "match" || game.id === "nassau" || game.id === "balata_press") || size === 4)) || game.id === "sixes" || game.id === "wolf" : (!game.teams && game.id !== "sixes" && game.id !== "wolf") || ((game.id === "match" || game.id === "nassau" || game.id === "balata_press") && size === 2)))).map(game => game.id)} onPick={(gameId) => set({ gameId, teams: [], sixesPairs: undefined, ...(gameId !== form.gameId && (gameId === "bbb" || form.gameId === "bbb") ? { nassau: ["", "", ""] as [string, string, string] } : {}), ...(orderMatters(gameId) ? {} : { playerOrder: undefined }) })} />
               {def && !fits && <WizardNote tone="warn">{def.name} needs {playersLabel(def.players)}</WizardNote>}
               {def?.id === "balata_press" && <WizardNote>Win a hole: bank 1 point or press for its stroke margin. Win the next hole to claim the margin; tie for zero, or lose and the other side gets 1 point. In pairs, best ball wins; compare the winning best score with the other team worst score for the press. Gross scores only. Play every hole; the last hole is banked.</WizardNote>}
               {/* Game rules that aren't team or bet (owner 2026-12-01): Wolf's last holes, handicaps. */}
@@ -600,7 +601,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
               )}
 
               {/* Team (owner 2026-12-01): who's on which side. */}
-              {(def?.id === "vegas" || (fits && def?.teams && size > 2 && !(def.teamFormat && (def.id === "scramble" || def.id === "shamble") && !formatCompetes(def.id, size, form.oneTeam))) || (orderMatters(def?.id) && orderPeople.length > 1) || (def?.id === "sixes" && fits)) && <Text style={styles.subhead}>Team</Text>}
+              {(def?.id === "vegas" || (fits && def?.teams && size > 2 && !(def.teamFormat && (def.id === "scramble" || def.id === "shamble") && !formatCompetes(def.id, size, form.oneTeam))) || orderMatters(def?.id) || (def?.id === "sixes" && fits)) && <Text style={styles.subhead}>Team</Text>}
               {/* Sixes (owner 2026-12-01): who partners the first player in each third (6 holes each, 3 on 9 holes). */}
               {def?.id === "sixes" && fits && (
                 <>
@@ -613,7 +614,8 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
                 </>
               )}
               {/* Order (owner 2026-12-01): only where the order decides the teams (Wolf / Sixes). */}
-              {orderMatters(def?.id) && orderPeople.length > 1 && <OrderList people={orderPeople} onOrder={(playerOrder) => set({ playerOrder })} onDragging={(on) => setScrollOk(!on)} />}
+              {orderMatters(def?.id) && (orderPeople.length > 1 ? <OrderList startOpen people={orderPeople} onOrder={(playerOrder) => set({ playerOrder })} onDragging={(on) => setScrollOk(!on)} />
+                : <WizardNote>Add players to set the order</WizardNote>)}
               {def?.id === "vegas" && (
                 <WizardChoices label="Teams" value={form.vegasEachHole ? "hole" : "start"} options={[["start", "Set At Start"], ["hole", "Pick Each Hole"]]} onChange={(v) => set({ vegasEachHole: v === "hole" })} />
               )}
@@ -746,6 +748,8 @@ const styles = StyleSheet.create({
   playerCount: { position: "absolute", top: 14, right: 14, fontFamily: fonts.bold, fontSize: 14, color: colors.avatarGold, fontVariant: ["tabular-nums"] },
   settingsTabs: { flexDirection: "row", marginTop: 14, marginHorizontal: -14, paddingHorizontal: 8, paddingTop: 4, backgroundColor: "rgba(20,4,6,0.20)", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(251,248,241,0.18)" },
   hiddenSetting: { display: "none" },
+  compTab: { paddingTop: 18 },
+  addGame: { flexDirection: "row", alignItems: "center", gap: 10 },
   settingsTab: { flex: 1, alignItems: "center", justifyContent: "center", minHeight: 49, borderRadius: 10 },
   settingsTabActive: { backgroundColor: "rgba(251,248,241,0.06)" },
   settingsTabGlass: { position: "absolute", top: 0, bottom: 0, left: 0, right: 0, borderRadius: 10, overflow: "hidden" },

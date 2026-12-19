@@ -4,11 +4,11 @@ import { SheetDragContext } from "~/components/dragToClose.ts";
 
 let nextId = 1;
 /** Points a sheet's list is pulled down past its top before letting go closes the sheet. */
-const PULL_TO_CLOSE = 22;
+const PULL_TO_CLOSE = 14;
 /** iOS rubber-bands an over-pull to about half the finger's travel; the sheet follows the finger instead (owner 2026-12-17: "hard to pull down"). */
 const FOLLOW = 1.8;
 /** A downward flick at the top this fast closes the sheet. */
-const FLICK = 0.35;
+const FLICK = 0.25;
 
 /**
  * React Native's ScrollView, the same everywhere except inside a slide-up sheet (owner 2026-11-30): a vertical list
