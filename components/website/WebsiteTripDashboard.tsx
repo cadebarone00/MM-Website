@@ -9,7 +9,7 @@ import { ProfileAvatar } from "@/components/profile/ProfileAvatar";
 import { GolfTripStats } from "@/components/platform/GolfTripStats";
 import { LiveTvBoard } from "@/components/tap-in/LiveTvBoard";
 import { Badge, EmptyState, Panel } from "@/components/admin/hq/HqUi";
-import { courseDisplayName } from "@/lib/platform/courseDisplayName";
+import { TripScheduleTab, localToday } from "./trip/TripScheduleTab";
 import { tvFromWatch } from "@/lib/platform/liveTvFromWatch";
 import { tapInStats } from "@/lib/platform/tapInStats";
 import type { WebsiteTrip } from "@/lib/website/tripDashboard";
@@ -26,7 +26,6 @@ const ROLE_LABEL: Record<WebsiteTrip["role"], string> = { organizer: "Organizer"
 /** How often the Competition tab re-reads the trip from the server: once a minute, the most this page may ask (global rule). */
 const REFRESH_MS = 60_000;
 
-const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const day = (iso: string | null) => iso ? new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : null;
 const dates = (start: string | null, end: string | null) => start && end && start !== end ? `${day(start)} – ${day(end)}` : day(start) ?? "Dates not set";
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -77,23 +76,14 @@ export function WebsiteTripDashboard({ data, sampleQuery, tab, round }: { data: 
         </Link>)}
       </div>
       <section id="trip-panel" role="tabpanel" aria-labelledby={`trip-tab-${tab}`} className={styles.panel}>
-        {/* Golf Schedule slot: the next task mounts <TripScheduleTab> here in place of the placeholder. */}
-        {tab === "schedule" ? <ScheduleTabPlaceholder data={data} />
+        {/* Keyed by trip: the schedule's saver is created once per mount. */}
+        {tab === "schedule" ? <TripScheduleTab key={trip.id} data={data} round={round} sampleQuery={sampleQuery} />
           : tab === "competition" ? <CompetitionTab data={data} live={!sampleQuery} />
           : tab === "players" ? <PlayersTab data={data} />
           : <OrganizerTab data={data} />}
       </section>
     </div>
   </DashboardShell>;
-}
-
-/** Read-only list of the trip's rounds, as before. Replaced by the real Golf Schedule tab in the next task. */
-function ScheduleTabPlaceholder({ data }: { data: WebsiteTrip }) {
-  return <Panel title="Golf Schedule">
-    {data.rounds.length === 0 ? <EmptyState title="No rounds yet" description="Rounds planned for this trip show here." /> : <ol className={styles.schedule}>
-      {data.rounds.map((r) => <li key={r.roundNumber}><b>Round {r.roundNumber}</b><span>{r.courseName ? courseDisplayName(r.courseName) : "Course not picked yet"}</span><small>{day(r.playDate) ?? `Day ${r.dayNumber}`}</small></li>)}
-    </ol>}
-  </Panel>;
 }
 
 function PlayersTab({ data }: { data: WebsiteTrip }) {
