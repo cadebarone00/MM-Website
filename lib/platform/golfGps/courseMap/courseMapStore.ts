@@ -18,6 +18,8 @@ export interface CourseMapState {
   scorecardOverrides: ScorecardOverride[];
   /** Where the course is, when we pinned it ourselves (library courses come without a location). */
   location?: GolfCoordinate;
+  /** The saved "GPS scoring ready" switch (supabase/course_gps_scoring_ready.sql). Missing = off. */
+  gpsScoringReady?: boolean;
 }
 export interface FeatureRevision { revision: number; savedAt: string; savedBy: string; deleted: boolean }
 /**
@@ -60,6 +62,8 @@ export interface CourseMapStore {
   setLayer(courseId: string, kind: MapFeatureKind, source: LayerSource, userId: string): Promise<void>;
   saveScorecardOverride(courseId: string, override: ScorecardOverride, userId: string): Promise<void>;
   setLocation(courseId: string, location: GolfCoordinate, userId: string): Promise<void>;
+  /** Saves the "GPS scoring ready" switch. The caller checks the course is fully drawn before turning it on. */
+  setGpsScoringReady(courseId: string, ready: boolean): Promise<void>;
   coverageSeeds(): Promise<CoverageSeed[]>;
   /** The course's saved tournament layout (supabase/course_tournament_setups.sql), or null when it has none. */
   loadTournament(courseId: string): Promise<TournamentSetup | null>;
@@ -97,6 +101,7 @@ export function createCourseMapStore(call: DatabaseCall): CourseMapStore {
     setLayer: async (courseId, kind, source, userId) => { await run("set_course_map_layer", { p_course: courseId, p_kind: kind, p_source: source, p_user: userId }); },
     saveScorecardOverride: async (courseId, override, userId) => { await run("save_course_scorecard_override", { p_course: courseId, p_override: override, p_user: userId }); },
     setLocation: async (courseId, location, userId) => { await run("set_course_map_location", { p_course: courseId, p_lat: location.lat, p_lng: location.lng, p_user: userId }); },
+    setGpsScoringReady: async (courseId, ready) => { await run("set_course_gps_scoring_ready", { p_course_id: courseId, p_ready: ready }); },
     coverageSeeds: () => run<CoverageSeed[]>("list_course_library_coverage", {}),
     loadTournament: async (courseId) => (await runSetup<TournamentSetup | null>("get_course_tournament_setup", { p_course: courseId })) ?? null,
     saveTournament: (courseId, input, userId) => runSetup<TournamentSetup>("save_course_tournament_setup", { p_course: courseId, p_setup: input, p_user: userId }),

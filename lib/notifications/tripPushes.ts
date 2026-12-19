@@ -5,6 +5,8 @@ import { MOMENTUM_RESPONSES, momentumHeadline, momentumSubheading, type Momentum
 import { sendPush } from "./pushServer.ts";
 import { inBackground } from "./background.ts";
 import { notifyFollowersRoundFinal } from "./followPushes.ts";
+import { markerSetRecipients } from "./markerSetRecipients.ts";
+import type { HoleMarker } from "@/lib/platform/golfGps/shots/markers";
 import { catalogEntry, type NotificationKind } from "./catalog.ts";
 
 /** Round Moments Step 4 types send only once the owner approves their wording (catalog `approved`). */
@@ -69,6 +71,18 @@ export function pushDraftLive(tripId: string, playerIds: string[], actorId: stri
   const to = [...new Set(playerIds)].filter((id) => id !== actorId);
   if (!to.length) return;
   quietly(async () => sendPush({ to, kind: "draftLive", values: { Trip: await tripName(tripId), "Trip ID": tripId }, groupId: tripId }));
+}
+
+export { markerSetRecipients };
+
+/** A shared tee or pin was set (owner 2026-12-18): the trip's other pin setters hear "{Name} set Hole {Hole} pin". Only when someone else is listed. */
+export function pushMarkerSet(tripId: string, marker: HoleMarker, pinSetters: string[]) {
+  const to = markerSetRecipients(pinSetters, marker.setBy.profileId);
+  if (!to.length) return;
+  quietly(async () => sendPush({
+    to, kind: "markerSet", groupId: tripId,
+    values: { Name: marker.setBy.name.trim() || "Someone", Hole: marker.hole, What: marker.kind === "tee" ? "tee box" : "pin", Trip: await tripName(tripId), "Trip ID": tripId },
+  }));
 }
 
 /** Match selection started (owner 2026-12-16): everyone on the trip but the organizer who started it. */

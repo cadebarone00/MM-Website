@@ -4,6 +4,14 @@
 .crumbs{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--hq-muted);margin-bottom:12px}
 .crumbs a{color:#315b43;font-weight:500}
 .courseHeader{margin-bottom:16px}
+/* The "GPS scoring ready" switch under the course name. */
+.gpsScoring{display:grid;gap:6px;margin-top:10px;font-size:12px}
+.gpsScoringToggle{display:inline-flex;align-items:center;gap:7px;width:fit-content;font-weight:500;color:var(--hq-muted);cursor:pointer}
+.gpsScoringToggle[data-on="true"]{color:#2f7a4a}
+.gpsScoringToggle input{accent-color:var(--hq-green);width:15px;height:15px}
+.gpsScoringToggle input:disabled{cursor:not-allowed}
+.gpsScoringWarning{color:#a04a3f;font-size:12px;line-height:1.5}
+.gpsScoringProblems{list-style:none;margin:0;padding:0;display:grid;gap:2px;color:var(--hq-muted);font-size:11px;font-variant-numeric:tabular-nums}
 .holeStrip{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
 .holeButton{width:34px;height:34px;border:1px solid #d7ddd5;border-radius:5px;background:white;color:var(--hq-muted);font-size:12px;font-weight:500;font-variant-numeric:tabular-nums}
 .holeButton[data-ready="true"]{border-color:#9cc7a8;color:#2f7a4a;background:#f1f8f2}

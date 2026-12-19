@@ -11,13 +11,13 @@ export function roundChangedMessage(round: number): { event: "round"; payload: {
  * Predict signals on the same channel (owner 2026-12-16: phones get told instead of asking on a timer). They carry no
  * odds or bets, only "look again": "odds" = the server saved new odds, "market" = someone placed or sold a bet.
  */
-export const TRIP_SIGNALS = ["round", "odds", "market", "trip", "draft", "selection", "games", "corrections"] as const;
+export const TRIP_SIGNALS = ["round", "odds", "market", "trip", "draft", "selection", "games", "corrections", "markers"] as const;
 /**
  * More "look again" signals (docs/architecture/scaling.md, phase 2): "trip" = the trip's settings, members, teams or a
  * round start changed; "draft" = Team Draft; "selection" = Match Selection; "games" = trip games; "corrections" = score
- * correction requests. Older app builds only listen for the first three and ignore the rest.
+ * correction requests; "markers" = a shared tee or pin was set or moved. Older app builds only listen for the first three and ignore the rest.
  */
-export type TripChangeSignal = "trip" | "draft" | "selection" | "games" | "corrections";
+export type TripChangeSignal = "trip" | "draft" | "selection" | "games" | "corrections" | "markers";
 export type TripSignal = (typeof TRIP_SIGNALS)[number];
 export function predictSignalMessage(event: "odds" | "market"): { event: "odds" | "market"; payload: Record<string, never> } {
   return { event, payload: {} };

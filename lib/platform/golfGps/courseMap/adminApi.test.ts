@@ -34,7 +34,7 @@ function setup(overrides: { store?: Partial<CourseMapStore>; deps?: Partial<Cour
   const store: CourseMapStore = {
     load: log("load", EMPTY), saveFeature: log("saveFeature", SAVED), deleteFeature: log("deleteFeature", undefined),
     revisions: log("revisions", [{ revision: 1, savedAt: "2026-12-17T00:00:00Z", savedBy: USER, deleted: false }]),
-    restoreFeature: log("restoreFeature", SAVED), setLayer: log("setLayer", undefined), setLocation: log("setLocation", undefined), saveScorecardOverride: log("saveScorecardOverride", undefined),
+    restoreFeature: log("restoreFeature", SAVED), setLayer: log("setLayer", undefined), setLocation: log("setLocation", undefined), setGpsScoringReady: log("setGpsScoringReady", undefined), saveScorecardOverride: log("saveScorecardOverride", undefined),
     coverageSeeds: log("coverageSeeds", [
       { id: COURSE_ID, name: "Test Links", city: "Pebble Beach", state: "CA", holeCount: 18, playerRounds: 2, holes: SEED_HOLES, layers: {}, balata: [] },
       { id: "7c0a3c1e-1111-4222-8333-444455556666", name: "Busy Muni", city: null, state: null, holeCount: 18, playerRounds: 40, holes: [], layers: {}, balata: [] },
@@ -174,6 +174,76 @@ test("a course's location is range-checked and saved", async () => {
     assert.equal((await send("PUT", `/${COURSE_ID}/location`, bad)).status, 400, JSON.stringify(bad));
   }
   assert.equal(calls.length, 1);
+});
+
+/** Every hole drawn: a tee, a green and a fairway (par 4s), the hole line made automatically. */
+const DRAWN: CourseMapState = {
+  ...EMPTY, layers: { tee: "balata", green: "balata", fairway: "balata" },
+  features: COURSE.holes.flatMap((h) => (["tee", "fairway", "green"] as const).map((kind, k): CourseMapFeature => {
+    const lng = -121.9 + h.number * 0.01, lat = 36.5 + k * 0.002;
+    return { id: `${kind}${h.number}`, kind, source: "balata", holes: [h.number], geometry: { type: "Polygon", coordinates: [[[lng, lat], [lng + 0.0003, lat], [lng + 0.0003, lat + 0.0003], [lng, lat + 0.0003], [lng, lat]]] } };
+  })),
+};
+
+test("GPS scoring can't be turned on until the course is fully drawn", async () => {
+  const { send, calls } = setup();
+  const response = await send("PUT", `/${COURSE_ID}/gps-scoring`, { ready: true });
+  assert.equal(response.status, 409);
+  const body = await json(response) as { ok: boolean; error: string; problems: { hole: number; missing: string[] }[]; boundaryProblem: string | null };
+  assert.equal(body.ok, false);
+  assert.equal(body.error, "This course isn't fully drawn yet.");
+  assert.equal(body.problems.length, 18);
+  assert.deepEqual(body.problems[3], { hole: 4, missing: ["tee", "green", "hole_line", "fairway"] });
+  assert.equal(body.boundaryProblem, null);
+  assert.deepEqual(calls, [["load", COURSE_ID]]);
+});
+
+test("GPS scoring turns on for a fully drawn course, and off always", async () => {
+  const drawnCalls: unknown[][] = [];
+  const drawn = setup({ store: { load: async () => DRAWN, setGpsScoringReady: async (...args) => { drawnCalls.push(args); } } });
+  const on = await drawn.send("PUT", `/${COURSE_ID}/gps-scoring`, { ready: true });
+  assert.equal(on.status, 200);
+  assert.deepEqual(await json(on), { ok: true });
+  assert.deepEqual(drawnCalls, [[COURSE_ID, true]]);
+
+  const { send, calls } = setup();
+  const off = await send("PUT", `/${COURSE_ID}/gps-scoring`, { ready: false });
+  assert.equal(off.status, 200);
+  assert.deepEqual(calls, [["setGpsScoringReady", COURSE_ID, false]]);
+
+  assert.equal((await send("PUT", `/${COURSE_ID}/gps-scoring`, { ready: "yes" })).status, 400);
+  assert.equal((await send("PUT", "/00000000-0000-4000-8000-000000000000/gps-scoring", { ready: false })).status, 404);
+  const notRun = await setup({ store: { setGpsScoringReady: failing(new CourseMapStoreError("not_set_up")) } }).send("PUT", `/${COURSE_ID}/gps-scoring`, { ready: false });
+  assert.equal(notRun.status, 503);
+  assert.match(String((await json(notRun)).error), /course_gps_scoring_ready\.sql/);
+});
+
+test("GPS scoring names the right SQL file when something isn't set up", async () => {
+  // The map tables are missing: course_map_features.sql is the file to run.
+  const noMap = await setup({ store: { load: failing(new CourseMapStoreError("not_set_up")) } }).send("PUT", `/${COURSE_ID}/gps-scoring`, { ready: true });
+  assert.equal(noMap.status, 503);
+  assert.equal((await json(noMap)).error, "Run supabase/course_map_features.sql to save your own shapes.");
+  // Only the switch is missing: course_gps_scoring_ready.sql is the file to run.
+  const noSwitch = await setup({ store: { load: async () => DRAWN, setGpsScoringReady: failing(new CourseMapStoreError("not_set_up")) } })
+    .send("PUT", `/${COURSE_ID}/gps-scoring`, { ready: true });
+  assert.equal(noSwitch.status, 503);
+  assert.equal((await json(noSwitch)).error, "Run supabase/course_gps_scoring_ready.sql to switch GPS scoring on.");
+});
+
+test("the GPS scoring switch is for admins only", async () => {
+  const forbidden = setup({ deps: { authorize: async () => ({ status: "forbidden" }) } });
+  assert.equal((await forbidden.send("PUT", `/${COURSE_ID}/gps-scoring`, { ready: false })).status, 403);
+  const out = setup({ deps: { authorize: async () => ({ status: "signed-out" }) } });
+  assert.equal((await out.send("PUT", `/${COURSE_ID}/gps-scoring`, { ready: true })).status, 401);
+  assert.deepEqual([forbidden.calls, out.calls], [[], []]);
+});
+
+test("a course page shows the saved switch and what the course still needs", async () => {
+  const body = await json(await setup({ store: { load: async () => ({ ...DRAWN, gpsScoringReady: true }) } }).send("GET", `/${COURSE_ID}`)) as
+    { course: { gpsScoringReady: boolean; gpsScoring: { canTurnOn: boolean } } };
+  assert.deepEqual([body.course.gpsScoringReady, body.course.gpsScoring.canTurnOn], [true, true]);
+  const empty = await json(await setup().send("GET", `/${COURSE_ID}`)) as { course: { gpsScoringReady: boolean; gpsScoring: { canTurnOn: boolean } } };
+  assert.deepEqual([empty.course.gpsScoringReady, empty.course.gpsScoring.canTurnOn], [false, false]);
 });
 
 test("looking a course up on the map returns places, and says so when the lookup is down", async () => {
