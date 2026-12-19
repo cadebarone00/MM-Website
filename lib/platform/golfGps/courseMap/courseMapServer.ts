@@ -7,6 +7,8 @@ import { getCourseLibrary } from "../repository/courseLibrary";
 import type { CourseAdminDeps, MapPlace } from "./adminApi";
 import { createCourseMapStore, type CourseMapStore } from "./courseMapStore";
 import { buildCourseView } from "./courseView";
+import { gpsScoringCourse, type GpsScoringCourse } from "./gpsScoringCourse";
+import { findLibraryCourse } from "../repository/courseLibrarySearch";
 
 /**
  * The real wiring for the Course Library's map data. Server-only: Supabase is called with the service-role key (never
@@ -45,6 +47,17 @@ export async function libraryCourseGpsInfo(course: GolfCourse): Promise<{ ready:
   } catch {
     return { ready: false, location: null };
   }
+}
+
+/**
+ * The drawn hole shapes a player's phone downloads for a library course ref: "no_course" when the ref is not a library
+ * course (or the library is not set up), null when GPS scoring is not ready on it. Other failures throw (the route answers 500).
+ */
+export async function libraryCourseGpsScoringCourse(ref: string): Promise<GpsScoringCourse | null | "no_course"> {
+  let course: GolfCourse | null = null;
+  try { course = (await findLibraryCourse(ref))?.course ?? null; } catch { /* library not set up */ }
+  if (!course) return "no_course";
+  return gpsScoringCourse(ref, buildCourseView(course, await getCourseMapStore().load(course.id)));
 }
 
 /**
