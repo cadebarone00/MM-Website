@@ -96,9 +96,12 @@ function shape(saved: SavedGolfTrip, displayName: string, isOrganizer: boolean, 
   };
 }
 
-/** The dev sample trip: the viewer is its organizer and edits stay in memory, so nothing is loaded from the server. */
+/**
+ * The dev sample trip: the viewer is its organizer and edits stay in memory, so nothing is loaded from the server. Its
+ * settings count as saveable so the schedule's editing can be tried (the page's saver sends nothing in sample mode).
+ */
 function sampleExtras(trip: SavedGolfTrip): Extras {
-  return { role: "organizer", canEdit: true, setup: initialSetup(trip), scoring: {}, teeYards: {} };
+  return { role: "organizer", canEdit: true, setup: { ...initialSetup(trip), available: true }, scoring: {}, teeYards: {} };
 }
 
 export async function loadWebsiteTrip(tripId: string, sample = false, today = new Date().toISOString().slice(0, 10)): Promise<WebsiteTripLoad> {

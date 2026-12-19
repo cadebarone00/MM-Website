@@ -24,14 +24,6 @@
 .members li{display:flex;align-items:center;gap:10px;min-width:0;font-size:13px;font-weight:500}
 .members li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-/* Golf Schedule placeholder (the next task replaces it). */
-.schedule{list-style:none;margin:0;padding:0}
-.schedule li{display:grid;grid-template-columns:90px minmax(0,1fr) auto;gap:12px;align-items:baseline;padding:11px 20px;border-bottom:1px solid var(--hq-line);font-size:13px}
-.schedule li:last-child{border-bottom:0}
-.schedule b{color:var(--hq-green);font-weight:600}
-.schedule span{overflow-wrap:anywhere}
-.schedule small{color:var(--hq-muted);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
-
 /* Competition: the Balata Live board with the trip's stats beside it. */
 .golfGrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
 .frame{position:relative;width:100%;aspect-ratio:16 / 9;container-type:size;overflow:hidden;border-radius:4px;background:var(--hq-green)}
@@ -43,5 +35,4 @@
 @media (max-width:700px){
   .page{padding:16px 16px 40px}
   .page .title{font-size:27px}
-  .schedule li{grid-template-columns:minmax(0,1fr);gap:2px}
 }

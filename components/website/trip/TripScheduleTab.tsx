@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useMemo, useSyncExternalStore } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Badge, EmptyState, Panel } from "@/components/admin/hq/HqUi";
-import { scheduleRows, showTeeTime, type RoundTag, type ScheduleRow } from "@/lib/website/tripSchedule";
+import { followRound, scheduleRows, showTeeTime, type RoundTag, type ScheduleRow } from "@/lib/website/tripSchedule";
+import { savedTee } from "@/lib/website/tripRoundDraft";
 import { useTripSetupSave } from "@/lib/website/useTripSetupSave";
 import type { WebsiteTrip } from "@/lib/website/tripDashboard";
-import { Dash, Parts, TeeDot, TripRoundPanel, dayHeading, formatParts, showYards } from "./TripRoundPanel";
+import { Dash, NoRound, Parts, TeeDot, TripRoundEditor, TripRoundPanel, dayHeading, formatParts, showYards, type RoundSaved } from "./TripRoundPanel";
 import hq from "@/components/admin/hq/hq.module.css";
 import c from "@/components/admin/hq/courses/coursePage.module.css";
 import s from "./tripSchedule.module.css";
@@ -22,20 +23,76 @@ const TAG_TONE: Record<RoundTag, "green" | "red" | "neutral" | "gold"> = { Ready
 const COLUMNS = 8;
 
 /**
- * Website trip page → Golf Schedule: the trip's rounds by day in an HQ table, and the open round (`?round=<day>-<slot>`)
- * in a panel beside it. Built from the saver's live settings, so a save shows at once. Mount it keyed by trip id.
+ * Website trip page → Golf Schedule: the trip's rounds by day in an HQ table, and the open round (`?round=<day>-<slot>`,
+ * or `?round=new` for a new one) in a panel beside it, editable for organizers and co-organizers. Built from the saver's
+ * live settings, so a save shows at once. Mount it keyed by trip id.
  */
 export function TripScheduleTab({ data, round, sampleQuery }: { data: WebsiteTrip; round: string | null; sampleQuery: string }) {
   const pathname = usePathname();
+  const router = useRouter();
   const today = useSyncExternalStore(noSubscribe, localToday, serverToday);
-  const { values, basis } = useTripSetupSave(data.trip.id, data.setup, !!sampleQuery);
-  const schedule = useMemo(() => scheduleRows(values, basis, today, data.scoring, data.teeYards), [values, basis, today, data.scoring, data.teeYards]);
+  const { values, basis, busy, stopped, save } = useTripSetupSave(data.trip.id, data.setup, !!sampleQuery);
+  // Yards of a just-saved tee, shown until the server's reload brings them (kept while that round still has that tee).
+  const [savedYards, setSavedYards] = useState<Record<string, { tee: string | null; yards: number }>>({});
+  const yards = useMemo(() => {
+    const out = { ...data.teeYards };
+    for (const [key, saved] of Object.entries(savedYards)) if (savedTee(values, key) === saved.tee) out[key] = saved.yards;
+    return out;
+  }, [data.teeYards, savedYards, values]);
+  const schedule = useMemo(() => scheduleRows(values, basis, today, data.scoring, yards), [values, basis, today, data.scoring, yards]);
   const sample = sampleQuery ? "&sample=1" : "";
-  const roundHref = (key: string) => `${pathname}?tab=schedule&round=${key}${sample}`;
-  // "new" (a round being added) opens nothing here yet.
-  const open = round && round !== "new" ? schedule.days.flatMap((d) => d.rows).find((r) => r.key === round) ?? null : null;
+  const roundHref = useCallback((key: string | null) => `${pathname}?tab=schedule${key ? `&round=${key}` : ""}${sample}`, [pathname, sample]);
   const editable = data.canEdit && data.setup.available;
+  const open = round && round !== "new" ? schedule.days.flatMap((d) => d.rows).find((r) => r.key === round) ?? null : null;
+  const editing = editable && (round === "new" || !!open);
   const add = editable && schedule.canAdd ? <Link className={hq.button} href={roundHref("new")} scroll={false} replace>+ Add round</Link> : undefined;
+
+  // The pars notice from a save, kept for the round it saved (the address moves there right after).
+  const [flash, setFlash] = useState<{ key: string; text: string } | null>(null);
+  const [flashRound, setFlashRound] = useState(round);
+  if (round !== flashRound) { setFlashRound(round); if (flash && flash.key !== round) setFlash(null); }
+  const [guard, setGuard] = useState<"dirty" | "busy" | null>(null);
+  const [leaving, setLeaving] = useState<string | null>(null);
+  const stay = useRef<HTMLButtonElement>(null);
+
+  const go = useCallback((href: string) => {
+    if (new URL(href, location.href).pathname === pathname) router.replace(href, { scroll: false }); else router.push(href);
+  }, [pathname, router]);
+  const onSaved = useCallback((saved: RoundSaved) => {
+    const { from, key, tee, yards: shown, flash: text } = saved;
+    // A round that moved days shifts others' keys, so yards kept for them no longer fit.
+    setSavedYards((kept) => ({ ...(from && from !== key ? {} : kept), ...(shown !== null ? { [key]: { tee, yards: shown } } : {}) }));
+    setFlash(text ? { key, text } : null);
+    if (key !== round) go(roundHref(key));
+    router.refresh();
+  }, [go, round, roundHref, router]);
+  const onRemoved = useCallback((key: string) => {
+    setSavedYards({}); setFlash(null);
+    go(roundHref(followRound(round, key)));
+    router.refresh();
+  }, [go, round, roundHref, router]);
+  const onChanged = useCallback(() => router.refresh(), [router]);
+
+  // Don't lose a draft: links (rows, tabs, Add round, the rest of the page) ask first; leaving the page asks the browser's way.
+  useEffect(() => {
+    if (!guard) return;
+    const onUnload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    const onClick = (event: MouseEvent) => {
+      if (guard !== "dirty" || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+      if (!(link instanceof HTMLAnchorElement) || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
+      const url = new URL(link.href, location.href);
+      if (url.origin !== location.origin || url.href === location.href) return;
+      // Before Next's own link handler (on React's root) sees it.
+      event.preventDefault(); event.stopPropagation();
+      setLeaving(url.pathname + url.search + url.hash);
+    };
+    window.addEventListener("beforeunload", onUnload);
+    document.addEventListener("click", onClick, true);
+    return () => { window.removeEventListener("beforeunload", onUnload); document.removeEventListener("click", onClick, true); };
+  }, [guard]);
+  useEffect(() => { if (leaving) stay.current?.focus(); }, [leaving]);
+  const leave = () => { const href = leaving; setLeaving(null); setGuard(null); if (href) go(href); };
 
   return <>
     {/* A div, not a p: HQ resets every p's margin, and the notice needs its own space below it. */}
@@ -56,7 +113,16 @@ export function TripScheduleTab({ data, round, sampleQuery }: { data: WebsiteTri
           </table></div>}
       </Panel>
       <aside className={`${c.sidePanel} ${s.side}`} aria-label="Round details">
-        <TripRoundPanel row={open} editable={editable} />
+        {leaving && <div className={`${c.confirm} ${s.leave}`} role="alertdialog" aria-label="Leave this round without saving?">
+          <p>Leave this round without saving?</p>
+          <div><button ref={stay} type="button" className={hq.button} onClick={() => setLeaving(null)}>Keep editing</button>
+            <button type="button" className={`${hq.button} ${hq.primary}`} onClick={leave}>Leave</button></div>
+        </div>}
+        {editing
+          ? <TripRoundEditor key={round} roundKey={open?.key ?? null} row={open} values={values} basis={basis} tripId={data.trip.id} players={data.players}
+            local={!!sampleQuery} save={save} busy={busy} stopped={stopped} flash={flash && flash.key === round ? flash.text : null}
+            onSaved={onSaved} onRemoved={onRemoved} onChanged={onChanged} onGuard={setGuard} />
+          : open ? <TripRoundPanel row={open} /> : <NoRound />}
       </aside>
     </div>
   </>;
