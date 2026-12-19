@@ -149,6 +149,9 @@ button.checkRow[aria-pressed="true"]{background:#e3eedd;box-shadow:inset 2px 0 0
 .teePicker label{display:flex!important;grid-template-columns:none;align-items:center;gap:6px;font-weight:400!important}
 .teePicker em{margin-left:auto;font-style:normal;color:var(--hq-muted);font-size:11px;font-variant-numeric:tabular-nums}
 .teePicker .teeDot{margin-right:0}
+
+/* The Balata 3D kit inside the 3D tab: one fixed size, whatever is loading. */
+.kitBox{position:relative;height:min(72vh,680px);min-height:460px;border-radius:8px;overflow:hidden}
 /* Map tab: map on the left, drawing tools on the right (owner 2026-12-18). Narrow screens stack the tools above. */
 .mapArea{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:10px;align-items:start}
 .sidePanel{position:sticky;top:10px;display:grid;gap:8px;max-height:calc(100vh - 20px);overflow:auto;align-content:start}

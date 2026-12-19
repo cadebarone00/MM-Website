@@ -15,7 +15,7 @@ import { CourseLocator } from "./CourseLocator";
 import { KIND_LABELS } from "./courseLabels";
 import { CourseMapEditor } from "./CourseMapEditor";
 import { CourseRouting } from "./CourseRouting";
-import { Hole3dPreview } from "./Hole3dPreview";
+import { Kit3dTab } from "./Kit3dTab";
 import { HoleGpsPreview } from "./HoleGpsPreview";
 import { HoleSketch } from "./HoleSketch";
 import { ScorecardTab } from "./ScorecardTab";
@@ -84,7 +84,7 @@ export function CourseWorkspace({ courseId }: { courseId: string }) {
           {tab === "map" && <CourseMapEditor view={view} hole={hole} reload={reload} focus={focus} onNew3d={() => void reload().then(() => go({ tab: "3d" }))} />}
           {tab === "gps" && <HoleGpsPreview view={view} hole={hole} onHole={(n) => go({ hole: n })} />}
           {tab === "wrapped" && <HoleSketch view={view} hole={hole} />}
-          {tab === "3d" && <Hole3dPreview view={view} hole={hole} onNew3d={() => void reload()} onEdit={() => go({ tab: "map" })} />}
+          {tab === "3d" && <Kit3dTab view={view} hole={hole} onNew3d={() => void reload()} onEdit={() => go({ tab: "map" })} />}
           {(tab === "style" || tab === "shots") && <ComingSoonTab tab={tab} />}
         </section>
         {tab !== "route" && <aside className={c.checklist} aria-label={`Hole ${hole.number} checklist`}>

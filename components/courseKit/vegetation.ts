@@ -1,6 +1,7 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { seeded, hash, type TreeType, type Plant } from "@/lib/courseKit/model";
+import { flatGround, type HeightAt } from "@/lib/courseKit/terrain";
 
 type Model = { wood: T.BufferGeometry; leaves: T.BufferGeometry; dry: T.BufferGeometry | null };
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -103,7 +104,7 @@ function model(type: TreeType, variant: number): Model {
 }
 
 /** One instanced draw per species/variation/material, not one draw call per plant. */
-export function vegetation(plants: Plant[]) {
+export function vegetation(plants: Plant[], heightAt: HeightAt = flatGround) {
   const group=new T.Group(),spray=leafSpray(),bark=barkTexture();
   const woodMaterial=new T.MeshStandardMaterial({map:bark,color:"#b4a08a",roughness:1});
   const leafMaterial=new T.MeshStandardMaterial({map:spray,alphaTest:.42,side:T.DoubleSide,roughness:.96,vertexColors:true});
@@ -111,15 +112,16 @@ export function vegetation(plants: Plant[]) {
   const dryMaterial=new T.MeshStandardMaterial({side:T.DoubleSide,roughness:1,vertexColors:true});
   const batches=new Map<string,Plant[]>();
   for(const p of plants){const key=`${p.type}:${p.variant}`,list=batches.get(key)??[];list.push(p);batches.set(key,list);}
-  const dummy=new T.Object3D();
+  const dummy=new T.Object3D(),placed:{mesh:T.InstancedMesh;batch:Plant[]}[]=[];
+  const stand=(mesh:T.InstancedMesh,batch:Plant[],ground:HeightAt)=>{batch.forEach((p,i)=>{dummy.position.set(p.x,ground(p.x,p.z)+.04,p.z);dummy.rotation.set(0,p.rotation,0);dummy.scale.setScalar(p.scale);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();};
   for(const batch of batches.values()){
     const first=batch[0],m=model(first.type,first.variant),palm=first.type.endsWith("palm");
     for(const [geometry,material] of [[m.wood,woodMaterial],[m.leaves,palm?palmMaterial:leafMaterial],[m.dry,dryMaterial]] as const){
       if(!geometry)continue;
       const mesh=new T.InstancedMesh(geometry,material,batch.length);
-      batch.forEach((p,i)=>{dummy.position.set(p.x,.04,p.z);dummy.rotation.set(0,p.rotation,0);dummy.scale.setScalar(p.scale);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
-      mesh.castShadow=true;mesh.receiveShadow=true;mesh.computeBoundingSphere();group.add(mesh);
+      stand(mesh,batch,heightAt);placed.push({mesh,batch});
+      mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
     }
   }
-  return {group,textures:[spray,bark],materials:[woodMaterial,leafMaterial,palmMaterial,dryMaterial]};
+  return {group,textures:[spray,bark],materials:[woodMaterial,leafMaterial,palmMaterial,dryMaterial],setGround(ground:HeightAt){placed.forEach(({mesh,batch})=>stand(mesh,batch,ground));}};
 }

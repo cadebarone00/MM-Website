@@ -101,6 +101,9 @@ test("parseFeatureInput refuses bad drawings with a reason", () => {
   refuses({ ...valid(), kind: "tree", teeSetKeys: undefined }, /point/i);
   refuses({ ...valid(), geometry: { type: "Polygon", coordinates: [[pos(at(0, 0)), pos(at(0, 10)), pos(at(0, 0))]] } }, /3 corners/i);
   refuses({ ...valid(), geometry: { type: "Polygon", coordinates: [box(100, 0).map(pos)] } }, /closed/i);
+  // A fast double-click: an "outline" with only two different points is a flat line nobody can grab.
+  refuses({ ...valid(), geometry: { type: "Polygon", coordinates: [[pos(at(0, 0)), pos(at(0, 0)), pos(at(0, 0)), pos(at(0, 10)), pos(at(0, 0))]] } }, /flat/i);
+  refuses({ ...valid(), geometry: { type: "Polygon", coordinates: [[pos(at(0, 0)), pos(at(0, 5)), pos(at(0, 10)), pos(at(0, 0))]] } }, /flat/i);
   const bowTie = [at(0, 0), at(10, 10), at(10, 0), at(0, 10)];
   refuses({ ...valid(), geometry: { type: "Polygon", coordinates: [closed(bowTie)] } }, /crosses itself/i);
   refuses({ ...valid(), geometry: { type: "Polygon", coordinates: [[[-121.9, 91], [-121.9, 91.1], [-121.8, 91], [-121.9, 91]]] } }, /latitude|longitude/i);

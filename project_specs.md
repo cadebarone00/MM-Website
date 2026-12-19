@@ -13369,3 +13369,118 @@ Owner requested implementation of a separate visual comparison at /dev/hole-styl
 **Side:** Website (development route; HQ mounting by Claude)
 Approved brief: docs/superpowers/specs/2026-12-17-course-kit-brief.md. Build only reusable procedural Mission Hills vegetation, minimal flat mapped ground and CourseScene at /dev/course-kit. Own components/courseKit and lib/courseKit; do not touch Claude's mapping/admin/SQL files. Stop after Phase 1. Review: docs/course-kit-phase1-review.md.
 
+
+## Hole Look: finish hole 1, then reuse the parts everywhere (owner request 2026-12-18) — DRAFT, waiting for approval
+**Side:** Website (HQ Courses 3D tab and Map tab) + Server (one small database change for tree type and size). The app's 3D view comes later and reuses the same parts.
+
+**What it is.** Make Pete Dye hole 1 look like a real golf hole in our animated style, using parts that then appear on every mapped hole with no redesign. Real golf details, not photo-realism. Claude builds the working version of each part and the wiring; Codex Astra polishes the look afterwards.
+
+**Who uses it.** Owner and Cam in HQ now. Players later, in the app.
+
+**Already built (2026-12-18, uncommitted).** Balata 3D kit in the HQ 3D tab; real measured ground (USGS lidar) under hole 1 with a Real ground on/off switch; Old view button.
+
+**Parts, in build order.**
+1. **Pin and cup.** A flagstick, flag and cup at the middle of every green. No mapping needed. Flag color: owner to choose (default Balata maroon).
+2. **First cut and rough.** First cut = a band about 2 yards wide drawn automatically around every fairway outline, a shade between fairway and rough. Rough = all unmapped grass, deeper and shaggier. No mapping needed.
+3. **Moving water.** Gentle ripple and shine on mapped water. No mapping needed. Stops moving when the device asks for reduced motion.
+4. **Tree type and size.** In the Map tab, a single tree or a tree area gets a Type (fan palm, date palm, pine, olive, eucalyptus, mesquite, shrub: the kit's seven) and a Size (small, medium, large). Untagged trees keep today's automatic mix at medium. The 3D view draws exactly what was picked.
+5. **Houses.** A new "house" dot on the map with a facing direction and one of the kit's three house styles. The 3D view places the house there, on the ground.
+6. **Speed pass.** The 3D tab runs at about 10 to 13 frames a second on the owner's PC. Target: at least 25 on hole 1 with everything above turned on (fewer triangles per tree far from the camera, one ground instead of two stacked).
+
+**Data and storage.**
+- Tree type, tree size, house style and house facing are saved on the shape, in `course_map_features`, with full history like every other change.
+- One SQL change the owner runs: new columns `tree_type`, `tree_size`, `house_style`, `facing_deg`; `house` added to the allowed kinds. Additive only; nothing existing changes.
+- Pin, first cut, rough and water movement store nothing: they are drawn from shapes that already exist.
+
+**Third-party services.** None new. Ground heights stay USGS (public domain).
+
+**Rules kept.** Everything is our own drawing. Online pictures are look-only reference; nothing is copied or traced from them. Owner's own photos may be used directly. No dot separators in any text; no "crew".
+
+**Not in this work.** Real ground for holes 2 to 18 and Arnold Palmer (separate step, already proven on hole 1). Sculpted bunker faces. Cart paths, tee markers, benches, crowds. Tournament mode changes.
+
+**Done looks like.**
+- Hole 1 in the HQ 3D tab shows a pin, first cut, rough, moving water, the tree types and sizes the owner picked, and houses where he placed them, on real ground, at 25 frames a second or better on his PC.
+- Opening any other mapped hole shows the same parts with no extra work beyond tagging trees and placing houses.
+- Tree type and size, and houses, survive a page refresh and show in History.
+- All course kit and course map tests pass; lint and type checks clean.
+
+**Added 2026-12-18 after the owner's two reference photos (holes 12, 13, 14 and 17; look-only, nothing copied).** What the photos show that the plan above missed:
+- **Rough is tan, not green.** In season the rough and mounds are dormant straw-colored grass; only fairways, tees, greens and a dark collar around them are green. This is the single biggest part of the course's look. Rough becomes a course setting: Dormant tan (Pete Dye default) or Green.
+- **Mowing stripes** on fairways, running along the hole.
+- **Wooden walls at the water's edge** (Pete Dye's planks) where a green, bunker or fairway meets water. Drawn automatically where a mapped green, bunker or fairway comes within about 3 yards of mapped water. No mapping needed.
+- **Reeds and tall grass** on some banks: a "reeds" option for bush areas.
+- **Trees are mostly palo verde and mesquite** (airy, yellow-green), with palms mainly near the houses. Add a palo verde tree type; the automatic mix for this course leans to palo verde and mesquite, not palms.
+- **Cart paths** are grey concrete and very visible. Already a map kind; the 3D view needs to draw them properly on the ground.
+- **Houses** are cream stucco with terracotta tile roofs. Add a tile-roof style to the three flat-roof styles.
+- **Mountains** are blue and hazy with a snow cap, not tan.
+- **Bunkers** have pale grey-white sand with flat floors.
+- **Pin:** white flag (as on 17) by default.
+Build order becomes: 1 rough color, stripes and first cut; 2 pin and cup; 3 water movement and wooden walls; 4 cart paths; 5 tree type and size, with palo verde; 6 houses with tile roof; 7 mountains; 8 speed pass.
+
+**Direction change 2026-12-18 (owner): real map outside the course, our animation inside it.** Waiting for approval.
+- Outside the mapped course boundary, the ground shows the real aerial photo (the same free US government photos the Map tab already uses: USGS, public domain, never Google). Houses, streets, pools and neighboring land come for free as real context.
+- Inside the boundary is our animated course: tan rough, striped fairways, greens, sand, water, our trees, pins. The course is the spectacle; the photo is the setting.
+- The photo is slightly muted and softened so it reads as background, with a clean edge at the boundary.
+- Real ground heights apply to both where a tile exists.
+- This replaces step 6 (houses) and the plain desert floor. Mountains stay as the far backdrop. No house mapping needed.
+- Needs a complete course boundary. Pete Dye has one.
+- Not known until tried: how the flat photo of trees and roofs looks from a low Tee view right next to the boundary.
+Build order becomes: 3 photo surroundings; 4 moving water and wooden walls; 5 cart paths; 6 tree type and size, with palo verde; 7 mountains; 8 speed pass.
+
+## Putt animation, test version (owner request 2026-12-18) — DRAFT, waiting for approval
+**Side:** Website (HQ Courses 3D tab) for this test. The real feature belongs in the app later, on a player's round, and will reuse the same roll math.
+
+**What it is.** A ball that starts where a shot finished on the green and rolls into the cup, breaking the way that green really tilts. Example the owner gave: Cam's second shot finishes back right of the green, his next stroke holes out, so the ball is shown rolling from that spot into the hole.
+
+**Who uses it.** Owner and Cam in HQ now, to judge the look. Players later, in the app, on holed putts and chip-ins.
+
+**This test only.**
+- In the 3D tab, a "Putt test" switch. With it on, click anywhere on the green: a ball appears there and rolls into the cup.
+- The roll uses the real measured heights of that green (the same data the 3D ground uses).
+- The camera settles low behind the ball and follows it in. The ball drops into the cup and the stick is out while it rolls.
+- "Again" replays it. Clicking a new spot starts a new putt.
+
+**How the roll is worked out.**
+- The ball is a real golf ball size (1.68 in), rolling on the green with gravity pulling it down the slope and the grass slowing it, at a normal green speed (about 10 on the stimpmeter).
+- Since we already know it went in, the roll is solved backwards: the aim and pace are searched for until the ball finishes in the cup at a holing speed. So it always goes in, and the curve it takes is the true break for that spot.
+- Pure math in `lib/courseKit`, with tests: flat green rolls straight; a side slope makes it curve downhill; an uphill putt needs more pace than a downhill one; the ball always ends in the cup.
+
+**Honest limits.**
+- The survey reads the ground every 3 feet, so the overall break is real but the tiniest breaks are not there. It will look right; it is not a tour-level putt read.
+- The cup stands at the middle of the green. The day's real hole location is not known.
+- A click off the green (fringe, bunker) rolls as if it were green for now. Chips and bunker shots that fly first are a later step.
+
+**Data and storage.** Nothing saved. No database change. No third-party services.
+
+**Not in this work.** The app screen, real shot positions from a round, sound, chip-ins that fly, a Balata flag (owner: later; Maroon Masters flag stays for now), missed putts.
+
+**Done looks like.**
+- On any Pete Dye green, clicking a spot rolls a ball from there into the cup along a believable breaking line, and Again replays it.
+- On hole 6 (the most tilted green) the break is clearly visible; on hole 1 (the flattest) the putt is nearly straight.
+- Roll math tests pass; kit tests, lint and type checks stay clean.
+
+---
+
+## Grandstands (3D course kit) — look test built 2026-12-19, waiting on owner's eye
+
+**Side:** Website (HQ 3D course kit; nothing for players yet)
+
+**What it is.** Make-believe tournament grandstands for the 3D courses, with Balata and Maroon Masters logos, in the feel of the US Open and BMW Championship stands the owner sent as pictures.
+
+**Three kinds, all stretchable.**
+- Bleacher: open rows of seats above a branded front wall. Small, medium and large, plus a horseshoe that wraps a green.
+- Pavilion: front rows, then a covered upper deck with a white roof and a row of flags.
+- Suite: a tall branded wall, an open terrace on top, a glass-fronted box behind it.
+- Every stand can be made longer or shorter, given more or fewer rows, bent around a green, scaled as a whole, switched between logos (Balata, Maroon Masters, or both taking turns) and wall colors, with roof, flags, stairs and crowd on or off.
+
+**Fits the ground.** A stand is always level. Its floor sits just above the highest ground under it and the skirt hangs down past the lowest, so on a slope the low side simply shows more skirt, like real ones.
+
+**Where to see it.** `/dev/grandstands` (dev only): a practice hillside with every control. Tournament mode on `/dev/course-kit` and the HQ 3D tab now uses these stands behind the greens.
+
+**Code.** Measurements and tests in `lib/courseKit/grandstands.ts`; drawing in `components/courseKit/grandstands.ts`; the look-test page in `components/courseKit/GrandstandLab.tsx`.
+
+**Data and storage.** Nothing saved. No database change. No third-party services.
+
+**Not in this work.** Placing a stand by hand on a real hole and saving it (needs a small table and an HQ tool; next step once the look is approved), leaderboards and other structures, the app.
+
+**Done looks like.** Owner opens `/dev/grandstands`, likes the look of each kind, and can size, bend and re-brand them; stands sit naturally on sloping ground; measurement tests pass.

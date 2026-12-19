@@ -8,5 +8,5 @@ export const metadata:Metadata={title:"Mission Hills · Course Kit",robots:{inde
 
 export default async function Page({searchParams}:{searchParams:Promise<{benchmark?:string}>}){
   const params=await searchParams,view=fixture as unknown as CourseView;
-  return <CourseKitDemo view={params.benchmark==="350"?benchmarkView(view,350):view}/>;
+  return <CourseKitDemo view={params.benchmark==="350"?benchmarkView(view,350):view} realGround={params.benchmark!=="350"}/>;
 }
