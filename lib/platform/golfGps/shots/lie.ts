@@ -59,6 +59,12 @@ export function metersToOutline(point: GolfCoordinate, feature: CourseMapFeature
   return best;
 }
 
+/** The middle of a shape's outline: halfway across its bounding box (simple, and on the green for any normal shape). */
+export function outlineCenter(outline: Position[]): GolfCoordinate {
+  const lngs = outline.map(([lng]) => lng), lats = outline.map(([, lat]) => lat);
+  return { lat: (Math.min(...lats) + Math.max(...lats)) / 2, lng: (Math.min(...lngs) + Math.max(...lngs)) / 2 };
+}
+
 /**
  * What a dot is lying on. `features` = one hole's shapes (HoleView.features, which already includes whole-course shapes).
  * First match wins: out of bounds, water, penalty area, sand, green, fringe (within FRINGE_YARDS of a green), tee,

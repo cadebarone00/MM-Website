@@ -2,7 +2,7 @@ import type { HolePenalties, ShotResult } from "@/lib/platform/playerRounds";
 import { toCoordinate, type CourseMapFeature, type Position } from "../courseMap/features";
 import type { GolfCoordinate } from "../domain";
 import { bearingDegrees, distanceMeters } from "../distance";
-import { insideFeature, metersToOutline, polygonsOf } from "./lie";
+import { insideFeature, metersToOutline, outlineCenter, polygonsOf } from "./lie";
 import { isWholeScore, shotStart, strokesFromShots, type HoleShots } from "./model";
 
 export interface HoleCard {
@@ -78,12 +78,6 @@ function greenOutline(features: CourseMapFeature[], pin: GolfCoordinate): Positi
   const holder = parts.find((p) => p.outline && insideFeature(pin, p.shape));
   const nearest = parts.reduce<(typeof parts)[number] | null>((best, p) => (best && metersToOutline(pin, best.shape) <= metersToOutline(pin, p.shape) ? best : p), null);
   return (holder ?? nearest)?.outline ?? null;
-}
-
-/** The middle of a green's outline: halfway across its bounding box (simple, and on the green for any normal shape). */
-function outlineCenter(outline: Position[]): GolfCoordinate {
-  const lngs = outline.map(([lng]) => lng), lats = outline.map(([, lat]) => lat);
-  return { lat: (Math.min(...lats) + Math.max(...lats)) / 2, lng: (Math.min(...lngs) + Math.max(...lngs)) / 2 };
 }
 
 /**
