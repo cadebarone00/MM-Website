@@ -45,8 +45,8 @@ const setSettings = (db: PGlite, trip: string, settings: Record<string, unknown>
 async function setMarker(db: PGlite, who: string, scope: string, round: string, hole: number, kind: string, lat: number, lng: number, shared: boolean) {
   return (await db.query<{ r: SetResult }>("select set_round_hole_marker($1,$2,$3,$4,$5,$6,$7,$8) r", [who, scope, round, hole, kind, lat, lng, shared])).rows[0].r;
 }
-async function changeMarker(db: PGlite, who: string, marker: string, expected: number, lat: number, lng: number) {
-  return (await db.query<{ r: ChangeResult }>("select change_round_hole_marker($1,$2,$3,$4,$5) r", [who, marker, expected, lat, lng])).rows[0].r;
+async function changeMarker(db: PGlite, who: string, scope: string, round: string, marker: string, expected: number, lat: number, lng: number) {
+  return (await db.query<{ r: ChangeResult }>("select change_round_hole_marker($1,$2,$3,$4,$5,$6,$7) r", [who, scope, round, marker, expected, lat, lng])).rows[0].r;
 }
 async function markersFor(db: PGlite, who: string, scope: string, round: string) {
   return (await db.query<{ r: Marker[] }>("select round_hole_markers_for($1,$2,$3) r", [who, scope, round])).rows[0].r;
@@ -115,7 +115,7 @@ test("a pin setter who is no longer on the trip is refused", async () => {
   const pin = (await setMarker(db, a, "trip", round, 4, "pin", 33.80, -116.40, true)).marker;
   await db.query("delete from golf_trip_members where golf_trip_id=$1 and profile_id=$2", [trip, a]);
   await assert.rejects(setMarker(db, a, "trip", round, 5, "pin", 33.80, -116.40, true), code("42501"));
-  await assert.rejects(changeMarker(db, a, pin.id, 1, 33.81, -116.41), code("42501"));
+  await assert.rejects(changeMarker(db, a, "trip", round, pin.id, 1, 33.81, -116.41), code("42501"));
   assert.equal(await count(db, "hole=5"), 0);
   await db.close();
 });
@@ -132,7 +132,7 @@ test("changing a marker needs the current revision", async () => {
   const db = await setupDatabase();
   const { round, a, b } = await tripWithSetters(db);
   const pin = (await setMarker(db, a, "trip", round, 2, "pin", 33.80, -116.40, true)).marker;
-  const changed = await changeMarker(db, b, pin.id, 1, 33.82, -116.42);
+  const changed = await changeMarker(db, b, "trip", round, pin.id, 1, 33.82, -116.42);
   assert.equal(changed.status, "changed");
   assert.equal(changed.marker.revision, 2);
   assert.equal(changed.marker.lat, 33.82);
@@ -141,7 +141,7 @@ test("changing a marker needs the current revision", async () => {
   assert.equal(changed.marker.previous[0].lat, 33.80);
   assert.equal(changed.marker.previous[0].lng, -116.40);
   assert.equal(changed.marker.previous[0].set_by, a);
-  const stale = await changeMarker(db, a, pin.id, 1, 33.79, -116.39);
+  const stale = await changeMarker(db, a, "trip", round, pin.id, 1, 33.79, -116.39);
   assert.equal(stale.status, "stale");
   assert.equal(stale.marker.revision, 2);
   assert.equal(stale.marker.lat, 33.82);
@@ -164,7 +164,7 @@ test("everyone-sets-their-own mode: personal markers only", async () => {
   const list = await markersFor(db, a, "trip", round);
   assert.deepEqual(list.map((m) => m.id), [mine.marker.id]);
   // C changing A's own marker is refused.
-  await assert.rejects(changeMarker(db, c, mine.marker.id, 1, 33.82, -116.42), code("42501"));
+  await assert.rejects(changeMarker(db, c, "trip", round, mine.marker.id, 1, 33.82, -116.42), code("42501"));
   await db.close();
 });
 
@@ -203,9 +203,26 @@ test("bad input", async () => {
   await assert.rejects(setMarker(db, a, "league", round, 1, "pin", 33.80, -116.40, true), code("22023"));
   await assert.rejects(setMarker(db, a, "trip", randomUUID(), 1, "pin", 33.80, -116.40, true), code("P0002"));
   await assert.rejects(setMarker(db, a, "play", randomUUID(), 1, "pin", 33.80, -116.40, false), code("P0002"));
-  await assert.rejects(changeMarker(db, a, randomUUID(), 1, 33.80, -116.40), code("P0002"));
+  await assert.rejects(changeMarker(db, a, "trip", round, randomUUID(), 1, 33.80, -116.40), code("P0002"));
   await assert.rejects(markersFor(db, a, "trip", randomUUID()), code("P0002"));
   assert.equal(await count(db), 0);
+  await db.close();
+});
+
+test("a marker can only be changed through its own round", async () => {
+  const db = await setupDatabase();
+  const { trip, round, a } = await tripWithSetters(db);
+  const other = (await db.query<{ id: string }>("insert into golf_trip_rounds(golf_trip_id,round_number,day_number) values($1,2,1) returning id", [trip])).rows[0].id;
+  const pin = (await setMarker(db, a, "trip", round, 2, "pin", 33.80, -116.40, true)).marker;
+  // Another round's id, a round that does not exist, and the Play scope all miss: the marker is not there.
+  await assert.rejects(changeMarker(db, a, "trip", other, pin.id, 1, 33.81, -116.41), code("P0002"));
+  await assert.rejects(changeMarker(db, a, "trip", randomUUID(), pin.id, 1, 33.81, -116.41), code("P0002"));
+  await assert.rejects(changeMarker(db, a, "play", round, pin.id, 1, 33.81, -116.41), code("P0002"));
+  await assert.rejects(changeMarker(db, a, "league", round, pin.id, 1, 33.81, -116.41), code("22023"));
+  const [row] = (await markersFor(db, a, "trip", round)).filter((m) => m.id === pin.id);
+  assert.equal(row.revision, 1);
+  assert.equal(row.lat, 33.80);
+  assert.equal((await changeMarker(db, a, "trip", round, pin.id, 1, 33.81, -116.41)).status, "changed");
   await db.close();
 });
 

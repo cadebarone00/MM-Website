@@ -68,9 +68,9 @@ export async function saveRoundMarker(profileId: string, scope: MarkerScope, rou
   return error ? { status: markerFailure(error) } : saveResult(data);
 }
 
-export async function changeRoundMarker(profileId: string, markerId: string, expectedRevision: number, point: GolfCoordinate): Promise<MarkerSaveResult> {
+export async function changeRoundMarker(profileId: string, scope: MarkerScope, roundId: string, markerId: string, expectedRevision: number, point: GolfCoordinate): Promise<MarkerSaveResult> {
   const { data, error } = await createSupabaseServiceRoleClient().rpc("change_round_hole_marker", {
-    p_profile: profileId, p_marker: markerId, p_expected_revision: expectedRevision, p_lat: point.lat, p_lng: point.lng,
+    p_profile: profileId, p_scope: scope, p_round: roundId, p_marker: markerId, p_expected_revision: expectedRevision, p_lat: point.lat, p_lng: point.lng,
   });
   return error ? { status: markerFailure(error) } : saveResult(data);
 }
@@ -124,7 +124,7 @@ export function markerDeps(request: Request, target: MarkerTarget): RoundMarkers
 
     list: (profileId) => listRoundMarkers(profileId, target.scope, target.roundId),
     set: (profileId, input, shared) => saveRoundMarker(profileId, target.scope, target.roundId, input, shared),
-    change: (profileId, markerId, expectedRevision, point) => changeRoundMarker(profileId, markerId, expectedRevision, point),
+    change: (profileId, markerId, expectedRevision, point) => changeRoundMarker(profileId, target.scope, target.roundId, markerId, expectedRevision, point),
 
     // Only a trip's shared markers tell the other phones; a Play round has personal markers only.
     signal() { if (target.scope === "trip") { try { notifyTripChanged(target.tripId, "markers"); } catch { /* a signal never fails the save */ } } },

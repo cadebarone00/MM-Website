@@ -125,23 +125,30 @@ begin
 end;
 $$;
 
--- Move a marker. Same permission as setting it (a shared one by a current pin setter or the organizer /
+-- Move a marker. The marker must belong to the round the caller names (p_scope + p_round): a marker on any other
+-- round answers "not found", exactly like an unknown marker, before any permission is looked at.
+-- Same permission as setting it (a shared one by a current pin setter or the organizer /
 -- co-organizer, a personal one only by its owner). Returns { status: 'changed' | 'stale', marker }; stale = someone
 -- changed it since p_expected_revision, and the current marker comes back unchanged.
-create or replace function public.change_round_hole_marker(p_profile uuid, p_marker uuid, p_expected_revision integer,
-  p_lat double precision, p_lng double precision)
+-- (The first version took no scope or round; it was never run in production, so it is replaced.)
+drop function if exists public.change_round_hole_marker(uuid, uuid, integer, double precision, double precision);
+create or replace function public.change_round_hole_marker(p_profile uuid, p_scope text, p_round uuid, p_marker uuid,
+  p_expected_revision integer, p_lat double precision, p_lng double precision)
 returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
   v_row round_hole_markers;
 begin
+  if p_scope is null or p_scope not in ('trip', 'play') then raise exception 'Pick trip or play.' using errcode = '22023'; end if;
   if p_lat is null or p_lng is null or p_lat not between -90 and 90 or p_lng not between -180 and 180 then
     raise exception 'That spot is not on the map.' using errcode = '22023';
   end if;
   select * into v_row from round_hole_markers where id = p_marker for update;
-  if v_row.id is null then raise exception 'Marker not found.' using errcode = 'P0002'; end if;
-  perform round_hole_marker_check(p_profile, case when v_row.golf_trip_round_id is not null then 'trip' else 'play' end,
-    coalesce(v_row.golf_trip_round_id, v_row.shared_round_id), v_row.owner_profile_id is null);
+  if v_row.id is null
+     or (case when p_scope = 'trip' then v_row.golf_trip_round_id else v_row.shared_round_id end) is distinct from p_round then
+    raise exception 'Marker not found.' using errcode = 'P0002';
+  end if;
+  perform round_hole_marker_check(p_profile, p_scope, p_round, v_row.owner_profile_id is null);
   if v_row.owner_profile_id is not null and v_row.owner_profile_id <> p_profile then
     raise exception 'Only its owner can move this marker.' using errcode = '42501';
   end if;
@@ -190,8 +197,8 @@ revoke all on function public.round_hole_marker_json(public.round_hole_markers) 
 revoke all on function public.round_hole_marker_check(uuid, text, uuid, boolean) from public, anon, authenticated;
 revoke all on function public.set_round_hole_marker(uuid, text, uuid, integer, text, double precision, double precision, boolean) from public, anon, authenticated;
 grant execute on function public.set_round_hole_marker(uuid, text, uuid, integer, text, double precision, double precision, boolean) to service_role;
-revoke all on function public.change_round_hole_marker(uuid, uuid, integer, double precision, double precision) from public, anon, authenticated;
-grant execute on function public.change_round_hole_marker(uuid, uuid, integer, double precision, double precision) to service_role;
+revoke all on function public.change_round_hole_marker(uuid, text, uuid, uuid, integer, double precision, double precision) from public, anon, authenticated;
+grant execute on function public.change_round_hole_marker(uuid, text, uuid, uuid, integer, double precision, double precision) to service_role;
 revoke all on function public.round_hole_markers_for(uuid, text, uuid) from public, anon, authenticated;
 grant execute on function public.round_hole_markers_for(uuid, text, uuid) to service_role;
 
@@ -201,7 +208,7 @@ notify pgrst, 'reload schema';
 
 -- Undo (deletes every saved tee and pin marker):
 --   drop function if exists public.round_hole_markers_for(uuid, text, uuid);
---   drop function if exists public.change_round_hole_marker(uuid, uuid, integer, double precision, double precision);
+--   drop function if exists public.change_round_hole_marker(uuid, text, uuid, uuid, integer, double precision, double precision);
 --   drop function if exists public.set_round_hole_marker(uuid, text, uuid, integer, text, double precision, double precision, boolean);
 --   drop function if exists public.round_hole_marker_check(uuid, text, uuid, boolean);
 --   drop function if exists public.round_hole_marker_json(public.round_hole_markers);

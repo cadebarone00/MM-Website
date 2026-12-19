@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { handleMarkerChange, handleMarkerSet, handleMarkersGet } from "@/lib/platform/roundMarkersApi";
-import { isMarkerId, markerDeps, markerWriteAllowed } from "@/lib/platform/roundMarkersServer";
+import { handleMarkerSet, handleMarkersGet } from "@/lib/platform/roundMarkersApi";
+import { markerDeps, markerWriteAllowed } from "@/lib/platform/roundMarkersServer";
 import { isGolfTripId } from "@/lib/platform/golfTripCreate";
 
 const headers = { "Cache-Control": "private, no-store" };

@@ -60,7 +60,19 @@ function answer(deps: RoundMarkersDeps, result: MarkerSaveResult): Reply {
   return { status: 200, body: { ok: true, status: result.status, marker: result.marker } };
 }
 
-export async function handleMarkersGet(deps: RoundMarkersDeps): Promise<Reply> {
+/** Any dep that throws (a database or loader failure) answers JSON 500, never Next's plain-text one. */
+async function guarded(what: "load" | "save", run: () => Promise<Reply>): Promise<Reply> {
+  try { return await run(); } catch (error) {
+    console.error(`Round markers ${what} failed:`, error instanceof Error ? error.message : error);
+    return fail(500, what === "load" ? "Couldn't load tees and pins. Try again." : "Couldn't save that. Try again.");
+  }
+}
+
+export const handleMarkersGet = (deps: RoundMarkersDeps): Promise<Reply> => guarded("load", () => getMarkers(deps));
+export const handleMarkerSet = (deps: RoundMarkersDeps, raw: unknown): Promise<Reply> => guarded("save", () => setMarker(deps, raw));
+export const handleMarkerChange = (deps: RoundMarkersDeps, markerId: string, raw: unknown): Promise<Reply> => guarded("save", () => changeMarker(deps, markerId, raw));
+
+async function getMarkers(deps: RoundMarkersDeps): Promise<Reply> {
   const gated = await gate(deps);
   if (isReply(gated)) return gated;
   const markers = await deps.list(gated.profileId);
@@ -69,7 +81,7 @@ export async function handleMarkersGet(deps: RoundMarkersDeps): Promise<Reply> {
 }
 
 /** POST { hole, kind, lat, lng, shared }. */
-export async function handleMarkerSet(deps: RoundMarkersDeps, raw: unknown): Promise<Reply> {
+async function setMarker(deps: RoundMarkersDeps, raw: unknown): Promise<Reply> {
   const gated = await gate(deps);
   if (isReply(gated)) return gated;
   const input = parseMarkerInput(raw);
@@ -79,7 +91,7 @@ export async function handleMarkerSet(deps: RoundMarkersDeps, raw: unknown): Pro
 }
 
 /** PUT { lat, lng, expectedRevision }. */
-export async function handleMarkerChange(deps: RoundMarkersDeps, markerId: string, raw: unknown): Promise<Reply> {
+async function changeMarker(deps: RoundMarkersDeps, markerId: string, raw: unknown): Promise<Reply> {
   const gated = await gate(deps);
   if (isReply(gated)) return gated;
   const fields = typeof raw === "object" && raw !== null ? raw as { lat?: unknown; lng?: unknown; expectedRevision?: unknown } : {};

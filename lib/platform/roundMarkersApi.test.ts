@@ -166,3 +166,27 @@ test("a throwing signal or push never fails the save", async () => {
   const changed = await handleMarkerChange(deps, "m1", change);
   assert.equal(changed.status, 200);
 });
+
+test("a dep that throws answers JSON 500, never a crash", async () => {
+  const quiet = console.error;
+  console.error = () => {};
+  try {
+    const course = makeDeps({ course: async () => { throw new Error("db down"); } });
+    const got = await handleMarkersGet(course.deps);
+    assert.equal(got.status, 500);
+    assert.deepEqual(got.body, { ok: false, error: "Couldn't load tees and pins. Try again." });
+    const saveBody = { ok: false, error: "Couldn't save that. Try again." };
+    assert.deepEqual(await handleMarkerSet(course.deps, body), { status: 500, body: saveBody });
+    assert.deepEqual(await handleMarkerChange(course.deps, "m1", change), { status: 500, body: saveBody });
+
+    const set = makeDeps({ set: async () => { throw new Error("rpc failed"); }, change: async () => { throw new Error("rpc failed"); } });
+    assert.deepEqual(await handleMarkerSet(set.deps, body), { status: 500, body: saveBody });
+    assert.deepEqual(await handleMarkerChange(set.deps, "m1", change), { status: 500, body: saveBody });
+    assert.equal(set.calls.signal, 0);
+
+    const list = makeDeps({ list: async () => { throw new Error("rpc failed"); } });
+    const listed = await handleMarkersGet(list.deps);
+    assert.equal(listed.status, 500);
+    assert.deepEqual(listed.body, { ok: false, error: "Couldn't load tees and pins. Try again." });
+  } finally { console.error = quiet; }
+});
