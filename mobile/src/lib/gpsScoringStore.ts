@@ -1,0 +1,94 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import type { GpsScoringCourse } from "@/lib/platform/golfGps/courseMap/gpsScoringCourse";
+import type { HoleMarker } from "@/lib/platform/golfGps/shots/markers";
+import type { HoleShots } from "@/lib/platform/golfGps/shots/model";
+import { parseHoleShots } from "@/lib/platform/golfGps/shots/parse";
+import { serializedWrites } from "./serializedWrites.ts";
+
+/**
+ * What this phone keeps for GPS scoring in a Play round (GPS scoring plan 3): each course's drawn shapes (downloaded
+ * once, kept by ref) and the player's shots per round, with the hole saves still waiting to reach the server.
+ */
+export type PendingSave = { hole: number; shots: HoleShots };
+
+const courseKey = (ref: string) => `balata-gps-course:${ref}`;
+const shotsKey = (roundKey: string) => `balata-gps-shots:${roundKey}`;
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const byHole = (a: HoleShots, b: HoleShots) => a.hole - b.hole;
+
+/** One entry per hole, newest wins, kept in the order each hole was first queued. */
+export function queueSave(pending: PendingSave[], next: PendingSave): PendingSave[] {
+  return pending.some((p) => p.hole === next.hole) ? pending.map((p) => (p.hole === next.hole ? next : p)) : [...pending, next];
+}
+
+/** Per hole: a save still waiting to send beats the server; else the server's; else what only this phone has. In hole order. */
+export function mergeHoles(server: HoleShots[], phone: HoleShots[], pending: PendingSave[]): HoleShots[] {
+  const merged = new Map<number, HoleShots>();
+  for (const hole of phone) merged.set(hole.hole, hole);
+  for (const hole of server) merged.set(hole.hole, hole);
+  for (const save of pending) merged.set(save.hole, save.shots);
+  return [...merged.values()].sort(byHole);
+}
+
+/** The fresh download should replace what is saved: nothing saved, or the shapes changed. */
+export function courseIsStale(saved: { version: string } | null, fresh: { version: string }): boolean {
+  return saved === null || saved.version !== fresh.version;
+}
+
+/** A course from the server or from the phone, checked enough to draw from. null = not one. */
+export function parseCourse(raw: unknown): GpsScoringCourse | null {
+  if (!isRecord(raw)) return null;
+  if (typeof raw.ref !== "string" || typeof raw.name !== "string" || typeof raw.version !== "string" || !Array.isArray(raw.holes)) return null;
+  return raw as unknown as GpsScoringCourse;
+}
+
+/** A saved course's stored text as a course. null = nothing saved or not a course. */
+export function courseFromSaved(text: string | null): GpsScoringCourse | null {
+  if (text === null) return null;
+  try { return parseCourse(JSON.parse(text)); } catch { return null; }
+}
+
+/** A round's stored text as holes and pending saves. Anything broken is dropped. */
+export function shotsFromSaved(text: string | null): { holes: HoleShots[]; pending: PendingSave[] } {
+  let raw: unknown = null;
+  try { raw = text === null ? null : JSON.parse(text); } catch { raw = null; }
+  if (!isRecord(raw)) return { holes: [], pending: [] };
+  const holes = Array.isArray(raw.holes) ? raw.holes.map(parseHoleShots).filter((h): h is HoleShots => h !== null) : [];
+  const pending: PendingSave[] = [];
+  for (const entry of Array.isArray(raw.pending) ? raw.pending : []) {
+    const shots = isRecord(entry) ? parseHoleShots(entry.shots) : null;
+    if (shots) pending.push({ hole: shots.hole, shots });
+  }
+  return { holes, pending };
+}
+
+/** A marker from the server, checked enough to use. null = not one. */
+export function parseMarker(raw: unknown): HoleMarker | null {
+  if (!isRecord(raw) || !isRecord(raw.point)) return null;
+  if (typeof raw.id !== "string" || typeof raw.hole !== "number" || (raw.kind !== "tee" && raw.kind !== "pin") || typeof raw.revision !== "number") return null;
+  if (typeof raw.point.lat !== "number" || typeof raw.point.lng !== "number" || typeof raw.shared !== "boolean") return null;
+  return raw as unknown as HoleMarker;
+}
+
+export async function readCourse(ref: string): Promise<GpsScoringCourse | null> {
+  try { return courseFromSaved(await AsyncStorage.getItem(courseKey(ref))); } catch { return null; }
+}
+
+export async function saveCourse(course: GpsScoringCourse): Promise<void> {
+  try { await AsyncStorage.setItem(courseKey(course.ref), JSON.stringify(course)); } catch { /* downloaded again next time */ }
+}
+
+export async function readRoundShots(roundKey: string): Promise<{ holes: HoleShots[]; pending: PendingSave[] }> {
+  try { return shotsFromSaved(await AsyncStorage.getItem(shotsKey(roundKey))); } catch { return { holes: [], pending: [] }; }
+}
+
+// One write at a time, so an older save can never land after a newer one.
+const writeShots = serializedWrites<{ roundKey: string; value: { holes: HoleShots[]; pending: PendingSave[] } | null }>(async ({ roundKey, value }) => {
+  if (value) await AsyncStorage.setItem(shotsKey(roundKey), JSON.stringify(value));
+  else await AsyncStorage.removeItem(shotsKey(roundKey));
+});
+
+/** null = forget this round's shots on the phone. */
+export async function saveRoundShots(roundKey: string, value: { holes: HoleShots[]; pending: PendingSave[] } | null): Promise<void> {
+  try { await writeShots({ roundKey, value }); } catch { /* kept in memory; the next save tries again */ }
+}
