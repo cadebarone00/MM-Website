@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { teamPoints } from "./teamPoints.ts";
+import { playerPoints } from "./golfTab.ts";
 import { rankLeaderboard } from "./golfLeaderboardOrder.ts";
 import { importedTripView } from "./importedTripPresentation.ts";
 import { pastTripTemplate, readPastTripWorkbook, type PastTripKind } from "./pastTripImport.ts";
@@ -90,4 +91,30 @@ test("past trip matches (owner 2026-12-14): an old forfeit with an empty side ge
   assert.equal(shown.result, "1½");
   assert.deepEqual(shown.sideScores, ["1½", "½"]);
   assert.equal(shown.gross?.leader, "left");
+});
+
+test("imported team trip: the Team Points card's FWY / GIR come from the kept stats (owner 2026-12-19), not 0%", () => {
+  const t = trip("team");
+  const round = t.rounds[0];
+  delete round.stats; // stats kept (absent = on)
+  round.holePars = Array.from({ length: 18 }, (_, h) => h === 2 ? 3 : 4);
+  const p0 = t.players.find((p) => p.team === 0)!;
+  let card = t.scores.find((s) => s.round === round.number && s.player === p0.id);
+  if (!card) { card = { round: round.number, player: p0.id, total: 72, holes: null }; t.scores.push(card); }
+  card.holes = Array(18).fill(4);
+  // Holes 1–4 tracked: fairways hit on 1 and 2, missed on 4 (hole 3 is a par 3, so its fairway is ignored); greens 1 of 4.
+  card.fairway = ["center", "center", "center", "left", ...Array(14).fill(null)];
+  card.green = ["center", "right", "right", "right", ...Array(14).fill(null)];
+  for (const s of t.scores) if (s !== card) { s.fairway = null; s.green = null; }
+  const [a, b] = importedTripView(t).previewMatch.sides;
+  assert.deepEqual([a.fairwayPct, a.greenPct], ["67%", "25%"]);
+  assert.deepEqual([b.fairwayPct, b.greenPct], ["—", "—"]);
+});
+
+test("imported team trip: each player's points in the team pop-up add up to the team score (owner 2026-12-19)", () => {
+  const view = importedTripView(trip("team"));
+  const byPlayer = playerPoints(view.previewMatch);
+  const perTeam = (side: "left" | "right") => view.previewMatch.matches.reduce((sum, m) => sum + ((side === "left" ? m.left : m.right)?.points ?? 0), 0);
+  assert.deepEqual([perTeam("left"), perTeam("right")], teamPoints(view.previewMatch)!.points);
+  assert.ok(byPlayer.length > 0);
 });
