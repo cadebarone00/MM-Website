@@ -6,7 +6,8 @@ import type { CourseMapFeature } from "@/lib/platform/golfGps/courseMap/features
 import type { GolfCoordinate } from "@/lib/platform/golfGps/domain";
 import { greenFramePoints, holeFramePoints, mapFrame, type MapFrame } from "@/lib/platform/golfGps/shots/mapFrame";
 import { colors, fonts, minTap } from "~/lib/theme.ts";
-import { DRAW_ORDER, featurePath } from "~/components/gps/holeMapPaths.ts";
+import { DRAW_ORDER, featurePath, magnifierCenter } from "~/components/gps/holeMapPaths.ts";
+import { askOnce } from "~/components/gps/askOnce.ts";
 
 // Map-only colors the theme has no token for (trees darker than the rough, water, penalty stakes).
 const TREES = "#0b2419";
@@ -24,7 +25,6 @@ const FILL: Record<string, string> = {
 const PADDING = { hole: 24, green: 32 } as const;
 const MAGNIFIER = 64;
 const MAGNIFIER_ZOOM = 2;
-const MAGNIFIER_LIFT = 72;
 const PIN_TAP_RADIUS = 22;
 const TAP_SLOP = 8;
 const DOT_RADIUS = 10;
@@ -52,9 +52,8 @@ function buildFrame(features: CourseMapFeature[], tee: GolfCoordinate, pin: Golf
   return mapFrame(greenFramePoints(features, pin), pin, ahead, size, PADDING.green);
 }
 
-/** The player's own spot, asked for once per app session and never again after a no. */
-let locationAsked = false;
-let locationAllowed = false;
+/** The player's own spot, asked for once per app session and never again after a no; every map waits for that one answer. */
+const locationAllowed = askOnce(() => Location.requestForegroundPermissionsAsync().then((r) => r.status === "granted"));
 
 function useMyLocation(showMe: boolean): GolfCoordinate | null {
   const [me, setMe] = useState<GolfCoordinate | null>(null);
@@ -63,12 +62,7 @@ function useMyLocation(showMe: boolean): GolfCoordinate | null {
     let stopped = false;
     let subscription: Location.LocationSubscription | null = null;
     (async () => {
-      if (!locationAsked) {
-        locationAsked = true;
-        const permission = await Location.requestForegroundPermissionsAsync().catch(() => null);
-        locationAllowed = permission?.status === "granted";
-      }
-      if (!locationAllowed || stopped) return;
+      if (!(await locationAllowed()) || stopped) return;
       const watch = await Location.watchPositionAsync({ accuracy: Location.Accuracy.Balanced, distanceInterval: 5 }, (position) => {
         setMe({ lat: position.coords.latitude, lng: position.coords.longitude });
       }).catch(() => null);
@@ -190,9 +184,7 @@ const clampTo = (frame: MapFrame, p: Xy): Xy => ({ x: Math.min(frame.width, Math
 /** The map under the finger at 2x in a 64pt circle, 72pt above the finger (below it near the top edge), with the live label beside it. */
 function Magnifier({ finger, size, label, children }: { finger: Xy; size: Size; label: string | null; children: ReactNode }) {
   const half = MAGNIFIER / 2;
-  const below = finger.y < MAGNIFIER_LIFT + MAGNIFIER;
-  const cx = Math.min(size.width - half, Math.max(half, finger.x));
-  const cy = finger.y + (below ? MAGNIFIER_LIFT : -MAGNIFIER_LIFT);
+  const { x: cx, y: cy } = magnifierCenter(finger, size);
   const span = MAGNIFIER / MAGNIFIER_ZOOM;
   const labelOnLeft = cx + half + 96 > size.width;
   return (

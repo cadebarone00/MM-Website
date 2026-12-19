@@ -24,3 +24,21 @@ export function featurePath(feature: CourseMapFeature, frame: MapFrame): string 
   if (feature.geometry.type === "LineString") return pathThrough(feature.geometry.coordinates, frame, false);
   return polygonsOf(feature).flat().map((ring) => pathThrough(ring, frame, true)).filter(Boolean).join(" ");
 }
+
+const MAGNIFIER_RADIUS = 32;
+const MAGNIFIER_LIFT = 72;
+/** Keeps v in [lo, hi]; a box too small for the circle centers it. */
+const clamp = (v: number, lo: number, hi: number) => (hi < lo ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v)));
+
+/**
+ * Where the 64pt magnifier's center goes for a finger at `finger`: 72pt above it, or 72pt below it when the finger is
+ * within 72 + 64pt of the top edge. Always clamped so the whole circle stays inside the map box.
+ */
+export function magnifierCenter(finger: { x: number; y: number }, size: { width: number; height: number }): { x: number; y: number } {
+  const below = finger.y < MAGNIFIER_LIFT + 2 * MAGNIFIER_RADIUS;
+  const y = finger.y + (below ? MAGNIFIER_LIFT : -MAGNIFIER_LIFT);
+  return {
+    x: clamp(finger.x, MAGNIFIER_RADIUS, size.width - MAGNIFIER_RADIUS),
+    y: clamp(y, MAGNIFIER_RADIUS, size.height - MAGNIFIER_RADIUS),
+  };
+}

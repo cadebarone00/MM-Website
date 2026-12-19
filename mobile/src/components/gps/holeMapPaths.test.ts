@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { CourseMapFeature, Position } from "@/lib/platform/golfGps/courseMap/features";
 import type { MapFrame } from "@/lib/platform/golfGps/shots/mapFrame";
-import { DRAW_ORDER, featurePath } from "./holeMapPaths.ts";
+import { DRAW_ORDER, featurePath, magnifierCenter } from "./holeMapPaths.ts";
 
 /** A frame that puts lng on x and lat on y, times 10, so expected paths are easy to read. */
 const FRAME: MapFrame = {
@@ -52,4 +52,30 @@ test("DRAW_ORDER paints the green and bunkers on top of the fairway", () => {
   assert.deepEqual(DRAW_ORDER, ["course_boundary", "out_of_bounds", "trees", "bushes", "fairway", "water", "penalty_area", "bunker", "green", "tee"]);
   assert.ok(DRAW_ORDER.indexOf("green") > DRAW_ORDER.indexOf("fairway"));
   assert.ok(DRAW_ORDER.indexOf("bunker") > DRAW_ORDER.indexOf("fairway"));
+});
+
+// Magnifier: 64pt circle (radius 32), 72pt from the finger.
+const BOX = { width: 390, height: 600 };
+const insideMap = (c: { x: number; y: number }, box: { width: number; height: number }) => {
+  assert.ok(c.x >= 32 && c.x <= box.width - 32, `x ${c.x} leaves the map`);
+  assert.ok(c.y >= 32 && c.y <= box.height - 32, `y ${c.y} leaves the map`);
+};
+
+test("magnifier sits 72pt above a finger in the middle of the map", () => {
+  assert.deepEqual(magnifierCenter({ x: 200, y: 300 }, BOX), { x: 200, y: 228 });
+});
+
+test("magnifier goes below a finger near the top", () => {
+  assert.deepEqual(magnifierCenter({ x: 200, y: 50 }, BOX), { x: 200, y: 122 });
+});
+
+test("on a short map the magnifier is clamped inside", () => {
+  const short = { width: 390, height: 150 };
+  for (const y of [0, 40, 100, 150]) insideMap(magnifierCenter({ x: 200, y }, short), short);
+});
+
+test("near the left and right edges the magnifier is clamped inside", () => {
+  assert.equal(magnifierCenter({ x: 0, y: 300 }, BOX).x, 32);
+  assert.equal(magnifierCenter({ x: 390, y: 300 }, BOX).x, 358);
+  insideMap(magnifierCenter({ x: 5, y: 10 }, BOX), BOX);
 });
