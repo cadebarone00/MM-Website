@@ -118,7 +118,7 @@ export function TripHome({ view, invite, setup, basis, playerStats = false, trip
         rounds={view.drafts.match.rounds.map((r) => ({ key: r.key, number: r.number, course: r.course, date: r.date, box: r.box, locked: !!(r.played || r.locked || r.live), format: r.format }))} />}
       <Roster players={view.roster.players} teams={view.roster.slots} unassigned={view.roster.unassigned} allotted={view.roster.allotted} onPick={setPicked} onPlace={view.runsTrip && view.roster.slots?.length === 2 ? onPlace : undefined} onEditTeam={view.runsTrip && view.roster.slots?.length === 2 ? onEditTeam : undefined} paint={teamPaint(setup)}
         invite={!view.roster.showInvite ? null : invite.state.status === "hidden" ? (invite.tripId ? <InviteFriends kind="trip" id={invite.tripId} /> : null)
-          : <InviteBox state={invite.state} fresh={invite.fresh} tripName={view.tripName} />} />
+          : <InviteBox state={invite.state} fresh={invite.fresh} tripName={view.tripName} tripId={invite.tripId} />} />
       {picked && <HomePlayerCard key={picked} match={view.match} name={picked} showStats={playerStats} tripStats={tripStats} onClose={() => setPicked(null)} />}
       {matchOpen && openPairing && <MatchSheet match={view.match} pairing={openPairing} number={competitionMatchOffset(view.match, matchOpen.round) + matchOpen.matchIndex + 1}
         net={matchScoring(view.match) === "Net"} teamNames={roundTeamNames(view.match, matchOpen.round)} paint={teamPaint(setup)} predictOn={view.predict.on} showStats={playerStats && roundStatsOn(setup, matchOpen.round)}
@@ -518,7 +518,10 @@ function CopyButton({ label, icon, disabled, onPress, accessibilityLabel }: { la
 
 // ——— Players / Teams + invite link ———
 
-function InviteBox({ state, fresh, tripName }: { state: InviteLinkState; fresh: () => Promise<{ url: string } | null>; tripName: string }) {
+function InviteHalf({ children }: { children: React.ReactNode }) { return <View style={{ flex: 1, flexDirection: "row" }}>{children}</View>; }
+
+/** The trip link and, beside it, a search box that invites players in the app (owner 2026-12-20). */
+function InviteBox({ state, fresh, tripName, tripId }: { tripId?: string | null; state: InviteLinkState; fresh: () => Promise<{ url: string } | null>; tripName: string }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [failed, setFailed] = useState(false);
@@ -529,10 +532,16 @@ function InviteBox({ state, fresh, tripName }: { state: InviteLinkState; fresh: 
     setFailed(!await shareLink({ url: link.url, text: `Join ${tripName} on Balata` }));
   };
   return (
-    <View style={[styles.inviteRow, styles.inviteBox]} accessibilityLabel="Invite players">
+    <View style={styles.inviteRow}>
+    <View style={[styles.inviteBox, styles.inviteHalf]} accessibilityLabel="Invite players">
       <Text style={styles.inviteLink} numberOfLines={1} selectable>{text}</Text>
       <CopyButton label={failed ? "Hold link to copy" : "Share"} icon={SHARE_ICON} accessibilityLabel="Share Trip link"
         disabled={state.status !== "ok"} onPress={() => void share()} />
+    </View>
+    {tripId && <InviteFriends kind="trip" id={tripId} Box={InviteHalf} trigger={(open) => <Pressable accessibilityRole="search" accessibilityLabel="Search players to invite" onPress={open} style={({ pressed }) => [styles.inviteBox, styles.inviteHalf, pressed && { opacity: 0.7 }]}>
+      <SymbolView name="magnifyingglass" size={15} tintColor={colors.avatarGold} />
+      <Text style={styles.inviteLink} numberOfLines={1}>Search players</Text>
+    </Pressable>} />}
     </View>
   );
 }
@@ -790,6 +799,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   liveText: { marginTop: 6, fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.cream },
   inviteRow: { marginTop: 10, flexDirection: "row", alignItems: "center", gap: 8 },
   inviteBox: { height: 42, paddingLeft: 12, paddingRight: 4, borderRadius: radius.control, borderWidth: 1, borderColor: "rgba(220,196,149,0.35)", backgroundColor: colors.tripFill },
+  inviteHalf: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 8 },
   inviteLink: { flex: 1, minWidth: 0, fontFamily: fonts.semibold, fontSize: 13, color: "rgba(251,248,241,0.8)" },
   copy: { height: 34, paddingHorizontal: 12, borderRadius: 9, backgroundColor: colors.cream, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   copyText: { fontFamily: fonts.bold, fontSize: 13, color: colors.maroon900 },
