@@ -8,7 +8,7 @@
  */
 
 /** Owner approves the Day 0 line + Day 3 + Day 7 words → set to true. */
-export const SERIES_WORDING_APPROVED = false as boolean;
+export const SERIES_WORDING_APPROVED = true as boolean; // owner approved the words 2026-12-20
 /** The postal address shown at the bottom of list emails (a PO box is fine), e.g. "PO Box 123, Dallas, TX 75201". */
 export const MAILING_ADDRESS = null as string | null;
 export const seriesReady = () => SERIES_WORDING_APPROVED && Boolean(MAILING_ADDRESS?.trim());
