@@ -23,7 +23,7 @@ function isWholeCourseFile(value: unknown): value is WholeCourseFile {
 /**
  * The enhanced 3D (Cam's whole-course scene) as a stage for the Tournament Builder and the putt test. Same role as
  * CourseScene: it loads the course's whole-course file, builds the scene, and hands the stage up through `onStage`
- * (null when torn down) and the scene's own tools through `onTools`. It opens on the whole course seen from above.
+ * (null when torn down) and the scene's own tools through `onTools`. It opens on the picked hole, flying down from the whole course.
  */
 export function SceneryStage({ folder, view, hole, tournament, puttTest = false, puttReplay = 0, onStage, onTools }: {
   folder: string; view: CourseView; hole: number; tournament?: TournamentOptions; puttTest?: boolean; puttReplay?: number;
@@ -81,7 +81,7 @@ export function SceneryStage({ folder, view, hole, tournament, puttTest = false,
   }, [ready, tournament, view]);
   useEffect(() => { if (ready) engine.current?.setPuttTest(puttTest); }, [ready, puttTest]);
   useEffect(() => { if (ready && puttReplay > 0) engine.current?.replayPutt(); }, [ready, puttReplay]);
-  // The stage ignores the first hole it hears after loading (it opens on the whole course); later ones fly to the hole.
+  // Once loaded it flies from the whole course down to the picked hole; every later pick flies to that hole.
   useEffect(() => { if (ready) engine.current?.setHole(hole); }, [ready, hole]);
 
   return <section className={styles.scene} aria-label={`${view.name}, enhanced 3D course`}>

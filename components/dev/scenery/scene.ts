@@ -488,7 +488,7 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
     })];
   }), palms = trees.filter((t) => t.palm);
   const m = new T.Matrix4(), q = new T.Quaternion(), color = new T.Color();
-  const instanced = (geo: T.BufferGeometry, mat: T.Material, list: Tree[], place: (t: Tree, i: number) => [number, number, number, number, number, number], tint = false) => {
+  const instanced = (geo: T.BufferGeometry, mat: T.Material, list: Tree[], place: (t: Tree, i: number) => [number, number, number, number, number, number], tint = false, parent: T.Object3D = scene) => {
     const mesh = new T.InstancedMesh(geo, mat, list.length);
     list.forEach((t, i) => {
       const [x, y, z, sx, sy, sz] = place(t, i);
@@ -502,7 +502,7 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
       mesh.setColorAt(i, color);
     });
     mesh.castShadow = true; mesh.receiveShadow = true;
-    scene.add(mesh);
+    parent.add(mesh);
   };
   // Realistic trees (owner 2026-12-19): crowns are clumps of leafy cards (a drawn leaf texture with see-through
   // gaps) around a dark core, so they read as foliage instead of solid balls. Palms get leaflet fronds.
@@ -564,17 +564,63 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
   };
   const variants = [crownVariant(), crownVariant(), crownVariant()];
   const trunkGeo = new T.CylinderGeometry(0.16, 0.3, 1, 7).translate(0, 0.5, 0);
-  instanced(trunkGeo, bark, round, (t) => [t.x, g(t), -t.y, 1 + t.height / 25, t.height * 0.5, 1 + t.height / 25]);
-  variants.forEach((v, vi) => {
-    const group = round.filter((_, i) => i % 3 === vi);
-    // Rounder crowns that hang lower (less "umbrella on a stick"): tall enough to look like a real canopy.
-    const place = (t: Tree): [number, number, number, number, number, number] => {
-      const tall = Math.min(t.height * 0.46, Math.max(t.height * 0.38, t.crown));
-      return [t.x, g(t) + t.height - tall, -t.y, t.crown, tall, t.crown];
-    };
-    instanced(v.coreGeo, core, group, place);
-    instanced(v.leafGeo, leaves, group, place, true);
-  });
+  type Placed = [number, number, number, number, number, number];
+  const trunkPlace = (t: Tree): Placed => [t.x, g(t), -t.y, 1 + t.height / 25, t.height * 0.5, 1 + t.height / 25];
+  // Rounder crowns that hang lower (less "umbrella on a stick"): tall enough to look like a real canopy.
+  const crownPlace = (t: Tree): Placed => {
+    const tall = Math.min(t.height * 0.46, Math.max(t.height * 0.38, t.crown));
+    return [t.x, g(t) + t.height - tall, -t.y, t.crown, tall, t.crown];
+  };
+  const leafyTrees = (list: Tree[], parent: T.Object3D) => {
+    instanced(trunkGeo, bark, list, trunkPlace, false, parent);
+    variants.forEach((v, vi) => {
+      const group = list.filter((_, i) => i % 3 === vi);
+      if (!group.length) return;
+      instanced(v.coreGeo, core, group, crownPlace, false, parent);
+      instanced(v.leafGeo, leaves, group, crownPlace, true, parent);
+    });
+  };
+  // Stage (HQ whole course, owner 2026-12-20): a whole course is about 13,000 trees, and drawing every one in full leaf
+  // (about 600 triangles each) made the view crawl. So here the trees are kept in ground squares. A square the camera
+  // cannot see is skipped by three.js; a square far from the camera shows simple crowns (about 50 triangles a tree),
+  // and only the squares near the camera show the leafy trees. Both kinds are built once, while the course loads.
+  const treeSquares: { at: T.Vector3; leafy: T.Group; simple: T.Group; near: boolean }[] = [];
+  if (stage) {
+    const SQUARE_M = 120;
+    const simpleCrown = (() => {
+      const lumps = [new T.IcosahedronGeometry(0.72, 0), new T.IcosahedronGeometry(0.5, 0).translate(0.42, 0.18, 0.1), new T.IcosahedronGeometry(0.46, 0).translate(-0.36, 0.12, -0.3)];
+      const geo = mergeGeometries(lumps);
+      const p = geo.getAttribute("position"), nrm = geo.getAttribute("normal"), v = new T.Vector3();
+      for (let i = 0; i < p.count; i++) { v.set(p.getX(i), p.getY(i) + 0.2, p.getZ(i)).normalize(); nrm.setXYZ(i, v.x, v.y, v.z); }
+      return geo;
+    })();
+    const simpleTrunk = new T.CylinderGeometry(0.16, 0.3, 1, 4, 1, true).translate(0, 0.5, 0);
+    const simpleLeaves = new T.MeshStandardMaterial({ color: "#476b2e", roughness: 0.9 });
+    const bySquare = new Map<string, Tree[]>();
+    for (const t of round) {
+      const key = `${Math.floor(t.x / SQUARE_M)},${Math.floor(t.y / SQUARE_M)}`;
+      const list = bySquare.get(key);
+      if (list) list.push(t); else bySquare.set(key, [t]);
+    }
+    for (const list of bySquare.values()) {
+      const leafy = new T.Group(), simple = new T.Group();
+      leafyTrees(list, leafy);
+      instanced(simpleTrunk, bark, list, trunkPlace, false, simple);
+      instanced(simpleCrown, simpleLeaves, list, crownPlace, true, simple);
+      const mid = list.reduce((sum, t) => [sum[0] + t.x / list.length, sum[1] + t.y / list.length], [0, 0]);
+      scene.add(leafy, simple);
+      // Both kinds are shown for the very first drawn frame, so the graphics chip has everything before anyone moves.
+      treeSquares.push({ at: new T.Vector3(mid[0], groundAt(mid[0], mid[1]), -mid[1]), leafy, simple, near: true });
+    }
+  } else leafyTrees(round, scene);
+  /** Stage only: each tree square shows its leafy trees near the camera and its simple ones far away (a gap between the two distances stops flicker). */
+  let treesWarmed = false;
+  const pickTreeDetail = () => {
+    for (const sq of treeSquares) {
+      const d = camera.position.distanceTo(sq.at), near = treesWarmed ? (sq.near ? d < 300 : d < 250) : true;
+      sq.near = near; sq.leafy.visible = near; sq.simple.visible = !near || !treesWarmed;
+    }
+  };
   // Palms: tall ringed trunk, arching leaflet fronds.
   const frond = (() => {
     const parts: T.BufferGeometry[] = [];
@@ -790,8 +836,11 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
     if (phone) for (const [dot, px, size] of [[you, 9, 4], [target, 8, 3.5], [flag, 6, 3]] as const) {
       dot.scale.setScalar((px * 2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.distanceTo(dot.position)) / host.clientHeight / size);
     }
+    if (treeSquares.length) pickTreeDetail();
     renderer.render(scene, camera);
     if (stage) countDraw(); // Stage (HQ whole course, owner 2026-12-20)
+    // The first frame drew every tree both ways (warm-up); draw once more with each square's right kind.
+    if (treeSquares.length && !treesWarmed) { treesWarmed = true; dirty = true; }
   };
   tick();
   // ---- Gemini pictures (owner 2026-12-19) ----

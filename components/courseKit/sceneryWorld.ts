@@ -138,16 +138,13 @@ function stageOn(host: HTMLElement, view: CourseView, scenery: ReturnType<typeof
     remove(id) { edit.remove(id); tools.redraw(); },
   };
 
-  // The tab opens on the whole course: the first hole it is told about does not fly anywhere.
-  let firstHole = true, disposed = false;
+  let disposed = false;
   return {
     tools,
     tournamentEdit,
     setTournament: (options) => stage.setTournament(options),
-    setHole(n) {
-      if (firstHole) { firstHole = false; return; }
-      scenery.selectHole(n);
-    },
+    // The first hole it is told about flies down from the whole course, so the view always matches the picked hole (owner 2026-12-20).
+    setHole(n) { scenery.selectHole(n); },
     overview() { tools.overview(); },
     // The flagsticks cast shadows and this scene redraws shadows only when told: showing or hiding them must redraw
     // the shadows too, or they would be missing while shown and left behind on the ground once hidden.
