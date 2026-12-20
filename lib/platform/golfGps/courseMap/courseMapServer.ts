@@ -4,7 +4,7 @@ import { libraryIdFromRef } from "../courseRefs";
 import type { GolfCoordinate, GolfCourse } from "../domain";
 import { markerCourseLocation } from "../shots/markers";
 import { getCourseLibrary } from "../repository/courseLibrary";
-import type { CourseAdminDeps, MapPlace } from "./adminApi";
+import type { CourseAdminDeps, MapPlace, SponsorArtFiles } from "./adminApi";
 import { createCourseMapStore, type CourseMapStore } from "./courseMapStore";
 import { buildCourseView } from "./courseView";
 import { gpsScoringCourse, type GpsScoringCourse } from "./gpsScoringCourse";
@@ -76,12 +76,26 @@ async function searchPlaces(text: string): Promise<MapPlace[]> {
   });
 }
 
+/** The sponsor-art bucket (supabase/course_sponsors.sql): public to look at, written here with the service-role key only. */
+const SPONSOR_BUCKET = "sponsor-art";
+const sponsorArt: SponsorArtFiles = {
+  async upload(path, bytes, contentType) {
+    const { error } = await createSupabaseServiceRoleClient().storage.from(SPONSOR_BUCKET).upload(path, bytes, { contentType, cacheControl: "31536000", upsert: false });
+    if (error) throw new Error(error.message);
+  },
+  async remove(path) {
+    try { await createSupabaseServiceRoleClient().storage.from(SPONSOR_BUCKET).remove([path]); } catch { /* a file left behind is only wasted space */ }
+  },
+  url: (path) => `${process.env.SUPABASE_URL ?? ""}/storage/v1/object/public/${SPONSOR_BUCKET}/${path.split("/").map(encodeURIComponent).join("/")}`,
+};
+
 /** What the HQ Courses API needs besides the admin check. */
 export function courseAdminData(): Omit<CourseAdminDeps, "authorize"> {
   const library = getCourseLibrary();
   return {
     store: getCourseMapStore(),
     searchPlaces,
+    sponsorArt,
     getCourse: async (id) => (await library.getCourseById(id))?.course ?? null,
     // A search result is either already in the library ("maroon:<id>") or a GolfCourseAPI id to import
     // (GolfCourseAPI scorecard → OpenStreetMap shapes → green targets). A provider failure saves nothing.
