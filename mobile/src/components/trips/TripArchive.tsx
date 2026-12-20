@@ -40,7 +40,8 @@ export function TripArchive({ visible, trips, infoOf, finalOf, onOpenTrip, onClo
           </View>
         </View>
         <ScrollView contentContainerStyle={styles.list}>
-          {series.length > 0 && (
+          {/* Records belong to the folder (owner 2026-12-20): each trip folder has its own. */}
+          {open && (
             <Pressable accessibilityRole="button" onPress={() => setRecords(true)} style={({ pressed }) => [styles.records, pressed && styles.pressed]}>
               <SymbolView name="rosette" size={19} tintColor={colors.maroon900} />
               <Text style={styles.recordsText}>Records</Text>
@@ -60,7 +61,7 @@ export function TripArchive({ visible, trips, infoOf, finalOf, onOpenTrip, onClo
           {!open && !series.length && <Text style={styles.empty}>No past trips</Text>}
         </ScrollView>
       </FullScreenPage>
-      <TripRecords visible={records} seriesKey={open?.key ?? null} onClose={() => setRecords(false)} />
+      {open && <TripRecords visible={records} seriesKey={open.key} onClose={() => setRecords(false)} />}
     </Modal>
   );
 }

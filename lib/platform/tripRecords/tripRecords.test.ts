@@ -79,6 +79,7 @@ test("a whole-trip streak runs on into the next round", () => {
   const t = trip({ cards: [card("a", 1, at(0, { 17: -1, 18: -1 })), card("a", 2, at(0, { 1: -1 }))] });
   assert.equal(rec(t, "streak.birdies").rows[0].value, 2);
   assert.equal(rec(t, "streak.birdiesTrip").rows[0].value, 3);
+  assert.deepEqual(rec(t, "streak.birdiesTrip").rows[0].span, [{ round: 1, hole: 17 }, { round: 2, hole: 1 }]);
 });
 
 test("stats not tracked are left out, never zero", () => {

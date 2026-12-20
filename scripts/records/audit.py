@@ -83,6 +83,7 @@ def load(entry):
 
 ALL = sorted([load(e) for e in raw], key=lambda t: t["y"])
 
+SPANS = {}  # trip streaks: the hole each started and ended on
 def compute(T):
     out = {}
     C = [c for t in T for _, c in sorted(t["cards"].items(), key=lambda kv: kv[0][0])]
@@ -124,6 +125,10 @@ def compute(T):
     for k, ok in (("won", "w"), ("unbeaten", "wh"), ("lost", "l")): put("streak." + k, 1, [W(v, 0, [w]) for w in P for v in [run("".join(yn(res(m, w) in ok) for m in MS[w]))] if v > 1])
     wins = lambda t, w: t["win"] is not None and t["team"].get(w) == t["win"]
     put("streak.teamYears", 1, [W(v, 0, [w]) for w in P for v in [run("".join(yn(wins(t, w)) for t in T))] if v])
+    for k, f in tests.items():
+        for (y, w), l in grp(C, lambda c: (c["y"], c["who"])).items():
+            marks = [(f(h), c["r"], h["n"]) for c in l for h in c["h"] if f(h)]; line = "".join(m[0] for m in marks); best = run(line)
+            if best > 1: a = line.index("y" * best); SPANS[(f"streak.{k}Trip", y, w)] = [{"round": m[1], "hole": m[2]} for m in (marks[a], marks[a + best - 1])]
     # Tee and greens
     D = lambda c: [h for h in c["h"] if h["par"] > 3]; hf = lambda c: sum(bool(h["fw"]) for h in D(c)); hg = lambda c: sum(bool(h["gir"]) for h in c["h"])
     FD = [c for c in F if all(h["fw"] is not None for h in D(c))]; FG = [c for c in F if all(h["gir"] is not None for h in c["h"])]
@@ -229,7 +234,7 @@ def compute(T):
     ft("birdieCourse", [W(1, 0, [w]) for k, l in K.items() for w in {c["who"] for c in l} if len({h["n"] for c in l if c["who"] == w for h in c["h"] if h["o"] < 0}) == 18])
     return out
 
-bad = checked = values = 0
+bad = checked = values = spans = 0
 NAMES = app["names"]; YEARS = app["years"]
 for scope, records in app["scopes"].items():
     mine = compute(ALL if scope == "all" else [t for t in ALL if t["y"] == int(scope)])
@@ -244,6 +249,9 @@ for scope, records in app["scopes"].items():
         rows = sorted(rows, key=lambda x: (-way * x[0], -x[1])) if way else rows
         near = lambda a, b: abs(float(a[0]) - float(b[0])) < 1e-9 and abs(float(a[1]) - float(b[1])) < 1e-9 and a[2:] == b[2:]
         problem = None
+        for x in r["rows"]:
+            if "span" in x and x["span"] != SPANS[(r["id"], YEARS[x["trip"]], NAMES[x["who"][0]])]: bad += 1; print("SPAN", r["id"], x)
+        spans += sum("span" in x for x in r["rows"])
         level = sum(abs(float(x[0] - rows[0][0])) < 1e-9 and abs(float(x[1] - rows[0][1])) < 1e-9 for x in rows) if way else 0
         everyone = {w for x in rows for w in x[2]} - {w for x in got for w in x[2]}
         if r["tied"] != level: problem = f"tied {r['tied']} vs {level}"
@@ -259,5 +267,5 @@ for scope, records in app["scopes"].items():
                 left.remove(hit)
             values += len(got)
         if problem: bad += 1; print("DIFFERENT", scope, r["id"], problem)
-print(f"{checked} records checked in {len(app['scopes'])} scopes, {values} rows compared, {bad} differences")
+print(f"{checked} records checked in {len(app['scopes'])} scopes, {values} rows compared, {spans} streak starts and ends, {bad} differences")
 sys.exit(1 if bad else 0)

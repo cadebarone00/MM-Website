@@ -1,3 +1,11 @@
+## Records: one per trip folder, tabs, scorecard marks — BUILT 2026-12-20 (owner request)
+**Side:** App + Server (no SQL)
+- The Records button is only inside a trip folder and shows that folder's records alone; folders never mix. A trip with no folder (one year only) has no Records button.
+- A tab per kind of record (Round, Holes, Streaks...) instead of one long list.
+- Scoring records show the full card with circles (under par) and squares (over par). Stat records show only the hole number and the score; putting records the hole number and the putts.
+- Holes that count have a thin gold outline. Hardest / Easiest Hole: each score has its circle or square. Never Birdied: just 0/24, no list.
+- Streaks across a trip show the hole they started and ended on; both calculations check it.
+
 ## Trip Records in the Trip Archive — APPROVED + BUILT 2026-12-20
 **Side:** App + Server (no SQL)
 
@@ -12456,9 +12464,14 @@ A stranger sees only the approved editorial pages, auth plumbing, necessary bran
 - Home → Teams: the organizer / co-organizers get a grip on every player's row. Dragging it dims the page and shows both teams as drop boxes (plus Not On A Team for someone on a team); letting go over one saves. The page can't scroll meanwhile.
 - 2 Teams trips only. Manual teams anytime; Draft / Random once the draw is done. Locked teams stay locked; a captain / co-captain who leaves their team loses the role; once the competition has started the server refuses and says why.
 - Organizer / co-organizers tap the pencil by a team's name on Home: one pop-up with the name, a color wheel and a brightness bar. A wheel color is saved as #rrggbb in `teamColors` (the palette ids still work everywhere).
-- The invite link stays under Teams until every spot on the team list is taken.
+- The invite link stays under Teams until every spot on the team list is taken. Beside it, a Search players box opens the in-app invite list ready to type (only for people who may invite).
 - The two teams sit side by side (no row numbers; Captain / Co-captain under the name).
 - Trip Settings → Players no longer picks teams or names them: just invites, members and roles. (Team Settings keeps its own team page.)
+
+## Mock Selection: no Submit, Clear Selection — BUILT 2026-12-20 (owner request)
+**Side:** App
+- Taking turns (Response) in a mock: the pick that fills a match's single / pairing hands the turn over by itself, and the player list follows to the other team. The real selection keeps Submit.
+- A finished mock shows Clear Selection (in place of Confirm Selections), which starts it over.
 
 ## Predict odds follow trip settings — BUILT 2026-12-20 (owner report: teams picked, no Team tab)
 **Side:** Server

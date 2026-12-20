@@ -7,6 +7,7 @@ import type { Person, RecCard, RecHole, RecMatch, RecTrip, Side } from "./types.
  */
 export interface RecordRow { value: number; text: string; who: Person[]; trip?: string; round?: number; course?: string; /** Hole numbers that counted. */ holes?: number[];
   /** Cards that prove it. */ cards?: string[]; match?: string; /** Several matches that prove it, in order. */ matches?: string[];
+  /** A streak across rounds: the hole it started on and the hole it ended on. */ span?: [{ round: number; hole: number }, { round: number; hole: number }];
   /** Breaks equal values (bigger first). */ sub?: number; /** A career number, trip by trip. */ parts?: { trip: string; text: string }[] }
 export interface TripRecord { id: string; section: string; name: string; rows: RecordRow[]; /** How many there are in all. */ total: number; /** How many share the best. */ tied: number;
   /** One row per course or season, not a ranking. */ each?: true; /** Something to do, not a number to beat: in the order done. */ feat?: true }
@@ -111,7 +112,7 @@ export function tripRecords(input: RecTrip[]): TripRecord[] {
   rank(H, "hole.hardest", "Hardest Hole", "high", played4.map((l) => spot(l, mean(l), avgPar(mean(l)))));
   rank(H, "hole.easiest", "Easiest Hole", "low", played4.map((l) => spot(l, mean(l), avgPar(mean(l)))));
   rank(H, "hole.mostBirdied", "Most Birdied Hole", "high", spots.flatMap((l) => { const n = l.filter((x) => birdie(x.h)).length; return n ? [spot(l, n, String(n))] : []; }));
-  rank(H, "hole.neverBirdied", "Never Birdied", "high", spots.filter((l) => l.length >= 8 && !l.some((x) => birdie(x.h))).map((l) => spot(l, l.length, `0 in ${l.length}`)));
+  rank(H, "hole.neverBirdied", "Never Birdied", "high", spots.filter((l) => l.length >= 8 && !l.some((x) => birdie(x.h))).map((l) => ({ ...spot(l, l.length, `0/${l.length}`), cards: undefined })));
   rank(H, "hole.owned", "Best Average on One Hole", "low", spots.flatMap((l) => [...by(l, (x) => x.c.who)].filter(([, mine]) => mine.length >= 2)
     .map(([who, mine]) => ({ ...spot(mine, mean(mine), avgPar(mean(mine)), mine.length), who: [who], cards: mine.map((x) => x.c.id) }))));
 
@@ -132,9 +133,10 @@ export function tripRecords(input: RecTrip[]): TripRecord[] {
     for (const c of list) for (const h of c.holes) { const ok = test(h); if (ok === "skip") continue; if (ok) { run = [...run, { c, h }]; if (run.length > best.length) best = run; } else run = []; }
     return best;
   };
+  const ends = (x: { c: RecCard; h: RecHole }) => ({ round: x.c.round, hole: x.h.n });
   for (const [key, name, test] of streaks) {
     rank(S, `streak.${key}`, `${name}, Round`, "high", cards.map((c) => { const run = longest([c], test); return run.length >= 2 ? on(c, run.length, String(run.length), run.map((x) => x.h)) : null; }));
-    rank(S, `streak.${key}Trip`, `${name}, Trip`, "high", [...by(cards, (c) => `${c.trip}|${c.who}`).values()].map((list) => { const run = longest(list, test); return run.length >= 2 ? { value: run.length, text: String(run.length), who: [list[0].who], trip: list[0].trip, cards: [...new Set(run.map((x) => x.c.id))] } : null; }));
+    rank(S, `streak.${key}Trip`, `${name}, Trip`, "high", [...by(cards, (c) => `${c.trip}|${c.who}`).values()].map((list) => { const run = longest(list, test); return run.length >= 2 ? { value: run.length, text: String(run.length), who: [list[0].who], trip: list[0].trip, cards: [...new Set(run.map((x) => x.c.id))], span: [ends(run[0]), ends(run[run.length - 1])] } : null; }));
   }
   const runOf = <T,>(list: T[], ok: (x: T) => boolean) => { let best: T[] = [], run: T[] = []; for (const x of list) { if (ok(x)) { run = [...run, x]; if (run.length > best.length) best = run; } else run = []; } return best; };
   for (const under of [80, 90]) rank(S, `streak.under${under}`, `Rounds Under ${under} in a Row`, "high", [...by(full, (c) => c.who)].map(([who, list]) => { const run = runOf(list, (c) => strokes(scored(c)) < under); return run.length >= 2 ? { value: run.length, text: String(run.length), who: [who], cards: run.map((c) => c.id) } : null; }));

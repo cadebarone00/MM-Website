@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { Pressable, StyleSheet, Text, View, type ScrollView as NativeScrollView } from "react-native";
 import { SymbolView } from "expo-symbols";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { BackButton } from "~/components/BackButton.tsx";
+import { ScoreMark } from "~/components/round/Leaderboard.tsx";
 import { FullScreenPage } from "~/components/FullScreenPage.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
@@ -13,11 +14,11 @@ import { apiJson } from "~/lib/api.ts";
 import { colors, fonts, gutter, minTap } from "~/lib/theme.ts";
 
 /**
- * Trip Archive → Records (project_specs.md "Trip Records in the Trip Archive", owner 2026-12-20): every record of a trip
- * series, all time or one year; a record opens its top 10 and the scorecards that prove it; a name opens that player.
+ * Trip Archive → a trip folder → Records (project_specs.md "Trip Records in the Trip Archive", owner 2026-12-20): that
+ * folder's own records (folders never mix), all time or one year, a tab per kind; a record opens its top 10 and the scorecards that prove it; a name opens that player.
  * Everything shown is worked out by the server from the cards; nothing is calculated here.
  */
-export function TripRecords({ visible, seriesKey, onClose }: { visible: boolean; /** Open on this series; null = the one with the most trips. */ seriesKey: string | null; onClose: () => void }) {
+export function TripRecords({ visible, seriesKey, onClose }: { visible: boolean; /** The trip folder these records belong to. */ seriesKey: string; onClose: () => void }) {
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
       {visible && <RecordsLoader seriesKey={seriesKey} onClose={onClose} />}
@@ -25,44 +26,41 @@ export function TripRecords({ visible, seriesKey, onClose }: { visible: boolean;
   );
 }
 
-function RecordsLoader({ seriesKey, onClose }: { seriesKey: string | null; onClose: () => void }) {
-  const [want, setWant] = useState<{ key: string | null; year: number | null }>({ key: seriesKey, year: null });
+function RecordsLoader({ seriesKey, onClose }: { seriesKey: string; onClose: () => void }) {
+  const [year, setYear] = useState<number | null>(null);
   const [replies, setReplies] = useState<Record<string, RecordsReply>>({});
   const [failed, setFailed] = useState(false);
   const [tries, setTries] = useState(0);
-  const slot = `${want.key}|${want.year}`, reply = replies[slot];
+  const slot = String(year), reply = replies[slot];
   useEffect(() => {
     if (replies[slot]) return;
     const stop = new AbortController();
     setFailed(false);
-    const query = [want.key && `series=${encodeURIComponent(want.key)}`, want.year && `year=${want.year}`].filter(Boolean).join("&");
-    void apiJson<RecordsReply>(`/api/app/golf-trips/records${query ? `?${query}` : ""}`, { signal: stop.signal }).then((r) => {
+    void apiJson<RecordsReply>(`/api/app/golf-trips/records?series=${encodeURIComponent(seriesKey)}${year ? `&year=${year}` : ""}`, { signal: stop.signal }).then((r) => {
       if (stop.signal.aborted) return;
-      if (r.ok) setReplies((old) => ({ ...old, [slot]: r.body })); else setFailed(true);
+      if (r.ok && r.body.key === seriesKey) setReplies((old) => ({ ...old, [slot]: r.body })); else setFailed(true);
     });
     return () => stop.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one load per choice (or Try again)
   }, [slot, tries]);
-  const series = reply?.series ?? Object.values(replies)[0]?.series ?? [];
-  return <RecordsPage key={want.key ?? ""} reply={reply ?? null} series={series} seriesKey={want.key ?? Object.values(replies)[0]?.key ?? null} year={want.year} failed={failed}
-    onRetry={() => setTries((n) => n + 1)} onYear={(year) => setWant((w) => ({ ...w, year }))} onSeries={(key) => setWant({ key, year: null })} onClose={onClose} />;
+  const folder = Object.values(replies)[0]?.series.find((x) => x.key === seriesKey) ?? null;
+  return <RecordsPage reply={reply ?? null} folder={folder} year={year} failed={failed} onRetry={() => setTries((n) => n + 1)} onYear={setYear} onClose={onClose} />;
 }
 
 type Page = { record: string } | { player: string };
 
-export function RecordsPage({ reply, series, seriesKey, year, failed, onRetry, onYear, onSeries, onClose }: {
-  reply: RecordsReply | null; series: RecordsReply["series"]; seriesKey: string | null; year: number | null; failed: boolean;
-  onRetry: () => void; onYear: (year: number | null) => void; onSeries: (key: string) => void; onClose: () => void;
+export function RecordsPage({ reply, folder, year, failed, onRetry, onYear, onClose }: {
+  reply: RecordsReply | null; folder: RecordsReply["series"][number] | null; year: number | null; failed: boolean;
+  onRetry: () => void; onYear: (year: number | null) => void; onClose: () => void;
 }) {
   const [pages, setPages] = useState<Page[]>([]);
-  const [open, setOpen] = useState<string[]>([SECTIONS[0]]);
+  const [kind, setKind] = useState<string>(SECTIONS[0]);
   const view = reply?.view ?? null, page = pages[pages.length - 1];
   const go = useCallback((next: Page) => setPages((p) => [...p, next]), []);
   const back = () => pages.length ? setPages((p) => p.slice(0, -1)) : onClose();
-  const current = series.find((s) => s.key === seriesKey);
+  const kinds = SECTIONS.filter((name) => view?.records.some((r) => r.section === name));
   const record = page && "record" in page ? view?.records.find((r) => r.id === page.record) : undefined;
-  const title = !page ? current?.name ?? "Records" : "record" in page ? record?.name ?? "Record" : view ? whoName(view, page.player) : "";
-  const toggle = (name: string) => setOpen((o) => o.includes(name) ? o.filter((x) => x !== name) : [...o, name]);
+  const title = !page ? folder?.name ?? "Records" : "record" in page ? record?.name ?? "Record" : view ? whoName(view, page.player) : "";
 
   return (
     <FullScreenPage style={styles.page}>
@@ -76,28 +74,16 @@ export function RecordsPage({ reply, series, seriesKey, year, failed, onRetry, o
 
       {/* Kept mounted under a record, so Back lands where you left the list. */}
       <View style={[styles.fill, page && styles.hidden]}>
-        {series.length > 1 && <Tabs items={series.map((s) => ({ id: s.key, label: s.name }))} on={seriesKey ?? ""} onPick={onSeries} />}
-        {!!current && current.years.length > 1 && <Tabs items={[{ id: "", label: "All Time" }, ...current.years.map((y) => ({ id: String(y), label: String(y) }))]} on={year === null ? "" : String(year)} onPick={(id) => onYear(id ? Number(id) : null)} />}
+        {!!folder && folder.years.length > 1 && <Tabs items={[{ id: "", label: "All Time" }, ...folder.years.map((y) => ({ id: String(y), label: String(y) }))]} on={year === null ? "" : String(year)} onPick={(id) => onYear(id ? Number(id) : null)} />}
         {!view ? (
           <StateSlot height={240} tone="dark" state={reply ? { kind: "empty", message: "No records yet" } : failed ? { kind: "error", message: "Couldn't load records", onRetry } : { kind: "loading" }} />
         ) : (
-          <ScrollView contentContainerStyle={styles.list}>
-            {SECTIONS.map((name) => {
-              const records = view.records.filter((r) => r.section === name);
-              if (!records.length) return null;
-              const shown = open.includes(name);
-              return (
-                <View key={name} style={styles.section}>
-                  <Pressable accessibilityRole="button" accessibilityState={{ expanded: shown }} onPress={() => toggle(name)} style={({ pressed }) => [styles.sectionHead, pressed && styles.pressed]}>
-                    <Text style={styles.sectionName}>{name}</Text>
-                    <Text style={styles.sectionCount}>{records.length}</Text>
-                    <SymbolView name={shown ? "chevron.up" : "chevron.down"} size={13} tintColor="rgba(251,248,241,0.6)" />
-                  </Pressable>
-                  {shown && records.map((r) => <RecordLine key={r.id} view={view} record={r} allTime={year === null} onPress={() => go({ record: r.id })} />)}
-                </View>
-              );
-            })}
-          </ScrollView>
+          <>
+            <Tabs items={kinds.map((name) => ({ id: name, label: name }))} on={kind} onPick={setKind} />
+            <ScrollView key={kind} contentContainerStyle={styles.rows}>
+              {view.records.filter((r) => r.section === kind).map((r) => <RecordLine key={r.id} view={view} record={r} allTime={year === null} onPress={() => go({ record: r.id })} />)}
+            </ScrollView>
+          </>
         )}
       </View>
 
@@ -108,16 +94,25 @@ export function RecordsPage({ reply, series, seriesKey, year, failed, onRetry, o
 }
 
 function Tabs({ items, on, onPick }: { items: { id: string; label: string }[]; on: string; onPick: (id: string) => void }) {
+  const list = useRef<ComponentRef<typeof NativeScrollView>>(null), at = useRef<Record<string, number>>({});
+  const pick = (id: string) => { onPick(id); list.current?.scrollTo({ x: Math.max((at.current[id] ?? 0) - 90, 0), animated: true }); };
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabs} contentContainerStyle={styles.tabsRow}>
+    <ScrollView ref={list} horizontal showsHorizontalScrollIndicator={false} style={styles.tabs} contentContainerStyle={styles.tabsRow}>
       {items.map((t) => (
-        <Pressable key={t.id} accessibilityRole="tab" accessibilityState={{ selected: t.id === on }} onPress={() => onPick(t.id)} style={[styles.tab, t.id === on && styles.tabOn]}>
+        <Pressable key={t.id} accessibilityRole="tab" accessibilityState={{ selected: t.id === on }} onLayout={(e) => { at.current[t.id] = e.nativeEvent.layout.x; }} onPress={() => pick(t.id)} style={styles.tab}>
           <Text style={[styles.tabText, t.id === on && styles.tabTextOn]}>{t.label}</Text>
+          {t.id === on && <View style={styles.tabLine} />}
         </Pressable>
       ))}
     </ScrollView>
   );
 }
+
+/** What a record's scorecard shows: a scoring record the full card with circles and squares; a stat only the hole and its number. */
+type CardKind = "score" | "stat" | "putts";
+const cardKind = (record: TripRecord): CardKind =>
+  record.section === "Putting" || /^streak\.(no3Putt|onePutts)|^feat\.(putts25|cleanTrip)$/.test(record.id) ? "putts"
+    : record.id !== "tee.grinder" && (record.section === "Tee and Greens" || /^streak\.(fairways|greens)|^feat\.(allGreens|allFairways)$/.test(record.id)) ? "stat" : "score";
 
 const tripOf = (view: RecordsView, id?: string) => view.trips.find((t) => t.id === id);
 const spot = (holes?: number[]) => !holes?.length ? null : holes.length === 1 ? `Hole ${holes[0]}` : null;
@@ -174,7 +169,7 @@ function RecordDetail({ view, record, allTime, onPlayer }: { view: RecordsView; 
                 {tripOf(view, row.trip)?.live && <Text style={styles.isNew}>NEW</Text>}
               </View>
             </Pressable>
-            {shown && <Proof view={view} row={row} onPlayer={onPlayer} />}
+            {shown && <Proof view={view} row={row} kind={cardKind(record)} onPlayer={onPlayer} />}
           </View>
         );
       })}
@@ -183,15 +178,21 @@ function RecordDetail({ view, record, allTime, onPlayer }: { view: RecordsView; 
   );
 }
 
-function Proof({ view, row, onPlayer }: { view: RecordsView; row: RecordRow; onPlayer: (who: string) => void }) {
+function Proof({ view, row, kind, onPlayer }: { view: RecordsView; row: RecordRow; kind: CardKind; onPlayer: (who: string) => void }) {
   const cards = (row.cards ?? []).flatMap((id) => view.cards[id] ? [view.cards[id]] : []);
   const matches = [...(row.match ? [row.match] : []), ...(row.matches ?? [])].flatMap((id) => view.matches[id] ? [view.matches[id]] : []);
   const people = row.who.filter((w) => !w.startsWith("team:"));
+  if (!row.parts?.length && !cards.length && !matches.length && !people.length) return null;
   return (
     <View style={styles.proof}>
       {row.parts?.map((p) => <Line key={p.trip} left={String(tripOf(view, p.trip)?.year ?? "")} right={p.text} />)}
-      {cards.length <= 2 ? cards.map((c, i) => <ScoreGrid key={i} view={view} card={c} lit={row.holes} named={cards.length > 1 || row.who.length !== 1} />)
-        : cards.map((c, i) => <Line key={i} left={cardName(view, c, row.who.length !== 1)} right={cardScore(c, row.holes)} />)}
+      {row.span ? (["Started", "Ended"] as const).map((label, i) => <Line key={label} left={label} right={`Round ${row.span![i].round}, Hole ${row.span![i].hole}`} />)
+        : cards.length <= 2 ? cards.map((c, i) => <ScoreGrid key={i} view={view} card={c} kind={kind} lit={row.holes} named={cards.length > 1 || row.who.length !== 1} />)
+        : cards.map((c, i) => {
+          // One hole, many rounds (Hardest Hole): each score on it with its circle or square.
+          const hole = kind === "score" && row.holes?.length === 1 ? c.holes.find((h) => h[0] === row.holes![0]) : undefined;
+          return <Line key={i} left={cardName(view, c, row.who.length !== 1)} right={hole && hole[1] !== null && hole[2] !== null ? <Mark strokes={hole[2]} par={hole[1]} /> : cardScore(c, kind, row.holes)} />;
+        })}
       {matches.map((m, i) => <MatchLine key={i} view={view} match={m} />)}
       {people.map((who) => (
         <Pressable key={who} accessibilityRole="button" accessibilityLabel={`${whoName(view, who)} page`} onPress={() => onPlayer(who)} style={({ pressed }) => [styles.person, pressed && styles.pressed]}>
@@ -205,41 +206,52 @@ function Proof({ view, row, onPlayer }: { view: RecordsView; row: RecordRow; onP
 
 const cardName = (view: RecordsView, c: ProofCard, withWho: boolean) => `${withWho ? `${whoName(view, c.who)}, ` : ""}${tripOf(view, c.trip)?.year ?? ""} Round ${c.round}`;
 const total = (c: ProofCard, at: 1 | 2 | 3) => c.holes.every((h) => h[at] !== null) ? c.holes.reduce((a, h) => a + h[at]!, 0) : null;
-/** One hole counted: the score on it. Else the round's score. */
-function cardScore(c: ProofCard, lit?: number[]): string {
-  if (lit?.length === 1) return String(c.holes.find((h) => h[0] === lit[0])?.[2] ?? "–");
-  const strokes = total(c, 2), par = total(c, 1);
-  return strokes === null ? "–" : par === null ? String(strokes) : `${strokes} (${toParText(strokes - par)})`;
+/** One hole counted: the number on it. Else the round's total. */
+function cardScore(c: ProofCard, kind: CardKind, lit?: number[]): string {
+  const at = kind === "putts" ? 3 : 2;
+  if (lit?.length === 1) return String(c.holes.find((h) => h[0] === lit[0])?.[at] ?? "–");
+  const count = total(c, at), par = total(c, 1);
+  return count === null ? "–" : kind === "putts" ? `${count} Putts` : kind === "stat" || par === null ? String(count) : `${count} (${toParText(count - par)})`;
 }
 
-function Line({ left, right }: { left: string; right: string }) {
-  return <View style={styles.line}><Text style={styles.lineLeft}>{left}</Text><Text style={styles.lineRight}>{right}</Text></View>;
+function Line({ left, right }: { left: string; right: ReactNode }) {
+  return <View style={styles.line}><Text style={styles.lineLeft}>{left}</Text>{typeof right === "string" ? <Text style={styles.lineRight}>{right}</Text> : right}</View>;
 }
 
-/** The scorecard, nine holes a row; the holes that set the record are lit gold. */
-function ScoreGrid({ view, card, lit, named }: { view: RecordsView; card: ProofCard; lit?: number[]; named: boolean }) {
-  const holes = [...card.holes].sort((a, b) => a[0] - b[0]), putts = holes.some((h) => h[3] !== null);
+/** The scorecard, nine holes a row; the holes that set the record have a thin gold outline. */
+function ScoreGrid({ view, card, kind, lit, named }: { view: RecordsView; card: ProofCard; kind: CardKind; lit?: number[]; named: boolean }) {
+  const holes = [...card.holes].sort((a, b) => a[0] - b[0]);
   const nines = [holes.filter((h) => h[0] <= 9), holes.filter((h) => h[0] > 9)].filter((n) => n.length);
+  const main = kind === "putts" ? 3 : 2;
+  const lines: [string, 0 | 1 | 2 | 3][] = kind === "putts" ? [["Hole", 0], ["Putts", 3]] : kind === "stat" ? [["Hole", 0], ["Score", 2]]
+    : [["Hole", 0], ["Par", 1], ["Score", 2], ...(holes.some((h) => h[3] !== null) ? [["Putts", 3] as [string, 3]] : [])];
   return (
     <View style={styles.grid}>
-      <Line left={named ? cardName(view, card, true) : "Total"} right={cardScore(card)} />
+      <Line left={named ? cardName(view, card, true) : "Total"} right={cardScore(card, kind)} />
       {nines.map((nine, i) => (
-        <View key={i}>
-          {([["Hole", 0], ["Par", 1], ["Score", 2], ...(putts ? [["Putts", 3]] : [])] as [string, 0 | 1 | 2 | 3][]).map(([label, at]) => (
-            <View key={label} style={styles.gridRow}>
-              <Text style={styles.gridLabel}>{label}</Text>
-              {nine.map((h) => {
-                const on = at === 2 && !!lit?.includes(h[0]);
-                return <View key={h[0]} style={[styles.cell, on && styles.cellLit]}><Text style={[at === 2 ? styles.score : styles.small, on && styles.scoreLit]}>{h[at] ?? "–"}</Text></View>;
-              })}
-              <View style={styles.cell}><Text style={at === 2 ? styles.score : styles.small}>{at === 0 ? (nine[0][0] <= 9 ? "Out" : "In") : nine.every((h) => h[at] !== null) ? nine.reduce((a, h) => a + h[at]!, 0) : "–"}</Text></View>
+        <View key={i} style={styles.nine}>
+          <View style={styles.labels}>{lines.map(([label, at]) => <View key={label} style={[styles.cell, styles.labelCell, at === main && styles.cellMain]}><Text style={styles.gridLabel}>{label}</Text></View>)}</View>
+          {nine.map((h) => (
+            <View key={h[0]} style={[styles.hole, !!lit?.includes(h[0]) && styles.holeLit]}>
+              {lines.map(([label, at]) => (
+                <View key={label} style={[styles.cell, at === main && styles.cellMain]}>
+                  {kind === "score" && at === 2 && h[2] !== null && h[1] !== null ? <Mark strokes={h[2]} par={h[1]} /> : <Text style={at === main ? styles.score : styles.small}>{h[at] ?? "–"}</Text>}
+                </View>
+              ))}
             </View>
           ))}
+          <View style={styles.hole}>
+            {lines.map(([label, at]) => (
+              <View key={label} style={[styles.cell, at === main && styles.cellMain]}><Text style={at === main ? styles.score : styles.small}>{at === 0 ? (nine[0][0] <= 9 ? "Out" : "In") : nine.every((h) => h[at] !== null) ? nine.reduce((a, h) => a + h[at]!, 0) : "–"}</Text></View>
+            ))}
+          </View>
         </View>
       ))}
     </View>
   );
 }
+/** A score with its circle (under par) or square (over par). */
+const Mark = ({ strokes, par }: { strokes: number; par: number }) => <ScoreMark value={strokes} par={par} size={19} fontSize={13} color={colors.cream} />;
 
 function MatchLine({ view, match }: { view: RecordsView; match: ProofMatch }) {
   const side = (i: 0 | 1) => match.sides[i].map((w) => whoName(view, w)).join("\n") || "No player";
@@ -285,17 +297,18 @@ const styles = StyleSheet.create({
   subtitle: { fontFamily: fonts.regular, fontSize: 13, color: muted, marginTop: 1 },
   tabs: { flexGrow: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(251,248,241,0.2)" },
   tabsRow: { paddingHorizontal: gutter, gap: 22 },
-  tab: { minHeight: minTap, justifyContent: "center", borderBottomWidth: 2, borderBottomColor: "transparent" },
-  tabOn: { borderBottomColor: colors.goldBright },
+  tab: { height: minTap, justifyContent: "center" },
+  tabLine: { position: "absolute", left: 0, right: 0, bottom: 0, height: 2, backgroundColor: colors.goldBright },
   tabText: { fontFamily: fonts.semibold, fontSize: 16, color: muted },
   tabTextOn: { color: colors.goldBright },
   list: { paddingHorizontal: gutter, paddingTop: 14, paddingBottom: 48, gap: 10 },
+  rows: { paddingBottom: 48 },
   pressed: { opacity: 0.7 },
   section: { borderRadius: 16, borderWidth: 1, borderColor: "rgba(201,168,110,0.4)", backgroundColor: "rgba(255,255,255,0.04)", overflow: "hidden" },
   sectionHead: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, paddingHorizontal: 16 },
   sectionName: { flex: 1, fontFamily: fonts.bold, fontSize: 19, color: colors.cream },
   sectionCount: { fontFamily: fonts.semibold, fontSize: 15, color: muted },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 58, paddingVertical: 9, paddingHorizontal: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: faint },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 58, paddingVertical: 9, paddingHorizontal: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: faint },
   detailRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, paddingVertical: 10, paddingHorizontal: 16 },
   rowText: { flex: 1, minWidth: 0, gap: 1 },
   rowName: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
@@ -308,17 +321,20 @@ const styles = StyleSheet.create({
   place: { width: 24, fontFamily: fonts.bold, fontSize: 18, color: muted },
   placeFirst: { color: colors.goldBright },
   proof: { paddingHorizontal: 16, paddingBottom: 12, gap: 10 },
-  line: { flexDirection: "row", justifyContent: "space-between", gap: 12 },
+  line: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   lineLeft: { flexShrink: 1, fontFamily: fonts.regular, fontSize: 15, color: colors.cream },
   lineRight: { fontFamily: fonts.semibold, fontSize: 15, fontVariant: ["tabular-nums"], color: colors.cream },
   grid: { gap: 8 },
-  gridRow: { flexDirection: "row", alignItems: "center", minHeight: 24 },
-  gridLabel: { width: 42, fontFamily: fonts.regular, fontSize: 12, color: muted },
-  cell: { flex: 1, minHeight: 24, alignItems: "center", justifyContent: "center", borderRadius: 5 },
-  cellLit: { backgroundColor: colors.goldBright },
+  nine: { flexDirection: "row" },
+  labels: { width: 42, paddingVertical: 1 },
+  labelCell: { alignItems: "flex-start" },
+  hole: { flex: 1, borderWidth: 1, borderColor: "transparent", borderRadius: 6 },
+  holeLit: { borderColor: colors.goldBright },
+  gridLabel: { fontFamily: fonts.regular, fontSize: 12, color: muted },
+  cell: { height: 24, alignItems: "center", justifyContent: "center" },
+  cellMain: { height: 32 },
   small: { fontFamily: fonts.regular, fontSize: 12, fontVariant: ["tabular-nums"], color: muted },
   score: { fontFamily: fonts.bold, fontSize: 15, fontVariant: ["tabular-nums"], color: colors.cream },
-  scoreLit: { color: colors.maroon900 },
   match: { gap: 3 },
   matchWhere: { textAlign: "center", fontFamily: fonts.regular, fontSize: 13, color: muted },
   matchRow: { flexDirection: "row", alignItems: "center", gap: 10 },
