@@ -1,0 +1,15 @@
+/* HQ → Sponsors: only what HQ's own classes (hq.module.css) don't already cover. */
+.formPanel { margin-bottom: 18px; }
+.thumb { display: inline-flex; align-items: center; justify-content: center; width: 96px; height: 40px; border: 1px solid var(--hq-line); border-radius: 4px; padding: 5px; }
+.thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.rowActions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.colorRow { display: flex; align-items: center; gap: 10px; }
+.colorRow input[type="color"] { width: 48px; height: 34px; padding: 2px; }
+.colorRow code { font-size: 12px; color: var(--hq-muted); }
+.previews { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-end; }
+.preview { margin: 0; display: grid; gap: 6px; max-width: 100%; }
+.preview figcaption { font-size: 11px; color: var(--hq-muted); }
+.spot { position: relative; overflow: hidden; max-width: 100%; border: 1px solid var(--hq-line); border-radius: 3px; }
+.spot img { position: absolute; }
+.empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--hq-muted); text-align: center; padding: 0 8px; }
+.formActions { display: flex; gap: 10px; flex-wrap: wrap; }

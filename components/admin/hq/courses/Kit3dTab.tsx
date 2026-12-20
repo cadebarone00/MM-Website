@@ -4,13 +4,17 @@ import { useCallback, useEffect, useState } from "react";
 import type { CourseView, HoleView } from "@/lib/platform/golfGps/courseMap/courseView";
 import { loadTerrain, type TerrainTile } from "@/lib/courseKit/terrain";
 import type { SetupInput, TournamentSetup } from "@/lib/courseKit/tournamentSetup";
+import type { SponsorArt } from "@/lib/courseKit/sponsors";
 import { TournamentStudio } from "@/components/courseKit/TournamentStudio";
 import { courseApi } from "./courseApi";
 import c from "./coursePage.module.css";
 import { Hole3dPreview } from "./Hole3dPreview";
 
-/** The course's tournament layout as the 3D tab needs it: what is saved, whether saving is set up, and any unsaved edits. */
-export interface TournamentState { saved: TournamentSetup | null; setUp: boolean; draft: TournamentSetup | null }
+/**
+ * The course's tournament layout as the 3D tab needs it: what is saved, whether saving is set up, any unsaved edits,
+ * and the sponsor list (HQ → Sponsors) the pieces can show.
+ */
+export interface TournamentState { saved: TournamentSetup | null; setUp: boolean; draft: TournamentSetup | null; sponsors: SponsorArt[] }
 
 /**
  * The 3D tab: the Balata course kit drawn from everything saved, on real ground where we have it, with the Tournament
@@ -55,6 +59,6 @@ export function Kit3dTab({ view, hole, onNew3d, onEdit, tournament, onTournament
     </p>
     {waiting ? <div className={c.kitBox}><p className={c.note} role="status">Loading the ground…</p></div>
       : <TournamentStudio view={view} hole={hole.number} terrain={realGround && tile ? tile : undefined} puttTest={puttTest} puttReplay={puttReplay}
-          saved={tournament.saved} resume={tournament.draft} onDraft={onTournamentDraft} save={saveTournament} />}
+          saved={tournament.saved} resume={tournament.draft} onDraft={onTournamentDraft} save={saveTournament} sponsors={tournament.sponsors} />}
   </div>;
 }
