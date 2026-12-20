@@ -1,3 +1,74 @@
+## Trip Records in the Trip Archive — APPROVED + BUILT 2026-12-20
+**Side:** App + Server (no SQL)
+
+**What it does / who uses it:** anyone on a trip opens Trip Archive → Records and sees the all-time records of that trip series (The Maroon Masters: every year together), who holds each one, and the ones nobody has done yet (owner 2026-12-20: "every stat under the sun", "include stats not been achieved", "current trips should be included", "all calculations must be verified").
+
+### Screens
+1. **Trip Archive:** a gold Records button at the top. A series page has the same button, opening straight on that series.
+2. **Records page** (full page, back button, title = series name): All Time, or one year. Sections below, each a list of rows: record name, value, holder, year. Nobody yet = "Unclaimed" in gold. A record set on a trip that's on now is marked New.
+3. **Tap a record:** the top 10 with ties, and the proof: the trip, round and scorecard (the holes that count lit up). Career records list the number from each trip.
+4. **Player page** (tap a holder): the records they hold and their career totals.
+5. More than one series: a switcher at the top. Series match the archive's folders (same name without the year), so a test trip never mixes in. Only trips the viewer is on are counted, so two groups with the same trip name never mix.
+
+### Records (each is All Time, and by year where it makes sense)
+- **Round:** lowest score; lowest to par; lowest front nine; lowest back nine; highest score; most birdies; most pars; most bogeys; fewest bogeys; most doubles or worse; fewest doubles or worse; biggest nine-to-nine comeback; biggest nine-to-nine collapse; best start (first 3 holes); best finish (last 3 holes); best 3-hole, 6-hole stretch; fewest different scores on a card; most different scores on a card; lowest on par 3s; on par 4s; on par 5s; lowest 9-hole round (9-hole courses kept apart).
+- **Holes:** lowest score on a par 3; par 4; par 5; highest score on a hole; biggest blow-up to par; most eagles in a career; hardest hole; easiest hole; most birdied hole; hole nobody has birdied; best average on one hole (2+ plays).
+- **Streaks:** birdies in a row; pars or better in a row; bogey-free holes in a row; bogeys or worse in a row; holes without a double; holes without a 3-putt; 1-putts in a row; fairways in a row; greens in a row; rounds in a row under 80; under 90; matches won in a row; matches unbeaten in a row; matches lost in a row; years in a row on the winning team. Hole streaks run inside one round, and a second list runs across a whole trip.
+- **Tee and greens:** most fairways in a round; fewest fairways; most greens; fewest greens; best fairway % and GIR % (trip, career); most misses left; most misses right; best round with fewer than 5 greens; most scrambles in a round; best scrambling % (career).
+- **Putting:** fewest putts in a round; most putts; most 1-putts; most 3-putts; most putts on one hole; 0-putt holes; rounds with no 3-putt; best putting average (trip, career); best putting on greens hit.
+- **One trip:** lowest total to par; biggest winning margin; closest finish; most birdies; most pars; most match points; best match record; biggest round-to-round improvement; biggest drop; most consistent; biggest comeback from a round back; worst round by a champion.
+- **Career:** trips played; rounds; holes; strokes; scoring average; average to par; par 3 / 4 / 5 average; birdies; eagles; pars; bogeys; doubles or worse; birdies per round; bounce back %; rounds under 80; under 90; individual titles; runner-up finishes; top 3s; last places; most improved year to year.
+- **Matches:** most wins; best win %; most halves; most losses; most points; singles, Fourball and Alternate Shot records each; biggest win; biggest loss; most matches won on 18; longest match; biggest comeback in a match; earliest clinch.
+- **Partners and rivals:** best pair; worst pair; most matches together; most-played rivalry; most one-sided rivalry; closest rivalry; player each person has never beaten.
+- **Teams:** titles by team; most team points in a trip; biggest team win; closest team win; biggest team comeback after a day; best team session; lowest best-ball round; lowest Alternate Shot round.
+- **Courses:** lowest round at each course; hardest and easiest course; most played; hardest 3-hole stretch; best average at a course.
+- **Field:** best day by the whole group; toughest day; most birdies by everyone in a round; every player under 90; most players tied for low round.
+- **Unclaimed until someone does it:** hole in one; albatross; ace on a par 4; two eagles in a round; back-to-back eagles; three, four, five birdies in a row; birdie on all four par 3s; on every par 5; birdie on the 1st and 18th; all 18 greens; every fairway; under 25 putts; no 3-putts in a whole trip; bogey-free round; bogey-free nine; under par nine; 5+ birdies in a round; even par round; under par; breaking 80, 75, 70; all pars nine; same score front and back with no bogeys; eagle to win a match; 10 & 8 win; undefeated trip (5+ matches); winning every singles match in a career; champion by 10+; leading every round; back-to-back titles; three titles; Triple Crown (individual title, winning team, best match record in one trip); under par for a whole trip; birdie every hole on a course over a career. Each is worked out like any other, so one already done shows its holder.
+
+### What counts (fairness rules)
+- Own-ball cards only for player records (Fourball, Singles, Stroke Play, Counting Scores). Alternate Shot, Scramble, Chapman and Shamble count for pairs and teams only.
+- Round records need a full card: 18 holes, not a par-3 course. 9-hole rounds have their own records. A missing hole leaves the card out of round records; its other holes still count.
+- A stat needs every hole tracked for a round record (putts, greens, fairways). Not tracked = left out, never zero.
+- Averages and percentages need 3 rounds, a match win % needs 5 matches, a pair needs 2 together.
+- Ties share the record.
+- Gross only. Net records appear only for trips that saved handicaps (2024 and 2026 didn't).
+- Forfeits count as a match win, not as a round, a biggest win or a streak of holes.
+- **Current trips:** a round joins the records once the player's card is submitted (and attested when the trip asks for it); a half-finished round never sets a record. Corrections change the records by themselves, because nothing is stored: they're worked out from the cards each time.
+- One person = one record book: matched by account, then by the player link saved at import, then by exact full name. A nickname that doesn't match is listed for the owner, never guessed.
+
+### How every number is verified
+1. **Card check before anything is counted:** holes add up to the total, hole pars add up to the course par, and every hole there. The rules below fix what they can; a card that still fails is left out of the records it would affect and listed in the report.
+2. **Worked out twice:** a second, separately written calculation redoes every record from the raw cards. The check fails if a single value or holder differs.
+3. **Known answers:** small made-up trips with answers worked out by hand: ties, missing holes, 9-hole rounds, shared-ball rounds, forfeits, streaks crossing the turn, shotgun starts.
+4. **Outside match:** 2024, 2025 and 2026 winners, team results and to-par totals must equal the official results on the website.
+5. **Proof on screen:** every record opens the scorecard it came from.
+6. **Report to the owner** before push: every record, its holder and its source, every number the rules changed, and every card left out and why.
+
+### Fixing mistakes by logic (owner 2026-12-20: "score trumps putts and app trumps website")
+Applied the same way to every card, past and current, when Records reads it. The saved cards are not changed.
+1. **Score beats putts:** putts can't equal or pass the score. Too many = score minus 1 (2 putts on a 2 counts as 1; a hole in one is 0).
+2. **App beats website:** where they differ, the app's number is used. Always, matches and opponents too (owner 2026-12-20: "always go with the app"), so the 2026 round 5 and 2024 differences stay as the app has them.
+3. **App blank, website has it:** the website's number fills the gap.
+4. **Greens follow score and putts:** a green counts as hit when score minus putts is par minus 2 or better, whatever was marked. No putts = the marked green.
+
+**What the rules change (checked 2026-12-20, read only):** all 119 cards in the app are full and add up.
+- Rule 1: 1 hole. Dalton, 2024 The Cradle hole 5: 1 putt.
+- Rule 2: 6 holes. Putts: Kyle 2026 R3 h2 = 1, Luke R4 h1 = 2, Cade R8 h1 = 1, Dalton R8 h7 = 2. Scores at The Cradle 2024: Dalton h9 = 6 (website 9), Collin h3 = 3 (website 2). The other 117 cards match the website on every score.
+- Rule 3: 1 card. Jacques, 2026 R3: all 18 putts come from the website.
+- Rule 4: 74 of 2,052 greens: 37 marked hit become missed, 37 marked missed become hit. 2025: 14 of 720.
+- Past trips only saved that a green was missed, not which way, so miss-direction records use fairways only.
+- **2025 isn't in the app.** The owner is importing it by hand (2026-12-20), so no script may save it. Records pick it up by themselves; then re-run the checks below.
+
+### Build order
+1. Card reader + checks (imported trips and live trips into one shape). 2. Records + second calculation + tests. 3. 2025 trip added (only if the owner says yes; shown to them first). 4. Server route (`/api/app/golf-trips/records`, signed-in members only). 5. Screens. 6. Report.
+**Files:** `lib/platform/tripRecords/` (shared), `app/api/app/golf-trips/records/route.ts`, `mobile/src/components/trips/TripRecords.tsx`, a button in `TripArchive.tsx`.
+
+**Done looks like:** Records opens from the Trip Archive; every record shows a holder or Unclaimed and opens its proof; both calculations agree on all the real trips; official results match; a submitted 2027 card updates the page; type checks and tests pass; the owner has the report.
+
+### Re-check any time a trip is added or corrected
+`npx tsx scripts/records/dump.mts && npx tsx scripts/records/build.mts && python3 scripts/records/audit.py` (both calculations, zero differences wanted), `npx tsx scripts/records/official.mts` (against the website), `npx tsx --import ./scripts/auth-local/register.mjs scripts/records/route.mts` (the server's reply). All read only.
+**Checked 2026-12-20:** 191 records, 3 views (all time, 2024, 2026), 5,142 rows, 0 differences. Not yet seen with a real current trip: none has started, so that part is tested with made-up trips only.
+
 - **Friends' live stats fixed (owner 2026-12-20, App):** a Play round kept the scorer's putts / fairways / greens on their phone until Submit, so the live sheet's stats were always blank. They now go to the round as they're entered (quiet retry, never blocks Finish Round). A live sheet says Stats Off until a first stat is in. No SQL.
 
 - **No Trip Handicap before the trip starts (owner 2026-12-20, App):** the trip player sheet's Trip Handicap shows "—" until a group presses Start or the first score goes in (it was falling back to the player's normal handicap).

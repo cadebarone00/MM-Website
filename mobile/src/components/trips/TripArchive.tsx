@@ -6,6 +6,7 @@ import { BackButton } from "~/components/BackButton.tsx";
 import { FullScreenPage } from "~/components/FullScreenPage.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { TripCard } from "~/components/trips/TripCard.tsx";
+import { TripRecords } from "~/components/trips/TripRecords.tsx";
 import { tripDateRange, type GolfTripSummary } from "@/lib/platform/golfTripCreate";
 import { groupTripSeries, type TripSeries } from "@/lib/platform/tripSeries";
 import type { TripCardInfo } from "@/lib/platform/tripCardInfo";
@@ -23,6 +24,7 @@ export function TripArchive({ visible, trips, infoOf, finalOf, onOpenTrip, onClo
 }) {
   const series = useMemo(() => groupTripSeries(trips), [trips]);
   const [openKey, setOpenKey] = useState<string | null>(null);
+  const [records, setRecords] = useState(false);
   const open = series.find(s => s.key === openKey && s.trips.length > 1) ?? null;
   const close = () => { setOpenKey(null); onClose(); };
   const openTrip = (trip: GolfTripSummary) => { setOpenKey(null); onOpenTrip(trip); };
@@ -38,6 +40,12 @@ export function TripArchive({ visible, trips, infoOf, finalOf, onOpenTrip, onClo
           </View>
         </View>
         <ScrollView contentContainerStyle={styles.list}>
+          {series.length > 0 && (
+            <Pressable accessibilityRole="button" onPress={() => setRecords(true)} style={({ pressed }) => [styles.records, pressed && styles.pressed]}>
+              <SymbolView name="rosette" size={19} tintColor={colors.maroon900} />
+              <Text style={styles.recordsText}>Records</Text>
+            </Pressable>
+          )}
           {open ? open.trips.map(trip => (
             <View key={trip.id} style={styles.yearRow}>
               <View style={styles.yearHead}>
@@ -52,6 +60,7 @@ export function TripArchive({ visible, trips, infoOf, finalOf, onOpenTrip, onClo
           {!open && !series.length && <Text style={styles.empty}>No past trips</Text>}
         </ScrollView>
       </FullScreenPage>
+      <TripRecords visible={records} seriesKey={open?.key ?? null} onClose={() => setRecords(false)} />
     </Modal>
   );
 }
@@ -97,6 +106,8 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
   subtitle: { fontFamily: fonts.regular, fontSize: 13, color: "rgba(251,248,241,0.7)", marginTop: 1 },
   list: { paddingHorizontal: gutter, paddingTop: 16, paddingBottom: 48, gap: 14 },
+  records: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 50, borderRadius: 14, backgroundColor: colors.goldBright },
+  recordsText: { fontFamily: fonts.bold, fontSize: 18, color: colors.maroon900 },
   empty: { textAlign: "center", marginTop: 24, fontFamily: fonts.regular, fontSize: 15, color: colors.cream },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
   deck: { paddingBottom: 12 },
