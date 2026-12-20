@@ -4,7 +4,7 @@ import {uniqueFeatures,polygonCoordinates,inPolygon,boundsOf,type XY,type Polygo
 import type {GrandstandSpec} from "./grandstands";
 import type {SponsorArt,SponsorChoice} from "./sponsors";
 
-export type StructureType="grandstand"|"hospitality_tent"|"leaderboard"|"tee_sign"|"rope_line"|"tee_backdrop"|"tv_tower"|"flags";
+export type StructureType="grandstand"|"hospitality_tent"|"leaderboard"|"video_board"|"tee_sign"|"rope_line"|"tee_backdrop"|"tv_tower"|"flags";
 export interface Structure {
   type:StructureType;
   position:Position;
@@ -23,6 +23,8 @@ export interface Structure {
   lift?:number;
   /** A hand-placed grandstand's own settings; used instead of size / lengthM / roof. */
   stand?:Partial<GrandstandSpec>;
+  /** An electronic leaderboard's own settings (lib/courseKit/videoBoard.ts). */
+  board?:{scale?:number;leftPanel?:boolean;rightPanel?:boolean;leftSponsor?:SponsorChoice;rightSponsor?:SponsorChoice;base?:boolean};
   /** Placed by hand: never hidden for being close to a green, fairway or tree. */
   placed?:boolean;
   /**
@@ -49,6 +51,7 @@ export function structureDimensions(s:Structure){
     case "grandstand":return {width:length+1,depth:rows*.85+2,rows};
     case "hospitality_tent":return {width:s.size==="small"?8:14,depth:s.size==="small"?8:12,rows:0};
     case "leaderboard":return {width:10,depth:3,rows:0};
+    case "video_board":{const k=s.board?.scale??1,panels=(s.board?.leftPanel===false?0:1)+(s.board?.rightPanel===false?0:1);return {width:(7.2+panels*2.82)*k,depth:3*k,rows:0};}
     case "tee_sign":return {width:1.5,depth:1.2,rows:0};
     case "tee_backdrop":return {width:length,depth:1.6,rows:0};
     case "tv_tower":return {width:4.5,depth:4.5,rows:0};

@@ -66,11 +66,13 @@ export function sponsorArt(raw: unknown): SponsorArt | null {
 export function tidySponsor(value: unknown, kind: string): SponsorChoice | undefined {
   if (value === "none" || value === "balata" || value === "maroonMasters") return value;
   if (value === "both") return kind === "grandstand" ? "both" : undefined;
+  // (a panel of an electronic leaderboard is tidied through here too, as kind "video_board")
   return isSponsorId(value) ? value.toLowerCase() : undefined;
 }
 
 /** The pieces with no sponsor spot. A TV tower had no sign before sponsor spots, so an old one stays bare. */
-const NO_SPOT = new Set(["flags"]);
+// An electronic leaderboard has a sponsor per side panel instead of one for the whole piece.
+const NO_SPOT = new Set(["flags", "video_board"]);
 const NO_OLD_SIGN = new Set(["tv_tower"]);
 
 /**

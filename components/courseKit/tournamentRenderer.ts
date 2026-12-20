@@ -4,6 +4,8 @@ import {groundHeightAt,isTournamentStructureClear,structureDimensions,TOURNAMENT
 import {grandstandSpec,standRadius} from "@/lib/courseKit/grandstands";
 import {createRopeLine,createTournamentPart,loadTournamentFont,type TournamentPart} from "./tournamentParts";
 import {placeGrandstand} from "./grandstands";
+import {createVideoBoard,loadBoardFont} from "./videoBoard";
+import {SAMPLE_BOARD_PAGES,VIDEO_BOARD,videoBoardSpec,wantsBigType} from "@/lib/courseKit/videoBoard";
 
 type Ground=(x:number,z:number)=>number;
 type Entry={part:TournamentPart;structure:Structure;x:number;z:number;y:number;ground:number};
@@ -20,6 +22,8 @@ function reach(s:Structure){
  */
 export async function createTournament(view:CourseView,options:TournamentOptions,project:(p:[number,number])=>{x:number;z:number},heightAt:Ground=groundHeightAt){
   await loadTournamentFont();
+  // The electronic leaderboard's heavier face. A board still works without it (it falls back to the regular one).
+  await loadBoardFont().catch(()=>{});
   const group=new T.Group();group.name="tournament";
   const theme=typeof options.theme==="string"?TOURNAMENT_THEMES[options.theme]:options.theme,sponsors=options.sponsors??[];
   const entries=new Map<string,Entry>();let unnamed=0;
@@ -32,6 +36,21 @@ export async function createTournament(view:CourseView,options:TournamentOptions
       return createRopeLine(path,theme,heightAt);
     }
     const p=project(s.position);
+    if(s.type==="video_board"){
+      // The electronic leaderboard. It shows the leaders (made-up names until the live pages are wired in) and switches
+      // to its big type when it is small on the screen.
+      const spec=videoBoardSpec(s.board),board=createVideoBoard(spec,theme,sponsors),faceM=(VIDEO_BOARD.titleH+VIDEO_BOARD.screenH+VIDEO_BOARD.stripH)*spec.scale;
+      let big=false;const at=new T.Vector3(),eye=new T.Vector3();
+      board.paint(SAMPLE_BOARD_PAGES[0],null,1,big);
+      board.group.position.set(p.x,heightAt(p.x,p.z)+lift,p.z);board.group.rotation.y=yaw;
+      return {group:board.group,dispose:board.dispose,look(camera,viewHeightPx){
+        if(!(camera instanceof T.PerspectiveCamera))return false;
+        board.group.getWorldPosition(at);at.y+=4*spec.scale;camera.getWorldPosition(eye);
+        const facePx=faceM/(2*Math.max(1,eye.distanceTo(at))*Math.tan(camera.fov*Math.PI/360))*viewHeightPx,next=wantsBigType(facePx,big);
+        if(next===big)return false;
+        big=next;board.paint(SAMPLE_BOARD_PAGES[0],null,1,big);return true;
+      }};
+    }
     if(s.type==="grandstand"){
       // Grandstands come from the grandstand kit: levelled on the real ground. A hand-placed one carries its own settings;
       // a suggested one takes the theme's color and logos.
@@ -75,6 +94,8 @@ export async function createTournament(view:CourseView,options:TournamentOptions
     /** Where a piece is right now (previews included) and how far it reaches. */
     spot(id:string){const e=entries.get(id);return e?{x:e.part.group.position.x,z:e.part.group.position.z,radius:reach(e.structure)}:null;},
     tick(seconds:number){entries.forEach(e=>e.part.tick?.(seconds));},
+    /** Lets pieces that change with their size on screen repaint. True when one did, so the view must draw. */
+    look(camera:T.Camera,viewHeightPx:number){let changed=false;entries.forEach(e=>{if(e.part.look?.(camera,viewHeightPx))changed=true;});return changed;},
     /** True when some built piece moves by itself (a piece with a tick, like waving flags), so a draw-on-demand scene must keep drawing. */
     get moving(){for(const e of entries.values())if(e.part.tick)return true;return false;},
     dispose(){entries.forEach(e=>e.part.dispose());entries.clear();group.clear();},

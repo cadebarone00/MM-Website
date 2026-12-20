@@ -4,12 +4,13 @@ import { insideFeature, polygonsOf } from "../platform/golfGps/shots/lie";
 import { GRANDSTAND_PRESETS, grandstandSpec, type GrandstandSpec } from "./grandstands";
 import { pieceSponsor, tidySponsor, type SponsorChoice } from "./sponsors";
 import type { Structure } from "./tournament";
+import { savedVideoBoard, videoBoardSpec, type VideoBoardSpec } from "./videoBoard";
 
 /**
  * A course's saved tournament layout: the grandstands and other pieces placed by hand in the HQ 3D tab
  * (spec: docs/superpowers/specs/2026-12-19-tournament-builder-design.md). One layout per course. Rules only, no drawing.
  */
-export const PIECE_KINDS = ["grandstand", "hospitality_tent", "leaderboard", "tv_tower", "flags", "tee_backdrop"] as const;
+export const PIECE_KINDS = ["grandstand", "hospitality_tent", "leaderboard", "video_board", "tv_tower", "flags", "tee_backdrop"] as const;
 export type PieceKind = typeof PIECE_KINDS[number];
 export type SetupTheme = "maroonMasters" | "balata";
 
@@ -34,6 +35,8 @@ export interface SetupPiece {
   stand?: GrandstandSpec;
   /** Grandstands only: the holes it watches, sorted by hole, absent when none. */
   views?: StandView[];
+  /** An electronic leaderboard's own settings: size, side panels and their sponsors, skirted base. */
+  board?: VideoBoardSpec;
   size?: "small" | "medium" | "large";
   lengthM?: number;
   /**
@@ -101,6 +104,8 @@ function parsePiece(raw: unknown, seen: Set<string>, holeCount: number): SetupPi
     piece.stand = grandstandSpec(isObject(raw.stand) ? raw.stand as Partial<GrandstandSpec> : {});
     const views = parseViews(raw.views, holeCount);
     if (views) piece.views = views;
+  } else if (piece.kind === "video_board") {
+    piece.board = savedVideoBoard(raw.board);
   } else {
     if (SIZES.includes(raw.size as typeof SIZES[number])) piece.size = raw.size as SetupPiece["size"];
     if (finite(raw.lengthM)) piece.lengthM = clamp(raw.lengthM, 3, 60);
@@ -186,7 +191,7 @@ const SAMPLE_ROWS = [{ name: "Player A", score: -3 }, { name: "Player B", score:
 export function pieceStructure(piece: SetupPiece, theme: SetupTheme = EMPTY_SETUP.theme): Structure {
   return {
     id: piece.id, type: piece.kind, position: piece.position, rotationDeg: piece.rotationDeg, lift: piece.lift, placed: true,
-    ...(piece.stand && { stand: piece.stand }), ...(piece.size && { size: piece.size }), ...(piece.lengthM !== undefined && { lengthM: piece.lengthM }),
+    ...(piece.stand && { stand: piece.stand }), ...(piece.board && { board: piece.board }), ...(piece.size && { size: piece.size }), ...(piece.lengthM !== undefined && { lengthM: piece.lengthM }),
     ...(piece.kind === "leaderboard" && { rows: SAMPLE_ROWS }),
     sponsor: pieceSponsor(piece, theme),
   };
@@ -198,6 +203,8 @@ export const PIECE_CHOICES: { key: string; label: string; make(): PieceTemplate 
   ...GRANDSTAND_PRESETS.map((preset) => ({ key: preset.key, label: preset.label, make: (): PieceTemplate => ({ kind: "grandstand", stand: { ...preset.spec }, sponsor: "none" }) })),
   { key: "tent", label: "Hospitality tent", make: () => ({ kind: "hospitality_tent", size: "large", sponsor: "none" }) },
   { key: "tent-small", label: "Small tent", make: () => ({ kind: "hospitality_tent", size: "small", sponsor: "none" }) },
+  { key: "video-board", label: "Video leaderboard", make: () => ({ kind: "video_board", board: videoBoardSpec(), sponsor: "none" }) },
+  { key: "video-board-base", label: "Big video board on a base", make: () => ({ kind: "video_board", board: videoBoardSpec({ scale: 1.6, base: true }), sponsor: "none" }) },
   { key: "leaderboard", label: "Leaderboard", make: () => ({ kind: "leaderboard", sponsor: "none" }) },
   { key: "tv-tower", label: "TV tower", make: () => ({ kind: "tv_tower", sponsor: "none" }) },
   { key: "flags", label: "Flag row", make: () => ({ kind: "flags", lengthM: 10, sponsor: "none" }) },

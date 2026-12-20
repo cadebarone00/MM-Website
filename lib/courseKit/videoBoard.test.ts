@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { leaderLine, SAMPLE_BOARD_PAGES, shortName, thruText, wantsBigType, VIDEO_BOARD, videoBoardSize, videoBoardSpec } from "./videoBoard";
+import { leaderLine, savedVideoBoard, SAMPLE_BOARD_PAGES, shortName, thruText, wantsBigType, VIDEO_BOARD, videoBoardSize, videoBoardSpec } from "./videoBoard";
 
 test("a board's settings are tidied: size kept in range, title trimmed, both panels on and plain by default", () => {
-  assert.deepEqual(videoBoardSpec(), { scale: 1, title: "", leftPanel: true, rightPanel: true, leftSponsor: "none", rightSponsor: "none" });
+  assert.deepEqual(videoBoardSpec(), { scale: 1, title: "", leftPanel: true, rightPanel: true, leftSponsor: "none", rightSponsor: "none", base: false });
   assert.equal(videoBoardSpec({ scale: 9 }).scale, 2.4);
   assert.equal(videoBoardSpec({ scale: 0.1 }).scale, 0.6);
   assert.equal(videoBoardSpec({ scale: Number.NaN }).scale, 1);
@@ -40,4 +40,12 @@ test("big type: short names, and the switch does not flicker at one distance", (
   assert.equal(shortName(" mary jo van der Berg "), "M. BERG");
   assert.equal(shortName("Cher"), "CHER");
   assert.deepEqual([wantsBigType(100, false), wantsBigType(170, false), wantsBigType(170, true), wantsBigType(200, true)], [true, false, true, false]);
+});
+
+test("a saved board is tidied: bad values fall back, a made-up sponsor shows plain, the base is kept", () => {
+  const id = "5b1d7a52-1c7e-4b0a-9f3e-0a1b2c3d4e5f";
+  assert.deepEqual(savedVideoBoard({ scale: 99, leftPanel: false, rightPanel: "yes", leftSponsor: "Michelob", rightSponsor: id.toUpperCase(), base: true, title: "x" }),
+    { scale: 2.4, title: "", leftPanel: false, rightPanel: true, leftSponsor: "none", rightSponsor: id, base: true });
+  assert.deepEqual(savedVideoBoard(null), videoBoardSpec());
+  assert.ok(videoBoardSize(videoBoardSpec({ base: true })).top > videoBoardSize(videoBoardSpec()).top);
 });

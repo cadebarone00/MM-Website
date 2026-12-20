@@ -54,3 +54,14 @@
 .legend li{display:flex;align-items:center;gap:7px}
 .legend span{width:14px;height:4px;border-radius:2px}
 @media (max-width:900px){.body[data-building="true"]{grid-template-columns:minmax(0,1fr)}.panel{max-height:none}}
+
+/* Save and Delete in the top bar, always in reach while building (owner 2026-12-20). */
+.bar .barSave{background:#500001;border-color:#500001;color:#fbf8f1}
+.bar .barSave:disabled{background:#fff;border-color:#d9cfc0;color:#746c60;cursor:default}
+.bar .barDelete{border-color:#8a1c1c;color:#8a1c1c}
+.barNote{font-size:14px;color:#2f5b3a}
+.barNote[data-bad="true"]{color:#8a1c1c;font-weight:600}
+.pieces{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.pieces li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
+.pieces button{min-height:32px;padding:5px 9px;border:1px solid #d9cfc0;border-radius:6px;background:#fff;color:#240001;font:500 14px/1.15 var(--font-spectral),Georgia,serif;cursor:pointer;text-align:left}
+.pieces .pieceName[aria-pressed="true"]{background:#500001;border-color:#500001;color:#fbf8f1}

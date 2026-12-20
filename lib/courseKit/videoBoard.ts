@@ -4,7 +4,7 @@
  * side. This file is its sizes, what a screen page holds and the words on it: no three.js, no canvas.
  */
 import { golfScore } from "./tournament";
-import type { SponsorChoice } from "./sponsors";
+import { tidySponsor, type SponsorChoice } from "./sponsors";
 
 export interface VideoBoardSpec {
   /** Overall size: 1 = a screen about 7 m wide. 0.6 to 2.4. */
@@ -14,6 +14,8 @@ export interface VideoBoardSpec {
   /** Each side panel is on or off by itself, and takes its own sponsor ("none" = a plain panel). */
   leftPanel: boolean; rightPanel: boolean;
   leftSponsor: SponsorChoice; rightSponsor: SponsorChoice;
+  /** Stands on a solid skirted base as wide as the board (the look of a board at the water's edge) instead of open legs. */
+  base: boolean;
 }
 export const VIDEO_BOARD_LIMITS = { scale: { min: 0.6, max: 2.4 }, title: 40 } as const;
 export function videoBoardSpec(input: Partial<VideoBoardSpec> = {}): VideoBoardSpec {
@@ -22,8 +24,21 @@ export function videoBoardSpec(input: Partial<VideoBoardSpec> = {}): VideoBoardS
     scale, title: (input.title ?? "").trim().slice(0, VIDEO_BOARD_LIMITS.title),
     leftPanel: input.leftPanel ?? true, rightPanel: input.rightPanel ?? true,
     leftSponsor: input.leftSponsor ?? "none", rightSponsor: input.rightSponsor ?? "none",
+    base: input.base === true,
   };
 }
+/** A board's settings as they may be saved with a layout: anything unreadable falls back, a sponsor that is not one shows plain, no title of its own. */
+export function savedVideoBoard(raw: unknown): VideoBoardSpec {
+  const r = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
+  return videoBoardSpec({
+    scale: typeof r.scale === "number" ? r.scale : undefined,
+    leftPanel: typeof r.leftPanel === "boolean" ? r.leftPanel : undefined, rightPanel: typeof r.rightPanel === "boolean" ? r.rightPanel : undefined,
+    leftSponsor: tidySponsor(r.leftSponsor, "video_board") ?? "none", rightSponsor: tidySponsor(r.rightSponsor, "video_board") ?? "none",
+    base: r.base === true,
+  });
+}
+/** How high the face starts off the ground, before `scale`: open legs, or the taller skirted base. */
+export const boardLegs = (spec: VideoBoardSpec) => spec.base ? 2.4 : VIDEO_BOARD.legs;
 
 /** Sizes in meters, before `scale`. The screen is 16:9; the title bar and the strip are as wide as the screen. */
 export const VIDEO_BOARD = { screenW: 7.2, screenH: 4.05, titleH: 0.8, stripH: 0.62, panelW: 2.7, gap: 0.12, legs: 1.7, deep: 0.45 } as const;
@@ -33,7 +48,7 @@ export function videoBoardSize(spec: VideoBoardSpec) {
   return {
     width: (b.screenW + panels * (b.panelW + b.gap)) * spec.scale,
     faceHeight: (b.titleH + b.screenH + b.stripH) * spec.scale,
-    top: (b.legs + b.titleH + b.screenH + b.stripH) * spec.scale,
+    top: (boardLegs(spec) + b.titleH + b.screenH + b.stripH) * spec.scale,
     // The screen column sits off-center when only one panel is on.
     screenX: ((spec.leftPanel ? 1 : 0) - (spec.rightPanel ? 1 : 0)) * ((b.panelW + b.gap) / 2) * spec.scale,
   };

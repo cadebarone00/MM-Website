@@ -12,6 +12,7 @@ import {
   type LookAt, type SetupInput, type SetupPiece, type SetupTheme, type StandView, type TournamentSetup,
 } from "@/lib/courseKit/tournamentSetup";
 import type { OfficialModel } from "@/lib/courseKit/officialModel";
+import { VIDEO_BOARD_LIMITS, videoBoardSpec, type VideoBoardSpec } from "@/lib/courseKit/videoBoard";
 import { SHAPE_LEGEND } from "@/lib/courseKit/drawnShapes";
 import type { StageTools } from "@/components/dev/scenery/scene";
 import { CourseScene } from "./CourseScene";
@@ -21,7 +22,7 @@ import s from "./tournamentStudio.module.css";
 
 const BALATA_GREEN = "#163b2d";
 const WALLS = [["Maroon", STAND_MAROON], ["Cream", STAND_CREAM], ["Green", BALATA_GREEN], ["Black", "#15171a"]] as const;
-const KIND_NAMES: Record<SetupPiece["kind"], string> = { grandstand: "Grandstand", hospitality_tent: "Hospitality tent", leaderboard: "Leaderboard", tv_tower: "TV tower", flags: "Flag row", tee_backdrop: "Tee backdrop" };
+const KIND_NAMES: Record<SetupPiece["kind"], string> = { grandstand: "Grandstand", hospitality_tent: "Hospitality tent", leaderboard: "Leaderboard", video_board: "Video leaderboard", tv_tower: "TV tower", flags: "Flag row", tee_backdrop: "Tee backdrop" };
 /** How long a slider rests before the piece is rebuilt properly on the ground. */
 const SETTLE_MS = 220;
 
@@ -36,6 +37,9 @@ const liftWords = (lift: number) => lift === 0 ? "On the ground" : `${Math.abs(l
 const LOOK_NAMES: Record<LookAt, string> = { tee: "Tee", fairway: "Fairway", green: "Green" };
 const BOUNDARY_NOTE = "This piece is outside the course boundary";
 const viewWords = (v: StandView) => `Hole ${v.hole}, ${LOOK_NAMES[v.lookAt]}`;
+const STAND_NAMES: Record<StandType, string> = { bleacher: "Bleacher", pavilion: "Pavilion", suite: "Suite", marquee: "Marquee stand" };
+/** A piece's name in the list of pieces: a grandstand says which kind it is. */
+const pieceLabel = (p: SetupPiece) => p.kind === "grandstand" && p.stand ? STAND_NAMES[p.stand.type] ?? KIND_NAMES[p.kind] : KIND_NAMES[p.kind];
 type DrawnShapes = ReturnType<typeof import("./drawnShapes").createDrawnShapes>;
 
 export interface TournamentStudioProps {
@@ -141,7 +145,7 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
   }
   const putPiece = (piece: SetupPiece) => setDraft((d) => ({ ...d, pieces: d.pieces.some((p) => p.id === piece.id) ? d.pieces.map((p) => p.id === piece.id ? piece : p) : [...d.pieces, piece] }));
 
-  function change(patch: Partial<Pick<SetupPiece, "position" | "rotationDeg" | "lift" | "size" | "lengthM" | "sponsor">>, stand?: Partial<GrandstandSpec>) {
+  function change(patch: Partial<Pick<SetupPiece, "position" | "rotationDeg" | "lift" | "size" | "lengthM" | "sponsor" | "board">>, stand?: Partial<GrandstandSpec>) {
     if (!picked) return;
     const next: SetupPiece = { ...picked, ...patch };
     next.rotationDeg = tidyRotation(next.rotationDeg); next.lift = tidyLift(next.lift);
@@ -175,12 +179,28 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
     if (!picked) return;
     add({ ...picked, ...(picked.stand && { stand: { ...picked.stand, seed: picked.stand.seed + 1 } }), id: crypto.randomUUID(), position: shifted(picked.position, 6, -6) });
   }
-  function remove() {
-    if (!picked) return;
-    const waiting = timers.current.get(picked.id); if (waiting) { clearTimeout(waiting); timers.current.delete(picked.id); }
-    engine?.tournamentEdit.remove(picked.id);
-    setDraft((d) => ({ ...d, pieces: d.pieces.filter((p) => p.id !== picked.id) })); setPickedId(null);
+  /** Takes one piece off the course. It is only gone for good once the layout is saved. */
+  function removePiece(id: string) {
+    const waiting = timers.current.get(id); if (waiting) { clearTimeout(waiting); timers.current.delete(id); }
+    engine?.tournamentEdit.remove(id);
+    setDraft((d) => ({ ...d, pieces: d.pieces.filter((p) => p.id !== id) }));
+    setPickedId((now) => now === id ? null : now);
   }
+  function remove() { if (picked) removePiece(picked.id); }
+  // While building, the Delete key (or Backspace) deletes the picked piece, unless the typing is in a box or a slider.
+  const removeNow = useRef(remove);
+  useEffect(() => { removeNow.current = remove; });
+  useEffect(() => {
+    if (!building || !pickedId) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Delete" && event.key !== "Backspace") return;
+      const at = event.target as HTMLElement | null;
+      if (at && (at.tagName === "INPUT" || at.tagName === "TEXTAREA" || at.tagName === "SELECT" || at.isContentEditable)) return;
+      event.preventDefault(); removeNow.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [building, pickedId]);
   function moved(id: string, position: Position) {
     const piece = draft.pieces.find((p) => p.id === id); if (!piece) return;
     const next = { ...piece, position }; putPiece(next); rebuildNow(next); checkBoundary(position);
@@ -256,12 +276,12 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
     setDraft(stored); rebase(stored.pieces, stored.theme); setPickedId(null); setArmed(null); setNote(null);
   }
   async function saveNow() {
-    const name = draft.name.trim();
-    if (!name) { setNote({ text: "Give the layout a name first.", bad: true }); return; }
+    // A layout with no name is saved under the course's name, so Save never stops to ask for one.
+    const name = draft.name.trim() || view.name.trim().slice(0, SETUP_LIMITS.name) || "Tournament layout";
     setBusy(true); setNote(null);
     try {
       const result = await save({ name, theme: draft.theme, official: draft.official, show: draft.show, pieces: draft.pieces, expectedVersion: stored.version });
-      setStored(result); setDraft(result); setNote({ text: "Saved.", bad: false });
+      setStored(result); setDraft(result); setNote({ text: `Saved. ${result.pieces.length === 1 ? "1 piece" : `${result.pieces.length} pieces`} on this course.`, bad: false });
     } catch (error) {
       setNote({ text: error instanceof Error ? error.message : "Could not save. Try again.", bad: true });
     } finally { setBusy(false); }
@@ -277,6 +297,9 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
     <div className={s.bar}>
       <button role="switch" aria-checked={shown} onClick={() => switchOn(!shown)}>Tournament <span>{shown ? "On" : "Off"}</span></button>
       <button aria-pressed={building} onClick={() => build(!building)}>{building ? "Done building" : "Build"}</button>
+      {building && <button className={s.barSave} disabled={!dirty || busy} onClick={() => void saveNow()}>{busy ? "Saving" : dirty ? "Save layout" : "Saved"}</button>}
+      {building && picked && <button className={s.barDelete} disabled={busy} onClick={remove}>Delete this piece</button>}
+      {building && note && <span className={s.barNote} data-bad={note.bad} role={note.bad ? "alert" : "status"}>{note.text}</span>}
       <span className={s.status} data-dirty={dirty} role="status">{dirty ? "Unsaved changes" : stored.version > 0 ? `${stored.name}${stored.official ? ", official course" : ""}` : "No tournament layout saved yet"}</span>
     </div>
     <div className={s.body} data-building={building}>
@@ -314,6 +337,21 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
               </div>
               {sponsorChoices.length > 0 && <label className={s.row}><span>Sponsor</span><select aria-label="Sponsor" value={sponsorNow} onChange={(e) => change({ sponsor: e.target.value as SponsorChoice })}>
                 {sponsorChoices.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>}
+              {picked.board && (() => {
+                const board = picked.board, panelSponsors = sponsorOptions("leaderboard", sponsors), set = (patch: Partial<VideoBoardSpec>) => change({ board: videoBoardSpec({ ...board, ...patch }) });
+                return <>
+                  <Slider label="Whole size" value={board.scale} min={VIDEO_BOARD_LIMITS.scale.min} max={VIDEO_BOARD_LIMITS.scale.max} step={.05} show={`${Math.round(board.scale * 100)}%`} set={(v) => set({ scale: v })} />
+                  <div className={s.checks}>
+                    <label><input type="checkbox" checked={board.leftPanel} onChange={(e) => set({ leftPanel: e.target.checked })} />Left panel</label>
+                    <label><input type="checkbox" checked={board.rightPanel} onChange={(e) => set({ rightPanel: e.target.checked })} />Right panel</label>
+                    <label><input type="checkbox" checked={board.base} onChange={(e) => set({ base: e.target.checked })} />Skirted base</label>
+                  </div>
+                  {board.leftPanel && <label className={s.row}><span>Left panel sponsor</span><select aria-label="Left panel sponsor" value={panelSponsors.some((o) => o.value === board.leftSponsor) ? board.leftSponsor : "none"} onChange={(e) => set({ leftSponsor: e.target.value })}>
+                    {panelSponsors.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>}
+                  {board.rightPanel && <label className={s.row}><span>Right panel sponsor</span><select aria-label="Right panel sponsor" value={panelSponsors.some((o) => o.value === board.rightSponsor) ? board.rightSponsor : "none"} onChange={(e) => set({ rightSponsor: e.target.value })}>
+                    {panelSponsors.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>}
+                </>;
+              })()}
               {stand && <>
                 <label className={s.row}><span>Kind</span><select aria-label="Kind" value={stand.type} onChange={(e) => change({}, grandstandSpec({ type: e.target.value as StandType, widthM: stand.widthM, rows: stand.rows, curveDeg: stand.curveDeg, brand: stand.brand, crowd: stand.crowd, scale: stand.scale, seed: stand.seed }))}>
                   <option value="bleacher">Bleacher</option><option value="pavilion">Pavilion</option><option value="suite">Suite</option><option value="marquee">Marquee</option></select></label>
@@ -336,6 +374,17 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
           </section>
 
           <section className={s.section}>
+            <h3>Pieces on this course</h3>
+            {draft.pieces.length === 0 ? <p>Nothing placed yet.</p> : <ul className={s.pieces}>
+              {draft.pieces.map((p, i) => <li key={p.id} data-picked={p.id === pickedId}>
+                <button className={s.pieceName} aria-pressed={p.id === pickedId} onClick={() => { setPickedId(p.id); setArmed(null); }}>{i + 1}. {pieceLabel(p)}</button>
+                <button className={s.remove} aria-label={`Delete ${pieceLabel(p)} ${i + 1}`} onClick={() => removePiece(p.id)}>Delete</button>
+              </li>)}
+            </ul>}
+            <p>Click a name to pick that piece. Delete takes it off the course; press Save layout to keep the change, or Throw away changes to bring it back.</p>
+          </section>
+
+          <section className={s.section}>
             <h3>This layout</h3>
             <label className={s.row}><span>Name</span><input type="text" aria-label="Layout name" maxLength={SETUP_LIMITS.name} value={draft.name} onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} /></label>
             <label className={s.row}><span>Look</span><select aria-label="Look" value={draft.theme} onChange={(e) => look(e.target.value as SetupTheme)}><option value="maroonMasters">Maroon Masters</option><option value="balata">Balata</option></select></label>
@@ -348,7 +397,7 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
 
           <section className={`${s.section} ${s.save}`}>
             {note && <div className={s.note} data-bad={note.bad} role={note.bad ? "alert" : "status"}>{note.text}</div>}
-            <button className={s.saveButton} disabled={!dirty} onClick={() => void saveNow()}>{busy ? "Saving" : "Save"}</button>
+            <button className={s.saveButton} disabled={!dirty} onClick={() => void saveNow()}>{busy ? "Saving" : "Save layout"}</button>
             <button className={s.resetButton} disabled={!dirty} onClick={throwAway}>Throw away changes</button>
           </section>
         </fieldset>

@@ -8,7 +8,11 @@ let fontPromise:Promise<void>|undefined;
 export function loadTournamentFont(){
   return fontPromise??=new FontFace("CourseKitSpectral","url(/fonts/spectral/Spectral-Regular.ttf)").load().then(face=>{document.fonts.add(face);}).catch(error=>{fontPromise=undefined;throw error;});
 }
-export type TournamentPart={group:T.Group;tick?:(seconds:number)=>void;dispose:()=>void};
+/**
+ * `look`: called before each drawn frame with the camera and the view's height in pixels, for a piece that changes with
+ * how big it is on screen (an electronic leaderboard's big type). It returns true when it repainted itself.
+ */
+export type TournamentPart={group:T.Group;tick?:(seconds:number)=>void;look?:(camera:T.Camera,viewHeightPx:number)=>boolean;dispose:()=>void};
 
 /** How tall a sponsored leaderboard's header is, on its 1024-wide board picture. The rows of names start below it. */
 const BOARD_HEADER=150;

@@ -7,7 +7,7 @@ import * as T from "three";
 import { golfScore, type TournamentTheme } from "@/lib/courseKit/tournament";
 import { spotPaint, type SponsorArt, type SponsorChoice } from "@/lib/courseKit/sponsors";
 import { initials } from "@/lib/courseKit/teeBallGraph";
-import { FAR_LEADER_ROWS, LEADER_ROWS, leaderLine, shortName, thruText, VIDEO_BOARD as B, videoBoardSize, videoBoardSpec, type BoardPage, type VideoBoardSpec } from "@/lib/courseKit/videoBoard";
+import { boardLegs, FAR_LEADER_ROWS, LEADER_ROWS, leaderLine, shortName, thruText, VIDEO_BOARD as B, videoBoardSize, videoBoardSpec, type BoardPage, type VideoBoardSpec } from "@/lib/courseKit/videoBoard";
 import { paintSpot, withSponsorImage } from "./sponsorArt";
 
 export type VideoBoardPart = {
@@ -47,7 +47,7 @@ export function createVideoBoard(input: Partial<VideoBoardSpec>, theme: Tourname
   const box = (x: number, y: number, z: number, w: number, h: number, d: number) => {
     const mesh = new T.Mesh(unit, frame); mesh.position.set(x, y, z); mesh.scale.set(w, h, d); mesh.castShadow = true; mesh.receiveShadow = true; body.add(mesh);
   };
-  const faceH = B.titleH + B.screenH + B.stripH, midY = B.legs + faceH / 2, screenX = size.screenX / spec.scale;
+  const legs = boardLegs(spec), faceH = B.titleH + B.screenH + B.stripH, midY = legs + faceH / 2, screenX = size.screenX / spec.scale;
 
   // ---- The screen column: one picture.
   const canvas = document.createElement("canvas"); canvas.width = W; canvas.height = H;
@@ -146,14 +146,22 @@ export function createVideoBoard(input: Partial<VideoBoardSpec>, theme: Tourname
     const look = new T.MeshStandardMaterial({ map, roughness: 0.8 }); materials.push(look);
     const mesh = new T.Mesh(panelShape, look); mesh.position.set(x, midY, 0.02); mesh.receiveShadow = true; body.add(mesh);
     box(x, midY, -B.deep / 2, B.panelW + 0.2, panelH + 0.2, B.deep);
-    for (const lx of [-0.8, 0.8]) box(x + lx, B.legs / 2, -B.deep / 2, 0.22, B.legs, 0.22);
+    if (!spec.base) for (const lx of [-0.8, 0.8]) box(x + lx, legs / 2, -B.deep / 2, 0.22, legs, 0.22);
   }
   if (spec.leftPanel) panel(-1, spec.leftSponsor);
   if (spec.rightPanel) panel(1, spec.rightSponsor);
 
   // ---- Legs under the screen, with braces leaning back.
-  for (const lx of [-B.screenW / 2 + 0.5, 0, B.screenW / 2 - 0.5]) {
-    box(screenX + lx, B.legs / 2, -B.deep / 2, 0.3, B.legs, 0.3);
+  if (spec.base) {
+    // A solid skirted base in the look's own color, as wide as the whole board and reaching a little below the ground
+    // (so a board at the water's edge never shows a gap), with a thin gold line along its top.
+    const wide = size.width / spec.scale + 0.3, skirt = new T.MeshStandardMaterial({ color: theme.primary, roughness: 0.85 }), line = new T.MeshStandardMaterial({ color: theme.accent, roughness: 0.6 });
+    materials.push(skirt, line);
+    const block = new T.Mesh(unit, skirt); block.position.set(0, legs / 2 - 0.75, -0.7); block.scale.set(wide, legs + 1.5, 1.9); block.castShadow = block.receiveShadow = true; body.add(block);
+    const trim = new T.Mesh(unit, line); trim.position.set(0, legs - 0.06, -0.7); trim.scale.set(wide + 0.04, 0.1, 1.94); body.add(trim);
+  }
+  for (const lx of spec.base ? [] : [-B.screenW / 2 + 0.5, 0, B.screenW / 2 - 0.5]) {
+    box(screenX + lx, legs / 2, -B.deep / 2, 0.3, legs, 0.3);
     const brace = new T.Mesh(unit, frame); brace.scale.set(0.16, 4.6, 0.16); brace.position.set(screenX + lx, 2.0, -B.deep - 1.05); brace.rotation.x = 0.5; brace.castShadow = true; body.add(brace);
   }
 
