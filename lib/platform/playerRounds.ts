@@ -1,5 +1,6 @@
 import { calculateDifferential, calculateHandicapIndex, calculateLowIndex } from "@/lib/handicap/whs";
 import type { RoundsVisibility } from "./playerRoundsPrivacy";
+import type { HoleShots } from "./golfGps/shots/model";
 
 /**
  * Player rounds: one saved round per golfer profile (profiles.id) per round played. The trip, its leaderboard, Profile → Rounds and the
@@ -18,7 +19,8 @@ export interface HolePenalties { fairway: boolean; green: boolean }
 export type EditableField = "strokes" | "putts" | "fairway" | "green";
 export interface ScoreEdit { hole: number; field: EditableField; from: number | ShotResult | null; to: number | ShotResult | null; byProfileId: string; at: string; reason: string; kind: "override" | "pushThrough" }
 
-export interface PlayerRoundHole { number: number; par: number; strokes: number; putts: number | null; fairway: ShotResult | null; green: ShotResult | null; penalties?: HolePenalties }
+/** shots = the golfer's dropped GPS shots on this hole (GPS scoring plan 3), when they scored it on the map. */
+export interface PlayerRoundHole { number: number; par: number; strokes: number; putts: number | null; fairway: ShotResult | null; green: ShotResult | null; penalties?: HolePenalties; shots?: HoleShots }
 /** Snapshot at submit time; rating / slope are null when the course data has none. */
 export interface PlayerRoundTee { name: string; rating: number | null; slope: number | null }
 

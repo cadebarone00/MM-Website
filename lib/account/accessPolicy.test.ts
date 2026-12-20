@@ -57,7 +57,7 @@ test("the protected inventory: Play, golf, tournaments, rounds, social, admin ar
     ["/api/profile/friends", "POST"], ["/api/profile/search", "GET"], ["/api/account/search", "GET"], ["/api/platform/tournaments", "POST"],
     ["/api/account/links", "PUT"], ["/api/account/preferences", "PUT"],
     ["/api/portal/admin/matches/start", "POST"], ["/api/wagers/mm-coins/bet", "POST"], ["/api/fantasy/team", "POST"], ["/api/tap-in/display", "GET"],
-    ["/api/courses/x-ref/gps", "POST"], ["/api/platform/tournament-invitations/x-token", "POST"], ["/api/code-tournaments/invite/x-token", "POST"],
+    ["/api/courses/x-ref/gps", "POST"], ["/api/courses/x-ref/gps-scoring", "GET"], ["/api/platform/tournament-invitations/x-token", "POST"], ["/api/code-tournaments/invite/x-token", "POST"],
   ];
   for (const [path, method] of active) assert.equal(classifyPath(path, method).category, "active", `${method} ${path}`);
 });

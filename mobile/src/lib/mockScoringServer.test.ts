@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { submitCard } from "@/lib/platform/roundScoring";
-import { mockScoringReply, startMockScoring, stopMockScoring } from "./mockScoringServer.ts";
+import { GREEN } from "@/lib/platform/golfGps/shots/fixtures";
+import { holeStep, startHole } from "@/lib/platform/golfGps/shots/flow";
+import { lieAt } from "@/lib/platform/golfGps/shots/lie";
+import {
+  mockScoringReply, sampleGpsCourse, sampleGpsDraft, sampleGpsMarkers, sampleGpsPoint, setMockGpsCourseReady, setMockGpsSignal, startMockGps, startMockScoring, stopMockScoring,
+  type SampleGpsDraft,
+} from "./mockScoringServer.ts";
 import { SAMPLE_SCORING_COURSE as course, sampleStats, sampleStrokes } from "./scoringSamples.ts";
 
 afterEach(() => stopMockScoring());
@@ -104,4 +110,124 @@ test("pretend round with friends: Cam copies my scores, a mismatch blocks Submit
   const ok = submit();
   assert.equal(ok.status, 200);
   assert.equal(JSON.parse(ok.text).ok, true);
+});
+
+// ---- GPS Scoring simulator (GPS scoring plan 3, Task 9): the course shapes, tees and pins, and shots. ----
+const GPS_REF = "sim-gps";
+const GPS_ROUND = "sim-gps-round";
+const startGps = (withMarkers = false) => {
+  const gps = sampleGpsCourse(GPS_REF, course.par);
+  startMockScoring({ saveFails: false });
+  startMockGps(GPS_ROUND, gps, "me", withMarkers ? sampleGpsMarkers(gps, "me") : []);
+  return gps;
+};
+const greenRing = (feature: { geometry: unknown }) => (feature.geometry as { coordinates: [number, number][][] }).coordinates[0];
+
+test("GPS sample course: 18 holes, each the fixture hole moved over, pars from the round's course", () => {
+  const gps = sampleGpsCourse(GPS_REF, course.par);
+  assert.equal(gps.ref, GPS_REF);
+  assert.deepEqual(gps.holes.map((h) => h.number), Array.from({ length: 18 }, (_, i) => i + 1));
+  assert.deepEqual(gps.holes.map((h) => h.par), course.par);
+  const lngShift = (n: number) => greenRing(gps.holes[n - 1].features.find((f) => f.kind === "green")!)[0][0] - greenRing(GREEN)[0][0];
+  assert.ok(Math.abs(lngShift(1)) < 1e-9, "hole 1 sits on the fixture");
+  assert.ok(lngShift(2) > 0.001 && Math.abs(lngShift(3) - 2 * lngShift(2)) < 1e-9, "each hole one step further east");
+  for (const hole of gps.holes) {
+    for (const kind of ["tee", "green", "fairway", "water", "penalty_area", "out_of_bounds"]) assert.ok(hole.features.some((f) => f.kind === kind), `hole ${hole.number} has ${kind}`);
+    assert.equal(new Set(hole.features.map((f) => f.id)).size, hole.features.length, "feature ids are unique");
+    assert.ok(hole.features.every((f) => f.holes.length === 1 && f.holes[0] === hole.number));
+  }
+  const five = gps.holes[4].features;
+  assert.equal(lieAt(sampleGpsPoint(5, 210, 25), five).lie, "water");
+  assert.equal(lieAt(sampleGpsPoint(5, 260, -35), five).lie, "penalty_area");
+  assert.equal(lieAt(sampleGpsPoint(5, 200, 70), five).lie, "out_of_bounds");
+  assert.equal(lieAt(sampleGpsPoint(5, 350, 0), five).lie, "green");
+});
+
+test("GPS sample drafts resume into each simulator state", () => {
+  const features = sampleGpsCourse(GPS_REF, course.par).holes[0].features;
+  const resume = (state: SampleGpsDraft) => {
+    const draft = sampleGpsDraft(1, state);
+    for (const shot of draft.shots) if (shot.end && !shot.holed && shot.lie !== "green") assert.equal(shot.lie, lieAt(shot.end, features).lie, "each dot's lie is the map's");
+    return startHole(1, draft.tee, draft.pin, draft);
+  };
+  const green = resume("on_green");
+  assert.equal(green.onGreen, true);
+  assert.equal(green.done, false);
+  const penalty = resume("penalty");
+  assert.equal(penalty.done, false);
+  assert.equal(holeStep(penalty, { type: "drop", point: sampleGpsPoint(1, 210, 25) }, features).prompt?.kind, "penalty_area", "one drag into the water away from Penalty Area");
+  assert.equal(holeStep(penalty, { type: "penalty" }, features).prompt?.kind, "penalty", "the Penalty button asks Penalty");
+  const rundown = resume("rundown");
+  assert.equal(rundown.done, true);
+  assert.equal(rundown.hole.ending, "holed");
+  const picked = resume("picked_up");
+  assert.equal(picked.done, true);
+  assert.equal(picked.hole.ending, "picked_up");
+});
+
+test("GPS: the course route answers the sample course, or 409 when Course not ready", () => {
+  assert.equal(mockScoringReply(`/api/courses/${GPS_REF}/gps-scoring`, "GET", undefined), null, "no simulator open");
+  const gps = startGps();
+  const reply = mockScoringReply(`/api/courses/${GPS_REF}/gps-scoring`, "GET", undefined)!;
+  assert.equal(reply.status, 200);
+  assert.deepEqual(JSON.parse(reply.text), { ok: true, course: gps });
+  assert.equal(mockScoringReply("/api/courses/other-course/gps-scoring", "GET", undefined), null, "other courses go to the real server");
+  setMockGpsCourseReady(false);
+  const off = mockScoringReply(`/api/courses/${GPS_REF}/gps-scoring`, "GET", undefined)!;
+  assert.equal(off.status, 409);
+  assert.equal(JSON.parse(off.text).ok, false);
+});
+
+test("GPS: a marker set (POST) then GET gives it back; a change (PUT) adds a revision; a wrong revision is stale", () => {
+  startGps();
+  const base = `/api/rounds/shared/${GPS_ROUND}/markers`;
+  assert.deepEqual(JSON.parse(mockScoringReply(base, "GET", undefined)!.text), { ok: true, markers: [] });
+  const set = JSON.parse(mockScoringReply(base, "POST", { hole: 3, kind: "tee", lat: 33.8, lng: -116.4, shared: false })!.text);
+  assert.equal(set.ok, true);
+  assert.equal(set.status, "saved");
+  assert.equal(set.marker.hole, 3);
+  assert.equal(set.marker.kind, "tee");
+  assert.deepEqual(set.marker.point, { lat: 33.8, lng: -116.4 });
+  assert.equal(set.marker.shared, false);
+  assert.equal(set.marker.revision, 1);
+  assert.deepEqual(JSON.parse(mockScoringReply(base, "GET", undefined)!.text).markers, [set.marker]);
+  assert.equal(JSON.parse(mockScoringReply(base, "POST", { hole: 3, kind: "tee", lat: 33.81, lng: -116.4, shared: false })!.text).status, "already_set");
+  const changed = JSON.parse(mockScoringReply(`${base}/${set.marker.id}`, "PUT", { lat: 33.801, lng: -116.4, expectedRevision: 1 })!.text);
+  assert.equal(changed.status, "changed");
+  assert.equal(changed.marker.revision, 2);
+  assert.equal(JSON.parse(mockScoringReply(`${base}/${set.marker.id}`, "PUT", { lat: 33.802, lng: -116.4, expectedRevision: 1 })!.text).status, "stale");
+  assert.equal(mockScoringReply(base, "POST", { hole: 3, kind: "flag", lat: 33.8, lng: -116.4, shared: false })!.status, 400);
+});
+
+test("GPS: a shots PUT then GET gives the hole back; a broken hole is 400", () => {
+  startGps();
+  const path = `/api/rounds/shared/${GPS_ROUND}/shots`;
+  assert.deepEqual(JSON.parse(mockScoringReply(path, "GET", undefined)!.text), { ok: true, holes: [] });
+  const hole = sampleGpsDraft(1, "rundown");
+  const put = mockScoringReply(path, "PUT", { hole })!;
+  assert.equal(put.status, 200);
+  assert.deepEqual(JSON.parse(put.text), { ok: true });
+  assert.deepEqual(JSON.parse(mockScoringReply(path, "GET", undefined)!.text), { ok: true, holes: [hole] });
+  assert.equal(mockScoringReply(path, "PUT", { hole: { hole: 1 } })!.status, 400);
+});
+
+test("GPS: No signal makes shots PUTs and marker saves fail with no HTTP status", () => {
+  startGps();
+  setMockGpsSignal(false);
+  const base = `/api/rounds/shared/${GPS_ROUND}`;
+  assert.throws(() => mockScoringReply(`${base}/shots`, "PUT", { hole: sampleGpsDraft(1, "rundown") }), /Network request failed/);
+  assert.throws(() => mockScoringReply(`${base}/markers`, "POST", { hole: 1, kind: "tee", lat: 33.8, lng: -116.4, shared: false }), /Network request failed/);
+  setMockGpsSignal(true);
+  assert.equal(mockScoringReply(`${base}/shots`, "PUT", { hole: sampleGpsDraft(1, "rundown") })!.status, 200);
+  assert.equal(JSON.parse(mockScoringReply(`${base}/shots`, "GET", undefined)!.text).holes.length, 1);
+});
+
+test("GPS: markers can start saved (Tee and pin saved), and stopping the simulator forgets everything", () => {
+  const gps = startGps(true);
+  const markers = JSON.parse(mockScoringReply(`/api/rounds/shared/${GPS_ROUND}/markers`, "GET", undefined)!.text).markers as { hole: number; kind: string }[];
+  assert.equal(markers.length, 36);
+  assert.ok(gps.holes.every((h) => markers.some((m) => m.hole === h.number && m.kind === "tee") && markers.some((m) => m.hole === h.number && m.kind === "pin")));
+  stopMockScoring();
+  startMockScoring({ saveFails: false });
+  assert.equal(mockScoringReply(`/api/rounds/shared/${GPS_ROUND}/markers`, "GET", undefined), null);
 });
