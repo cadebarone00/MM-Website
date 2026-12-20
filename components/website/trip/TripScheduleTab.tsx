@@ -72,7 +72,8 @@ export function TripScheduleTab({ data, round, sampleQuery }: { data: WebsiteTri
   // An editor stays mounted for the open round and for every round with unsaved changes (also once a round is gone from
   // the table, removed elsewhere: it keeps the draft and says so on Save, or closes itself when there is nothing to lose).
   const editors = editable ? [...new Set([...(round ? [round] : []), ...unsaved])] : [];
-  const newRound = editors.includes(NEW);
+  // A new round's row: while its editor has a draft (there is room for one, or it is already being filled in).
+  const newRound = editors.includes(NEW) && (schedule.canAdd || unsaved.includes(NEW));
   // Own saves so far: an unsaved round on the same day as a round just added here takes the day's new round count.
   const [ownSaves, setOwnSaves] = useState(0);
   const add = editable && schedule.canAdd ? <Link className={hq.button} href={roundHref("new")} scroll={false} replace>+ Add round</Link> : undefined;
@@ -98,9 +99,10 @@ export function TripScheduleTab({ data, round, sampleQuery }: { data: WebsiteTri
     const { from, key, tee, yards: shown, flash: text } = saved;
     // A round that moved days shifts others' keys, so yards kept for them no longer fit.
     setSavedYards((kept) => ({ ...(from && from !== key ? {} : kept), ...(shown !== null ? { [key]: { tee, yards: shown } } : {}) }));
-    setFlash(text ? { key, text } : null);
-    if (here.current === (from ?? NEW) && key !== from) go(roundHref(key));
-    setOwnSaves((n) => n + 1);
+    // Another round's notice stays; this round's is replaced (or cleared).
+    setFlash((old) => text ? { key, text } : old && old.key !== key ? old : null);
+    // The viewer follows a round saved under a new key, and is taken to a round saved from its row when it has a notice.
+    if ((here.current === (from ?? NEW) && key !== from) || (text && here.current !== key)) go(roundHref(key));
     router.refresh();
   }, [go, roundHref, router]);
   const onRemoved = useCallback((key: string) => {
@@ -108,9 +110,12 @@ export function TripScheduleTab({ data, round, sampleQuery }: { data: WebsiteTri
     if (here.current === key) go(roundHref(followRound(here.current, key)));
     router.refresh();
   }, [go, roundHref, router]);
-  const onChanged = useCallback(() => { setOwnSaves((n) => n + 1); router.refresh(); }, [router]);
-  // The open round was removed on another device and the panel had nothing unsaved: close it.
-  const onGone = useCallback(() => { if (here.current && here.current !== NEW) go(roundHref(null)); }, [go, roundHref]);
+  const onChanged = useCallback(() => router.refresh(), [router]);
+  const onOwnSave = useCallback(() => setOwnSaves((n) => n + 1), []);
+  // A round's row Save had something to say while another round was open: open that round.
+  const onShow = useCallback((key: string) => { if (here.current !== null && here.current !== key) go(roundHref(key)); }, [go, roundHref]);
+  // The open round was removed on another device and its panel had nothing unsaved: close it (only if it is the one open).
+  const onGone = useCallback((key: string) => { if (here.current === key && key !== NEW) go(roundHref(null)); }, [go, roundHref]);
 
   // Don't lose unsaved rounds: links that leave this tab (other tabs, the rest of the page) ask first, and do nothing
   // while a save runs; reloading or closing the page asks the browser's way. Clicking another round, or Add round, keeps
@@ -176,18 +181,23 @@ export function TripScheduleTab({ data, round, sampleQuery }: { data: WebsiteTri
           roundKey={key === NEW ? null : key} row={schedule.days.flatMap((d) => d.rows).find((r) => r.key === key) ?? null}
           values={values} basis={basis} tripId={data.trip.id} players={data.players} local={data.sample} save={save} busy={busy} stopped={stopped}
           flash={flash && flash.key === key ? flash.text : null} ownSaves={ownSaves} othersUnsaved={unsaved.some((other) => other !== key)}
-          onSaved={onSaved} onRemoved={onRemoved} onChanged={onChanged} onGone={onGone} onReload={reload} />)}
+          onSaved={onSaved} onRemoved={onRemoved} onChanged={onChanged} onSlotGone={onGone} onSlotShow={onShow} onOwnSave={onOwnSave} onReload={reload} />)}
         {!editors.includes(round ?? "") && (open ? <TripRoundPanel row={open} /> : <NoRound />)}
       </aside>
     </div>
   </>;
 }
 
-type SlotProps = Omit<RoundEditorProps, "onStatus"> & { slot: string; open: boolean; onSlotStatus: (key: string, status: RoundStatus | null) => void };
+type SlotProps = Omit<RoundEditorProps, "onStatus" | "onGone" | "onShow"> & {
+  slot: string; open: boolean;
+  onSlotStatus: (key: string, status: RoundStatus | null) => void; onSlotGone: (key: string) => void; onSlotShow: (key: string) => void;
+};
 /** One round's editor, kept mounted (hidden) while another round is open so its unsaved changes stay. */
-function EditorSlot({ slot, open, onSlotStatus, ...editor }: SlotProps) {
+function EditorSlot({ slot, open, onSlotStatus, onSlotGone, onSlotShow, ...editor }: SlotProps) {
   const onStatus = useCallback((status: RoundStatus | null) => onSlotStatus(slot, status), [slot, onSlotStatus]);
-  return <div hidden={!open} data-open={open ? "" : undefined}><TripRoundEditor {...editor} onStatus={onStatus} /></div>;
+  const onGone = useCallback(() => onSlotGone(slot), [slot, onSlotGone]);
+  const onShow = useCallback(() => onSlotShow(slot), [slot, onSlotShow]);
+  return <div hidden={!open} data-open={open ? "" : undefined}><TripRoundEditor {...editor} onStatus={onStatus} onGone={onGone} onShow={onShow} /></div>;
 }
 
 type OnCell = (key: string, cell: HTMLElement | null) => void;

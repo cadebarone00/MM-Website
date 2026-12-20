@@ -64,7 +64,9 @@ try {
   const day = panel.locator('select[id^="round-day"]');
   const openRow = page.locator('#trip-panel tr[aria-current="true"]');
   // A round's Save button lives in its own row, far right, only while that round has unsaved changes.
-  const rowSave = (row) => row.getByRole("button", { name: "Save", exact: true });
+  const SAVE = /^Save (Round \d+|new round)$/;
+  const rowSave = (row) => row.getByRole("button", { name: SAVE });
+  const allSaves = () => page.locator("#trip-panel tbody").getByRole("button", { name: SAVE });
   const rowTexts = () => page.evaluate(() => [...document.querySelectorAll("#trip-panel tbody tr:has(td):not(aside *)")].map((tr) => tr.innerText.replace(/\s+/g, " ").trim()));
   const param = (name) => new URL(page.url()).searchParams.get(name);
   // React has taken over a server-drawn element (it carries React's own fields), so clicks and picks on it are heard.
@@ -138,14 +140,14 @@ try {
   await page.locator('[aria-label="Courses found"] button').first().click(T);
   await panel.getByRole("button", { name: "Change course" }).waitFor(T);
   assert.equal(await saved.textContent(), "Unsaved changes", "a new round with a course is dirty");
-  await panel.locator('input[name="round-tee"]').first().waitFor(T);
+  await panel.locator('input[name^="round-tee"]').first().waitFor(T);
   const teeTable = await panel.locator("table").innerText();
   console.log("tees:", teeTable.replace(/\s+/g, " "));
   for (const t of TEES) {
     assert.ok(teeTable.includes(t.name), `${t.name} tee listed`);
     assert.ok(teeTable.includes(t.rating.toFixed(1)) && teeTable.includes(String(t.slope)), `${t.name} rating and slope shown`);
   }
-  const radios = panel.locator('input[name="round-tee"]');
+  const radios = panel.locator('input[name^="round-tee"]');
   assert.equal(await radios.first().isChecked(), true, "first tee picked for a new course");
   await radios.nth(1).check(); // Blue
   await panel.getByRole("button", { name: "+ Add tee time" }).click();
@@ -202,8 +204,8 @@ try {
   await page.evaluate(() => document.querySelector('nav[aria-label="Breadcrumb"]').parentElement.removeAttribute("data-mod"));
 
   // 4. Edit: change the tee to Black, save; the row follows.
-  await panel.locator('input[name="round-tee"]').first().waitFor(T);
-  await panel.locator('input[name="round-tee"]').nth(0).check();
+  await panel.locator('input[name^="round-tee"]').first().waitFor(T);
+  await panel.locator('input[name^="round-tee"]').nth(0).check();
   assert.equal(await saved.textContent(), "Unsaved changes");
   await rowSave(openRow).click(T);
   await page.waitForFunction(() => document.querySelector("#trip-panel aside [data-open] [data-state]")?.textContent === "All changes saved", null, T);
@@ -219,7 +221,9 @@ try {
   await panel.getByRole("button", { name: "Throw away changes" }).click(T);
   await page.waitForFunction(() => document.querySelector("#trip-panel aside [data-open] [data-state]")?.textContent === "All changes saved", null, T);
 
-  // 5. Remove it (confirm first), back to the rows from before.
+  // 5. Remove it (confirm first), back to the rows from before. It has an unsaved change when removed: that goes with it.
+  await panel.getByRole("group", { name: "Starts on hole" }).getByRole("button", { name: "1", exact: true }).click(T);
+  await rowSave(openRow).waitFor(T);
   await panel.getByRole("button", { name: "Remove round" }).click(T);
   const confirmText = await panel.locator('[role="alertdialog"] p').textContent();
   console.log("confirm:", confirmText);
@@ -229,6 +233,14 @@ try {
   await page.waitForURL((u) => !u.searchParams.get("round") && u.searchParams.get("sample") === "1", T);
   await page.waitForFunction((n) => document.querySelectorAll("#trip-panel tbody tr:has(td):not(aside *)").length === n, before.length, T);
   assert.deepEqual(await rowTexts(), before, "back to the rows from before");
+  // Nothing is left counted as unsaved: no Save button anywhere, and another tab opens without the leave question.
+  assert.equal(await allSaves().count(), 0, "the removed round's unsaved change went with it");
+  await page.getByRole("tab", { name: /Players/ }).click(T);
+  await page.waitForURL((u) => u.searchParams.get("tab") === "players", T);
+  await page.getByRole("tab", { name: /Golf Schedule/ }).click(T);
+  await page.waitForURL((u) => (u.searchParams.get("tab") ?? "schedule") === "schedule", T);
+  await hydrated(page.getByRole("link", { name: "+ Add round" }));
+  assert.deepEqual(await rowTexts(), before, "still the rows from before (sample edits live in memory on this tab)");
 
   // 6. Several rounds can have unsaved changes at once: each row gets its own Save, clicking another round asks nothing,
   // and only leaving the tab asks.
@@ -257,7 +269,7 @@ try {
   assert.equal(await rowSave(rows.nth(two)).count(), 0, "the second round has nothing to save yet");
   await toggleStart();
   await rowSave(rows.nth(two)).waitFor(T);
-  assert.equal(await page.locator("#trip-panel tbody").getByRole("button", { name: "Save", exact: true }).count(), 2, "both rounds need their own Save");
+  assert.equal(await allSaves().count(), 2, "both rounds need their own Save");
   await shot("two-unsaved");
   // Leaving the tab asks; staying keeps both drafts.
   await page.getByRole("tab", { name: /Players/ }).click(T);
@@ -270,7 +282,7 @@ try {
   await page.getByRole("link", { name: "+ Add round" }).click(T);
   await page.waitForURL((u) => u.searchParams.get("round") === "new", T);
   assert.equal(await question.count(), 0, "Add round asks nothing");
-  assert.equal(await page.locator("#trip-panel tbody").getByRole("button", { name: "Save", exact: true }).count(), 2);
+  assert.equal(await allSaves().count(), 2);
   // Save the first round from its own row while the new round is open: only that round is saved.
   await rowSave(rows.nth(one)).click(T);
   await rowSave(rows.nth(one)).waitFor({ state: "detached", ...T });
@@ -286,7 +298,7 @@ try {
   assert.equal(await saved.textContent(), "Unsaved changes", "the second round kept its draft while other rounds were open");
   await panel.getByRole("button", { name: "Throw away changes" }).click(T);
   await page.waitForFunction(() => document.querySelector("#trip-panel aside [data-open] [data-state]")?.textContent === "All changes saved", null, T);
-  assert.equal(await page.locator("#trip-panel tbody").getByRole("button", { name: "Save", exact: true }).count(), 0, "nothing left unsaved");
+  assert.equal(await allSaves().count(), 0, "nothing left unsaved");
   // Put the first round back the way the sample had it, so the rest of the run reads the same rows.
   await clickRow(one);
   await page.waitForURL((u) => u.searchParams.get("round") === first, T);

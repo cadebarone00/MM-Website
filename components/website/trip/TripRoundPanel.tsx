@@ -70,6 +70,10 @@ export type RoundEditorProps = {
   onReload: () => void;
   /** Own saves on this page so far (any round). */
   ownSaves: number;
+  /** This editor's save was just accepted (before its pars are confirmed), so other unsaved rounds can follow it at once. */
+  onOwnSave: () => void;
+  /** Bring this round on screen: its save was pressed from its row while another round was open, and it has something to say. */
+  onShow: () => void;
   /** Another round has unsaved changes: this one can't be removed or moved to another day until they are saved (both shift
    * other rounds' places). */
   othersUnsaved: boolean;
@@ -217,7 +221,9 @@ export function TripRoundEditor(props: RoundEditorProps) {
 
   const saveRound = async () => {
     if (!canSave || !draft.course) return;
-    if (key && draft.day !== opening.day && props.othersUnsaved) { setProblem("Save your other unsaved rounds first, then move this round to another day."); return; }
+    if (key && draft.day !== opening.day && props.othersUnsaved) {
+      setProblem("Save or throw away your other unsaved rounds first, then move this round to another day."); props.onShow(); return;
+    }
     setProblem(null); setWorking("saving");
     const done: { key?: string; after?: Values; full?: boolean } = {};
     const { outcome, changed } = await saveChecked((now) => {
@@ -230,8 +236,11 @@ export function TripRoundEditor(props: RoundEditorProps) {
     if (outcome.kind !== "saved" || !done.key || !done.after) {
       setWorking(null);
       setProblem(changed ? null : outcome.kind === "nothing" && done.full ? "That day already has 2 rounds. Pick another day." : problemOf(outcome));
+      // Pressed from its row while another round was open: show why it didn't save. (Busy = another save is running; nothing to say.)
+      if (outcome.kind !== "busy") props.onShow();
       return;
     }
+    props.onOwnSave();
     let flash: string | null = null;
     const pars = tees?.status === "ready" ? tees.pars : null;
     const number = tripSchedule(done.after, basis).slots.find((slot) => slot.key === done.key)?.number;
@@ -247,10 +256,13 @@ export function TripRoundEditor(props: RoundEditorProps) {
 
   const remove = async () => {
     if (!key) return;
+    // Asked again here: another round may have got unsaved changes while this question was open.
+    if (props.othersUnsaved) { setConfirmRemove(false); setProblem("Save or throw away your other unsaved rounds first, then remove this one."); return; }
     setConfirmRemove(false); setProblem(null); setWorking("removing");
     const { outcome, changed } = await saveChecked((now) => { const patch = removeRoundSlot(now, basis, key); return Object.keys(patch).length ? patch : null; });
     setWorking(null);
-    if (outcome.kind === "saved") props.onRemoved(key); else if (!changed) setProblem(problemOf(outcome));
+    // Removed: whatever was unsaved on it goes with it, so this editor has nothing left to guard.
+    if (outcome.kind === "saved") { setMoved(true); props.onRemoved(key); } else if (!changed) setProblem(problemOf(outcome));
   };
 
   const setUnlocked = async (open: boolean) => {
@@ -268,7 +280,8 @@ export function TripRoundEditor(props: RoundEditorProps) {
   const saving = working === "saving";
   return <Panel title={row ? `Round ${row.number}` : key ? "Round" : "New round"}>
     {props.saveSlot && (dirty || saving) && createPortal(
-      <button type="button" className={`${hq.button} ${hq.primary} ${s.primary} ${s.rowSave}`} onClick={() => void saveRound()} disabled={!canSave}>{saving ? "Saving…" : "Save"}</button>,
+      <button type="button" className={`${hq.button} ${hq.primary} ${s.primary} ${s.rowSave}`} onClick={() => void saveRound()} disabled={!canSave}
+        aria-label={row ? `Save Round ${row.number}` : "Save new round"}>{saving ? "Saving…" : "Save"}</button>,
       props.saveSlot)}
     <div className={s.editor}>
       <div className={`${c.savedLine} ${s.savedLine}`} data-state={state} role="status">{state === "saving" ? "Saving…" : state === "waiting" ? "Unsaved changes" : savedText}</div>
@@ -298,7 +311,7 @@ export function TripRoundEditor(props: RoundEditorProps) {
       </Field>
       {draft.course && <Field label="Tee box">
         {!draft.course.ref ? <p className={s.fieldNote}>Set this round&apos;s pars in the app.</p>
-          : <RoundTeeTable course={tees ?? { status: "loading" }} value={draft.tee} onChange={(tee) => change({ tee })} disabled={frozen || roundLocked} />}
+          : <RoundTeeTable course={tees ?? { status: "loading" }} value={draft.tee} onChange={(tee) => change({ tee })} disabled={frozen || roundLocked} name={`round-tee-${key ?? "new"}`} />}
       </Field>}
       <Field label="Day" htmlFor={dayId}>
         <select id={dayId} className={hq.filterInput} value={draft.day} onChange={(event) => change({ day: Number(event.target.value) })} disabled={frozen || roundLocked}>
