@@ -45,9 +45,10 @@ test("a par 3's settled view (balls on the green) still looks the way the hole p
   assert.ok(onScreen(view.eye, view.target, { x: 0, y: 0, z: -150 }, 42, 1.6).front);
 });
 
-test("the tee view sits behind the tee and looks down the hole", () => {
+test("the tee view is the player's view: just behind the tee at head height, looking down the hole", () => {
   const view = teeView({ x: 0, z: 0 }, { x: 0, z: -300 }, flatGround);
-  assert.ok(view.eye.z > 0 && view.eye.y > 10 && view.target.z < -50);
+  assert.ok(view.eye.z > 3 && view.eye.z < 10 && view.eye.y > 1.5 && view.eye.y < 3.5 && view.target.z < -50);
+  assert.ok(onScreen(view.eye, view.target, { x: 0, y: 0, z: 0 }, 42, 1.6).front, "the tee itself is in front of the camera");
 });
 
 test("pointers: nothing for a ball on screen, an edge spot and a direction for one that is not", () => {

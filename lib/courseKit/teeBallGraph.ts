@@ -82,11 +82,15 @@ function unit(v: World): World {
   return { x: v.x / length, y: v.y / length, z: v.z / length };
 }
 
-/** The view at the start: behind and above the tee, looking down the hole (within the 3D view's own tilt limit). */
+/**
+ * The view at the start, the player's view (owner 2026-12-20): a few steps behind the tee at about head height, looking
+ * down the hole and a little up, so every ball is seen leaving from the same spot.
+ */
 export function teeView(tee: Flat, toward: Flat, heightAt: (x: number, z: number) => number): { eye: World; target: World } {
-  const d = heading(tee, toward), ahead = Math.min(150, Math.max(60, d.length * 0.6));
-  const ex = tee.x - d.dx * 24, ez = tee.z - d.dz * 24, tx = tee.x + d.dx * ahead, tz = tee.z + d.dz * ahead;
-  return { eye: { x: ex, y: heightAt(tee.x, tee.z) + 17, z: ez }, target: { x: tx, y: heightAt(tx, tz), z: tz } };
+  const d = heading(tee, toward), ahead = Math.min(220, Math.max(80, d.length * 0.7));
+  const ex = tee.x - d.dx * 6, ez = tee.z - d.dz * 6, tx = tee.x + d.dx * ahead, tz = tee.z + d.dz * ahead;
+  const teeGround = heightAt(tee.x, tee.z);
+  return { eye: { x: ex, y: Math.max(teeGround, heightAt(ex, ez)) + 2.4, z: ez }, target: { x: tx, y: teeGround + 7, z: tz } };
 }
 
 /**

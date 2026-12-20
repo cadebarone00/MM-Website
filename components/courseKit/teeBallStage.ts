@@ -17,7 +17,9 @@ export type TeeBallState = "ready" | "playing" | "done";
 export type TeeBallStage = { play(): void; dispose(): void };
 
 const LEAD_IN_SECONDS = 0.7; // the camera eases to the tee before anything flies
-const HEAD_PX = 7, TRACER_PX = 2.5;
+const HEAD_PX = 7, TRACER_PX = 2.5, TRACER_OPACITY = 0.95;
+// Once the last ball is down the tracers fade away, leaving only the balls (owner 2026-12-20).
+const FADE_SECONDS = 1;
 // The landed balls are glossy spheres lying on the ground, far bigger than a real ball (the look of a TV shot chart,
 // owner 2026-12-20). They are real 3D things, so they grow and get clearer as the view moves in; from far away they
 // never shrink below a few pixels, so they can always be found.
@@ -53,7 +55,7 @@ export function startTeeBallStage(opts: {
   const group = new T.Group();
   scene.add(group);
 
-  const tracerLook = new LineMaterial({ color: "#ffffff", linewidth: TRACER_PX, transparent: true, opacity: 0.95, depthTest: false });
+  const tracerLook = new LineMaterial({ color: "#ffffff", linewidth: TRACER_PX, transparent: true, opacity: TRACER_OPACITY, depthTest: false });
   const headMap = dotTexture("#ffffff"), ballShape = new T.SphereGeometry(1, 28, 20);
   const textures: T.Texture[] = [headMap], materials: T.Material[] = [tracerLook];
   const plan = opts.shots.map((shot) => {
@@ -139,10 +141,11 @@ export function startTeeBallStage(opts: {
   let startedAt: number | null = null, from: { eye: World; target: World } | null = null, views: { start: { eye: World; target: World }; end: { eye: World; target: World } } | null = null;
   let controlsWere = controls.enabled, disposed = false;
   // While a graphic is up, scrolling moves in on whatever the mouse is over (a ball), not on the middle of the view.
-  const zoomedToCursor = controls.zoomToCursor;
+  const zoomedToCursor = controls.zoomToCursor, tiltLimit = controls.maxPolarAngle;
   controls.zoomToCursor = true;
   const reset = () => {
     for (const p of plan) { p.line.visible = false; p.head.visible = false; p.ball.visible = false; p.landed = false; p.mark.hidden = true; delete p.mark.dataset.open; }
+    tracerLook.opacity = TRACER_OPACITY;
   };
   const land = (p: (typeof plan)[number]) => {
     p.landed = true; p.head.visible = false; p.ball.visible = true; sizeBalls(); p.line.geometry.instanceCount = Infinity; p.mark.hidden = false;
@@ -171,10 +174,16 @@ export function startTeeBallStage(opts: {
       p.line.visible = true; p.line.geometry.instanceCount = Math.max(1, Math.ceil(along));
       p.head.visible = true; p.head.position.set(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f);
     }
+    if (t >= longest) {
+      const left = 1 - (t - longest) / FADE_SECONDS;
+      tracerLook.opacity = TRACER_OPACITY * Math.max(0, left);
+      if (left <= 0) for (const p of plan) p.line.visible = false;
+    }
     placeMarks();
-    if (t >= followEnd) {
+    if (t >= followEnd && t >= longest + FADE_SECONDS) {
       startedAt = null;
       controls.enabled = controlsWere;
+      controls.maxPolarAngle = tiltLimit;
       opts.onState("done");
     }
     return true;
@@ -197,6 +206,7 @@ export function startTeeBallStage(opts: {
       from = { eye: { x: camera.position.x, y: camera.position.y, z: camera.position.z }, target: { x: controls.target.x, y: controls.target.y, z: controls.target.z } };
       if (startedAt === null) controlsWere = controls.enabled;
       controls.enabled = false; // nobody steers while it plays; handed back when it settles
+      controls.maxPolarAngle = Math.PI * 0.4995; // the player's view is nearly level, lower than the view's usual tilt limit
       startedAt = performance.now();
       opts.onState("playing");
       tools.redraw();
@@ -206,7 +216,7 @@ export function startTeeBallStage(opts: {
       disposed = true;
       stopFrames();
       if (startedAt !== null) controls.enabled = controlsWere;
-      controls.zoomToCursor = zoomedToCursor;
+      controls.zoomToCursor = zoomedToCursor; controls.maxPolarAngle = tiltLimit;
       scene.remove(group);
       for (const p of plan) { p.geometry.dispose(); p.mark.remove(); }
       ballShape.dispose();
