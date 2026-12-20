@@ -25,7 +25,7 @@
 - The server takes the profile id from the login, never from the request body. A missing table or function answers 503 `not_set_up`, never a crash.
 - SQL is additive only, in a new file the owner runs. No commits to `main`; work on the plan's own branch.
 - Copy rules: never join info with "·"; even par is "E"; never "crew"; headings and labels in Spectral (Barlow only for tiny labels); 16px side gutter; Balata colors are green, cream and gold (`mobile/src/theme`), maroon only in the Maroon Masters look.
-- Exact button and prompt copy (spec): `Tee Saved`, `Pin Saved`, `Putting?`, `Penalty?`, `Holed Out?`, `Lost / OB`, `Picked up / Conceded`, `Manual Score`, `Keep Editing`, `Submit Hole`. Rundown rows in this order: `Fairway hit`, `Green hit`, `Putts`, `Your score`, then the partner's score when attesting.
+- Exact button and prompt copy (spec): `Tee Saved`, `Pin Saved`, `Putting?`, `Holed Out?`, `Out of Bounds` (`Stroke and Distance`, `Cancel`), `Penalty Area` (`Drop`, `Stroke and Distance`, `Play Shot`, `Cancel`), `Penalty` (button and question: `Drop`, `Stroke and Distance`, `Cancel`; owner 2026-12-19, Task 10), `Picked up / Conceded`, `Manual Score`, `Keep Editing`, `Submit Hole`. Rundown rows in this order: `Fairway hit`, `Green hit`, `Putts`, `Your score`, then the partner's score when attesting.
 - Every new screen state gets a control in the `/dev` simulator (Task 9).
 - Phone-only rounds (`/rounds/phone`, used when shared rounds are not installed) do not get GPS scoring: tees and pins need a server round.
 

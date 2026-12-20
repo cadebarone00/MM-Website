@@ -38,7 +38,7 @@ const HINTS: Record<HoleState, string> = {
   none: "Tap GPS Scoring on hole 1, set the tee, then the pin.",
   markers: "Tap GPS Scoring on any hole: the tee and pin are already saved.",
   on_green: "Tap GPS Scoring on hole 1: two shots in, now putting.",
-  penalty: "Tap GPS Scoring on hole 1, then drag your next shot onto the blue water to see Penalty?",
+  penalty: "Tap GPS Scoring on hole 1, then drag your next shot onto the blue water to see Penalty Area, or tap Penalty to see Penalty.",
   rundown: "Tap GPS Scoring on hole 1: the rundown of a holed 4.",
   picked_up: "Tap GPS Scoring on hole 1: picked up, type a score in the rundown.",
 };

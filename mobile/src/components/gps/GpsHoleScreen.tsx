@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { CourseMapFeature } from "@/lib/platform/golfGps/courseMap/features";
 import type { GolfCoordinate } from "@/lib/platform/golfGps/domain";
 import { holeCardFromShots, type HoleCard } from "@/lib/platform/golfGps/shots/card";
-import { holeStep, liveDistance, moveAllowed, startHole, type HoleAction, type HoleFlow } from "@/lib/platform/golfGps/shots/flow";
+import { holeStep, liveDistance, moveAllowed, PENALTY_CHOICES, penaltyAllowed, startHole, type HoleAction, type HoleFlow, type PenaltyChoice } from "@/lib/platform/golfGps/shots/flow";
 import { defaultMarkerSpots, markersForHole } from "@/lib/platform/golfGps/shots/markers";
 import { gpsStrokes, isWholeScore, pinDistance, shotStart, type HoleShots } from "@/lib/platform/golfGps/shots/model";
 import { HoleMap } from "~/components/gps/HoleMap.tsx";
@@ -21,6 +21,9 @@ const MOVE_UNDER_RUNDOWN = "Tap Keep Editing to move a shot.";
 /** The panel under the map never changes height, so the map keeps one size in every state. */
 const PANEL_BODY = 236;
 const HEADER = 64;
+
+const QUESTION = { putting: "Putting?", holed_out: "Holed Out?", penalty_area: "Penalty Area", out_of_bounds: "Out of Bounds", penalty: "Penalty" } as const;
+const CHOICE_LABEL: Record<PenaltyChoice, string> = { drop: "Drop", stroke_and_distance: "Stroke and Distance", play: "Play Shot", cancel: "Cancel" };
 
 type Setting = { kind: "tee" | "pin"; point: GolfCoordinate | null; moving: boolean };
 const distanceText = (d: { value: number; unit: "yd" | "ft" }) => `${d.value} ${d.unit}`;
@@ -206,14 +209,25 @@ export function GpsHoleScreen({ visible, hole, par, gps, partnerName, partnerStr
       </View>
     );
   } else if (flow && prompt) {
-    const question = prompt.kind === "putting" ? "Putting?" : prompt.kind === "holed_out" ? "Holed Out?" : "Penalty?";
+    const yesNo = prompt.kind === "putting" || prompt.kind === "holed_out";
+    // Penalty questions: their buttons in order, two to a row (the first is the primary one), inside the same fixed area.
+    const choices = yesNo ? [] : PENALTY_CHOICES[prompt.kind];
+    const rows = [choices.slice(0, 2), choices.slice(2)].filter((row) => row.length > 0);
     body = (
       <View style={styles.bodyFill}>
-        <Text style={styles.question} accessibilityRole="header">{question}</Text>
-        <View style={styles.row}>
-          <PanelButton label="Yes" primary onPress={() => act({ type: "answer", yes: true })} />
-          <PanelButton label="No" onPress={() => act({ type: "answer", yes: false })} />
-        </View>
+        <Text style={styles.question} accessibilityRole="header">{QUESTION[prompt.kind]}</Text>
+        {yesNo ? (
+          <View style={styles.row}>
+            <PanelButton label="Yes" primary onPress={() => act({ type: "answer", yes: true })} />
+            <PanelButton label="No" onPress={() => act({ type: "answer", yes: false })} />
+          </View>
+        ) : rows.map((row, r) => (
+          <View key={r} style={styles.row}>
+            {row.map((choice) => (
+              <PanelButton key={choice} label={CHOICE_LABEL[choice]} primary={choice === choices[0]} onPress={() => act({ type: "choose", choice })} />
+            ))}
+          </View>
+        ))}
       </View>
     );
   } else if (flow && flow.done) {
@@ -227,7 +241,7 @@ export function GpsHoleScreen({ visible, hole, par, gps, partnerName, partnerStr
       <View style={styles.bodyFill}>
         <Text style={styles.live} accessibilityLiveRegion="polite">{liveLine}</Text>
         <View style={styles.row}>
-          <PanelButton label="Lost / OB" onPress={() => act({ type: "lost_ob" })} />
+          <PanelButton label="Penalty" disabled={!flow || !penaltyAllowed(flow)} onPress={() => act({ type: "penalty" })} />
           <PanelButton label="Picked up / Conceded" onPress={() => act({ type: "pick_up" })} />
         </View>
         <View style={styles.row}>

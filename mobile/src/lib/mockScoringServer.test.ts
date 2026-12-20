@@ -155,7 +155,8 @@ test("GPS sample drafts resume into each simulator state", () => {
   assert.equal(green.done, false);
   const penalty = resume("penalty");
   assert.equal(penalty.done, false);
-  assert.equal(holeStep(penalty, { type: "drop", point: sampleGpsPoint(1, 210, 25) }, features).prompt?.kind, "penalty", "one drag into the water away from Penalty?");
+  assert.equal(holeStep(penalty, { type: "drop", point: sampleGpsPoint(1, 210, 25) }, features).prompt?.kind, "penalty_area", "one drag into the water away from Penalty Area");
+  assert.equal(holeStep(penalty, { type: "penalty" }, features).prompt?.kind, "penalty", "the Penalty button asks Penalty");
   const rundown = resume("rundown");
   assert.equal(rundown.done, true);
   assert.equal(rundown.hole.ending, "holed");

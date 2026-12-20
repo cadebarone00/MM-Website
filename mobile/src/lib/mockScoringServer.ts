@@ -134,7 +134,8 @@ export function sampleGpsMarkers(course: GpsScoringCourse, me: string): HoleMark
 export type SampleGpsDraft = "on_green" | "penalty" | "rundown" | "picked_up";
 /**
  * A hole being played, as the phone keeps it (gpsScoringStore drafts), that opens straight into a SIM state:
- * on the green (putting), one shot short of a Penalty? (the next drag into the water asks it), the rundown of a
+ * on the green (putting), one shot short of a Penalty Area (the next drag into the water asks it; the Penalty button
+ * asks Penalty about the fairway shot already there), the rundown of a
  * holed 4, or picked up (the rundown asks for a score).
  */
 export function sampleGpsDraft(hole: number, state: SampleGpsDraft): HoleShots {
