@@ -73,6 +73,8 @@ function stageOn(host: HTMLElement, view: CourseView, scenery: ReturnType<typeof
   const heightAt = (x: number, z: number) => tools.groundAt(x, -z) + SURFACE_LIFT;
   const greenSurface = (x: number, z: number) => tools.groundAt(x, -z) + GREEN_LIFT;
   const ends = viewTargets(view);
+  // The ground mesh's own extent in x and z (it never moves): pieces and drops stay on it, no margin past its edge.
+  const groundBox = new T.Box3().setFromObject(tools.ground);
 
   // The cups and flagsticks: in the scene from the start, shown only while Putt test is on.
   const pinSpots = sceneryPinSpots(view, project);
@@ -85,6 +87,7 @@ function stageOn(host: HTMLElement, view: CourseView, scenery: ReturnType<typeof
   const world: StageWorld = {
     host, canvas, scene, camera, controls, view, project, unproject, heightAt, greenSurface,
     groundSpot(ray) { const hit = ray.intersectObject(tools.ground)[0]; return hit ? { x: hit.point.x, z: hit.point.z } : null; },
+    onGround: (at) => at.x >= groundBox.min.x && at.x <= groundBox.max.x && at.z >= groundBox.min.z && at.z <= groundBox.max.z,
     facingDeg: (at) => sceneryFacing(ends, unproject(at)) ?? 0,
     pinSpots, pins,
     flyTo(position, target) {

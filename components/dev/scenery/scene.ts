@@ -944,7 +944,7 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
     draws: () => drawCount,
   };
   const stageOff = () => {
-    disposed = true; smallWaiting = []; fullWaiting = []; frameRuns.clear();
+    disposed = true; smallWaiting = []; fullWaiting = []; frameRuns.clear(); hostSize?.disconnect();
     renderer.domElement.removeEventListener("webglcontextlost", onLost); // before forceContextLoss, which fires it
     for (const p of stagePictures) { p.small?.dispose(); p.full?.dispose(); }
     photo.dispose();
@@ -956,6 +956,10 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
   lift();
   const resize = () => { renderer.setSize(host.clientWidth, host.clientHeight); camera.aspect = host.clientWidth / host.clientHeight; lift(); camera.updateProjectionMatrix(); dirty = true; };
   window.addEventListener("resize", resize);
+  // Stage (HQ whole course, owner 2026-12-20): HQ's host changes size without the window (the Build panel opens beside
+  // it), so follow the host itself. Skipped while the host has no size (hidden or not laid out yet).
+  const hostSize = stage ? new ResizeObserver(() => { if (host.clientWidth > 0 && host.clientHeight > 0) resize(); }) : null;
+  hostSize?.observe(host);
   return {
     counts: { buildings: data.buildings.length, trees: trees.length, palms: palms.length, shapes: shapes?.features.length ?? 0 },
     holes: holeNumbers,

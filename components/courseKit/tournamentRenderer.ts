@@ -75,6 +75,8 @@ export async function createTournament(view:CourseView,options:TournamentOptions
     /** Where a piece is right now (previews included) and how far it reaches. */
     spot(id:string){const e=entries.get(id);return e?{x:e.part.group.position.x,z:e.part.group.position.z,radius:reach(e.structure)}:null;},
     tick(seconds:number){entries.forEach(e=>e.part.tick?.(seconds));},
+    /** True when some built piece moves by itself (a piece with a tick, like waving flags), so a draw-on-demand scene must keep drawing. */
+    get moving(){for(const e of entries.values())if(e.part.tick)return true;return false;},
     dispose(){entries.forEach(e=>e.part.dispose());entries.clear();group.clear();},
   };
 }

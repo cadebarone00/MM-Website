@@ -25,6 +25,8 @@ export type StageWorld = {
   greenSurface(x: number, z: number): number;
   /** Exact spot the ray meets the ground, or null when it misses it. */
   groundSpot(ray: T.Raycaster): XZ | null;
+  /** Is this spot on ground a piece may stand on? Absent = everywhere (the course kit). */
+  onGround?(at: XZ): boolean;
   /** Which way a piece dropped at `at` turns, in degrees as the kit turns pieces (atan2(dx, dz), z = minus north): a target due south is 0, east 90, north 180, west 270. */
   facingDeg(at: XZ): number;
   pinSpots: XZ[];
@@ -154,6 +156,8 @@ export function createStageTools(world: StageWorld): {
     }
     return { x: levelHit.x, z: levelHit.z };
   }
+  /** A spot a piece may use, or null off the world's ground (the level plane goes on past the ground's edge). */
+  const usable = (at: XZ | null) => at && (!world.onGround || world.onGround(at)) ? at : null;
   function pieceUnder() {
     const hit = tournament ? ray.intersectObject(tournament.group, true)[0] : undefined;
     return hit && tournament ? tournament.idOf(hit.object) : null;
@@ -172,7 +176,7 @@ export function createStageTools(world: StageWorld): {
     if (pieceUnder() !== picked) return;
     const spot = tournament.spot(picked), structure = tournament.structureOf(picked);
     if (!spot || !structure) return;
-    const at = groundUnder(heightAt(spot.x, spot.z));
+    const at = usable(groundUnder(heightAt(spot.x, spot.z)));
     if (!at) return;
     // Holding the picked piece: the view stays still and the piece follows the pointer.
     drag = { id: picked, dx: spot.x - at.x, dz: spot.z - at.z, moved: false, structure };
@@ -186,8 +190,11 @@ export function createStageTools(world: StageWorld): {
     aim(e);
     const at = groundUnder(spot ? heightAt(spot.x, spot.z) : 0);
     if (!at) return;   // off the ground: the piece stays where it last was
+    // Where the piece itself would stand (the pointer plus the grab offset) must be on the world's ground too.
+    const to = usable({ x: at.x + drag.dx, z: at.z + drag.dz });
+    if (!to) return;
     drag.moved = true;
-    drag.structure = { ...drag.structure, position: world.unproject({ x: at.x + drag.dx, z: at.z + drag.dz }) };
+    drag.structure = { ...drag.structure, position: world.unproject(to) };
     tournament.preview(drag.structure);
     showRing();
   }
@@ -209,7 +216,7 @@ export function createStageTools(world: StageWorld): {
       aim(e);
       const id = pieceUnder();
       if (id) { edit.onPick(id); return; }
-      const at = world.groundSpot(ray) ?? groundUnder(0);
+      const at = usable(world.groundSpot(ray) ?? groundUnder(0));
       if (!at) return;   // off the ground: nothing is placed
       edit.onGround(world.unproject(at), world.facingDeg(at));
       return;
@@ -273,7 +280,9 @@ export function createStageTools(world: StageWorld): {
     tick(now) {
       if (disposed) return false;
       let moving = false;
-      if (tournament && !world.reducedMotion) { tournament.tick(now / 1000); moving = true; }
+      // Always ticked as before; it only asks for a draw when a piece in it actually moves (flags), so an empty or still
+      // tournament leaves a draw-on-demand scene idle. The course kit draws every frame anyway and ignores this.
+      if (tournament && !world.reducedMotion) { tournament.tick(now / 1000); if (tournament.moving) moving = true; }
       const ball = puttView.tick(now);
       // Once the camera has settled, it trails the ball toward the hole (until you grab the view yourself).
       if (ball && puttCup && following && !world.flying() && ball.rolling) camera.position.lerp(puttCamera(ball.at, puttCup, wanted), .045);
