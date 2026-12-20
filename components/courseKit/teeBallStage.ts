@@ -138,6 +138,9 @@ export function startTeeBallStage(opts: {
   // ---- Playing.
   let startedAt: number | null = null, from: { eye: World; target: World } | null = null, views: { start: { eye: World; target: World }; end: { eye: World; target: World } } | null = null;
   let controlsWere = controls.enabled, disposed = false;
+  // While a graphic is up, scrolling moves in on whatever the mouse is over (a ball), not on the middle of the view.
+  const zoomedToCursor = controls.zoomToCursor;
+  controls.zoomToCursor = true;
   const reset = () => {
     for (const p of plan) { p.line.visible = false; p.head.visible = false; p.ball.visible = false; p.landed = false; p.mark.hidden = true; delete p.mark.dataset.open; }
   };
@@ -203,6 +206,7 @@ export function startTeeBallStage(opts: {
       disposed = true;
       stopFrames();
       if (startedAt !== null) controls.enabled = controlsWere;
+      controls.zoomToCursor = zoomedToCursor;
       scene.remove(group);
       for (const p of plan) { p.geometry.dispose(); p.mark.remove(); }
       ballShape.dispose();
