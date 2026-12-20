@@ -47,7 +47,7 @@ export function TripArchive({ visible, trips, infoOf, finalOf, onOpenTrip, onClo
             </Pressable>
           )}
           {open ? open.trips.map(trip => (
-            <View key={trip.id} style={styles.yearRow}>
+            <View key={trip.id} style={styles.box}>
               <View style={styles.yearHead}>
                 <Text style={styles.year}>{trip.startDate.slice(0, 4)}</Text>
                 <Text style={styles.yearDates}>{tripDateRange(trip.startDate, trip.endDate)}</Text>
@@ -56,7 +56,7 @@ export function TripArchive({ visible, trips, infoOf, finalOf, onOpenTrip, onClo
             </View>
           )) : series.map(s => s.trips.length > 1
             ? <SeriesCard key={s.key} series={s} record={seriesTeamRecord(s.trips.map(finalOf))} onPress={() => setOpenKey(s.key)} />
-            : <TripCard key={s.key} trip={s.trips[0]} phase="past" info={infoOf(s.trips[0])} final={finalOf(s.trips[0])} onPress={() => openTrip(s.trips[0])} />)}
+            : <View key={s.key} style={styles.box}><TripCard trip={s.trips[0]} phase="past" info={infoOf(s.trips[0])} final={finalOf(s.trips[0])} onPress={() => openTrip(s.trips[0])} /></View>)}
           {!open && !series.length && <Text style={styles.empty}>No past trips</Text>}
         </ScrollView>
       </FullScreenPage>
@@ -125,8 +125,9 @@ const styles = StyleSheet.create({
   count: { alignItems: "center", minWidth: 40 },
   countNum: { fontFamily: fonts.bold, fontSize: 22, color: colors.goldBright },
   countLabel: { fontFamily: fonts.capsBold, fontSize: 9, letterSpacing: 1, color: "rgba(251,248,241,0.6)" },
-  yearRow: { gap: 6 },
-  yearHead: { flexDirection: "row", alignItems: "baseline", gap: 10, paddingHorizontal: 4 },
+  // Each past trip in its own box (owner 2026-12-20), the same look as a series' top card.
+  box: { paddingVertical: 6, paddingHorizontal: gutter, borderRadius: 18, borderWidth: 1, borderColor: "rgba(201,168,110,0.35)", backgroundColor: colors.maroon900 },
+  yearHead: { flexDirection: "row", alignItems: "baseline", gap: 10, paddingTop: 6, paddingBottom: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(201,168,110,0.35)" },
   year: { fontFamily: fonts.bold, fontSize: 28, color: colors.goldBright },
   yearDates: { fontFamily: fonts.regular, fontSize: 14, color: "rgba(251,248,241,0.7)" },
 });

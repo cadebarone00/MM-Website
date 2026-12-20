@@ -12451,6 +12451,25 @@ A stranger sees only the approved editorial pages, auth plumbing, necessary bran
 - **Not in this:** the other Home boxes' glass look (owner sends those one at a time).
 - **Done:** box shows on Trip Home in the Trip simulator (Indi / Match / Both, sample and real), pure helper tested, mobile typecheck passes.
 
+## Trip Home: teams by dragging, rename on Home — BUILT 2026-12-20 (owner request)
+**Side:** App (no SQL, no server change)
+- Home → Teams: the organizer / co-organizers get a grip on every player's row. Dragging it dims the page and shows both teams as drop boxes (plus Not On A Team for someone on a team); letting go over one saves. The page can't scroll meanwhile.
+- 2 Teams trips only. Manual teams anytime; Draft / Random once the draw is done. Locked teams stay locked; a captain / co-captain who leaves their team loses the role; once the competition has started the server refuses and says why.
+- Organizer / co-organizers tap the pencil by a team's name on Home: one pop-up with the name, a color wheel and a brightness bar. A wheel color is saved as #rrggbb in `teamColors` (the palette ids still work everywhere).
+- The invite link stays under Teams until every spot on the team list is taken.
+- The two teams sit side by side (no row numbers; Captain / Co-captain under the name).
+- Trip Settings → Players no longer picks teams or names them: just invites, members and roles. (Team Settings keeps its own team page.)
+
+## Predict odds follow trip settings — BUILT 2026-12-20 (owner report: teams picked, no Team tab)
+**Side:** Server
+- Saving trip settings that the odds use (teams, formats, schedule, courses, matches) asks for new odds, like a score does. Same one-run-a-minute limit. Colors and tee times don't.
+- Test players have 10 made-up rounds each on "Test Course" (`scripts/test-players/rounds.ts`; `--delete` takes them away).
+
+## Trip builder: invite page back, before Create Trip — BUILT 2026-12-20 (owner request)
+**Side:** App (no SQL, no server change)
+- The old invite page (search friends or @username, Suggested friends, Invite) is its own step right before the Create Trip page. "Add everything later" lands on it.
+- The trip doesn't exist yet, so Invite marks the player (tap Invited to undo; kept with the saved draft). Create Trip sends the normal trip invites; any that fail are named on the last page.
+
 ## Feature: Trip onboarding = the trip's own Settings, as questions (owner request 2026-12-16) — APPROVED + BUILT 2026-12-16 (uncommitted, not phone-checked); no SQL; no server change
 
 **Side:** App (mobile/ `trips/new.tsx`) + the existing create-trip call. No database change planned.

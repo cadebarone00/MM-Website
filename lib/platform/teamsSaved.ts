@@ -33,3 +33,40 @@ export function removeFromTeamPatch(values: Record<string, unknown>, position: n
   }
   return patch;
 }
+
+/** Teams can be changed on Trip Home: Manual teams anytime; a Draft or Random draw once it's done (a late joiner, a swap). */
+export function canPlaceOnTeam(values: Record<string, unknown> | null | undefined): boolean {
+  if (!values || (values.localCompetitionType as { team?: unknown } | undefined)?.team !== "2 Teams") return false;
+  if (!values.teamSelection || values.teamSelection === "Manual") return true;
+  return Array.isArray(values.submittedTeams) && values.submittedTeams.some((team) => Array.isArray(team) && team.length > 0);
+}
+
+const teamsNow = (values: Record<string, unknown>): number[][] => {
+  const submitted = Array.isArray(values.submittedTeams) ? values.submittedTeams as number[][] : [];
+  const picks = (values.teamPicks as Record<string, number> | undefined) ?? {};
+  return [0, 1].map((t) => submitted.length ? submitted[t] ?? [] : Object.keys(picks).map(Number).filter((i) => picks[i] === t));
+};
+/** The team a player (their place in the accepted members) is on, or null. */
+export const teamOf = (values: Record<string, unknown>, position: number): 0 | 1 | null => {
+  const t = teamsNow(values).findIndex((ids) => ids.includes(position));
+  return t < 0 ? null : t as 0 | 1;
+};
+
+/**
+ * Trip Home → a player dragged to a team, or off their team (`team` null) (owner 2026-12-20). Everyone else stays where
+ * they are and locked teams stay locked; a captain who leaves their team stops being its captain. Null = nothing to change.
+ */
+export function moveToTeamPatch(values: Record<string, unknown>, position: number, team: 0 | 1 | null, profileId: string | null): Record<string, unknown> | null {
+  const from = teamOf(values, position);
+  if (position < 0 || from === team || !canPlaceOnTeam(values)) return null;
+  const teams = teamsNow(values).map((ids, t) => t === team ? [...ids, position] : ids.filter((i) => i !== position));
+  const captains = (values.draftCaptains as Record<string, string> | undefined) ?? {};
+  const wasCaptain = from !== null && !!profileId && captains[String(from)] === profileId;
+  return {
+    submittedTeams: teams,
+    // A draft's teams never carry manual picks (they'd ask to reset the draft).
+    ...(values.teamSelection === "Draft" ? {} : { teamPicks: Object.fromEntries(teams.flatMap((ids, t) => ids.map((i) => [String(i), t]))) }),
+    ...(!values.teamSelection ? { teamSelection: "Manual" } : {}),
+    ...(wasCaptain ? { draftCaptains: Object.fromEntries(Object.entries(captains).filter(([t]) => t !== String(from))) } : {}),
+  };
+}

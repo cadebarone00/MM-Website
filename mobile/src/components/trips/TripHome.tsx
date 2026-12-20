@@ -44,6 +44,8 @@ import { MatchSheet } from "./TripGolf.tsx";
 import { TripMyPerformance } from "./TripMyPerformance.tsx";
 import { TripPlayerCard } from "./TripPlayerCard.tsx";
 import type { TripStatsView } from "./TripStats.tsx";
+import { TeamEditSheet, type TeamEdit } from "./TeamEditSheet.tsx";
+import { TeamGrip, type DropTeam } from "./TeamDrag.tsx";
 import { FadeLine, GoldBox } from "./GoldBox.tsx";
 import { teamPaint, type TeamPaint } from "./teamPaint.ts";
 
@@ -51,10 +53,12 @@ import { teamPaint, type TeamPaint } from "./teamPaint.ts";
  * Trip Home (project_specs.md Golf Trips part 2c), drawn from the shared lib/platform/tripHome.ts view: the maroon head
  * (Your trip to … + dates, the Big Board), Balata Live, Players / Teams with the invite link, Competition.
  */
-export function TripHome({ view, invite, setup, basis, playerStats = false, tripStats, onOpenItinerary, onOpenFlights, onSettings, onMatchSettings, onRoom, onOpenLive, startRound = null, startRoundReady = false, onStartRound, scoringRound = null, onOpenScoring, onCompetitionLayout, profileIdOf, roleActionsFor, suspended = null, liveSettings = null }: {
+export function TripHome({ view, invite, setup, basis, playerStats = false, tripStats, onOpenItinerary, onOpenFlights, onSettings, onMatchSettings, onRoom, onOpenLive, startRound = null, startRoundReady = false, onStartRound, scoringRound = null, onOpenScoring, onCompetitionLayout, profileIdOf, roleActionsFor, onPlace, onEditTeam, suspended = null, liveSettings = null }: {
   view: TripHomeView;
   /** Press-and-hold → Assign / Remove Captain, Co-captain, Co-Organizer (organizer + captains only; lib/useTripRoleMenu.ts). */
   roleActionsFor?: (name: string) => HoldAction[];
+  /** Organizer: drag a player to a team, or off their team (null). True when it saved. */ onPlace?: (name: string, team: DropTeam) => Promise<boolean>;
+  /** Organizer: a team's name and color. True when it saved. */ onEditTeam?: (team: 0 | 1, edit: TeamEdit) => Promise<boolean>;
   /** A trip member's account id by name (press-and-hold → Message). */ profileIdOf?: (name: string) => string | null;
   /** The trip's Player Stats setting: the player card shows their trip and game numbers when it's on. */
   playerStats?: boolean;
@@ -112,7 +116,7 @@ export function TripHome({ view, invite, setup, basis, playerStats = false, trip
         onGroup={invite.tripId ? () => setGrouping(true) : undefined} />}
       {grouping && invite.tripId && view.drafts?.match && <MatchGroupsSheet tripId={invite.tripId} onClose={() => setGrouping(false)}
         rounds={view.drafts.match.rounds.map((r) => ({ key: r.key, number: r.number, course: r.course, date: r.date, box: r.box, locked: !!(r.played || r.locked || r.live), format: r.format }))} />}
-      <Roster players={view.roster.players} teams={view.roster.slots} unassigned={view.roster.unassigned} allotted={view.roster.allotted} onPick={setPicked}
+      <Roster players={view.roster.players} teams={view.roster.slots} unassigned={view.roster.unassigned} allotted={view.roster.allotted} onPick={setPicked} onPlace={view.runsTrip && view.roster.slots?.length === 2 ? onPlace : undefined} onEditTeam={view.runsTrip && view.roster.slots?.length === 2 ? onEditTeam : undefined} paint={teamPaint(setup)}
         invite={!view.roster.showInvite ? null : invite.state.status === "hidden" ? (invite.tripId ? <InviteFriends kind="trip" id={invite.tripId} /> : null)
           : <InviteBox state={invite.state} fresh={invite.fresh} tripName={view.tripName} />} />
       {picked && <HomePlayerCard key={picked} match={view.match} name={picked} showStats={playerStats} tripStats={tripStats} onClose={() => setPicked(null)} />}
@@ -533,18 +537,21 @@ function InviteBox({ state, fresh, tripName }: { state: InviteLinkState; fresh: 
   );
 }
 
-function PlayerRow({ player, index, onPick }: { player: HomeRosterPlayer; index: number; onPick: (name: string) => void }) {
+/** `half` = in a team's column: no number, and the role takes the second line. `gripped` leaves room for the drag handle. */
+function PlayerRow({ player, index, onPick, half = false, gripped = false }: { player: HomeRosterPlayer; index: number; onPick: (name: string) => void; half?: boolean; gripped?: boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const actionsFor = useContext(PlayerMenu);
+  const roles = homeRosterRoles(player), username = shownUsername(player.name, player.username);
   return (
     <HoldMenu actions={actionsFor(player)}>
-    <Pressable style={({ pressed }) => [styles.player, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={`${player.name} trip profile`} accessibilityHint="Press and hold for more" onPress={() => onPick(player.name)}>
-      <Text style={styles.playerNumber}>{index + 1}</Text>
+    <Pressable style={({ pressed }) => [styles.player, half && styles.playerHalf, gripped && { paddingRight: half ? 24 : 40 }, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={`${player.name} trip profile`} accessibilityHint="Press and hold for more" onPress={() => onPick(player.name)}>
+      {!half && <Text style={styles.playerNumber}>{index + 1}</Text>}
       <Avatar name={player.name} photoUrl={player.avatarUrl} size={26} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={styles.playerName} numberOfLines={1}>{player.name}{homeRosterRoles(player) ? <Text style={styles.captainMark}>  {homeRosterRoles(player)}</Text> : null}</Text>
-        {shownUsername(player.name, player.username) ? <Text style={styles.playerUsername} numberOfLines={1}>{shownUsername(player.name, player.username)}</Text> : null}
+        <Text style={styles.playerName} numberOfLines={1}>{player.name}{!half && roles ? <Text style={styles.captainMark}>  {roles}</Text> : null}</Text>
+        {half ? <Text style={roles ? styles.captainMark : styles.playerUsername} numberOfLines={1}>{roles || username || " "}</Text>
+          : username ? <Text style={styles.playerUsername} numberOfLines={1}>{username}</Text> : null}
       </View>
     </Pressable>
     </HoldMenu>
@@ -564,34 +571,60 @@ function HomePlayerCard({ match, name, showStats, tripStats, onClose }: { match:
 }
 
 /** An empty team slot (owner 2026-12-01): the same height as a player row so the list never jumps when someone fills it. */
-function OpenRow({ index }: { index: number }) {
+function OpenRow({ index, half = false }: { index: number; half?: boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   return (
-    <View style={styles.player} accessibilityLabel={`Slot ${index + 1}, open`}>
-      <Text style={styles.playerNumber}>{index + 1}</Text>
+    <View style={[styles.player, half && styles.playerHalf]} accessibilityLabel={`Slot ${index + 1}, open`}>
+      {!half && <Text style={styles.playerNumber}>{index + 1}</Text>}
       <View style={styles.openAvatar} />
       <View style={{ flex: 1, minWidth: 0 }}><Text style={styles.openName}>Open</Text><Text style={styles.playerUsername}> </Text></View>
     </View>
   );
 }
 
-function Roster({ players, teams, unassigned, allotted, invite, onPick }: { players: HomeRosterPlayer[]; teams: HomeTeamSlots[] | null; unassigned: HomeRosterPlayer[]; allotted: number | null; invite: React.ReactNode; onPick: (name: string) => void }) {
+function Roster({ players, teams: savedTeams, unassigned: savedUnassigned, allotted, invite, onPick, onPlace, onEditTeam, paint }: { onPlace?: (name: string, team: DropTeam) => Promise<boolean>; onEditTeam?: (team: 0 | 1, edit: TeamEdit) => Promise<boolean>; paint: [TeamPaint, TeamPaint]; players: HomeRosterPlayer[]; teams: HomeTeamSlots[] | null; unassigned: HomeRosterPlayer[]; allotted: number | null; invite: React.ReactNode; onPick: (name: string) => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
-  if (teams) return (
-    <Section title="Teams">
-      {invite}
-      {unassigned.length > 0 && <View style={{ marginTop: 12 }}><Text style={styles.teamLabel}>Not yet on a team</Text>
-        {sortHomeRoster(unassigned).map((player, index) => <PlayerRow key={`${player.name}:${index}`} player={player} index={index} onPick={onPick} />)}
-      </View>}
-      {teams.map((team, i) => <View key={i} style={{ marginTop: 12 }} accessibilityLabel={team.name}>
-        <Text style={styles.teamLabel}>{team.name}</Text>
-        {team.players.map((p, n) => <PlayerRow key={p.name} player={p} index={n} onPick={onPick} />)}
-        {Array.from({ length: team.open }, (_, n) => <OpenRow key={`open-${n}`} index={team.players.length + n} />)}
-      </View>)}
-    </Section>
-  );
+  // Just dragged: shown in the new place straight away, until the saved trip says the same (or the save fails).
+  const [moved, setMoved] = useState<Record<string, DropTeam>>({});
+  const savedSpots = JSON.stringify(Object.fromEntries([...savedUnassigned.map((p) => [p.name, null]), ...(savedTeams ?? []).flatMap((team, t) => team.players.map((p) => [p.name, t]))]));
+  useEffect(() => {
+    const spots = JSON.parse(savedSpots) as Record<string, DropTeam>;
+    setMoved((m) => Object.fromEntries(Object.entries(m).filter(([name, team]) => name in spots && spots[name] !== team)));
+  }, [savedSpots]);
+  const movers = [...savedUnassigned, ...(savedTeams ?? []).flatMap((team) => team.players)].filter((p) => moved[p.name] !== undefined).map((p) => ({ ...p, captain: false, coCaptain: false }));
+  const unassigned = [...savedUnassigned.filter((p) => moved[p.name] === undefined), ...movers.filter((p) => moved[p.name] === null)];
+  const teams = savedTeams?.map((team, t) => {
+    const on = [...team.players.filter((p) => moved[p.name] === undefined), ...movers.filter((p) => moved[p.name] === t)];
+    return { ...team, players: on, open: Math.max(0, team.open + team.players.length - on.length) };
+  }) ?? null;
+  const place = async (name: string, team: DropTeam) => {
+    setMoved((m) => ({ ...m, [name]: team }));
+    if (!(await onPlace!(name, team))) setMoved(({ [name]: _, ...rest }) => rest);
+  };
+  if (teams) {
+    const drops = teams.slice(0, 2).map((team, t) => ({ name: team.name, color: paint[t].base, text: paint[t].text }));
+    const row = (player: HomeRosterPlayer, index: number, from: DropTeam) => <View key={`${player.name}:${index}`}>
+      <PlayerRow player={player} index={index} onPick={onPick} half={from !== null} gripped={!!onPlace} />
+      {onPlace && <TeamGrip player={player} from={from} teams={drops} onPlace={(team) => void place(player.name, team)} />}
+    </View>;
+    return (
+      <Section title="Teams">
+        {invite}
+        {unassigned.length > 0 && <View style={{ marginTop: 12 }}><Text style={styles.teamLabel}>Not yet on a team</Text>
+          {sortHomeRoster(unassigned).map((player, index) => row(player, index, null))}
+        </View>}
+        <View style={styles.teamColumns}>
+        {teams.map((team, i) => <View key={i} style={styles.teamColumn} accessibilityLabel={team.name}>
+          {onEditTeam ? <TeamHeading name={team.name} color={paint[i].base} onSave={(edit) => onEditTeam(i as 0 | 1, edit)} /> : <Text style={styles.teamLabel}>{team.name}</Text>}
+          {team.players.map((p, n) => row(p, n, i as 0 | 1))}
+          {Array.from({ length: team.open }, (_, n) => <OpenRow key={`open-${n}`} index={team.players.length + n} half />)}
+        </View>)}
+        </View>
+      </Section>
+    );
+  }
   const sorted = sortHomeRoster(players);
   return (
     <Section title="Players" right={<Text style={styles.count} accessibilityLabel={allotted ? `${players.length} of ${allotted} players joined` : `${players.length} players joined`}>
@@ -601,6 +634,20 @@ function Roster({ players, teams, unassigned, allotted, invite, onPick }: { play
         : <Text style={styles.muted}>Players show up here as they join the trip.</Text>}
     </Section>
   );
+}
+
+/** Organizer: the pencil by a team's name opens its name and color (owner 2026-12-20). */
+function TeamHeading({ name, color, onSave }: { name: string; color: string; onSave: (edit: TeamEdit) => Promise<boolean> }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const [open, setOpen] = useState(false);
+  return <>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${name}`} hitSlop={10} onPress={() => setOpen(true)} style={styles.teamNameRow}>
+      <Text style={[styles.teamLabel, { flexShrink: 1 }]} numberOfLines={1}>{name}</Text>
+      <SymbolView name="pencil" size={13} tintColor={colors.avatarGold} />
+    </Pressable>
+    {open && <TeamEditSheet name={name} color={color} onSave={onSave} onClose={() => setOpen(false)} />}
+  </>;
 }
 
 // ——— Competition ———
@@ -752,6 +799,11 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   heading: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   count: { fontFamily: fonts.bold, fontSize: 14, color: colors.avatarGold, fontVariant: ["tabular-nums"] },
   muted: { marginTop: 8, fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.boardInk },
+  // Teams side by side (owner 2026-12-20); a trip with more than two wraps, two to a line.
+  teamColumns: { marginTop: 12, flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 16 },
+  teamColumn: { width: "48%" },
+  playerHalf: { gap: 8 },
+  teamNameRow: { flexDirection: "row", alignItems: "center", gap: 7, alignSelf: "flex-start", maxWidth: "100%" },
   teamLabel: { fontFamily: fonts.bold, fontSize: 14, color: colors.avatarGold },
   player: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
   playerNumber: { width: 18, fontFamily: fonts.bold, fontSize: 13, color: colors.avatarGold, fontVariant: ["tabular-nums"] },

@@ -55,15 +55,19 @@ function mix(hex: string, toward: string, amount: number): string {
   return `#${from.map((c, i) => Math.round(c + (to[i] - c) * amount).toString(16).padStart(2, "0")).join("")}`;
 }
 
-export const TEAM_COLORS: TeamColor[] = PALETTE.map(([id, name, base]) => {
+function withShades(id: string, name: string, base: string): TeamColor {
   const text = contrast(base, LIGHT_TEXT) >= contrast(base, DARK_TEXT) ? LIGHT_TEXT : DARK_TEXT;
   // Dark colors soften toward white; light ones deepen toward black.
   const secondary = text === LIGHT_TEXT ? mix(base, "#ffffff", 0.45) : mix(base, "#000000", 0.25);
   let onDark = base;
   for (let amount = 0.05; contrast(onDark, DARK_BACKGROUND) < 4.5 && amount <= 1; amount += 0.05) onDark = mix(base, "#ffffff", amount);
   return { id, name, base, text, secondary, onDark };
-});
+}
 
+export const TEAM_COLORS: TeamColor[] = PALETTE.map(([id, name, base]) => withShades(id, name, base));
+
+/** A palette color by its id, or any color off the wheel saved as #rrggbb (owner 2026-12-20). */
 export function teamColor(id: string | null | undefined): TeamColor | undefined {
+  if (id && /^#[0-9a-f]{6}$/i.test(id)) return withShades(id.toLowerCase(), "Custom", id.toLowerCase());
   return TEAM_COLORS.find(color => color.id === id);
 }

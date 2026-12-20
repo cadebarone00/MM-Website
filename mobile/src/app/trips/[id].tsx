@@ -8,7 +8,7 @@ import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { useTripCurtain, useTripCurtainPhase } from "~/components/TripCurtain.tsx";
 import { isRepeatTripVisit } from "~/lib/tripCurtain.ts";
 import { useMenuEdgeSwipe } from "~/lib/menuEdgeSwipe.ts";
-import { Animated, Linking, Platform, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { Alert, Animated, Linking, Platform, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { GlassBacking, useGlass } from "~/components/Glass.tsx";
 import { mapsUrl } from "~/lib/mapsUrl.ts";
@@ -70,6 +70,9 @@ import { TripModContext, useTripColors } from "~/lib/tripModContext.ts";
 import { tripModForCode } from "@/lib/platform/tripMods";
 import { useInviteLink, useTripMomentum, useTripPage } from "~/lib/tripPage.ts";
 import { useTripPlans } from "~/lib/useTripPlans.ts";
+import { TeamDragArea, TeamDragScrollView } from "~/components/trips/TeamDrag.tsx";
+import { editTeam, placeOnTeam } from "~/lib/placeOnTeam.ts";
+import { canPlaceOnTeam } from "@/lib/platform/teamsSaved";
 import { useTripRoleMenu } from "~/lib/useTripRoleMenu.ts";
 import { sideGamesOn } from "@/lib/platform/tripSideGames";
 
@@ -255,6 +258,12 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
   const myGroupStarted = !myGroup || playerStarted(myGroup, live!.viewer.profileId);
   // The organizer or a co-organizer (Round Moments Step 2): their Start also turns the round on for everyone.
   // Round Moments Step 5c: press and hold a player → Withdraw (WD) / Undo WD (organizer + co-organizers).
+  /** A team change from Home: says why it didn't save, else re-reads the trip. */
+  const teamSaved = (error: string | null): boolean => {
+    if (error) { Alert.alert("Couldn't change teams", error); return false; }
+    void reload(true);
+    return true;
+  };
   const holdActionsFor = (name: string): HoldAction[] => {
     const base = roleActionsFor(name);
     const trip = live?.savedTrip;
@@ -381,11 +390,13 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
       <TripPlayerLive.Provider value={playerLive}>
       <View style={{ flex: 1, marginBottom: bottomBar }}>
       {view && (tab === "Home" ? (
-        <ScrollView contentContainerStyle={styles.scroll} onScroll={collapse.onScroll} scrollEventThrottle={16} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void reload(true)} tintColor={colors.goldBright} />}>
+        <TeamDragArea><TeamDragScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll} onScroll={collapse.onScroll} scrollEventThrottle={16} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void reload(true)} tintColor={colors.goldBright} />}>
           <TripHome profileIdOf={(name) => live?.savedTrip.members.find((m) => m.displayName === name && m.invitationStatus === "accepted")?.profileId ?? null} view={view} invite={invite} setup={live?.setupSnapshot.values as Record<string, unknown> | undefined} basis={live?.setupSnapshot.basis} playerStats={live?.setupSnapshot.values.playerStats !== false} tripStats={tripStats}
             onOpenItinerary={() => setTab("Itinerary")}
             onOpenFlights={() => setFlightsOpen(true)} onSettings={settings} onMatchSettings={matchSettings}
             onRoom={(which, roundKey) => { setSelectionRound(roundKey ?? null); setRoom(which); }} onOpenLive={() => setTab("Golf")} roleActionsFor={holdActionsFor}
+            onPlace={live && canPlaceOnTeam(live.setupSnapshot.values as Record<string, unknown>) ? async (name, team) => teamSaved(await placeOnTeam(live.savedTrip, name, team, coCaptains)) : undefined}
+            onEditTeam={live ? async (team, edit) => teamSaved(await editTeam(live.savedTrip.trip.id, team, edit)) : undefined}
             startRound={startView?.round ?? null} startRoundReady={!!startView?.ready && (startView.turnedOn || runsRounds) && !myGroupStarted} onStartRound={startView ? () => setStartOpen(true) : undefined}
             suspended={todayScoring?.delay ? delayLabel(todayScoring.delay) : null}
             liveSettings={runsRounds && todayScoring?.turnedOnAt && todayScoring.groups.some((g) => g.players.some((p) => !p.submittedAt))
@@ -393,7 +404,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
                 slotKey={tripSchedule(live!.setupSnapshot.values as Record<string, unknown>, live!.setupSnapshot.basis).slots.find((slot) => slot.number === todayScoring.roundNumber)?.key ?? null}
                 onOpenSchedule={() => setMenuArea("schedule")} /> : null}
             scoringRound={seated && myGroup && playerStarted(myGroup, live!.viewer.profileId) ? seated.roundNumber : null} onOpenScoring={seated && myGroup && playerStarted(myGroup, live!.viewer.profileId) ? () => setScorecardOpens((n) => n + 1) : undefined} />
-        </ScrollView>
+        </TeamDragScrollView></TeamDragArea>
       ) : tab === "Golf" ? (
         <PredictCovered.Provider value={menuOpen}><TurnedOnRound.Provider value={seated?.turnedOnAt ? seated.roundNumber : null}><TripGolf openBet={openBet} match={view.match} schedule={view.draft} basis={live!.setupSnapshot.basis} structure={view.structure} viewerName={view.viewerName} roundLive={view.roundLive}
           playerStats={live!.setupSnapshot.values.playerStats !== false} tripStats={tripStats} predict={view.predict} games={view.games} setup={live!.setupSnapshot.values as Record<string, unknown>} manager={runsRounds} predictMatches={predictMatches} predictTeamStrokes={predictTeamStrokes}
