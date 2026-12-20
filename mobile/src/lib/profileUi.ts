@@ -32,11 +32,12 @@ export function signedHandicap(value: number | null | undefined): string {
   return formatHandicapIndex(value);
 }
 
-/** Existing Profile round differential presentation; distinct from the handicap index. */
+/**
+ * A round's handicap number, written the way handicaps are (owner 2026-12-20: there is no minus sign in handicaps):
+ * a regular round has no sign ("12.0"); only a better-than-scratch round gets a plus ("+1.3").
+ */
 function signedDifferential(value: number | null | undefined): string {
-  if (value == null || !Number.isFinite(value)) return "—";
-  const rounded = Math.round(value * 10) / 10;
-  return rounded === 0 ? "0.0" : rounded < 0 ? `+${Math.abs(rounded).toFixed(1)}` : `-${rounded.toFixed(1)}`;
+  return formatHandicapIndex(value);
 }
 
 type Pair = { differential: number } | "waiting" | undefined;

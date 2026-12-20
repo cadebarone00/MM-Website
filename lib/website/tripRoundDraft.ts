@@ -71,6 +71,16 @@ export function roundChangedElsewhere(latest: Record<string, unknown>, basis: Se
   return opening.dayRounds !== undefined && roundsOnDay(latest, basis, opening.day) !== opening.dayRounds;
 }
 
+/**
+ * After a save made from this page: the same opening with its day's round count as it is now, when round `key` itself
+ * still reads as it opened (a new round added to its day changes the count and nothing else). Null when the round itself
+ * changed or is gone, so the "changed on another device" guard still trips.
+ */
+export function rebaseOpening(latest: Record<string, unknown>, basis: SetupBasis, key: string, opening: RoundOpening): RoundOpening | null {
+  const now = openingDraft(latest, basis, key);
+  return now && shape(now) === shape(opening) ? { ...opening, dayRounds: roundsOnDay(latest, basis, opening.day) } : null;
+}
+
 /** The tee box lookup the panel holds: for which course, and how far it got. */
 export type TeeLookup = { ref: string; status: "loading" | "ready" | "failed" } | null;
 

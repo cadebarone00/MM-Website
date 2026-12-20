@@ -110,6 +110,9 @@ const RULES: readonly Rule[] = [
   { exact: ["/api/auth/signup", "/api/auth/age-check"], methods: ["POST"], kind: "signup", surface: "api", why: "registration (closed before launch)" },
   // the waitlist: its own switch, off by default
   { exact: ["/api/launch-interest"], methods: ["POST"], kind: "waitlist", surface: "api", why: "email waitlist (off until the privacy text, consent and unsubscribe are approved)" },
+  // unsubscribing from Balata email always works, in every mode, with no login (the private code in the link is the only key)
+  { exact: ["/email/unsubscribe"], methods: GET_HEAD, kind: "technical", surface: "page", why: "unsubscribe page that list emails link to (owner 2026-12-19; must always work)" },
+  { exact: ["/api/email/unsubscribe"], methods: ["POST"], kind: "technical", surface: "api", why: "unsubscribe button and Gmail/Yahoo one-click unsubscribe (the route checks the private code)" },
   // the app's start-up check (before sign-in)
   { exact: ["/api/app/version"], methods: GET_HEAD, kind: "technical", surface: "api", why: "the app asks for the oldest supported build before it signs in" },
   // cron jobs: the route itself checks CRON_SECRET

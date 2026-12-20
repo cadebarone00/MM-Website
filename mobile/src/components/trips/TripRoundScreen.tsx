@@ -270,7 +270,7 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
         <BackButton onPress={searching && (slot || course) ? () => setSearching(false) : () => leave(onClose)} />
         <Text style={styles.heading} accessibilityRole="header">{slot ? `ROUND ${slot.number} SETUP` : "ROUND SETUP"}</Text>
         {/* Save sits top right; the same Save as Edit profile (owner 2026-11-30). */}
-        {!searching && !locked && !autoSave && <SaveButton onPress={() => void save()} disabled={!canSave} saving={!!busy && busy !== "Deleting…"} label={busy === "Deleting…" ? busy : "Save"} />}
+        {!searching && !locked && !autoSave && <SaveButton onPress={() => void save()} disabled={!canSave} saving={!!busy && busy !== "Deleting…"} label={busy === "Deleting…" ? busy : "Save"} glass />}
       </View>
       {searching ? <CourseSearch onPick={pick} onByHand={byHand} onCancel={() => slot || course ? setSearching(false) : onClose()} /> : <>
         <Animated.View style={[styles.flex, { transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [0, screenHeight * 0.6] }) }] }]}>
@@ -310,7 +310,7 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
                 return <View key={i} style={styles.teeRow}>
                   {fixed ? <Text style={styles.teeValue}>{t ? timeLabel(t) : "Time TBD"}</Text>
                     : !t ? <AddDateTime kind="time" label={`Tee time ${i + 1}`} onPress={() => setTeeTimes((list) => list.map((x, j) => (j === i ? "08:00" : x)))} />
-                    : <DateTimePicker value={new Date(2000, 0, 1, Number(t.split(":")[0]) || 8, Number(t.split(":")[1]) || 0)} mode="time" display="compact" minuteInterval={5}
+                    : <DateTimePicker value={new Date(2000, 0, 1, Number(t.split(":")[0]) || 8, Number(t.split(":")[1]) || 0)} mode="time" display="compact"
                       onChange={(e: DateTimePickerEvent, d?: Date) => { if (e.type === "set" && d) setTeeTimes((list) => list.map((x, j) => (j === i ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : x))); }}
                       themeVariant="dark" accentColor={colors.gold} accessibilityLabel={`Tee time ${i + 1}`} />}
                   <Text style={styles.teeLabel}>Group {i + 1}</Text>
@@ -607,8 +607,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   rowIcon: { width: 26, alignItems: "center" },
   rowText: { flex: 1, minWidth: 0, gap: 3 },
   rowTitle: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
-  rowTitleAccent: { color: colors.gold },
-  rowSub: { fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted },
+  rowTitleAccent: { color: colors.gold },  rowSub: { fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted },
   swatch: { width: 20, height: 20, borderRadius: 5, borderWidth: 2, borderColor: colors.cream },
   pressed: { opacity: 0.7 },
   sections: { paddingTop: 12, gap: 4 },

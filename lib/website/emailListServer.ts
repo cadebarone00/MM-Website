@@ -8,7 +8,7 @@ import { contactBody, allTopicsOn, EMAIL_TOPICS, matchTopics, topicBody } from "
 const API = "https://api.resend.com";
 let topicIds: string[] | null = null; // found or created once per server instance
 
-async function resend(path: string, init: { method: string; body?: unknown }) {
+export async function resend(path: string, init: { method: string; body?: unknown }) {
   const key = process.env.RESEND_API_KEY;
   if (!key) throw new Error("RESEND_API_KEY missing");
   return fetch(`${API}${path}`, {
@@ -48,9 +48,12 @@ export async function addToEmailList(email: string): Promise<boolean> {
     const created = await resend("/contacts", { method: "POST", body: contactBody(email, ids) });
     if (created.ok) return true;
     if (created.status === 401 || created.status === 403) { console.error("email list: Resend refused the key", created.status); return false; }
-    // Most likely the contact already exists: switch their topics on (the REST body is the bare topics array).
-    const updated = await resend(`/contacts/${encodeURIComponent(email)}/topics`, { method: "PATCH", body: allTopicsOn(ids) });
-    if (updated.ok) return true;
+    // Most likely the contact already exists (maybe unsubscribed before and now said yes again): subscribe them and
+    // switch their topics on (the topics REST body is the bare array).
+    const path = `/contacts/${encodeURIComponent(email)}`;
+    const resubscribed = await resend(path, { method: "PATCH", body: { unsubscribed: false } });
+    const updated = await resend(`${path}/topics`, { method: "PATCH", body: allTopicsOn(ids) });
+    if (resubscribed.ok && updated.ok) return true;
     console.error("email list: Resend said no", created.status, updated.status);
   } catch (error) {
     console.error("email list: Resend unavailable", error instanceof Error ? error.message : error);
@@ -67,7 +70,9 @@ export async function markSynced(email: string) {
 /** Admin button: every yes that isn't in Resend yet, at most `max` per press. */
 export async function syncPending(max = 200): Promise<{ synced: number; failed: number; left: number }> {
   const db = createSupabaseServiceRoleClient();
-  const { data, error } = await db.from("launch_interest").select("email").eq("email_list_opt_in", true).is("email_list_synced_at", null).order("created_at").limit(max + 1);
+  const pending = () => db.from("launch_interest").select("email").eq("email_list_opt_in", true).is("email_list_synced_at", null);
+  let { data, error } = await pending().is("unsubscribed_at", null).order("created_at").limit(max + 1); // never re-add someone who unsubscribed
+  if (error?.code === "42703") ({ data, error } = await pending().order("created_at").limit(max + 1)); // welcome series SQL not run yet
   if (error) throw new Error(`launch_interest ${error.code}`);
   const batch = (data ?? []).slice(0, max);
   let synced = 0, failed = 0;

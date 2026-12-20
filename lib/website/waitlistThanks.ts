@@ -5,6 +5,8 @@
  * Words: approved by the owner 2026-12-16 (THANKS below).
  */
 
+import { SERIES_WORDING_APPROVED, THANKS_LIST_LINE } from "./welcomeSeries";
+
 const SITE = "https://www.balatagolfapp.com";
 const IMG = `${SITE}/email`;
 const INBOX = "balatagolfapp@gmail.com";
@@ -30,10 +32,12 @@ const FONT = "Georgia,'Times New Roman',serif";
 const picture = (file: string, alt: string, height: number) =>
   `<tr><td style="padding:0;line-height:0;font-size:0;"><img src="${IMG}/${file}" width="600" height="${height}" alt="${alt}" style="display:block;width:100%;max-width:600px;height:auto;border:0;outline:none;text-decoration:none;"></td></tr>`;
 
-export function buildWaitlistThanks(input: { to: string }) {
+/** `onList`: they ticked the email list box, so the email adds one line saying so (once the series words are approved). */
+export function buildWaitlistThanks(input: { to: string; onList?: boolean }) {
+  const paragraphs: readonly string[] = input.onList && SERIES_WORDING_APPROVED ? [...THANKS.paragraphs, THANKS_LIST_LINE] : THANKS.paragraphs;
   const text = [
     THANKS.heading, "",
-    ...THANKS.paragraphs.flatMap((p) => [p, ""]),
+    ...paragraphs.flatMap((p) => [p, ""]),
     `${THANKS.button}: ${RULES_URL}`, "",
     THANKS.reply, "",
     ...THANKS.signoff, "",
@@ -50,7 +54,7 @@ ${picture("hd-1-header.png", "Balata: Golf is Better Together", 97)}
 ${picture("hd-2-photo.jpg", "Palm trees over a green fairway", 272)}
 <tr><td style="padding:30px 32px 6px;font-family:${FONT};color:${GREEN};font-size:26px;line-height:1.25;font-weight:bold;">${THANKS.heading}</td></tr>
 <tr><td style="padding:0 32px;"><div style="width:44px;height:3px;background:${GOLD};font-size:0;line-height:0;">&nbsp;</div></td></tr>
-${THANKS.paragraphs.map((p) => `<tr><td style="padding:16px 32px 0;font-family:${FONT};color:${INK};font-size:17px;line-height:1.6;">${p}</td></tr>`).join("\n")}
+${paragraphs.map((p) => `<tr><td style="padding:16px 32px 0;font-family:${FONT};color:${INK};font-size:17px;line-height:1.6;">${p}</td></tr>`).join("\n")}
 <tr><td style="padding:24px 32px 4px;"><a href="${RULES_URL}" target="_blank" style="display:inline-block;background:${GREEN};color:#ffffff;font-family:${FONT};font-size:16px;font-weight:bold;text-decoration:none;padding:13px 26px;border-radius:4px;">${THANKS.button}</a></td></tr>
 <tr><td style="padding:20px 32px 0;font-family:${FONT};color:${INK};font-size:17px;line-height:1.6;">${THANKS.reply}</td></tr>
 <tr><td style="padding:22px 32px 28px;font-family:${FONT};color:${INK};font-size:17px;line-height:1.5;">${THANKS.signoff[0]}<br><strong style="color:${GREEN};">${THANKS.signoff[1]}</strong><br><span style="color:#5f6b66;font-size:15px;">${THANKS.signoff[2]}</span></td></tr>

@@ -972,7 +972,7 @@ function TimeField({ label, value, onChange, disabled }: { label: string; value:
       // Empty: Apple's Add Time (owner 2026-12-16); it saves 8:00, then the native iOS time picker shows, with Clear.
       : !value ? <AddDateTime kind="time" label={label} onPress={() => onChange("08:00")} />
       : <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <DateTimePicker value={new Date(2000, 0, 1, h || 8, m || 0)} mode="time" display="compact" minuteInterval={5} onChange={pick} themeVariant="dark" accentColor={colors.gold} accessibilityLabel={label} />
+        <DateTimePicker value={new Date(2000, 0, 1, h || 8, m || 0)} mode="time" display="compact" onChange={pick} themeVariant="dark" accentColor={colors.gold} accessibilityLabel={label} />
         <ClearDateTime label={label} onPress={() => onChange("")} /></View>}</View>;
 }
 function DateField({ label, value, onChange, disabled }: { label: string; value: string; onChange: (v: string) => void; disabled: boolean }) {

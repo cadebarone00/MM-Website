@@ -9,13 +9,17 @@ export type EmailResult = { ok: true } | { ok: false; code: "not_configured" | "
 
 export const emailConfigured = () => Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
 
-export async function sendEmail({ to, subject, html, text, replyTo }: { to: string; subject: string; html: string; text: string; replyTo?: string }): Promise<EmailResult> {
+/**
+ * `headers`: extra email headers (e.g. List-Unsubscribe). `idempotencyKey`: Resend sends at most one email per key
+ * (for 24 hours), so a retried timer run can't send the same email twice.
+ */
+export async function sendEmail({ to, subject, html, text, replyTo, headers, idempotencyKey }: { to: string; subject: string; html: string; text: string; replyTo?: string; headers?: Record<string, string>; idempotencyKey?: string }): Promise<EmailResult> {
   const key = process.env.RESEND_API_KEY, from = process.env.EMAIL_FROM;
   if (!key || !from) return { ok: false, code: "not_configured" };
   try {
     const response = await fetch("https://api.resend.com/emails", {
-      method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to: [to], subject, html, text, ...(replyTo ? { reply_to: replyTo } : {}) }),
+      method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}) },
+      body: JSON.stringify({ from, to: [to], subject, html, text, ...(replyTo ? { reply_to: replyTo } : {}), ...(headers ? { headers } : {}) }),
     });
     if (response.ok) return { ok: true };
     console.error("Email send failed:", response.status, await response.text().catch(() => ""));

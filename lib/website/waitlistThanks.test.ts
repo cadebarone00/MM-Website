@@ -27,3 +27,12 @@ test("no money or betting words in the email (same rule as the public page)", ()
   const all = JSON.stringify(THANKS).toLowerCase();
   for (const word of ["bet", "wager", "stakes", "prize", "money", "cash"]) assert.ok(!new RegExp(`\b${word}\b`).test(all), word);
 });
+
+test("the email list line shows only for people who ticked the box, and only once its words are approved", async () => {
+  const { SERIES_WORDING_APPROVED, THANKS_LIST_LINE } = await import("./welcomeSeries.ts");
+  assert.ok(!buildWaitlistThanks({ to: "golfer@example.com" }).text.includes(THANKS_LIST_LINE));
+  assert.ok(!buildWaitlistThanks({ to: "golfer@example.com", onList: false }).html.includes(THANKS_LIST_LINE));
+  const listed = buildWaitlistThanks({ to: "golfer@example.com", onList: true });
+  assert.equal(listed.text.includes(THANKS_LIST_LINE), SERIES_WORDING_APPROVED);
+  assert.equal(listed.html.includes(THANKS_LIST_LINE), SERIES_WORDING_APPROVED);
+});

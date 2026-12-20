@@ -122,6 +122,7 @@ function Screens() {
             <Stack.Screen name="dev/play-tab" />
             <Stack.Screen name="dev/leaderboard-sim" />
             <Stack.Screen name="dev/signup-sim" />
+            <Stack.Screen name="dev/photo-sim" />
             <Stack.Screen name="dev/testimonial-ask" />
           </Stack.Protected>
         </Stack.Protected>
