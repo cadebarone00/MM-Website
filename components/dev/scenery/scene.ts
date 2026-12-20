@@ -10,6 +10,8 @@ import { courseSquares, SQUARE_SIDE } from "./squares";
 import { along, nearHoles } from "./nearHoles";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { View as TopView } from "./topDown"; // Top-down scoring view (owner 2026-12-19)
+import { pictureQueue, boxesTouch } from "./wholeCourse"; // Stage (HQ whole course, owner 2026-12-20)
+import type { PictureFiles, Box } from "./wholeCourse"; // Stage (HQ whole course, owner 2026-12-20)
 
 type Building = { outline: number[][]; height: number; base: number; pitched: boolean };
 type Tree = { x: number; y: number; base: number; height: number; crown: number; palm: boolean };
@@ -33,9 +35,41 @@ export type PhoneOptions = { photo: string; ready: () => void; failed: () => voi
   /** Top-down scoring view (owner 2026-12-19): look straight down (score.html). The page moves the view with `topDown.show`. */
   topDown?: boolean };
 
-export function startScenery(host: HTMLElement, data: SceneryData, shapes?: TracedShapes, phone?: PhoneOptions) {
+// Stage (HQ whole course, owner 2026-12-20): the whole course inside HQ on desktop. Loads from saved files, queues its
+// pictures, draws only when something changes, hides the phone's GPS extras and hands out `tools` for HQ's own pieces.
+export type StageOptions = {
+  /** Saved base photo (site path). The USGS fetch is skipped. */
+  photo: string;
+  /** Enhanced pictures by key ("hole-4", "square-1"). Only these are requested. */
+  pictures: Record<string, PictureFiles>;
+  /** The base photo is on the ground: the course can be looked at. */
+  ready: () => void;
+  /** The base photo failed or the graphics context was lost. */
+  failed: () => void;
+};
+export type StageTools = {
+  scene: T.Scene; camera: T.PerspectiveCamera; controls: OrbitControls; canvas: HTMLCanvasElement; ground: T.Mesh;
+  /** lng-lat to scene meters (x east, north) and back. */
+  local(lngLat: number[]): [number, number];
+  lngLat(at: [number, number]): [number, number];
+  /** Height of the bare ground mesh at (x, north). */
+  groundAt(x: number, north: number): number;
+  /** Draw again on the next frame. */
+  redraw(): void;
+  /** Shadows changed (a piece was added, moved or removed). Also redraws. */
+  shadows(): void;
+  /** Called every frame before drawing; return true to ask for a draw. Returns a function that removes it. */
+  onFrame(run: (now: number) => boolean): () => void;
+  /** Fly back up to the whole course. */
+  overview(): void;
+  /** How many frames have been drawn (for "idle draws nothing"). */
+  draws(): number;
+};
+
+export function startScenery(host: HTMLElement, data: SceneryData, shapes?: TracedShapes, phoneOption?: PhoneOptions, stage?: StageOptions) {
+  const phone = stage ? undefined : phoneOption; // Stage (HQ whole course, owner 2026-12-20): never both
   const width = data.widthMeters, depth = data.depthMeters;
-  const renderer = new T.WebGLRenderer({ antialias: true });
+  const renderer = new T.WebGLRenderer({ antialias: true, stencil: !!stage }); // Stage (HQ whole course, owner 2026-12-20): the putt cup needs a stencil
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(host.clientWidth, host.clientHeight);
   renderer.shadowMap.enabled = true;
@@ -65,6 +99,12 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
   const topCam = phone?.topDown ? new T.OrthographicCamera(-1, 1, 1, -1, 1, 3000) : null;
   if (topCam) controls.enabled = false;
   let topView: TopView | null = null;
+  // Stage (HQ whole course, owner 2026-12-20): where the view starts (overview flies back here), a count of real draws,
+  // the page's per-frame callbacks, and a flag every late callback checks so nothing is added after dispose().
+  const home = { eye: camera.position.clone(), look: controls.target.clone() };
+  let disposed = false, drawCount = 0;
+  const frameRuns = new Set<(now: number) => boolean>();
+  const countDraw = () => { drawCount += 1; host.dataset.draws = String(drawCount); };
 
   scene.add(new T.HemisphereLight("#dfeefc", "#6b6a4f", 0.9));
   const sun = new T.DirectionalLight("#fff1d6", 2.6);
@@ -75,6 +115,9 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
   Object.assign(sun.shadow.camera, { left: -shadowX, right: shadowX, top: shadowY, bottom: -shadowY, near: 10, far: 1500 });
   // Nothing that casts a shadow moves, so a phone draws the shadows once instead of every frame.
   if (phone) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; }
+  // Stage (HQ whole course, owner 2026-12-20): drawn on the first frame (sampling a shadow map that was never drawn is a
+  // graphics error), again when the photo is ready and on tools.shadows().
+  if (stage) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; }
   sun.shadow.bias = -0.0004;
   scene.add(sun);
 
@@ -96,7 +139,15 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
   // A sharper photo when we enhance it (the course areas get smoothed anyway, the rest benefits).
   const photoWide = shapes ? 3600 : 2048;
   const photoUrl = `${PHOTO}?bbox=${x0},${y0},${x1},${y1}&bboxSR=3857&imageSR=3857&size=${photoWide},${Math.round((photoWide * depth) / width)}&format=jpg&f=image`;
-  const photo: T.Texture = phone ? new T.TextureLoader().load(phone.photo, () => { dirty = true; phone.ready(); }, undefined, phone.failed) : (() => {
+  // Stage (HQ whole course, owner 2026-12-20): the base photo saved with the course, no USGS requests.
+  const stageReady = () => {
+    if (disposed || !stage) return;
+    dirty = true; renderer.shadowMap.needsUpdate = true;
+    host.dataset.ready = "true";
+    stage.ready();
+    startPictures();
+  };
+  const photo: T.Texture = stage ? new T.TextureLoader().load(stage.photo, stageReady, undefined, () => { if (!disposed) stage.failed(); }) : phone ? new T.TextureLoader().load(phone.photo, () => { dirty = true; phone.ready(); }, undefined, phone.failed) : (() => {
     // Full-detail photo (owner 2026-12-19): the USGS photo is 0.3 m per pixel, so fetch it at that size in
     // up to 4 pieces (the service gives at most 4000 px each) and join them into one picture.
     const fullW = Math.min(renderer.capabilities.maxTextureSize, 8192, Math.ceil(width / 0.3));
@@ -198,7 +249,7 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
       shapeLayer.visible = enhancedOn;
       scene.add(shapeLayer);
     };
-    photoImage.src = photoUrl;
+    if (!stage) photoImage.src = photoUrl; // Stage (HQ whole course, owner 2026-12-20): no USGS request, HQ has no Video Game Look
 
     // Crisp course surfaces (owner 2026-12-19): each traced shape becomes its own mesh laid on the ground, with
     // edges that stay sharp at any zoom (a painted photo blurs when you get close).
@@ -630,6 +681,7 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
       fly.lookTo = onGround(mid);
       routeLine.visible = false;
     }
+    if (stage) sharpen(n); // Stage (HQ whole course, owner 2026-12-20): full pictures for this hole, small for the last one
     return holeInfo(n);
   };
 
@@ -682,6 +734,7 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
   let down: [number, number] | null = null, tapListener: ((info: TapInfo) => void) | null = null;
   const onDown = (e: PointerEvent) => { down = [e.clientX, e.clientY]; };
   const onUp = (e: PointerEvent) => {
+    if (stage) return; // Stage (HQ whole course, owner 2026-12-20): HQ's click places pieces, so no gold target
     if (!down || !current || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
     const rect = renderer.domElement.getBoundingClientRect();
     pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
@@ -700,6 +753,7 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
   // Top-down scoring view (owner 2026-12-19): the page draws its own markers over the picture, so the 3D ones go;
   // no haze (looking down from high up, it would hide the ground). Nothing is drawn until the page sets a view.
   if (topCam) scene.remove(you, target, flag, routeLine);
+  if (stage) scene.remove(you, target, flag, routeLine); // Stage (HQ whole course, owner 2026-12-20): no GPS extras in HQ
   const topHeight = topCam ? heights.reduce((high, h) => Math.max(high, h), -Infinity) + 400 : 0;
   const drawTop = (cam: T.OrthographicCamera) => {
     scene.fog = null;
@@ -715,6 +769,11 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
 
   let frame = 0;
   const tick = () => {
+    if (stage) { // Stage (HQ whole course, owner 2026-12-20): draw on demand, a fly or a page callback asks for a draw
+      if (fly) dirty = true;
+      const now = performance.now();
+      for (const run of frameRuns) if (run(now)) dirty = true;
+    }
     if (fly) {
       const t = Math.min(1, (performance.now() - fly.start) / 1400), e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
       camera.position.lerpVectors(fly.from, fly.to, e); controls.target.lerpVectors(fly.lookFrom, fly.lookTo, e);
@@ -724,6 +783,7 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
     controls.update();
     frame = requestAnimationFrame(tick);
     if (phone && !dirty) return;
+    if (stage && !dirty) return; // Stage (HQ whole course, owner 2026-12-20): an idle view does no graphics work
     dirty = false;
     if (topCam) { drawTop(topCam); return; } // Top-down scoring view (owner 2026-12-19)
     // On a phone the dots keep the same size on screen, near or far.
@@ -731,6 +791,7 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
       dot.scale.setScalar((px * 2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.distanceTo(dot.position)) / host.clientHeight / size);
     }
     renderer.render(scene, camera);
+    if (stage) countDraw(); // Stage (HQ whole course, owner 2026-12-20)
   };
   tick();
   // ---- Gemini pictures (owner 2026-12-19) ----
@@ -772,8 +833,11 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
     x.filter = "blur(4px)"; x.fillStyle = "#fff"; x.fillRect(8, 8, 240, 240);
     return new T.CanvasTexture(c);
   })();
-  const layPicture = (file: string, b: { cx: number; cy: number; side: number }, order: number) => {
-    new T.TextureLoader().load(`/dev/gemini/${file}.jpg`, (tex) => {
+  // Stage (HQ whole course, owner 2026-12-20): `url` and `done` are only passed by the stage, which says where the
+  // picture is and hears when it is laid (or null when it failed).
+  const layPicture = (file: string, b: { cx: number; cy: number; side: number }, order: number, url?: string, done?: (picture: T.Group | null) => void) => {
+    new T.TextureLoader().load(url ?? `/dev/gemini/${file}.jpg`, (tex) => {
+      if (done && disposed) { tex.dispose(); return; } // Stage (HQ whole course, owner 2026-12-20)
       tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
       const segs = Math.ceil(b.side / 2), geo = new T.PlaneGeometry(b.side, b.side, segs, segs);
       geo.rotateX(-Math.PI / 2); geo.translate(b.cx, 0, -b.cy);
@@ -801,12 +865,91 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
       }
       geminiGroup.add(picture);
       geminiListener(geminiGroup.children.length);
-    }, undefined, () => { /* no picture here yet */ });
+      done?.(picture); // Stage (HQ whole course, owner 2026-12-20)
+    }, undefined, () => { /* no picture here yet */ done?.(null); });
   };
-  if (shapes && !phone) {
+  if (shapes && !phone && !stage) { // Stage (HQ whole course, owner 2026-12-20): the stage asks for its own pictures below
     for (const n of holeNumbers) { const b = holeBox(n); if (b) layPicture(`pete-dye-hole-${n}`, b, 1); }
     for (const q of courseSquares(width, depth)) layPicture(`pete-dye-square-${q.n}`, { ...q, side: SQUARE_SIDE }, 2);
   }
+  // Stage (HQ whole course, owner 2026-12-20): only the pictures the course file lists. After the photo is ready every
+  // small copy loads, nearest to the view first, three at a time; picking a hole swaps in the full pictures that touch
+  // it and puts the last hole's back to small. Swapping only changes the texture (the meshes stay), and the texture
+  // that is no longer shown is freed from the graphics chip.
+  type StagePicture = { key: string; box: Box; order: number; files: PictureFiles; picture: T.Group | null; small: T.Texture | null; full: T.Texture | null; fullLoading: boolean };
+  const squareAt = new Map(courseSquares(width, depth).map((q) => [q.n, q]));
+  const stagePictures: StagePicture[] = !stage ? [] : Object.entries(stage.pictures).flatMap(([key, files]): StagePicture[] => {
+    const [kind, num] = key.split("-"), n = Number(num), q = kind === "square" ? squareAt.get(n) : undefined;
+    const box = kind === "hole" ? holeBox(n) : q ? { cx: q.cx, cy: q.cy, side: SQUARE_SIDE } : null;
+    return box ? [{ key, box, order: kind === "hole" ? 1 : 2, files, picture: null, small: null, full: null, fullLoading: false }] : [];
+  });
+  let smallWaiting: StagePicture[] = [], fullWaiting: StagePicture[] = [], loading = 0, sharpKeys = new Set<string>(), sharpAt: [number, number] | null = null;
+  const mapOf = (picture: T.Group) => (picture.children[0] as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>).material.map;
+  /** Put `tex` on every part of the picture (ground, dug bunkers, roofs share one texture) and hand back the old one. */
+  const swapMap = (picture: T.Group, tex: T.Texture) => {
+    const old = mapOf(picture);
+    for (const part of picture.children) (part as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>).material.map = tex;
+    dirty = true;
+    return old;
+  };
+  const pump = () => {
+    while (!disposed && loading < 3) {
+      const small = smallWaiting.shift(), p = small ?? fullWaiting.shift();
+      if (!p) return;
+      if (small) {
+        loading += 1;
+        layPicture(p.key, p.box, p.order, p.files.small, (picture) => {
+          loading -= 1;
+          if (disposed) return;
+          if (picture) { p.picture = picture; p.small = mapOf(picture); if (sharpKeys.has(p.key)) fullWaiting.push(p); }
+          dirty = true; pump();
+        });
+        continue;
+      }
+      if (!sharpKeys.has(p.key) || !p.picture || p.full || p.fullLoading) continue;
+      loading += 1; p.fullLoading = true;
+      new T.TextureLoader().load(p.files.full, (tex) => {
+        loading -= 1; p.fullLoading = false;
+        if (disposed) { tex.dispose(); return; }
+        tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        if (sharpKeys.has(p.key) && p.picture && !p.full) { swapMap(p.picture, tex)?.dispose(); p.full = tex; } else tex.dispose();
+        dirty = true; pump();
+      }, undefined, () => { loading -= 1; p.fullLoading = false; pump(); }); // a picture that fails stays small
+    }
+  };
+  function startPictures() {
+    smallWaiting = pictureQueue(stagePictures, sharpAt ?? [controls.target.x, -controls.target.z]); // a hole picked while the photo loaded goes first
+    pump();
+  }
+  const sharpen = (n: number) => {
+    const b = holeBox(n);
+    sharpKeys = new Set(b ? stagePictures.filter((p) => boxesTouch(p.box, b)).map((p) => p.key) : []);
+    for (const p of stagePictures) if (p.full && !sharpKeys.has(p.key) && p.picture && p.small) { swapMap(p.picture, p.small); p.full.dispose(); p.full = null; }
+    if (b) { // the picked hole's pictures come first
+      sharpAt = [b.cx, b.cy];
+      smallWaiting = pictureQueue(smallWaiting, [b.cx, b.cy]);
+      fullWaiting = pictureQueue(stagePictures.filter((p) => sharpKeys.has(p.key) && p.picture && !p.full), [b.cx, b.cy]);
+    }
+    pump();
+  };
+  const onLost = () => { if (!disposed && stage) stage.failed(); };
+  if (stage) renderer.domElement.addEventListener("webglcontextlost", onLost);
+  const stageTools: StageTools | null = !stage ? null : {
+    scene, camera, controls, canvas: renderer.domElement, ground, local, groundAt,
+    lngLat: ([x, north]) => [((x / kk + cmx) / 6378137) * (180 / Math.PI), (2 * Math.atan(Math.exp((north / kk + cmy) / 6378137)) - Math.PI / 2) * (180 / Math.PI)],
+    redraw() { dirty = true; },
+    shadows() { renderer.shadowMap.needsUpdate = true; dirty = true; },
+    onFrame(run) { frameRuns.add(run); dirty = true; return () => { frameRuns.delete(run); }; },
+    overview() { fly = { from: camera.position.clone(), to: home.eye.clone(), lookFrom: controls.target.clone(), lookTo: home.look.clone(), start: performance.now() }; scene.fog = null; dirty = true; },
+    draws: () => drawCount,
+  };
+  const stageOff = () => {
+    disposed = true; smallWaiting = []; fullWaiting = []; frameRuns.clear();
+    renderer.domElement.removeEventListener("webglcontextlost", onLost); // before forceContextLoss, which fires it
+    for (const p of stagePictures) { p.small?.dispose(); p.full?.dispose(); }
+    photo.dispose();
+    delete host.dataset.draws; delete host.dataset.ready;
+  };
 
   // The phone's yardage panel covers the bottom, so slide the view up to keep "you" above it.
   const lift = () => { if (phone) camera.setViewOffset(host.clientWidth, host.clientHeight, 0, 110, host.clientWidth, host.clientHeight); };
@@ -827,6 +970,8 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
     onTap(listener: (info: TapInfo) => void) { tapListener = listener; },
     /** Show or hide our traced shapes (compare with the photo underneath). */
     showShapes(on: boolean) { enhancedOn = on; courseSurfaces.visible = on; if (shapeLayer) shapeLayer.visible = on; if (water) water.visible = on; if (photoBowls) photoBowls.visible = !on; },
-    dispose() { renderer.domElement.removeEventListener("pointerdown", onDown); renderer.domElement.removeEventListener("pointerup", onUp); cancelAnimationFrame(frame); window.removeEventListener("resize", resize); controls.dispose(); renderer.dispose(); renderer.forceContextLoss(); host.removeChild(renderer.domElement); },
+    /** Stage (HQ whole course, owner 2026-12-20): null unless `stage` was passed. */
+    tools: stageTools,
+    dispose() { if (stage) stageOff(); renderer.domElement.removeEventListener("pointerdown", onDown); renderer.domElement.removeEventListener("pointerup", onUp); cancelAnimationFrame(frame); window.removeEventListener("resize", resize); controls.dispose(); renderer.dispose(); renderer.forceContextLoss(); host.removeChild(renderer.domElement); },
   };
 }
