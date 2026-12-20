@@ -66,5 +66,8 @@ export function useMockMatchSelection(tripId: string, round: string | null, box:
 
   const setType = useCallback((next: MockType) => { setTypeState(next); setState(null); setMessage(""); }, []);
 
-  return { data, boxData, message, busy: false, clockOffset: 0, act, type, setType, organizerType: base?.organizerType ?? null };
+  /** Clear Selection: drops every pick; the mock starts over by itself. */
+  const clear = useCallback(() => { setState(null); setMessage(""); }, []);
+
+  return { data, boxData, message, busy: false, clockOffset: 0, act, type, setType, clear, organizerType: base?.organizerType ?? null };
 }

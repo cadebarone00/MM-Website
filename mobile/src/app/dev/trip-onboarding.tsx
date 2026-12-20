@@ -4,7 +4,7 @@ import { SimButton, SimRow, SimulatorShell } from "~/components/dev/SimulatorShe
 import { ONBOARDING_STEPS, TripOnboarding, type OnboardingStep } from "~/components/trips/TripOnboarding.tsx";
 import { useAuth } from "~/lib/auth.tsx";
 
-const NAMES: Record<OnboardingStep, string> = { basics: "Start", timeline: "Timeline", rounds: "Rounds", competition: "Comp", flights: "Flights", hotel: "Hotel", car: "Car", invite: "Invite" };
+const NAMES: Record<OnboardingStep, string> = { basics: "Start", timeline: "Timeline", rounds: "Rounds", competition: "Comp", flights: "Flights", hotel: "Hotel", car: "Car", friends: "Invite", invite: "Create" };
 
 /**
  * Trip onboarding simulator (owner 2026-12-16): the real trip onboarding pages, with nothing saved. Type anything; the

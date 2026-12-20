@@ -263,7 +263,8 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
     if (!turn || key === followed.current) return;
     followed.current = key;
     if (turn.round !== roundKey) { setRoundKey(turn.round); setTarget(null); }
-  }, [boxData?.turn, roundKey]);
+    if (mock) setPlayerTeam(turn.team); // the player picks for both teams: the list follows the turn
+  }, [boxData?.turn, roundKey, mock]);
   const lastTurn = useRef<{ round: string; turn: string | null } | null>(null);
   useEffect(() => {
     if (!data) return;
@@ -338,7 +339,7 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
     : locked ? "This round has been played — its matches are locked."
     : data?.confirmed ? "Matches Selected"
     : data?.problem ? data.problem
-    : data?.completed ? (viewer?.isOrganizer ? "Review and confirm the selections." : "Waiting for Organizer")
+    : data?.completed ? mock ? "" : (viewer?.isOrganizer ? "Review and confirm the selections." : "Waiting for Organizer")
     : !data ? "Loading match selection…"
     : !data.started ? (data.startError ?? "")
     : "");
@@ -433,7 +434,7 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
             {pageRounds.length > 1 && <Text style={styles.roundSection} accessibilityRole="header">Round {src?.number}</Text>}
             {Array.from({ length: board.matches }, (_, match) => <GoldBox key={match} outline="none" corner={0} style={styles.vsRow}>
             <View style={styles.vsMatchHead}><Text style={styles.vsLabel}>{rounds.find((r) => r.key === key)?.groups ? "Group" : "Match"} {match + 1}</Text><Text style={styles.matchTeeTime}>{teeFor(match, key)}</Text>
-              {activeIn(key) && v?.round.type === "Response" && v.turn?.match === match && viewer && canActFor(v.turn.team) &&
+              {!mock && activeIn(key) && v?.round.type === "Response" && v.turn?.match === match && viewer && canActFor(v.turn.team) &&
                 <Pressable accessibilityRole="button" accessibilityLabel={v.round.perSide === 1 ? "Submit single" : "Submit pairing"} disabled={live.busy || turnGroup.length < v.round.perSide}
                   onPress={() => { setTarget(null); snapSheet(0); void live.act({ action: "submit" }); }}
                   style={[styles.matchSubmit, v.turn.team === 0 ? styles.matchSubmitLeft : styles.matchSubmitRight, (live.busy || turnGroup.length < v.round.perSide) && styles.dim]}><Text style={styles.matchSubmitText}>Submit</Text></Pressable>}
@@ -445,7 +446,9 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
             </View>
           </GoldBox>)}</Fragment>; })}</View>
           {!showSelectionMade && data?.confirmed && !mock && <Pressable accessibilityRole="button" onPress={() => onGoToMatches(data.round.number)} style={[styles.confirm, { alignSelf: "center" }]}><Text style={styles.confirmText}>Go To Matches</Text></Pressable>}
-          {!showSelectionMade && data?.completed && !data.confirmed && viewer?.isOrganizer && <Pressable accessibilityRole="button" disabled={live.busy} onPress={() => void live.act({ action: "confirm" })} style={[styles.confirm, { alignSelf: "center" }]}><Text style={styles.confirmText}>Confirm Selections</Text></Pressable>}
+          {!mock && !showSelectionMade && data?.completed && !data.confirmed && viewer?.isOrganizer && <Pressable accessibilityRole="button" disabled={live.busy} onPress={() => void live.act({ action: "confirm" })} style={[styles.confirm, { alignSelf: "center" }]}><Text style={styles.confirmText}>Confirm Selections</Text></Pressable>}
+          {/* A finished mock has nothing to confirm: clear it and go again (owner 2026-12-20). */}
+          {mock && !showSelectionMade && data?.completed && <Pressable accessibilityRole="button" onPress={() => { followed.current = null; mockLive.clear(); setTarget(null); snapSheet(0); if (pageRounds[0]) setRoundKey(pageRounds[0].key); }} style={[styles.confirm, { alignSelf: "center" }]}><Text style={styles.confirmText}>Clear Selection</Text></Pressable>}
           {!showSelectionMade && data?.completed && !data.confirmed && !viewer?.isOrganizer && <Text style={styles.status}>Waiting for Organizer</Text>}
           {active && round?.type === "Ranks" && viewer && ([0, 1] as const).filter((team) => canActFor(team) && !data?.locked[team]).map((team) =>
             <Pressable key={team} accessibilityRole="button" disabled={live.busy || !teamFull(team)} onPress={() => { setTarget(null); snapSheet(0); void live.act({ action: "lock", team }); }}

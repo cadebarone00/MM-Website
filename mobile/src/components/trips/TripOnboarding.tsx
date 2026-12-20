@@ -15,6 +15,7 @@ import { DateRangeCalendar, DestinationField } from "./BuilderFields.tsx";
 import { Competition, ScheduleCompetition } from "./TripSetupEditors.tsx";
 import { CompetitionExtras, CompetitionTypeTile } from "./TripSettings.tsx";
 import { TripTravelForm, type SavedLeg } from "./TripTravelForm.tsx";
+import { CrewInvites, type InvitePick } from "./CrewInvites.tsx";
 import { GoldBox } from "./GoldBox.tsx";
 import { apiJson, apiRaw, shareUrl } from "~/lib/api.ts";
 import { shareLink, SHARE_ICON } from "~/lib/shareLink.ts";
@@ -25,11 +26,11 @@ import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 
 /**
  * Trip onboarding (project_specs.md "Trip onboarding = the trip's own Settings, as questions", owner 2026-12-16):
- * name · location · dates → what's next (timeline) → rounds → competition → flights → hotel → rental car → invite + Create.
+ * name · location · dates → what's next (timeline) → rounds → competition → flights → hotel → rental car → invite players → Create.
  * The middle pages are the REAL Settings / Itinerary pages, filling in a draft trip on the phone (lib/draftTripServer.ts);
  * nothing is saved until Create Trip. `simulate` (Building blocks → Trip onboarding): Create Trip saves nothing either.
  */
-export const ONBOARDING_STEPS = ["basics", "timeline", "competition", "rounds", "flights", "hotel", "car", "invite"] as const;
+export const ONBOARDING_STEPS = ["basics", "timeline", "competition", "rounds", "flights", "hotel", "car", "friends", "invite"] as const;
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
 /** The timeline page (owner 2026-12-16): one dot per part, a line joining them, a short line under each. */
@@ -39,7 +40,7 @@ export const TIMELINE: { title: string; body: string }[] = [
   { title: "Flights", body: "Add your flight so it shows on the trip's itinerary." },
   { title: "Hotels", body: "Where you're staying, with check-in and check-out." },
   { title: "Rental Car", body: "Pickup and drop-off for the car." },
-  { title: "Invite your friends", body: "See what your trip gets, create it, and send the invite link." },
+  { title: "Invite your friends", body: "Pick who's coming." },
 ];
 
 /** A flight / hotel / car the organizer added, saved to their itinerary after Create Trip. */
@@ -67,6 +68,9 @@ export function TripOnboarding({ simulate = false, simStart, profileId, displayN
   const [step, setStep] = useState<OnboardingStep>(simulate ? simStart ?? "basics" : (ONBOARDING_STEPS as readonly string[]).includes(saved.onboardingStep ?? "") && saved.onboardingStep !== "invite" ? saved.onboardingStep as OnboardingStep : "basics");
   const [basics, setBasics] = useState<Basics>(basicsFrom(saved));
   const [plans, setPlans] = useState<PlanAdd[]>(parse(saved.onboardingPlans, []));
+  // Who to invite (owner 2026-12-20): picked before the trip exists, sent by Create Trip.
+  const [invites, setInvites] = useState<InvitePick[]>(parse(saved.onboardingInvites, []));
+  const pickInvites = (list: InvitePick[]) => { setInvites(list); if (!simulate) saveTripDraft({ onboardingInvites: JSON.stringify(list) }); };
   const [open, setOpen] = useState<null | "rounds" | "competition" | TravelKind>(null);
   // Competition → Customize: the page's own back button returns to the cards (one back button, owner 2026-12-16).
   const [compPage, setCompPage] = useState<null | "team" | "individual">(null);
@@ -95,7 +99,7 @@ export function TripOnboarding({ simulate = false, simStart, profileId, displayN
   const index = ONBOARDING_STEPS.indexOf(step);
   const next = () => goTo(ONBOARDING_STEPS[Math.min(index + 1, ONBOARDING_STEPS.length - 1)]);
   const back = () => { if (open) { setOpen(null); return; } if (index === 0) onExit(); else goTo(ONBOARDING_STEPS[index - 1]); };
-  const later = step !== "basics" && step !== "invite" ? () => goTo("invite") : undefined;
+  const later = step !== "basics" && step !== "friends" && step !== "invite" ? () => goTo("friends") : undefined;
   const addPlans = (items: PlanAdd[]) => { const list = [...plans, ...items]; setPlans(list); remember(ONBOARDING_STEPS[index + 1], { plans: list }); setOpen(null); setStep(ONBOARDING_STEPS[index + 1]); };
 
   if (step === "basics") return (
@@ -162,7 +166,13 @@ export function TripOnboarding({ simulate = false, simStart, profileId, displayN
     </>;
   }
 
-  return <Invite simulate={simulate} basics={basics} plans={plans} onBack={back} onDone={(tripId) => {
+  if (step === "friends") return (
+    <Page fill step={index} title="Invite your friends" onBack={back} primary={{ label: "Next", onPress: next }}>
+      <CrewInvites picks={invites} onPicks={pickInvites} />
+    </Page>
+  );
+
+  return <Invite simulate={simulate} basics={basics} plans={plans} invites={invites} onBack={back} onDone={(tripId) => {
     if (simulate || !tripId) { onExit(); return; }
     onCreated(tripId, basics.tripName.trim());
   }} />;
@@ -213,7 +223,7 @@ export function Timeline() {
 }
 
 /** The last page: what the trip gets (sample visuals), Create Trip, then the invite link. */
-function Invite({ simulate, basics, plans, onBack, onDone }: { simulate: boolean; basics: Basics; plans: PlanAdd[]; onBack: () => void; onDone: (tripId: string | null) => void }) {
+function Invite({ simulate, basics, plans, invites, onBack, onDone }: { simulate: boolean; basics: Basics; plans: PlanAdd[]; invites: InvitePick[]; onBack: () => void; onDone: (tripId: string | null) => void }) {
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [made, setMade] = useState<{ tripId: string | null; link: string | null; warnings: string[] } | null>(null);
@@ -222,7 +232,7 @@ function Invite({ simulate, basics, plans, onBack, onDone }: { simulate: boolean
   const create = async () => {
     setCreating(true); setError(null);
     if (simulate) { await new Promise((r) => setTimeout(r, 700)); setMade({ tripId: null, link: "https://www.balatagolfapp.com/join/SIMULATOR", warnings: [] }); setCreating(false); return; }
-    const result = await createTrip(basics, plans);
+    const result = await createTrip(basics, plans, invites);
     setCreating(false);
     if (!result.ok) { setError(result.error); return; }
     clearTripDraft();
@@ -281,9 +291,9 @@ export function Showcase() {
 
 /**
  * Create Trip: the trip, then its settings (the draft), then confirmed pars, then the flights / hotel / car on my
- * itinerary, then the invite link. A part that fails doesn't undo the trip: it comes back as a warning.
+ * itinerary, then the picked players' invites and the invite link. A part that fails doesn't undo the trip: it comes back as a warning.
  */
-async function createTrip(basics: Basics, plans: PlanAdd[]): Promise<{ ok: true; tripId: string; link: string | null; warnings: string[] } | { ok: false; error: string }> {
+async function createTrip(basics: Basics, plans: PlanAdd[], invites: InvitePick[]): Promise<{ ok: true; tripId: string; link: string | null; warnings: string[] } | { ok: false; error: string }> {
   const state = draftTripState();
   const answers = tripDraft();
   const requestId = answers.requestId || Crypto.randomUUID();
@@ -302,9 +312,21 @@ async function createTrip(basics: Basics, plans: PlanAdd[]): Promise<{ ok: true;
   if (state && !(await saveSetup(tripId, state.values))) warnings.push("Your golf schedule and competition didn't save. Add them in Trip Settings.");
   if (state?.pars.length && !(await savePars(tripId, state.pars))) warnings.push("Some rounds' pars didn't save. Check them in the Golf Schedule.");
   if (plans.length && !(await savePlans(tripId, plans))) warnings.push("Your flights, hotel or car didn't save. Add them in the trip's Itinerary.");
+  const missed = await sendInvites(tripId, invites);
+  if (missed.length) warnings.push(`Couldn't invite ${missed.join(", ")}. Invite them in Trip Settings → Players.`);
   const link = await apiRaw<{ code?: string; url?: string }>(`/api/golf-trips/${tripId}/join-link`);
   const url = link.status >= 200 && link.status < 300 && link.body?.code && link.body.url ? (link.body.url.startsWith("http") ? link.body.url : shareUrl(link.body.url)) : null;
   return { ok: true, tripId, link: url, warnings };
+}
+
+/** The normal trip invite (Messages card, Activity, notification) to everyone picked; returns the names that failed. */
+async function sendInvites(tripId: string, invites: InvitePick[]): Promise<string[]> {
+  const missed: string[] = [];
+  for (const person of invites) {
+    const reply = await apiJson("/api/app/invites/friends", { method: "POST", body: { kind: "trip", id: tripId, friend: person.id } });
+    if (!reply.ok && !/already/i.test(reply.error ?? "")) missed.push(person.name);
+  }
+  return missed;
 }
 
 /** The draft's settings into the new trip (on top of whatever creating it saved, on a revision conflict). */
@@ -350,20 +372,32 @@ function Question({ step, title, body, onBack, onYes, onSkip, later, yesLabel = 
  * buttons right under it (owner rule 2026-11-20: nothing pinned to the bottom, so the keyboard never covers a field),
  * and "Add everything later" last.
  */
-function Page({ step, title, note, onBack, primary, secondary, later, children, tight = false }: {
+function Page({ step, title, note, onBack, primary, secondary, later, children, tight = false, fill = false }: {
   /** Smaller title and spacing so the page fits without scrolling (first page). */ tight?: boolean;
+  /** The page scrolls its own list; the button stays at the bottom. */ fill?: boolean;
   step: number; title: string; note?: string; onBack?: () => void; children?: ReactNode;
   primary: { label: string; onPress: () => void; disabled?: boolean; busy?: boolean }; secondary?: { label: string; onPress: () => void }; later?: () => void;
 }) {
+  const top = (
+    <View style={styles.top}>
+      {onBack ? <BackButton onPress={onBack} /> : <View style={styles.backButton} />}
+      <View style={styles.dots} accessibilityRole="progressbar" accessibilityValue={{ min: 1, max: ONBOARDING_STEPS.length, now: step + 1 }}>
+        {ONBOARDING_STEPS.map((s, i) => <View key={s} style={[styles.dot, i <= step && styles.dotOn]} />)}
+      </View>
+      <View style={styles.backButton} />
+    </View>
+  );
+  if (fill) return <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
+    {top}
+    <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <Text style={styles.title} accessibilityRole="header">{title}</Text>
+      {children}
+    </KeyboardAvoidingView>
+    <View style={styles.fillButtons}><Button label={primary.label} onPress={primary.onPress} disabled={primary.disabled || primary.busy} loading={primary.busy} /></View>
+  </SafeAreaView>;
   return <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <View style={styles.top}>
-        {onBack ? <BackButton onPress={onBack} /> : <View style={styles.backButton} />}
-        <View style={styles.dots} accessibilityRole="progressbar" accessibilityValue={{ min: 1, max: ONBOARDING_STEPS.length, now: step + 1 }}>
-          {ONBOARDING_STEPS.map((s, i) => <View key={s} style={[styles.dot, i <= step && styles.dotOn]} />)}
-        </View>
-        <View style={styles.backButton} />
-      </View>
+      {top}
       <ScrollView contentContainerStyle={[styles.body, tight && styles.bodyTight]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         <Text style={[styles.title, tight && styles.titleTight]} accessibilityRole="header">{title}</Text>
         {note ? <Text style={styles.lead}>{note}</Text> : null}
@@ -391,6 +425,8 @@ const styles = StyleSheet.create({
   dotOn: { backgroundColor: colors.avatarGold },
   body: { paddingHorizontal: gutter, paddingTop: 18, paddingBottom: 40, gap: 14 },
   title: { fontFamily: fonts.bold, fontSize: 30, lineHeight: 36, color: colors.cream },
+  fill: { flex: 1, paddingHorizontal: gutter, paddingTop: 18, gap: 14 },
+  fillButtons: { paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 12 },
   bodyTight: { paddingTop: 8, paddingBottom: 16, gap: 10 },
   titleTight: { fontSize: 26, lineHeight: 32 },
   players: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 54, paddingHorizontal: 12, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, backgroundColor: colors.wizardFill },

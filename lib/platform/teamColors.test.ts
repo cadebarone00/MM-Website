@@ -24,3 +24,10 @@ test("every team color reads on the dark match box; bright colors stay as they a
   assert.equal(teamColor("gold")?.onDark, teamColor("gold")?.base);
   assert.notEqual(teamColor("navy")?.onDark, teamColor("navy")?.base);
 });
+
+test("a color off the wheel gets its own readable shades", () => {
+  const custom = teamColor("#12AB9C")!;
+  assert.equal(custom.base, "#12ab9c");
+  assert.ok(contrast(custom.onDark, DARK_BACKGROUND) >= 4.5);
+  assert.equal(teamColor("#12ab9"), undefined);
+});

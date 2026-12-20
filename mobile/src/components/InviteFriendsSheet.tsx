@@ -16,7 +16,7 @@ import type { GolferResult } from "~/lib/friendsUi.ts";
  * organizer turns "Players can invite friends" on). The organizer also gets that switch; it saves straight away.
  * `Box` wraps what shows (each Settings screen's own section look), so nothing empty is drawn for players who can't invite.
  */
-export function InviteFriends({ kind, id, Box = Plain, stagedPermission }: { kind: EventKind; id: string; Box?: (props: { children: ReactNode }) => ReactNode; stagedPermission?: { value: boolean | null; onChange: (on: boolean) => void } }) {
+export function InviteFriends({ kind, id, Box = Plain, stagedPermission, trigger }: { /** Draws its own opener in place of the button (Trip Home's search box). */ trigger?: (open: () => void) => ReactNode; kind: EventKind; id: string; Box?: (props: { children: ReactNode }) => ReactNode; stagedPermission?: { value: boolean | null; onChange: (on: boolean) => void } }) {
   const [list, setList] = useState<FriendInviteList | null>(null);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,10 +40,11 @@ export function InviteFriends({ kind, id, Box = Plain, stagedPermission }: { kin
   }
 
   if (!list || (!list.canInvite && !list.isOrganizer)) return null;
+  const show = () => { Haptics.selectionAsync().catch(() => {}); setOpen(true); };
   return <Box>
-    {list.canInvite && <Pressable accessibilityRole="button" onPress={() => { Haptics.selectionAsync().catch(() => {}); setOpen(true); }} style={styles.button}>
+    {list.canInvite && (trigger ? trigger(show) : <Pressable accessibilityRole="button" onPress={show} style={styles.button}>
       <Text style={styles.buttonText}>{kind === "trip" ? "Invite in the app" : "Invite friends"}</Text>
-    </Pressable>}
+    </Pressable>)}
     {list.isOrganizer && (kind !== "trip" || stagedPermission) && <View style={styles.toggle}>
       <View style={{ flex: 1 }}>
         <Text style={styles.toggleLabel}>{kind === "trip" ? "Players can invite other players" : "Players can invite friends"}</Text>
@@ -52,7 +53,7 @@ export function InviteFriends({ kind, id, Box = Plain, stagedPermission }: { kin
       <Switch value={stagedPermission?.value ?? list.playersCanInvite} disabled={saving || (stagedPermission != null && stagedPermission.value === null)} onValueChange={(on) => stagedPermission ? stagedPermission.onChange(on) : void setPlayers(on)} trackColor={{ true: colors.goldBright }} accessibilityLabel={kind === "trip" ? "Players can invite other players" : "Players can invite friends"} />
     </View>}
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-    <InviteFriendsSheet visible={open} kind={kind} id={id} friends={list.friends} close={() => { setOpen(false); void load(); }} />
+    <InviteFriendsSheet visible={open} kind={kind} id={id} friends={list.friends} focus={!!trigger} close={() => { setOpen(false); void load(); }} />
   </Box>;
 }
 
@@ -62,7 +63,7 @@ function Plain({ children }: { children: ReactNode }) { return <View style={styl
  * The 85% slide-up: my friends, a search box, and Invite / Resend next to each. Every send is a new card in our chat;
  * at most 5 sends to one friend in 30 minutes (spec "Invites cleanup" 2026-12-06), then "Wait N min".
  */
-function InviteFriendsSheet({ visible, kind, id, friends, close }: { visible: boolean; kind: EventKind; id: string; friends: InviteFriend[]; close: () => void }) {
+function InviteFriendsSheet({ visible, kind, id, friends, focus = false, close }: { /** Open ready to type. */ focus?: boolean; visible: boolean; kind: EventKind; id: string; friends: InviteFriend[]; close: () => void }) {
   const tripColors = useTripColors();
   const [query, setQuery] = useState("");
   const [sent, setSent] = useState<Record<string, true>>({});
@@ -108,7 +109,7 @@ function InviteFriendsSheet({ visible, kind, id, friends, close }: { visible: bo
     <View style={[styles.page, { backgroundColor: tripColors.maroon900 }]}>
       <View style={styles.header}><Text style={styles.title} accessibilityRole="header">{kind === "trip" ? "Invite players" : "Invite friends"}</Text></View>
       {kind === "trip" && <View style={styles.tabs}>{(["Users", "Friends"] as const).map(name => <Pressable key={name} accessibilityRole="tab" accessibilityState={{ selected: tab === name }} onPress={() => setTab(name)} style={[styles.tab, tab === name && styles.tabSelected]}><Text style={styles.tabText}>{name}</Text></Pressable>)}</View>}
-      {(kind === "trip" || friends.length > 0) && <SearchBar value={query} onChange={setQuery} placeholder={kind === "trip" && tab === "Users" ? "Search players" : "Search your friends"} />}
+      {(kind === "trip" || friends.length > 0) && <SearchBar autoFocus={focus} value={query} onChange={setQuery} placeholder={kind === "trip" && tab === "Users" ? "Search players" : "Search your friends"} />}
       <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
         {kind === "trip" && tab === "Users" && words.length < 2 ? <SearchNote>Search by name or username.</SearchNote>
           : searchError && kind === "trip" && tab === "Users" ? <SearchNote>{searchError}</SearchNote>

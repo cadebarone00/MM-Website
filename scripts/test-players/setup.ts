@@ -1,13 +1,13 @@
 /**
  * Test players setup (project_specs.md "Test players for trips", owner 2026-12-15):
- *   npx tsx scripts/test-players/setup.ts            make Test 1 … Test 10 (skips ones already made) and finish their sign-up
+ *   npx tsx scripts/test-players/setup.ts            make Test 1 … Test 11 (skips ones already made) and finish their sign-up
  *   npx tsx scripts/test-players/setup.ts --delete   delete every test account (and forget their logins)
  * Each account is made confirmed (no email is sent), then walks the app's own sign-up steps signed in as itself.
  */
 import { randomBytes } from "node:crypto";
 import { admin, asPlayer, HANDICAPS, needEnv, readAccounts, writeAccounts, type TestAccount } from "./common";
 
-const COUNT = 10;
+const COUNT = 11;
 const pad = (n: number) => String(n).padStart(2, "0");
 
 async function makeAccount(n: number): Promise<TestAccount> {

@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { oddsSettingsChanged } from "@/lib/platform/predictRefreshRules";
+import { refreshPredictOddsAfter } from "@/lib/platform/predictOddsServer";
 import { getGolfTrip } from "@/lib/platform/golfTripsServer";
 import { canEditTripSetup } from "@/lib/platform/golfTripCoOrganizersServer";
 import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
@@ -56,6 +58,8 @@ async function savePUT(request: Request, { params }: { params: Promise<{ tripId:
     if (error) { const refusal = setupDatabaseRefusal(error.code, error.message); return NextResponse.json(refusal.body, { status: refusal.status }); }
     notifyTeams(tripId, memberIds, before, body.values, view.viewer.profileId);
     void recordTeeChanges(tripId, before ?? {}, body.values, snapshot.basis).catch(() => undefined); // "Tee time changed" (Round Moments A5)
+    // Teams, formats, matches… changed: Predict's odds are worked out again (the member's own view of the trip, already loaded).
+    if (oddsSettingsChanged(before, body.values)) refreshPredictOddsAfter(tripId, async () => view, true);
     return NextResponse.json({ ok: true, revision: data.revision });
   } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Invalid settings." }, { status: 400 }); }
 }
@@ -102,3 +106,5 @@ async function recordTeeChanges(tripId: string, before: Record<string, unknown>,
   }
 }
 
+/** Room for the Predict odds refresh that runs after the reply. */
+export const maxDuration = 120;

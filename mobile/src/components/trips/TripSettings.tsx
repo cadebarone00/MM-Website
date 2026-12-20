@@ -2,7 +2,7 @@ import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useEffect, useState } from "react";
 import { PREDICT_DISCLAIMER } from "@/lib/platform/predictBets";
-import { Alert, KeyboardAvoidingView, Modal as NativeModal, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Modal as NativeModal, Platform, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { shareLink, SHARE_ICON } from "~/lib/shareLink.ts";
@@ -16,8 +16,6 @@ import { draftBoardFor, type TeamDraftResponse } from "@/lib/platform/teamDraftP
 import { teamsAreSaved } from "@/lib/platform/teamsSaved";
 import { captainPatch, tripRoleOptions } from "~/lib/tripRoleOptions.ts";
 import { teamDraftTeamCount } from "@/lib/platform/teamDraft";
-import { teamGroups } from "@/lib/platform/homeCompetition";
-import { homeTeamSlots, sortHomeTeamLeaders } from "@/lib/platform/homeRoster";
 import { canShareLiveLink, LIVE_VISIBILITIES, LIVE_VISIBILITY_COPY, liveSettingsFrom } from "@/lib/platform/liveVisibility";
 import { BET_CATEGORIES, betAllowed, BETS } from "@/lib/platform/predictBets";
 import { tapInPath } from "@/lib/platform/tapIn";
@@ -456,20 +454,6 @@ function Players({ trip, viewer, values, writeMany, saveWith, onChanged, onLeft,
   const teamType = (values.localCompetitionType as { team?: string } | undefined)?.team ?? null;
   const teamCount = teamType ? Math.max(2, teamDraftTeamCount(teamType, Number(values.playerTotal) || joined.length)) : 0;
   const submitted = Array.isArray(values.submittedTeams) ? values.submittedTeams as number[][] : [];
-  const groups = teamGroups(submitted, values.teamPicks as Record<number, number> | undefined);
-  const [addingTeam, setAddingTeam] = useState<number | null>(null);
-  const [editingTeam, setEditingTeam] = useState<number | null>(null);
-  const manualTeams = values.teamSelection === "Manual" || !values.teamSelection;
-  const assignedIndexes = new Set((groups ?? []).flat());
-  const unassigned = joined.filter((_, index) => !assignedIndexes.has(index));
-  const changeTeam = (index: number, team: number | null) => {
-    const next = Array.from({ length: 2 }, (_, t) => (groups?.[t] ?? []).filter(i => i !== index));
-    if (team !== null) next[team].push(index);
-    const picks = Object.fromEntries(next.flatMap((group, t) => group.map(i => [String(i), t])));
-    const captains = { ...captainMap };
-    if (team === null) for (const key of Object.keys(captains)) if (captains[key] === joined[index]?.profileId) delete captains[key];
-    void writeMany({ teamSelection: "Manual", submittedTeams: next, teamPicks: picks, draftCaptains: captains });
-  };
   const draftBoard = draftRoom ? draftBoardFor(draftRoom.members, Object.fromEntries(draftRoom.captains.flatMap((id, i) => id ? [[String(i), id]] : [])), draftRoom.settings, draftRoom.draft.picks) : null;
   const teamFor = (profileId: string | null, team: number) => !!profileId && (values.teamSelection === "Draft" && draftRoom?.draft.startedAt && !draftRoom.draft.completedAt ? !!draftBoard?.teams[team]?.includes(profileId) : !!submitted[team]?.some(i => joined[i]?.profileId === profileId));
   const players = joined.length;
@@ -495,8 +479,6 @@ function Players({ trip, viewer, values, writeMany, saveWith, onChanged, onLeft,
         const canOpen = (manage || Object.values(captainMap).includes(viewer.profileId)) && !unaccepted;
         const options: { key: string; label: string; onPress?: () => void }[] = [];
         if (expandedMember === m.id && !unaccepted && m.profileId) {
-          const assignedTeam = teamType === "2 Teams" ? [0, 1].find(t => teamFor(m.profileId, t)) : undefined;
-          if (manage && manualTeams && assignedTeam !== undefined) options.push({ key: "remove-team", label: "Remove from team", onPress: () => { const index = joined.findIndex(p => p.id === m.id); if (index >= 0) changeTeam(index, null); setExpandedMember(null); } });
           // Captain / Co-captain / Co-Organizer: one set of rules, shared with Trip Home's press-and-hold (lib/tripRoleOptions.ts).
           const roleOptions = tripRoleOptions({
             viewer, member: { id: m.id, profileId: m.profileId, isOrganizer: state === "organizer", unaccepted }, captains: captainMap, coCaptains, coOrganizers,
@@ -527,35 +509,8 @@ function Players({ trip, viewer, values, writeMany, saveWith, onChanged, onLeft,
           {expandedMember === m.id && !!message && <Text style={[styles.muted, styles.bad]} accessibilityRole="alert">{message}</Text>}
         </View>;
       };
-      if (teamType !== "2 Teams") return members.map(renderMember);
-      const roster = joined.map(m => ({ name: m.displayName, member: m, captain: Object.values(captainMap).includes(m.profileId ?? ""), coCaptain: coCaptains.some(c => c.profileId === m.profileId) }));
-      const slots = homeTeamSlots({ teamType, total: Number(values.playerTotal) || trip.trip.expected_traveler_count || joined.length, players: roster, groups, teamNames: teamNames as string[] }) ?? [];
-      return <>
-        {unassigned.length > 0 && <>
-          <Text style={[styles.teamName, { marginTop: 12 }]}>Unassigned</Text>
-          {unassigned.map(renderMember)}
-        </>}
-        {slots.map((team, t) => <View key={t}>
-          {editingTeam === t && manage ? <TextInput autoFocus maxLength={120} value={typeof teamNames[t] === "string" ? teamNames[t] : ""} placeholder={`Team ${String.fromCharCode(65 + t)}`} placeholderTextColor={colors.boardInk} accessibilityLabel={`Edit ${team.name} name`} style={styles.teamNameInput}
-            onChangeText={name => void writeMany({ teamNames: Array.from({ length: 2 }, (_, i) => i === t ? name : typeof teamNames[i] === "string" ? teamNames[i] : "") })}
-            onBlur={() => { void writeMany({ teamNames: Array.from({ length: 2 }, (_, i) => typeof teamNames[i] === "string" ? teamNames[i].trim() : "") }); setEditingTeam(null); }} />
-            : <Pressable accessibilityRole={manage ? "button" : undefined} accessibilityLabel={manage ? `Edit ${team.name} name` : team.name} disabled={!manage} onPress={() => setEditingTeam(t)} style={styles.teamHeading}>
-              <Text style={styles.teamName}>{team.name}</Text>{manage && <SymbolView name="pencil" size={15} tintColor={colors.avatarGold} />}
-            </Pressable>}
-          <View style={styles.teamDivider} />
-          {sortHomeTeamLeaders(team.players as typeof roster).map(player => renderMember(player.member))}
-          {Array.from({ length: team.open }, (_, i) => <Pressable key={i} accessibilityRole="button" accessibilityLabel={`Slot ${team.players.length + i + 1}, open on ${team.name}`} accessibilityState={{ disabled: !manage || !manualTeams }} disabled={!manage || !manualTeams} onPress={() => setAddingTeam(t)} style={styles.member}>
-            <View style={styles.openSlot}><Text style={styles.slotNumber}>{team.players.length + i + 1}</Text><View style={styles.openAvatar} /><Text style={styles.openName}>Open</Text></View>
-          </Pressable>)}
-        </View>)}
-        {!manualTeams && manage && <Text style={styles.muted}>Change team selection to Manual in Teams to edit these slots.</Text>}
-        {members.filter(m => memberState(m) === "pending" || memberState(m) === "declined").map(renderMember)}
-        <Modal visible={addingTeam !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setAddingTeam(null)}>
-          <FullScreenPage><TripAreaHeader title={addingTeam === null ? "Add player" : `Add to ${teamName(addingTeam)}`} onBack={() => setAddingTeam(null)} backLabel="Close" />
-            <ScrollView>{unassigned.length ? unassigned.map(m => <Pressable key={m.id} accessibilityRole="button" style={styles.member} onPress={() => { const index = joined.findIndex(p => p.id === m.id); if (index >= 0 && addingTeam !== null) changeTeam(index, addingTeam); setAddingTeam(null); }}><Text style={styles.memberName}>{m.displayName}</Text></Pressable>) : <Text style={styles.muted}>All joined players are on teams.</Text>}</ScrollView>
-          </FullScreenPage>
-        </Modal>
-      </>;
+      // Teams are picked on Trip Home (owner 2026-12-20): this page is just who's on the trip.
+      return members.map(renderMember);
       })()}
     </View>
     {!manage && <Section title="Leave trip"><Text style={styles.muted}>Take yourself off this trip. Your flights on it are removed; your account and profile stay.</Text>
@@ -808,9 +763,6 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   playersOverview: { padding: 16, gap: 8 },
   sectionTitle: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 1.1, color: colors.gold },
   membersHeading: { fontSize: 14 },
-  teamHeading: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 8, marginTop: 12 },
-  teamDivider: { height: 1, backgroundColor: "rgba(255,255,255,0.3)", marginTop: 6 },
-  teamName: { fontFamily: fonts.bold, fontSize: 19, color: colors.avatarGold },
   teamNameInput: { fontFamily: fonts.bold, fontSize: 19, color: colors.avatarGold, borderBottomWidth: 1, borderBottomColor: colors.avatarGold, paddingVertical: 2, marginTop: 12 },
   sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   memberCount: { fontFamily: fonts.bold, fontSize: 14, color: colors.avatarGold, fontVariant: ["tabular-nums"] },
@@ -839,10 +791,6 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   tripShareNote: { flexBasis: "100%", marginTop: -4, fontFamily: fonts.regular, fontSize: 12, color: colors.wizardMuted },
   tripShareNoteWide: { flexBasis: "100%" },
   member: { gap: 6, paddingVertical: 8 },
-  openSlot: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 42 },
-  slotNumber: { width: 18, fontFamily: fonts.bold, fontSize: 13, color: colors.avatarGold, fontVariant: ["tabular-nums"] },
-  openAvatar: { width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(255,255,255,0.3)" },
-  openName: { fontFamily: fonts.bold, fontSize: 15, color: "rgba(255,255,255,0.4)" },
   memberLine: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 42 },
   memberYou: { textAlign: "right", paddingHorizontal: 8 },
   memberInfo: { flex: 1, gap: 4 },

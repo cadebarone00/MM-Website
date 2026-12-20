@@ -74,5 +74,5 @@ export async function admin<T = unknown>(path: string, init: { method?: string; 
   return { status: res.status, body: await res.json().catch(() => null) as T | null };
 }
 
-/** The test players' handicaps, low to high (Test 1 = 2 … Test 10 = 28). */
-export const HANDICAPS = [2, 5, 8, 10, 12, 15, 18, 21, 24, 28];
+/** The test players' handicaps, low to high (Test 1 = 2 … Test 10 = 28), then Test 11 = 14. */
+export const HANDICAPS = [2, 5, 8, 10, 12, 15, 18, 21, 24, 28, 14];

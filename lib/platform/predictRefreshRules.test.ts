@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { oddsUpToDateRule, waitBeforeRun, BURST_MS, RUN_GAP_MS } from "./predictRefreshRules.ts";
+import { oddsSettingsChanged, oddsUpToDateRule, waitBeforeRun, BURST_MS, RUN_GAP_MS } from "./predictRefreshRules.ts";
 
 const now = Date.parse("2026-12-16T18:00:00Z");
 const ago = (s: number) => new Date(now - s * 1000).toISOString();
@@ -34,4 +34,12 @@ test("runs are spaced a minute apart, with a short pause for a burst of saves fi
   assert.equal(waitBeforeRun(true, now - 5_000, now), 55_000);           // last run 5 s ago: wait 55 s
   assert.equal(waitBeforeRun(false, now, now), RUN_GAP_MS);             // straight after its own run: a full gap
   assert.equal(waitBeforeRun(false, now - 70_000, now), 0);
+});
+
+test("settings that move the odds: teams and formats do, colors and key order don't", () => {
+  const before = { submittedTeams: [[0], [1]], compFormats: { "0-0": { format: "Singles", players: 12 } }, teamColors: ["maroon", null] };
+  assert.equal(oddsSettingsChanged(before, { ...before, compFormats: { "0-0": { players: 12, format: "Singles" } }, teamColors: ["#123456", null] }), false);
+  assert.equal(oddsSettingsChanged(before, { ...before, submittedTeams: [[0, 1], []] }), true);
+  assert.equal(oddsSettingsChanged(null, before), true);
+  assert.equal(oddsSettingsChanged(null, {}), false);
 });
