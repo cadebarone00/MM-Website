@@ -13521,11 +13521,37 @@ Full design: `docs/superpowers/specs/2026-12-19-tournament-builder-design.md`.
 **Done looks like.** On Pete Dye hole 18 the owner places a stand behind the green, turns and lowers it until it sits flush, saves, reloads, and it is exactly where it was; the Tournament switch hides and shows it; tests, type check and lint stay clean.
 
 
-## Feature: Website trip dashboard, part 1 — the HQ look + Golf Schedule and round setup (owner request 2026-12-19) — DRAFT, awaiting approval, nothing built
+## Feature: Website trip dashboard, part 1 — the HQ look + Golf Schedule and round setup (owner request 2026-12-19) — BUILT 2026-12-19, not checked on a real trip
 
 **Side:** Website + Server
 
 Full design: `docs/superpowers/specs/2026-12-19-trip-dashboard-golf-schedule-design.md`. The single-trip page (`/dashboard/trips/<id>`) is rebuilt in the HQ layout and HQ colors (green, ivory, gold; maroon only as the Maroon Masters mod). Organizers and co-organizers add, edit and remove rounds on the desktop (course, tee box, day, tee times, starting hole) through the same shared save the app uses, so app and desktop always match. First of about ten parts.
+
+**What was built (plain words).** The trip page on the website now looks like the admin area (HQ): four tabs (Golf Schedule, Competition, Players, Organizer). On Golf Schedule, organizers and co-organizers can add a round, change it (course, tee box, day, tee times, starting hole) and remove it. A round that has started shows Locked until an organizer presses Unlock to edit. Anyone else sees the same schedule with no editing buttons. The page checks the server again about once a minute, and when you come back to the window. If the app changed the trip first, the page says so and offers Reload instead of writing over it. The app's own round save was moved onto the same shared code, with no change to how it looks.
+
+**Status.** Built and checked on the local sample trip only (a browser run through the whole page, plus tests, type check and lint). It has NOT been checked on a real trip with a real phone.
+The browser run through timed out once on a slow run, before its clicks were given longer waits.
+
+**To go live.** It needs a website deploy. It needs no new SQL. Two older SQL files may still need running in Supabase if they have not been already (the owner should confirm): `supabase/golf_trip_setup_round_edits.sql` lets a trip's rounds be changed after the first round has opened for scoring (only rounds that already opened stay fixed), and `supabase/golf_trip_co_organizer_schedule.sql` lets a co-organizer, not only the main organizer, save the schedule and confirm a round's pars. Without the first, adding or editing a round on a trip that has already started will be refused. Without the second, co-organizers will be refused.
+
+**Left out on purpose (the spec's "Not in this work").** The other nine parts; Competition, Players and Organizer tabs keep what they show today, moved into the new look. Changing a round's game format, skins, long drive or closest to the pin (that is the Competition part). A different tee box per hole or per player (a round has one tee box, as in the app). 9-hole rounds (the app says "Coming soon"). Typing pars by hand for a course with no scorecard (the desktop says to do that in the app). Restyling the rest of the website dashboard (trip list, stats, history, account). Anything in 3D. Live updating while someone else types (the page re-reads on a timer and when the window is looked at again).
+
+**Owner's real-trip check list (needs a real trip and a phone).**
+1. On a real trip, signed in as organizer on the desktop: add a round on day 2, search and pick a course, pick the White tee box, add two tee times, start on hole 10. Open the same trip in the app: the round is there with the same course, tee box, times and start hole.
+2. Change that round's tee box to Blue in the app. Within a minute, or when you click back into the browser, the desktop shows Blue.
+3. Editing in two places at once. Nothing from the app should ever be overwritten. There are two cases.
+   - You started editing on the desktop first. Open a round on the desktop and change something there without saving. In the app, change anything on the trip (that same round or a different one) and save. Back on the desktop, press Save round: the desktop should say "This trip was changed on another device." with a Reload button, and save nothing. Reload, then make your change again.
+   - The app changed something first. Change a round's tee box in the app. On the desktop, with no unsaved edits, wait up to a minute or click back into the browser: the open round and the table should both show the app's change, with no message. Now edit and save on the desktop: it should save normally and keep the app's change.
+4. A round that has started shows Locked and cannot be edited or removed on the desktop until an organizer presses Unlock to edit. Unlocking it in the app unlocks it on the desktop too.
+5. A round added on the desktop has the same game format and side games in the app as a round added in the app.
+6. Signed in as a player who is not an organizer: same schedule, no editing controls.
+7. Open the page beside an HQ course page: it should read as the same product (panels, tabs, table, tags, green). On a Maroon Masters trip the green is maroon and nothing else differs.
+
+**Known open points (owner to decide or accept).**
+- When a round's course is changed on the desktop, its tee box becomes the tee with the same name if the new course has one, otherwise the new course's first tee. (The design said it would be cleared; this matches the app.)
+- The Par column shows a dash for a course picked from search (the pars are not read at that point).
+- The browser's Back button with an unsaved draft does not ask first. Only the page's own links and buttons ask.
+- The app's round save now reads the team-competition setting from the latest saved values, not from when its screen opened.
 
 ## Feature: Maroon Masters 3D kit — Kyle Field tee markers + yardage signs (owner request 2026-12-18) — look APPROVED 2026-12-19, build PARKED behind the trip dashboard
 
