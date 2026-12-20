@@ -17,14 +17,17 @@ export type TeeBallState = "ready" | "playing" | "done";
 export type TeeBallStage = { play(): void; dispose(): void };
 
 const LEAD_IN_SECONDS = 0.7; // the camera eases to the tee before anything flies
-const BALL_PX = 15, HEAD_PX = 7, TRACER_PX = 2.5;
+const HEAD_PX = 7, TRACER_PX = 2.5;
+// The landed balls are glossy spheres lying on the ground, far bigger than a real ball (the look of a TV shot chart,
+// owner 2026-12-20). They are real 3D things, so they grow and get clearer as the view moves in; from far away they
+// never shrink below a few pixels, so they can always be found.
+const BALL_RADIUS_M = 1, BALL_MIN_PX = 5.5;
 
-function dotTexture(color: string, rim: boolean): T.CanvasTexture {
+function dotTexture(color: string): T.CanvasTexture {
   const c = document.createElement("canvas"); c.width = c.height = 64;
   const g = c.getContext("2d")!;
-  g.beginPath(); g.arc(32, 32, rim ? 26 : 30, 0, Math.PI * 2);
+  g.beginPath(); g.arc(32, 32, 30, 0, Math.PI * 2);
   g.fillStyle = color; g.fill();
-  if (rim) { g.lineWidth = 6; g.strokeStyle = "rgba(12,16,14,0.85)"; g.stroke(); }
   const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace;
   return map;
 }
@@ -51,7 +54,7 @@ export function startTeeBallStage(opts: {
   scene.add(group);
 
   const tracerLook = new LineMaterial({ color: "#ffffff", linewidth: TRACER_PX, transparent: true, opacity: 0.95, depthTest: false });
-  const headMap = dotTexture("#ffffff", false);
+  const headMap = dotTexture("#ffffff"), ballShape = new T.SphereGeometry(1, 28, 20);
   const textures: T.Texture[] = [headMap], materials: T.Material[] = [tracerLook];
   const plan = opts.shots.map((shot) => {
     const end = flat(shot.end), length = Math.hypot(end.x - tee.x, end.z - tee.z);
@@ -61,15 +64,12 @@ export function startTeeBallStage(opts: {
     const line = new Line2(geometry, tracerLook);
     line.renderOrder = 20; line.visible = false; line.frustumCulled = false;
     const color = bandColor(scoreBand(shot.score, opts.par));
-    const ballMap = dotTexture(color, true);
-    textures.push(ballMap);
     const headLook = new T.SpriteMaterial({ map: headMap, depthTest: false, sizeAttenuation: false, transparent: true });
-    const ballLook = new T.SpriteMaterial({ map: ballMap, depthTest: false, sizeAttenuation: false, transparent: true });
+    const ballLook = new T.MeshPhongMaterial({ color, specular: "#ffffff", shininess: 120 });
     materials.push(headLook, ballLook);
-    const head = new T.Sprite(headLook), ball = new T.Sprite(ballLook);
-    head.renderOrder = 30; ball.renderOrder = 31; head.visible = ball.visible = false;
-    const rest = new T.Vector3(end.x, heightAt(end.x, end.z) + 0.15, end.z);
-    ball.position.copy(rest);
+    const head = new T.Sprite(headLook), ball = new T.Mesh(ballShape, ballLook);
+    head.renderOrder = 30; head.visible = ball.visible = false;
+    const rest = new T.Vector3(end.x, heightAt(end.x, end.z), end.z); // the spot on the ground; the ball sits on it
     group.add(line, head, ball);
 
     // The HTML mark: initials up and to the left of the ball; the full name on hover, keyboard focus or press.
@@ -96,7 +96,17 @@ export function startTeeBallStage(opts: {
     sizedFor = key;
     tracerLook.resolution.set(w, h);
     const perPx = (2 * Math.tan((camera.fov * Math.PI) / 360)) / h;
-    for (const p of plan) { p.head.scale.set(HEAD_PX * perPx, HEAD_PX * perPx, 1); p.ball.scale.set(BALL_PX * perPx, BALL_PX * perPx, 1); }
+    for (const p of plan) p.head.scale.set(HEAD_PX * perPx, HEAD_PX * perPx, 1);
+  };
+  /** Each landed ball: its real size, or bigger when that would be under a few pixels from where the camera is. */
+  const sizeBalls = () => {
+    const perPx = (2 * Math.tan((camera.fov * Math.PI) / 360)) / (host.clientHeight || 1);
+    for (const p of plan) {
+      if (!p.ball.visible) continue;
+      const r = Math.max(BALL_RADIUS_M, BALL_MIN_PX * perPx * camera.position.distanceTo(p.rest));
+      p.ball.scale.setScalar(r);
+      p.ball.position.set(p.rest.x, p.rest.y + r * 0.9, p.rest.z);
+    }
   };
 
   // ---- The HTML marks follow their balls; a ball out of view gets a pointer on the edge of the box.
@@ -110,9 +120,9 @@ export function startTeeBallStage(opts: {
     camera.updateMatrixWorld();
     for (const p of plan) {
       if (!p.landed) continue;
-      spot.copy(p.rest).applyMatrix4(camera.matrixWorldInverse);
+      spot.copy(p.ball.position).applyMatrix4(camera.matrixWorldInverse);
       const front = spot.z < -0.01, side = spot.x;
-      spot.copy(p.rest).project(camera);
+      spot.copy(p.ball.position).project(camera);
       const half = Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;
       const seen = front ? { x: spot.x, y: spot.y, front } : { x: Math.max(-1, Math.min(1, side / (Math.max(1, Math.abs(side)) * half))), y: 0, front };
       const off = edgePointer(seen);
@@ -131,7 +141,7 @@ export function startTeeBallStage(opts: {
     for (const p of plan) { p.line.visible = false; p.head.visible = false; p.ball.visible = false; p.landed = false; p.mark.hidden = true; delete p.mark.dataset.open; }
   };
   const land = (p: (typeof plan)[number]) => {
-    p.landed = true; p.head.visible = false; p.ball.visible = true; p.line.geometry.instanceCount = Infinity; p.mark.hidden = false;
+    p.landed = true; p.head.visible = false; p.ball.visible = true; sizeBalls(); p.line.geometry.instanceCount = Infinity; p.mark.hidden = false;
   };
   const lookFrom = (view: { eye: World; target: World }) => {
     camera.position.set(view.eye.x, view.eye.y, view.eye.z);
@@ -139,7 +149,7 @@ export function startTeeBallStage(opts: {
   };
   const stopFrames = tools.onFrame((now) => {
     if (disposed) return false;
-    sizeUp();
+    sizeUp(); sizeBalls();
     if (startedAt === null || !views || !from) { placeMarks(); return false; }
     const t = (now - startedAt) / 1000 - LEAD_IN_SECONDS;
     // Camera: ease to the tee, hold, then from a quarter of the way into the flight follow the balls down the hole,
@@ -194,6 +204,7 @@ export function startTeeBallStage(opts: {
       if (startedAt !== null) controls.enabled = controlsWere;
       scene.remove(group);
       for (const p of plan) { p.geometry.dispose(); p.mark.remove(); }
+      ballShape.dispose();
       materials.forEach((m) => m.dispose());
       textures.forEach((t) => t.dispose());
       tools.redraw();
