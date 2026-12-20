@@ -9,7 +9,7 @@ import { roundSavePatch } from "@/lib/platform/tripRoundSave";
 import { removeRoundSlot } from "@/lib/platform/tripRoundSlots";
 import { tripSchedule } from "@/lib/platform/tripScheduleView";
 import { teeAfterCourseChange, showTeeTime, type ScheduleRow } from "@/lib/website/tripSchedule";
-import { canSaveDraft, courseOrTeeChanged, dayChoices, draftDirty, openingDraft, roundChangedElsewhere, roundSaveInput, type RoundDraft } from "@/lib/website/tripRoundDraft";
+import { canSaveDraft, courseOrTeeChanged, dayChoices, draftDirty, openingDraft, roundChangedElsewhere, roundOpening, roundSaveInput, type RoundDraft, type RoundOpening } from "@/lib/website/tripRoundDraft";
 import type { Saver } from "@/lib/website/tripSetupSaver";
 import { CoursePicker, hitPlace } from "./CoursePicker";
 import { RoundTeeTable, fetchCourseTees, type CourseTees } from "./RoundTeeTable";
@@ -50,6 +50,7 @@ type Values = Record<string, unknown>;
 type Outcome = Awaited<ReturnType<Saver["save"]>>;
 /** What the editor tells the Golf Schedule tab after a save: where the round is now and what the table can show for it. */
 export type RoundSaved = { from: string | null; key: string; tee: string | null; yards: number | null; flash: string | null };
+export type RoundGuard = "dirty" | "busy" | "hold" | null;
 export type RoundEditorProps = {
   /** The open round's key; null = a new round (`?round=new`). */
   roundKey: string | null; row: ScheduleRow | null;
@@ -64,8 +65,9 @@ export type RoundEditorProps = {
   onGone: () => void;
   /** Reload the page on purpose (after a conflict), without the browser's "leave site?" question. */
   onReload: () => void;
-  /** "dirty" = unsaved changes; "busy" = saving; null = nothing to lose. */
-  onGuard: (guard: "dirty" | "busy" | null) => void;
+  /** "dirty" = unsaved changes; "busy" = saving; "hold" = nothing to lose, but a Remove or Unlock question or the course
+   * search is open (re-reads wait); null = nothing open. */
+  onGuard: (guard: RoundGuard) => void;
 };
 
 /** A save that didn't go through, in the server's words. A conflict has its own notice (with Reload). */
@@ -100,8 +102,8 @@ async function confirmPars(tripId: string, round: number, pars: number[]): Promi
  */
 export function TripRoundEditor(props: RoundEditorProps) {
   const { roundKey: key, row, values, basis, save, busy, stopped, onGuard, onGone } = props;
-  const [opening, setOpening] = useState(() => openingDraft(values, basis, key));
-  const [draft, setDraft] = useState(opening);
+  const [opening, setOpening] = useState(() => roundOpening(values, basis, key));
+  const [draft, setDraft] = useState<RoundDraft | null>(opening);
   const [picking, setPicking] = useState(() => !opening?.course);
   const [course, setCourse] = useState<{ ref: string; tees: CourseTees } | null>(() => opening?.course?.ref ? { ref: opening.course.ref, tees: { status: "loading" } } : null);
   const [working, setWorking] = useState<"saving" | "removing" | "locking" | null>(null);
@@ -135,16 +137,22 @@ export function TripRoundEditor(props: RoundEditorProps) {
   const gone = !!key && !latest && !dirty && settled;
   useEffect(() => { if (gone) onGone(); }, [gone, onGone]);
 
-  /** Starts the panel over from `next` (null = no round), loading its course's tee boxes if they aren't the ones held. */
-  const seed = (next: RoundDraft | null) => {
+  /**
+   * Starts the panel over from `next` (null = no round), loading its course's tee boxes if they aren't the ones held. An
+   * open Remove or Unlock question closes, so it can never act on a different round than the one it asked about.
+   */
+  const seed = (next: RoundOpening | null) => {
     setOpening(next); setDraft(next); setPicking(!next?.course);
+    setConfirmRemove(false); setConfirmUnlock(false);
     const ref = next?.course?.ref ?? null;
     if (ref && course?.ref !== ref) setCourse({ ref, tees: { status: "loading" } });
   };
   // Changed elsewhere with nothing unsaved here: follow it, so the panel always shows what the table shows.
-  if (key && latest && opening && !dirty && settled && draftDirty(opening, latest, key)) seed(latest);
+  if (key && latest && opening && !dirty && settled && roundChangedElsewhere(values, basis, key, opening)) seed(roundOpening(values, basis, key));
 
-  const guard = working || busy ? "busy" : dirty ? "dirty" : null;
+  // An open question or course search holds the re-reads too, so a re-seed can't swap the round under it.
+  const holding = confirmRemove || confirmUnlock || (picking && !row?.locks.round);
+  const guard: RoundGuard = working || busy ? "busy" : dirty ? "dirty" : holding ? "hold" : null;
   useEffect(() => { onGuard(guard); }, [guard, onGuard]);
   useEffect(() => () => onGuard(null), [onGuard]);
   if (!opening || !draft || gone) return <NoRound />;
@@ -171,7 +179,7 @@ export function TripRoundEditor(props: RoundEditorProps) {
   /** Back to how the round reads now (the latest values, which may have changed elsewhere). */
   const throwAway = () => {
     setProblem(null); setElsewhere(false); setConfirmRemove(false); setConfirmUnlock(false);
-    seed(openingDraft(values, basis, key));
+    seed(roundOpening(values, basis, key));
   };
 
   /** Saves `build`'s patch unless this round changed on another device since the draft started; then nothing is sent. */
@@ -209,7 +217,7 @@ export function TripRoundEditor(props: RoundEditorProps) {
       else if (pars && number) flash = await confirmPars(props.tripId, number, pars);
     }
     if (done.key !== key) setMoved(true);
-    else { const next = openingDraft(done.after, basis, done.key) ?? draft; setOpening(next); setDraft(next); }
+    else { const next = roundOpening(done.after, basis, done.key) ?? draft; setOpening(next); setDraft(next); }
     setWorking(null);
     props.onSaved({ from: key, key: done.key, tee: draft.tee, yards: picked?.yards ?? null, flash });
   };

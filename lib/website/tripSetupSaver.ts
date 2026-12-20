@@ -19,9 +19,14 @@ export type Saver = {
 /** A window focus re-reads only this long after the last re-read, so quick alt-tabbing doesn't ask the server each time. */
 export const FOCUS_REREAD_FLOOR_MS = 15_000;
 
+/** How many ms until a focus re-read is allowed again (`floorMs` after the last re-read); 0 = allowed now. */
+export function rereadWait(now: number, last: number, floorMs: number = FOCUS_REREAD_FLOOR_MS): number {
+  return Math.max(0, last + floorMs - now);
+}
+
 /** Whether a re-read may run now: the minute timer always; a window focus only 15 seconds or more after the last one. */
 export function rereadDue(kind: "timer" | "focus", now: number, last: number): boolean {
-  return kind === "timer" || now - last >= FOCUS_REREAD_FLOOR_MS;
+  return kind === "timer" || rereadWait(now, last) === 0;
 }
 
 const decode = (values: unknown): Values => JSON.parse(JSON.stringify(values), setupDecode);

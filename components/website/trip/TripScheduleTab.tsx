@@ -8,7 +8,7 @@ import { followRound, scheduleRows, showTeeTime, type RoundTag, type ScheduleRow
 import { savedTee } from "@/lib/website/tripRoundDraft";
 import { useTripSetupSave } from "@/lib/website/useTripSetupSave";
 import type { WebsiteTrip } from "@/lib/website/tripDashboard";
-import { NoRound, TripRoundEditor, TripRoundPanel, type RoundSaved } from "./TripRoundPanel";
+import { NoRound, TripRoundEditor, TripRoundPanel, type RoundGuard, type RoundSaved } from "./TripRoundPanel";
 import { Dash, Parts, TeeDot, dayHeading, formatParts, localToday, showYards } from "./tripParts";
 import hq from "@/components/admin/hq/hq.module.css";
 import c from "@/components/admin/hq/courses/coursePage.module.css";
@@ -30,8 +30,8 @@ export function TripScheduleTab({ data, round, sampleQuery }: { data: WebsiteTri
   const pathname = usePathname();
   const router = useRouter();
   const today = useSyncExternalStore(noSubscribe, localToday, serverToday);
-  const [guard, setGuard] = useState<"dirty" | "busy" | null>(null);
-  // Read by the minute re-read: never while a draft has unsaved changes or a save runs.
+  const [guard, setGuard] = useState<RoundGuard>(null);
+  // Read by the minute re-read: never while a draft has unsaved changes, a save runs, or a question or course search is open.
   const guardNow = useRef(guard);
   useEffect(() => { guardNow.current = guard; }, [guard]);
   const rereadPaused = useCallback(() => guardNow.current !== null, []);
@@ -93,7 +93,8 @@ export function TripScheduleTab({ data, round, sampleQuery }: { data: WebsiteTri
   // Don't lose a draft: links (rows, tabs, Add round, the rest of the page) ask first, and do nothing while a save runs;
   // leaving the page asks the browser's way.
   useEffect(() => {
-    if (!guard) return;
+    // "hold" only pauses re-reads: nothing would be lost by leaving.
+    if (!guard || guard === "hold") return;
     const onUnload = (event: BeforeUnloadEvent) => { if (reloading.current) return; event.preventDefault(); event.returnValue = ""; };
     const onClick = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

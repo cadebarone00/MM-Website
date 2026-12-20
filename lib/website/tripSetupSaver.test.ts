@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { TripSetupSnapshot } from "../platform/savedTripSetup.ts";
-import { createSaver, rereadDue, type SendReply } from "./tripSetupSaver.ts";
+import { createSaver, FOCUS_REREAD_FLOOR_MS, rereadDue, rereadWait, type SendReply } from "./tripSetupSaver.ts";
 
 type Call = { url: string; init?: RequestInit };
 type Reply = SendReply;
@@ -218,4 +218,17 @@ test("re-reads: the minute timer always may; a window focus only 15 seconds or m
   assert.equal(rereadDue("focus", last + 15_000, last), true);
   // Never re-read yet.
   assert.equal(rereadDue("focus", last, Number.NEGATIVE_INFINITY), true);
+});
+
+test("re-read wait: how long until a re-read is allowed again, 0 when it is allowed now", () => {
+  const last = 1_000_000;
+  // A focus 1 second after the last re-read waits out the other 14 seconds of the floor.
+  assert.equal(rereadWait(last + 1_000, last), 14_000);
+  assert.equal(rereadWait(last + 14_999, last), 1);
+  assert.equal(rereadWait(last + 15_000, last), 0);
+  assert.equal(rereadWait(last + 60_000, last), 0);
+  assert.equal(rereadWait(last, Number.NEGATIVE_INFINITY), 0);
+  // The floor can be given.
+  assert.equal(rereadWait(last + 1_000, last, 5_000), 4_000);
+  assert.equal(rereadWait(last + 1_000, last), FOCUS_REREAD_FLOOR_MS - 1_000);
 });

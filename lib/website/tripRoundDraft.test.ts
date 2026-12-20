@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { canSaveDraft, courseOrTeeChanged, dayChoices, draftDirty, nextTeeTime, openingDraft, roundChangedElsewhere, roundSaveInput, savedTee, type RoundDraft } from "./tripRoundDraft.ts";
+import { canSaveDraft, courseOrTeeChanged, dayChoices, draftDirty, nextTeeTime, openingDraft, roundChangedElsewhere, roundOpening, roundSaveInput, savedTee, type RoundDraft } from "./tripRoundDraft.ts";
 import type { SetupBasis } from "../platform/savedTripSetup.ts";
 import { defaultRoundComp } from "../platform/roundCompetition.ts";
 import { roundSaveDefaults } from "../platform/tripRoundSave.ts";
@@ -136,6 +136,40 @@ test("not changed elsewhere: a different round changed", () => {
   const opening = openingDraft(white, threeDays, "0-0")!;
   const other = { ...white, pickedCourses: { ...white.pickedCourses, "1-0": { name: "Muni" } }, teeTimes: { ...white.teeTimes, "1-0": ["10:00"] }, roundStartHoles: { ...white.roundStartHoles, "1-1": 10 } };
   assert.equal(roundChangedElsewhere(other, threeDays, "0-0", opening), false);
+});
+
+// ---- Two identical rounds on a day, and rounds added or removed around the open one (H2) ----
+const twin = { ref: "ref-spy", name: "Spyglass Hill", place: "Pebble Beach, CA", par: 72, settings: { tees: "Blue" } };
+const twins = { roundsPerDay: { 0: 2, 1: 1, 2: 0 }, pickedCourses: { "0-0": twin, "0-1": twin, "1-0": { ...pebble } }, roundTees: {},
+  teeTimes: { "0-0": ["08:00"], "0-1": ["08:00"], "1-0": ["09:00"] }, roundStartHoles: {} };
+
+test("the opening remembers how many rounds its day had; a new round has no count", () => {
+  assert.equal(roundOpening(twins, threeDays, "0-0")?.dayRounds, 2);
+  assert.equal(roundOpening(twins, threeDays, "1-0")?.dayRounds, 1);
+  assert.equal(roundOpening(twins, threeDays, null)?.dayRounds, undefined);
+  assert.equal(roundOpening(twins, threeDays, "2-0"), null);
+});
+
+test("changed elsewhere: two identical rounds on a day and the first is removed (the twin slides into its key)", () => {
+  const opening = roundOpening(twins, threeDays, "0-0")!;
+  const afterRemove = { ...twins, ...removeRoundSlot(twins, threeDays, "0-0") };
+  // The round now under 0-0 reads exactly as the open one did: only the day's count tells them apart.
+  assert.deepEqual(openingDraft(afterRemove, threeDays, "0-0"), openingDraft(twins, threeDays, "0-0"));
+  assert.equal(roundChangedElsewhere(afterRemove, threeDays, "0-0", opening), true);
+  // Re-seeding takes the new count, so the surviving round then reads as unchanged.
+  assert.equal(roundChangedElsewhere(afterRemove, threeDays, "0-0", roundOpening(afterRemove, threeDays, "0-0")!), false);
+});
+
+test("changed elsewhere: a round was added on the open round's day", () => {
+  const opening = roundOpening(twins, threeDays, "1-0")!;
+  const added = { ...twins, roundsPerDay: { 0: 2, 1: 2, 2: 0 } };
+  assert.equal(roundChangedElsewhere(added, threeDays, "1-0", opening), true);
+});
+
+test("not changed elsewhere: a round was added or removed on a different day", () => {
+  const opening = roundOpening(twins, threeDays, "1-0")!;
+  assert.equal(roundChangedElsewhere({ ...twins, roundsPerDay: { 0: 2, 1: 1, 2: 1 } }, threeDays, "1-0", opening), false, "added on day 2");
+  assert.equal(roundChangedElsewhere({ ...twins, ...removeRoundSlot(twins, threeDays, "0-1") }, threeDays, "1-0", opening), false, "removed on day 0");
 });
 
 test("a new round has nothing to compare", () => {

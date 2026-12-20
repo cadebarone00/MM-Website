@@ -44,16 +44,31 @@ export function draftDirty(opening: RoundDraft, draft: RoundDraft, key: string |
   return key ? shape(opening) !== shape(draft) : !!draft.course;
 }
 
+/** What the panel opened (or re-seeded) with: the draft, plus how many rounds its day had then (an existing round only). */
+export type RoundOpening = RoundDraft & { dayRounds?: number };
+
+const roundsOnDay = (values: Record<string, unknown>, basis: SetupBasis, day: number) =>
+  tripSchedule(values, basis).days.find((d) => d.index === day)?.count ?? 0;
+
+/** openingDraft plus its day's round count, so a twin round sliding into the key still reads as changed. */
+export function roundOpening(values: Record<string, unknown>, basis: SetupBasis, key: string | null): RoundOpening | null {
+  const draft = openingDraft(values, basis, key);
+  return draft && key ? { ...draft, dayRounds: roundsOnDay(values, basis, draft.day) } : draft;
+}
+
 /**
  * The open round was changed on another device since its panel opened: round `key` as it reads in `latest` (its day,
  * course, tee, tee times and start hole) is not the `opening` the draft started from, or `key` names no round any more
- * (removed, or another round slid into its key). Changes to other rounds or other settings don't count. A new round
- * (`key` null) has nothing to compare. Save round, Remove round and Unlock to edit / Lock again all check this first.
+ * (removed, or another round slid into its key), or its day now has a different number of rounds than `opening.dayRounds`
+ * (when given; this catches an identical round sliding into the key). Changes to other rounds' values, other days or other
+ * settings don't count. A new round (`key` null) has nothing to compare. Save round, Remove round and Unlock to edit /
+ * Lock again all check this first.
  */
-export function roundChangedElsewhere(latest: Record<string, unknown>, basis: SetupBasis, key: string | null, opening: RoundDraft): boolean {
+export function roundChangedElsewhere(latest: Record<string, unknown>, basis: SetupBasis, key: string | null, opening: RoundOpening): boolean {
   if (!key) return false;
   const now = openingDraft(latest, basis, key);
-  return !now || shape(now) !== shape(opening);
+  if (!now || shape(now) !== shape(opening)) return true;
+  return opening.dayRounds !== undefined && roundsOnDay(latest, basis, opening.day) !== opening.dayRounds;
 }
 
 /** The tee box lookup the panel holds: for which course, and how far it got. */
