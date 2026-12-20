@@ -1,5 +1,5 @@
 import { importedRound, type ImportRoundInput } from "@/lib/platform/importRound";
-import { personalRound, type PersonalRoundSetup } from "@/lib/platform/personalRound";
+import { personalRound, type PersonalRoundSetup, type ScoringCourse } from "@/lib/platform/personalRound";
 import type { ScoredCard, ShotResult } from "@/lib/platform/playerRounds";
 import { attestCheck, attestPartner, attestProblem } from "@/lib/platform/playAttest";
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
@@ -150,6 +150,31 @@ export function sampleGpsDraft(hole: number, state: SampleGpsDraft): HoleShots {
     case "rundown": return { ...base, shots: [drive, onGreen, { end: p(352, -3), lie: "green" }, { end: pin, lie: "green", holed: true }], ending: "holed" };
     case "picked_up": return { ...base, shots: [drive, { end: p(320, 30), lie: "rough" }], ending: "picked_up" };
   }
+}
+
+/**
+ * SIM → Course = a real course (owner 2026-12-19): the real server's GPS course download, used only when it is a
+ * 200 { ok: true, course } for that ref with holes that each have a number, a par and shapes. null = couldn't load it.
+ */
+export function downloadedGpsCourse(ref: string, reply: { status: number; body: unknown }): GpsScoringCourse | null {
+  if (reply.status !== 200 || typeof reply.body !== "object" || reply.body === null) return null;
+  const { ok, course } = reply.body as { ok?: unknown; course?: unknown };
+  if (ok !== true || typeof course !== "object" || course === null) return null;
+  const c = course as Partial<GpsScoringCourse>;
+  if (c.ref !== ref || typeof c.name !== "string" || typeof c.version !== "string" || !Array.isArray(c.holes) || c.holes.length === 0) return null;
+  const holeOk = (h: unknown) => typeof h === "object" && h !== null && Number.isInteger((h as { number?: unknown }).number)
+    && typeof (h as { par?: unknown }).par === "number" && Array.isArray((h as { features?: unknown }).features);
+  return c.holes.every(holeOk) ? (course as GpsScoringCourse) : null;
+}
+
+/**
+ * The pretend round's course for a real GPS course: its ref, name and each hole's par (in hole order, so the card and
+ * the map agree; a 9-hole course gives 9). The tees' rating and slope stay the sample's; no made-up yardages or stroke index.
+ */
+export function simScoringCourse(base: ScoringCourse, gps: GpsScoringCourse): ScoringCourse {
+  const par = [...gps.holes].sort((a, b) => a.number - b.number).map((h) => h.par);
+  const tees = base.tees.map((t) => ({ name: t.name, rating: t.rating, slope: t.slope, ...(t.yards !== undefined && { yards: t.yards }) }));
+  return { ref: gps.ref, name: gps.name, place: base.place, par, tees };
 }
 
 /** The GPS Scoring simulator's pretend course and round (markers = the ones already saved). */
