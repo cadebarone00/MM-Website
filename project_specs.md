@@ -13815,3 +13815,35 @@ Each shows the exact message a player would see.
 - **Built from:** the enhanced 3D stage (already smooth), the replay's tracer drawing, the flight model. No new SQL, no server work.
 - **Done means:** on Pete Dye, Graphics tab → Tee Ball Graph → Play on hole 18: 12 white tracers fly together, 12 colored balls land with initials, camera lifts out, legend top right, hover shows a full name; works on holes 1 to 18 including a par 3; stays smooth (same frames-per-second check as the 3D tab); the 3D tab and the phone are unchanged.
 - Built as written, plus (owner, same day, from a TV shot-chart picture): the landed balls are glossy 3D spheres lying on the ground, about 1 m across so they read like a shot chart, never smaller than a few pixels from far away, and they grow and get clearer as the view moves in; scrolling moves in on whatever the mouse is over. Files: `lib/courseKit/teeBallGraph.ts` (math + sample players, tested), `components/courseKit/teeBallStage.ts` (3D + camera + marks), `components/admin/hq/courses/GraphicsTab.tsx` (showroom). No-login test page: `/dev/course-kit?graphics=1`. Checked in a real browser on hole 18 only: plays with no errors, 12 balls, the topped shot gets a pointer, a name shows on hover, nothing drifts after it settles. Not checked: other holes, a par 3, a phone.
+
+## New tournament pieces for hole 18 — BUILT 2026-12-20 except live leaderboard pages (owner approved; on local main, not pushed)
+
+**Side:** Website (HQ admin tool: Tournament Builder pieces + Graphics showroom). Reference photos (owner's, real sponsors in them: copy the shapes, leave the spots plain): `out/kit-look/reference/` on the owner's computer.
+
+Owner's order: (1) electronic leaderboards, (2) the Dinah Shore 18 set, (3) the Valero two-deck hospitality buildings. Each one is a look test approved from pictures first, then a piece in the builder.
+
+### 1. Electronic leaderboard (first)
+- **Shape (from the two photos):** a big screen in the middle; a title bar across the top with the event's name; a thin strip across the bottom; a sponsor panel on the left and one on the right; black frame and legs; reads from a fairway away.
+- **Side panels:** each board has its own on/off for the left panel and the right panel, and each panel takes its own sponsor from the sponsor list (None = the panel is plain).
+- **Screen pages (the screen changes slowly, soothing, no flashing):**
+  - **Leaders:** "LEADER: -6", then the top players: position, name, score to par, today's score or "thru 17". E for even.
+  - **Player card:** name, avatar (gold-ring initials until a photo exists), TODAY / TOTAL / POSITION, and what just happened: "For birdie, 12 feet" or "Finished hole 18 with an eagle".
+- **Live:** the screen shows what was really happening at that moment of the round. In a graphic (the Tee Ball Graph) it follows the graphic's own clock; on a real trip it reads scores and GPS shots. Step 1 uses made-up names; live comes after the look is approved.
+- **Cost:** the screen is one picture that is redrawn only when the page changes, so an idle course still draws nothing.
+- **Old leaderboard:** stays for layouts already saved; the builder's list offers the new one.
+- **Steps:** (a) look test with made-up names on Pete Dye 18, approved from pictures; (b) the piece in the builder (place, turn, size, panels on/off, sponsors); (c) live pages.
+
+### 2. Dinah Shore 18 set (second)
+- Long white peaked-roof stands on a skirted base wrapping the green (skirt takes a sponsor or stays plain), separate white peaked tents, and the big video board standing at the water's edge (the board is piece 1 with a wide skirted base). Owner places them by hand on Pete Dye 18.
+
+### 3. Two-deck hospitality building (third)
+- Two levels, each a glass dining room with a balcony of chairs in front, flat roof with a sponsor sign, brick-look base with sponsor spots. "Add attachment" joins another one through a connecting knuckle the next unit can turn on, so several can bend around a green.
+
+- **Done means (piece 1, step a):** pictures of the new leaderboard on Pete Dye 18 from the fairway and up close, both screen pages, panels on and off; owner says the look is right.
+- **Built 2026-12-20 (all placeable in the HQ 3D tab's Build panel):**
+  - Electronic leaderboard: pieces "Video leaderboard" and "Big video board on a base" (size, left / right panel on or off, a sponsor per panel, skirted base). SemiBold type; when the board is small on the screen it switches to a big-type page (top three, short names) so it reads from across the green. Shows made-up leaders until the live pages are wired in. Look test: `/dev/course-kit?board=1`.
+  - Dinah Shore stands: grandstand kind **Marquee** (tall skirted sponsor base, rows and a deck, long white tent roof or a row of pointed peaks): "Marquee stand", "Long marquee stand", "Peaked marquee tent".
+  - Valero building: grandstand kind **Two-deck hospitality** (glass rooms, balconies of chairs, flat roof with a sponsor band, base with sponsor spots). **Add attachment** joins another to its right end through a round knuckle; **Swing left / right 15** turns the joined one on that knuckle; Knuckle on / off.
+  - Clear saving and deleting (owner asked): **Save layout** and **Delete this piece** sit in the top bar while building; the Delete key deletes the picked piece; "Pieces on this course" lists every piece with its own Delete; Save no longer stops to ask for a name (uses the course's name); the note says how many pieces were saved. Deleting is undone by "Throw away changes" until the layout is saved.
+  - Checked in a browser on the dev builder (hole 18): placed a long marquee, a big video board at the water and a peaked tent; saved; deleted from the list and with the Delete key; reloaded and the saved layout came back; joined two two-deck buildings and swung one 30 degrees. No errors.
+- **Not built yet:** the leaderboard's live pages (what was really happening at that moment); the Graphics tab showing the saved pieces; the Tee Ball Graph view picker (Traditional, Green, Side, Free roam, Grandstands). Saving in HQ itself still needs `supabase/course_tournament_setups.sql` run (the dev page saves in the browser).
