@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { courseOrTeeChanged, dayChoices, draftDirty, nextTeeTime, openingDraft, roundSaveInput, savedTee, type RoundDraft } from "./tripRoundDraft.ts";
+import { canSaveDraft, courseOrTeeChanged, dayChoices, draftDirty, nextTeeTime, openingDraft, roundChangedElsewhere, roundSaveInput, savedTee, type RoundDraft } from "./tripRoundDraft.ts";
 import type { SetupBasis } from "../platform/savedTripSetup.ts";
+import { defaultRoundComp } from "../platform/roundCompetition.ts";
+import { roundSaveDefaults } from "../platform/tripRoundSave.ts";
+import { removeRoundSlot } from "../platform/tripRoundSlots.ts";
 
 const threeDays: SetupBasis = { startDate: "2027-04-22", endDate: "2027-04-24", rounds: [] };
 const pebble = { ref: "ref-pebble", name: "Pebble Beach Golf Links", place: "Pebble Beach, CA", par: 72 };
@@ -97,6 +100,86 @@ test("days to pick: the round's own day plus the days with room", () => {
   assert.deepEqual(dayChoices({ ...values, roundsPerDay: { 0: 1, 1: 2, 2: 2 } }, threeDays, 1).map((d) => d.index), [0, 1]);
   assert.deepEqual(dayChoices({ ...values, roundsPerDay: { 0: 2, 1: 2, 2: 2 } }, threeDays, null), []);
   assert.equal(dayChoices(values, threeDays, null)[0].date, "2027-04-22");
+});
+
+// ---- This round changed on another device (C1) ----
+const white = { ...values, roundTees: { "0-0": { tee: "White", perHole: false, holeTees: {} } }, teeTimes: { "0-0": ["08:00"] }, roundStartHoles: { "0-0": 1 } };
+
+test("changed elsewhere: the app saved another tee and tee time on the open round", () => {
+  // The page loaded at revision 5 (White, 08:00); the app saved Blue, 09:30 (revision 6); the desktop re-read.
+  const opening = openingDraft(white, threeDays, "0-0")!;
+  const app = { ...white, roundTees: { "0-0": { tee: "Blue", perHole: false, holeTees: {} } }, teeTimes: { "0-0": ["09:30"] } };
+  assert.equal(roundChangedElsewhere(app, threeDays, "0-0", opening), true);
+});
+
+test("changed elsewhere: the app removed the open round and the next one slid into its key", () => {
+  const two = { ...values, roundsPerDay: { 0: 2, 1: 0, 2: 0 },
+    pickedCourses: { "0-0": { ...pebble, settings: { tees: "White" } }, "0-1": { ref: "ref-spy", name: "Spyglass Hill", place: "Pebble Beach, CA", par: 72, settings: { tees: "Blue" } } },
+    roundTees: {}, teeTimes: { "0-0": ["08:00"], "0-1": ["13:00"] }, roundStartHoles: {} };
+  const opening = openingDraft(two, threeDays, "0-0")!;
+  const afterRemove = { ...two, ...removeRoundSlot(two, threeDays, "0-0") };
+  assert.equal(openingDraft(afterRemove, threeDays, "0-0")?.course?.name, "Spyglass Hill", "0-1 is now 0-0");
+  assert.equal(roundChangedElsewhere(afterRemove, threeDays, "0-0", opening), true);
+  // The only round of a day removed: the key names no round at all.
+  const alone = { ...values, ...removeRoundSlot(values, threeDays, "0-0") };
+  assert.equal(openingDraft(alone, threeDays, "0-0"), null);
+  assert.equal(roundChangedElsewhere(alone, threeDays, "0-0", openingDraft(values, threeDays, "0-0")!), true);
+});
+
+test("not changed elsewhere: nothing changed, or only the trip's other settings did", () => {
+  const opening = openingDraft(white, threeDays, "0-0")!;
+  assert.equal(roundChangedElsewhere(white, threeDays, "0-0", opening), false);
+  assert.equal(roundChangedElsewhere({ ...white, skinsOn: true, unlockedRounds: { "0-0": true } }, threeDays, "0-0", opening), false);
+});
+
+test("not changed elsewhere: a different round changed", () => {
+  const opening = openingDraft(white, threeDays, "0-0")!;
+  const other = { ...white, pickedCourses: { ...white.pickedCourses, "1-0": { name: "Muni" } }, teeTimes: { ...white.teeTimes, "1-0": ["10:00"] }, roundStartHoles: { ...white.roundStartHoles, "1-1": 10 } };
+  assert.equal(roundChangedElsewhere(other, threeDays, "0-0", opening), false);
+});
+
+test("a new round has nothing to compare", () => {
+  const opening = openingDraft(values, threeDays, null)!;
+  assert.equal(roundChangedElsewhere({ ...values, roundsPerDay: { 0: 2, 1: 2, 2: 0 } }, threeDays, null, opening), false);
+});
+
+// ---- Player count for a new round's format (I2), like the app's Golf Schedule → Add round ----
+test("a new round's format counts the trip's player amount, else the joined players", () => {
+  const draft: RoundDraft = { day: 1, course: pebble, tee: "Blue", teeTimes: [], startHole: 1 };
+  const planned = roundSaveInput({ playerTotal: 12 }, draft, null, 5, undefined)!;
+  assert.equal(planned.players, 12);
+  assert.deepEqual(planned.comp, defaultRoundComp(12));
+  const joined = roundSaveInput({}, draft, null, 5, undefined)!;
+  assert.equal(joined.players, 5);
+  assert.deepEqual(joined.comp, defaultRoundComp(5));
+});
+
+// ---- Save waits for the tee lookup of the draft's course (I4) ----
+test("save waits until the draft's course tees have loaded or failed", () => {
+  const draft: RoundDraft = { day: 0, course: pebble, tee: "Blue", teeTimes: [], startHole: 1 };
+  const ok = { dirty: true, locked: false, frozen: false };
+  assert.equal(canSaveDraft(draft, { ref: "ref-pebble", status: "ready" }, ok), true);
+  assert.equal(canSaveDraft(draft, { ref: "ref-pebble", status: "failed" }, ok), true, "failed still saves (with a notice)");
+  assert.equal(canSaveDraft(draft, { ref: "ref-pebble", status: "loading" }, ok), false);
+  assert.equal(canSaveDraft(draft, null, ok), false, "no lookup yet");
+  assert.equal(canSaveDraft(draft, { ref: "ref-other", status: "ready" }, ok), false, "the lookup is for another course");
+  // A hand-typed course has nothing to look up.
+  assert.equal(canSaveDraft({ ...draft, course: { ...pebble, ref: null } }, null, ok), true);
+  assert.equal(canSaveDraft({ ...draft, course: null }, null, ok), false);
+  assert.equal(canSaveDraft(draft, { ref: "ref-pebble", status: "ready" }, { ...ok, dirty: false }), false);
+  assert.equal(canSaveDraft(draft, { ref: "ref-pebble", status: "ready" }, { ...ok, locked: true }), false);
+  assert.equal(canSaveDraft(draft, { ref: "ref-pebble", status: "ready" }, { ...ok, frozen: true }), false);
+});
+
+// ---- An existing round keeps its side games when saved from the desktop (S1) ----
+test("an existing round's long drive and closest to the pin come back as stored", () => {
+  const stored = { ...values, longestDriveOn: true, closestPinOn: false, driveRounds: { "0-0": false }, pinRounds: { "0-0": true } };
+  const defaults = roundSaveDefaults(stored, "0-0", 8);
+  assert.equal(defaults.drive, false);
+  assert.equal(defaults.pin, true);
+  const input = roundSaveInput(stored, openingDraft(stored, threeDays, "0-0")!, "0-0", 8, undefined)!;
+  assert.equal(input.drive, false);
+  assert.equal(input.pin, true);
 });
 
 test("a new tee time: 10 minutes after the last one, else 8:00", () => {

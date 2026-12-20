@@ -44,6 +44,31 @@ export function draftDirty(opening: RoundDraft, draft: RoundDraft, key: string |
   return key ? shape(opening) !== shape(draft) : !!draft.course;
 }
 
+/**
+ * The open round was changed on another device since its panel opened: round `key` as it reads in `latest` (its day,
+ * course, tee, tee times and start hole) is not the `opening` the draft started from, or `key` names no round any more
+ * (removed, or another round slid into its key). Changes to other rounds or other settings don't count. A new round
+ * (`key` null) has nothing to compare. Save round, Remove round and Unlock to edit / Lock again all check this first.
+ */
+export function roundChangedElsewhere(latest: Record<string, unknown>, basis: SetupBasis, key: string | null, opening: RoundDraft): boolean {
+  if (!key) return false;
+  const now = openingDraft(latest, basis, key);
+  return !now || shape(now) !== shape(opening);
+}
+
+/** The tee box lookup the panel holds: for which course, and how far it got. */
+export type TeeLookup = { ref: string; status: "loading" | "ready" | "failed" } | null;
+
+/**
+ * Save round is allowed: the draft changed, has a course, the round isn't locked or busy, and a picked course's tee
+ * boxes have loaded or failed (a failed lookup saves with a notice). A hand-typed course (no ref) has nothing to look up.
+ */
+export function canSaveDraft(draft: RoundDraft, lookup: TeeLookup, state: { dirty: boolean; locked: boolean; frozen: boolean }): boolean {
+  if (!state.dirty || state.locked || state.frozen || !draft.course) return false;
+  const ref = draft.course.ref;
+  return !ref || (lookup?.ref === ref && lookup.status !== "loading");
+}
+
 /** The save changes the round's course or tee (so its pars are confirmed again). Always true for a new round. */
 export function courseOrTeeChanged(opening: RoundDraft, draft: RoundDraft, key: string | null): boolean {
   return !key || (opening.course?.ref ?? null) !== (draft.course?.ref ?? null) || opening.tee !== draft.tee;
@@ -51,17 +76,19 @@ export function courseOrTeeChanged(opening: RoundDraft, draft: RoundDraft, key: 
 
 /**
  * The app's save input for this draft, on top of `latest` (read inside the save, so an existing round's game settings are
- * written back unchanged and a new round gets the app's starting settings). Null = no course picked yet.
+ * written back unchanged and a new round gets the app's starting settings). Null = no course picked yet. `players` =
+ * accepted members; the trip's player amount (`playerTotal`) wins when set, as in the app's Golf Schedule → Add round.
  */
 export function roundSaveInput(latest: Record<string, unknown>, draft: RoundDraft, key: string | null, players: number,
   teeFacts: RoundSaveInput["teeFacts"]): RoundSaveInput | null {
   if (!draft.course) return null;
   const comps = latest.localCompetitionType as { individual?: string | null; team?: string | null } | undefined;
+  const count = Number(latest.playerTotal) || players;
   return {
     key, day: draft.day, course: draft.course, tee: draft.tee, teeFacts: draft.tee ? teeFacts : undefined,
     teeTimes: draft.teeTimes, startHole: draft.startHole,
-    competitive: !!(comps?.individual || comps?.team), players,
-    ...roundSaveDefaults(latest, key, players),
+    competitive: !!(comps?.individual || comps?.team), players: count,
+    ...roundSaveDefaults(latest, key, count),
   };
 }
 

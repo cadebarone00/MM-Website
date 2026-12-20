@@ -16,6 +16,14 @@ export type Saver = {
   adopt(snapshot: TripSetupSnapshot): boolean;
 };
 
+/** A window focus re-reads only this long after the last re-read, so quick alt-tabbing doesn't ask the server each time. */
+export const FOCUS_REREAD_FLOOR_MS = 15_000;
+
+/** Whether a re-read may run now: the minute timer always; a window focus only 15 seconds or more after the last one. */
+export function rereadDue(kind: "timer" | "focus", now: number, last: number): boolean {
+  return kind === "timer" || now - last >= FOCUS_REREAD_FLOOR_MS;
+}
+
 const decode = (values: unknown): Values => JSON.parse(JSON.stringify(values), setupDecode);
 const encode = (value: unknown): string => JSON.stringify(value, setupEncode);
 

@@ -13,7 +13,7 @@ import { findLibraryCourse } from "@/lib/platform/golfGps/repository/courseLibra
 import { createGolfCourseApiProvider } from "@/lib/platform/golfGps/providers/golfCourseApi/provider";
 import { getGpsProvisioner } from "@/lib/platform/golfGps/gpsProvisioningServer";
 import { libraryCourseGpsScoringReady } from "@/lib/platform/golfGps/courseMap/courseMapServer";
-import { isSampleTrip, teeLookups, todaysRounds, totalYardsOf } from "@/lib/website/tripToday";
+import { isSampleTrip, scoringRounds, teeLookups, todaysRounds, totalYardsOf } from "@/lib/website/tripToday";
 import { spectatorTrip, type WatchView } from "@/lib/platform/watchView";
 import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
 import { sampleLiveSavedTrip, sampleLiveTrip } from "@/lib/dev/sampleLive";
@@ -37,7 +37,7 @@ export interface WebsiteTrip {
   /** The viewer may save the schedule (organizer or co-organizer). */
   canEdit: boolean;
   setup: TripSetupSnapshot;
-  /** Today's rounds' scoring, by round number, for locks and the Live tag. */
+  /** Scoring of the rounds from the day before through the day after (server date), by round number, for locks and the Live tag. */
   scoring: Record<number, TripRoundScoring | null>;
   /** Total yards of each round's picked tee, by slot key ("<day>-<slot>"); null when unknown. */
   teeYards: Record<string, number | null>;
@@ -127,14 +127,15 @@ export async function loadWebsiteTrip(tripId: string, sample = false, today = ne
     const round = boardRound(trip.rounds, today);
     const canEdit = await canEditTripSetup(trip.trip.id, viewer);
     const setup = setupForViewer(await loadSavedTripSetup(trip), canEdit);
-    // Only today's rounds are scored for the locks and the Live tag. The board's round is one of them when it is today's.
-    const todays = todaysRounds(setup.values, setup.basis, today);
+    // Rounds from the day before through the day after `today` (the server's UTC date) are scored for the locks and the
+    // Live tag, so the browser can pick today's by its own date. The board's round is one of them when it is today's.
+    const scored = scoringRounds(setup.values, setup.basis, today);
     const loadScoring = async (roundNumber: number) => { const s = await getTripRoundScoring(viewer.profileId, trip.trip.id, roundNumber); return s === "failed" ? null : s; };
-    const [boardScoring, ...todaysScoring] = await Promise.all([
-      round && !todays.includes(round.roundNumber) ? loadScoring(round.roundNumber) : Promise.resolve(null),
-      ...todays.map(loadScoring),
+    const [boardScoring, ...scoredRounds] = await Promise.all([
+      round && !scored.includes(round.roundNumber) ? loadScoring(round.roundNumber) : Promise.resolve(null),
+      ...scored.map(loadScoring),
     ]);
-    const scoring: Record<number, TripRoundScoring | null> = Object.fromEntries(todays.map((n, i) => [n, todaysScoring[i]]));
+    const scoring: Record<number, TripRoundScoring | null> = Object.fromEntries(scored.map((n, i) => [n, scoredRounds[i]]));
     const boardScore = round ? (scoring[round.roundNumber] ?? boardScoring) : null;
     const teeYards = await loadTeeYards(setup);
     // A copy: spectatorTrip only keeps what the board needs. Members see the trip's place, so it rides along.

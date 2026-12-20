@@ -14,6 +14,20 @@ export function todaysRounds(values: Record<string, unknown>, basis: SetupBasis,
   return tripSchedule(values, basis).slots.filter((slot) => slot.date === today).map((slot) => slot.number);
 }
 
+/** At most this many rounds are scored per page load (2 a day, 3 days). */
+const MAX_SCORING_LOOKUPS = 6;
+const shiftDay = (iso: string, days: number) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
+
+/**
+ * The round numbers whose scoring the page loads for locks and the Live tag: dated the day before `today` through the
+ * day after. `today` is the server's (UTC) date; the viewer's own date is always one of these three, and the browser
+ * picks by its own date. At most 6.
+ */
+export function scoringRounds(values: Record<string, unknown>, basis: SetupBasis, today: string): number[] {
+  const days = new Set([shiftDay(today, -1), today, shiftDay(today, 1)]);
+  return tripSchedule(values, basis).slots.filter((slot) => days.has(slot.date)).map((slot) => slot.number).slice(0, MAX_SCORING_LOOKUPS);
+}
+
 type Picked = { ref?: string; settings?: { tees?: string } };
 type Tee = { tee?: string | null };
 

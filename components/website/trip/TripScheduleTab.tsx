@@ -30,7 +30,14 @@ export function TripScheduleTab({ data, round, sampleQuery }: { data: WebsiteTri
   const pathname = usePathname();
   const router = useRouter();
   const today = useSyncExternalStore(noSubscribe, localToday, serverToday);
-  const { values, basis, busy, stopped, save } = useTripSetupSave(data.trip.id, data.setup, data.sample);
+  const [guard, setGuard] = useState<"dirty" | "busy" | null>(null);
+  // Read by the minute re-read: never while a draft has unsaved changes or a save runs.
+  const guardNow = useRef(guard);
+  useEffect(() => { guardNow.current = guard; }, [guard]);
+  const rereadPaused = useCallback(() => guardNow.current !== null, []);
+  // The whole page from the server: the settings (the saver adopts them when newer) and the scoring behind the locks.
+  const reread = useCallback(() => router.refresh(), [router]);
+  const { values, basis, busy, stopped, save } = useTripSetupSave(data.trip.id, data.setup, data.sample, { run: reread, paused: rereadPaused });
   // Yards of a just-saved tee, shown until the server's reload brings them (kept while that round still has that tee).
   const [savedYards, setSavedYards] = useState<Record<string, { tee: string | null; yards: number }>>({});
   const yards = useMemo(() => {
@@ -42,16 +49,21 @@ export function TripScheduleTab({ data, round, sampleQuery }: { data: WebsiteTri
   const sample = sampleQuery ? "&sample=1" : "";
   const roundHref = useCallback((key: string | null) => `${pathname}?tab=schedule${key ? `&round=${key}` : ""}${sample}`, [pathname, sample]);
   const editable = data.canEdit && data.setup.available;
-  const open = round && round !== "new" ? schedule.days.flatMap((d) => d.rows).find((r) => r.key === round) ?? null : null;
-  const editing = editable && (round === "new" || !!open);
+  const openKey = round && round !== "new" ? round : null;
+  const open = openKey ? schedule.days.flatMap((d) => d.rows).find((r) => r.key === openKey) ?? null : null;
+  // The editor stays for an open round even once it is gone from the table (removed elsewhere): it keeps an unsaved
+  // draft and says so on Save, or closes itself when there is nothing to lose.
+  const editing = editable && round !== null;
   const add = editable && schedule.canAdd ? <Link className={hq.button} href={roundHref("new")} scroll={false} replace>+ Add round</Link> : undefined;
 
   // The pars notice from a save, kept for the round it saved (the address moves there right after).
   const [flash, setFlash] = useState<{ key: string; text: string } | null>(null);
   const [flashRound, setFlashRound] = useState(round);
   if (round !== flashRound) { setFlashRound(round); if (flash && flash.key !== round) setFlash(null); }
-  const [guard, setGuard] = useState<"dirty" | "busy" | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
+  // Reload after a conflict: the draft is being thrown away on purpose, so the browser's "leave site?" question is skipped.
+  const reloading = useRef(false);
+  const reload = useCallback(() => { reloading.current = true; location.reload(); }, []);
   const stay = useRef<HTMLButtonElement>(null);
 
   const go = useCallback((href: string) => {
@@ -75,12 +87,14 @@ export function TripScheduleTab({ data, round, sampleQuery }: { data: WebsiteTri
     router.refresh();
   }, [go, roundHref, router]);
   const onChanged = useCallback(() => router.refresh(), [router]);
+  // The open round was removed on another device and the panel had nothing unsaved: close it.
+  const onGone = useCallback(() => { if (here.current && here.current !== "new") go(roundHref(null)); }, [go, roundHref]);
 
   // Don't lose a draft: links (rows, tabs, Add round, the rest of the page) ask first, and do nothing while a save runs;
   // leaving the page asks the browser's way.
   useEffect(() => {
     if (!guard) return;
-    const onUnload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    const onUnload = (event: BeforeUnloadEvent) => { if (reloading.current) return; event.preventDefault(); event.returnValue = ""; };
     const onClick = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
@@ -105,7 +119,7 @@ export function TripScheduleTab({ data, round, sampleQuery }: { data: WebsiteTri
     <div className={`${c.workspace} ${s.layout}`}>
       <Panel title="Golf Schedule" action={add}>
         {schedule.count === 0
-          ? <EmptyState title="No rounds yet." description={data.canEdit ? "Add the first round to start the schedule." : "The organizer hasn't added rounds yet."} />
+          ? <EmptyState title="No rounds yet." description={editable ? "Add the first round to start the schedule." : "The organizer hasn't added rounds yet."} />
           : <div className={hq.tableWrap}><table className={hq.table}>
             <thead><tr>
               <th scope="col">#</th><th scope="col">Course</th><th scope="col">Tee</th><th scope="col" className={hq.numeric}>Yards</th>
@@ -121,12 +135,12 @@ export function TripScheduleTab({ data, round, sampleQuery }: { data: WebsiteTri
         {leaving && <div className={`${c.confirm} ${s.leave}`} role="alertdialog" aria-label="Leave this round without saving?">
           <p>Leave this round without saving?</p>
           <div><button ref={stay} type="button" className={hq.button} onClick={() => setLeaving(null)}>Keep editing</button>
-            <button type="button" className={`${hq.button} ${hq.primary}`} onClick={leave}>Leave</button></div>
+            <button type="button" className={`${hq.button} ${hq.primary} ${s.primary}`} onClick={leave}>Leave</button></div>
         </div>}
         {editing
-          ? <TripRoundEditor key={round} roundKey={open?.key ?? null} row={open} values={values} basis={basis} tripId={data.trip.id} players={data.players}
+          ? <TripRoundEditor key={round} roundKey={openKey} row={open} values={values} basis={basis} tripId={data.trip.id} players={data.players}
             local={data.sample} save={save} busy={busy} stopped={stopped} flash={flash && flash.key === round ? flash.text : null}
-            onSaved={onSaved} onRemoved={onRemoved} onChanged={onChanged} onGuard={setGuard} />
+            onSaved={onSaved} onRemoved={onRemoved} onChanged={onChanged} onGone={onGone} onReload={reload} onGuard={setGuard} />
           : open ? <TripRoundPanel row={open} /> : <NoRound />}
       </aside>
     </div>

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { TripSetupSnapshot } from "../platform/savedTripSetup.ts";
-import { createSaver, type SendReply } from "./tripSetupSaver.ts";
+import { createSaver, rereadDue, type SendReply } from "./tripSetupSaver.ts";
 
 type Call = { url: string; init?: RequestInit };
 type Reply = SendReply;
@@ -208,4 +208,14 @@ test("adopt is refused while a save is running, so the saved values are not lost
   await running;
   assert.deepEqual(saver.values(), { a: 1, b: 2 });
   assert.equal(saver.revision(), 6);
+});
+
+test("re-reads: the minute timer always may; a window focus only 15 seconds or more after the last re-read", () => {
+  const last = 1_000_000;
+  assert.equal(rereadDue("timer", last + 1_000, last), true);
+  assert.equal(rereadDue("focus", last + 1_000, last), false);
+  assert.equal(rereadDue("focus", last + 14_999, last), false);
+  assert.equal(rereadDue("focus", last + 15_000, last), true);
+  // Never re-read yet.
+  assert.equal(rereadDue("focus", last, Number.NEGATIVE_INFINITY), true);
 });

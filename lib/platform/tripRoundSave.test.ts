@@ -39,6 +39,21 @@ test("a full day returns null", () => {
   assert.equal(roundSavePatch(full, basis, input(full, { key: null, day: 0 })), null);
 });
 
+test("moving an existing round to a day that is already full returns null", () => {
+  const full = { ...values, roundsPerDay: { 0: 1, 1: 2, 2: 0 } };
+  assert.equal(roundSavePatch(full, basis, input(full, { key: "0-0", day: 1 })), null);
+});
+
+test("team competition: a round taken out of the competition loses its saved format", () => {
+  const latest = { ...values, compFormats: { "0-0": defaultRoundComp(12) }, compRounds: { "0-0": true } };
+  const out = roundSavePatch(latest, basis, input(latest, { key: "0-0", day: 0, inComp: false }))!;
+  assert.equal(out.key, "0-0");
+  assert.equal("0-0" in (out.patch.compFormats as Record<string, unknown>), false);
+  assert.equal(slot(out.patch, "compRounds", "0-0"), false);
+  // The values it was built from are left as they were.
+  assert.deepEqual(latest.compFormats, { "0-0": defaultRoundComp(12) });
+});
+
 test("changing the day moves the round and carries its settings", () => {
   const latest = { ...values, teeTimes: { "0-0": ["08:00"] }, roundNotes: { "0-0": "Bring rain gear" } };
   const out = roundSavePatch(latest, basis, input(latest, { key: "0-0", day: 2, teeTimes: ["08:00"] }))!;

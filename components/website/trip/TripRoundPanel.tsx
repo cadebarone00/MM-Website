@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Panel } from "@/components/admin/hq/HqUi";
 import type { CourseHit } from "@/lib/platform/golfGps/courseRefs";
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
@@ -9,7 +9,7 @@ import { roundSavePatch } from "@/lib/platform/tripRoundSave";
 import { removeRoundSlot } from "@/lib/platform/tripRoundSlots";
 import { tripSchedule } from "@/lib/platform/tripScheduleView";
 import { teeAfterCourseChange, showTeeTime, type ScheduleRow } from "@/lib/website/tripSchedule";
-import { courseOrTeeChanged, dayChoices, draftDirty, openingDraft, roundSaveInput, type RoundDraft } from "@/lib/website/tripRoundDraft";
+import { canSaveDraft, courseOrTeeChanged, dayChoices, draftDirty, openingDraft, roundChangedElsewhere, roundSaveInput, type RoundDraft } from "@/lib/website/tripRoundDraft";
 import type { Saver } from "@/lib/website/tripSetupSaver";
 import { CoursePicker, hitPlace } from "./CoursePicker";
 import { RoundTeeTable, fetchCourseTees, type CourseTees } from "./RoundTeeTable";
@@ -60,6 +60,10 @@ export type RoundEditorProps = {
   /** A message carried over from the save that opened this round (the pars notice). */
   flash: string | null;
   onSaved: (saved: RoundSaved) => void; onRemoved: (key: string) => void; onChanged: () => void;
+  /** The open round no longer exists (removed on another device) and nothing unsaved is lost: close the panel. */
+  onGone: () => void;
+  /** Reload the page on purpose (after a conflict), without the browser's "leave site?" question. */
+  onReload: () => void;
   /** "dirty" = unsaved changes; "busy" = saving; null = nothing to lose. */
   onGuard: (guard: "dirty" | "busy" | null) => void;
 };
@@ -89,9 +93,13 @@ async function confirmPars(tripId: string, round: number, pars: number[]): Promi
 /**
  * The open round for organizers and co-organizers: course, tee box, day, tee times and starting hole, saved as one unit with
  * the app's own save (roundSavePatch), plus Remove round and Unlock to edit. Mount it keyed by the open round.
+ *
+ * Changed on another device: while nothing is unsaved, the panel follows the latest values (as the table does). With
+ * unsaved changes it keeps the draft, and Save round, Remove round and Unlock / Lock again send nothing if the round no
+ * longer reads as the draft started (roundChangedElsewhere); it says so and offers Reload or Throw away changes.
  */
 export function TripRoundEditor(props: RoundEditorProps) {
-  const { roundKey: key, row, values, basis, save, busy, stopped, onGuard } = props;
+  const { roundKey: key, row, values, basis, save, busy, stopped, onGuard, onGone } = props;
   const [opening, setOpening] = useState(() => openingDraft(values, basis, key));
   const [draft, setDraft] = useState(opening);
   const [picking, setPicking] = useState(() => !opening?.course);
@@ -99,36 +107,57 @@ export function TripRoundEditor(props: RoundEditorProps) {
   const [working, setWorking] = useState<"saving" | "removing" | "locking" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [confirmUnlock, setConfirmUnlock] = useState(false);
+  // A save, remove or unlock found this round changed on another device and sent nothing.
+  const [elsewhere, setElsewhere] = useState(false);
   // Saved under a new key (a new round, or moved to another day): the address is moving there, which remounts this panel.
   const [moved, setMoved] = useState(false);
-  const wanted = useRef(course?.ref ?? null); // the course whose tees should show, so a slow lookup for an old pick is dropped
+  const wanted = useRef<string | null>(null); // the course whose tees should show, so a slow lookup for an old pick is dropped
 
-  const load = (ref: string, fresh: boolean) => {
+  const load = useCallback((ref: string, fresh: boolean) => {
     wanted.current = ref;
     void fetchCourseTees(ref).then((tees) => {
       if (wanted.current !== ref) return;
       setCourse({ ref, tees });
       if (fresh && tees.status === "ready") setDraft((d) => d && { ...d, tee: teeAfterCourseChange(d.tee, tees.tees.map((t) => t.name)) });
     });
-  };
-  // The round's own course: its tee boxes.
-  useEffect(() => {
-    if (opening?.course?.ref) load(opening.course.ref, false);
-    // Once, for how the round opened.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // The tee boxes of the course the panel shows (how it opened, or re-seeded from the latest values) once asked for.
+  useEffect(() => {
+    if (course && course.tees.status === "loading" && wanted.current !== course.ref) load(course.ref, false);
+  }, [course, load]);
 
   const dirty = !moved && !!opening && !!draft && draftDirty(opening, draft, key);
+  const settled = !working && !moved && !busy;
+  // How the open round reads in the latest values (re-read from the server, or saved from here).
+  const latest = key ? openingDraft(values, basis, key) : null;
+  // Removed elsewhere, nothing unsaved: close the panel.
+  const gone = !!key && !latest && !dirty && settled;
+  useEffect(() => { if (gone) onGone(); }, [gone, onGone]);
+
+  /** Starts the panel over from `next` (null = no round), loading its course's tee boxes if they aren't the ones held. */
+  const seed = (next: RoundDraft | null) => {
+    setOpening(next); setDraft(next); setPicking(!next?.course);
+    const ref = next?.course?.ref ?? null;
+    if (ref && course?.ref !== ref) setCourse({ ref, tees: { status: "loading" } });
+  };
+  // Changed elsewhere with nothing unsaved here: follow it, so the panel always shows what the table shows.
+  if (key && latest && opening && !dirty && settled && draftDirty(opening, latest, key)) seed(latest);
+
   const guard = working || busy ? "busy" : dirty ? "dirty" : null;
   useEffect(() => { onGuard(guard); }, [guard, onGuard]);
   useEffect(() => () => onGuard(null), [onGuard]);
-  if (!opening || !draft) return <NoRound />;
+  if (!opening || !draft || gone) return <NoRound />;
   const locks = row?.locks ?? null;
   const roundLocked = !!locks?.round;
   const frozen = stopped || busy || working !== null || moved;
-  const tees = draft.course?.ref && course?.ref === draft.course.ref ? course.tees : null;
+  // Nothing more is sent from this draft until it is reloaded or thrown away.
+  const blocked = frozen || elsewhere;
+  // The tee boxes held, only when they belong to the draft's course.
+  const tees = course && draft.course?.ref === course.ref ? course.tees : null;
+  const lookup = course && tees ? { ref: course.ref, status: tees.status } : null;
   const picked = tees?.status === "ready" ? tees.tees.find((t) => t.name === draft.tee) ?? null : null;
-  const canSave = dirty && !!draft.course && !roundLocked && !frozen && tees?.status !== "loading";
+  const canSave = canSaveDraft(draft, lookup, { dirty, locked: roundLocked, frozen: blocked });
   const days = dayChoices(values, basis, key ? opening.day : null);
   const change = (patch: Partial<RoundDraft>) => setDraft({ ...draft, ...patch });
 
@@ -139,26 +168,37 @@ export function TripRoundEditor(props: RoundEditorProps) {
     load(hit.ref, true);
   };
 
+  /** Back to how the round reads now (the latest values, which may have changed elsewhere). */
   const throwAway = () => {
-    setDraft(opening); setPicking(!opening.course); setProblem(null);
-    const ref = opening.course?.ref ?? null;
-    if (ref && course?.ref !== ref) { setCourse({ ref, tees: { status: "loading" } }); load(ref, false); }
+    setProblem(null); setElsewhere(false); setConfirmRemove(false); setConfirmUnlock(false);
+    seed(openingDraft(values, basis, key));
+  };
+
+  /** Saves `build`'s patch unless this round changed on another device since the draft started; then nothing is sent. */
+  const saveChecked = async (build: (latest: Values) => Values | null) => {
+    let changed = false;
+    const outcome = await save((now) => {
+      if (roundChangedElsewhere(now, basis, key, opening)) { changed = true; return null; }
+      return build(now);
+    });
+    if (changed) setElsewhere(true);
+    return { outcome, changed };
   };
 
   const saveRound = async () => {
     if (!canSave || !draft.course) return;
     setProblem(null); setWorking("saving");
     const done: { key?: string; after?: Values; full?: boolean } = {};
-    const outcome = await save((latest) => {
-      const input = roundSaveInput(latest, draft, key, props.players, picked ? { rating: picked.rating, slope: picked.slope } : undefined);
-      const out = input ? roundSavePatch(latest, basis, input) : null;
+    const { outcome, changed } = await saveChecked((now) => {
+      const input = roundSaveInput(now, draft, key, props.players, picked ? { rating: picked.rating, slope: picked.slope } : undefined);
+      const out = input ? roundSavePatch(now, basis, input) : null;
       if (!out) { done.full = !!input; return null; }
-      done.key = out.key; done.after = { ...latest, ...out.patch };
+      done.key = out.key; done.after = { ...now, ...out.patch };
       return out.patch;
     });
     if (outcome.kind !== "saved" || !done.key || !done.after) {
       setWorking(null);
-      setProblem(outcome.kind === "nothing" && done.full ? "That day already has 2 rounds. Pick another day." : problemOf(outcome));
+      setProblem(changed ? null : outcome.kind === "nothing" && done.full ? "That day already has 2 rounds. Pick another day." : problemOf(outcome));
       return;
     }
     let flash: string | null = null;
@@ -177,30 +217,41 @@ export function TripRoundEditor(props: RoundEditorProps) {
   const remove = async () => {
     if (!key) return;
     setConfirmRemove(false); setProblem(null); setWorking("removing");
-    const outcome = await save((latest) => { const patch = removeRoundSlot(latest, basis, key); return Object.keys(patch).length ? patch : null; });
+    const { outcome, changed } = await saveChecked((now) => { const patch = removeRoundSlot(now, basis, key); return Object.keys(patch).length ? patch : null; });
     setWorking(null);
-    if (outcome.kind === "saved") props.onRemoved(key); else setProblem(problemOf(outcome));
+    if (outcome.kind === "saved") props.onRemoved(key); else if (!changed) setProblem(problemOf(outcome));
   };
 
   const setUnlocked = async (open: boolean) => {
     if (!key) return;
-    setProblem(null); setWorking("locking");
-    const outcome = await save((latest) => ({ unlockedRounds: { ...((latest.unlockedRounds as Record<string, boolean> | undefined) ?? {}), [key]: open } }));
+    setConfirmUnlock(false); setProblem(null); setWorking("locking");
+    const { outcome, changed } = await saveChecked((now) => ({ unlockedRounds: { ...((now.unlockedRounds as Record<string, boolean> | undefined) ?? {}), [key]: open } }));
     setWorking(null);
-    if (outcome.kind === "saved") props.onChanged(); else setProblem(problemOf(outcome));
+    if (outcome.kind === "saved") props.onChanged(); else if (!changed) setProblem(problemOf(outcome));
   };
 
   const state = working || busy ? "saving" : dirty ? "waiting" : "saved";
-  return <Panel title={row ? `Round ${row.number}` : "New round"}>
+  // A brand-new round has nothing saved until its first save (which moves the panel to the saved round).
+  const savedText = key === null && !moved ? "Not saved yet" : "All changes saved";
+  return <Panel title={row ? `Round ${row.number}` : key ? "Round" : "New round"}>
     <div className={s.editor}>
-      <div className={c.savedLine} data-state={state} role="status">{state === "saving" ? "Saving…" : state === "waiting" ? "Unsaved changes" : "All changes saved"}</div>
+      <div className={`${c.savedLine} ${s.savedLine}`} data-state={state} role="status">{state === "saving" ? "Saving…" : state === "waiting" ? "Unsaved changes" : savedText}</div>
       {stopped && <div className={hq.notice} role="alert"><span>This trip was changed on another device.</span>
-        <button type="button" className={hq.button} onClick={() => location.reload()}>Reload</button></div>}
+        <button type="button" className={hq.button} onClick={props.onReload}>Reload</button></div>}
+      {elsewhere && !stopped && <div className={hq.notice} role="alert"><span>This round was changed on another device.</span>
+        <button type="button" className={hq.button} onClick={props.onReload}>Reload</button>
+        <button type="button" className={hq.button} onClick={throwAway} disabled={frozen}>Throw away changes</button></div>}
       {problem && <div className={hq.notice} role="alert">{problem}</div>}
       {props.flash && <div className={hq.notice} role="alert">{props.flash}</div>}
       {locks?.reason && <div className={hq.notice} role="status">{locks.reason}</div>}
-      {key && locks?.lockable && <button type="button" className={hq.button} onClick={() => void setUnlocked(!locks.unlocked)} disabled={frozen}>
+      {key && row && locks?.lockable && !confirmUnlock && <button type="button" className={hq.button} disabled={blocked}
+        onClick={() => { if (locks.unlocked) void setUnlocked(false); else setConfirmUnlock(true); }}>
         {locks.unlocked ? "Lock again" : "Unlock to edit"}</button>}
+      {confirmUnlock && row && <div className={c.confirm} role="alertdialog" aria-label={`Unlock Round ${row.number}?`}>
+        <p><strong>Unlock Round {row.number}?</strong> A group has already started (or it&apos;s been played). Changing the course, format or skins now can change scores and results that are already in. The round stays unlocked until you tap Lock again.</p>
+        <div><button type="button" className={`${hq.button} ${hq.primary} ${s.primary}`} onClick={() => void setUnlocked(true)} disabled={blocked}>Unlock</button>
+          <button type="button" className={hq.button} onClick={() => setConfirmUnlock(false)}>Keep it locked</button></div>
+      </div>}
 
       <Field label="Course">
         {draft.course && <div className={s.course}>
@@ -229,13 +280,13 @@ export function TripRoundEditor(props: RoundEditorProps) {
       </Field>
 
       <div className={s.actions}>
-        <button type="button" className={`${hq.button} ${hq.primary}`} onClick={() => void saveRound()} disabled={!canSave}>{working === "saving" ? "Saving…" : "Save round"}</button>
-        {dirty && <button type="button" className={hq.button} onClick={throwAway} disabled={frozen}>Throw away changes</button>}
-        {key && row && !locks?.round && !locks?.lockable && !confirmRemove && <button type="button" className={`${hq.button} ${s.remove}`} onClick={() => setConfirmRemove(true)} disabled={frozen}>Remove round</button>}
+        <button type="button" className={`${hq.button} ${hq.primary} ${s.primary}`} onClick={() => void saveRound()} disabled={!canSave}>{working === "saving" ? "Saving…" : "Save round"}</button>
+        {dirty && !elsewhere && <button type="button" className={hq.button} onClick={throwAway} disabled={frozen}>Throw away changes</button>}
+        {key && row && !locks?.round && !locks?.lockable && !confirmRemove && <button type="button" className={`${hq.button} ${s.remove}`} onClick={() => setConfirmRemove(true)} disabled={blocked}>Remove round</button>}
       </div>
       {confirmRemove && row && <div className={c.confirm} role="alertdialog" aria-label={`Remove Round ${row.number}?`}>
         <p>Remove Round {row.number}? Later rounds that day move up.</p>
-        <div><button type="button" className={`${hq.button} ${s.remove}`} onClick={() => void remove()} disabled={frozen}>Remove round</button>
+        <div><button type="button" className={`${hq.button} ${s.remove}`} onClick={() => void remove()} disabled={blocked}>Remove round</button>
           <button type="button" className={hq.button} onClick={() => setConfirmRemove(false)}>Keep editing</button></div>
       </div>}
     </div>
