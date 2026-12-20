@@ -1,5 +1,5 @@
 import type { PlayerRound, PlayerRoundHole } from "./playerRounds";
-import type { TripRoundScoring } from "./tripScoring";
+import { groupStarted, type TripRoundScoring } from "./tripScoring";
 import { tripStats, type TripStatsRow, type TripStatsTotals } from "./tripStats";
 
 /**
@@ -29,3 +29,7 @@ export function liveTripStats(tripId: string, played: TripRoundScoring[], member
   const players = members.map(({ profileId, name }) => ({ ...(rowOf.get(profileId) ?? { profileId, rounds: 0, scoringAvg: null, puttsAvg: null, fairwayPct: null, greenPct: null }), name }));
   return { players, trip: stats.trip, rounds };
 }
+
+/** Has the trip's golf started: any group pressed Start, or any score is in (owner 2026-12-20). */
+export const tripStarted = (played: Pick<TripRoundScoring, "groups" | "entries">[]) =>
+  played.some((round) => round.groups.some(groupStarted) || round.entries.some((e) => e.strokes != null));

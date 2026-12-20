@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildLiveRound, isLive, liveCard, sortCards, toParLabel, type LiveRoundInput } from "./liveRounds.ts";
+import { buildLiveRound, hasLiveStats, isLive, liveCard, sortCards, toParLabel, type LiveRoundInput } from "./liveRounds.ts";
 
 const PAR = [4, 4, 4, 3, 5, 4, 4, 3, 5, 4, 4, 3, 5, 4, 4, 3, 5, 4]; // 72
 const YARDS = PAR.map((p, i) => p * 100 + i);
@@ -120,4 +120,12 @@ test("toParLabel", () => {
   assert.equal(toParLabel(0), "E");
   assert.equal(toParLabel(3), "+3");
   assert.equal(toParLabel(-2), "-2");
+});
+
+test("stats show as on only once a tracked one is entered", () => {
+  const on = { putts: true, fairways: true, greens: true }, off = { putts: false, fairways: false, greens: false };
+  const blank = { putts: null, fairway: null, green: null };
+  assert.equal(hasLiveStats(on, [blank]), false);
+  assert.equal(hasLiveStats(on, [blank, { ...blank, putts: 0 }]), true);
+  assert.equal(hasLiveStats(off, [{ ...blank, putts: 2 }]), false);
 });

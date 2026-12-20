@@ -1,3 +1,7 @@
+- **Friends' live stats fixed (owner 2026-12-20, App):** a Play round kept the scorer's putts / fairways / greens on their phone until Submit, so the live sheet's stats were always blank. They now go to the round as they're entered (quiet retry, never blocks Finish Round). A live sheet says Stats Off until a first stat is in. No SQL.
+
+- **No Trip Handicap before the trip starts (owner 2026-12-20, App):** the trip player sheet's Trip Handicap shows "—" until a group presses Start or the first score goes in (it was falling back to the player's normal handicap).
+
 ## 3D GPS in the app: Pete Dye first — APPROVED + BUILT 2026-12-19 (Expo Go; needs a new TestFlight build)
 **Side:** App + Server (hole files on our website; no SQL)
 
@@ -920,6 +924,8 @@ Profile Overview starts with a bag card. Its sheet has 14 owner-editable club sl
 **Side:** App
 - A card opens its chart only on a tap (a finger that moved more than 8 points doesn't), so a swipe on a line wheel (team spread, match margin, Head To Head, ladders) moves the wheel. (The wheel briefly kept its own touches too; that fought its scrolling on hard flicks, so it was taken out.)
 - **Hard flicks** (owner, same day: "they freeze up"): a flick that ends without "momentum ended" settles 0.7 s later on the line it shows.
+- **No rounds = the trip's average (owner 2026-12-20):** a player with no handicap and no rounds is modeled at the average handicap of the trip's other players (was an 18). Their own rounds take over once they add some. No handicap strokes come from it.
+- **The phone never works out a real trip's odds (owner 2026-12-20: Predict closed the app):** it always shows the server's newest odds; with none yet or no answer it shows the last saved odds and asks again every 8 s. Replaces the phone's 4,000-trip backup below. Only the sample trip is worked out on the phone (1,000 trips).
 - **Odds steady on reload** (owner, same day: "why did the odds change after I reloaded, nothing was added"): a server snapshot under 10 minutes old is used as the odds even when the phone's inputs differ slightly; the phone's own 4,000-trip backup (a little different from the server's 6,000) only takes over when the server has stopped updating. Bets still fade back toward the model over time (30-minute half-life), so prices can drift slowly with nothing new.
 
 ## Predict: PnL and a PnL leaderboard (owner 2026-12-08) — BUILT 2026-12-08 (not phone-checked)

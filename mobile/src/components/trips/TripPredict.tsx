@@ -13,7 +13,7 @@ import { predictProfilesFromJson, type PredictProfiles } from "@/lib/platform/pr
 import { headlineKeys, headToHeadKey, periodOf, poolByKey, poolsFor, rowLines, splitNoKey, statRound, type Pool } from "@/lib/platform/predictPools";
 import { LEG_MAX, LEG_MIN, legsConflict, namesIn, PARLAY_MAX_LEGS, PARLAY_MIN_LEGS, parlayPrice, type LegInfo } from "@/lib/platform/predictParlay";
 import { buyShares, marketPrices, sellValue } from "@/lib/platform/predictMarket";
-import { predictStamp, runPredict } from "@/lib/platform/predictRun";
+import { runPredictServer } from "@/lib/platform/predictRun";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { STAT_LABELS, type StatKey } from "@/lib/platform/predictStats";
 import type { CompetitionStructure } from "@/lib/platform/golfTripNavigation";
@@ -38,7 +38,7 @@ import { PredictIntro } from "./PredictIntro.tsx";
 /**
  * Golf → Predict in the app (website GolfTripPredict, project_specs.md Golf Trips part 2d slice 2 + "Predict follows the
  * account"): a play-only prediction market in Balata Coins. Odds come from the same shared model and seed as the website
- * (runPredict), so the numbers match. My wallet is saved on my account for this trip, so the website and the phone show
+ * (the server's odds), so the numbers match. My wallet is saved on my account for this trip, so the website and the phone show
  * the same coins and picks; before the account table is installed it stays on this phone.
  */
 
@@ -129,21 +129,20 @@ const oddsStore = (tripId: string) => `predict-odds:${tripId}`;
 const scoresOf = (key: string) => { try { const setup = JSON.parse(key) as TripSetup; return JSON.stringify([setup.live ?? null, setup.players.map((p) => [p.id, p.handicapIndex, p.model ?? null])]); } catch { return key; } };
 /** The server's odds snapshot (GET predict-odds). */
 type OddsSnap = { stamp: string; markets: Market[]; computedAt: string };
-/** How long an open Predict waits for the server to catch up before working the odds out itself; how long it waits for
- *  the first answer. (Newer server odds come when the server says so: useWhenChanged.) */
-const SNAP_WAIT_MS = 90_000, // the server works odds out at most once a minute per trip (owner 2026-12-16)
-   SNAP_FIRST_MS = 4_000, SNAP_FRESH_MS = 10 * 60_000;
+/** How long Predict waits for the server's first answer before showing this phone's last saved odds, and how often it asks
+ *  again while the server has none or can't be reached. (Newer odds come when the server says so: useWhenChanged.) */
+const SNAP_FIRST_MS = 4_000, SNAP_RETRY_MS = 8_000;
 
 /**
  * The odds on screen (owner 2026-12-08: "fastest, most reliable during a trip, most accurate"): the server's (worked out
  * once for everyone after every score), shown once on opening (no saved odds first), then downloaded again whenever the
- * server says it saved new ones (owner 2026-12-16). Only when the server has none, can't be reached, or is a minute behind what this phone
- * knows does the phone work them out itself (the old way, 4,000 trips).
+ * server says it saved new ones (owner 2026-12-16). A real trip is never worked out on the phone (owner 2026-12-20: Predict
+ * closed the app; a 16-player trip took 11 s and 160 MB on a fast Mac): with no answer it shows the last saved odds and
+ * keeps asking. Only the sample trip, which isn't on the server, is worked out here.
  */
 function useMarkets(tripId: string, match: GolfMatchPreview, structure: CompetitionStructure, profiles: PredictProfiles | null, settled: boolean, saved: Record<number, TripMatch[]> | null, sample: boolean, roundDays?: number[], teamStrokes: TeamStrokesSetup | null = null): { markets: Market[] | null; changedAt: { current: number } } {
   const setup = useMemo(() => settled ? tripSetupFromPreview(match, structure, {}, profiles, saved, roundDays ?? null, teamStrokes) : null, [match, structure, profiles, settled, saved, roundDays, teamStrokes]);
   const key = useMemo(() => setup ? JSON.stringify(setup) : "", [setup]);
-  const stamp = useMemo(() => setup ? predictStamp(setup) : "", [setup]);
   const [result, setResult] = useState<{ key: string; markets: Market[] } | null>(null);
   // When the odds' inputs last changed while Predict was open (a score, a round, a profile): the price reports that follow
   // count as real moves for Biggest Movers (owner 2026-12-07). The first odds after opening don't.
@@ -179,8 +178,13 @@ function useMarkets(tripId: string, match: GolfMatchPreview, structure: Competit
     reloadSnap.current = () => void ask();
     return () => { live = false; reloadSnap.current = () => undefined; };
   }, [tripId, sample]);
-  const behindSince = useRef<number | null>(null); // since when the server's odds have been behind this phone
-  const [recheck, setRecheck] = useState(0);
+  // No odds from the server yet: ask again until it has them (opening Predict asks it to work them out).
+  const waiting = !sample && (snap === "none" || snap === "error");
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => { if (AppState.currentState === "active") reloadSnap.current(); }, SNAP_RETRY_MS);
+    return () => clearInterval(timer);
+  }, [waiting]);
   useEffect(() => {
     if (!key || stored === undefined) return;
     if (lastKey.current && lastKey.current !== key) changedAt.current = Date.now();
@@ -193,36 +197,20 @@ function useMarkets(tripId: string, match: GolfMatchPreview, structure: Competit
       oddsCache.clear(); oddsCache.set(key, markets); setResult({ key, markets });
       void AsyncStorage.setItem(oddsStore(tripId), JSON.stringify({ key, markets })).catch(() => { /* not saved: fetched again next time */ });
     };
-    // The server's odds for exactly what this phone knows: use them (no working out on the phone).
-    if (snap && typeof snap === "object" && snap.stamp === stamp) { behindSince.current = null; if (oddsCache.get(key) !== snap.markets) show(snap.markets); return; }
+    // The server's newest odds, always (a score it hasn't counted yet arrives with its next odds).
+    if (snap && typeof snap === "object") { if (oddsCache.get(key) !== snap.markets) show(snap.markets); else setResult({ key, markets: snap.markets }); return; }
     // Already shown in this session for these inputs.
     const shown = oddsCache.get(key);
     if (shown) { setResult({ key, markets: shown }); return; }
-    // Opening (owner 2026-12-08: "just open with the most recent odds"): wait for the server's answer (a few seconds at
-    // most) instead of showing the last saved odds and switching a second later.
+    // Opening (owner 2026-12-08: "just open with the most recent odds"): wait a few seconds for the server's answer instead
+    // of showing the last saved odds and switching a second later.
     if (snap === undefined) { const t = setTimeout(() => setSnap((now) => now === undefined ? "error" : now), SNAP_FIRST_MS); return () => clearTimeout(t); }
-    if (stored?.key === key && !(snap && typeof snap === "object")) { setResult({ key, markets: stored.markets }); return; } // no server: the saved odds for the same inputs
-    // A recent server snapshot (under 10 minutes old) is the odds (owner 2026-12-08: "why did the odds change after I
-    // reloaded, nothing was added"): the phone's own 4,000-trip backup differs a little from the server's 6,000, so it only
-    // takes over when the server has stopped updating.
-    if (snap && typeof snap === "object" && Date.now() - Date.parse(snap.computedAt) < SNAP_FRESH_MS) {
-      if (oddsCache.get(key) !== snap.markets) show(snap.markets);
-      return;
-    }
-    if (snap && typeof snap === "object") {
-      // The server is a little behind (a score just came in): keep its odds on screen while it catches up (it works them
-      // out at most once a minute); only after 90 seconds behind does the phone work them out itself.
-      setResult((now) => now ?? { key, markets: snap.markets });
-      behindSince.current ??= Date.now();
-      const left = SNAP_WAIT_MS - (Date.now() - behindSince.current);
-      if (left > 0) { const t = setTimeout(() => setRecheck((n) => n + 1), left); return () => clearTimeout(t); }
-    }
-    // No server odds (none yet, can't reach it, or a minute behind): work them out on this phone.
+    if (!sample) { if (stored) setResult((now) => now ?? { key, markets: stored.markets }); return; }
     const timer = setTimeout(() => {
-      try { show(runPredict(JSON.parse(key))); } catch { /* keep the last odds */ }
+      try { show(runPredictServer(JSON.parse(key))); } catch { /* keep the last odds */ }
     }, 50);
     return () => clearTimeout(timer);
-  }, [key, stamp, stored, snap, recheck, tripId]);
+  }, [key, stored, snap, sample, tripId]);
   return { markets: result?.markets ?? null, changedAt };
 }
 
@@ -407,7 +395,7 @@ function PriceText({ p, style }: { p: number; style: object }) {
 
 /** `me`: my trip name (the sides where I'd do worse are locked). `openBet`: open this bet's page (a tapped notification). */
 /** `roundDays`: each round's golf day (round index → day number), for Day / Round. */
-export function TripPredict({ tripId, match, structure, off, sample = false, saved = null, me = null, openBet = null, roundDays, teamStrokes = null }: { tripId: string; match: GolfMatchPreview; structure: CompetitionStructure; off: string[]; sample?: boolean; saved?: Record<number, TripMatch[]> | null; me?: string | null; openBet?: { key: string; outcome: number } | null; roundDays?: number[];
+export function TripPredict({ tripId, match, structure, off, sample = false, saved = null, me = null, openBet = null, roundDays, teamStrokes = null, teamColors }: { /** Each team's color, for a match's chart lines. */ teamColors?: [string, string]; tripId: string; match: GolfMatchPreview; structure: CompetitionStructure; off: string[]; sample?: boolean; saved?: Record<number, TripMatch[]> | null; me?: string | null; openBet?: { key: string; outcome: number } | null; roundDays?: number[];
   /** Team wins by strokes (owner 2026-12-10). */ teamStrokes?: TeamStrokesSetup | null }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -774,7 +762,7 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
       {parlay.length > 0 && !sheetOpen && <PredictParlayBar legs={parlayLegs} note={parlayNote} format={slipFormat} canPlace={parlay.length >= PARLAY_MIN_LEGS && wallet.mode !== "loading"}
         onRemove={(i) => setParlay(parlay.filter((_, j) => j !== i))} onClear={() => setParlay([])} onPlace={() => setPlacingParlay(true)} />}
       {player && <PredictPlayerSheet name={player} username={usernames.get(player)!} onClose={() => setPlayer(null)} />}
-      {bet && <PredictBetSheet tripId={tripId} sample={sample} title={bet.title} volume={wallet.volume} focus={bet.focus} money={money} modelOf={(key) => poolByKey(models, key)?.chances}
+      {bet && <PredictBetSheet tripId={tripId} sample={sample} title={bet.title} volume={wallet.volume} focus={bet.focus} money={money} teamColors={teamColors} modelOf={(key) => poolByKey(models, key)?.chances}
         items={bet.items.map((it) => ({ ...it, pool: pools.get(it.pool.key) ?? it.pool }))}
         onClose={() => setBet(null)} onBuy={(pool, outcome) => { if (locked(pool, outcome)) { Alert.alert("Can't bet against yourself"); return; } setBet(null); if (parlay.length) pick(pool, outcome); else setTimeout(() => setTrade({ pool, outcome }), 450); }} />}
     </View>

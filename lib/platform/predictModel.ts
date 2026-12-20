@@ -148,6 +148,22 @@ export function roundWeightAt(round: ProfileHistoryRound, asOf: number, focus?: 
     * (focus?.tripId && round.tripId === focus.tripId ? TRIP_ROUND_WEIGHT : 1);
 }
 
+/**
+ * Players with nothing to go on (no handicap and no scored holes) play like the trip's average player (owner 2026-12-20:
+ * two players without rounds counted as 18s on a scratch-level trip and made the other team a 99% favorite). Returns the
+ * handicap each player is modeled from: their own, null when their rounds decide it, or the average of everyone known.
+ * Nobody known = null (an 18, as before). Only for how well they play: no handicap strokes come from it.
+ */
+export function modelIndexes(players: { rounds: ProfileHistoryRound[]; handicapIndex: number | null; model?: PlayerModel }[]): (number | null)[] {
+  const played = (rounds: ProfileHistoryRound[]) => rounds.some((r) => r.holes.some((h) => Number.isInteger(h.par) && Number.isInteger(h.strokes) && h.par >= 3 && h.par <= 5));
+  const known = players.flatMap((p) => {
+    const index = p.handicapIndex ?? p.model?.handicapIndex ?? (played(p.rounds) ? buildPlayerModel("", "", p.rounds, null).handicapIndex : null);
+    return index === null ? [] : [index];
+  });
+  const average = known.length ? known.reduce((a, b) => a + b, 0) / known.length : null;
+  return players.map((p) => p.handicapIndex ?? (played(p.rounds) ? null : average));
+}
+
 /** A player's scoring profile from their rounds (holes with a par and a score), blended with their handicap profile.
  *  Each round counts by its age (roundWeight), so recent form leads and old rounds fade. */
 export function buildPlayerModel(id: string, name: string, rounds: ProfileHistoryRound[], handicapIndex: number | null, asOf: number = Date.now(),

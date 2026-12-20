@@ -1,6 +1,6 @@
 import { isPressFormat, simulatedPressCredits } from "./tripPress.ts";
 import type { ProfileHistoryRound } from "./playerRoundsRows";
-import { buildPlayerModel, seeded, simulateTrip, type CourseSetup, type LiveScores, type PlayerModel, type SimResult } from "./predictModel";
+import { buildPlayerModel, modelIndexes, seeded, simulateTrip, type CourseSetup, type LiveScores, type PlayerModel, type SimResult } from "./predictModel";
 import { courseHandicap, strokesReceived } from "./roundGames";
 import { countAbove, evenLine as nearMiddleLine, lineRange, statLines, statSamples, type Rates, type StatKey } from "./predictStats";
 import { countingTotal } from "./countingScores";
@@ -319,7 +319,8 @@ export const UPSET_SHARE = 0.08; // 15% → 8% (owner audit 2026-12-03) now the 
 
 export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
   const { players, rounds } = setup;
-  const models = players.map((p) => p.model ? { ...p.model, id: p.id, name: p.name } : buildPlayerModel(p.id, p.name, p.rounds, p.handicapIndex));
+  const indexes = modelIndexes(players);
+  const models = players.map((p, i) => p.model ? { ...p.model, id: p.id, name: p.name } : buildPlayerModel(p.id, p.name, p.rounds, indexes[i]));
   const index = new Map(players.map((p, i) => [p.id, i]));
   const coursePars = rounds.map((r) => r.course.par.reduce((a, b) => a + b, 0));
   const teamPoints: number[][] = [], playerPoints: number[][] = [], maxLead: number[] = [];

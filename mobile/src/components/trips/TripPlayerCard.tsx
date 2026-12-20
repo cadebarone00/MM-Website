@@ -18,7 +18,7 @@ import { roundStats } from "@/lib/profile/roundStats";
 import { Avatar } from "~/components/Avatar.tsx";
 import { ScoreMark } from "~/components/round/Leaderboard.tsx";
 import { RoundGraphs } from "~/components/friends/RoundGraphs.tsx";
-import type { LiveRoundHole } from "@/lib/platform/liveRounds";
+import { hasLiveStats, type LiveRoundHole } from "@/lib/platform/liveRounds";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { roundKey } from "@/lib/platform/liveRoundEngagement";
 import { useEngagementUi } from "~/components/friends/useEngagementUi.tsx";
@@ -163,7 +163,7 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
   const round = match.round;
   const [selected, setSelected] = useState(round);
   const [statsVisible, setStatsVisible] = useState(false);
-  const trackingOff = statsTracking != null && !statsTracking.putts && !statsTracking.fairways && !statsTracking.greens;
+  const trackingOff = statsTracking != null && !hasLiveStats(statsTracking, holeStats ?? []);
   const [cardPage, setCardPage] = useState<"Card" | "Match" | "Games">("Card");
   const [statsPage, setStatsPage] = useState<"Stats" | "Graphs">("Stats");
   const loadedNumbers = useProfileNumbers(username, sample);
@@ -191,7 +191,8 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
   // The handicap the trip used for the round shown (else their latest trip round's, else their handicap now).
   const hcps = tripStats?.handicaps ?? {};
   const latestHcp = Object.keys(hcps).map(Number).sort((a, b) => b - a).map((n) => tripRow ? hcps[n]?.[tripRow.profileId] : undefined).find((v) => v != null);
-  const tripHcp = (tripRow ? hcps[selected]?.[tripRow.profileId] : undefined) ?? latestHcp ?? numbers?.handicap ?? null;
+  // Blank until the trip's first round starts (owner 2026-12-20).
+  const tripHcp = tripStats?.started === false ? null : (tripRow ? hcps[selected]?.[tripRow.profileId] : undefined) ?? latestHcp ?? numbers?.handicap ?? null;
   const top: [string, string][] = !solo && tripStats ? [["Trip Handicap", formatHandicapIndex(tripHcp)],
     ["Trip Average", tripRow?.scoringAvg == null || !tripRow.rounds ? "—" : String(tripRow.scoringAvg)], ["Trip Low", tripLow == null ? "—" : String(tripLow)]]
     : [["Handicap", formatHandicapIndex(numbers?.handicap)],

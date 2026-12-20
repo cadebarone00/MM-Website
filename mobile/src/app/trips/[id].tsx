@@ -1,6 +1,6 @@
 import { pressMatchesFor } from "@/lib/platform/tripPressSetup";
 import { savedTeamStrokes, savedTripMatchesByName } from "@/lib/platform/predictFromSaved";
-import { liveTripStats } from "@/lib/platform/liveTripStats";
+import { liveTripStats, tripStarted } from "@/lib/platform/liveTripStats";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { decodeBetKey } from "@/lib/platform/predictBetLink";
 import { emptyTripStats } from "~/components/trips/TripStats.tsx";
@@ -222,7 +222,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
     const played = [...(live.played ?? []), ...(live.scoring ? [live.scoring.scoring] : [])];
     if (!played.length) return emptyTripStats(members);
     const handicaps = Object.fromEntries(Object.entries(live.netInputs ?? {}).map(([round, net]) => [Number(round), net.handicapById]));
-    return { ...liveTripStats(live.savedTrip.trip.id, played, members), handicaps };
+    return { ...liveTripStats(live.savedTrip.trip.id, played, members), handicaps, started: tripStarted(played) };
   }, [live]);
   const title = view?.tripName ?? (state.kind === "imported" ? state.name : name || "Golf trip");
   // Golf Schedule's competition Edit opens Trip Settings straight on that competition (owner 2026-11-30).

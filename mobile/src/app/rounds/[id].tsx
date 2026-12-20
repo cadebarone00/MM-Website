@@ -40,6 +40,7 @@ import { GpsHoleScreen } from "~/components/gps/GpsHoleScreen.tsx";
 import { prefetchCourse3dList } from "~/components/gps/Hole3dView.tsx";
 import { becomesManual, statsWithHole } from "~/lib/gpsCard.ts";
 import { useGpsRound } from "~/lib/useGpsRound.ts";
+import { useLiveStats } from "~/lib/useLiveStats.ts";
 
 type Saved = { round: PlayerRound; members: { name: string; saved: boolean }[] };
 const SUBMIT_ERRORS: Partial<Record<string, string>> = {
@@ -120,6 +121,9 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [endedForMe]);
   useEffect(() => { readMyStats(local).then(setMyStats); }, [local]);
+  // Friends watching see my stats as I enter them (owner 2026-12-20).
+  const sendsStats = !!round && !!me && round.status === "live" && !saved && canEverScore(round, me) && !round.players.find((p) => p.profileId === me)?.submittedAt;
+  useLiveStats(id, round, me, myStats, sendsStats ? roundStats(round.setup) : null);
   const changeStats = useCallback((next: MyStats) => { setMyStats(next); void saveMyStats(local, next); }, [local]);
   // Attesting (owner 2026-12-07): my copy of my partner's score, as I enter it (sent to the round; the server's copy otherwise).
   const [copyEdits, setCopyEdits] = useState<Record<number, number | null>>({});
@@ -200,7 +204,7 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
     if (gpsHole === null) return;
     const h = gpsHole;
     scoring.setStrokes(state.me, h, card.strokes);
-    // My stats stay on this phone until Submit & Save, as the card's own stat taps do (nothing extra is sent).
+    // Kept on this phone for Submit & Save and sent to the round, as the card's own stat taps are (useLiveStats).
     changeStats(statsWithHole(myStats, h, card));
     gps.submitHole(shots);
     const order = playOrder(range, setup.startHole);
