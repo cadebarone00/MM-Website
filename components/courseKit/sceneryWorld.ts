@@ -58,6 +58,12 @@ export function createSceneryStage(host: HTMLElement, file: WholeCourseFile, vie
   const scenery = startScenery(host, file.scenery, file.shapes, undefined, { photo: file.photo, pictures: file.pictures, ready: onReady, failed: onFailed });
   const tools = scenery.tools;
   if (!tools) { scenery.dispose(); throw new Error("The scene did not hand out its stage tools"); }
+  // Anything that fails after the scene is up (odd view data) must not leave its canvas and graphics context behind.
+  try { return stageOn(host, view, scenery, tools); } catch (error) { scenery.dispose(); throw error; }
+}
+
+/** The stage's own parts on a scene that is already up. */
+function stageOn(host: HTMLElement, view: CourseView, scenery: ReturnType<typeof startScenery>, tools: StageTools): CourseStage & { overview(): void; tools: StageTools } {
   const { scene, camera, controls, canvas } = tools;
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -115,6 +121,7 @@ export function createSceneryStage(host: HTMLElement, file: WholeCourseFile, vie
   const pointerMoved = () => { if (building) tools.redraw(); };
   canvas.addEventListener("pointermove", pointerMoved);
   canvas.addEventListener("pointerup", pointerMoved);
+  canvas.addEventListener("pointercancel", pointerMoved); // a cancelled drag puts the piece and its ring back
 
   const edit = stage.tournamentEdit;
   const tournamentEdit: CourseStage["tournamentEdit"] = {
@@ -136,7 +143,9 @@ export function createSceneryStage(host: HTMLElement, file: WholeCourseFile, vie
       scenery.selectHole(n);
     },
     overview() { tools.overview(); },
-    setPuttTest(on) { pins.group.visible = on; stage.setPuttTest(on); tools.redraw(); },
+    // The flagsticks cast shadows and this scene redraws shadows only when told: showing or hiding them must redraw
+    // the shadows too, or they would be missing while shown and left behind on the ground once hidden.
+    setPuttTest(on) { pins.group.visible = on; stage.setPuttTest(on); tools.shadows(); },
     replayPutt() { stage.replayPutt(); tools.redraw(); },
     dispose() {
       if (disposed) return;
@@ -145,6 +154,7 @@ export function createSceneryStage(host: HTMLElement, file: WholeCourseFile, vie
       controls.removeEventListener("start", grabbed);
       canvas.removeEventListener("pointermove", pointerMoved);
       canvas.removeEventListener("pointerup", pointerMoved);
+      canvas.removeEventListener("pointercancel", pointerMoved);
       stage.dispose();
       scene.remove(pins.group);
       pins.group.traverse((o) => { if (o instanceof T.Mesh) o.geometry.dispose(); });
