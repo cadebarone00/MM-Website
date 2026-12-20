@@ -100,7 +100,7 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
   controls.enableDamping = true;
   // Stage (HQ whole course, owner 2026-12-20), free roam: scrolling moves in on whatever the mouse is over (the green,
   // a grandstand), and a right-drag slides across the ground instead of lifting the view. See the ground guard in tick().
-  if (stage) { controls.zoomToCursor = true; controls.screenSpacePanning = false; }
+  if (stage) { controls.zoomToCursor = true; controls.screenSpacePanning = false; controls.minDistance = 10; } // 10 m: close enough to place a piece, never nose-down in the grass
   // Top-down scoring view (owner 2026-12-19): its own camera, straight down. The page pans and zooms it (topDown.ts),
   // so the orbit controls stay switched off.
   const topCam = phone?.topDown ? new T.OrthographicCamera(-1, 1, 1, -1, 1, 3000) : null;
