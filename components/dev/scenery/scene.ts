@@ -613,13 +613,27 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
       treeSquares.push({ at: new T.Vector3(mid[0], groundAt(mid[0], mid[1]), -mid[1]), leafy, simple, near: true });
     }
   } else leafyTrees(round, scene);
-  /** Stage only: each tree square shows its leafy trees near the camera and its simple ones far away (a gap between the two distances stops flicker). */
+  /** Stage only: the ground pictures, each with a fine and a coarse sheet (see layPicture). */
+  const drapedPictures: { mesh: T.Mesh; fine: T.BufferGeometry; coarse: T.BufferGeometry; at: T.Vector3; reach: number; near: boolean; drawn: boolean }[] = [];
+  /**
+   * Stage only, before every drawn frame: each tree square shows its leafy trees near the camera and its simple ones
+   * far away, and each ground picture its fine or coarse sheet (a gap between the two distances stops flicker).
+   * Returns true when something was drawn in full detail only to warm it up, so one more frame is needed.
+   */
   let treesWarmed = false;
-  const pickTreeDetail = () => {
+  const pickDetail = () => {
+    let again = false;
     for (const sq of treeSquares) {
       const d = camera.position.distanceTo(sq.at), near = treesWarmed ? (sq.near ? d < 300 : d < 250) : true;
       sq.near = near; sq.leafy.visible = near; sq.simple.visible = !near || !treesWarmed;
     }
+    if (!treesWarmed && treeSquares.length) { treesWarmed = true; again = true; }
+    for (const p of drapedPictures) {
+      if (!p.drawn) { p.drawn = true; again = true; continue; } // its first frame uses the fine sheet
+      const d = camera.position.distanceTo(p.at) - p.reach, near = p.near ? d < 450 : d < 380;
+      if (near !== p.near || p.mesh.geometry !== (near ? p.fine : p.coarse)) { p.near = near; p.mesh.geometry = near ? p.fine : p.coarse; }
+    }
+    return again;
   };
   // Palms: tall ringed trunk, arching leaflet fronds.
   const frond = (() => {
@@ -836,11 +850,10 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
     if (phone) for (const [dot, px, size] of [[you, 9, 4], [target, 8, 3.5], [flag, 6, 3]] as const) {
       dot.scale.setScalar((px * 2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.distanceTo(dot.position)) / host.clientHeight / size);
     }
-    if (treeSquares.length) pickTreeDetail();
+    const warmUp = stage ? pickDetail() : false;
     renderer.render(scene, camera);
     if (stage) countDraw(); // Stage (HQ whole course, owner 2026-12-20)
-    // The first frame drew every tree both ways (warm-up); draw once more with each square's right kind.
-    if (treeSquares.length && !treesWarmed) { treesWarmed = true; dirty = true; }
+    if (warmUp) dirty = true; // that frame drew something in full detail just to warm it up: draw once more, the right way
   };
   tick();
   // ---- Gemini pictures (owner 2026-12-19) ----
@@ -888,15 +901,23 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
     new T.TextureLoader().load(url ?? `/dev/gemini/${file}.jpg`, (tex) => {
       if (done && disposed) { tex.dispose(); return; } // Stage (HQ whole course, owner 2026-12-20)
       tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-      const segs = Math.ceil(b.side / 2), geo = new T.PlaneGeometry(b.side, b.side, segs, segs);
-      geo.rotateX(-Math.PI / 2); geo.translate(b.cx, 0, -b.cy);
-      const gp = geo.getAttribute("position");
-      for (let i = 0; i < gp.count; i++) gp.setY(i, groundAt(gp.getX(i), -gp.getZ(i)) + 0.2);
-      geo.computeVertexNormals();
+      const draped = (stepM: number) => {
+        const segs = Math.ceil(b.side / stepM), sheet = new T.PlaneGeometry(b.side, b.side, segs, segs);
+        sheet.rotateX(-Math.PI / 2); sheet.translate(b.cx, 0, -b.cy);
+        const gp = sheet.getAttribute("position");
+        for (let i = 0; i < gp.count; i++) gp.setY(i, groundAt(gp.getX(i), -gp.getZ(i)) + 0.2);
+        sheet.computeVertexNormals();
+        return sheet;
+      };
+      const geo = draped(2);
       // No depth writing: overlapping pictures blend in order instead of flickering against each other.
       const mesh = new T.Mesh(geo, new T.MeshStandardMaterial({ map: tex, alphaMap: edgeFade, transparent: true, depthWrite: false, roughness: 0.95,
         polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }));
       mesh.receiveShadow = true; mesh.renderOrder = order;
+      // Stage (HQ whole course, owner 2026-12-20): a picture is 80,000 triangles and a course has about 18 of them. Far
+      // from the camera a much coarser sheet looks the same, so each picture keeps both and pickDetail() swaps them.
+      // It starts on the fine one so the graphics chip has it before anyone flies close.
+      if (done) drapedPictures.push({ mesh, fine: geo, coarse: draped(16), at: new T.Vector3(b.cx, groundAt(b.cx, b.cy), -b.cy), reach: b.side * 0.75, near: true, drawn: false });
       const picture = new T.Group();
       picture.add(mesh);
       if (bowls && cutBunkers) {
@@ -996,6 +1017,7 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
     disposed = true; smallWaiting = []; fullWaiting = []; frameRuns.clear(); hostSize?.disconnect();
     renderer.domElement.removeEventListener("webglcontextlost", onLost); // before forceContextLoss, which fires it
     for (const p of stagePictures) { p.small?.dispose(); p.full?.dispose(); }
+    for (const p of drapedPictures) { p.fine.dispose(); p.coarse.dispose(); }
     photo.dispose();
     delete host.dataset.draws; delete host.dataset.ready;
   };
