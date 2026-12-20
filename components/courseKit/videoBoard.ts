@@ -1,0 +1,147 @@
+/**
+ * The electronic leaderboard in 3D (owner 2026-12-20; sizes, pages and words in lib/courseKit/videoBoard.ts). Local +Z
+ * is the front. The screen column (title bar, screen, strip) is ONE picture, repainted only when the page changes, and
+ * it is drawn unlit so it glows like a real screen. Each side panel is its own sponsor spot. Browser only.
+ */
+import * as T from "three";
+import { golfScore, type TournamentTheme } from "@/lib/courseKit/tournament";
+import { spotPaint, type SponsorArt, type SponsorChoice } from "@/lib/courseKit/sponsors";
+import { initials } from "@/lib/courseKit/teeBallGraph";
+import { LEADER_ROWS, leaderLine, thruText, VIDEO_BOARD as B, videoBoardSize, videoBoardSpec, type BoardPage, type VideoBoardSpec } from "@/lib/courseKit/videoBoard";
+import { paintSpot, withSponsorImage } from "./sponsorArt";
+
+export type VideoBoardPart = {
+  group: T.Group;
+  /** Show a page. With `from` and `mix` (0 to 1) it paints `from` with `page` faded in over it: a soft change. */
+  paint(page: BoardPage, from?: BoardPage | null, mix?: number): void;
+  dispose(): void;
+};
+
+// The screen column's picture: 1280 px wide; the screen itself is exactly 1280 x 720.
+const PX = 1280 / B.screenW, W = 1280, TITLE = Math.round(B.titleH * PX), SCREEN = 720, STRIP = Math.round(B.stripH * PX), H = TITLE + SCREEN + STRIP;
+const FONT = '"CourseKitSpectral", Georgia, "Times New Roman", serif';
+const BLACK = "#0c0d0e";
+
+function rounded(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+}
+
+export function createVideoBoard(input: Partial<VideoBoardSpec>, theme: TournamentTheme, sponsors: readonly SponsorArt[] = []): VideoBoardPart {
+  const spec = videoBoardSpec(input), size = videoBoardSize(spec);
+  const group = new T.Group(); group.name = "tournament-video-board";
+  const body = new T.Group(); body.scale.setScalar(spec.scale); group.add(body);
+  let alive = true;
+  const geometries: T.BufferGeometry[] = [], materials: T.Material[] = [], textures: T.Texture[] = [];
+  const frame = new T.MeshStandardMaterial({ color: BLACK, roughness: 0.6, metalness: 0.2 });
+  materials.push(frame);
+  const unit = new T.BoxGeometry(1, 1, 1); geometries.push(unit);
+  const box = (x: number, y: number, z: number, w: number, h: number, d: number) => {
+    const mesh = new T.Mesh(unit, frame); mesh.position.set(x, y, z); mesh.scale.set(w, h, d); mesh.castShadow = true; mesh.receiveShadow = true; body.add(mesh);
+  };
+  const faceH = B.titleH + B.screenH + B.stripH, midY = B.legs + faceH / 2, screenX = size.screenX / spec.scale;
+
+  // ---- The screen column: one picture.
+  const canvas = document.createElement("canvas"); canvas.width = W; canvas.height = H;
+  const c = canvas.getContext("2d")!, picture = new T.CanvasTexture(canvas);
+  picture.colorSpace = T.SRGBColorSpace; picture.anisotropy = 8; textures.push(picture);
+  const glow = new T.MeshBasicMaterial({ map: picture, toneMapped: false }); materials.push(glow);
+  const face = new T.PlaneGeometry(B.screenW, faceH); geometries.push(face);
+  const screen = new T.Mesh(face, glow); screen.position.set(screenX, midY, 0.02); body.add(screen);
+  box(screenX, midY, -B.deep / 2, B.screenW + 0.24, faceH + 0.24, B.deep);
+
+  const dark = new T.Color(theme.primary).multiplyScalar(0.3).getStyle(), darker = new T.Color(theme.primary).multiplyScalar(0.14).getStyle();
+  function chrome() {
+    // Title bar: the event's name. Strip: the look's own name, small.
+    c.fillStyle = theme.primary; c.fillRect(0, 0, W, TITLE);
+    c.fillStyle = theme.accent; c.fillRect(0, TITLE - 5, W, 5);
+    c.fillStyle = theme.text; c.textAlign = "center"; c.textBaseline = "middle";
+    c.font = `64px ${FONT}`; c.fillText((spec.title || theme.wordmark).toUpperCase(), W / 2, TITLE / 2 + 2, W - 120);
+    c.fillStyle = theme.trim; c.fillRect(0, TITLE + SCREEN, W, STRIP);
+    c.fillStyle = theme.primary; c.font = `44px ${FONT}`; c.fillText(theme.wordmark, W / 2, TITLE + SCREEN + STRIP / 2 + 2, W - 120);
+  }
+  function page(p: BoardPage) {
+    const top = TITLE;
+    const sky = c.createLinearGradient(0, top, 0, top + SCREEN); sky.addColorStop(0, dark); sky.addColorStop(1, darker);
+    c.fillStyle = sky; c.fillRect(0, top, W, SCREEN);
+    c.textBaseline = "middle";
+    if (p.kind === "leaders") {
+      c.fillStyle = theme.accent; c.textAlign = "left"; c.font = `58px ${FONT}`; c.fillText(leaderLine(p.rows), 48, top + 62);
+      const rows = p.rows.slice(0, LEADER_ROWS), rowH = 112, first = top + 118;
+      rows.forEach((row, i) => {
+        const y = first + i * rowH, mid = y + (rowH - 14) / 2;
+        rounded(c, 40, y, W - 80, rowH - 14, 12); c.fillStyle = "rgba(255,255,255,0.07)"; c.fill(); c.strokeStyle = `${theme.accent}66`; c.lineWidth = 2; c.stroke();
+        c.fillStyle = theme.accent; c.textAlign = "left"; c.font = `50px ${FONT}`; c.fillText(row.position, 64, mid + 2, 100);
+        c.fillStyle = theme.text; c.font = `56px ${FONT}`; c.fillText(row.name.toUpperCase(), 180, mid + 2, 690);
+        for (const [x, w, words] of [[896, 150, golfScore(row.toPar)], [1060, 168, thruText(row)]] as const) {
+          rounded(c, x, y + 12, w, rowH - 38, 8); c.fillStyle = "rgba(0,0,0,0.45)"; c.fill();
+          c.fillStyle = theme.text; c.textAlign = "center"; c.font = `${words.length > 4 ? 38 : 52}px ${FONT}`; c.fillText(words, x + w / 2, mid + 2, w - 16);
+        }
+      });
+      return;
+    }
+    // Player card: avatar (gold-ring initials), name, three numbers, and what just happened.
+    c.beginPath(); c.arc(170, top + 190, 112, 0, Math.PI * 2); c.fillStyle = theme.primary; c.fill(); c.lineWidth = 9; c.strokeStyle = theme.accent; c.stroke();
+    c.fillStyle = theme.text; c.textAlign = "center"; c.font = `92px ${FONT}`; c.fillText(initials(p.name), 170, top + 196, 190);
+    c.textAlign = "left"; c.font = `88px ${FONT}`; c.fillText(p.name.toUpperCase(), 330, top + 108, 900);
+    ([["TODAY", golfScore(p.today)], ["TOTAL", golfScore(p.total)], ["POS", p.position]] as const).forEach(([label, value], i) => {
+      const x = 330 + i * 250;
+      rounded(c, x, top + 180, 226, 170, 10); c.fillStyle = "rgba(0,0,0,0.45)"; c.fill(); c.strokeStyle = `${theme.accent}66`; c.lineWidth = 2; c.stroke();
+      c.textAlign = "center"; c.fillStyle = theme.accent; c.font = `34px ${FONT}`; c.fillText(label, x + 113, top + 216);
+      c.fillStyle = theme.text; c.font = `84px ${FONT}`; c.fillText(value, x + 113, top + 296, 200);
+    });
+    rounded(c, 40, top + 408, W - 80, 270, 14); c.fillStyle = "rgba(255,255,255,0.07)"; c.fill(); c.strokeStyle = `${theme.accent}66`; c.lineWidth = 2; c.stroke();
+    c.textAlign = "center"; c.fillStyle = theme.text; c.font = `66px ${FONT}`; c.fillText(p.moment[0].toUpperCase(), W / 2, top + 492, W - 160);
+    c.fillStyle = theme.accent; c.font = `92px ${FONT}`; c.fillText(p.moment[1].toUpperCase(), W / 2, top + 598, W - 160);
+  }
+
+  // ---- Side panels: each one a sponsor spot (plain when it has no sponsor).
+  const panelH = faceH, panelPx = { w: 512, h: Math.round((512 * panelH) / B.panelW) };
+  const panelShape = new T.PlaneGeometry(B.panelW, panelH); geometries.push(panelShape);
+  function panel(side: -1 | 1, choice: SponsorChoice) {
+    const x = screenX + side * (B.screenW / 2 + B.gap + B.panelW / 2);
+    const cv = document.createElement("canvas"); cv.width = panelPx.w; cv.height = panelPx.h;
+    const g = cv.getContext("2d")!, map = new T.CanvasTexture(cv);
+    map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8; textures.push(map);
+    const plain = () => {
+      g.fillStyle = darker; g.fillRect(0, 0, cv.width, cv.height);
+      g.strokeStyle = `${theme.accent}55`; g.lineWidth = 4; g.strokeRect(14, 14, cv.width - 28, cv.height - 28);
+    };
+    const what = spotPaint(choice === "both" ? "none" : choice, sponsors);
+    if (what.kind === "art") withSponsorImage(what.sponsor, (image) => { paintSpot(g, { x: 0, y: 0, w: cv.width, h: cv.height }, what.sponsor, image, darker, { margin: 0.12 }); map.needsUpdate = true; }, () => alive);
+    else if (what.kind === "brand") {
+      plain();
+      g.fillStyle = theme.text; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `76px ${FONT}`;
+      const words = theme.wordmark.split(" ");
+      words.forEach((word, i) => g.fillText(word, cv.width / 2, cv.height / 2 + (i - (words.length - 1) / 2) * 92, cv.width - 70));
+    } else plain();
+    const look = new T.MeshStandardMaterial({ map, roughness: 0.8 }); materials.push(look);
+    const mesh = new T.Mesh(panelShape, look); mesh.position.set(x, midY, 0.02); mesh.receiveShadow = true; body.add(mesh);
+    box(x, midY, -B.deep / 2, B.panelW + 0.2, panelH + 0.2, B.deep);
+    for (const lx of [-0.8, 0.8]) box(x + lx, B.legs / 2, -B.deep / 2, 0.22, B.legs, 0.22);
+  }
+  if (spec.leftPanel) panel(-1, spec.leftSponsor);
+  if (spec.rightPanel) panel(1, spec.rightSponsor);
+
+  // ---- Legs under the screen, with braces leaning back, and a low black skirt that hides the gap.
+  for (const lx of [-B.screenW / 2 + 0.5, 0, B.screenW / 2 - 0.5]) {
+    box(screenX + lx, B.legs / 2, -B.deep / 2, 0.3, B.legs, 0.3);
+    const brace = new T.Mesh(unit, frame); brace.scale.set(0.16, 4.6, 0.16); brace.position.set(screenX + lx, 2.0, -B.deep - 1.05); brace.rotation.x = 0.5; brace.castShadow = true; body.add(brace);
+  }
+  box(screenX, B.legs * 0.42, -B.deep / 2 + 0.05, B.screenW + 0.24, B.legs * 0.84, 0.08);
+
+  const part: VideoBoardPart = {
+    group,
+    paint(next, from = null, mix = 1) {
+      if (!alive) return;
+      chrome();
+      if (from && mix < 1) { page(from); c.save(); c.globalAlpha = Math.max(0, mix); c.beginPath(); c.rect(0, TITLE, W, SCREEN); c.clip(); page(next); c.restore(); }
+      else page(next);
+      picture.needsUpdate = true;
+    },
+    dispose() {
+      alive = false;
+      geometries.forEach((x) => x.dispose()); materials.forEach((x) => x.dispose()); textures.forEach((x) => x.dispose());
+    },
+  };
+  return part;
+}
