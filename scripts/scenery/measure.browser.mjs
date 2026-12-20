@@ -27,6 +27,13 @@ try {
   page.on("requestfinished", () => { inFlight = Math.max(0, inFlight - 1); touch(); });
   page.on("requestfailed", () => { inFlight = Math.max(0, inFlight - 1); touch(); });
 
+  // Bytes on the wire for every response, cross-origin included (the page's own timing entries report 0 for
+  // cross-origin files such as the USGS photos). Files served from the browser's disk cache count as 0.
+  const cdp = await page.context().newCDPSession(page);
+  let downloadBytes = 0;
+  cdp.on("Network.loadingFinished", (event) => { downloadBytes += event.encodedDataLength || 0; });
+  await cdp.send("Network.enable");
+
   const start = Date.now();
   const deadline = start + OVERALL_TIMEOUT_MS;
   let timedOut = false;
@@ -46,14 +53,14 @@ try {
   if (readyAt === null) timedOut = true;
   const readySeconds = round(((readyAt ?? Date.now()) - start) / 1000, 1);
 
-  const downloadBytes = await page.evaluate(() => {
-    const nav = performance.getEntriesByType("navigation").reduce((sum, e) => sum + (e.transferSize || 0), 0);
-    return nav + performance.getEntriesByType("resource").reduce((sum, e) => sum + (e.transferSize || 0), 0);
-  });
+  const downloadAtReady = downloadBytes;
 
   let fpsTurning = null;
   let drawsIdle3s = null;
   let heapMB = null;
+  let measureError = null;
+  // A crash while measuring must still print the JSON line with what we have.
+  try {
   const canvas = await page.$("canvas");
   if (canvas) {
     // Frames per second while dragging the mouse across the canvas for 4 s.
@@ -90,9 +97,11 @@ try {
 
   const heapBytes = await page.evaluate(() => (performance.memory ? performance.memory.usedJSHeapSize : null)).catch(() => null);
   if (heapBytes !== null) heapMB = round(heapBytes / 1048576, 1);
+  } catch (error) { measureError = String(error.message || error).split("\n")[0]; }
 
-  const result = { url, downloadMB: round(downloadBytes / 1048576, 2), readySeconds, fpsTurning, heapMB, drawsIdle3s };
+  const result = { url, downloadMB: round(downloadAtReady / 1048576, 2), readySeconds, fpsTurning, heapMB, drawsIdle3s };
   if (timedOut) result.timedOut = true;
+  if (measureError) result.measureError = measureError;
   console.log(JSON.stringify(result));
 } finally {
   await browser.close();
