@@ -628,7 +628,7 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
   const pickDetail = () => {
     let again = false;
     for (const sq of treeSquares) {
-      const d = camera.position.distanceTo(sq.at), near = treesWarmed ? (sq.near ? d < 210 : d < 170) : true;
+      const d = camera.position.distanceTo(sq.at) - 60, near = treesWarmed ? (sq.near ? d < 210 : d < 170) : true;
       sq.near = near; sq.leafy.visible = near; sq.simple.visible = !near || !treesWarmed;
     }
     if (!treesWarmed && treeSquares.length) { treesWarmed = true; again = true; }
