@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { holeCardFromShots } from "./card";
-import { holeStep, liveDistance, moveAllowed, penaltyAllowed, startHole, type HoleAction, type HoleFlow } from "./flow";
+import type { Club } from "./flight";
+import { detailsAllowed, holeStep, liveDistance, moveAllowed, needsDetails, penaltyAllowed, startHole, type HoleAction, type HoleFlow } from "./flow";
 import { shotStart } from "./model";
 import { MAX_SHOTS_PER_HOLE } from "./parse";
 import { HOLE, PIN, TEE, at, holeOf, rect } from "./fixtures";
@@ -456,7 +457,8 @@ test("card: a fairway shot with a Penalty → Drop counts the penalty", () => {
 test("the reducer never changes the flow it is given", () => {
   const start = deepFreeze(run(fresh(), drop(FAIRWAY), drop(ON_GREEN), yes));
   const copy = structuredClone(start);
-  for (const action of [drop(at(349, 0)), { type: "tap_pin" }, penalty, { type: "pick_up" }, { type: "move", index: 0, point: at(240, 40) }, { type: "undo" }] as HoleAction[]) {
+  for (const action of [drop(at(349, 0)), { type: "tap_pin" }, penalty, { type: "pick_up" }, { type: "move", index: 0, point: at(240, 40) }, { type: "undo" },
+    { type: "details", index: 0, club: "Driver", apexFeet: 95, curve: -0.2 }, { type: "details", index: 1, club: null, apexFeet: null, curve: null }] as HoleAction[]) {
     holeStep(start, action, FEATURES);
   }
   const placing = deepFreeze(run(fresh(), drop(IN_WATER), choose("drop")));
@@ -472,6 +474,8 @@ test("the reducer never changes the flow it is given", () => {
   assert.deepEqual([inWater, inOb, fairway, asked], copies);
   const holed = deepFreeze(run(start, { type: "tap_pin" }));
   holeStep(holed, { type: "keep_editing" }, FEATURES);
+  holeStep(holed, { type: "details", index: 0, club: "3 Wood", apexFeet: 300, curve: 4 }, FEATURES);
+  holeStep(placing, { type: "details", index: 0, club: "Driver", apexFeet: 95, curve: 0 }, FEATURES);
   const picked = deepFreeze(run(start, { type: "pick_up" }, { type: "typed_strokes", strokes: 5 }));
   holeStep(picked, { type: "keep_editing" }, FEATURES);
   holeStep(picked, { type: "typed_strokes", strokes: 6 }, FEATURES);
@@ -484,4 +488,92 @@ test("liveDistance: yards off the green, feet on it while putting, yards on it o
   assert.deepEqual(liveDistance(putting, at(345, 0), FEATURES), { value: 15, unit: "ft" });
   assert.deepEqual(liveDistance(putting, at(330, 0), FEATURES), { value: 20, unit: "yd" });
   assert.deepEqual(liveDistance(run(fresh(), drop(FAIRWAY)), at(345, 0), FEATURES), { value: 5, unit: "yd" });
+});
+
+// Shot details (club, height and shape) on a shot already dropped.
+const details = (index: number, club: Club | null, apexFeet: number | null, curve: number | null): HoleAction => ({ type: "details", index, club, apexFeet, curve });
+const scoreOf = (flow: HoleFlow) => ({ strokes: flow.hole.shots.map((s) => [s.end, s.lie, s.penalty, s.replay, s.drop, s.dropLie, s.holed]), ending: flow.hole.ending, placingDrop: flow.placingDrop, onGreen: flow.onGreen, done: flow.done, prompt: flow.prompt });
+
+test("details sets the club, height and shape on that shot only", () => {
+  const before = run(fresh(), drop(FAIRWAY), drop(at(330, 0)));
+  const after = run(before, details(0, "Driver", 98, -0.3));
+  assert.deepEqual(after.hole.shots[0], { end: FAIRWAY, lie: "fairway", club: "Driver", apexFeet: 98, curve: -0.3 });
+  assert.deepEqual(after.hole.shots[1], before.hole.shots[1]);
+  assert.deepEqual(scoreOf(after), scoreOf(before));
+});
+
+test("details with nulls clears those fields; new values replace old ones", () => {
+  const set = run(fresh(), drop(FAIRWAY), details(0, "3 Wood", 90, 0.5));
+  assert.deepEqual(run(set, details(0, "5 Wood", 70, 0)).hole.shots[0], { end: FAIRWAY, lie: "fairway", club: "5 Wood", apexFeet: 70, curve: 0 });
+  assert.deepEqual(run(set, details(0, null, null, null)).hole.shots[0], { end: FAIRWAY, lie: "fairway" });
+});
+
+test("details clamps the height to 5..150 and the shape to -1..1", () => {
+  const high = run(fresh(), drop(FAIRWAY), details(0, "7 Iron", 400, 3));
+  assert.equal(high.hole.shots[0].apexFeet, 150);
+  assert.equal(high.hole.shots[0].curve, 1);
+  const low = run(fresh(), drop(FAIRWAY), details(0, "7 Iron", 1, -3));
+  assert.equal(low.hole.shots[0].apexFeet, 5);
+  assert.equal(low.hole.shots[0].curve, -1);
+});
+
+test("details is ignored with no such shot, a lost ball, or a shot played from the green", () => {
+  const putted = run(fresh(), drop(FAIRWAY), drop(ON_GREEN), yes, drop(at(349, 0)));
+  assert.equal(holeStep(putted, details(2, "PW", 20, 0), FEATURES), putted);
+  assert.equal(holeStep(putted, details(7, "PW", 20, 0), FEATURES), putted);
+  assert.equal(holeStep(putted, details(-1, "PW", 20, 0), FEATURES), putted);
+  // The shot onto the green is not a putt, so it takes details.
+  assert.equal(run(putted, details(1, "PW", 80, 0)).hole.shots[1].club, "PW");
+  const lost = startHole(1, TEE, PIN, holeOf([LOST_BALL]));
+  assert.equal(holeStep(lost, details(0, "Driver", 95, 0), FEATURES), lost);
+});
+
+test("details is ignored while a question is open", () => {
+  const asked = run(fresh(), drop(FAIRWAY), drop(ON_GREEN));
+  assert.equal(holeStep(asked, details(0, "Driver", 95, 0), FEATURES), asked);
+  const penaltyAsked = run(fresh(), drop(FAIRWAY), penalty);
+  assert.equal(holeStep(penaltyAsked, details(0, "Driver", 95, 0), FEATURES), penaltyAsked);
+});
+
+test("details works on a finished hole and never changes the score or the state", () => {
+  const holed = run(fresh(), drop(FAIRWAY), drop(ON_GREEN), yes, { type: "tap_pin" });
+  const after = run(holed, details(0, "Driver", 95, 0.1));
+  assert.equal(after.done, true);
+  assert.equal(after.hole.shots[0].club, "Driver");
+  assert.deepEqual(scoreOf(after), scoreOf(holed));
+  assert.equal(holeCardFromShots(after.hole, 4, FEATURES).strokes, holeCardFromShots(holed.hole, 4, FEATURES).strokes);
+  // A penalty shot awaiting its drop keeps waiting for it.
+  const placing = run(fresh(), drop(IN_WATER), choose("drop"));
+  const shaped = run(placing, details(0, "Driver", 95, 0.4));
+  assert.equal(shaped.placingDrop, true);
+  assert.equal(shaped.hole.shots[0].penalty, 1);
+  assert.equal(shaped.hole.shots[0].curve, 0.4);
+  // Putting stays putting.
+  const putting = run(fresh(), drop(FAIRWAY), drop(ON_GREEN), yes);
+  assert.equal(run(putting, details(1, "GW", 60, 0)).onGreen, true);
+});
+
+test("needsDetails: a dropped shot with a spot, not a putt, with no club yet", () => {
+  const flow = run(fresh(), drop(FAIRWAY), drop(ON_GREEN), yes, drop(at(349, 0)));
+  assert.equal(needsDetails(flow.hole, 0), true);
+  assert.equal(needsDetails(flow.hole, 1), true);
+  assert.equal(needsDetails(flow.hole, 2), false); // a putt
+  assert.equal(needsDetails(flow.hole, 3), false); // no such shot
+  assert.equal(needsDetails(run(flow, details(0, "Driver", 95, 0)).hole, 0), false);
+  assert.equal(needsDetails(holeOf([LOST_BALL]), 0), false);
+  // A penalty shot still flew somewhere.
+  assert.equal(needsDetails(run(fresh(), drop(IN_WATER), choose("drop")).hole, 0), true);
+});
+
+test("details never changes the flow it is given", () => {
+  const start = deepFreeze(run(fresh(), drop(FAIRWAY), drop(ON_GREEN), yes, details(0, "Driver", 95, 0.2)));
+  const copy = structuredClone(start);
+  for (const action of [details(0, "3 Wood", 80, -0.5), details(0, null, null, null), details(1, "PW", 500, -9), details(9, "LW", 50, 0)]) holeStep(start, action, FEATURES);
+  assert.deepEqual(start, copy);
+});
+
+test("detailsAllowed: any shot with a spot that is not a putt, with a club or not", () => {
+  const flow = run(fresh(), drop(FAIRWAY), details(0, "Driver", 95, 0), drop(ON_GREEN), yes, drop(at(349, 0)));
+  assert.deepEqual([0, 1, 2, 3].map((i) => detailsAllowed(flow.hole, i)), [true, true, false, false]);
+  assert.equal(detailsAllowed(holeOf([LOST_BALL]), 0), false);
 });

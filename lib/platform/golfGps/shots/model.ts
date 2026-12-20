@@ -27,8 +27,16 @@ export interface Shot {
   dropLie?: Lie;
   /** The ball went in (the player tapped the pin). `end` equals the pin. */
   holed?: boolean;
-  // Projects 2 and 3. Never read in this project.
+  /** The club hit (one of `CLUBS` in flight.ts when set from the shot details sheet). */
   club?: string;
+  /** Shot details: the flight's highest point in feet, 5 to 150. Missing = guessed from the shot's length. */
+  apexFeet?: number;
+  /**
+   * Shot details: the shape, -1 to 1. 0 = straight. Negative = starts LEFT of the straight line (seen from behind the
+   * ball) and works back right; positive = starts RIGHT and works back left. Missing = straight.
+   */
+  curve?: number;
+  // Reserved, unused (the shot details sheet stores `apexFeet` and `curve` instead).
   flight?: "low" | "stock" | "high";
   shape?: "straight" | "fade" | "draw";
   curveYards?: number;

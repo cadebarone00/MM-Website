@@ -4,14 +4,17 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { CourseMapFeature } from "@/lib/platform/golfGps/courseMap/features";
 import type { GolfCoordinate } from "@/lib/platform/golfGps/domain";
 import { holeCardFromShots, type HoleCard } from "@/lib/platform/golfGps/shots/card";
-import { holeStep, liveDistance, moveAllowed, PENALTY_CHOICES, penaltyAllowed, startHole, type HoleAction, type HoleFlow, type PenaltyChoice } from "@/lib/platform/golfGps/shots/flow";
+import { guessApexFeet, type Club } from "@/lib/platform/golfGps/shots/flight";
+import { detailsAllowed, holeStep, liveDistance, moveAllowed, needsDetails, PENALTY_CHOICES, penaltyAllowed, startHole, type HoleAction, type HoleFlow, type PenaltyChoice } from "@/lib/platform/golfGps/shots/flow";
 import { defaultMarkerSpots, markersForHole } from "@/lib/platform/golfGps/shots/markers";
 import { gpsStrokes, isWholeScore, pinDistance, shotStart, type HoleShots } from "@/lib/platform/golfGps/shots/model";
 import { GpsHole3dLayout, type Panel3d } from "~/components/gps/GpsHole3dLayout.tsx";
 import { course3dFolderNow, Hole3dView, useMyPoint } from "~/components/gps/Hole3dView.tsx";
 import { HoleMap } from "~/components/gps/HoleMap.tsx";
 import { HoleRundown } from "~/components/gps/HoleRundown.tsx";
+import { ShotDetailsSheet, type ShotDetails } from "~/components/gps/ShotDetailsSheet.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
+import { isClub, loadClubMemory, saveClubMemory, settingsForClub, withClubSettings, type ClubSettings } from "~/lib/clubSettings.ts";
 import { movedShotDistance } from "~/lib/gpsCard.ts";
 import { buildScoreState, type ScoreMessage } from "~/lib/scoreView.ts";
 import type { useGpsRound } from "~/lib/useGpsRound.ts";
@@ -66,6 +69,18 @@ export function GpsHoleScreen({ visible, hole, par, gps, partnerName, partnerStr
   const [saving, setSaving] = useState(false);
   const [drag, setDrag] = useState<{ point: GolfCoordinate; label: string } | null>(null);
   const movingIndex = useRef<number | null>(null);
+  // Shot details (design .superpowers/sdd/gps-replay/design.md): the sheet is open for this shot index (null = closed).
+  // `offered` = the shots the sheet has opened for by itself on this hole, so Skip never brings it back; Undo of a shot
+  // forgets it. Shots already there when a hole opens count as offered (a restored draft never pops the sheet).
+  const [detailsFor, setDetailsFor] = useState<number | null>(null);
+  const offered = useRef(new Set<number>());
+  const [clubMemory, setClubMemory] = useState<ClubSettings>({});
+  const lastClub = useRef<Club | null>(null);
+  useEffect(() => {
+    let live = true;
+    void loadClubMemory().then((m) => { if (!live) return; setClubMemory(m.settings); lastClub.current = m.lastClub; });
+    return () => { live = false; };
+  }, []);
 
   // The 3D hole from above (design 2026-12-19), when the course has 3D holes and this hole's page hasn't failed.
   // Decided once when a hole opens (the list of 3D courses not known yet = the flat map), never switched mid-hole except
@@ -94,6 +109,8 @@ export function GpsHoleScreen({ visible, hole, par, gps, partnerName, partnerStr
 
   /** Show a hole's flow without keeping it as a draft (nothing dropped yet, or straight from the saved shots). */
   const show = (next: HoleFlow | null) => { flowRef.current = next; setFlowState(next); };
+  /** A hole opening: its shots so far never open the shot details sheet by themselves. */
+  const showOpened = (next: HoleFlow | null) => { show(next); offered.current = new Set((next?.hole.shots ?? []).map((_, i) => i)); };
   /** A change the player made: its hole is kept on the phone as a draft (never sent) until Submit Hole. */
   const setFlow = (next: HoleFlow) => {
     const before = flowRef.current?.hole;
@@ -105,6 +122,7 @@ export function GpsHoleScreen({ visible, hole, par, gps, partnerName, partnerStr
     if (!before) return;
     const after = holeStep(before, action, features);
     setFlow(after);
+    offerDetails(after);
     // The 3D pin: putting zooms to the green; a question keeps the pin where it is (Cancel leaves it placed);
     // a shot added or a drop spot placed puts a fresh pin at home.
     if (after === before) return;
@@ -117,6 +135,29 @@ export function GpsHoleScreen({ visible, hole, par, gps, partnerName, partnerStr
     if (after.hole.shots.length > before.hole.shots.length || (action.type === "drop" && before.placingDrop)) resetPin();
   };
 
+  /**
+   * After a change with no question open, the newest shot opens the shot details sheet once (a putt or a lost ball never
+   * does). A penalty shot waits until its drop spot is placed.
+   */
+  function offerDetails(after: HoleFlow) {
+    const count = after.hole.shots.length;
+    for (const i of [...offered.current]) if (i >= count) offered.current.delete(i);
+    const newest = count - 1;
+    if (after.prompt || after.placingDrop || newest < 0 || offered.current.has(newest) || !needsDetails(after.hole, newest)) return;
+    offered.current.add(newest);
+    setDetailsFor(newest);
+  }
+  function saveDetails(details: ShotDetails) {
+    const index = detailsFor;
+    setDetailsFor(null);
+    if (index === null) return;
+    act({ type: "details", index, club: details.club, apexFeet: details.apexFeet, curve: details.curve });
+    const next = withClubSettings(clubMemory, details.club, { apexFeet: details.apexFeet, curve: details.curve });
+    setClubMemory(next);
+    lastClub.current = details.club;
+    void saveClubMemory(next, details.club);
+  }
+
   // A new hole (or the round becoming ready): its draft, else its saved shots, else its markers, else set them.
   const isReady = ready !== null;
   useEffect(() => {
@@ -126,13 +167,14 @@ export function GpsHoleScreen({ visible, hole, par, gps, partnerName, partnerStr
     setSaving(false);
     resetPin();
     setDotLabel(null);
+    setDetailsFor(null);
     showView("hole");
     // Draft first (played since the last Submit Hole, even before an app restart), then saved shots, then markers.
     const draft = draftFor(hole);
-    if (draft) { show(startHole(hole, draft.tee, draft.pin, draft)); setSetting(null); return; }
-    if (saved) { show(startHole(hole, saved.tee, saved.pin, saved)); setSetting(null); return; }
-    if (markers.tee && markers.pin) { show(startHole(hole, markers.tee.point, markers.pin.point)); setSetting(null); return; }
-    show(null);
+    if (draft) { showOpened(startHole(hole, draft.tee, draft.pin, draft)); setSetting(null); return; }
+    if (saved) { showOpened(startHole(hole, saved.tee, saved.pin, saved)); setSetting(null); return; }
+    if (markers.tee && markers.pin) { showOpened(startHole(hole, markers.tee.point, markers.pin.point)); setSetting(null); return; }
+    showOpened(null);
     setSetting({ kind: markers.tee ? "pin" : "tee", point: null, moving: false });
     // Only when the hole changes: later updates to the round must not restart a hole being played.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -274,6 +316,26 @@ export function GpsHoleScreen({ visible, hole, par, gps, partnerName, partnerStr
     : flow?.placingDrop ? "Drop where you played your next shot from."
     : flow && from ? `${distanceText(pinDistance(from.point, flow.hole.pin, flow.onGreen))} to the pin` : "";
 
+  // The shot details sheet, over either layout. Edit Shot reopens it for the most recent shot that can have details.
+  const detailsShot = flow && detailsFor !== null && !setting && !prompt && detailsAllowed(flow.hole, detailsFor) ? detailsFor : null;
+  let detailsSheet: ReactNode = null;
+  if (flow && detailsShot !== null) {
+    const shot = flow.hole.shots[detailsShot];
+    const yards = shot.end ? pinDistance(shotStart(flow.hole, detailsShot).point, shot.end, false).value : null;
+    const own = isClub(shot.club) ? shot.club : null;
+    const club = own ?? lastClub.current;
+    const base = club ? settingsForClub(clubMemory, club) : { apexFeet: Math.round(guessApexFeet((yards ?? 0) * 0.9144)), curve: 0 };
+    const initial = { club, apexFeet: own ? shot.apexFeet ?? base.apexFeet : base.apexFeet, curve: own ? shot.curve ?? 0 : base.curve };
+    const shotNumber = flow.hole.shots.slice(0, detailsShot + 1).filter((s) => s.end).length;
+    detailsSheet = (
+      <ShotDetailsSheet key={`${hole}:${detailsShot}`} shotNumber={shotNumber} yards={yards} initial={initial} memory={clubMemory}
+        onSave={saveDetails} onSkip={() => setDetailsFor(null)} />
+    );
+  }
+  let editTarget = -1;
+  if (flow) for (let i = flow.hole.shots.length - 1; i >= 0 && editTarget < 0; i--) if (detailsAllowed(flow.hole, i)) editTarget = i;
+  const editShot = { label: "Edit Shot", disabled: !flow || flow.placingDrop || editTarget < 0, onPress: () => setDetailsFor(editTarget) };
+
   // The full-screen 3D layout. Same flow, same buttons.
   if (mapReady && frameTee && framePin && folder && on3dHole) {
     const manual = { label: "Manual Score", onPress: onManualScore };
@@ -307,15 +369,17 @@ export function GpsHoleScreen({ visible, hole, par, gps, partnerName, partnerStr
         [{ label: "Undo", disabled: !flow || flow.hole.shots.length === 0, onPress: () => act({ type: "undo" }) },
           { label: "Penalty", disabled: !flow || !penaltyAllowed(flow), onPress: () => act({ type: "penalty" }) }],
         [{ label: "Picked up / Conceded", onPress: () => act({ type: "pick_up" }) }, manual],
-      ] };
+      ], link: editShot };
     }
     const scoreState = buildScoreState({
       // While setting a marker the pin's spot is the marker's (where it was let go, else the saved or default spot).
       flow, setting: setting ? { kind: setting.kind, at: markerPoint } : null, tee: frameTee, pin: framePin, placedAt,
       label: pinLabel, view, viewReset, pinReset, inset, me,
     });
+    // Under the shot details sheet the pin is hidden and the dots can't be dragged.
+    const shownState = detailsSheet ? { ...scoreState, pin: { ...scoreState.pin, show: false }, canMoveDots: false } : scoreState;
     const map = (
-      <Hole3dView folder={folder} hole={hole} state={scoreState} resend={resend} onMessage={on3dMessage}
+      <Hole3dView folder={folder} hole={hole} state={shownState} resend={resend} onMessage={on3dMessage}
         onFailed={() => setFailed3d((holes) => (holes.includes(hole) ? holes : [...holes, hole]))} />
     );
     return (
@@ -323,6 +387,7 @@ export function GpsHoleScreen({ visible, hole, par, gps, partnerName, partnerStr
         <GpsHole3dLayout map={map} heading={`Hole ${hole}, Par ${par}`} status={header} live={setting ? "" : dotLabel ?? pinLabel ?? liveLine} note={note}
           moves={playing ? { onMoveTee: () => confirmMove("tee"), onMovePin: () => confirmMove("pin") } : null}
           panel={panel} rundown={rundownSheet} onBack={onClose} onInset={setInset} />
+        {detailsSheet}
       </Modal>
     );
   }
@@ -372,7 +437,13 @@ export function GpsHoleScreen({ visible, hole, par, gps, partnerName, partnerStr
   } else {
     body = (
       <View style={styles.bodyFill}>
-        <Text style={styles.live} accessibilityLiveRegion="polite">{liveLine}</Text>
+        <View style={styles.liveRow}>
+          <Text style={styles.live} numberOfLines={1} accessibilityLiveRegion="polite">{liveLine}</Text>
+          <Pressable accessibilityRole="button" accessibilityState={{ disabled: editShot.disabled }} disabled={editShot.disabled} hitSlop={8}
+            onPress={editShot.onPress} style={({ pressed }) => [styles.link, editShot.disabled && styles.disabled, pressed && styles.pressed]}>
+            <Text style={styles.linkText}>{editShot.label}</Text>
+          </Pressable>
+        </View>
         <View style={styles.row}>
           <PanelButton label="Penalty" disabled={!flow || !penaltyAllowed(flow)} onPress={() => act({ type: "penalty" })} />
           <PanelButton label="Picked up / Conceded" onPress={() => act({ type: "pick_up" })} />
@@ -404,7 +475,7 @@ export function GpsHoleScreen({ visible, hole, par, gps, partnerName, partnerStr
         <View style={styles.map}>
           {mapReady && frameTee && framePin ? (
             <HoleMap features={features} tee={frameTee} pin={framePin} zoom={flow?.onGreen && !setting ? "green" : "hole"} dots={setting ? [] : dots}
-              drag={setting ? null : shownDrag} marker={setting && markerPoint ? { kind: setting.kind, point: markerPoint } : null} showMe
+              drag={setting || detailsSheet ? null : shownDrag} marker={setting && markerPoint ? { kind: setting.kind, point: markerPoint } : null} showMe
               onDragStart={onDragStart} onDrag={onDrag} onDrop={onDrop} onTapPin={() => act({ type: "tap_pin" })} />
           ) : <View style={styles.mapEmpty} />}
         </View>
@@ -415,6 +486,7 @@ export function GpsHoleScreen({ visible, hole, par, gps, partnerName, partnerStr
         </View>
       </View>
       <SheetClose corner onPress={onClose} />
+      {detailsSheet}
     </Modal>
   );
 }
@@ -451,7 +523,10 @@ const styles = StyleSheet.create({
   hint: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.cream },
   message: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 22, color: colors.cream },
   question: { fontFamily: fonts.bold, fontSize: 28, color: colors.cream, textAlign: "center", marginTop: 12 },
-  live: { height: 30, fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
+  live: { flex: 1, height: 30, fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
+  liveRow: { height: 30, flexDirection: "row", alignItems: "center", gap: 8 },
+  link: { height: 30, paddingHorizontal: 4, justifyContent: "center" },
+  linkText: { fontFamily: fonts.bold, fontSize: 15, color: colors.tripGold, textDecorationLine: "underline" },
   row: { flexDirection: "row", gap: 10 },
   button: { flex: 1, height: 46, borderRadius: radius.control, alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },
   primary: { backgroundColor: colors.gold },
