@@ -7,7 +7,7 @@ import type { HoleShots } from "@/lib/platform/golfGps/shots/model";
 import { parseHoleShots } from "@/lib/platform/golfGps/shots/parse";
 import { apiRaw } from "./api.ts";
 import {
-  courseAfterFetch, gpsRequestPlan, mergeHoles, parseCourse, parseMarker, queueSave, readCourse, readDrafts, readRoundShots, saveCourse, saveDrafts, saveRoundShots,
+  courseAfterFetch, gpsRequestPlan, mergeHoles, parseCourse, parseMarker, queueSave, readCourse, readDrafts, readRoundShots, rememberNotReady, saveCourse, saveDrafts, saveRoundShots,
   withDraft, withoutDraft, type HoleDrafts, type PendingSave,
 } from "./gpsScoringStore.ts";
 
@@ -146,8 +146,8 @@ export function useGpsRound(roundId: string, courseRef: string | null, localKey?
 
       void call(`/api/courses/${encodeURIComponent(courseRef)}/gps-scoring`).then((reply) => {
         if (run.current !== mine) return;
-        // Not GPS-ready: remembered for this app session, so later rounds on this course don't ask again.
-        if (reply.status === 409) notReadyThisSession.add(courseRef);
+        // Not GPS-ready (or unknown to the library, with nothing saved): remembered for this app session, so later rounds on this course don't ask again.
+        if (rememberNotReady(reply.status, saved !== null)) notReadyThisSession.add(courseRef);
         const next = courseAfterFetch(saved, { status: reply.status, course: parseCourse(okBody(reply)?.course) });
         if (next.save && next.use) void saveCourse(next.use);
         if (next.off || !next.use) { course.current = null; setState({ status: "off" }); return; }

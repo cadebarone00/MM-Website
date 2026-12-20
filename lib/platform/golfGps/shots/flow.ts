@@ -61,10 +61,10 @@ function penaltyKind(point: GolfCoordinate, features: CourseMapFeature[]): Penal
 /**
  * Can shot `index`'s dot be dragged to `point`? Nudging a dot never changes the score, so a move that would change the
  * shot's penalty kind (none, water, penalty area, out of bounds) is refused. Lost balls and the holed shot never move,
- * and nothing moves while a question is open.
+ * nothing moves while a question is open, and nothing moves under the rundown (tap Keep Editing first).
  */
 export function moveAllowed(flow: HoleFlow, index: number, point: GolfCoordinate, features: CourseMapFeature[]): boolean {
-  if (flow.prompt) return false;
+  if (flow.prompt || flow.done) return false;
   const shot = flow.hole.shots[index];
   if (!shot || !shot.end || shot.holed) return false;
   return penaltyKind(shot.end, features) === penaltyKind(point, features);

@@ -1,6 +1,6 @@
 import type { HoleCard } from "@/lib/platform/golfGps/shots/card";
 import type { GolfCoordinate } from "@/lib/platform/golfGps/domain";
-import { isWholeScore, pinDistance, strokesFromShots, type HoleShots } from "@/lib/platform/golfGps/shots/model";
+import { gpsStrokes, pinDistance, type HoleShots } from "@/lib/platform/golfGps/shots/model";
 import type { MyStats } from "./useRoundScoring.ts";
 
 /** MyStats with hole `h` (0-based) filled from the card. Never changes `stats`. */
@@ -12,11 +12,6 @@ export function statsWithHole(stats: MyStats, h: number, card: HoleCard): MyStat
     greens: at(stats.greens, card.green),
     penalties: at(stats.penalties, { ...card.penalties }),
   };
-}
-
-/** The score a finished GPS hole's shots give (the typed one on a Picked up / Conceded hole). */
-export function gpsStrokes(hole: HoleShots): number {
-  return hole.ending === "picked_up" && isWholeScore(hole.typedStrokes) ? hole.typedStrokes : strokesFromShots(hole.shots);
 }
 
 /** True when a typed score for a hole should flip its saved shots to manual. */

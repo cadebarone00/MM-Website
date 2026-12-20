@@ -217,6 +217,16 @@ test("undoing back onto a penalty without its drop spot is placing again", () =>
   // Undo removes the fairway shot; the drop spot is still placed, so not placing.
   assert.equal(run(flow, { type: "undo" }).placingDrop, false);
 });
+test("no dot moves under the rundown: after holing out, move is ignored until Keep Editing", () => {
+  const holed = run(fresh(), drop(FAIRWAY), drop(ON_GREEN), yes, { type: "tap_pin" });
+  assert.equal(holed.done, true);
+  assert.equal(moveAllowed(holed, 0, at(240, 40), FEATURES), false);
+  assert.deepEqual(run(holed, { type: "move", index: 0, point: at(240, 40) }), holed);
+  const editing = run(holed, { type: "keep_editing" });
+  assert.equal(editing.done, false);
+  assert.equal(moveAllowed(editing, 0, at(240, 40), FEATURES), true);
+  assert.deepEqual(run(editing, { type: "move", index: 0, point: at(240, 40) }).hole.shots[0].end, at(240, 40));
+});
 test("move ignores a bad index, a lost ball and the holed shot", () => {
   const flow = run(fresh(), drop(FAIRWAY), { type: "lost_ob" });
   assert.deepEqual(run(flow, { type: "move", index: 5, point: ON_GREEN }), flow);

@@ -6,17 +6,18 @@ import type { GolfCoordinate } from "@/lib/platform/golfGps/domain";
 import { holeCardFromShots, type HoleCard } from "@/lib/platform/golfGps/shots/card";
 import { holeStep, liveDistance, moveAllowed, startHole, type HoleAction, type HoleFlow } from "@/lib/platform/golfGps/shots/flow";
 import { defaultMarkerSpots, markersForHole } from "@/lib/platform/golfGps/shots/markers";
-import { isWholeScore, pinDistance, shotStart, type HoleShots } from "@/lib/platform/golfGps/shots/model";
+import { gpsStrokes, isWholeScore, pinDistance, shotStart, type HoleShots } from "@/lib/platform/golfGps/shots/model";
 import { HoleMap } from "~/components/gps/HoleMap.tsx";
 import { HoleRundown } from "~/components/gps/HoleRundown.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
-import { gpsStrokes, movedShotDistance } from "~/lib/gpsCard.ts";
+import { movedShotDistance } from "~/lib/gpsCard.ts";
 import type { useGpsRound } from "~/lib/useGpsRound.ts";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 
 const NO_FEATURES: CourseMapFeature[] = [];
 const MAP_NOT_READY = "This hole's map isn't ready. Use Manual Score.";
 const MOVE_REFUSED = "To change a penalty, tap Undo and drop the shot again.";
+const MOVE_UNDER_RUNDOWN = "Tap Keep Editing to move a shot.";
 /** The panel under the map never changes height, so the map keeps one size in every state. */
 const PANEL_BODY = 236;
 const HEADER = 64;
@@ -155,7 +156,7 @@ export function GpsHoleScreen({ visible, hole, par, gps, partnerName, partnerStr
     if (index === null) { act({ type: "drop", point }); return; }
     const shot = current.hole.shots[index];
     if (!moveAllowed(current, index, point, features)) {
-      if (shot?.end && !shot.holed && !current.prompt) setNote(MOVE_REFUSED);
+      if (shot?.end && !shot.holed && !current.prompt) setNote(current.done ? MOVE_UNDER_RUNDOWN : MOVE_REFUSED);
       return;
     }
     act({ type: "move", index, point });

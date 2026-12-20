@@ -1,5 +1,5 @@
 import { parseHoleShots } from "./golfGps/shots/parse";
-import type { HoleShots } from "./golfGps/shots/model";
+import { gpsStrokes, type HoleShots } from "./golfGps/shots/model";
 import type { PlayerRoundHole } from "./playerRounds";
 
 /**
@@ -66,10 +66,16 @@ async function putShots(deps: RoundShotsDeps, raw: unknown): Promise<Reply> {
   }
 }
 
-/** The finished card with my saved shots on each hole that has them. Holes without shots, and shots for holes not on the card, are left alone. */
+/**
+ * The finished card with my saved shots on each hole that has them. Holes without shots, and shots for holes not on the
+ * card, are left alone. A hole is never saved with dots that don't add up to its score: shots for an unfinished hole, or
+ * whose strokes differ from the card's (a late or lost save), are attached as manual (the dots kept, the score typed).
+ */
 export function attachShots(holes: PlayerRoundHole[], shots: HoleShots[]): PlayerRoundHole[] {
   return holes.map((hole) => {
     const saved = shots.find((s) => s.hole === hole.number);
-    return saved ? { ...hole, shots: saved } : hole;
+    if (!saved) return hole;
+    const agrees = saved.ending !== null && gpsStrokes(saved) === hole.strokes;
+    return { ...hole, shots: agrees || saved.manual ? saved : { ...saved, manual: true } };
   });
 }

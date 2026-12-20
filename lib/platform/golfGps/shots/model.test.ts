@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { offsetByYards } from "../distance";
-import { isWholeScore, pinDistance, shotStart, strokesFromShots, type HoleShots } from "./model";
+import { gpsStrokes, isWholeScore, pinDistance, shotStart, strokesFromShots, type HoleShots } from "./model";
 
 const TEE = { lat: 33.8, lng: -116.4 };
 const at = (north: number, east: number) => offsetByYards(TEE, north, east);
@@ -10,6 +10,12 @@ const PIN = at(350, 0);
 test("strokes are shots plus penalty strokes", () => {
   assert.equal(strokesFromShots([{ end: at(240, 0), lie: "fairway" }, { end: at(340, 20), lie: "water", penalty: 1 }, { end: PIN, lie: "green", holed: true }]), 4);
   assert.equal(strokesFromShots([]), 0);
+});
+test("gpsStrokes: a holed hole's shots and penalties; a picked-up hole's typed score when it has one", () => {
+  const base: HoleShots = { hole: 1, tee: TEE, pin: PIN, ending: "holed", shots: [{ end: at(240, 0), lie: "fairway" }, { end: at(340, 20), lie: "water", penalty: 1 }, { end: PIN, lie: "green", holed: true }] };
+  assert.equal(gpsStrokes(base), 4);
+  assert.equal(gpsStrokes({ ...base, ending: "picked_up", shots: base.shots.slice(0, 1), typedStrokes: 6 }), 6);
+  assert.equal(gpsStrokes({ ...base, ending: "picked_up", shots: base.shots.slice(0, 2) }), 3, "no typed score yet: the dots");
 });
 test("pin distance is whole yards off the green and whole feet on it", () => {
   assert.deepEqual(pinDistance(at(262, 0), PIN, false), { value: 88, unit: "yd" });

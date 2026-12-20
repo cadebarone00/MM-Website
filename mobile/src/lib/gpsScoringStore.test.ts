@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { HoleShots } from "@/lib/platform/golfGps/shots/model";
 import type { GpsScoringCourse } from "@/lib/platform/golfGps/courseMap/gpsScoringCourse";
-import { courseAfterFetch, courseFromSaved, courseIsStale, draftsFromSaved, gpsRequestPlan, mergeHoles, queueSave, readDraftsFrom, readRoundShotsFrom, shotsFromSaved, withDraft, withoutDraft, type PendingSave } from "./gpsScoringStore.ts";
+import { courseAfterFetch, courseFromSaved, courseIsStale, draftsFromSaved, gpsRequestPlan, mergeHoles, rememberNotReady, queueSave, readDraftsFrom, readRoundShotsFrom, shotsFromSaved, withDraft, withoutDraft, type PendingSave } from "./gpsScoringStore.ts";
 
 const tee = { lat: 32.9, lng: -96.8 };
 const pin = { lat: 32.901, lng: -96.801 };
@@ -173,4 +173,18 @@ test("gpsRequestPlan: no saved course asks only for the course (round data waits
 test("gpsRequestPlan: a course already answered not-ready this session asks for nothing", () => {
   assert.deepEqual(gpsRequestPlan({ hasSavedCourse: false, knownNotReady: true }), { fetchCourse: false, fetchRoundNow: false });
   assert.deepEqual(gpsRequestPlan({ hasSavedCourse: true, knownNotReady: true }), { fetchCourse: false, fetchRoundNow: false });
+});
+
+test("rememberNotReady: 409 always; 404 only with nothing saved on the phone", () => {
+  assert.equal(rememberNotReady(409, false), true);
+  assert.equal(rememberNotReady(409, true), true);
+  assert.equal(rememberNotReady(404, false), true, "a course the library doesn't know");
+  assert.equal(rememberNotReady(404, true), false, "a saved course keeps being used and asked about");
+});
+
+test("rememberNotReady: a good answer, signed out, a server error or no connection are never remembered", () => {
+  for (const status of [200, 401, 500, 0]) {
+    assert.equal(rememberNotReady(status, false), false, String(status));
+    assert.equal(rememberNotReady(status, true), false, String(status));
+  }
 });

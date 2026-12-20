@@ -12,7 +12,11 @@ const card = (): PlayerRoundHole[] => [
 ];
 const shotsFor = (hole: number, over: Partial<HoleShots> = {}): HoleShots => ({
   hole, tee: { lat: 33.8, lng: -116.4 }, pin: { lat: 33.802, lng: -116.402 },
-  shots: [{ end: { lat: 33.801, lng: -116.401 }, lie: "fairway" }, { end: { lat: 33.802, lng: -116.402 }, lie: "green", holed: true }],
+  // Four strokes: hole 1's score on the card.
+  shots: [
+    { end: { lat: 33.8005, lng: -116.4005 }, lie: "fairway" }, { end: { lat: 33.801, lng: -116.401 }, lie: "rough" },
+    { end: { lat: 33.8019, lng: -116.4019 }, lie: "green" }, { end: { lat: 33.802, lng: -116.402 }, lie: "green", holed: true },
+  ],
   ending: "holed", ...over,
 });
 
@@ -29,6 +33,33 @@ test("a hole with saved shots gets them; a hole with none is unchanged", () => {
 test("shots marked manual are still attached", () => {
   const out = attachShots(card(), [shotsFor(2, { manual: true })]);
   assert.deepEqual(out[1].shots, shotsFor(2, { manual: true }));
+});
+
+test("a holed hole whose shots add up to the card's score is attached unchanged", () => {
+  const out = attachShots(card(), [shotsFor(1)]);
+  assert.deepEqual(out[0].shots, shotsFor(1));
+  assert.equal(out[0].shots?.manual, undefined);
+});
+
+test("shots that don't add up to the card's score are attached as manual", () => {
+  const out = attachShots(card(), [shotsFor(2), shotsFor(3, { shots: [...shotsFor(3).shots.slice(0, 3), { end: null, lie: null, penalty: 1, replay: true }, shotsFor(3).shots[3]] })]);
+  assert.deepEqual(out[1].shots, shotsFor(2, { manual: true }), "4 shots on a hole scored 3");
+  assert.equal(out[2].shots?.manual, undefined, "5 shots plus a penalty stroke on a hole scored 6");
+});
+
+test("an unfinished hole (no ending) is attached as manual, even when the count matches", () => {
+  const out = attachShots(card(), [shotsFor(1, { ending: null })]);
+  assert.deepEqual(out[0].shots, shotsFor(1, { ending: null, manual: true }));
+});
+
+test("a picked-up hole compares its typed score with the card", () => {
+  const picked = (typedStrokes: number) => shotsFor(1, { ending: "picked_up", shots: shotsFor(1).shots.slice(0, 2), typedStrokes });
+  assert.deepEqual(attachShots(card(), [picked(4)])[0].shots, picked(4), "typed 4 on a 4: unchanged");
+  assert.deepEqual(attachShots(card(), [picked(5)])[0].shots, { ...picked(5), manual: true }, "typed 5 on a 4: manual");
+});
+
+test("already-manual shots stay manual, matching or not", () => {
+  assert.deepEqual(attachShots(card(), [shotsFor(1, { manual: true })])[0].shots, shotsFor(1, { manual: true }));
 });
 
 test("shots for a hole not on the card are ignored", () => {

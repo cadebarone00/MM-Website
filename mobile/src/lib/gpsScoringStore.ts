@@ -84,6 +84,15 @@ export function courseAfterFetch(saved: GpsScoringCourse | null, reply: { status
   return { use: saved, save: false, off: saved === null };
 }
 
+/**
+ * Should this course answer be remembered as "not GPS-ready" for the rest of the app session (so later rounds on it ask
+ * nothing)? 409 (not GPS-ready) always. 404 (the library doesn't know this course) only when nothing is saved on the
+ * phone: a phone with saved shapes keeps using them, and a 404 there may be a library outage.
+ */
+export function rememberNotReady(status: number, hasSavedCourse: boolean): boolean {
+  return status === 409 || (status === 404 && !hasSavedCourse);
+}
+
 /** A course from the server or from the phone, checked enough to draw from. null = not one. */
 export function parseCourse(raw: unknown): GpsScoringCourse | null {
   if (!isRecord(raw)) return null;
