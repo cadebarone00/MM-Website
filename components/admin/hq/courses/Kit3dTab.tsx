@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactElement } from "react";
 import type { CourseView, HoleView } from "@/lib/platform/golfGps/courseMap/courseView";
 import { loadOfficialModel, type OfficialModel } from "@/lib/courseKit/officialModel";
 import { loadTerrain, type TerrainTile } from "@/lib/courseKit/terrain";
@@ -9,7 +9,7 @@ import { TournamentStudio } from "@/components/courseKit/TournamentStudio";
 import { courseApi } from "./courseApi";
 import c from "./coursePage.module.css";
 import { Hole3dPreview } from "./Hole3dPreview";
-import { tabHint } from "./kit3dTabView";
+import { tabButtons, tabHint, type ButtonId } from "./kit3dTabView";
 
 /** The course's tournament layout as the 3D tab needs it: what is saved, whether saving is set up, and any unsaved edits. */
 export interface TournamentState { saved: TournamentSetup | null; setUp: boolean; draft: TournamentSetup | null }
@@ -34,7 +34,7 @@ export function Kit3dTab({ view, hole, onNew3d, onEdit, tournament, onTournament
   const [answer, setAnswer] = useState<{ courseId: string; model: OfficialModel | null } | null>(null), [attempt, setAttempt] = useState(0);
   const [goOverview, setGoOverview] = useState<(() => void) | null>(null);
   const onOverview = useCallback((go: (() => void) | null) => setGoOverview(() => go), []);
-  // A different course starts with these off.
+  // A different course starts with these off. This relies on the loading render that comes before any model for the new course is shown (answer is for the old course until then).
   useEffect(() => { setPuttTest(false); setShapes(false); setOld(false); setGoOverview(null); }, [view.id]);
   useEffect(() => {
     let cancelled = false;
@@ -60,14 +60,20 @@ export function Kit3dTab({ view, hole, onNew3d, onEdit, tournament, onTournament
       <button className={c.toolButton} onClick={() => { setAnswer(null); setAttempt((n) => n + 1); }}>Try Again</button>
     </div>
   </div>;
+  // Both toolbars are drawn from tabButtons' list, so the tested order and the shipped order are the same thing.
+  const buttons: Record<ButtonId, ReactElement> = {
+    realGround: <button key="realGround" className={c.toolButton} aria-pressed={realGround} onClick={() => setRealGround((on) => !on)}>Real ground {realGround ? "on" : "off"}</button>,
+    puttTest: <button key="puttTest" className={c.toolButton} aria-pressed={puttTest} onClick={() => setPuttTest((on) => !on)}>Putt test {puttTest ? "on" : "off"}</button>,
+    again: <button key="again" className={c.toolButton} onClick={() => setPuttReplay((n) => n + 1)}>Again</button>,
+    shapes: <button key="shapes" className={c.toolButton} aria-pressed={shapes} onClick={() => setShapes((on) => !on)}>Show drawn shapes {shapes ? "on" : "off"}</button>,
+    wholeCourse: <button key="wholeCourse" className={c.toolButton} disabled={!goOverview} onClick={() => goOverview?.()}>Whole course</button>,
+    oldView: <button key="oldView" className={c.toolButton} onClick={() => setOld(true)}>Old view</button>,
+    backToMap: <button key="backToMap" className={c.toolButton} onClick={onEdit}>Back to the map</button>,
+    new3d: <button key="new3d" className={c.new3d} onClick={onNew3d}>New 3D</button>,
+  };
+  const toolbar = <div className={c.toolbar} role="toolbar" aria-label="3D view">{tabButtons(model, { puttTest, hasTile: !!tile }).map((id) => buttons[id])}</div>;
   if (model.kind === "scenery") return <div className={c.editor}>
-    <div className={c.toolbar} role="toolbar" aria-label="3D view">
-      <button className={c.toolButton} aria-pressed={puttTest} onClick={() => setPuttTest((on) => !on)}>Putt test {puttTest ? "on" : "off"}</button>
-      {puttTest && <button className={c.toolButton} onClick={() => setPuttReplay((n) => n + 1)}>Again</button>}
-      <button className={c.toolButton} aria-pressed={shapes} onClick={() => setShapes((on) => !on)}>Show drawn shapes {shapes ? "on" : "off"}</button>
-      <button className={c.toolButton} disabled={!goOverview} onClick={() => goOverview?.()}>Whole course</button>
-      <button className={c.toolButton} onClick={onEdit}>Back to the map</button>
-    </div>
+    {toolbar}
     <p className={c.hint}>{tabHint(model, { puttTest, setUp: tournament.setUp })}</p>
     <TournamentStudio view={view} hole={hole.number} model={model} showShapes={shapes} onOverview={onOverview} puttTest={puttTest} puttReplay={puttReplay}
       saved={tournament.saved} resume={tournament.draft} onDraft={onTournamentDraft} save={saveTournament} />
@@ -80,14 +86,7 @@ export function Kit3dTab({ view, hole, onNew3d, onEdit, tournament, onTournament
   </>;
   const ground = tile ? "The hole you pick is shown on real measured ground (US government laser survey), with the real aerial photo around the course. Turn Real ground off to compare with flat." : waiting ? "Loading the ground." : "This course is flat for now: no measured ground has been added yet.";
   return <div className={c.editor}>
-    <div className={c.toolbar} role="toolbar" aria-label="3D view">
-      {tile && <button className={c.toolButton} aria-pressed={realGround} onClick={() => setRealGround((on) => !on)}>Real ground {realGround ? "on" : "off"}</button>}
-      <button className={c.toolButton} aria-pressed={puttTest} onClick={() => setPuttTest((on) => !on)}>Putt test {puttTest ? "on" : "off"}</button>
-      {puttTest && <button className={c.toolButton} onClick={() => setPuttReplay((n) => n + 1)}>Again</button>}
-      <button className={c.toolButton} onClick={() => setOld(true)}>Old view</button>
-      <button className={c.toolButton} onClick={onEdit}>Back to the map</button>
-      <button className={c.new3d} onClick={onNew3d}>New 3D</button>
-    </div>
+    {toolbar}
     <p className={c.hint}>{tabHint(model, { puttTest, setUp: tournament.setUp, ground })}</p>
     {waiting ? <div className={c.kitBox}><p className={c.note} role="status">Loading the ground…</p></div>
       : <TournamentStudio view={view} hole={hole.number} model={{ kind: "kit" }} terrain={realGround && tile ? tile : undefined} puttTest={puttTest} puttReplay={puttReplay}

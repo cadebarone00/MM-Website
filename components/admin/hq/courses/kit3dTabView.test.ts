@@ -6,20 +6,22 @@ const OPENER = "This course uses the enhanced 3D, the same one players see in th
 const SQL = "Run supabase/course_tournament_setups.sql before a layout can be saved.";
 
 test("scenery toolbar is in the brief's order and has no kit-only buttons", () => {
-  const off = tabButtons({ kind: "scenery" }, { puttTest: false, shapes: false });
-  assert.deepEqual(off, ["Putt test off", "Show drawn shapes off", "Whole course", "Back to the map"]);
-  const on = tabButtons({ kind: "scenery" }, { puttTest: true, shapes: true });
-  assert.deepEqual(on, ["Putt test on", "Again", "Show drawn shapes on", "Whole course", "Back to the map"]);
-  for (const label of [...off, ...on]) assert.ok(!/Real ground|Old view|New 3D/.test(label));
+  const off = tabButtons({ kind: "scenery" }, { puttTest: false });
+  assert.deepEqual(off, ["puttTest", "shapes", "wholeCourse", "backToMap"]);
+  const on = tabButtons({ kind: "scenery" }, { puttTest: true });
+  assert.deepEqual(on, ["puttTest", "again", "shapes", "wholeCourse", "backToMap"]);
+  // A tile never adds Real ground to a top-tier course.
+  const tiled = tabButtons({ kind: "scenery" }, { puttTest: true, hasTile: true });
+  for (const id of [...off, ...on, ...tiled]) assert.ok(!["realGround", "oldView", "new3d"].includes(id));
 });
 
 test("kit toolbar is today's", () => {
-  assert.deepEqual(tabButtons({ kind: "kit" }, { puttTest: false, realGround: true, hasTile: true }),
-    ["Real ground on", "Putt test off", "Old view", "Back to the map", "New 3D"]);
-  assert.deepEqual(tabButtons({ kind: "kit" }, { puttTest: true, realGround: false, hasTile: true }),
-    ["Real ground off", "Putt test on", "Again", "Old view", "Back to the map", "New 3D"]);
-  assert.deepEqual(tabButtons({ kind: "kit" }, { puttTest: false, realGround: true, hasTile: false }),
-    ["Putt test off", "Old view", "Back to the map", "New 3D"]);
+  assert.deepEqual(tabButtons({ kind: "kit" }, { puttTest: false, hasTile: true }),
+    ["realGround", "puttTest", "oldView", "backToMap", "new3d"]);
+  assert.deepEqual(tabButtons({ kind: "kit" }, { puttTest: true, hasTile: true }),
+    ["realGround", "puttTest", "again", "oldView", "backToMap", "new3d"]);
+  assert.deepEqual(tabButtons({ kind: "kit" }, { puttTest: false, hasTile: false }),
+    ["puttTest", "oldView", "backToMap", "new3d"]);
 });
 
 test("scenery hint starts with the exact sentence and never mentions New 3D", () => {

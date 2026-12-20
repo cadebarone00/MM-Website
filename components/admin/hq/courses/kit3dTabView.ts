@@ -1,7 +1,11 @@
 /** What the HQ 3D tab shows for a course's one official model: which toolbar buttons and which hint text. Pure, so it can be tested without a browser. */
-export type TabModel = { kind: "kit" | "scenery" };
+import type { OfficialModel } from "@/lib/courseKit/officialModel";
 
-export interface ButtonState { puttTest: boolean; shapes?: boolean; realGround?: boolean; hasTile?: boolean }
+export type TabModel = { kind: OfficialModel["kind"] };
+
+/** Every toolbar button the tab can show; the component maps each id to its label, handler and class in one place. */
+export type ButtonId = "realGround" | "puttTest" | "again" | "shapes" | "wholeCourse" | "oldView" | "backToMap" | "new3d";
+export interface ButtonState { puttTest: boolean; /** Kit only: whether a terrain tile exists (Real ground shows only then). */ hasTile?: boolean }
 export interface HintState { puttTest: boolean; setUp: boolean; /** The kit's first sentence about the ground (kit only). */ ground?: string }
 
 export const SCENERY_OPENER = "This course uses the enhanced 3D, the same one players see in the app. It is rebuilt by hand, not by this page.";
@@ -11,11 +15,11 @@ const REBUILD = "It takes a while to build. Press New 3D to rebuild it from ever
 const BUILD = "Press Build to place grandstands and other tournament pieces; the Tournament switch shows or hides them.";
 const SQL = "Run supabase/course_tournament_setups.sql before a layout can be saved.";
 
-/** Labels of the toolbar buttons, left to right. */
-export function tabButtons(model: TabModel, s: ButtonState): string[] {
-  const putt = [`Putt test ${s.puttTest ? "on" : "off"}`, ...(s.puttTest ? ["Again"] : [])];
-  if (model.kind === "scenery") return [...putt, `Show drawn shapes ${s.shapes ? "on" : "off"}`, "Whole course", "Back to the map"];
-  return [...(s.hasTile ? [`Real ground ${s.realGround ? "on" : "off"}`] : []), ...putt, "Old view", "Back to the map", "New 3D"];
+/** The toolbar buttons, left to right. The tab renders exactly this list. */
+export function tabButtons(model: TabModel, s: ButtonState): ButtonId[] {
+  const putt: ButtonId[] = s.puttTest ? ["puttTest", "again"] : ["puttTest"];
+  if (model.kind === "scenery") return [...putt, "shapes", "wholeCourse", "backToMap"];
+  return [...(s.hasTile ? (["realGround"] as const) : []), ...putt, "oldView", "backToMap", "new3d"];
 }
 
 /** The hint line under the toolbar. */
