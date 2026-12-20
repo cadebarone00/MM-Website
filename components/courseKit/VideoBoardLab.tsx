@@ -112,7 +112,6 @@ export function VideoBoardLab({ view }: { view: CourseView }) {
     tools.camera.position.set(ex, tools.groundAt(ex, en) + up, -en);
     tools.controls.target.set(place.x, tools.groundAt(place.x, place.north) + 4 * scale, -place.north);
     tools.redraw();
-    setTimeout(() => console.info(`BOARDLAB back=${back} dist=${tools.camera.position.distanceTo(tools.controls.target).toFixed(1)} cam=${tools.camera.position.toArray().map((n) => n.toFixed(1))} target=${tools.controls.target.toArray().map((n) => n.toFixed(1))} h=${tools.canvas.clientHeight} fov=${tools.camera.fov}`), 1500);
   };
 
   return <main className={studio.demoPage}>
