@@ -1,6 +1,7 @@
 import type { CourseView } from "../platform/golfGps/courseMap/courseView";
 import type { Position } from "../platform/golfGps/courseMap/features";
 import { GRANDSTAND_PRESETS, grandstandSpec, type GrandstandSpec } from "./grandstands";
+import { pieceSponsor, tidySponsor, type SponsorChoice } from "./sponsors";
 import type { Structure } from "./tournament";
 
 /**
@@ -24,6 +25,11 @@ export interface SetupPiece {
   stand?: GrandstandSpec;
   size?: "small" | "medium" | "large";
   lengthM?: number;
+  /**
+   * What the piece's sponsor spots show: "none", "balata", "maroonMasters", "both" (grandstands only) or a sponsor's id
+   * (lib/courseKit/sponsors.ts). Missing on pieces saved before sponsor spots: they keep their old look (pieceSponsor).
+   */
+  sponsor?: SponsorChoice;
 }
 export interface TournamentSetup {
   name: string;
@@ -69,6 +75,9 @@ function parsePiece(raw: unknown, seen: Set<string>): SetupPiece {
     if (SIZES.includes(raw.size as typeof SIZES[number])) piece.size = raw.size as SetupPiece["size"];
     if (finite(raw.lengthM)) piece.lengthM = clamp(raw.lengthM, 3, 60);
   }
+  // A sponsor that isn't one is dropped, not refused, so a page from before sponsor spots can still save.
+  const sponsor = tidySponsor(raw.sponsor, piece.kind);
+  if (sponsor !== undefined) piece.sponsor = sponsor;
   return piece;
 }
 
@@ -107,23 +116,27 @@ export function piecesNear(view: CourseView, pieces: SetupPiece[], hole: number)
 
 const SAMPLE_ROWS = [{ name: "Player A", score: -3 }, { name: "Player B", score: 0 }, { name: "Player C", score: 2 }];
 
-/** A saved piece as the 3D renderer takes it. Hand-placed, so it is never hidden for being close to a green or fairway. */
-export function pieceStructure(piece: SetupPiece): Structure {
+/**
+ * A saved piece as the 3D renderer takes it. Hand-placed, so it is never hidden for being close to a green or fairway.
+ * `theme` is the layout's look: a piece saved before sponsor spots shows that look's name, as it always did.
+ */
+export function pieceStructure(piece: SetupPiece, theme: SetupTheme = EMPTY_SETUP.theme): Structure {
   return {
     id: piece.id, type: piece.kind, position: piece.position, rotationDeg: piece.rotationDeg, lift: piece.lift, placed: true,
     ...(piece.stand && { stand: piece.stand }), ...(piece.size && { size: piece.size }), ...(piece.lengthM !== undefined && { lengthM: piece.lengthM }),
     ...(piece.kind === "leaderboard" && { rows: SAMPLE_ROWS }),
+    sponsor: pieceSponsor(piece, theme),
   };
 }
 
 export type PieceTemplate = Omit<SetupPiece, "id" | "position" | "rotationDeg" | "lift">;
-/** Everything that can be placed: the ready-made stands, then the other tournament pieces. */
+/** Everything that can be placed: the ready-made stands, then the other tournament pieces. Every new piece starts plain. */
 export const PIECE_CHOICES: { key: string; label: string; make(): PieceTemplate }[] = [
-  ...GRANDSTAND_PRESETS.map((preset) => ({ key: preset.key, label: preset.label, make: (): PieceTemplate => ({ kind: "grandstand", stand: { ...preset.spec } }) })),
-  { key: "tent", label: "Hospitality tent", make: () => ({ kind: "hospitality_tent", size: "large" }) },
-  { key: "tent-small", label: "Small tent", make: () => ({ kind: "hospitality_tent", size: "small" }) },
-  { key: "leaderboard", label: "Leaderboard", make: () => ({ kind: "leaderboard" }) },
-  { key: "tv-tower", label: "TV tower", make: () => ({ kind: "tv_tower" }) },
-  { key: "flags", label: "Flag row", make: () => ({ kind: "flags", lengthM: 10 }) },
-  { key: "tee-backdrop", label: "Tee backdrop", make: () => ({ kind: "tee_backdrop", lengthM: 6 }) },
+  ...GRANDSTAND_PRESETS.map((preset) => ({ key: preset.key, label: preset.label, make: (): PieceTemplate => ({ kind: "grandstand", stand: { ...preset.spec }, sponsor: "none" }) })),
+  { key: "tent", label: "Hospitality tent", make: () => ({ kind: "hospitality_tent", size: "large", sponsor: "none" }) },
+  { key: "tent-small", label: "Small tent", make: () => ({ kind: "hospitality_tent", size: "small", sponsor: "none" }) },
+  { key: "leaderboard", label: "Leaderboard", make: () => ({ kind: "leaderboard", sponsor: "none" }) },
+  { key: "tv-tower", label: "TV tower", make: () => ({ kind: "tv_tower", sponsor: "none" }) },
+  { key: "flags", label: "Flag row", make: () => ({ kind: "flags", lengthM: 10, sponsor: "none" }) },
+  { key: "tee-backdrop", label: "Tee backdrop", make: () => ({ kind: "tee_backdrop", lengthM: 6, sponsor: "none" }) },
 ];
