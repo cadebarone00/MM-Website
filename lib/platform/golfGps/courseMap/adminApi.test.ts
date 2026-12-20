@@ -308,6 +308,9 @@ test("saving a tournament layout checks it first, then stores it for the signed-
     assert.equal((await refusedSave.send("PUT", `/${COURSE_ID}/tournament`, bad)).status, 400);
     assert.deepEqual(refusedSave.calls, []);
   }
+  const beyond = setup();   // the test course has 18 holes
+  assert.equal((await beyond.send("PUT", `/${COURSE_ID}/tournament`, { ...good, pieces: [{ ...PIECE, views: [{ hole: 19, lookAt: "tee" }] }] })).status, 400);
+  assert.deepEqual(beyond.calls, []);
   assert.equal((await setup().send("PUT", "/00000000-0000-4000-8000-000000000000/tournament", good)).status, 404);
   assert.equal((await setup({ deps: { authorize: async () => ({ status: "forbidden" }) } }).send("PUT", `/${COURSE_ID}/tournament`, good)).status, 403);
 

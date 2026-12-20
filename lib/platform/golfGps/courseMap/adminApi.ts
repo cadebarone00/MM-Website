@@ -135,8 +135,8 @@ async function route(request: Request, segments: string[], deps: CourseAdminDeps
     return reply({ course: buildCourseView(found, state), tournament, tournamentSetUp });
   }
   if (area === "tournament" && segments.length === 2 && method === "PUT") {
-    await course();
-    const input = parseSetupInput(await readBody(request));
+    const found = await course();
+    const input = parseSetupInput(await readBody(request), found.holeCount);
     return reply({ tournament: await deps.store.saveTournament(id, input, userId) });
   }
   if (area === "features" && segments.length === 2 && method === "PUT") {

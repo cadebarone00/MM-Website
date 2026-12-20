@@ -1,5 +1,6 @@
 import type { CourseView } from "../platform/golfGps/courseMap/courseView";
-import type { Position } from "../platform/golfGps/courseMap/features";
+import type { CourseMapFeature, Position } from "../platform/golfGps/courseMap/features";
+import { insideFeature, polygonsOf } from "../platform/golfGps/shots/lie";
 import { GRANDSTAND_PRESETS, grandstandSpec, type GrandstandSpec } from "./grandstands";
 import type { Structure } from "./tournament";
 
@@ -10,6 +11,14 @@ import type { Structure } from "./tournament";
 export const PIECE_KINDS = ["grandstand", "hospitality_tent", "leaderboard", "tv_tower", "flags", "tee_backdrop"] as const;
 export type PieceKind = typeof PIECE_KINDS[number];
 export type SetupTheme = "maroonMasters" | "balata";
+
+/** What a grandstand's view is aimed at on a hole. */
+export const LOOK_ATS = ["tee", "fairway", "green"] as const;
+export type LookAt = typeof LOOK_ATS[number];
+/** A hole a grandstand watches, and what it looks at there. */
+export interface StandView { hole: number; lookAt: LookAt }
+/** Most holes a course layout can name when the course's own hole count isn't known. */
+const MOST_HOLES = 36;
 
 export interface SetupPiece {
   id: string;
@@ -22,6 +31,8 @@ export interface SetupPiece {
   lift: number;
   /** A grandstand's own settings. */
   stand?: GrandstandSpec;
+  /** Grandstands only: the holes it watches, sorted by hole, absent when none. */
+  views?: StandView[];
   size?: "small" | "medium" | "large";
   lengthM?: number;
 }
@@ -54,7 +65,23 @@ const round = (v: number, step: number) => Math.round(v / step) * step;
 export const tidyRotation = (deg: number) => { const r = round(((deg % 360) + 360) % 360, .1); return r >= 360 ? 0 : Number(r.toFixed(1)); };
 export const tidyLift = (m: number) => Number(clamp(round(m, .01), SETUP_LIMITS.lift[0], SETUP_LIMITS.lift[1]).toFixed(2));
 
-function parsePiece(raw: unknown, seen: Set<string>): SetupPiece {
+/** Checks a grandstand's views: whole hole numbers on this course, a known thing to look at, each hole once. Sorted by hole; empty = none. */
+function parseViews(raw: unknown, holeCount: number): StandView[] | undefined {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw)) throw new SetupInputError("A grandstand's views aren't valid.");
+  const seenHoles = new Set<number>();
+  const views = raw.map((v): StandView => {
+    if (!isObject(v) || !Number.isInteger(v.hole) || (v.hole as number) < 1 || !LOOK_ATS.includes(v.lookAt as LookAt)) throw new SetupInputError("A grandstand's views aren't valid.");
+    const hole = v.hole as number;
+    if (hole > holeCount) throw new SetupInputError(`Hole ${hole} isn't on this course.`);
+    if (seenHoles.has(hole)) throw new SetupInputError(`A grandstand watches hole ${hole} twice.`);
+    seenHoles.add(hole);
+    return { hole, lookAt: v.lookAt as LookAt };
+  });
+  return views.length > 0 ? views.sort((a, b) => a.hole - b.hole) : undefined;
+}
+
+function parsePiece(raw: unknown, seen: Set<string>, holeCount: number): SetupPiece {
   if (!isObject(raw)) throw new SetupInputError("A piece isn't valid.");
   const { id, kind, position, rotationDeg, lift } = raw;
   if (typeof id !== "string" || !/^[a-z0-9-]{6,40}$/i.test(id) || seen.has(id)) throw new SetupInputError("A piece has a bad or repeated id.");
@@ -64,8 +91,11 @@ function parsePiece(raw: unknown, seen: Set<string>): SetupPiece {
     || Math.abs(position[0]) > 180 || Math.abs(position[1]) > 90 || (position[0] === 0 && position[1] === 0)) throw new SetupInputError("A piece isn't on the map.");
   if (!finite(rotationDeg) || !finite(lift)) throw new SetupInputError("A piece's turn or height isn't a number.");
   const piece: SetupPiece = { id, kind: kind as PieceKind, position: [position[0], position[1]], rotationDeg: tidyRotation(rotationDeg), lift: tidyLift(lift) };
-  if (piece.kind === "grandstand") piece.stand = grandstandSpec(isObject(raw.stand) ? raw.stand as Partial<GrandstandSpec> : {});
-  else {
+  if (piece.kind === "grandstand") {
+    piece.stand = grandstandSpec(isObject(raw.stand) ? raw.stand as Partial<GrandstandSpec> : {});
+    const views = parseViews(raw.views, holeCount);
+    if (views) piece.views = views;
+  } else {
     if (SIZES.includes(raw.size as typeof SIZES[number])) piece.size = raw.size as SetupPiece["size"];
     if (finite(raw.lengthM)) piece.lengthM = clamp(raw.lengthM, 3, 60);
   }
@@ -73,7 +103,7 @@ function parsePiece(raw: unknown, seen: Set<string>): SetupPiece {
 }
 
 /** Checks a layout sent for saving and tidies its numbers. Throws SetupInputError on anything that isn't one. */
-export function parseSetupInput(raw: unknown): SetupInput {
+export function parseSetupInput(raw: unknown, holeCount = MOST_HOLES): SetupInput {
   if (!isObject(raw)) throw new SetupInputError("That isn't a layout.");
   const name = typeof raw.name === "string" ? raw.name.trim() : "";
   if (name.length < 1 || name.length > SETUP_LIMITS.name) throw new SetupInputError(`Give the layout a name of 1 to ${SETUP_LIMITS.name} letters.`);
@@ -83,7 +113,7 @@ export function parseSetupInput(raw: unknown): SetupInput {
   if (raw.pieces.length > SETUP_LIMITS.pieces) throw new SetupInputError(`A course can hold ${SETUP_LIMITS.pieces} pieces at most.`);
   if (!Number.isInteger(raw.expectedVersion) || (raw.expectedVersion as number) < 0) throw new SetupInputError("That isn't a layout.");
   const seen = new Set<string>();
-  return { name, theme: raw.theme, official: raw.official, show: raw.show, pieces: raw.pieces.map((p) => parsePiece(p, seen)), expectedVersion: raw.expectedVersion as number };
+  return { name, theme: raw.theme, official: raw.official, show: raw.show, pieces: raw.pieces.map((p) => parsePiece(p, seen, Math.min(holeCount, MOST_HOLES))), expectedVersion: raw.expectedVersion as number };
 }
 
 /** The pieces close enough to a hole to be drawn while looking at it. A hole with no line drawn yet shows them all. */
@@ -103,6 +133,39 @@ export function piecesNear(view: CourseView, pieces: SetupPiece[], hole: number)
     }
     return false;
   });
+}
+
+export interface HoleEnds { hole: number; tee: Position; green: Position }
+
+/** Each hole's tee and green, taken as the first and last point of its hole line. Holes without a line of 2+ points are left out. */
+export function viewTargets(view: CourseView): HoleEnds[] {
+  const ends: HoleEnds[] = [];
+  for (const h of view.holes) {
+    const feature = h.features.find((f) => f.kind === "hole_line" && f.geometry.type === "LineString");
+    const line = feature?.geometry.type === "LineString" ? feature.geometry.coordinates : [];
+    if (line.length >= 2) ends.push({ hole: h.number, tee: line[0], green: line[line.length - 1] });
+  }
+  return ends;
+}
+
+/** The view a newly dropped grandstand should start with: the tee or green nearest it, by real ground distance. Never "fairway". */
+export function suggestView(ends: HoleEnds[], position: Position): { view: StandView; target: Position } | null {
+  const meters = Math.PI * 6371008.8 / 180, c = Math.cos(position[1] * Math.PI / 180);
+  let best: { view: StandView; target: Position } | null = null, bestDistance = Infinity;
+  for (const end of ends) for (const lookAt of ["tee", "green"] as const) {
+    const target = end[lookAt], d = Math.hypot((target[0] - position[0]) * meters * c, (target[1] - position[1]) * meters);
+    if (d < bestDistance) { bestDistance = d; best = { view: { hole: end.hole, lookAt }, target }; }
+  }
+  return best;
+}
+
+/** True only when the course has a boundary drawn and the spot is inside none of its boundary shapes. */
+export function outsideBoundary(view: CourseView, position: Position): boolean {
+  const boundaries = new Map<string, CourseMapFeature>();
+  for (const h of view.holes) for (const f of h.features) if (f.kind === "course_boundary" && polygonsOf(f).length > 0) boundaries.set(f.id, f);
+  if (boundaries.size === 0) return false;
+  const point = { lat: position[1], lng: position[0] };
+  return ![...boundaries.values()].some((b) => insideFeature(point, b));
 }
 
 const SAMPLE_ROWS = [{ name: "Player A", score: -3 }, { name: "Player B", score: 0 }, { name: "Player C", score: 2 }];

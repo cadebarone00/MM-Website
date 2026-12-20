@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { CourseView } from "../platform/golfGps/courseMap/courseView";
-import { EMPTY_SETUP, parseSetupInput, PIECE_CHOICES, piecesNear, pieceStructure, SetupInputError, tidyLift, tidyRotation, type SetupPiece } from "./tournamentSetup";
+import { EMPTY_SETUP, outsideBoundary, parseSetupInput, PIECE_CHOICES, piecesNear, pieceStructure, SetupInputError, suggestView, tidyLift, tidyRotation, viewTargets, type SetupPiece } from "./tournamentSetup";
 
 const piece = (extra: Record<string, unknown> = {}) => ({ id: "piece-0001", kind: "grandstand", position: [-116.4, 33.8], rotationDeg: 90, lift: 0, ...extra });
 const layout = (extra: Record<string, unknown> = {}) => ({ name: "Maroon Masters", theme: "maroonMasters", official: true, show: true, pieces: [piece()], expectedVersion: 0, ...extra });
@@ -64,4 +64,55 @@ test("every piece on offer is a valid piece with its own key", () => {
   // Two stands made from one choice never share their settings object.
   assert.notEqual(PIECE_CHOICES[0].make().stand, PIECE_CHOICES[0].make().stand);
   assert.deepEqual([EMPTY_SETUP.version, EMPTY_SETUP.pieces.length], [0, 0]);
+});
+
+test("views: a grandstand keeps tidy views, sorted by hole", () => {
+  const parsed = parseSetupInput(layout({ pieces: [piece({ views: [{ hole: 3, lookAt: "tee" }, { hole: 2, lookAt: "green" }] })] }), 18);
+  assert.deepEqual(parsed.pieces[0].views, [{ hole: 2, lookAt: "green" }, { hole: 3, lookAt: "tee" }]);
+});
+test("views: a layout saved before views existed still loads, and an empty list is dropped", () => {
+  assert.equal(parseSetupInput(layout()).pieces[0].views, undefined);
+  assert.equal(parseSetupInput(layout({ pieces: [piece({ views: [] })] })).pieces[0].views, undefined);
+});
+test("views: bad ones are refused", () => {
+  const withViews = (views: unknown) => layout({ pieces: [piece({ views })] });
+  refused(withViews("x"));
+  refused(withViews([{ hole: 0, lookAt: "tee" }]));
+  refused(withViews([{ hole: 2.5, lookAt: "tee" }]));
+  refused(withViews([{ hole: 2, lookAt: "pond" }]));
+  refused(withViews([{ hole: 2, lookAt: "tee" }, { hole: 2, lookAt: "green" }]));
+  assert.throws(() => parseSetupInput(withViews([{ hole: 19, lookAt: "tee" }]), 18), SetupInputError);
+  assert.doesNotThrow(() => parseSetupInput(withViews([{ hole: 19, lookAt: "tee" }])));   // no count given: up to 36
+  refused(withViews([{ hole: 37, lookAt: "tee" }]));
+});
+test("views: only grandstands carry them", () => {
+  const tent = { id: "piece-0002", kind: "hospitality_tent", position: [-116.4, 33.8], rotationDeg: 0, lift: 0, views: [{ hole: 2, lookAt: "green" }] };
+  assert.equal(parseSetupInput(layout({ pieces: [tent] })).pieces[0].views, undefined);
+});
+test("suggestView picks the nearest tee or green, and nothing when no hole has a line", () => {
+  const ends = [{ hole: 2, tee: [-116.40, 33.80] as [number, number], green: [-116.40, 33.803] as [number, number] },
+                { hole: 3, tee: [-116.4003, 33.8032] as [number, number], green: [-116.40, 33.806] as [number, number] }];
+  assert.deepEqual(suggestView(ends, [-116.4001, 33.8030])?.view, { hole: 2, lookAt: "green" });
+  assert.deepEqual(suggestView(ends, [-116.4003, 33.8033])?.view, { hole: 3, lookAt: "tee" });
+  assert.equal(suggestView([], [-116.4, 33.8]), null);
+});
+
+const line = (coordinates: number[][]) => ({ kind: "hole_line", geometry: { type: "LineString", coordinates } });
+const boundary = (coordinates: number[][][]) => ({ id: "b1", kind: "course_boundary", geometry: { type: "Polygon", coordinates } });
+const viewOf = (holes: { number: number; features: unknown[] }[]) => ({ holes } as unknown as CourseView);
+
+test("viewTargets lists each hole's tee and green, leaving out holes with no usable line", () => {
+  const view = viewOf([
+    { number: 1, features: [line([[-116.4, 33.8], [-116.4, 33.801], [-116.4, 33.802]])] },
+    { number: 2, features: [] },
+    { number: 3, features: [line([[-116.4, 33.8]])] },
+  ]);
+  assert.deepEqual(viewTargets(view), [{ hole: 1, tee: [-116.4, 33.8], green: [-116.4, 33.802] }]);
+});
+test("outsideBoundary is true only when the course has a boundary and the spot is outside all of them", () => {
+  const ring = [[-116.41, 33.79], [-116.39, 33.79], [-116.39, 33.81], [-116.41, 33.81], [-116.41, 33.79]];
+  const withBoundary = viewOf([{ number: 1, features: [boundary([ring])] }]);
+  assert.equal(outsideBoundary(viewOf([{ number: 1, features: [] }]), [-116.2, 33.5]), false);
+  assert.equal(outsideBoundary(withBoundary, [-116.4, 33.8]), false);
+  assert.equal(outsideBoundary(withBoundary, [-116.3, 33.8]), true);
 });
