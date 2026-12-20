@@ -89,7 +89,11 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
   scene.fog = null;
   let dirty = true; // something moved or loaded: draw again
   const controls = new OrbitControls(camera, renderer.domElement);
-  controls.addEventListener("change", () => { dirty = true; });
+  // Stage (HQ whole course, owner 2026-12-20), "moving mode": while the camera moves, frames are drawn with fewer
+  // pixels so it stays smooth; about a sixth of a second after it stops, one full-sharpness frame is drawn.
+  const sharpRatio = Math.min(window.devicePixelRatio, 2), movingRatio = Math.min(sharpRatio, 0.7);
+  let cameraMoved = false, soft = false, lastMoveAt = 0;
+  controls.addEventListener("change", () => { dirty = true; cameraMoved = true; });
   if (phone) { controls.enablePan = false; controls.rotateSpeed = 0.5; }
   controls.target.set(0, 0, 0);
   controls.maxPolarAngle = Math.PI * 0.47;
@@ -649,8 +653,19 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
     }
     return mergeGeometries(parts);
   })();
-  instanced(new T.CylinderGeometry(0.2, 0.3, 1, 8).translate(0, 0.5, 0), new T.MeshStandardMaterial({ color: "#8a7759", roughness: 1 }), palms, (t) => [t.x, g(t), -t.y, 1, t.height - 0.4, 1]);
-  instanced(frond, fronds, palms, (t) => [t.x, g(t) + t.height - 0.5, -t.y, Math.max(3.8, t.crown * 1.5), Math.max(3.8, t.crown * 1.5), Math.max(3.8, t.crown * 1.5)], true);
+  const palmTrunk = new T.CylinderGeometry(0.2, 0.3, 1, 8).translate(0, 0.5, 0), palmBark = new T.MeshStandardMaterial({ color: "#8a7759", roughness: 1 });
+  const plantPalms = (list: Tree[]) => {
+    instanced(palmTrunk, palmBark, list, (t) => [t.x, g(t), -t.y, 1, t.height - 0.4, 1]);
+    instanced(frond, fronds, list, (t) => [t.x, g(t) + t.height - 0.5, -t.y, Math.max(3.8, t.crown * 1.5), Math.max(3.8, t.crown * 1.5), Math.max(3.8, t.crown * 1.5)], true);
+  };
+  if (stage) { // Stage (HQ whole course, owner 2026-12-20): palms in ground squares too, so the ones off screen are skipped
+    const bySquare = new Map<string, Tree[]>();
+    for (const t of palms) {
+      const key = `${Math.floor(t.x / 240)},${Math.floor(t.y / 240)}`, list = bySquare.get(key);
+      if (list) list.push(t); else bySquare.set(key, [t]);
+    }
+    for (const list of bySquare.values()) plantPalms(list);
+  } else plantPalms(palms);
 
   // ---- Hole-by-hole GPS view (owner 2026-12-18) ----
   // lng-lat -> local meters (x east, y north) and -> three.js position on the ground.
@@ -843,6 +858,11 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
     controls.update();
     frame = requestAnimationFrame(tick);
     if (phone && !dirty) return;
+    if (stage) { // moving mode (see sharpRatio above)
+      const now = performance.now();
+      if (cameraMoved) { cameraMoved = false; lastMoveAt = now; if (!soft) { soft = true; renderer.setPixelRatio(movingRatio); } }
+      else if (soft && now - lastMoveAt > 160) { soft = false; renderer.setPixelRatio(sharpRatio); dirty = true; }
+    }
     if (stage && !dirty) return; // Stage (HQ whole course, owner 2026-12-20): an idle view does no graphics work
     dirty = false;
     if (topCam) { drawTop(topCam); return; } // Top-down scoring view (owner 2026-12-19)
@@ -909,7 +929,27 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
         sheet.computeVertexNormals();
         return sheet;
       };
-      const geo = draped(2);
+      // Stage (HQ whole course, owner 2026-12-20): the near sheet sits exactly on the ground's own grid (same corners,
+      // same triangles, 0.2 m up), so it hugs the ground with a quarter of the triangles of the 2 m sheet. The picture
+      // still covers its own box: the sheet is a little bigger and the soft edge hides the extra.
+      const onGroundGrid = () => {
+        const sx = width / (columns - 1), sz = depth / (rows - 1), west = b.cx - b.side / 2, south = b.cy - b.side / 2;
+        const i0 = Math.max(0, Math.floor((west + width / 2) / sx)), i1 = Math.min(columns - 1, Math.ceil((west + b.side + width / 2) / sx));
+        const j0 = Math.max(0, Math.floor((south + depth / 2) / sz)), j1 = Math.min(rows - 1, Math.ceil((south + b.side + depth / 2) / sz));
+        if (i1 <= i0 || j1 <= j0) return draped(2);
+        const xa = i0 * sx - width / 2, xb = i1 * sx - width / 2, ya = j0 * sz - depth / 2, yb = j1 * sz - depth / 2;
+        const sheet = new T.PlaneGeometry(xb - xa, yb - ya, i1 - i0, j1 - j0);
+        sheet.rotateX(-Math.PI / 2); sheet.translate((xa + xb) / 2, 0, -(ya + yb) / 2);
+        const gp = sheet.getAttribute("position"), uv = sheet.getAttribute("uv");
+        for (let i = 0; i < gp.count; i++) {
+          const x = gp.getX(i), north = -gp.getZ(i);
+          gp.setY(i, groundAt(x, north) + 0.2);
+          uv.setXY(i, (x - west) / b.side, (north - south) / b.side);
+        }
+        sheet.computeVertexNormals();
+        return sheet;
+      };
+      const geo = done ? onGroundGrid() : draped(2);
       // No depth writing: overlapping pictures blend in order instead of flickering against each other.
       const mesh = new T.Mesh(geo, new T.MeshStandardMaterial({ map: tex, alphaMap: edgeFade, transparent: true, depthWrite: false, roughness: 0.95,
         polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }));
