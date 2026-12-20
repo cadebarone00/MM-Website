@@ -37,7 +37,41 @@ const refused = (code: CourseMapStoreError["code"]) => (e: unknown) => e instanc
 
 test("a new course has no shapes, no layer choices and version 0", async () => {
   const { store, courseId } = await database();
-  assert.deepEqual(await store.load(courseId), { features: [], layers: {}, version: 0, scorecardOverrides: [] });
+  assert.deepEqual(await store.load(courseId), { features: [], layers: {}, version: 0, scorecardOverrides: [], gpsScoringReady: false });
+});
+
+test("the GPS scoring switch round-trips, and survives course_map_features.sql being run again", async () => {
+  const { store, courseId, db } = await database();
+  await db.exec(readFileSync("supabase/course_gps_scoring_ready.sql", "utf8"));
+  assert.equal((await store.load(courseId)).gpsScoringReady, false);
+  await store.setGpsScoringReady(courseId, true);
+  const on = await store.load(courseId);
+  assert.equal(on.gpsScoringReady, true);
+  assert.equal(on.version, 1);
+  await db.exec(SQL());
+  assert.equal((await store.load(courseId)).gpsScoringReady, true);
+  await db.exec(readFileSync("supabase/course_gps_scoring_ready.sql", "utf8")); // safe to run twice
+  assert.equal((await store.load(courseId)).gpsScoringReady, true);
+  await store.setGpsScoringReady(courseId, false);
+  assert.equal((await store.load(courseId)).gpsScoringReady, false);
+  await assert.rejects(store.setGpsScoringReady("99999999-9999-4999-8999-999999999999", true), refused("not_found"));
+  const { rows } = await db.query<{ open: boolean }>("select has_function_privilege('anon', 'public.set_course_gps_scoring_ready(uuid, boolean)', 'execute') as open");
+  assert.equal(rows[0].open, false);
+});
+
+test("both SQL files define get_course_map exactly the same way", () => {
+  const definition = (file: string) => {
+    const match = readFileSync(file, "utf8").match(/create or replace function public\.get_course_map\(p_course uuid\)[\s\S]*?\$\$;/);
+    assert.ok(match, file);
+    return match[0].replace(/\s+/g, " ").trim();
+  };
+  assert.equal(definition("supabase/course_gps_scoring_ready.sql"), definition("supabase/course_map_features.sql"));
+});
+
+test("the GPS scoring switch reports not set up until its SQL file is run", async () => {
+  const { store, courseId } = await database();
+  await assert.rejects(store.setGpsScoringReady(courseId, true), refused("not_set_up"));
+  assert.equal((await store.load(courseId)).gpsScoringReady, false);
 });
 
 test("saving into a layer that is still OpenStreetMap's is refused", async () => {

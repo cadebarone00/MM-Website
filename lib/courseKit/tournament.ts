@@ -1,6 +1,7 @@
 import type {CourseView} from "../platform/golfGps/courseMap/courseView";
 import type {Position} from "../platform/golfGps/courseMap/features";
 import {uniqueFeatures,polygonCoordinates,inPolygon,boundsOf,type XY,type Polygon} from "./model";
+import type {GrandstandSpec} from "./grandstands";
 
 export type StructureType="grandstand"|"hospitality_tent"|"leaderboard"|"tee_sign"|"rope_line"|"tee_backdrop"|"tv_tower"|"flags";
 export interface Structure {
@@ -15,6 +16,14 @@ export interface Structure {
   /** WGS84 path for rope_line. */
   path?:Position[];
   roof?:boolean;
+  /** Set on pieces placed by hand in the Tournament Builder: lets the renderer find, move and rebuild one piece. */
+  id?:string;
+  /** Meters up (or down) from where the piece settles on the ground by itself. */
+  lift?:number;
+  /** A hand-placed grandstand's own settings; used instead of size / lengthM / roof. */
+  stand?:Partial<GrandstandSpec>;
+  /** Placed by hand: never hidden for being close to a green, fairway or tree. */
+  placed?:boolean;
 }
 export interface TournamentTheme {primary:string;trim:string;text:string;accent:string;wordmark:string}
 export const TOURNAMENT_THEMES:Record<"balata"|"maroonMasters",TournamentTheme>={

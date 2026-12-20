@@ -60,6 +60,29 @@ export function metersToOutline(point: GolfCoordinate, feature: CourseMapFeature
 }
 
 /**
+ * The outline ring of the green that holds the pin, else the one whose outline is nearest it. Each MultiPolygon part
+ * is judged on its own; parts with an empty outline are skipped. The one green finder: the card and the map both use it.
+ */
+export function greenOutline(features: CourseMapFeature[], pin: GolfCoordinate): Position[] | null {
+  const parts = features.filter((f) => f.kind === "green").flatMap((f) =>
+    polygonsOf(f).filter((rings) => rings[0]?.length).map((rings) => ({ outline: rings[0], shape: { ...f, geometry: { type: "Polygon" as const, coordinates: rings } } })));
+  const holder = parts.find((p) => insideFeature(pin, p.shape));
+  if (holder) return holder.outline;
+  let nearest: (typeof parts)[number] | null = null, nearestMeters = Infinity;
+  for (const part of parts) {
+    const meters = metersToOutline(pin, part.shape);
+    if (meters < nearestMeters) { nearest = part; nearestMeters = meters; }
+  }
+  return nearest?.outline ?? null;
+}
+
+/** The middle of a shape's outline: halfway across its bounding box (simple, and on the green for any normal shape). */
+export function outlineCenter(outline: Position[]): GolfCoordinate {
+  const lngs = outline.map(([lng]) => lng), lats = outline.map(([, lat]) => lat);
+  return { lat: (Math.min(...lats) + Math.max(...lats)) / 2, lng: (Math.min(...lngs) + Math.max(...lngs)) / 2 };
+}
+
+/**
  * What a dot is lying on. `features` = one hole's shapes (HoleView.features, which already includes whole-course shapes).
  * First match wins: out of bounds, water, penalty area, sand, green, fringe (within FRINGE_YARDS of a green), tee,
  * fairway, else rough (with `surface` when it is in trees or bushes).

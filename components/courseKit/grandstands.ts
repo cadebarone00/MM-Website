@@ -67,9 +67,9 @@ function logoStrip(widthM: number, heightM: number, background: string, brand: S
   return texture;
 }
 
-export function createGrandstand(input: Partial<GrandstandSpec> = {}, groundAt?: (x: number, z: number) => number): GrandstandPart {
+export function createGrandstand(input: Partial<GrandstandSpec> = {}, groundAt?: (x: number, z: number) => number, lift = 0): GrandstandPart {
   const spec = grandstandSpec(input), d = standDims(spec), bend = standBend(spec), W = d.width, half = W / 2;
-  const fit = groundFit(groundAt ? [...standOutline(spec), { x: 0, z: 0 }].map(p => groundAt(p.x, p.z)) : []);
+  const fit = groundFit(groundAt ? [...standOutline(spec), { x: 0, z: 0 }].map(p => groundAt(p.x, p.z)) : [], lift);
   /** Heights below are counted from the stand's level floor; "base" is where the skirt stops, under the lowest ground. */
   const floor = fit.floor, base = fit.bottom - fit.floor;
   const group = new T.Group(); group.name = `grandstand-${spec.type}`;
@@ -231,11 +231,12 @@ export function createGrandstand(input: Partial<GrandstandSpec> = {}, groundAt?:
 
 /**
  * Stands a grandstand on the course: at a spot, turned to face a way, levelled on whatever ground is there.
- * "yaw" turns it clockwise seen from above, the same as every other tournament structure.
+ * "yaw" turns it clockwise seen from above, the same as every other tournament structure. "lift" raises it (or sinks
+ * it, below zero) by that many meters from where it settles by itself.
  */
-export function placeGrandstand(input: Partial<GrandstandSpec>, at: { x: number; z: number }, yaw: number, heightAt: (x: number, z: number) => number): GrandstandPart {
+export function placeGrandstand(input: Partial<GrandstandSpec>, at: { x: number; z: number }, yaw: number, heightAt: (x: number, z: number) => number, lift = 0): GrandstandPart {
   const spec = grandstandSpec(input), cos = Math.cos(yaw), sin = Math.sin(yaw), here = heightAt(at.x, at.z), s = spec.scale;
-  const part = createGrandstand(spec, (lx, lz) => (heightAt(at.x + (lx * cos + lz * sin) * s, at.z + (-lx * sin + lz * cos) * s) - here) / s);
+  const part = createGrandstand(spec, (lx, lz) => (heightAt(at.x + (lx * cos + lz * sin) * s, at.z + (-lx * sin + lz * cos) * s) - here) / s, lift / s);
   part.group.position.set(at.x, here, at.z); part.group.rotation.y = yaw; part.group.scale.setScalar(s);
   return part;
 }

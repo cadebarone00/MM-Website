@@ -5,7 +5,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import type { ChecklistItem, CourseView } from "@/lib/platform/golfGps/courseMap/courseView";
-import type { MapFeatureKind } from "@/lib/platform/golfGps/courseMap/features";
+import { kindName, type MapFeatureKind } from "@/lib/platform/golfGps/courseMap/features";
+import type { TournamentSetup } from "@/lib/courseKit/tournamentSetup";
 import { HqLoading } from "../HqUi";
 import s from "../hq.module.css";
 import c from "./coursePage.module.css";
@@ -15,7 +16,7 @@ import { CourseLocator } from "./CourseLocator";
 import { KIND_LABELS } from "./courseLabels";
 import { CourseMapEditor } from "./CourseMapEditor";
 import { CourseRouting } from "./CourseRouting";
-import { Kit3dTab } from "./Kit3dTab";
+import { Kit3dTab, type TournamentState } from "./Kit3dTab";
 import { HoleGpsPreview } from "./HoleGpsPreview";
 import { HoleSketch } from "./HoleSketch";
 import { ScorecardTab } from "./ScorecardTab";
@@ -44,8 +45,13 @@ export function CourseWorkspace({ courseId }: { courseId: string }) {
   /** The checklist row last clicked: the Map tab picks up that kind of shape so it can be edited. */
   const [focus, setFocus] = useState<{ kind: MapFeatureKind; n: number } | null>(null);
 
-  const reload = useCallback(() => courseApi<{ course: CourseView }>(`/${courseId}`)
-    .then(({ course }) => { setView(course); setError(""); })
+  /** The course's tournament layout (3D tab). Unsaved edits are kept here so they survive a visit to another tab. */
+  const [tournament, setTournament] = useState<TournamentState>({ saved: null, setUp: true, draft: null });
+  const onTournamentSaved = useCallback((saved: TournamentSetup) => setTournament((now) => ({ ...now, saved, draft: null })), []);
+  const onTournamentDraft = useCallback((draft: TournamentSetup | null) => setTournament((now) => now.draft === draft ? now : { ...now, draft }), []);
+
+  const reload = useCallback(() => courseApi<{ course: CourseView; tournament?: TournamentSetup | null; tournamentSetUp?: boolean }>(`/${courseId}`)
+    .then(({ course, tournament: saved, tournamentSetUp }) => { setView(course); setTournament((now) => ({ ...now, saved: saved ?? null, setUp: tournamentSetUp !== false })); setError(""); })
     .catch((e: Error) => setError(e.message)), [courseId]);
   useEffect(() => { void reload(); }, [reload]);
 
@@ -62,6 +68,7 @@ export function CourseWorkspace({ courseId }: { courseId: string }) {
     <Crumbs course={view.name} hole={hole?.number} />
     <header className={c.courseHeader}>
       <div><h1 className={s.pageTitle}>{view.name}</h1><p className={s.description}>{[view.city, view.state].filter(Boolean).join(", ") || "Location unknown"}</p></div>
+      {view.setUp && <GpsScoringSwitch view={view} courseId={courseId} reload={reload} />}
     </header>
     {!view.setUp && <p className={c.note} role="status">{NOT_SET_UP_NOTE} Until then you can look, but nothing you draw or fix can be saved.</p>}
     {error && <p className={s.toast} role="alert">{error}</p>}
@@ -84,7 +91,8 @@ export function CourseWorkspace({ courseId }: { courseId: string }) {
           {tab === "map" && <CourseMapEditor view={view} hole={hole} reload={reload} focus={focus} onNew3d={() => void reload().then(() => go({ tab: "3d" }))} />}
           {tab === "gps" && <HoleGpsPreview view={view} hole={hole} onHole={(n) => go({ hole: n })} />}
           {tab === "wrapped" && <HoleSketch view={view} hole={hole} />}
-          {tab === "3d" && <Kit3dTab view={view} hole={hole} onNew3d={() => void reload()} onEdit={() => go({ tab: "map" })} />}
+          {tab === "3d" && <Kit3dTab view={view} hole={hole} onNew3d={() => void reload()} onEdit={() => go({ tab: "map" })}
+            tournament={tournament} onTournamentSaved={onTournamentSaved} onTournamentDraft={onTournamentDraft} />}
           {(tab === "style" || tab === "shots") && <ComingSoonTab tab={tab} />}
         </section>
         {tab !== "route" && <aside className={c.checklist} aria-label={`Hole ${hole.number} checklist`}>
@@ -105,6 +113,34 @@ function Crumbs({ course, hole }: { course?: string; hole?: number }) {
     {course && <><ChevronRight size={12} /><span>{course}</span></>}
     {hole && <><ChevronRight size={12} /><span>Hole {hole}</span></>}
   </nav>;
+}
+
+/**
+ * The per-course "GPS scoring ready" switch. It can be turned on only when the course is fully drawn; turning it off
+ * always works. A switched-on course that a later edit left incomplete shows a warning and what it now needs.
+ */
+function GpsScoringSwitch({ view, courseId, reload }: { view: CourseView; courseId: string; reload: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const { canTurnOn, problems, boundaryProblem } = view.gpsScoring;
+  const on = view.gpsScoringReady;
+  const save = (ready: boolean) => {
+    setBusy(true);
+    courseApi(`/${courseId}/gps-scoring`, { method: "PUT", body: { ready } })
+      .then(() => { setError(""); return reload(); })
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setBusy(false));
+  };
+  const lines = [...problems.map((p) => `Hole ${p.hole}: ${p.missing.map(kindName).join(", ")}`), ...(boundaryProblem ? [boundaryProblem] : [])];
+  return <div className={c.gpsScoring}>
+    <label className={c.gpsScoringToggle} data-on={on}>
+      <input type="checkbox" checked={on} disabled={busy || (!on && !canTurnOn)} onChange={(e) => save(e.target.checked)} />
+      <span>GPS scoring ready</span>
+    </label>
+    {on && !canTurnOn && <p className={c.gpsScoringWarning} role="status">An edit left this course not fully drawn, so GPS scoring is off until it is fixed.</p>}
+    {!canTurnOn && lines.length > 0 && <ul className={c.gpsScoringProblems}>{lines.map((line) => <li key={line}>{line}</li>)}</ul>}
+    {error && <p className={c.gpsScoringWarning} role="alert">{error}</p>}
+  </div>;
 }
 
 function ChecklistRow({ item, current, onPick }: { item: ChecklistItem; current: boolean; onPick: () => void }) {

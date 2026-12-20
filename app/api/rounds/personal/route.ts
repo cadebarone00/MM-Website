@@ -11,6 +11,8 @@ import { pushPlayIslands } from "@/lib/notifications/playIslandPushServer";
 import { notifyPlayRoundChanged } from "@/lib/platform/liveSignalServer";
 import { pushFriendRoundFinished } from "@/lib/notifications/friendRoundPushes";
 import { attestCheck, attestProblem } from "@/lib/platform/playAttest";
+import { attachShots } from "@/lib/platform/roundShotsApi";
+import { listRoundShots } from "@/lib/platform/roundShotsServer";
 
 /**
  * Play a round → Submit & Save: saves the signed-in player's own card (player_rounds, source "personal"). In a shared
@@ -43,6 +45,8 @@ export async function POST(request: Request) {
       const problem = attestProblem(check, partnerName);
       if (problem) return NextResponse.json({ ok: false, code: "attest_mismatch", message: problem }, { status: 409 });
     }
+    // GPS scoring (plan 3): my dropped shots ride into the saved round. Never blocks the submit: any failure saves without shots.
+    if (shared) round = { ...round, holes: await withMyShots(user.id, startedAt, round.holes) };
     const saved = await saveMyPlayerRound(user.id, round, null);
     // Friends' live rounds: "finished" for me (and, for a scorekeeper's round, everyone whose card it saves).
     const finished = (profileId: string) => {
@@ -68,6 +72,17 @@ export async function POST(request: Request) {
     // Until supabase/player_rounds.sql is run, the save function doesn't exist yet.
     const notInstalled = error instanceof PlayerRoundSaveError && playerRoundSaveCode(error.databaseCode) === "not_installed";
     return NextResponse.json({ ok: false, code: notInstalled ? "not_installed" : "failed" }, { status: notInstalled ? 503 : 500 });
+  }
+}
+
+/** The card with my saved GPS shots attached; the card unchanged when shots aren't set up or fail to load. */
+async function withMyShots(profileId: string, roundId: string, holes: PlayerRound["holes"]): Promise<PlayerRound["holes"]> {
+  try {
+    const shots = await listRoundShots(profileId, "play", roundId);
+    return shots === "not_set_up" ? holes : attachShots(holes, shots);
+  } catch (error) {
+    console.error("Loading GPS shots for the saved round failed:", error instanceof Error ? error.message : error);
+    return holes;
   }
 }
 

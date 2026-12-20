@@ -111,8 +111,18 @@ The GPS scoring screen for that hole shows **Pin not set** (or **Tee not set**) 
 - A small magnifier above the finger is recommended so the finger does not hide the dot. *(builder's call)*
 
 ### 5.5 Penalties
-- Dot in water or a penalty area: the app asks "Penalty?" Yes adds one stroke, and the player then drops the spot they played the next shot from.
-- Out of bounds or lost ball: a **Lost / OB** button adds the penalty and the next shot starts from where the last one was hit. (A dot dropped in an out-of-bounds shape asks the same thing.)
+*Rewritten, owner 2026-12-19. Replaces the old "Penalty?" Yes / No and the Lost / OB button.* Every penalty is 1 stroke.
+- **Dot out of bounds** (in an out-of-bounds shape, or outside the course boundary): the app asks **Out of Bounds** with **Stroke and Distance** and **Cancel**.
+  - Stroke and Distance: the shot is added out of bounds with a 1-stroke penalty, and the next shot starts where this one was hit.
+  - Cancel: nothing is added; the dot disappears.
+- **Dot in water or a penalty area**: the app asks **Penalty Area** with **Drop**, **Stroke and Distance**, **Play Shot** and **Cancel**.
+  - Drop: the shot is added with a 1-stroke penalty, and the player then drops the spot they played the next shot from (a spot on the green counts as the fringe).
+  - Stroke and Distance: the shot is added with a 1-stroke penalty, and the next shot starts where this one was hit.
+  - Play Shot: the shot is added with no penalty, and the next shot is played from where it lies.
+  - Cancel: nothing is added.
+- **Penalty button**: always on the Shots screen, for the last dropped shot. It asks **Penalty** with **Drop**, **Stroke and Distance** and **Cancel**, which work as above but on that shot. It is greyed out when there is no shot yet, the hole is done, a question is open, a drop spot is waiting to be placed, the last shot already has a penalty, the last shot is holed or is a putt, or the last shot has no spot (an old saved lost ball).
+- **Lost ball**: there is no Lost Ball button. The player drops a dot about where the ball was lost, then taps Penalty, then Stroke and Distance.
+- Undo removes the last shot with its penalty. A moved dot may not cross a penalty line; to change a penalty, tap Undo and drop the shot again.
 
 ### 5.6 The green, holing out and the hole rundown
 - When a dot lands on the green, the app asks **"Putting?"**

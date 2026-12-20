@@ -68,6 +68,12 @@ test("on flat ground the floor sits just above it; on a slope it clears the high
   near(slope.floor, 2.3); near(slope.bottom, -2.3);
 });
 
+test("lifting or sinking a stand moves its floor, and the skirt still reaches under the lowest ground", () => {
+  const sunk = groundFit([0, 2, -1], -1), raised = groundFit([0, 2, -1], 3);
+  near(sunk.floor, 1.1); near(sunk.bottom, -1.5); near(raised.floor, 5.1); near(raised.bottom, -1.5);
+  near(groundFit([0], NaN).floor, .1);
+});
+
 test("stair aisles: none on a short stand, then spread evenly", () => {
   assert.deepEqual(standAisles(8), []);
   assert.deepEqual(standAisles(16), [0]);

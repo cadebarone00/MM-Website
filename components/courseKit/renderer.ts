@@ -5,7 +5,8 @@ import { buildKitModel, holeFrame } from "@/lib/courseKit/model";
 import { mappedGround } from "./ground";
 import { vegetation } from "./vegetation";
 import { desertSurroundings } from "./surroundings";
-import type {TournamentOptions} from "@/lib/courseKit/tournament";
+import type {Structure,TournamentOptions} from "@/lib/courseKit/tournament";
+import type {Position} from "@/lib/platform/golfGps/courseMap/features";
 import type {createTournament} from "./tournamentRenderer";
 import {createHeightAt,flatGround,holeFocus,type Area,type HeightAt,type TerrainTile} from "@/lib/courseKit/terrain";
 import {courseLook} from "@/lib/courseKit/surfaces";
@@ -17,7 +18,27 @@ import {solvePutt} from "@/lib/courseKit/putt";
 import {createPuttView} from "./puttView";
 
 export type CameraMode="tee"|"green"|"overhead"|"orbit"|"trees";
-export type CourseRenderer={setHole:(hole:number)=>void;camera:(mode:CameraMode)=>void;setTournament:(options?:TournamentOptions)=>Promise<void>;
+/** What the Tournament Builder hears back from the 3D view while it is building. */
+export type TournamentEditHandlers={
+  /** A placed piece was clicked. */
+  onPick:(id:string)=>void;
+  /** Bare ground was clicked: where, and which way a piece dropped there would turn to face the hole's green. */
+  onGround:(position:Position,facingDeg:number)=>void;
+  /** The picked piece was dragged to a new spot and let go. */
+  onMove:(id:string,position:Position)=>void;
+};
+export type TournamentEdit={
+  /** Handlers on = building: a click picks a piece or reports the ground, and dragging the picked piece moves it. Null = off. */
+  enable:(handlers:TournamentEditHandlers|null)=>void;
+  /** Which piece wears the gold ring and can be dragged. */
+  select:(id:string|null)=>void;
+  /** Cheap, for while a slider moves: slides, turns and lifts the piece without re-levelling it. */
+  preview:(structure:Structure)=>void;
+  /** Adds the piece, or rebuilds it properly on the ground. False = there is no tournament in the scene to add it to (it failed to load): set the whole tournament again. */
+  commit:(structure:Structure)=>Promise<boolean>;
+  remove:(id:string)=>void;
+};
+export type CourseRenderer={setHole:(hole:number)=>void;camera:(mode:CameraMode)=>void;setTournament:(options?:TournamentOptions)=>Promise<void>;tournamentEdit:TournamentEdit;
   /** Putt test: while on, a click on a green rolls a ball from there into the cup. */
   setPuttTest:(on:boolean)=>void;replayPutt:()=>void;dispose:()=>void};
 
@@ -32,7 +53,10 @@ export function createCourseRenderer(host:HTMLDivElement,view:CourseView,hole:nu
   const ownedTextures:T.Texture[]=[],ownedMaterials:T.Material[]=[];
   let frame=0,disposed=false,observer:ResizeObserver|null=null,removePuttListeners=()=>{};
   let tournament:Awaited<ReturnType<typeof createTournament>>|null=null,tournamentRequest=0;
-  async function setTournament(options?:TournamentOptions){
+  /** Settles when the tournament asked for last is in the scene (or failed), so a piece placed meanwhile waits for it. */
+  let tournamentLoading:Promise<void>=Promise.resolve(),afterTournament=()=>{};
+  function setTournament(options?:TournamentOptions){const run=loadTournament(options);tournamentLoading=run.then(afterTournament,()=>{});return run;}
+  async function loadTournament(options?:TournamentOptions){
     const request=++tournamentRequest;
     if(tournament){scene.remove(tournament.group);tournament.dispose();tournament=null;renderer.shadowMap.needsUpdate=true;}
     host.dataset.tournament="0";
@@ -50,7 +74,7 @@ export function createCourseRenderer(host:HTMLDivElement,view:CourseView,hole:nu
     const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(ownedMaterials);
     scene.traverse(o=>{if(o instanceof T.Mesh){geometries.add(o.geometry);(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>materials.add(m));if(o instanceof T.InstancedMesh)o.dispose();}if(o instanceof T.DirectionalLight)o.shadow.dispose();});
     geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());ownedTextures.forEach(t=>t.dispose());renderer.dispose();renderer.domElement.remove();
-    for(const key of ["ready","fps","trees","drawCalls","triangles","renderer","limited","tournament","photo","maroonKit"])delete host.dataset[key];
+    for(const key of ["ready","fps","trees","drawCalls","triangles","renderer","limited","tournament","photo","maroonKit","picked"])delete host.dataset[key];
   }
   function lost(e:Event){e.preventDefault();cancelAnimationFrame(frame);onError();}
   try{
@@ -136,19 +160,71 @@ export function createCourseRenderer(host:HTMLDivElement,view:CourseView,hole:nu
       else transition={from:camera.position.clone(),to,targetFrom:controls.target.clone(),target,time:now};
     }
     function endPutt(){puttView.clear();pins.pull(-1);puttCup=null;following=false;}
-    function down(e:PointerEvent){pressed={x:e.clientX,y:e.clientY};}
+    // ---- Tournament Builder: click a placed piece to pick it, drag the picked one over the ground, click bare ground to place.
+    let edit:TournamentEditHandlers|null=null,picked:string|null=null,drag:{id:string;dx:number;dz:number;moved:boolean;structure:Structure}|null=null;
+    const ringMaterial=new T.MeshBasicMaterial({color:"#e8c66a",transparent:true,opacity:.95,depthTest:false,side:T.DoubleSide});ownedMaterials.push(ringMaterial);
+    const ring=new T.Mesh(new T.RingGeometry(.975,1,96).rotateX(-Math.PI/2),ringMaterial);ring.name="picked-ring";ring.renderOrder=20;ring.visible=false;scene.add(ring);
+    /** The gold ring on the ground around the picked piece. Also keeps the page's piece count current. */
+    function showRing(){
+      const spot=edit&&picked?tournament?.spot(picked):null;ring.visible=!!spot;
+      if(spot){const r=spot.radius+1.5;ring.scale.set(r,1,r);ring.position.set(spot.x,heightAt(spot.x,spot.z)+.25,spot.z);}
+      host.dataset.tournament=String(tournament?.count??0);host.dataset.picked=spot&&picked?picked:"";
+    }
+    afterTournament=showRing;
+    function aim(e:PointerEvent){const box=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-box.left)/box.width*2-1,-((e.clientY-box.top)/box.height)*2+1);ray.setFromCamera(pointer,camera);}
+    const level=new T.Plane(new T.Vector3(0,1,0),0),levelHit=new T.Vector3();
+    /** Where the pointer meets the ground, found on level planes at the ground's own height: cheap enough for every mouse move. */
+    function groundUnder(startY:number){
+      let y=startY;
+      for(let i=0;i<4;i++){level.constant=-y;if(!ray.ray.intersectPlane(level,levelHit))return null;y=heightAt(levelHit.x,levelHit.z);}
+      return {x:levelHit.x,z:levelHit.z};
+    }
+    function pieceUnder(){const hit=tournament?ray.intersectObject(tournament.group,true)[0]:undefined;return hit&&tournament?tournament.idOf(hit.object):null;}
+    function endDrag(e:PointerEvent){
+      const done=drag;drag=null;controls.enabled=true;
+      if(done&&renderer.domElement.hasPointerCapture(e.pointerId))renderer.domElement.releasePointerCapture(e.pointerId);
+      return done;
+    }
+    function down(e:PointerEvent){
+      pressed={x:e.clientX,y:e.clientY};
+      if(!edit||!tournament||!picked)return;
+      aim(e);if(pieceUnder()!==picked)return;
+      const spot=tournament.spot(picked),structure=tournament.structureOf(picked);if(!spot||!structure)return;
+      const at=groundUnder(heightAt(spot.x,spot.z));if(!at)return;
+      // Holding the picked piece: the view stays still and the piece follows the pointer.
+      drag={id:picked,dx:spot.x-at.x,dz:spot.z-at.z,moved:false,structure};controls.enabled=false;renderer.domElement.setPointerCapture(e.pointerId);
+    }
+    function move(e:PointerEvent){
+      if(!drag||!pressed||!tournament)return;
+      if(!drag.moved&&Math.hypot(e.clientX-pressed.x,e.clientY-pressed.y)<=5)return;
+      const spot=tournament.spot(drag.id);aim(e);const at=groundUnder(spot?heightAt(spot.x,spot.z):0);if(!at)return;
+      drag.moved=true;drag.structure={...drag.structure,position:model.unproject({x:at.x+drag.dx,z:at.z+drag.dz})};
+      tournament.preview(drag.structure);showRing();
+    }
+    function cancel(e:PointerEvent){
+      const done=endDrag(e);pressed=null;
+      if(done?.moved){const built=tournament?.structureOf(done.id);if(built)tournament?.preview(built);showRing();}
+    }
     function up(e:PointerEvent){
-      const was=pressed;pressed=null;
-      if(!puttOn||!was||Math.hypot(e.clientX-was.x,e.clientY-was.y)>5)return;   // a drag is looking around, not a putt
-      const box=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-box.left)/box.width*2-1,-((e.clientY-box.top)/box.height)*2+1);
-      ray.setFromCamera(pointer,camera);const hit=ray.intersectObject(ground.group,true)[0];if(!hit)return;
+      const was=pressed,done=endDrag(e);pressed=null;
+      if(done?.moved){edit?.onMove(done.id,done.structure.position);return;}
+      if(!was||Math.hypot(e.clientX-was.x,e.clientY-was.y)>5)return;   // a drag is looking around, not a click
+      if(edit){
+        aim(e);const id=pieceUnder();if(id){edit.onPick(id);return;}
+        const struck=ray.intersectObject(ground.group,true)[0],at=struck?{x:struck.point.x,z:struck.point.z}:groundUnder(0);if(!at)return;
+        const green=holeFrame(model,view,selected).end;
+        edit.onGround(model.unproject(at),Math.atan2(green.x-at.x,green.z-at.z)*180/Math.PI);return;
+      }
+      if(!puttOn)return;
+      aim(e);const hit=ray.intersectObject(ground.group,true)[0];if(!hit)return;
       // The nearest cup, if the click is anywhere around its green.
       let nearest=-1,gap=45;pinSpots.forEach((p,i)=>{const d=Math.hypot(p.x-hit.point.x,p.z-hit.point.z);if(d<gap){gap=d;nearest=i;}});
       if(nearest<0)return;
       startPutt({x:hit.point.x,z:hit.point.z},nearest,performance.now());
     }
     renderer.domElement.addEventListener("pointerdown",down);renderer.domElement.addEventListener("pointerup",up);
-    removePuttListeners=()=>{renderer.domElement.removeEventListener("pointerdown",down);renderer.domElement.removeEventListener("pointerup",up);puttView.dispose();};
+    renderer.domElement.addEventListener("pointermove",move);renderer.domElement.addEventListener("pointercancel",cancel);
+    removePuttListeners=()=>{renderer.domElement.removeEventListener("pointerdown",down);renderer.domElement.removeEventListener("pointerup",up);renderer.domElement.removeEventListener("pointermove",move);renderer.domElement.removeEventListener("pointercancel",cancel);puttView.dispose();};
     function tick(now:number){
       if(disposed)return;frame=requestAnimationFrame(tick);if(document.hidden){measureStart=now;frames=0;return;}
       if(transition){const t=reduced?1:Math.min(1,(now-transition.time)/1100),s=t*t*(3-2*t);camera.position.lerpVectors(transition.from,transition.to,s);controls.target.lerpVectors(transition.targetFrom,transition.target,s);if(t===1)transition=null;}
@@ -168,10 +244,20 @@ export function createCourseRenderer(host:HTMLDivElement,view:CourseView,hole:nu
       const made=ground.setTerrain(focus?{heightAt,bounds:focus}:undefined);ownedTextures.push(...made.textures);ownedMaterials.push(...made.materials);
       endPutt();plants.setGround(heightAt);pins.setGround(greenSurface);maroonKit?.setGround(teeSurface);
       if(focus)loadPhoto("sharp",photoRequest(focus,model.origin,2048,"sharp"));
-      renderer.shadowMap.needsUpdate=true;
+      renderer.shadowMap.needsUpdate=true;showRing();
     }
-    return {setHole(n){if(n!==selected)groundTo(n);selected=n;cameraTo(mode);},camera(next){following=false;cameraTo(next);},setTournament,dispose,
-      setPuttTest(on){puttOn=on;host.style.cursor=on?"crosshair":"";if(!on)endPutt();},
+    const tournamentEdit:TournamentEdit={
+      enable(handlers){edit=handlers;if(!handlers){picked=null;drag=null;controls.enabled=true;}host.style.cursor=puttOn&&!handlers?"crosshair":"";showRing();},
+      select(id){picked=id;showRing();},
+      preview(structure){tournament?.preview(structure);showRing();},
+      async commit(structure){
+        await tournamentLoading;if(disposed)return true;if(!tournament)return false;
+        tournament.set(structure);renderer.shadowMap.needsUpdate=true;showRing();return true;
+      },
+      remove(id){tournament?.remove(id);if(picked===id)picked=null;renderer.shadowMap.needsUpdate=true;showRing();},
+    };
+    return {tournamentEdit,setHole(n){if(n!==selected)groundTo(n);selected=n;cameraTo(mode);},camera(next){following=false;cameraTo(next);},setTournament,dispose,
+      setPuttTest(on){puttOn=on;host.style.cursor=on&&!edit?"crosshair":"";if(!on)endPutt();},
       replayPutt(){if(!puttView.active||!puttCup)return;const now=performance.now();puttView.restart(now);const first=puttView.tick(now);if(first)settleBehind(first.at,puttCup,now);}};
   }catch(error){dispose();throw error;}
 }

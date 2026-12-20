@@ -45,7 +45,7 @@ export const API_RULES: readonly AccessRule[] = [
     category: "public", why: "V1 public read-only data (no account)" },
   { pattern: /^\/api\/wagers\/(hole-in-one|low-individual|player-birdies|player-doubles|team-winner|total-birdies|published-types|mm-coins\/settled-markets|player-tournament-birdies\/[^/]+)$/,
     category: "public", methods: READS, why: "V1 public odds / market reads" },
-  { pattern: /^\/api\/(account\/search|code-tournaments|content|courses\/[^/]+\/gps|fantasy|golf-trips|invites|leagues|platform|portal|profile|rounds|tap-in|wagers)(\/|$)/,
+  { pattern: /^\/api\/(account\/search|code-tournaments|content|courses\/[^/]+\/gps(-scoring)?|fantasy|golf-trips|invites|leagues|platform|portal|profile|rounds|tap-in|wagers)(\/|$)/,
     category: "active", why: "golf / social / organizer / admin features" },
   // The iPhone / Android app's data for Play, Golf Trips and Profile (project_specs.md "The Maroon as a real iPhone app"):
   // the same Active-only rule as those pages.

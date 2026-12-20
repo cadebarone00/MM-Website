@@ -4,7 +4,8 @@ import {
   effectiveLayers, featuresForHole, MAP_FEATURE_KINDS, mergeCourseFeatures, osmFeaturesOf,
   type CourseMapFeature, type FeatureSource, type LayerSource, type MapFeatureKind,
 } from "./features";
-import { autoHoleLine } from "./measurements";
+import { insideFeature, polygonsOf } from "../shots/lie";
+import { autoHoleLine, featureCenter } from "./measurements";
 
 /**
  * What the HQ Courses pages (and later the app's GPS route) show for one course: the imported course + our saved map
@@ -50,7 +51,13 @@ export interface CourseView {
   setUp: boolean;
   /** Any OpenStreetMap shape is being shown, so its credit must be too. */
   showsOsm: boolean;
+  /** The saved "GPS scoring ready" switch. GPS scoring is really on only when this AND gpsScoring.canTurnOn are true. */
+  gpsScoringReady: boolean;
+  /** What the course still needs before the switch may be turned on. */
+  gpsScoring: GpsScoringReadiness;
 }
+export interface GpsScoringProblem { hole: number; missing: ("tee" | "green" | "hole_line" | "fairway")[] }
+export interface GpsScoringReadiness { canTurnOn: boolean; problems: GpsScoringProblem[]; boundaryProblem: string | null }
 export interface CoverageMarks { scorecard: boolean; mappedHoles: number; wrapped: boolean }
 export interface CoverageRow extends CoverageMarks { id: string; name: string; city: string | null; state: string | null; holeCount: number; playerRounds: number }
 
@@ -81,6 +88,7 @@ export function buildCourseView(course: GolfCourse, state: CourseMapState | null
   });
 
   const provided = (provider: string) => course.sources.some((source) => source.provider === provider);
+  const gpsScoring = gpsScoringReadiness({ holes });
   return {
     id: course.id, name: course.name,
     ...(course.address.city && { city: course.address.city }), ...(course.address.state && { state: course.address.state }),
@@ -90,7 +98,33 @@ export function buildCourseView(course: GolfCourse, state: CourseMapState | null
     teeSets: course.teeSets.map((set) => ({ key: set.id, name: set.name, ...(set.color !== undefined && { color: set.color }) })),
     holes, layers: effectiveLayers(state?.layers ?? {}), osmKinds: [...new Set(osm.map((f) => f.kind))],
     version: state?.version ?? 0, setUp: state !== null, showsOsm: merged.some((f) => f.source === "osm"),
+    gpsScoringReady: state?.gpsScoringReady === true, gpsScoring,
   };
+}
+
+const BOUNDARY_PROBLEM = "The course boundary doesn't cover every hole. Finish it or remove it.";
+
+/**
+ * What a course needs before GPS scoring can be switched on. Every hole: a tee, a green and a hole line (the automatic
+ * one counts); every par 4 and 5 also a fairway. A course boundary, if there is one, must hold every hole's tee and green
+ * middles: a half-drawn boundary would read the rest of the course as out of bounds.
+ */
+export function gpsScoringReadiness(view: Pick<CourseView, "holes">): GpsScoringReadiness {
+  const problems: GpsScoringProblem[] = [];
+  for (const hole of view.holes) {
+    const has = (kind: MapFeatureKind) => hole.features.some((f) => f.kind === kind);
+    const missing = (["tee", "green", "hole_line", "fairway"] as const).filter((kind) => (kind !== "fairway" || hole.par >= 4) && !has(kind));
+    if (missing.length > 0) problems.push({ hole: hole.number, missing });
+  }
+
+  const boundaries = new Map<string, CourseMapFeature>();
+  for (const hole of view.holes) for (const f of hole.features) if (f.kind === "course_boundary" && polygonsOf(f).length > 0) boundaries.set(f.id, f);
+  const covered = boundaries.size === 0 || view.holes.every((hole) => hole.features
+    .filter((f) => f.kind === "tee" || f.kind === "green")
+    .every((f) => { const middle = featureCenter(f); return [...boundaries.values()].some((b) => insideFeature(middle, b)); }));
+  const boundaryProblem = covered ? null : BOUNDARY_PROBLEM;
+
+  return { canTurnOn: view.holes.length > 0 && problems.length === 0 && boundaryProblem === null, problems, boundaryProblem };
 }
 
 /** The three marks on the coverage board. */

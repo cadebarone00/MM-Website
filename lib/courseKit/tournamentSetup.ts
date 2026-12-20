@@ -1,0 +1,129 @@
+import type { CourseView } from "../platform/golfGps/courseMap/courseView";
+import type { Position } from "../platform/golfGps/courseMap/features";
+import { GRANDSTAND_PRESETS, grandstandSpec, type GrandstandSpec } from "./grandstands";
+import type { Structure } from "./tournament";
+
+/**
+ * A course's saved tournament layout: the grandstands and other pieces placed by hand in the HQ 3D tab
+ * (spec: docs/superpowers/specs/2026-12-19-tournament-builder-design.md). One layout per course. Rules only, no drawing.
+ */
+export const PIECE_KINDS = ["grandstand", "hospitality_tent", "leaderboard", "tv_tower", "flags", "tee_backdrop"] as const;
+export type PieceKind = typeof PIECE_KINDS[number];
+export type SetupTheme = "maroonMasters" | "balata";
+
+export interface SetupPiece {
+  id: string;
+  kind: PieceKind;
+  /** [lng, lat] of the piece's middle. */
+  position: Position;
+  /** Clockwise seen from above; 0 faces north. Kept in 0 to 360. */
+  rotationDeg: number;
+  /** Meters up (or down, below zero) from where the piece settles on the ground by itself. */
+  lift: number;
+  /** A grandstand's own settings. */
+  stand?: GrandstandSpec;
+  size?: "small" | "medium" | "large";
+  lengthM?: number;
+}
+export interface TournamentSetup {
+  name: string;
+  theme: SetupTheme;
+  /** The course's official tournament setup. */
+  official: boolean;
+  /** Shown by default wherever the 3D course is shown. */
+  show: boolean;
+  pieces: SetupPiece[];
+  /** Goes up on every save. 0 = never saved. */
+  version: number;
+}
+export type SetupInput = Omit<TournamentSetup, "version"> & { expectedVersion: number };
+
+export const SETUP_LIMITS = { lift: [-4, 4], pieces: 200, name: 60, reachM: 300 } as const;
+export const EMPTY_SETUP: TournamentSetup = { name: "Maroon Masters", theme: "maroonMasters", official: true, show: true, pieces: [], version: 0 };
+
+/** What was sent is not a layout. The message can be shown as is. */
+export class SetupInputError extends Error { constructor(message: string) { super(message); this.name = "SetupInputError"; } }
+
+const SIZES = ["small", "medium", "large"] as const;
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+const round = (v: number, step: number) => Math.round(v / step) * step;
+
+/** Keeps a turn inside 0 to 360 and a lift inside its limits, both on tidy steps. */
+export const tidyRotation = (deg: number) => { const r = round(((deg % 360) + 360) % 360, .1); return r >= 360 ? 0 : Number(r.toFixed(1)); };
+export const tidyLift = (m: number) => Number(clamp(round(m, .01), SETUP_LIMITS.lift[0], SETUP_LIMITS.lift[1]).toFixed(2));
+
+function parsePiece(raw: unknown, seen: Set<string>): SetupPiece {
+  if (!isObject(raw)) throw new SetupInputError("A piece isn't valid.");
+  const { id, kind, position, rotationDeg, lift } = raw;
+  if (typeof id !== "string" || !/^[a-z0-9-]{6,40}$/i.test(id) || seen.has(id)) throw new SetupInputError("A piece has a bad or repeated id.");
+  seen.add(id);
+  if (!PIECE_KINDS.includes(kind as PieceKind)) throw new SetupInputError("Unknown kind of piece.");
+  if (!Array.isArray(position) || position.length !== 2 || !finite(position[0]) || !finite(position[1])
+    || Math.abs(position[0]) > 180 || Math.abs(position[1]) > 90 || (position[0] === 0 && position[1] === 0)) throw new SetupInputError("A piece isn't on the map.");
+  if (!finite(rotationDeg) || !finite(lift)) throw new SetupInputError("A piece's turn or height isn't a number.");
+  const piece: SetupPiece = { id, kind: kind as PieceKind, position: [position[0], position[1]], rotationDeg: tidyRotation(rotationDeg), lift: tidyLift(lift) };
+  if (piece.kind === "grandstand") piece.stand = grandstandSpec(isObject(raw.stand) ? raw.stand as Partial<GrandstandSpec> : {});
+  else {
+    if (SIZES.includes(raw.size as typeof SIZES[number])) piece.size = raw.size as SetupPiece["size"];
+    if (finite(raw.lengthM)) piece.lengthM = clamp(raw.lengthM, 3, 60);
+  }
+  return piece;
+}
+
+/** Checks a layout sent for saving and tidies its numbers. Throws SetupInputError on anything that isn't one. */
+export function parseSetupInput(raw: unknown): SetupInput {
+  if (!isObject(raw)) throw new SetupInputError("That isn't a layout.");
+  const name = typeof raw.name === "string" ? raw.name.trim() : "";
+  if (name.length < 1 || name.length > SETUP_LIMITS.name) throw new SetupInputError(`Give the layout a name of 1 to ${SETUP_LIMITS.name} letters.`);
+  if (raw.theme !== "maroonMasters" && raw.theme !== "balata") throw new SetupInputError("Pick a look: Maroon Masters or Balata.");
+  if (typeof raw.official !== "boolean" || typeof raw.show !== "boolean") throw new SetupInputError("That isn't a layout.");
+  if (!Array.isArray(raw.pieces)) throw new SetupInputError("That isn't a layout.");
+  if (raw.pieces.length > SETUP_LIMITS.pieces) throw new SetupInputError(`A course can hold ${SETUP_LIMITS.pieces} pieces at most.`);
+  if (!Number.isInteger(raw.expectedVersion) || (raw.expectedVersion as number) < 0) throw new SetupInputError("That isn't a layout.");
+  const seen = new Set<string>();
+  return { name, theme: raw.theme, official: raw.official, show: raw.show, pieces: raw.pieces.map((p) => parsePiece(p, seen)), expectedVersion: raw.expectedVersion as number };
+}
+
+/** The pieces close enough to a hole to be drawn while looking at it. A hole with no line drawn yet shows them all. */
+export function piecesNear(view: CourseView, pieces: SetupPiece[], hole: number): SetupPiece[] {
+  const feature = view.holes.find((h) => h.number === hole)?.features.find((f) => f.kind === "hole_line" && f.geometry.type === "LineString");
+  const line = feature?.geometry.type === "LineString" ? feature.geometry.coordinates : [];
+  if (line.length < 2) return pieces;
+  const meters = Math.PI * 6371008.8 / 180, c = Math.cos(line[0][1] * Math.PI / 180);
+  const flat = ([lng, lat]: Position) => ({ x: (lng - line[0][0]) * meters * c, z: (lat - line[0][1]) * meters });
+  const path = line.map(flat);
+  return pieces.filter((piece) => {
+    const p = flat(piece.position);
+    for (let i = 0; i < path.length - 1; i++) {
+      const a = path[i], b = path[i + 1], dx = b.x - a.x, dz = b.z - a.z;
+      const t = clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+      if (Math.hypot(p.x - a.x - t * dx, p.z - a.z - t * dz) <= SETUP_LIMITS.reachM) return true;
+    }
+    return false;
+  });
+}
+
+const SAMPLE_ROWS = [{ name: "Player A", score: -3 }, { name: "Player B", score: 0 }, { name: "Player C", score: 2 }];
+
+/** A saved piece as the 3D renderer takes it. Hand-placed, so it is never hidden for being close to a green or fairway. */
+export function pieceStructure(piece: SetupPiece): Structure {
+  return {
+    id: piece.id, type: piece.kind, position: piece.position, rotationDeg: piece.rotationDeg, lift: piece.lift, placed: true,
+    ...(piece.stand && { stand: piece.stand }), ...(piece.size && { size: piece.size }), ...(piece.lengthM !== undefined && { lengthM: piece.lengthM }),
+    ...(piece.kind === "leaderboard" && { rows: SAMPLE_ROWS }),
+  };
+}
+
+export type PieceTemplate = Omit<SetupPiece, "id" | "position" | "rotationDeg" | "lift">;
+/** Everything that can be placed: the ready-made stands, then the other tournament pieces. */
+export const PIECE_CHOICES: { key: string; label: string; make(): PieceTemplate }[] = [
+  ...GRANDSTAND_PRESETS.map((preset) => ({ key: preset.key, label: preset.label, make: (): PieceTemplate => ({ kind: "grandstand", stand: { ...preset.spec } }) })),
+  { key: "tent", label: "Hospitality tent", make: () => ({ kind: "hospitality_tent", size: "large" }) },
+  { key: "tent-small", label: "Small tent", make: () => ({ kind: "hospitality_tent", size: "small" }) },
+  { key: "leaderboard", label: "Leaderboard", make: () => ({ kind: "leaderboard" }) },
+  { key: "tv-tower", label: "TV tower", make: () => ({ kind: "tv_tower" }) },
+  { key: "flags", label: "Flag row", make: () => ({ kind: "flags", lengthM: 10 }) },
+  { key: "tee-backdrop", label: "Tee backdrop", make: () => ({ kind: "tee_backdrop", lengthM: 6 }) },
+];

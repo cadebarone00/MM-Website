@@ -1,28 +1,80 @@
 import * as T from "three";
 import type {CourseView} from "@/lib/platform/golfGps/courseMap/courseView";
-import {groundHeightAt,isTournamentStructureClear,structureDimensions,TOURNAMENT_THEMES,type TournamentOptions} from "@/lib/courseKit/tournament";
+import {groundHeightAt,isTournamentStructureClear,structureDimensions,TOURNAMENT_THEMES,type Structure,type TournamentOptions} from "@/lib/courseKit/tournament";
+import {grandstandSpec,standRadius} from "@/lib/courseKit/grandstands";
 import {createRopeLine,createTournamentPart,loadTournamentFont,type TournamentPart} from "./tournamentParts";
 import {placeGrandstand} from "./grandstands";
 
-export async function createTournament(view:CourseView,options:TournamentOptions,project:(p:[number,number])=>{x:number;z:number},heightAt=groundHeightAt){
+type Ground=(x:number,z:number)=>number;
+type Entry={part:TournamentPart;structure:Structure;x:number;z:number;y:number;ground:number};
+
+/** How far a piece reaches from its middle, for the ring drawn around the picked one. */
+function reach(s:Structure){
+  if(s.type==="grandstand"&&s.stand)return standRadius(grandstandSpec(s.stand));
+  const dim=structureDimensions(s);return Math.hypot(dim.width,dim.depth)/2;
+}
+
+/**
+ * Everything tournament on a course. Pieces with an id (placed by hand in the Tournament Builder) can be moved,
+ * rebuilt or removed one at a time, so an edit never rebuilds the rest.
+ */
+export async function createTournament(view:CourseView,options:TournamentOptions,project:(p:[number,number])=>{x:number;z:number},heightAt:Ground=groundHeightAt){
   await loadTournamentFont();
-  const group=new T.Group();group.name="tournament";const parts:TournamentPart[]=[];
+  const group=new T.Group();group.name="tournament";
   const theme=typeof options.theme==="string"?TOURNAMENT_THEMES[options.theme]:options.theme;
-  try{
-    for(const s of options.structures){
-      if(!isTournamentStructureClear(view,s))continue;
-      if(s.type==="rope_line"){
-        const path=(s.path??[]).map(p=>{const q=project(p);return new T.Vector3(q.x,heightAt(q.x,q.z),q.z);});
-        const part=createRopeLine(path,theme,heightAt);parts.push(part);group.add(part.group);
-      }else if(s.type==="grandstand"){
-        // Grandstands come from the grandstand kit: levelled on the real ground, in the theme's color, with its logos.
-        const dim=structureDimensions(s),p=project(s.position),big=s.size==="large"&&!!s.roof;
-        const part=placeGrandstand({type:big?"pavilion":"bleacher",widthM:dim.width-1,rows:big?6:dim.rows,roof:s.roof,stairs:false,flags:s.size==="large",skirt:theme.primary,brand:theme.wordmark==="Balata"?"balata":"both"},p,s.rotationDeg*Math.PI/180,heightAt);
-        parts.push(part);group.add(part.group);
-      }else{
-        const part=createTournamentPart(s,theme),p=project(s.position);part.group.position.set(p.x,heightAt(p.x,p.z),p.z);part.group.rotation.y=s.rotationDeg*Math.PI/180;parts.push(part);group.add(part.group);
-      }
+  const entries=new Map<string,Entry>();let unnamed=0;
+  function build(s:Structure):TournamentPart|null{
+    // Suggested pieces stay clear of greens, fairways and trees. Hand-placed ones go where they were put.
+    if(!s.placed&&!isTournamentStructureClear(view,s))return null;
+    const lift=s.lift??0,yaw=s.rotationDeg*Math.PI/180;
+    if(s.type==="rope_line"){
+      const path=(s.path??[]).map(p=>{const q=project(p);return new T.Vector3(q.x,heightAt(q.x,q.z),q.z);});
+      return createRopeLine(path,theme,heightAt);
     }
-  }catch(error){parts.forEach(p=>p.dispose());throw error;}
-  return {group,count:parts.length,tick(seconds:number){parts.forEach(p=>p.tick?.(seconds));},dispose(){parts.forEach(p=>p.dispose());group.clear();}};
+    const p=project(s.position);
+    if(s.type==="grandstand"){
+      // Grandstands come from the grandstand kit: levelled on the real ground. A hand-placed one carries its own settings;
+      // a suggested one takes the theme's color and logos.
+      if(s.stand)return placeGrandstand(s.stand,p,yaw,heightAt,lift);
+      const dim=structureDimensions(s),big=s.size==="large"&&!!s.roof;
+      return placeGrandstand({type:big?"pavilion":"bleacher",widthM:dim.width-1,rows:big?6:dim.rows,roof:s.roof,stairs:false,flags:s.size==="large",skirt:theme.primary,brand:theme.wordmark==="Balata"?"balata":"both"},p,yaw,heightAt,lift);
+    }
+    const part=createTournamentPart(s,theme);part.group.position.set(p.x,heightAt(p.x,p.z)+lift,p.z);part.group.rotation.y=yaw;
+    return part;
+  }
+  function remove(id:string){
+    const entry=entries.get(id);if(!entry)return;
+    group.remove(entry.part.group);entry.part.dispose();entries.delete(id);
+  }
+  /** Adds a piece, or rebuilds it properly on the ground when it is already there. */
+  function set(s:Structure){
+    const id=s.id??`auto-${unnamed++}`;remove(id);
+    const part=build(s);if(!part)return;
+    part.group.userData.pieceId=id;
+    const p=s.type==="rope_line"?{x:0,z:0}:project(s.position);
+    entries.set(id,{part,structure:s,x:p.x,z:p.z,y:part.group.position.y,ground:heightAt(p.x,p.z)});group.add(part.group);
+  }
+  /**
+   * Cheap, for while a slider or the mouse is moving: slides, turns and lifts the model that is already built, without
+   * re-levelling it on the ground. Call set() once the change has settled.
+   */
+  function preview(s:Structure){
+    const entry=s.id?entries.get(s.id):undefined;if(!entry||s.type==="rope_line")return;
+    const p=project(s.position),g=entry.part.group;
+    g.position.set(p.x,entry.y+(heightAt(p.x,p.z)-entry.ground)+((s.lift??0)-(entry.structure.lift??0)),p.z);g.rotation.y=s.rotationDeg*Math.PI/180;
+  }
+  try{for(const s of options.structures)set(s);}
+  catch(error){entries.forEach(e=>e.part.dispose());throw error;}
+  return {
+    group,get count(){return entries.size;},set,remove,preview,
+    has:(id:string)=>entries.has(id),
+    /** The piece as it was last built (a preview since then is not in it). */
+    structureOf:(id:string)=>entries.get(id)?.structure,
+    /** Which piece a clicked object belongs to. */
+    idOf(object:T.Object3D|null){for(let o=object;o&&o!==group;o=o.parent)if(typeof o.userData.pieceId==="string")return o.userData.pieceId as string;return null;},
+    /** Where a piece is right now (previews included) and how far it reaches. */
+    spot(id:string){const e=entries.get(id);return e?{x:e.part.group.position.x,z:e.part.group.position.z,radius:reach(e.structure)}:null;},
+    tick(seconds:number){entries.forEach(e=>e.part.tick?.(seconds));},
+    dispose(){entries.forEach(e=>e.part.dispose());entries.clear();group.clear();},
+  };
 }

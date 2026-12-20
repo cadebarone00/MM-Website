@@ -48,7 +48,7 @@ const myLabel = (name?: string) => {
  * and tuck it away (TuckSheet); `page` shows the same page plainly, no tuck (Import Round: you're "in a round").
  */
 export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, stats, myStats, onMyStats, onStrokes, onFinish, holeAlert,
-  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole, mustScore, myName, parDefault = true, cardPeople, gamePeople, wolves, holeExtra, photoOf, page, initialView = "scoring", yardage, liveProfile, simulatedLiveProfile, fieldPosition, statsEdit = false }: {
+  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole, mustScore, myName, parDefault = true, cardPeople, gamePeople, wolves, holeExtra, photoOf, page, initialView = "scoring", yardage, liveProfile, simulatedLiveProfile, fieldPosition, statsEdit = false, gps }: {
   open: boolean; onOpenChange: (open: boolean) => void; people: Person[]; meKey: string; par: number[]; range: [number, number]; stats: boolean | TrackedStats;
   myStats: MyStats; onMyStats: (next: MyStats) => void; onStrokes: (key: string, hole: number, strokes: number) => void;
   onFinish: (hole: number) => void; holeAlert: (hole: number) => boolean; game: GameConfig | null; gameFits: boolean; sideGames: SideGames | undefined;
@@ -82,6 +82,8 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   simulatedLiveProfile?: ReactNode;
   /** Edit my stats after submit (owner 2026-12-10): scores frozen, stats live; Next Hole moves freely; Save Stats = onSubmit. */
   statsEdit?: boolean;
+  /** GPS scoring (Play rounds on GPS-ready courses): one button on the hole's score entry that opens the hole map. Holes are 0-based. */
+  gps?: { available(hole: number): boolean; scored(hole: number): boolean; onOpen(hole: number): void };
 }) {
   const insets = useSafeAreaInsets();
   const tripColors = useTripColors();
@@ -234,6 +236,11 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
                 setPar={() => onStrokes(person.key, hole, holePar)} step={(delta) => onStrokes(person.key, hole, stepStrokes(person.strokes[hole], holePar, delta))} />
             ))}
           </View>
+          {gps?.available(hole) && !locked && !statsEdit && (
+            <Pressable accessibilityRole="button" onPress={() => { tap(); gps.onOpen(hole); }} style={({ pressed }) => [styles.next, pressed && styles.pressed]}>
+              <Text style={styles.nextText}>{gps.scored(hole) ? "Edit Shots" : "GPS Scoring"}</Text>
+            </Pressable>
+          )}
 
           {anyStat && (
             <View style={[styles.statsRows, styles.statsRowsNoSwitch]}>

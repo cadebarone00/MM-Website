@@ -1,0 +1,43 @@
+/* The Tournament Builder: the 3D course with a Build panel beside it (HQ 3D tab and /dev/course-kit?build=1). */
+.demoPage{position:fixed;inset:0;z-index:1000;overflow:auto;padding:16px;background:#fbf8f1;font-family:var(--font-spectral),Georgia,serif;color:#240001}
+.demoBar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:10px;font-size:15px}
+.demoBar h1{margin:0 auto 0 0;font:600 20px/1.2 var(--font-spectral),Georgia,serif;color:#500001}
+.demoBar select,.demoBar button{min-height:34px;padding:5px 10px;border:1px solid #d9cfc0;border-radius:6px;background:#fff;color:#240001;font:500 15px/1 var(--font-spectral),Georgia,serif}
+.studio{display:grid;gap:10px;font-family:var(--font-spectral),Georgia,"Times New Roman",serif;color:#240001}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.bar button{display:inline-flex;align-items:center;gap:8px;min-height:34px;padding:6px 14px;border:1px solid #d9cfc0;border-radius:6px;background:#fff;color:#240001;font:600 14px/1 var(--font-spectral),Georgia,serif;cursor:pointer}
+.bar button[aria-checked="true"],.bar button[aria-pressed="true"]{background:#500001;border-color:#500001;color:#fbf8f1}
+.bar button span{font-weight:500;opacity:.8}
+.status{margin-left:auto;font-size:14px;color:#746c60}
+.status[data-dirty="true"]{color:#8a4b00;font-weight:600}
+.body{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-height:0}
+.body[data-building="true"]{grid-template-columns:minmax(0,1fr) 300px}
+.stage{position:relative;height:min(72vh,680px);min-height:460px;border-radius:8px;overflow:hidden}
+.panel{display:grid;align-content:start;gap:12px;max-height:min(72vh,680px);overflow:auto;padding:14px;border:1px solid #e2d8c8;border-radius:8px;background:#fbf8f1}
+.panel fieldset{display:grid;gap:10px;margin:0;padding:0;border:0;min-width:0}
+.panel h3{margin:0;font:600 16px/1.2 var(--font-spectral),Georgia,serif;color:#500001}
+.panel p{margin:0;font-size:14px;line-height:1.45;color:#5f564a}
+.section{display:grid;gap:8px;padding-top:12px;border-top:1px solid #e2d8c8}
+.section:first-of-type{padding-top:0;border-top:0}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.choices button,.actions button,.nudge button,.turn button{min-height:34px;padding:6px 8px;border:1px solid #d9cfc0;border-radius:6px;background:#fff;color:#240001;font:500 14px/1.15 var(--font-spectral),Georgia,serif;cursor:pointer}
+.choices button[aria-pressed="true"]{background:#500001;border-color:#500001;color:#fbf8f1}
+.panel button:disabled{opacity:.5;cursor:default}
+.row{display:grid;gap:4px;font-size:14px}
+.row > span{display:flex;justify-content:space-between;gap:8px;color:#240001}
+.row > span b{font-weight:600;color:#500001}
+.row input[type="range"]{width:100%;accent-color:#500001}
+.row select,.row input[type="text"]{width:100%;min-height:34px;padding:5px 8px;border:1px solid #d9cfc0;border-radius:6px;background:#fff;color:#240001;font:500 15px/1.2 var(--font-spectral),Georgia,serif}
+.turn,.actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.nudge{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.checks{display:grid;gap:6px;font-size:14px}
+.checks label{display:flex;align-items:center;gap:8px}
+.checks input{accent-color:#500001;width:16px;height:16px}
+.save{display:grid;gap:6px}
+.save button{min-height:38px;border-radius:6px;font:600 15px/1 var(--font-spectral),Georgia,serif;cursor:pointer}
+.saveButton{border:0;background:#500001;color:#fbf8f1}
+.resetButton{border:1px solid #d9cfc0;background:#fff;color:#240001}
+.remove{color:#8a1c1c !important}
+.note{padding:8px 10px;border-radius:6px;background:#f3ead6;color:#4f4319;font-size:14px;line-height:1.4}
+.note[data-bad="true"]{background:#f8e1dc;color:#7a1f14}
+@media (max-width:900px){.body[data-building="true"]{grid-template-columns:minmax(0,1fr)}.panel{max-height:none}}

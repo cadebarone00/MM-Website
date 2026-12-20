@@ -1,5 +1,6 @@
 import type { GolfCoordinate } from "../domain";
 import type { DatabaseCall } from "../repository/courseStore";
+import type { SetupInput, TournamentSetup } from "../../../courseKit/tournamentSetup";
 import type { CourseMapFeature, FeatureInput, LayerChoices, LayerSource, MapFeatureKind } from "./features";
 
 /**
@@ -17,6 +18,8 @@ export interface CourseMapState {
   scorecardOverrides: ScorecardOverride[];
   /** Where the course is, when we pinned it ourselves (library courses come without a location). */
   location?: GolfCoordinate;
+  /** The saved "GPS scoring ready" switch (supabase/course_gps_scoring_ready.sql). Missing = off. */
+  gpsScoringReady?: boolean;
 }
 export interface FeatureRevision { revision: number; savedAt: string; savedBy: string; deleted: boolean }
 /**
@@ -30,12 +33,14 @@ export interface CoverageSeed {
   balata: { kind: MapFeatureKind; holes: number[] }[];
 }
 
-type StoreErrorCode = "not_set_up" | "layer_is_osm" | "stale_revision" | "not_found" | "failed";
+type StoreErrorCode = "not_set_up" | "layer_is_osm" | "stale_revision" | "stale_setup" | "not_found" | "failed";
 export const NOT_SET_UP_MESSAGE = "Run supabase/course_map_features.sql to save your own shapes.";
+export const TOURNAMENT_NOT_SET_UP_MESSAGE = "Run supabase/course_tournament_setups.sql to save tournament layouts.";
 const MESSAGES: Record<Exclude<StoreErrorCode, "failed">, string> = {
   not_set_up: NOT_SET_UP_MESSAGE,
   layer_is_osm: "This kind of shape is still OpenStreetMap's on this course. Replace the layer first.",
   stale_revision: "This shape changed. Reload.",
+  stale_setup: "This layout changed. Reload.",
   not_found: "That shape doesn't exist any more.",
 };
 
@@ -57,7 +62,13 @@ export interface CourseMapStore {
   setLayer(courseId: string, kind: MapFeatureKind, source: LayerSource, userId: string): Promise<void>;
   saveScorecardOverride(courseId: string, override: ScorecardOverride, userId: string): Promise<void>;
   setLocation(courseId: string, location: GolfCoordinate, userId: string): Promise<void>;
+  /** Saves the "GPS scoring ready" switch. The caller checks the course is fully drawn before turning it on. */
+  setGpsScoringReady(courseId: string, ready: boolean): Promise<void>;
   coverageSeeds(): Promise<CoverageSeed[]>;
+  /** The course's saved tournament layout (supabase/course_tournament_setups.sql), or null when it has none. */
+  loadTournament(courseId: string): Promise<TournamentSetup | null>;
+  /** Saves the whole layout. Refused (stale_setup) when it changed since the page loaded it. */
+  saveTournament(courseId: string, input: SetupInput, userId: string): Promise<TournamentSetup>;
 }
 
 export function createCourseMapStore(call: DatabaseCall): CourseMapStore {
@@ -69,8 +80,16 @@ export function createCourseMapStore(call: DatabaseCall): CourseMapStore {
       if (text.includes("course_map_layer_is_osm")) throw new CourseMapStoreError("layer_is_osm");
       if (text.includes("course_map_stale_revision")) throw new CourseMapStoreError("stale_revision");
       if (text.includes("course_map_not_found")) throw new CourseMapStoreError("not_found");
+      if (text.includes("course_tournament_stale")) throw new CourseMapStoreError("stale_setup");
       if (/function .* does not exist|Could not find the function|relation .* does not exist|Could not find the table/i.test(text)) throw new CourseMapStoreError("not_set_up");
       throw new CourseMapStoreError("failed", `Course map storage failed: ${text}`);
+    }
+  };
+  /** The tournament layout lives in its own SQL file, so "not set up" names that file. */
+  const runSetup = async <T>(fn: string, args: Record<string, unknown>): Promise<T> => {
+    try { return await run<T>(fn, args); } catch (error) {
+      if (error instanceof CourseMapStoreError && error.code === "not_set_up") throw new CourseMapStoreError("not_set_up", TOURNAMENT_NOT_SET_UP_MESSAGE);
+      throw error;
     }
   };
   return {
@@ -82,6 +101,9 @@ export function createCourseMapStore(call: DatabaseCall): CourseMapStore {
     setLayer: async (courseId, kind, source, userId) => { await run("set_course_map_layer", { p_course: courseId, p_kind: kind, p_source: source, p_user: userId }); },
     saveScorecardOverride: async (courseId, override, userId) => { await run("save_course_scorecard_override", { p_course: courseId, p_override: override, p_user: userId }); },
     setLocation: async (courseId, location, userId) => { await run("set_course_map_location", { p_course: courseId, p_lat: location.lat, p_lng: location.lng, p_user: userId }); },
+    setGpsScoringReady: async (courseId, ready) => { await run("set_course_gps_scoring_ready", { p_course_id: courseId, p_ready: ready }); },
     coverageSeeds: () => run<CoverageSeed[]>("list_course_library_coverage", {}),
+    loadTournament: async (courseId) => (await runSetup<TournamentSetup | null>("get_course_tournament_setup", { p_course: courseId })) ?? null,
+    saveTournament: (courseId, input, userId) => runSetup<TournamentSetup>("save_course_tournament_setup", { p_course: courseId, p_setup: input, p_user: userId }),
   };
 }

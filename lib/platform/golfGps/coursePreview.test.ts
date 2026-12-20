@@ -38,7 +38,7 @@ test("unsaved course: GolfCourseAPI detail for this course only, tee names, and 
     name: "Tobacco Road Golf Club", city: "Sanford", state: "NC", holeCount: 2,
     teeSets: [{ name: "Ripper", totalYards: 6557 }, { name: "Plow", totalYards: 5886 }],
     scorecard: [{ number: 1, par: 5, yards: { Ripper: 558 } }, { number: 2, par: 3, yards: { Ripper: 152 } }],
-    library: { saved: false, gpsAvailable: false, mapAvailable: false, canPrepareGps: true },
+    library: { saved: false, gpsAvailable: false, gpsScoringReady: false, mapAvailable: false, canPrepareGps: true },
     attribution: "Course data: GolfCourseAPI",
   });
 });
@@ -47,18 +47,27 @@ test("saved GPS-capable course: served from the library without any provider cal
   const course = savedMapped();
   assert.ok(course.coverage.holesWithGps! > 0);
   const preview = await getCoursePreview(OG, { findSaved: async () => entry(course), getDetail: neverCalled });
-  assert.deepEqual(preview?.library, { saved: true, maroonCourseId: MAROON_ID, gpsAvailable: true, mapAvailable: true, canPrepareGps: false });
+  assert.deepEqual(preview?.library, { saved: true, maroonCourseId: MAROON_ID, gpsAvailable: true, gpsScoringReady: false, mapAvailable: true, canPrepareGps: false });
   assert.equal(preview?.attribution, "Course data: GolfCourseAPI · © OpenStreetMap contributors");
+});
+
+test("saved course: GPS scoring ready comes from the course's switch, and a failed check is not ready", async () => {
+  const asked: string[] = [];
+  const on = await getCoursePreview(OG, { findSaved: async () => entry(savedMapped()), getDetail: neverCalled, gpsScoringReady: async (id) => { asked.push(id); return true; } });
+  assert.equal(on?.library.gpsScoringReady, true);
+  assert.deepEqual(asked, [MAROON_ID]);
+  const failed = await getCoursePreview(OG, { findSaved: async () => entry(savedMapped()), getDetail: neverCalled, gpsScoringReady: async () => { throw new Error("not set up"); } });
+  assert.equal(failed?.library.gpsScoringReady, false);
 });
 
 test("saved scorecard-only course: saved, but no GPS or map claim", async () => {
   const preview = await getCoursePreview(OG, { findSaved: async () => entry({ ...IMPORT.course, id: MAROON_ID }), getDetail: neverCalled });
-  assert.deepEqual(preview?.library, { saved: true, maroonCourseId: MAROON_ID, gpsAvailable: false, mapAvailable: false, canPrepareGps: true });
+  assert.deepEqual(preview?.library, { saved: true, maroonCourseId: MAROON_ID, gpsAvailable: false, gpsScoringReady: false, mapAvailable: false, canPrepareGps: true });
 });
 
 test("library unavailable (e.g. storage not set up): falls back to GolfCourseAPI, shown as not saved", async () => {
   const preview = await getCoursePreview(OG, { findSaved: async () => { throw new Error("not set up"); }, getDetail: async () => IMPORT });
-  assert.deepEqual(preview?.library, { saved: false, gpsAvailable: false, mapAvailable: false, canPrepareGps: true });
+  assert.deepEqual(preview?.library, { saved: false, gpsAvailable: false, gpsScoringReady: false, mapAvailable: false, canPrepareGps: true });
 });
 
 test("the preview carries display fields only — no raw records, provider ids, coverage or geometry", async () => {

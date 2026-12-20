@@ -70,6 +70,11 @@ export function strokesFromShots(shots: Shot[]): number {
   return shots.reduce((total, shot) => total + 1 + (shot.penalty ?? 0), 0);
 }
 
+/** The score a GPS hole's shots give: the typed one on a Picked up / Conceded hole that has one, else shots plus penalties. */
+export function gpsStrokes(hole: HoleShots): number {
+  return hole.ending === "picked_up" && isWholeScore(hole.typedStrokes) ? hole.typedStrokes : strokesFromShots(hole.shots);
+}
+
 /** Whole yards, or whole feet when `onGreen`. */
 export function pinDistance(point: GolfCoordinate, pin: GolfCoordinate, onGreen: boolean): { value: number; unit: "yd" | "ft" } {
   const meters = distanceMeters(point, pin);

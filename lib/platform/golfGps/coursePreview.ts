@@ -26,6 +26,8 @@ export interface CoursePreview {
     maroonCourseId?: string;
     /** True only when the stored course has holes with real front / center / back targets. */
     gpsAvailable: boolean;
+    /** True when HQ switched GPS scoring on for this course and it is still fully drawn. */
+    gpsScoringReady: boolean;
     /** True when the stored course has mapped greens. */
     mapAvailable: boolean;
     /** True when "Prepare GPS" can try to build GPS for this course (not stored yet, or not checked recently). */
@@ -57,11 +59,13 @@ function preview(course: GolfCourse, library: CoursePreview["library"]): CourseP
   };
 }
 
-export async function getCoursePreview(courseRef: string, { findSaved, getDetail, canPrepare = (stored) => !stored || !isGpsCapable(stored.course) }: {
+export async function getCoursePreview(courseRef: string, { findSaved, getDetail, canPrepare = (stored) => !stored || !isGpsCapable(stored.course), gpsScoringReady = async () => false }: {
   findSaved: (courseRef: string) => Promise<CourseLibraryEntry | null>;
   getDetail: (courseRef: string) => Promise<GolfCourseImport | null>;
   /** Whether Prepare GPS is worth offering for this (stored or not) course — normally the GPS provisioner's rule. */
   canPrepare?: (stored: CourseLibraryEntry | null) => boolean;
+  /** Whether GPS scoring is on for a saved course (switch on AND still fully drawn). Left out = never. */
+  gpsScoringReady?: (maroonCourseId: string) => Promise<boolean>;
 }): Promise<CoursePreview | null> {
   let saved: CourseLibraryEntry | null = null;
   try {
@@ -72,16 +76,19 @@ export async function getCoursePreview(courseRef: string, { findSaved, getDetail
   }
   if (saved) {
     const { course } = saved;
+    let scoringReady = false;
+    try { scoringReady = await gpsScoringReady(course.id); } catch { /* map data not set up: not ready */ }
     return preview(course, {
       saved: true,
       maroonCourseId: course.id,
       gpsAvailable: isGpsCapable(course),
+      gpsScoringReady: scoringReady,
       mapAvailable: course.coverage.features.greenPolygons,
       canPrepareGps: canPrepare(saved),
     });
   }
   const detail = await getDetail(courseRef);
-  return detail ? preview(detail.course, { saved: false, gpsAvailable: false, mapAvailable: false, canPrepareGps: canPrepare(null) }) : null;
+  return detail ? preview(detail.course, { saved: false, gpsAvailable: false, gpsScoringReady: false, mapAvailable: false, canPrepareGps: canPrepare(null) }) : null;
 }
 
 /** A saved course, ready for the GPS screen (normalized Maroon data through the GPS adapter). Null if it can't be played. */
