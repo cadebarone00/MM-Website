@@ -7,7 +7,7 @@ import { golfScore } from "./tournament";
 import type { SponsorChoice } from "./sponsors";
 
 export interface VideoBoardSpec {
-  /** Overall size: 1 = a screen about 7 m wide. 0.6 to 1.6. */
+  /** Overall size: 1 = a screen about 7 m wide. 0.6 to 2.4. */
   scale: number;
   /** The event's name on the title bar. */
   title: string;
@@ -15,7 +15,7 @@ export interface VideoBoardSpec {
   leftPanel: boolean; rightPanel: boolean;
   leftSponsor: SponsorChoice; rightSponsor: SponsorChoice;
 }
-export const VIDEO_BOARD_LIMITS = { scale: { min: 0.6, max: 1.6 }, title: 40 } as const;
+export const VIDEO_BOARD_LIMITS = { scale: { min: 0.6, max: 2.4 }, title: 40 } as const;
 export function videoBoardSpec(input: Partial<VideoBoardSpec> = {}): VideoBoardSpec {
   const scale = Number.isFinite(input.scale) ? Math.min(VIDEO_BOARD_LIMITS.scale.max, Math.max(VIDEO_BOARD_LIMITS.scale.min, input.scale!)) : 1;
   return {
@@ -74,8 +74,21 @@ export function thruText(row: LeaderRow): string {
   if (row.thru >= 18) return row.today !== undefined && Number.isFinite(row.today) ? String(Math.trunc(row.today)) : "F";
   return row.thru > 0 ? `Thru ${Math.trunc(row.thru)}` : "-";
 }
-/** How many leaders fit on the screen. */
-export const LEADER_ROWS = 5;
+/** How many leaders fit on the screen: the full page, and the big-type page shown when the board is far away. */
+export const LEADER_ROWS = 5, FAR_LEADER_ROWS = 3;
+/** A name short enough for big type: first initial and last name ("Marcus Bell" = "M. BELL"). One word stays as it is. */
+export function shortName(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length < 2) return (words[0] ?? "").toUpperCase();
+  return `${words[0][0]}. ${words[words.length - 1]}`.toUpperCase();
+}
+/**
+ * Whether the board should use its big-type page: true when the face is under 150 px tall on the screen, false once it
+ * is over 185 px, otherwise whatever it was (so it does not flip back and forth at one distance).
+ */
+export function wantsBigType(facePx: number, was: boolean): boolean {
+  return facePx < 150 ? true : facePx > 185 ? false : was;
+}
 
 /** Made-up pages for the look test (the page says "Sample data"). */
 export const SAMPLE_BOARD_PAGES: BoardPage[] = [

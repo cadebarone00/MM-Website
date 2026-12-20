@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { CourseView } from "@/lib/platform/golfGps/courseMap/courseView";
 import type { SponsorArt, SponsorChoice } from "@/lib/courseKit/sponsors";
 import { TOURNAMENT_THEMES } from "@/lib/courseKit/tournament";
-import { SAMPLE_BOARD_PAGES } from "@/lib/courseKit/videoBoard";
+import { SAMPLE_BOARD_PAGES, wantsBigType as bigTypeFor, VIDEO_BOARD } from "@/lib/courseKit/videoBoard";
 import type { StageTools } from "@/components/dev/scenery/scene";
 import { SceneryStage } from "./SceneryStage";
 import type { VideoBoardPart } from "./videoBoard";
@@ -27,7 +27,9 @@ export function VideoBoardLab({ view }: { view: CourseView }) {
   const [theme, setTheme] = useState<"balata" | "maroonMasters">("maroonMasters");
   const [left, setLeft] = useState(true), [right, setRight] = useState(true);
   const [leftSponsor, setLeftSponsor] = useState<SponsorChoice>(SAMPLES[0].id), [rightSponsor, setRightSponsor] = useState<SponsorChoice>(SAMPLES[1].id);
-  const [scale, setScale] = useState(1), [cycling, setCycling] = useState(true), [pageIndex, setPageIndex] = useState(0);
+  const [scale, setScale] = useState(1.3), [cycling, setCycling] = useState(true), [pageIndex, setPageIndex] = useState(0);
+  // Far away the screen switches to a few lines of very large type; `big` is what is up now.
+  const big = useRef(false);
   const board = useRef<VideoBoardPart | null>(null), shown = useRef(0);
   // The page asked for, readable by a board that is still being built when the page changes.
   const wanted = useRef(pageIndex);
@@ -49,13 +51,14 @@ export function VideoBoardLab({ view }: { view: CourseView }) {
   useEffect(() => {
     if (!tools || !place) return;
     let cancelled = false, made: VideoBoardPart | null = null;
-    void Promise.all([import("./videoBoard"), import("./tournamentParts").then((m) => m.loadTournamentFont())]).then(([{ createVideoBoard }]) => {
+    void Promise.all([import("./videoBoard"), import("./tournamentParts").then((m) => m.loadTournamentFont())]).then(async ([{ createVideoBoard, loadBoardFont }]) => {
+      await loadBoardFont();
       if (cancelled) return;
       made = createVideoBoard({ scale, title: theme === "maroonMasters" ? "The Maroon Masters" : "Balata Invitational", leftPanel: left, rightPanel: right, leftSponsor, rightSponsor }, TOURNAMENT_THEMES[theme], SAMPLES);
       made.group.position.set(place.x, tools.groundAt(place.x, place.north), -place.north);
       made.group.rotation.y = Math.atan2(-place.dx, place.dn); // front (+Z) faces back toward the tee
       shown.current = wanted.current;
-      made.paint(SAMPLE_BOARD_PAGES[shown.current]);
+      made.paint(SAMPLE_BOARD_PAGES[shown.current], null, 1, big.current);
       tools.scene.add(made.group); tools.shadows();
       board.current = made;
     }).catch((error) => console.error("Leaderboard look test failed", error));
@@ -74,7 +77,7 @@ export function VideoBoardLab({ view }: { view: CourseView }) {
     let frame = 0;
     const step = (now: number) => {
       const mix = Math.min(1, (now - start) / FADE_MS);
-      part.paint(to, from, mix * mix * (3 - 2 * mix)); tools.redraw();
+      part.paint(to, from, mix * mix * (3 - 2 * mix), big.current); tools.redraw();
       if (mix < 1) frame = requestAnimationFrame(step); else shown.current = pageIndex;
     };
     frame = requestAnimationFrame(step);
@@ -85,6 +88,22 @@ export function VideoBoardLab({ view }: { view: CourseView }) {
     const timer = setInterval(() => setPageIndex((i) => (i + 1) % SAMPLE_BOARD_PAGES.length), SECONDS_A_PAGE * 1000);
     return () => clearInterval(timer);
   }, [cycling]);
+
+  // Every frame: how tall is the board on the screen? Small = big type. Repaints only when that answer changes.
+  useEffect(() => {
+    if (!tools || !place) return;
+    const at = { x: place.x, y: tools.groundAt(place.x, place.north) + 4 * scale, z: -place.north };
+    const faceM = (VIDEO_BOARD.titleH + VIDEO_BOARD.screenH + VIDEO_BOARD.stripH) * scale;
+    return tools.onFrame(() => {
+      const d = Math.hypot(tools.camera.position.x - at.x, tools.camera.position.y - at.y, tools.camera.position.z - at.z);
+      const facePx = (faceM / (2 * d * Math.tan((tools.camera.fov * Math.PI) / 360))) * tools.canvas.clientHeight;
+      const next = bigTypeFor(facePx, big.current);
+      if (next === big.current) return false;
+      big.current = next;
+      board.current?.paint(SAMPLE_BOARD_PAGES[shown.current], null, 1, next);
+      return true;
+    });
+  }, [tools, place, scale]);
 
   /** Stand `back` meters down the hole from the board, `up` meters high, looking at the screen. */
   const lookFrom = (back: number, up: number) => {
@@ -108,7 +127,7 @@ export function VideoBoardLab({ view }: { view: CourseView }) {
       {left && <label>Left <select aria-label="Left sponsor" value={leftSponsor} onChange={(e) => setLeftSponsor(e.target.value)}>{SPONSOR_CHOICES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></label>}
       <button aria-pressed={right} onClick={() => setRight((on) => !on)}>Right panel {right ? "on" : "off"}</button>
       {right && <label>Right <select aria-label="Right sponsor" value={rightSponsor} onChange={(e) => setRightSponsor(e.target.value)}>{SPONSOR_CHOICES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></label>}
-      <label>Size <input aria-label="Size" type="range" min={0.6} max={1.6} step={0.05} value={scale} onChange={(e) => setScale(Number(e.target.value))} /></label>
+      <label>Size <input aria-label="Size" type="range" min={0.6} max={2.4} step={0.05} value={scale} onChange={(e) => setScale(Number(e.target.value))} /></label>
     </div>
     <p style={{ margin: "0 0 8px", fontSize: 13 }}>Sample data. The board stands behind the 18th green. Sponsor panels use two made-up sponsors.</p>
     <div style={{ position: "relative", height: "min(74vh, 720px)", minHeight: 460, borderRadius: 8, overflow: "hidden" }}>

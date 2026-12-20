@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { leaderLine, SAMPLE_BOARD_PAGES, thruText, VIDEO_BOARD, videoBoardSize, videoBoardSpec } from "./videoBoard";
+import { leaderLine, SAMPLE_BOARD_PAGES, shortName, thruText, wantsBigType, VIDEO_BOARD, videoBoardSize, videoBoardSpec } from "./videoBoard";
 
 test("a board's settings are tidied: size kept in range, title trimmed, both panels on and plain by default", () => {
   assert.deepEqual(videoBoardSpec(), { scale: 1, title: "", leftPanel: true, rightPanel: true, leftSponsor: "none", rightSponsor: "none" });
-  assert.equal(videoBoardSpec({ scale: 9 }).scale, 1.6);
+  assert.equal(videoBoardSpec({ scale: 9 }).scale, 2.4);
   assert.equal(videoBoardSpec({ scale: 0.1 }).scale, 0.6);
   assert.equal(videoBoardSpec({ scale: Number.NaN }).scale, 1);
   assert.equal(videoBoardSpec({ title: `  ${"x".repeat(60)}  ` }).title.length, 40);
@@ -33,4 +33,11 @@ test("last column: today's strokes when finished, Thru on the course, a dash bef
 
 test("the sample pages cover a leaders list and both kinds of player moment", () => {
   assert.deepEqual(SAMPLE_BOARD_PAGES.map((p) => p.kind), ["leaders", "player", "player"]);
+});
+
+test("big type: short names, and the switch does not flicker at one distance", () => {
+  assert.equal(shortName("Marcus Bell"), "M. BELL");
+  assert.equal(shortName(" mary jo van der Berg "), "M. BERG");
+  assert.equal(shortName("Cher"), "CHER");
+  assert.deepEqual([wantsBigType(100, false), wantsBigType(170, false), wantsBigType(170, true), wantsBigType(200, true)], [true, false, true, false]);
 });
