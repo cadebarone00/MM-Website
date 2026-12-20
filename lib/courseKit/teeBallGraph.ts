@@ -87,10 +87,13 @@ function unit(v: World): World {
  * down the hole and a little up, so every ball is seen leaving from the same spot.
  */
 export function teeView(tee: Flat, toward: Flat, heightAt: (x: number, z: number) => number): { eye: World; target: World } {
-  const d = heading(tee, toward), ahead = Math.min(220, Math.max(80, d.length * 0.7));
-  const ex = tee.x - d.dx * 9.5, ez = tee.z - d.dz * 9.5, tx = tee.x + d.dx * ahead, tz = tee.z + d.dz * ahead;
-  const teeGround = heightAt(tee.x, tee.z);
-  return { eye: { x: ex, y: Math.max(teeGround, heightAt(ex, ez)) + 2.4, z: ez }, target: { x: tx, y: teeGround + 7, z: tz } };
+  const d = heading(tee, toward), back = 9.5, ahead = Math.min(220, Math.max(80, d.length * 0.7));
+  const ex = tee.x - d.dx * back, ez = tee.z - d.dz * back, teeGround = heightAt(tee.x, tee.z);
+  const eyeY = Math.max(teeGround, heightAt(ex, ez)) + 2.4;
+  // Tilt the view so the spot the balls leave from is always in the picture, 13 degrees under the middle of the
+  // screen, whatever the ground does behind the tee (a tee on a slope would otherwise drop off the bottom).
+  const down = Math.atan2(eyeY - teeGround, back) - (13 * Math.PI) / 180;
+  return { eye: { x: ex, y: eyeY, z: ez }, target: { x: tee.x + d.dx * ahead, y: eyeY - Math.tan(down) * (ahead + back), z: tee.z + d.dz * ahead } };
 }
 
 /**

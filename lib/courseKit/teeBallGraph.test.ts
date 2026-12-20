@@ -47,8 +47,13 @@ test("a par 3's settled view (balls on the green) still looks the way the hole p
 
 test("the tee view is the player's view: just behind the tee at head height, looking down the hole", () => {
   const view = teeView({ x: 0, z: 0 }, { x: 0, z: -300 }, flatGround);
-  assert.ok(view.eye.z > 3 && view.eye.z < 10 && view.eye.y > 1.5 && view.eye.y < 3.5 && view.target.z < -50);
-  assert.ok(onScreen(view.eye, view.target, { x: 0, y: 0, z: 0 }, 42, 1.6).front, "the tee itself is in front of the camera");
+  assert.ok(view.eye.z > 3 && view.eye.z < 12 && view.eye.y > 1.5 && view.eye.y < 3.5 && view.target.z < -50);
+  // The spot the balls leave from is in the picture, in the lower part of the screen, on flat ground and on a slope
+  // that rises behind the tee (which lifts the camera).
+  for (const ground of [flatGround, (_x: number, z: number) => (z > 0 ? z * 0.5 : 0)]) {
+    const v = teeView({ x: 0, z: 0 }, { x: 0, z: -300 }, ground), spot = onScreen(v.eye, v.target, { x: 0, y: 0, z: 0 }, 42, 1.6);
+    assert.ok(spot.front && spot.y < -0.4 && spot.y > -0.8, `tee spot at ${spot.y}`);
+  }
 });
 
 test("pointers: nothing for a ball on screen, an edge spot and a direction for one that is not", () => {
