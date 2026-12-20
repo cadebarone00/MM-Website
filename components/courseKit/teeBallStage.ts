@@ -121,10 +121,11 @@ export function startTeeBallStage(opts: {
     for (const p of plan) {
       if (!p.landed) continue;
       spot.copy(p.ball.position).applyMatrix4(camera.matrixWorldInverse);
-      const front = spot.z < -0.01, side = spot.x;
+      // In the camera's own space: -z is ahead. For a ball behind the camera only its side-to-side angle means anything.
+      const front = spot.z < -0.01, behindSide = spot.x / Math.max(1, Math.abs(spot.z));
       spot.copy(p.ball.position).project(camera);
       const half = Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;
-      const seen = front ? { x: spot.x, y: spot.y, front } : { x: Math.max(-1, Math.min(1, side / (Math.max(1, Math.abs(side)) * half))), y: 0, front };
+      const seen = front ? { x: spot.x, y: spot.y, front } : { x: Math.max(-3, Math.min(3, behindSide / half)), y: 0, front };
       const off = edgePointer(seen);
       const at = off ?? seen;
       p.mark.style.left = `${((at.x + 1) / 2) * w}px`;
