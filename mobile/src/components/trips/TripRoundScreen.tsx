@@ -1,9 +1,7 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import type { Rundown } from "@/lib/platform/competitionLock";
-import { roundCountsForHandicap } from "@/lib/platform/predictBets";
 import { teamWinOf } from "@/lib/platform/teamWin";
 import { GlassSegments } from "./GlassSegments.tsx";
-import { sideGameOnRound } from "@/lib/platform/tripSideGames";
 import { BackButton } from "~/components/BackButton.tsx";
 import { DRAFT_TRIP_ID } from "~/lib/draftTripServer.ts";
 import { AddDateTime } from "~/components/AddDateTime.tsx";
@@ -15,10 +13,11 @@ import { ScrollView } from "~/components/ScrollView.tsx";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { roundDay } from "@/lib/platform/golfTab";
-import { defaultRoundComp, type RoundCompSettings } from "@/lib/platform/roundCompetition";
+import type { RoundCompSettings } from "@/lib/platform/roundCompetition";
 import { roundLocks } from "@/lib/platform/roundLocks";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
-import { addRoundSlot, daysWithRoom, moveRoundSlot, removeRoundSlot } from "@/lib/platform/tripRoundSlots";
+import { daysWithRoom, removeRoundSlot } from "@/lib/platform/tripRoundSlots";
+import { roundSaveDefaults, roundSavePatch } from "@/lib/platform/tripRoundSave";
 import { tripSchedule, type ScheduleSlot } from "@/lib/platform/tripScheduleView";
 import type { TripRoundScoring } from "@/lib/platform/tripScoring";
 import { SearchBar, SearchNote, SearchProblem, SearchRow } from "~/components/Search.tsx";
@@ -87,21 +86,21 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
   const [editPars, setEditPars] = useState(false);
   const [startHole, setStartHole] = useState<1 | 10>(key && (values.roundStartHoles as Record<string, number> | undefined)?.[key] === 10 ? 10 : 1);
   const [teeTimes, setTeeTimes] = useState<string[]>(slot?.teeTimes ?? []);
-  const comp = key ? (values.compFormats as Record<string, RoundCompSettings> | undefined)?.[key] : undefined;
   // The round's team comp is changed right here on the Comp tab and saved with the round (owner 2026-12-16, replacing the
   // 2026-11-30 "only in Trip Settings → Team Competition"). A new round still saves with a format so it's ready.
   const comps = values.localCompetitionType as { individual?: string | null; team?: string | null } | undefined;
-  const [compDraft, setCompDraft] = useState<RoundCompSettings>(() => comp ?? defaultRoundComp(players));
-  const [inComp, setInComp] = useState(!key || (values.compRounds as Record<string, boolean> | undefined)?.[key] !== false);
+  const [opening] = useState(() => roundSaveDefaults(values, key, players));
+  const [compDraft, setCompDraft] = useState<RoundCompSettings>(opening.comp);
+  const [inComp, setInComp] = useState(opening.inComp);
   const format = compDraft.format;
   const teamCompEdits = competitive && !!comps?.team;
   // Team won on strokes (owner 2026-12-16): a round only needs whether it counts and Gross or Net; no match settings.
   const strokesComp = teamCompEdits && teamWinOf(values).by !== "points";
   // Same rule as the Games tab (lib/platform/tripSkins.ts): with Skins on, a round is in unless switched off.
-  const [skins, setSkins] = useState<boolean>(!!key && values.skinsOn === true && (values.skinsRounds as Record<string, boolean> | undefined)?.[key] !== false);
+  const [skins, setSkins] = useState<boolean>(opening.skins);
   // Longest Drive / Closest to the Pin, per round (owner 2026-12-16).
-  const [drive, setDrive] = useState<boolean>(sideGameOnRound(values, "drive", key));
-  const [pin, setPin] = useState<boolean>(sideGameOnRound(values, "pin", key));
+  const [drive, setDrive] = useState<boolean>(opening.drive);
+  const [pin, setPin] = useState<boolean>(opening.pin);
   const [searching, setSearching] = useState(!slot);
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -200,48 +199,12 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
     let savedValues = values;
     let noRoom = false;
     const build = (latest: Record<string, unknown>) => {
-      let patch: Record<string, unknown> = {};
       target = key;
-      if (!key) {
-        const added = addRoundSlot(latest, basis, day);
-        if (!added) { noRoom = true; return null; }
-        target = added.key; patch = added.patch;
-      } else if (day !== slot!.day) {
-        const moved = moveRoundSlot(latest, basis, key, day);
-        if (!moved) { noRoom = true; return null; }
-        target = moved.key; patch = moved.patch;
-      }
-      const merged = { ...latest, ...patch };
-      const field = (name: string) => ({ ...((merged[name] as object) ?? {}) });
-      patch.pickedCourses = { ...field("pickedCourses"), [target!]: course.ref ? { ref: course.ref, name: course.name.trim(), place: course.place, par: course.par, ...(tee ? { settings: { tees: tee } } : {}) } : { name: course.name.trim() } };
-      // The tee's rating and slope go with it, for the round box (owner 2026-12-16); kept from before when not looked up this time.
-      const before = (latest.roundTees as Record<string, { tee?: string | null; rating?: number | null; slope?: number | null }> | undefined)?.[key ?? ""];
-      const looked = tee ? teeInfo[tee] : undefined;
-      const rating = looked?.rating ?? (before?.tee === tee ? before?.rating : null) ?? null;
-      const slope = looked?.slope ?? (before?.tee === tee ? before?.slope : null) ?? null;
-      patch.roundTees = { ...field("roundTees"), [target!]: { tee, perHole: false, holeTees: {}, ...(rating != null ? { rating } : {}), ...(slope != null ? { slope } : {}) } };
-      patch.teeTimes = { ...field("teeTimes"), [target!]: teeTimes };
-      patch.roundStartHoles = { ...field("roundStartHoles"), [target!]: startHole };
-      if (teamCompEdits) {
-        // The Comp tab's settings: in the competition = its format saved; "None" = left out (same as Team Competition's round box).
-        const formats = field("compFormats") as Record<string, RoundCompSettings>;
-        // Won on strokes: everyone plays their own ball, so a team-ball format left from before (Scramble, Alt Shot)
-        // becomes Singles stroke play (owner 2026-12-16: the format picker is hidden in this mode).
-        const draft = strokesComp && !roundCountsForHandicap(compDraft.format) ? { ...compDraft, format: "Singles" as const, matchType: "Stroke Play" as const } : compDraft;
-        if (inComp) formats[target!] = draft; else delete formats[target!];
-        patch.compFormats = formats;
-        patch.compRounds = { ...field("compRounds"), [target!]: inComp };
-      } else if (competitive) patch.compFormats = { ...field("compFormats"), [target!]: { ...((latest.compFormats as Record<string, RoundCompSettings> | undefined)?.[key ?? ""] ?? defaultRoundComp(players)), format } };
-      // Turning Skins on for the first round (owner 2026-12-17): only this round, so every other round is set off
-      // (a round with no setting counts as on once Skins is on).
-      const firstSkins = skins && latest.skinsOn !== true;
-      const others = firstSkins ? Object.fromEntries(tripSchedule(latest, basis).slots.filter((s) => s.key !== target).map((s) => [s.key, false])) : {};
-      patch.skinsRounds = { ...(firstSkins ? others : field("skinsRounds")), [target!]: skins };
-      if (firstSkins) patch.skinsOn = true;
-      patch.driveRounds = { ...field("driveRounds"), [target!]: drive };
-      patch.pinRounds = { ...field("pinRounds"), [target!]: pin };
-      savedValues = { ...latest, ...patch };
-      return patch;
+      const out = roundSavePatch(latest, basis, { key, day, course, tee, teeFacts: tee ? teeInfo[tee] : undefined, teeTimes, startHole, competitive, players, comp: compDraft, inComp, skins, drive, pin });
+      if (!out) { noRoom = true; return null; }
+      target = out.key;
+      savedValues = { ...latest, ...out.patch };
+      return out.patch;
     };
     const patch = saveWith ? null : build(values);
     const ok = saveWith ? await saveWith(build) : patch ? await writeMany(patch) : false;

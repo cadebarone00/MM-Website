@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { StyleSheet, Text } from "react-native";
-import type { PersonalRoundSetup } from "@/lib/platform/personalRound";
+import type { GpsScoringCourse } from "@/lib/platform/golfGps/courseMap/gpsScoringCourse";
+import { nineHoleCourse, type PersonalRoundSetup, type ScoringCourse } from "@/lib/platform/personalRound";
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
 import { SimButton, SimRow, SimulatorShell } from "~/components/dev/SimulatorShell.tsx";
+import { setSimFlatMap } from "~/components/gps/Hole3dView.tsx";
 import { setSimLocationAnswer } from "~/components/gps/HoleMap.tsx";
 import { SharedRoundScreen } from "~/app/rounds/[id].tsx";
+import { apiRaw } from "~/lib/api.ts";
 import { useAuth } from "~/lib/auth.tsx";
 import { saveDrafts, saveRoundShots, withDraft } from "~/lib/gpsScoringStore.ts";
 import {
-  sampleGpsCourse, sampleGpsDraft, sampleGpsMarkers, setMockGpsCourseReady, setMockGpsSignal, startMockGps, startMockScoring, startMockSharedRound,
-  stopMockScoring, type SampleGpsDraft,
+  downloadedGpsCourse, sampleGpsCourse, sampleGpsDraft, sampleGpsMarkers, setMockGpsCourseReady, setMockGpsSignal, simScoringCourse, startMockGps,
+  startMockScoring, startMockSharedRound, stopMockScoring, type SampleGpsDraft,
 } from "~/lib/mockScoringServer.ts";
 import { SAMPLE_SCORING_COURSE } from "~/lib/scoringSamples.ts";
 import { forgetGpsNotReady } from "~/lib/useGpsRound.ts";
@@ -19,21 +22,33 @@ import { colors, fonts } from "~/lib/theme.ts";
 
 /**
  * Dev only (Building blocks → Simulators → GPS Scoring simulator, GPS scoring plan 3 Task 9): the REAL Play round
- * screen and GPS hole screen on a pretend GPS-ready course (18 copies of the shot-engine fixture hole). The course
- * shapes, tees, pins and shots are answered by the pretend server (lib/mockScoringServer.ts); every SIM state is set by
- * preparing that data (and the phone's own drafts), then reopening the round. The round has its own id and keys, so
- * the phone's real round and GPS data are never touched; they are cleared when the simulator closes.
+ * screen and GPS hole screen on a pretend GPS-ready course (18 copies of the shot-engine fixture hole), or on a real
+ * course's shapes (SIM → Course, owner 2026-12-19: downloaded once from the real server). The course shapes, tees, pins
+ * and shots are answered by the pretend server (lib/mockScoringServer.ts); every SIM state is set by preparing that data
+ * (and the phone's own drafts), then reopening the round. The round has its own id and keys, so the phone's real round
+ * and GPS data are never touched; they are cleared when the simulator closes.
  */
 const ROUND_ID = "sim-gps-round";
-const COURSE_REF = "simulator-gps-course";
-const COURSE = { ...SAMPLE_SCORING_COURSE, ref: COURSE_REF };
-const GPS_COURSE = sampleGpsCourse(COURSE_REF, COURSE.par);
+const SAMPLE_REF = "simulator-gps-course";
+const SAMPLE_COURSE = { ...SAMPLE_SCORING_COURSE, ref: SAMPLE_REF };
+const SAMPLE_GPS = sampleGpsCourse(SAMPLE_REF, SAMPLE_COURSE.par);
+
+/** Real GPS-ready courses the simulator can run on: add a course with one line (its name and library ref). */
+const REAL_COURSES: { name: string; ref: string }[] = [
+  { name: "Pete Dye Challenge", ref: "maroon:8d216375-78d5-4c7a-aaa2-a70a947c7834" },
+];
+const SAMPLE = "sample";
+type CourseChoice = string; // SAMPLE, or a real course's ref
+const COURSE_CHOICES: [CourseChoice, string][] = [[SAMPLE, "Sample"], ...REAL_COURSES.map((c): [CourseChoice, string] => [c.ref, c.name])];
+const couldNotLoad = (name: string) => `Couldn't load ${name}. Check you're signed in and online.`;
 
 type HoleState = "none" | "markers" | SampleGpsDraft;
 const HOLE_STATES: [HoleState, string][] = [
   ["none", "No tee or pin yet"], ["markers", "Tee and pin saved"], ["on_green", "On the green"],
   ["penalty", "Penalty prompt"], ["rundown", "Rundown"], ["picked_up", "Picked up"],
 ];
+/** On a real course only these work: the others start from drafts drawn on the sample hole. */
+const REAL_HOLE_STATES = HOLE_STATES.filter(([id]) => id === "none" || id === "markers");
 const HINTS: Record<HoleState, string> = {
   none: "Tap GPS Scoring on hole 1, set the tee, then the pin.",
   markers: "Tap GPS Scoring on any hole: the tee and pin are already saved.",
@@ -43,50 +58,61 @@ const HINTS: Record<HoleState, string> = {
   picked_up: "Tap GPS Scoring on hole 1: picked up, type a score in the rundown.",
 };
 
-/** A pretend round with only me in it (the host keeps score), on the GPS-ready sample course, stats on. */
-function pretendRound(me: string): SharedRound {
-  const tee = COURSE.tees[0];
-  const setup: PersonalRoundSetup = { course: COURSE, tee: { name: tee.name, rating: tee.rating, slope: tee.slope }, holes: "18", stats: true, countForHandicap: true, datePlayed: new Date().toLocaleDateString("en-CA") };
+/** The course the round is on: the sample, or a downloaded real course. */
+type SimCourse = { scoring: ScoringCourse; gps: GpsScoringCourse };
+const SAMPLE_SIM: SimCourse = { scoring: SAMPLE_COURSE, gps: SAMPLE_GPS };
+
+/** A pretend round with only me in it (the host keeps score), on the simulator's course, stats on. */
+function pretendRound(me: string, course: ScoringCourse): SharedRound {
+  const tee = course.tees[0];
+  const setup: PersonalRoundSetup = { course, tee: { name: tee.name, rating: tee.rating, slope: tee.slope }, holes: nineHoleCourse(course) ? "front" : "18", stats: true, countForHandicap: true, datePlayed: new Date().toLocaleDateString("en-CA") };
   return {
     id: ROUND_ID, host: me, status: "live", setup, startedAt: new Date().toISOString(),
     players: [{ profileId: me, name: "You", position: 0, status: "joined" }], holes: [], guestHoles: [], picks: [], attestHoles: [],
   };
 }
 
-/** Everything this simulator keeps on the phone, forgotten. */
+/** Everything this simulator keeps on the phone, forgotten (a real course's saved shapes are real data and stay). */
 async function clearPhone(me: string): Promise<void> {
   await saveRoundShots(ROUND_ID, null); // the shots, unsent saves and drafts
   await saveMyStats(ROUND_ID, null);
-  await AsyncStorage.multiRemove([`balata-gps-course:${COURSE_REF}`, `balata-start-round:${ROUND_ID}:${me}`]).catch(() => {});
+  await AsyncStorage.multiRemove([`balata-gps-course:${SAMPLE_REF}`, `balata-start-round:${ROUND_ID}:${me}`]).catch(() => {});
 }
 
 export default function GpsScoringSimulator() {
   const me = useAuth().session?.user.id ?? "me";
+  const [courseChoice, setCourseChoice] = useState<CourseChoice>(SAMPLE);
+  const [loadProblem, setLoadProblem] = useState<string | null>(null);
   const [holeState, setHoleState] = useState<HoleState>("none");
   const [signal, setSignal] = useState(true);
   const [courseReady, setCourseReady] = useState(true);
   const [locationDenied, setLocationDenied] = useState(false);
+  const [flatMap, setFlatMap] = useState(false); // Map → Flat: the flat map even on a course with 3D holes
   // Bumped to reopen the round screen (its GPS loads again from the pretend server and the phone).
   const [seed, setSeed] = useState(0);
   const reopen = () => setSeed((n) => (n > 0 ? n + 1 : n)); // while preparing, the prepare opens it
-  // The Signal and Course picks, read by `prepare` (a new hole state keeps them).
+  // The Signal and Ready picks and the course, read by `prepare` (a new hole state keeps them).
   const modes = useRef({ signal, courseReady });
   modes.current = { signal, courseReady };
-  // Only the newest prepare shows its round (picks tapped quickly one after another).
+  const simCourse = useRef<SimCourse>(SAMPLE_SIM);
+  // Only the newest prepare (or course download) shows its round (picks tapped quickly one after another).
   const preparing = useRef(0);
 
   /** A fresh round in `state`: the pretend server's round, course, markers and shots, and the phone's draft for hole 1. */
   const prepare = useCallback(async (state: HoleState) => {
     const mine = ++preparing.current;
+    const { scoring, gps } = simCourse.current;
+    const onSample = gps === SAMPLE_GPS;
     setSeed(0); // nothing shows while the data is being prepared
     startMockScoring({ saveFails: false });
-    startMockSharedRound(pretendRound(me), me, null);
-    startMockGps(ROUND_ID, GPS_COURSE, me, state === "none" ? [] : sampleGpsMarkers(GPS_COURSE, me));
+    startMockSharedRound(pretendRound(me, scoring), me, null);
+    startMockGps(ROUND_ID, gps, me, state === "none" ? [] : sampleGpsMarkers(gps, me));
     setMockGpsSignal(modes.current.signal);
     setMockGpsCourseReady(modes.current.courseReady);
     await clearPhone(me);
     if (preparing.current !== mine) return;
-    if (state !== "none" && state !== "markers") await saveDrafts(ROUND_ID, withDraft({}, sampleGpsDraft(1, state)));
+    // The ready-made drafts are drawn on the sample hole: never on a real course.
+    if (onSample && state !== "none" && state !== "markers") await saveDrafts(ROUND_ID, withDraft({}, sampleGpsDraft(1, state)));
     // Straight to the round (the Start Round page is the Play simulator's).
     await AsyncStorage.setItem(`balata-start-round:${ROUND_ID}:${me}`, "1").catch(() => {});
     if (preparing.current === mine) setSeed(1);
@@ -94,11 +120,47 @@ export default function GpsScoringSimulator() {
 
   useEffect(() => { void prepare("none"); }, [prepare]);
   useEffect(() => () => {
+    preparing.current++;
     stopMockScoring();
-    forgetGpsNotReady(COURSE_REF);
+    forgetGpsNotReady(SAMPLE_REF);
+    for (const c of REAL_COURSES) forgetGpsNotReady(c.ref);
     setSimLocationAnswer(null);
+    setSimFlatMap(false);
     void clearPhone(me);
   }, [me]);
+
+  const backToSample = (state: HoleState) => {
+    simCourse.current = SAMPLE_SIM;
+    setCourseChoice(SAMPLE);
+    void prepare(state);
+  };
+
+  const pickCourseChoice = (choice: CourseChoice) => {
+    setLoadProblem(null);
+    const real = REAL_COURSES.find((c) => c.ref === choice);
+    if (!real) { backToSample(holeState); return; }
+    // Only tee-and-pin states work on a real course.
+    const state: HoleState = holeState === "markers" ? "markers" : "none";
+    setHoleState(state);
+    setCourseChoice(real.ref);
+    const mine = ++preparing.current;
+    setSeed(0);
+    // The download goes to the REAL server: the pretend server is off until the round is prepared again.
+    stopMockScoring();
+    forgetGpsNotReady(real.ref);
+    void (async () => {
+      const reply = await apiRaw<unknown>(`/api/courses/${encodeURIComponent(real.ref)}/gps-scoring`);
+      if (preparing.current !== mine) return;
+      const gps = downloadedGpsCourse(real.ref, reply);
+      if (!gps) { setLoadProblem(couldNotLoad(real.name)); backToSample(state); return; }
+      simCourse.current = { scoring: simScoringCourse(SAMPLE_COURSE, gps), gps };
+      void prepare(state);
+    })().catch(() => {
+      if (preparing.current !== mine) return;
+      setLoadProblem(couldNotLoad(real.name));
+      backToSample(state);
+    });
+  };
 
   const pickHole = (state: HoleState) => { setHoleState(state); void prepare(state); };
   const pickSignal = (on: boolean) => {
@@ -107,10 +169,10 @@ export default function GpsScoringSimulator() {
     // Signal back: reopening the round sends the unsent holes, as the app coming back to the front does.
     if (on) reopen();
   };
-  const pickCourse = (ready: boolean) => {
+  const pickReady = (ready: boolean) => {
     setCourseReady(ready);
     setMockGpsCourseReady(ready);
-    forgetGpsNotReady(COURSE_REF);
+    forgetGpsNotReady(simCourse.current.gps.ref);
     reopen();
   };
   const pickLocation = (denied: boolean) => {
@@ -118,18 +180,28 @@ export default function GpsScoringSimulator() {
     setSimLocationAnswer(denied ? false : null);
     reopen();
   };
+  const pickMap = (flat: boolean) => {
+    setFlatMap(flat);
+    setSimFlatMap(flat);
+    reopen();
+  };
+  const onReal = courseChoice !== SAMPLE;
+  const holeHint = onReal ? `${HINTS[holeState]} ${flatMap ? "On a real course, play the hole by hand." : "Drag the pin, then tap Submit Shot."}` : HINTS[holeState];
   const hint = !courseReady ? "Course not ready: the GPS Scoring button is hidden, score on the card."
     : !signal ? "No signal: Submit Hole still moves on and the header shows how many are unsent. Pick Signal to send them."
-    : locationDenied ? `${HINTS[holeState]} No blue dot for you on the map.`
-    : HINTS[holeState];
+    : locationDenied ? `${holeHint} No blue dot for you on the map.`
+    : holeHint;
 
   return (
     <SimulatorShell ownsSafeArea background={colors.darkBackground} title="GPS Scoring simulator" controls={(
       <>
-        <SimRow label="Hole" items={HOLE_STATES} value={holeState} onChange={pickHole} />
+        <SimRow label="Course" items={COURSE_CHOICES} value={courseChoice} onChange={pickCourseChoice} />
+        {loadProblem && <Text style={styles.problem}>{loadProblem}</Text>}
+        <SimRow label="Hole" items={onReal ? REAL_HOLE_STATES : HOLE_STATES} value={holeState} onChange={pickHole} />
         <SimRow label="Signal" items={[[true, "Signal"], [false, "No signal"]]} value={signal} onChange={pickSignal} />
-        <SimRow label="Course" items={[[true, "GPS-ready"], [false, "Course not ready"]]} value={courseReady} onChange={pickCourse} />
+        <SimRow label="Ready" items={[[true, "GPS-ready"], [false, "Course not ready"]]} value={courseReady} onChange={pickReady} />
         <SimRow label="Location" items={[[false, "Allowed"], [true, "Location denied"]]} value={locationDenied} onChange={pickLocation} />
+        <SimRow label="Map" items={[[false, "3D"], [true, "Flat"]]} value={flatMap} onChange={pickMap} />
         <SimButton label="New round" onPress={() => void prepare(holeState)} />
         <Text style={styles.hint}>{hint}</Text>
       </>
@@ -141,4 +213,5 @@ export default function GpsScoringSimulator() {
 
 const styles = StyleSheet.create({
   hint: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 19, color: colors.cream, marginTop: 4 },
+  problem: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 19, color: colors.cream, marginTop: 2 },
 });

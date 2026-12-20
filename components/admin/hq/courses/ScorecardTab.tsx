@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { CourseView, HoleView } from "@/lib/platform/golfGps/courseMap/courseView";
+import { teeColor } from "@/lib/platform/teeColor";
 import s from "../hq.module.css";
 import c from "./coursePage.module.css";
 import { courseApi } from "./courseApi";
@@ -43,12 +44,8 @@ export function ScorecardTab({ view, hole, reload }: { view: CourseView; hole: H
 
 const SOURCE_NAMES = { balata: "Balata's own course files", golf_course_api: "GolfCourseAPI", unknown: "not recorded" } as const;
 
-/** Tee names are usually colors ("Blue", "Black"). Anything else gets a neutral dot. */
-export function teeColor(name: string): string {
-  const known: Record<string, string> = { black: "#1b1b1b", blue: "#2a5db0", white: "#f4f4f0", red: "#c0392b", gold: "#c9a227", yellow: "#e3c21c", green: "#2f7a4a", silver: "#b4b8bd", orange: "#d9772a", purple: "#6b4fa0" };
-  const key = name.trim().toLowerCase();
-  return key.startsWith("#") ? key : known[Object.keys(known).find((color) => key.includes(color)) ?? ""] ?? "#9aa39c";
-}
+/** Kept exported here for CourseMapEditor; it lives in lib/platform/teeColor.ts. */
+export { teeColor };
 
 /** A number you can fix: saves when you press Enter or click away, and only when it changed and is in range. */
 type NumberBoxProps = { value: number | undefined; min: number; max: number; disabled: boolean; onSave: (n: number) => void; label: string };
