@@ -13770,3 +13770,25 @@ Each shows the exact message a player would see.
 - Built: saved layouts per course (`course_tournament_setups`) with an admin-checked save and read.
 - Numbers (dev mode, this machine): download about 35 MB before, about 9 MB after; seconds to ready about 51 (busy: 178) before, about 32 after (target of about 5 NOT met, the rest is CPU start-up work); an untouched page draws 0 frames.
 - Owner runs: supabase/course_tournament_setups.sql
+
+## HQ 3D tab: full screen editing — DRAFT 2026-12-20 (waiting for owner OK)
+
+**Side:** Website (HQ admin tool)
+
+- What: a **Full screen** button on the HQ Courses 3D tab toolbar. It makes the 3D view and the Build panel fill the whole screen (the browser's real full screen), for both the enhanced 3D and the course kit.
+- In full screen: the 3D fills the screen; the Build panel sits on the right at full height; the toolbar stays on top with its usual buttons plus a **Hole** picker (the page's own hole picker is hidden behind) and **Exit full screen**. Esc also exits.
+- Rule: going in or out never reloads the 3D and never loses unsaved edits (same view, only its size changes). Save works the same.
+- Not included: the Map tab, the phone, any new editing tools.
+- Done means: on Pete Dye, press Full screen, the course fills the screen without reloading; Build, place and move a grandstand, change hole from the toolbar, Save; Esc returns to the normal page with the same pieces; the same works on a course-kit course.
+
+## HQ 3D tab: make the enhanced 3D smooth + open on the picked hole — BUILT 2026-12-20 (owner approved; on local main, not pushed)
+
+**Side:** Website (HQ admin tool)
+
+- Measured 2026-12-20 on the owner's computer (built-in Intel graphics): the whole-course 3D draws about 10.3 million triangles every frame, at 2 to 3 frames a second (about 10 on a hole). A smaller window is no faster, so the load is the number of triangles, not the screen size. About 8 million of them are the 12,900 leafy trees: every tree is drawn in full detail even when far away or off screen.
+- Fix 1, trees in groups: trees are split into ground squares; squares off screen are not drawn.
+- Fix 2, simple far trees: a square far from the camera draws its trees as simple low-detail crowns; near squares keep today's leafy look. From the whole-course view every tree is the simple kind.
+- Fix 3, open on the hole: the tab opens on the picked hole (the scenery hole view), so the number strip and the view always agree; **Whole course** still flies up to the fly-over.
+- Limits: HQ stage only. The phone's 3D pages and their built files do not change. Near trees look the same as today.
+- Done means: the same measurement shows at least 20 frames a second on a hole and at least 15 on the whole course on this computer; hole 1 shows hole 1 on open; far trees do not visibly "pop" in a distracting way; phone files unchanged (empty diff).
+- Result (same computer, dev mode, numbers jump around a lot between runs): triangles per frame 10.3 million down to about 2.1 to 2.7 million; whole course 2 to 3 frames a second up to about 18 to 21; a hole about 10 up to about 17 to 30. Also added: far ground pictures use a coarse sheet. Not yet "super smooth" (60): next biggest costs are the ground pictures near the camera (about 1 million triangles on a hole) and the ground itself.
