@@ -21,7 +21,7 @@ function reach(s:Structure){
 export async function createTournament(view:CourseView,options:TournamentOptions,project:(p:[number,number])=>{x:number;z:number},heightAt:Ground=groundHeightAt){
   await loadTournamentFont();
   const group=new T.Group();group.name="tournament";
-  const theme=typeof options.theme==="string"?TOURNAMENT_THEMES[options.theme]:options.theme;
+  const theme=typeof options.theme==="string"?TOURNAMENT_THEMES[options.theme]:options.theme,sponsors=options.sponsors??[];
   const entries=new Map<string,Entry>();let unnamed=0;
   function build(s:Structure):TournamentPart|null{
     // Suggested pieces stay clear of greens, fairways and trees. Hand-placed ones go where they were put.
@@ -35,11 +35,11 @@ export async function createTournament(view:CourseView,options:TournamentOptions
     if(s.type==="grandstand"){
       // Grandstands come from the grandstand kit: levelled on the real ground. A hand-placed one carries its own settings;
       // a suggested one takes the theme's color and logos.
-      if(s.stand)return placeGrandstand(s.stand,p,yaw,heightAt,lift);
+      if(s.stand)return placeGrandstand(s.stand,p,yaw,heightAt,lift,{sponsor:s.sponsor,sponsors});
       const dim=structureDimensions(s),big=s.size==="large"&&!!s.roof;
       return placeGrandstand({type:big?"pavilion":"bleacher",widthM:dim.width-1,rows:big?6:dim.rows,roof:s.roof,stairs:false,flags:s.size==="large",skirt:theme.primary,brand:theme.wordmark==="Balata"?"balata":"both"},p,yaw,heightAt,lift);
     }
-    const part=createTournamentPart(s,theme);part.group.position.set(p.x,heightAt(p.x,p.z)+lift,p.z);part.group.rotation.y=yaw;
+    const part=createTournamentPart(s,theme,undefined,sponsors);part.group.position.set(p.x,heightAt(p.x,p.z)+lift,p.z);part.group.rotation.y=yaw;
     return part;
   }
   function remove(id:string){
