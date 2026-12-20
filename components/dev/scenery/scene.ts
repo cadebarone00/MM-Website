@@ -9,6 +9,7 @@ import { partUnder, bunkerBowls, bunkerCutter } from "./bunkers";
 import { courseSquares, SQUARE_SIDE } from "./squares";
 import { along, nearHoles } from "./nearHoles";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import type { View as TopView } from "./topDown"; // Top-down scoring view (owner 2026-12-19)
 
 type Building = { outline: number[][]; height: number; base: number; pitched: boolean };
 type Tree = { x: number; y: number; base: number; height: number; crown: number; palm: boolean };
@@ -28,7 +29,9 @@ const PHOTO = "https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus
  * Phone version (one hole, scripts/scenery/courseHoles.ts): the ground picture is already joined into one file, the view
  * stays on the hole, and it redraws only when something changes (saves battery).
  */
-export type PhoneOptions = { photo: string; ready: () => void; failed: () => void; holeMeters: number };
+export type PhoneOptions = { photo: string; ready: () => void; failed: () => void; holeMeters: number
+  /** Top-down scoring view (owner 2026-12-19): look straight down (score.html). The page moves the view with `topDown.show`. */
+  topDown?: boolean };
 
 export function startScenery(host: HTMLElement, data: SceneryData, shapes?: TracedShapes, phone?: PhoneOptions) {
   const width = data.widthMeters, depth = data.depthMeters;
@@ -57,6 +60,11 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
   controls.target.set(0, 0, 0);
   controls.maxPolarAngle = Math.PI * 0.47;
   controls.enableDamping = true;
+  // Top-down scoring view (owner 2026-12-19): its own camera, straight down. The page pans and zooms it (topDown.ts),
+  // so the orbit controls stay switched off.
+  const topCam = phone?.topDown ? new T.OrthographicCamera(-1, 1, 1, -1, 1, 3000) : null;
+  if (topCam) controls.enabled = false;
+  let topView: TopView | null = null;
 
   scene.add(new T.HemisphereLight("#dfeefc", "#6b6a4f", 0.9));
   const sun = new T.DirectionalLight("#fff1d6", 2.6);
@@ -689,6 +697,22 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
   renderer.domElement.addEventListener("pointerdown", onDown);
   renderer.domElement.addEventListener("pointerup", onUp);
 
+  // Top-down scoring view (owner 2026-12-19): the page draws its own markers over the picture, so the 3D ones go;
+  // no haze (looking down from high up, it would hide the ground). Nothing is drawn until the page sets a view.
+  if (topCam) scene.remove(you, target, flag, routeLine);
+  const topHeight = topCam ? heights.reduce((high, h) => Math.max(high, h), -Infinity) + 400 : 0;
+  const drawTop = (cam: T.OrthographicCamera) => {
+    scene.fog = null;
+    if (!topView) return;
+    const v = topView, halfW = (v.w / 2) * v.mpp, halfH = (v.h / 2) * v.mpp;
+    cam.position.set(v.cx, topHeight, -v.cy);
+    cam.up.set(Math.cos(v.rot), 0, -Math.sin(v.rot)); // screen up = this ground direction
+    cam.lookAt(v.cx, 0, -v.cy);
+    Object.assign(cam, { left: -halfW, right: halfW, top: halfH, bottom: -halfH });
+    cam.updateProjectionMatrix();
+    renderer.render(scene, cam);
+  };
+
   let frame = 0;
   const tick = () => {
     if (fly) {
@@ -701,6 +725,7 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
     frame = requestAnimationFrame(tick);
     if (phone && !dirty) return;
     dirty = false;
+    if (topCam) { drawTop(topCam); return; } // Top-down scoring view (owner 2026-12-19)
     // On a phone the dots keep the same size on screen, near or far.
     if (phone) for (const [dot, px, size] of [[you, 9, 4], [target, 8, 3.5], [flag, 6, 3]] as const) {
       dot.scale.setScalar((px * 2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.distanceTo(dot.position)) / host.clientHeight / size);
@@ -795,6 +820,8 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
     walkTo,
     standHere,
     renderer,
+    /** Top-down scoring view (owner 2026-12-19): null unless `phone.topDown`. show(view) draws the hole from straight above (topDown.ts View). */
+    topDown: topCam ? { show(view: TopView) { topView = { ...view, inset: { ...view.inset } }; dirty = true; } } : null,
     onGemini(listener: (count: number) => void) { geminiListener = listener; listener(geminiGroup.children.length); },
     showGemini(on: boolean) { geminiGroup.visible = on; },
     onTap(listener: (info: TapInfo) => void) { tapListener = listener; },
