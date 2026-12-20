@@ -1,4 +1,4 @@
-import { buildPlayerModel, forCourse, OUTCOMES, profileMean, tiltTo, todayForm, type CourseSetup, type PlayerModel } from "./predictModel";
+import { buildPlayerModel, modelIndexes, forCourse, OUTCOMES, profileMean, tiltTo, todayForm, type CourseSetup, type PlayerModel } from "./predictModel";
 import { courseHandicap, strokesReceived } from "./roundGames";
 import type { TripSetup } from "./predictBets";
 
@@ -152,7 +152,8 @@ export function cardOdds(setup: TripSetup, models: PlayerModel[] = buildCardMode
 
 /** Player profiles from history (the slow part): build once, reuse for every live update of the round. */
 export function buildCardModels(setup: TripSetup): PlayerModel[] {
-  return setup.players.map((p) => p.model ? { ...p.model, id: p.id, name: p.name } : buildPlayerModel(p.id, p.name, p.rounds, p.handicapIndex));
+  const indexes = modelIndexes(setup.players);
+  return setup.players.map((p, i) => p.model ? { ...p.model, id: p.id, name: p.name } : buildPlayerModel(p.id, p.name, p.rounds, indexes[i]));
 }
 
 /** My next match: the first one I'm in, from the current round on, that isn't decided yet. Null = none left. */

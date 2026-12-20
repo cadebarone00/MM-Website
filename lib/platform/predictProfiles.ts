@@ -1,4 +1,4 @@
-import { buildPlayerModel, OUTCOMES, sameCourse, type CourseKey, type PlayerModel } from "./predictModel";
+import { buildPlayerModel, modelIndexes, OUTCOMES, sameCourse, type CourseKey, type PlayerModel } from "./predictModel";
 import { playerRates, type Rates } from "./predictStats";
 import type { ProfileHistoryRound } from "./playerRoundsRows";
 import type { RoundConditions } from "./weather/types.ts";
@@ -27,12 +27,14 @@ export interface PredictMember { name: string; rounds: ProfileHistoryRound[]; ha
 /** `courses`: each trip round's course (owner 2026-12-17); a player who has played one gets that round's own profile.
  *  `tripId`: this trip's submitted rounds count 3x (TRIP_ROUND_WEIGHT). */
 export function predictPlayers(members: PredictMember[], asOf: number = Date.now(), courses: CourseKey[] = [], tripId: string | null = null): PredictProfiles["players"] {
-  return Object.fromEntries(members.map((m) => {
-    const model = buildPlayerModel(m.name, m.name, m.rounds, m.handicapIndex, asOf, { tripId });
+  const indexes = modelIndexes(members); // no rounds and no handicap = the trip's average (owner 2026-12-20)
+  return Object.fromEntries(members.map((m, i) => {
+    const index = indexes[i];
+    const model = buildPlayerModel(m.name, m.name, m.rounds, index, asOf, { tripId });
     const atRound = courses.map((course) => m.rounds.some((r) => sameCourse(r, course))
-      ? { model: buildPlayerModel(m.name, m.name, m.rounds, m.handicapIndex, asOf, { course, tripId }), rates: playerRates(m.rounds, m.handicapIndex, asOf, { course, tripId }) }
+      ? { model: buildPlayerModel(m.name, m.name, m.rounds, index, asOf, { course, tripId }), rates: playerRates(m.rounds, index, asOf, { course, tripId }) }
       : null);
-    return [m.name, { handicapIndex: m.handicapIndex, model, rates: playerRates(m.rounds, m.handicapIndex, asOf, { tripId }),
+    return [m.name, { handicapIndex: m.handicapIndex, model, rates: playerRates(m.rounds, index, asOf, { tripId }),
       ...(atRound.some(Boolean) ? { atRound } : {}) }];
   }));
 }

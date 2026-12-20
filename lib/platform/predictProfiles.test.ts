@@ -115,3 +115,13 @@ test("each trip round gets its own profile only when the player has played that 
   assert.ok(back?.players.Cam.atRound?.[0]?.model.byPar[4], "survives the trip to the phone");
   assert.equal(back?.players.Cam.atRound?.[1], null);
 });
+
+test("a player with no rounds plays like the trip's average player, not an 18 (owner 2026-12-20)", () => {
+  const players = predictPlayers([{ name: "A", rounds: [], handicapIndex: 0 }, { name: "B", rounds: [], handicapIndex: 4 }, { name: "New", rounds: [], handicapIndex: null }]);
+  assert.equal(players.New.model.handicapIndex, 2);
+  assert.equal(players.New.handicapIndex, null, "still unknown: no handicap strokes from a guess");
+  assert.deepEqual(players.New.rates, predictPlayers([{ name: "New", rounds: [], handicapIndex: 2 }]).New.rates);
+  assert.equal(predictPlayers([{ name: "New", rounds: [], handicapIndex: null }]).New.model.handicapIndex, 18, "nobody known: as before");
+  const own = predictPlayers([{ name: "A", rounds: [], handicapIndex: 0 }, { name: "Own", rounds: rounds(8), handicapIndex: null }]);
+  assert.notEqual(own.Own.model.handicapIndex, 0, "their own rounds decide it once they have some");
+});
