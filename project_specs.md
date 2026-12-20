@@ -13638,3 +13638,22 @@ Each shows the exact message a player would see.
 **Rule after this:** when the real photo screens' words or steps change, change photo-sim.tsx too.
 
 **Done looks like:** the simulator opens from Building blocks; every Problem shows its message; the before/after sizes show; Real upload on changes the photo and shows "worked"; app tests and type check pass. Owner checks it on the dev build (it's JS-only, so it also lands in the next TestFlight build).
+
+## Feature: Round comments graph + hole tags (owner request 2026-12-20) — APPROVED + BUILT 2026-12-20 (uncommitted, not phone-checked); `supabase/live_round_comment_moments.sql` NOT run; needs website deploy before the app build
+**Side:** App (+ Server + one SQL file). Full design: `docs/superpowers/specs/2026-12-20-round-comments-graph-design.md`. Plan: `docs/superpowers/plans/2026-12-20-round-comments-graph.md`.
+
+**What it does:** comments replay with the round, like SoundCloud shows comments along a song.
+- The full-screen comments page has tabs: **Round** (opens first), **Pre-round**, **Post-round**, **All**.
+- **Round** = a stock-style line graph of the running score to par. **Good is down**: red under par, gold at even, white over par. Small photos sit on the line where people commented.
+- One vertical line is dragged across the graph. Dragging to a hole shows every comment from the start through that hole. It starts at the far right (everything) and follows a live round.
+- Every comment has a tag next to the name: `PRE`, `H4`, `POST`. Also in the 4-comment box on the round page (same size as before).
+- The hole rule: the tag is the hole being played when the comment is sent. Starting the round = hole 1; hole 3 entered = hole 4 (the hole after the last one entered, so a picked-up hole doesn't freeze it). After the last hole = Post-round, for good.
+- The server stamps the tag when the comment is sent; it never changes. Comments from before this shipped have no tag and show in All only (nothing is guessed).
+- Pre-round only exists when a tee time was set for the future. Nothing can write a pre-round comment yet, so that tab stays hidden.
+- No graph when the pars aren't known, or on a trip round that isn't the one being played right now (those open on All, with tags).
+
+**Where:** rules `lib/platform/roundCommentMoments.ts`; server `lib/platform/liveRoundEngagementServer.ts`; app `mobile/src/components/friends/RoundCommentsGraph.tsx` + `LiveEngagement.tsx`; simulator "Comments" row on the Live round simulator.
+
+**Order to ship:** run the SQL file, deploy the website, then the app build. The server works before the SQL is run (comments just have no tag).
+
+**Follow-ups (not built):** comments on upcoming tee times (makes Pre-round real); the graph on finished trip rounds (needs their hole scores loaded in the trip player card).

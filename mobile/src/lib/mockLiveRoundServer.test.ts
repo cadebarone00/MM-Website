@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import test from "node:test";
+import { commentMoment } from "@/lib/platform/roundCommentMoments";
 import { SIM_PLAYER, mockLiveRoundReply, mockLiveRoundWrite, startMockLiveRounds, stopMockLiveRounds } from "./mockLiveRoundServer.ts";
 
 const body = (reply: { status: number; text: string } | null) => JSON.parse(reply!.text);
@@ -60,7 +61,7 @@ test("event access: member / Public open the event; Link only / Private don't (s
 
 test("reactions & comments: the real rule decides what each viewer sees; writes stay in memory", () => {
   const url = `/api/app/live-rounds/${SIM_PLAYER.id}/engagement?key=play:x`;
-  const base = { kind: "play" as const, mode: "mid" as const, state: "live" as const, friends: 2 as const, access: "member" as const };
+  const base = { kind: "play" as const, mode: "mid" as const, state: "live" as const, friends: 2 as const, access: "member" as const, commentsMix: "old" as const };
   stopMockLiveRounds();
   startMockLiveRounds({ ...base, engage: "everyone", viewer: "stranger" });
   const seen = body(mockLiveRoundReply(url, "GET")).data;
@@ -80,6 +81,33 @@ test("reactions & comments: the real rule decides what each viewer sees; writes 
   assert.equal(after.reactions.card.mine, "😭");
   assert.equal(after.comments.at(-1).body, "Let's go");
   assert.equal(after.comments.at(-1).canDelete, true);
+  stopMockLiveRounds();
+});
+
+test("round comments carry the hole they were sent on (owner 2026-12-20): the server's rule; the simulator's mixes", () => {
+  const url = `/api/app/live-rounds/${SIM_PLAYER.id}/engagement?key=play:x`;
+  const base = { kind: "play" as const, mode: "mid" as const, state: "live" as const, friends: 2 as const, access: "member" as const, engage: "everyone" as const, viewer: "friend" as const };
+  const list = () => body(mockLiveRoundReply(url, "GET")).data.comments as { phase: string | null; hole: number | null; body: string }[];
+  stopMockLiveRounds();
+  startMockLiveRounds(base);
+  const round = body(mockLiveRoundReply(`/api/app/live-rounds/${SIM_PLAYER.id}`, "GET")).data.round;
+  const now = commentMoment(round);
+  assert.equal(now.phase, "round");
+  assert.ok(list().length > 2);
+  assert.ok(list().every((c) => c.phase === "round" && typeof c.hole === "number"));
+  assert.equal(mockLiveRoundWrite(url, "POST", { action: "comment", body: "Stuffed it" })!.status, 200);
+  assert.deepEqual([list().at(-1)!.phase, list().at(-1)!.hole], [now.phase, now.hole]);
+  startMockLiveRounds({ ...base, commentsMix: "old" });
+  assert.equal(list().length, 2);
+  assert.ok(list().every((c) => c.phase === null && c.hole === null));
+  startMockLiveRounds({ ...base, commentsMix: "none" });
+  assert.equal(list().length, 0);
+  startMockLiveRounds({ ...base, commentsMix: "pre" });
+  assert.equal(list()[0].phase, "pre");
+  startMockLiveRounds({ ...base, mode: "final", commentsMix: "tagged" });
+  assert.equal(list().at(-1)!.phase, "post");
+  assert.equal(mockLiveRoundWrite(url, "POST", { action: "comment", body: "What a round" })!.status, 200);
+  assert.equal(list().at(-1)!.phase, "post");
   stopMockLiveRounds();
 });
 

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { CommentsBox, CommentsSheet, ReactionSpot } from "~/components/friends/LiveEngagement.tsx";
+import { CommentsBox, CommentsSheet, ReactionSpot, type CommentsRound } from "~/components/friends/LiveEngagement.tsx";
 import type { EngagementControls } from "~/lib/useEngagement.ts";
 
 /**
@@ -8,7 +8,7 @@ import type { EngagementControls } from "~/lib/useEngagement.ts";
  * all of them; off or not for me: none. Shared by Play's live sheet and the trip player sheet (owner 2026-12-13: Play's
  * live sheet is the blueprint). `loading` = keep the same room, empty, while the next round's load.
  */
-export function useEngagementUi(engagement?: EngagementControls, loading = false): {
+export function useEngagementUi(engagement?: EngagementControls, loading = false, round: CommentsRound | null = null): {
   headerContent?: ReactNode; cardReaction?: ReactNode; statReaction?: (id: string, label: string) => ReactNode;
 } {
   const [thread, setThread] = useState(false);
@@ -25,7 +25,7 @@ export function useEngagementUi(engagement?: EngagementControls, loading = false
   return {
     headerContent: <>
       <CommentsBox comments={on.engagement!.comments} onOpen={() => openComments(false)} onWrite={() => openComments(true)} />
-      {thread && <CommentsSheet focusComposer={focusComposer} comments={on.engagement!.comments} problem={on.problem} onClose={() => setThread(false)} onSend={on.comment} onDelete={on.remove} onReport={on.report} />}
+      {thread && <CommentsSheet round={round} focusComposer={focusComposer} comments={on.engagement!.comments} problem={on.problem} onClose={() => setThread(false)} onSend={on.comment} onDelete={on.remove} onReport={on.report} />}
     </>,
     cardReaction: <ReactionSpot label="the round" summary={on.engagement!.reactions.card} onPick={(emoji) => on.react("card", emoji)} />,
     statReaction: (id, label) => <ReactionSpot label={label} summary={on.engagement!.reactions[`stat:${id}`]} onPick={(emoji) => on.react(`stat:${id}`, emoji)} />,

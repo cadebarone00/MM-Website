@@ -4,6 +4,7 @@ import { localDate, type LiveRoundDay } from "@/lib/platform/liveRoundDay";
 import { sampleLiveLeague, sampleLiveTournament, sampleLiveTrip } from "@/lib/dev/sampleLive";
 import { sampleProfileRounds } from "@/lib/dev/sampleProfileRounds";
 import { canEngage, isReaction, isReactionTarget, summarize, type Engagement, type EngagementSetting } from "@/lib/platform/liveRoundEngagement";
+import { commentMoment, type CommentPhase } from "@/lib/platform/roundCommentMoments";
 import type { ProfileModel } from "./profileTypes.ts";
 import { sample, type Mode } from "./liveRoundSamples.ts";
 
@@ -21,10 +22,12 @@ export type SimAccess = "member" | "public" | "link" | "private";
 export type SimViewer = "friend" | "stranger" | "golfer";
 /** The golfer's day (spec 2026-12-07 live final day status): one round, between two rounds, playing the 2nd, done. */
 export type SimDay = "one" | "between" | "second" | "done";
-export type LiveSim = { kind: LiveRoundKind; mode: Mode; state: SimSheetState; friends: 0 | 2; access: SimAccess; engage?: EngagementSetting; viewer?: SimViewer; day?: SimDay;
+/** The comments on the made-up round (owner 2026-12-20 round graph): tagged with their holes, old ones with no tag, none, or with pre-round ones too. */
+export type SimCommentsMix = "tagged" | "old" | "none" | "pre";
+export type LiveSim = { kind: LiveRoundKind; mode: Mode; state: SimSheetState; friends: 0 | 2; access: SimAccess; engage?: EngagementSetting; viewer?: SimViewer; day?: SimDay; commentsMix?: SimCommentsMix;
   /** true = My Friends list is the made-up golfers (so LIVE / FINAL order shows); off = my real friends. */ fakeFriends?: boolean };
 const SIM_ME = "00000000-0000-4000-8000-0000000000ee";
-type SimComment = { id: string; author: string; name: string; body: string; at: string };
+type SimComment = { id: string; author: string; name: string; body: string; at: string; phase: CommentPhase | null; hole: number | null };
 let reactions: { target: string; reactor: string; emoji: string }[] = [];
 let comments: SimComment[] = [];
 /** Round posts (owner 2026-12-07): the owner's switches per saved round, in memory. */
@@ -35,9 +38,30 @@ function seedEngagement() {
   const ago = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
   reactions = [["card", "a", "🔥"], ["card", "b", "🔥"], ["card", "c", "👏"], ["card", "d", "🤩"], ["stat:par4", "a", "👏"], ["stat:par4", "b", "🔥"], ["stat:putts", "c", "😰"], ["stat:scoring", "d", "😬"]]
     .map(([target, reactor, emoji]) => ({ target, reactor, emoji }));
+  const mix = sim?.commentsMix ?? "tagged";
+  let n = 0;
+  const say = (author: string, name: string, body: string, minutes: number, phase: CommentPhase | null, hole: number | null): SimComment =>
+    ({ id: `00000000-0000-4000-8000-00000000c${String(++n).padStart(3, "0")}`, author, name, body, at: ago(minutes), phase, hole });
+  if (mix === "none") { comments = []; return; }
+  if (mix === "old") {
+    comments = [say("a", "Jake Hill", "Birdie on 3?? Who are you", 42, null, null), say("b", "Cam Latto", "Keep it in the short grass on 12 🙏", 9, null, null)];
+    return;
+  }
+  // Spread over the holes the made-up round has played (plus the one being played), each stamped like the server would.
+  const round = roundFor(SIM_PLAYER.id);
+  const holes = round?.holes ?? [];
+  const last = holes.reduce((far, h, i) => (h.strokes !== null ? i : far), -1);
+  const playing = Math.min(holes.length - 1, last + 1);
+  const spread: [number, string, string, string][] = [
+    [0, "b", "Cam Latto", "Let's go Cade"], [2, "c", "Alex Moore", "Fairway finder"], [3, "a", "Jake Hill", "Birdie on 3?? Who are you"],
+    [3, "d", "Ben Ortiz", "He's heating up"], [6, "b", "Cam Latto", "Stuffed it"], [8, "c", "Alex Moore", "Red numbers at the turn?"],
+    [11, "b", "Cam Latto", "Keep it in the short grass on 12 🙏"], [14, "a", "Jake Hill", "Don't look at the leaderboard"], [17, "d", "Ben Ortiz", "Bring it home"],
+  ];
+  const during = spread.filter(([index]) => index <= playing);
   comments = [
-    { id: "00000000-0000-4000-8000-00000000c001", author: "a", name: "Jake Hill", body: "Birdie on 3?? Who are you", at: ago(42) },
-    { id: "00000000-0000-4000-8000-00000000c002", author: "b", name: "Cam Latto", body: "Keep it in the short grass on 12 🙏", at: ago(9) },
+    ...(mix === "pre" ? [say("b", "Cam Latto", "Big day. Go low", 300, "pre", null), say("a", "Jake Hill", "Loser buys lunch", 240, "pre", null)] : []),
+    ...during.map(([index, author, name, text], i) => say(author, name, text, 200 - i * 20, "round", holes[index].hole)),
+    ...(round?.status === "final" ? [say("c", "Alex Moore", "What a round", 5, "post", null)] : []),
   ];
 }
 const SIM_EVENT_ID = "00000000-0000-4000-8000-0000000e7e47";
@@ -48,7 +72,12 @@ const SIM_FRIEND = { id: "00000000-0000-4000-8000-00000000ca11", name: "Cam Latt
 let sim: LiveSim | null = null;
 let watchCalls = 0;
 
-export function startMockLiveRounds(options: LiveSim): void { if (!sim) seedEngagement(); sim = { ...options }; watchCalls = 0; }
+export function startMockLiveRounds(options: LiveSim): void {
+  // Fresh sample comments when the simulator opens, when its Comments pick changes, and when the round goes live ↔ final.
+  const fresh = !sim || sim.commentsMix !== options.commentsMix || (sim.mode === "final") !== (options.mode === "final");
+  sim = { ...options }; watchCalls = 0;
+  if (fresh) seedEngagement();
+}
 export function stopMockLiveRounds(): void { sim = null; }
 
 const json = (status: number, body: unknown): Reply => ({ status, text: JSON.stringify(body) });
@@ -162,7 +191,7 @@ function simEngagement(key?: string): Engagement {
   const allowed = canEngage({ viewerId: me, playerId: SIM_PLAYER.id, visibility: "public", friends: viewer === "friend", blocked: false }, setting);
   if (!allowed) return { on: false, setting, reactions: {}, comments: [] };
   return { on: setting !== "off" || viewer === "golfer", setting, reactions: summarize(reactions, me),
-    comments: comments.map((c) => ({ id: c.id, authorId: c.author, name: c.name, username: null, photoUrl: null, body: c.body, at: c.at, mine: c.author === me, canDelete: c.author === me || viewer === "golfer" })) };
+    comments: comments.map((c) => ({ id: c.id, authorId: c.author, name: c.name, username: null, photoUrl: null, body: c.body, at: c.at, mine: c.author === me, canDelete: c.author === me || viewer === "golfer", phase: c.phase, hole: c.hole })) };
 }
 
 /** Writes from the simulator (react / comment / delete / report), kept in memory. Null = not one of ours. */
@@ -189,7 +218,7 @@ export function mockLiveRoundWrite(path: string, method: string, body: unknown):
     return json(200, { ok: true, data: null });
   }
   if (input.action === "comment" && typeof input.body === "string" && input.body.trim()) {
-    comments.push({ id: `00000000-0000-4000-8000-${String(Date.now()).slice(-12)}`, author: me, name: me === SIM_PLAYER.id ? SIM_PLAYER.name : "You", body: input.body.trim().slice(0, 280), at: new Date().toISOString() });
+    comments.push({ id: `00000000-0000-4000-8000-${String(Date.now()).slice(-12)}`, author: me, name: me === SIM_PLAYER.id ? SIM_PLAYER.name : "You", body: input.body.trim().slice(0, 280), at: new Date().toISOString(), ...commentMoment(roundFor(SIM_PLAYER.id)) });
     return json(200, { ok: true, data: null });
   }
   if (input.action === "delete") { comments = comments.filter((c) => c.id !== input.id); return json(200, { ok: true, data: null }); }

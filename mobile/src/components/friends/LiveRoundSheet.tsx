@@ -80,7 +80,9 @@ export function LiveRoundSheetView({ state, event, engagement, ownerControls, se
 export function LiveRoundProfile({ round, problem, event, engagement, ownerControls, compactTotal, onCompactChange }: { round: LiveRound; problem: string | null; event: WatchView | null; engagement?: EngagementControls; ownerControls?: ReactNode; compactTotal?: number; onCompactChange?: (compact: boolean) => void }) {
   // On and visible to me: the comments box + every reaction spot; off or not for me: none of them (owner 2026-12-07).
   // The comments box is there from the start (owner 2026-12-13: no popping in): empty while they load.
-  const engagementUi = useEngagementUi(engagement, !!engagement && !engagement.engagement);
+  // The comments page's round graph (owner 2026-12-20) is drawn from this round's holes.
+  const commentsRound = useMemo(() => ({ holes: round.holes, final: round.status === "final", parsKnown: round.parsKnown }), [round.holes, round.status, round.parsKnown]);
+  const engagementUi = useEngagementUi(engagement, !!engagement && !engagement.engagement, commentsRound);
   const date = new Date().toLocaleDateString("en-CA");
   const card = useMemo(() => profileCard(round, event ? eventPreview(event, date) : null), [round, event, date]);
   const roundFormats = useMemo<RoundFormats | null>(() => {

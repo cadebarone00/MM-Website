@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { Alert } from "react-native";
 import { buildLiveRound, type LiveRoundKind } from "@/lib/platform/liveRounds";
 import type { Engagement, Reaction } from "@/lib/platform/liveRoundEngagement";
+import { commentMoment } from "@/lib/platform/roundCommentMoments";
 import { LiveRoundProfile } from "~/components/friends/LiveRoundSheet.tsx";
 import { SimButton, SimRow, SimulatorShell } from "~/components/dev/SimulatorShell.tsx";
 import { ScoringSheet } from "~/components/round/ScoringSheet.tsx";
@@ -14,7 +15,7 @@ import type { EngagementControls } from "~/lib/useEngagement.ts";
 const par = SAMPLE_SCORING_COURSE.par;
 const STAGES: [SampleStart, string][] = [["empty", "Start"], ["half", "Halfway"], ["lastHole", "Last hole"], ["all", "All holes"]];
 const initialEngagement = (): Engagement => ({ on: true, setting: "everyone", reactions: { card: { counts: { "👏": 1 }, total: 1, mine: null } }, comments: [
-  { id: "sample-comment", authorId: "friend", name: "Jordan Ellis", username: "jordan", photoUrl: null, body: "Nice round! Keep it going!", at: new Date().toISOString(), mine: false, canDelete: true },
+  { id: "sample-comment", authorId: "friend", name: "Jordan Ellis", username: "jordan", photoUrl: null, body: "Nice round! Keep it going!", at: new Date().toISOString(), mine: false, canDelete: true, phase: "round", hole: 1 },
 ] });
 
 /** Player perspective using the real scoring and live profile components with in-memory data. */
@@ -48,7 +49,7 @@ export default function PlayerLiveRoundSimulator() {
       if (next) counts[next] = (counts[next] ?? 0) + 1;
       return { ...current, reactions: { ...current.reactions, [target]: { counts, mine: next, total: spot.total - (spot.mine ? 1 : 0) + (next ? 1 : 0) } } };
     }),
-    comment: async body => { setEngagement(current => ({ ...current, comments: [...current.comments, { id: `sim-${Date.now()}`, authorId: "sim-player", name: "Alex Morgan", username: "alex", photoUrl: null, body, at: new Date().toISOString(), mine: true, canDelete: true }] })); return true; },
+    comment: async body => { setEngagement(current => ({ ...current, comments: [...current.comments, { id: `sim-${Date.now()}`, authorId: "sim-player", name: "Alex Morgan", username: "alex", photoUrl: null, body, at: new Date().toISOString(), mine: true, canDelete: true, ...commentMoment(round) }] })); return true; },
     remove: id => setEngagement(current => ({ ...current, comments: current.comments.filter(comment => comment.id !== id) })),
     report: () => Alert.alert("Reported", "The sample comment was reported."),
   };

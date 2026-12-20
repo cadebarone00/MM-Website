@@ -1,5 +1,6 @@
 import { canWatch, type WatchFacts } from "./liveRoundWatch.ts";
 import type { LiveRound } from "./liveRounds.ts";
+import type { CommentPhase } from "./roundCommentMoments.ts";
 
 /**
  * Live round reactions + comments (docs/superpowers/specs/2026-12-07-live-round-reactions-comments-design.md, approved
@@ -48,7 +49,11 @@ export const roundKey = (round: Pick<LiveRound, "kind" | "sourceId">) => `${roun
 
 /** What the sheet shows: each target's emoji counts + my pick, and the comments (oldest first). */
 export type ReactionSummary = { counts: Partial<Record<Reaction, number>>; total: number; mine: Reaction | null };
-export type LiveComment = { id: string; authorId: string; name: string; username: string | null; photoUrl: string | null; body: string; at: string; mine: boolean; canDelete: boolean };
+/** phase + hole = the moment it was sent (roundCommentMoments.ts); both missing / null on old comments and old servers. */
+export type LiveComment = { id: string; authorId: string; name: string; username: string | null; photoUrl: string | null; body: string; at: string; mine: boolean; canDelete: boolean;
+  phase?: CommentPhase | null; hole?: number | null };
+/** The database answered "no such column": supabase/live_round_comment_moments.sql isn't run yet, so read / write without the moment. */
+export const isMissingColumn = (error: { code?: string } | null | undefined): boolean => error?.code === "42703" || error?.code === "PGRST204";
 export type Engagement = { on: boolean; setting: EngagementSetting; reactions: Record<string, ReactionSummary>; comments: LiveComment[] };
 
 /** Merge old saved-only and live reactions, keeping the most recent choice per person and spot. */

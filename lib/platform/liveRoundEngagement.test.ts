@@ -1,9 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { activityLine, canEngage, effectiveSetting, isReactionTarget, latestReactions, REACTIONS, settingChoices, summarize, summaryDue, topReactions, withRoundSwitch, type SummaryFacts } from "./liveRoundEngagement.ts";
+import { activityLine, canEngage, effectiveSetting, isMissingColumn, isReactionTarget, latestReactions, REACTIONS, settingChoices, summarize, summaryDue, topReactions, withRoundSwitch, type SummaryFacts } from "./liveRoundEngagement.ts";
 
 const facts = (over: Partial<{ viewerId: string; visibility: "public" | "private"; friends: boolean; blocked: boolean }> = {}) =>
   ({ viewerId: "v", playerId: "p", visibility: "public" as const, friends: false, blocked: false, ...over });
+
+test("a database without the comment-moment columns is told apart from a real failure", () => {
+  assert.equal(isMissingColumn({ code: "42703" }), true);
+  assert.equal(isMissingColumn({ code: "PGRST204" }), true);
+  assert.equal(isMissingColumn({ code: "23505" }), false);
+  assert.equal(isMissingColumn(null), false);
+});
 
 test("setting: Public starts Everyone, Private starts Friends only and never Everyone", () => {
   assert.equal(effectiveSetting(null, "public"), "everyone");
