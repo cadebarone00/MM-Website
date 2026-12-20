@@ -13470,3 +13470,15 @@ Full design: `docs/superpowers/specs/2026-12-19-trip-dashboard-golf-schedule-des
 **Side:** Website
 
 Draft design: `docs/superpowers/specs/2026-12-19-maroon-masters-kit-design.md`. Rough look test lives in `components/courseKit/maroonKit.ts` (always on for Pete Dye, local only).
+
+
+## GPS Scoring Plan 3: the shot map in the app, for Play rounds (2026-12-19, BUILT and merged; SQL round_hole_shots.sql to run; owner simulator walk pending)
+
+**Side:** App (with Server routes and one SQL file)
+
+Plan: `docs/superpowers/plans/2026-12-19-gps-scoring-plan-3-play-map.md`. Spec: `docs/superpowers/specs/2026-12-18-gps-scoring-design.md`.
+
+- What: in a Play round on a GPS-ready course, set your tee and pin, drag each shot onto a drawn map of the hole with live yards to the pin, confirm the hole rundown, and the normal scorecard fills in.
+- New: course shapes route for players, `supabase/round_hole_shots.sql` (owner runs), shots route for Play rounds, the hole map and GPS hole screen in `mobile/`, a GPS Scoring simulator.
+- Not in this plan: trip rounds, pin setters in the app, Require GPS scoring (Plan 4).
+- Done when: the simulator walk in Task 9 passes and the card shows the score and stats from the dropped shots.
