@@ -1,0 +1,202 @@
+/**
+ * Tee Ball Graph on the enhanced 3D (graphic 1 in the HQ Graphics showroom, owner 2026-12-20; rules in project_specs.md,
+ * math in lib/courseKit/teeBallGraph.ts). Adds the white tracers and the colored balls to the course scene, plays them
+ * all at once, drives the camera, and keeps one small HTML mark over each ball (its initials, its full name on hover
+ * or press, and an edge pointer when the ball is out of view). Browser only (three.js).
+ */
+import * as T from "three";
+import { Line2 } from "three/addons/lines/Line2.js";
+import { LineGeometry } from "three/addons/lines/LineGeometry.js";
+import { LineMaterial } from "three/addons/lines/LineMaterial.js";
+import type { StageTools } from "@/components/dev/scenery/scene";
+import { shotSeconds, worldPath } from "@/components/website/replay/replayPath";
+import { flightPath } from "@/lib/platform/golfGps/shots/flight";
+import { bandColor, edgePointer, initials, mainGroup, scoreBand, settleView, teeView, type Flat, type TeeShot, type World } from "@/lib/courseKit/teeBallGraph";
+
+export type TeeBallState = "ready" | "playing" | "done";
+export type TeeBallStage = { play(): void; dispose(): void };
+
+const LEAD_IN_SECONDS = 0.7; // the camera eases to the tee before anything flies
+const BALL_PX = 15, HEAD_PX = 7, TRACER_PX = 2.5;
+
+function dotTexture(color: string, rim: boolean): T.CanvasTexture {
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const g = c.getContext("2d")!;
+  g.beginPath(); g.arc(32, 32, rim ? 26 : 30, 0, Math.PI * 2);
+  g.fillStyle = color; g.fill();
+  if (rim) { g.lineWidth = 6; g.strokeStyle = "rgba(12,16,14,0.85)"; g.stroke(); }
+  const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace;
+  return map;
+}
+const smooth = (t: number) => t * t * (3 - 2 * t);
+const mix = (a: World, b: World, t: number): World => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t });
+
+export function startTeeBallStage(opts: {
+  tools: StageTools;
+  /** The box the 3D canvas fills; the marks are laid over it in `overlay` (same box, on top). */
+  host: HTMLElement; overlay: HTMLElement;
+  /** The hole's tee and green, [lng, lat], and its par. */
+  tee: [number, number]; green: [number, number]; par: number;
+  shots: TeeShot[];
+  /** CSS class names for the HTML marks (a CSS module's). */
+  classes: { mark: string; tag: string; name: string; arrow: string };
+  onState(state: TeeBallState): void;
+}): TeeBallStage {
+  const { tools, host, overlay, classes } = opts;
+  const { scene, camera, controls } = tools;
+  const flat = (p: number[]): Flat => { const [x, north] = tools.local(p); return { x, z: -north }; };
+  const heightAt = (x: number, z: number) => tools.groundAt(x, -z);
+  const tee = flat(opts.tee), green = flat(opts.green);
+  const group = new T.Group();
+  scene.add(group);
+
+  const tracerLook = new LineMaterial({ color: "#ffffff", linewidth: TRACER_PX, transparent: true, opacity: 0.95, depthTest: false });
+  const headMap = dotTexture("#ffffff", false);
+  const textures: T.Texture[] = [headMap], materials: T.Material[] = [tracerLook];
+  const plan = opts.shots.map((shot) => {
+    const end = flat(shot.end), length = Math.hypot(end.x - tee.x, end.z - tee.z);
+    const points = worldPath(tee, end, flightPath({ lengthMeters: length, apexFeet: shot.apexFeet, curve: shot.curve, roll: false }), heightAt, false);
+    const geometry = new LineGeometry();
+    geometry.setPositions(points.flatMap((p) => [p.x, p.y, p.z]));
+    const line = new Line2(geometry, tracerLook);
+    line.renderOrder = 20; line.visible = false; line.frustumCulled = false;
+    const color = bandColor(scoreBand(shot.score, opts.par));
+    const ballMap = dotTexture(color, true);
+    textures.push(ballMap);
+    const headLook = new T.SpriteMaterial({ map: headMap, depthTest: false, sizeAttenuation: false, transparent: true });
+    const ballLook = new T.SpriteMaterial({ map: ballMap, depthTest: false, sizeAttenuation: false, transparent: true });
+    materials.push(headLook, ballLook);
+    const head = new T.Sprite(headLook), ball = new T.Sprite(ballLook);
+    head.renderOrder = 30; ball.renderOrder = 31; head.visible = ball.visible = false;
+    const rest = new T.Vector3(end.x, heightAt(end.x, end.z) + 0.15, end.z);
+    ball.position.copy(rest);
+    group.add(line, head, ball);
+
+    // The HTML mark: initials up and to the left of the ball; the full name on hover, keyboard focus or press.
+    const mark = document.createElement("button");
+    mark.type = "button"; mark.className = classes.mark; mark.hidden = true;
+    mark.style.setProperty("--ball", color);
+    mark.setAttribute("aria-label", shot.name);
+    const tag = document.createElement("span"); tag.className = classes.tag; tag.textContent = initials(shot.name);
+    const arrow = document.createElement("span"); arrow.className = classes.arrow; arrow.setAttribute("aria-hidden", "true");
+    const name = document.createElement("span"); name.className = classes.name; name.textContent = shot.name;
+    mark.append(arrow, tag, name);
+    mark.addEventListener("click", () => { if (mark.dataset.open) delete mark.dataset.open; else mark.dataset.open = "true"; });
+    overlay.append(mark);
+    return { end, points, seconds: shotSeconds(length, false), line, geometry, head, ball, rest, mark, landed: false };
+  });
+  const longest = Math.max(0, ...plan.map((p) => p.seconds));
+  const main = mainGroup(plan.map((p) => p.end));
+
+  // ---- Sizes that follow the box.
+  let sizedFor = "";
+  const sizeUp = () => {
+    const w = host.clientWidth || 1, h = host.clientHeight || 1, key = `${w}x${h}x${camera.fov}`;
+    if (key === sizedFor) return;
+    sizedFor = key;
+    tracerLook.resolution.set(w, h);
+    const perPx = (2 * Math.tan((camera.fov * Math.PI) / 360)) / h;
+    for (const p of plan) { p.head.scale.set(HEAD_PX * perPx, HEAD_PX * perPx, 1); p.ball.scale.set(BALL_PX * perPx, BALL_PX * perPx, 1); }
+  };
+
+  // ---- The HTML marks follow their balls; a ball out of view gets a pointer on the edge of the box.
+  const spot = new T.Vector3();
+  let placedFor = "";
+  const placeMarks = (force = false) => {
+    const w = host.clientWidth || 1, h = host.clientHeight || 1;
+    const e = camera.matrixWorld.elements, key = `${w}x${h}:${e[12].toFixed(2)},${e[13].toFixed(2)},${e[14].toFixed(2)}:${camera.quaternion.x.toFixed(4)},${camera.quaternion.y.toFixed(4)},${camera.quaternion.z.toFixed(4)}`;
+    if (!force && key === placedFor) return;
+    placedFor = key;
+    camera.updateMatrixWorld();
+    for (const p of plan) {
+      if (!p.landed) continue;
+      spot.copy(p.rest).applyMatrix4(camera.matrixWorldInverse);
+      const front = spot.z < -0.01, side = spot.x;
+      spot.copy(p.rest).project(camera);
+      const half = Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;
+      const seen = front ? { x: spot.x, y: spot.y, front } : { x: Math.max(-1, Math.min(1, side / (Math.max(1, Math.abs(side)) * half))), y: 0, front };
+      const off = edgePointer(seen);
+      const at = off ?? seen;
+      p.mark.style.left = `${((at.x + 1) / 2) * w}px`;
+      p.mark.style.top = `${((1 - at.y) / 2) * h}px`;
+      if (off) { p.mark.dataset.off = "true"; p.mark.style.setProperty("--turn", `${off.angle}deg`); }
+      else delete p.mark.dataset.off;
+    }
+  };
+
+  // ---- Playing.
+  let startedAt: number | null = null, from: { eye: World; target: World } | null = null, views: { start: { eye: World; target: World }; end: { eye: World; target: World } } | null = null;
+  let controlsWere = controls.enabled, disposed = false;
+  const reset = () => {
+    for (const p of plan) { p.line.visible = false; p.head.visible = false; p.ball.visible = false; p.landed = false; p.mark.hidden = true; delete p.mark.dataset.open; }
+  };
+  const land = (p: (typeof plan)[number]) => {
+    p.landed = true; p.head.visible = false; p.ball.visible = true; p.line.geometry.instanceCount = Infinity; p.mark.hidden = false;
+  };
+  const lookFrom = (view: { eye: World; target: World }) => {
+    camera.position.set(view.eye.x, view.eye.y, view.eye.z);
+    controls.target.set(view.target.x, view.target.y, view.target.z); // the controls' own update() turns the camera to it
+  };
+  const stopFrames = tools.onFrame((now) => {
+    if (disposed) return false;
+    sizeUp();
+    if (startedAt === null || !views || !from) { placeMarks(); return false; }
+    const t = (now - startedAt) / 1000 - LEAD_IN_SECONDS;
+    // Camera: ease to the tee, hold, then from a quarter of the way into the flight follow the balls down the hole,
+    // a little slower than they fly, and settle over the group with the green in view.
+    const followStart = longest * 0.25, followEnd = longest * 1.25 + 0.8;
+    if (t < 0) lookFrom(mix3(from, views.start, smooth(Math.min(1, 1 + t / LEAD_IN_SECONDS))));
+    else if (t < followStart) lookFrom(views.start);
+    else lookFrom(mix3(views.start, views.end, smooth(Math.min(1, (t - followStart) / (followEnd - followStart)))));
+    // Balls: all leave together; each lands in its own time.
+    if (t >= 0) for (const p of plan) {
+      if (p.landed) continue;
+      const part = Math.min(1, t / p.seconds), segments = p.points.length - 1;
+      if (part >= 1) { land(p); placeMarks(true); continue; }
+      const along = part * segments, i = Math.min(segments - 1, Math.floor(along)), f = along - i, a = p.points[i], b = p.points[i + 1];
+      p.line.visible = true; p.line.geometry.instanceCount = Math.max(1, Math.ceil(along));
+      p.head.visible = true; p.head.position.set(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f);
+    }
+    placeMarks();
+    if (t >= followEnd) {
+      startedAt = null;
+      controls.enabled = controlsWere;
+      opts.onState("done");
+    }
+    return true;
+  });
+  function mix3(a: { eye: World; target: World }, b: { eye: World; target: World }, t: number) {
+    return { eye: mix(a.eye, b.eye, t), target: mix(a.target, b.target, t) };
+  }
+
+  opts.onState("ready");
+  tools.redraw();
+  return {
+    play() {
+      if (disposed) return;
+      reset();
+      const aspect = (host.clientWidth || 1) / (host.clientHeight || 1);
+      views = {
+        start: teeView(tee, green, heightAt),
+        end: settleView(plan.filter((_, i) => main[i]).map((p) => p.end), tee, green, heightAt, camera.fov, aspect),
+      };
+      from = { eye: { x: camera.position.x, y: camera.position.y, z: camera.position.z }, target: { x: controls.target.x, y: controls.target.y, z: controls.target.z } };
+      if (startedAt === null) controlsWere = controls.enabled;
+      controls.enabled = false; // nobody steers while it plays; handed back when it settles
+      startedAt = performance.now();
+      opts.onState("playing");
+      tools.redraw();
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      stopFrames();
+      if (startedAt !== null) controls.enabled = controlsWere;
+      scene.remove(group);
+      for (const p of plan) { p.geometry.dispose(); p.mark.remove(); }
+      materials.forEach((m) => m.dispose());
+      textures.forEach((t) => t.dispose());
+      tools.redraw();
+    },
+  };
+}

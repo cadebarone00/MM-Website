@@ -1,0 +1,81 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { edgePointer, initials, mainGroup, onScreen, sampleTeeShots, scoreBand, SCORE_BANDS, settleView, teeView } from "./teeBallGraph";
+
+const flatGround = () => 0;
+const METERS = (Math.PI * 6371008.8) / 180;
+
+test("score colors: eagle or better, birdie, par, bogey, double or worse", () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 9].map((s) => scoreBand(s, 4)), ["eagle", "eagle", "birdie", "par", "bogey", "double", "double"]);
+  assert.deepEqual(SCORE_BANDS.map((b) => b.band), ["eagle", "birdie", "par", "bogey", "double"]);
+  assert.equal(SCORE_BANDS.find((b) => b.band === "par")!.color, "#ffffff");
+});
+
+test("initials: first name and last name", () => {
+  assert.equal(initials("Collin Ross"), "CR");
+  assert.equal(initials("  mary  jo  van der berg "), "MB");
+  assert.equal(initials("Cher"), "C");
+  assert.equal(initials("   "), "?");
+});
+
+test("strays: a topped shot and a wild slice are left out, a normal spread is not", () => {
+  const group = Array.from({ length: 10 }, (_, i) => ({ x: (i % 5) * 8 - 16, z: -230 - Math.floor(i / 5) * 25 }));
+  const marks = mainGroup([...group, { x: -5, z: -70 }, { x: 95, z: -215 }]);
+  assert.deepEqual(marks, [...group.map(() => true), false, false]);
+  assert.ok(mainGroup(group).every(Boolean));
+  assert.deepEqual(mainGroup([{ x: 0, z: 0 }, { x: 500, z: 0 }]), [true, true]); // too few to call anyone a stray
+});
+
+test("the settled view sees every main ball and the green, with the green above the balls", () => {
+  const tee = { x: 0, z: 0 }, green = { x: 20, z: -400 };
+  const balls = [{ x: -15, z: -225 }, { x: 5, z: -250 }, { x: 22, z: -240 }, { x: 0, z: -262 }];
+  for (const aspect of [16 / 9, 1.2, 0.6]) {
+    const view = settleView(balls, tee, green, flatGround, 42, aspect);
+    const at = (p: { x: number; z: number }) => onScreen(view.eye, view.target, { x: p.x, y: 0, z: p.z }, 42, aspect);
+    for (const b of balls) { const s = at(b); assert.ok(s.front && Math.abs(s.x) <= 0.9 && Math.abs(s.y) <= 0.9, `ball in view at aspect ${aspect}`); }
+    const g = at(green);
+    assert.ok(g.front && g.y <= 0.9 && g.y > Math.max(...balls.map((b) => at(b).y)), "green in view, above every ball");
+  }
+});
+
+test("a par 3's settled view (balls on the green) still looks the way the hole plays", () => {
+  const tee = { x: 0, z: 0 }, green = { x: 0, z: -150 };
+  const view = settleView([{ x: 3, z: -148 }, { x: -6, z: -155 }], tee, green, flatGround, 42, 1.6);
+  assert.ok(view.eye.z > green.z, "camera is on the tee side of the green");
+  assert.ok(onScreen(view.eye, view.target, { x: 0, y: 0, z: -150 }, 42, 1.6).front);
+});
+
+test("the tee view sits behind the tee and looks down the hole", () => {
+  const view = teeView({ x: 0, z: 0 }, { x: 0, z: -300 }, flatGround);
+  assert.ok(view.eye.z > 0 && view.eye.y > 10 && view.target.z < -50);
+});
+
+test("pointers: nothing for a ball on screen, an edge spot and a direction for one that is not", () => {
+  assert.equal(edgePointer({ x: 0.3, y: -0.4, front: true }), null);
+  const right = edgePointer({ x: 2, y: 0, front: true })!;
+  assert.ok(Math.abs(right.x - 0.9) < 1e-9 && right.y === 0 && Math.abs(right.angle - 90) < 1e-9);
+  const behind = edgePointer({ x: 0, y: 0, front: false })!;
+  assert.ok(Math.abs(behind.y + 0.9) < 1e-9 && Math.abs(Math.abs(behind.angle) - 180) < 1e-9, "a ball left behind points down from the bottom edge");
+});
+
+test("sample players: twelve, the same every time, drives down the hole and two strays", () => {
+  // A straight 400 m hole running north.
+  const line: [number, number][] = [[-116.4, 33.8], [-116.4, 33.8 + 400 / METERS]];
+  const shots = sampleTeeShots(line, 4, 18);
+  assert.equal(shots.length, 12);
+  assert.deepEqual(shots, sampleTeeShots(line, 4, 18));
+  const north = shots.map((s) => (s.end[1] - 33.8) * METERS);
+  assert.ok(north.filter((m) => m > 180 && m < 310).length >= 10, "most drives land 180 to 310 m out");
+  assert.ok(north.some((m) => m < 120), "one topped shot");
+  assert.ok(new Set(shots.map((s) => scoreBand(s.score, 4))).size === 5, "every score color shows up");
+  assert.equal(new Set(shots.map((s) => s.id)).size, 12);
+});
+
+test("sample players on a par 3 land around the green, and nobody makes a hole-in-one", () => {
+  const line: [number, number][] = [[-116.4, 33.8], [-116.4, 33.8 + 150 / METERS]];
+  const shots = sampleTeeShots(line, 3, 5);
+  const north = shots.map((s) => (s.end[1] - 33.8) * METERS);
+  assert.ok(north.filter((m) => Math.abs(m - 150) < 20).length >= 10);
+  assert.ok(shots.every((s) => s.score >= 2));
+  assert.deepEqual(sampleTeeShots([[-116.4, 33.8]], 3, 5), []);
+});

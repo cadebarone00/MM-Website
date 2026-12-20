@@ -18,6 +18,7 @@ import { KIND_LABELS } from "./courseLabels";
 import { CourseMapEditor } from "./CourseMapEditor";
 import { CourseRouting } from "./CourseRouting";
 import { Kit3dTab, type TournamentState } from "./Kit3dTab";
+import { GraphicsTab } from "./GraphicsTab";
 import { HoleGpsPreview } from "./HoleGpsPreview";
 import { HoleSketch } from "./HoleSketch";
 import { ScorecardTab } from "./ScorecardTab";
@@ -30,6 +31,7 @@ const TABS = [
   { key: "wrapped", label: "Wrapped", live: true },
   { key: "style", label: "Balata style", live: false },
   { key: "3d", label: "3D", live: true },
+  { key: "graphics", label: "Graphics", live: true },
   { key: "shots", label: "Shots", live: false },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
@@ -99,6 +101,7 @@ export function CourseWorkspace({ courseId }: { courseId: string }) {
           {tab === "wrapped" && <HoleSketch view={view} hole={hole} />}
           {tab === "3d" && <Kit3dTab view={view} hole={hole} onNew3d={() => void reload()} onEdit={() => go({ tab: "map" })}
             tournament={tournament} onTournamentSaved={onTournamentSaved} onTournamentDraft={onTournamentDraft} />}
+          {tab === "graphics" && <GraphicsTab view={view} hole={hole} />}
           {(tab === "style" || tab === "shots") && <ComingSoonTab tab={tab} />}
         </section>
         {tab !== "route" && <aside className={c.checklist} aria-label={`Hole ${hole.number} checklist`}>
