@@ -87,13 +87,20 @@ function unit(v: World): World {
  * down the hole and a little up, so every ball is seen leaving from the same spot.
  */
 export function teeView(tee: Flat, toward: Flat, heightAt: (x: number, z: number) => number): { eye: World; target: World } {
-  const d = heading(tee, toward), back = 9.5, ahead = Math.min(220, Math.max(80, d.length * 0.7));
-  const ex = tee.x - d.dx * back, ez = tee.z - d.dz * back, teeGround = heightAt(tee.x, tee.z);
-  const eyeY = Math.max(teeGround, heightAt(ex, ez)) + 2.4;
-  // Tilt the view so the spot the balls leave from is always in the picture, 13 degrees under the middle of the
-  // screen, whatever the ground does behind the tee (a tee on a slope would otherwise drop off the bottom).
+  const d = heading(tee, toward), ahead = Math.min(220, Math.max(80, d.length * 0.7)), teeGround = heightAt(tee.x, tee.z);
+  // Stand far enough back that the spot the balls leave from is about 13 degrees under a level view: then the spot is
+  // in the lower part of the picture and there is still sky above for the shots to climb into. On a tee with higher
+  // ground behind it (the camera stands on that ground) this means standing further back, up to 45 m.
+  const low = Math.tan((13 * Math.PI) / 180);
+  let back = 9.5, eyeY = 0;
+  for (; back <= 45; back += 1.5) {
+    eyeY = Math.max(teeGround, heightAt(tee.x - d.dx * back, tee.z - d.dz * back)) + 2.4;
+    if ((eyeY - teeGround) / back <= low) break;
+  }
+  back = Math.min(back, 45);
+  // Whatever the ground did, tilt so the spot sits 13 degrees under the middle of the screen.
   const down = Math.atan2(eyeY - teeGround, back) - (13 * Math.PI) / 180;
-  return { eye: { x: ex, y: eyeY, z: ez }, target: { x: tee.x + d.dx * ahead, y: eyeY - Math.tan(down) * (ahead + back), z: tee.z + d.dz * ahead } };
+  return { eye: { x: tee.x - d.dx * back, y: eyeY, z: tee.z - d.dz * back }, target: { x: tee.x + d.dx * ahead, y: eyeY - Math.tan(down) * (ahead + back), z: tee.z + d.dz * ahead } };
 }
 
 /**
@@ -104,7 +111,7 @@ export function teeView(tee: Flat, toward: Flat, heightAt: (x: number, z: number
 export function riseView(start: { eye: World; target: World }, tee: Flat, toward: Flat, apexMeters: number, heightAt: (x: number, z: number) => number): { eye: World; target: World } {
   const d = heading(tee, toward), apex = Math.max(0, apexMeters), ahead = Math.min(170, Math.max(60, d.length * 0.5));
   return {
-    eye: { x: start.eye.x - d.dx * 16, y: start.eye.y + 9 + apex * 0.7, z: start.eye.z - d.dz * 16 },
+    eye: { x: start.eye.x - d.dx * 26, y: start.eye.y + 14 + apex, z: start.eye.z - d.dz * 26 },
     target: { x: tee.x + d.dx * ahead, y: heightAt(tee.x, tee.z) + apex * 0.5, z: tee.z + d.dz * ahead },
   };
 }
