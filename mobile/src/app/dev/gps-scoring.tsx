@@ -5,6 +5,7 @@ import type { GpsScoringCourse } from "@/lib/platform/golfGps/courseMap/gpsScori
 import { nineHoleCourse, type PersonalRoundSetup, type ScoringCourse } from "@/lib/platform/personalRound";
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
 import { SimButton, SimRow, SimulatorShell } from "~/components/dev/SimulatorShell.tsx";
+import { setSimFlatMap } from "~/components/gps/Hole3dView.tsx";
 import { setSimLocationAnswer } from "~/components/gps/HoleMap.tsx";
 import { SharedRoundScreen } from "~/app/rounds/[id].tsx";
 import { apiRaw } from "~/lib/api.ts";
@@ -86,6 +87,7 @@ export default function GpsScoringSimulator() {
   const [signal, setSignal] = useState(true);
   const [courseReady, setCourseReady] = useState(true);
   const [locationDenied, setLocationDenied] = useState(false);
+  const [flatMap, setFlatMap] = useState(false); // Map → Flat: the flat map even on a course with 3D holes
   // Bumped to reopen the round screen (its GPS loads again from the pretend server and the phone).
   const [seed, setSeed] = useState(0);
   const reopen = () => setSeed((n) => (n > 0 ? n + 1 : n)); // while preparing, the prepare opens it
@@ -123,6 +125,7 @@ export default function GpsScoringSimulator() {
     forgetGpsNotReady(SAMPLE_REF);
     for (const c of REAL_COURSES) forgetGpsNotReady(c.ref);
     setSimLocationAnswer(null);
+    setSimFlatMap(false);
     void clearPhone(me);
   }, [me]);
 
@@ -177,8 +180,13 @@ export default function GpsScoringSimulator() {
     setSimLocationAnswer(denied ? false : null);
     reopen();
   };
+  const pickMap = (flat: boolean) => {
+    setFlatMap(flat);
+    setSimFlatMap(flat);
+    reopen();
+  };
   const onReal = courseChoice !== SAMPLE;
-  const holeHint = onReal ? `${HINTS[holeState]} On a real course, play the hole by hand.` : HINTS[holeState];
+  const holeHint = onReal ? `${HINTS[holeState]} ${flatMap ? "On a real course, play the hole by hand." : "Drag the pin, then tap Submit Shot."}` : HINTS[holeState];
   const hint = !courseReady ? "Course not ready: the GPS Scoring button is hidden, score on the card."
     : !signal ? "No signal: Submit Hole still moves on and the header shows how many are unsent. Pick Signal to send them."
     : locationDenied ? `${holeHint} No blue dot for you on the map.`
@@ -193,6 +201,7 @@ export default function GpsScoringSimulator() {
         <SimRow label="Signal" items={[[true, "Signal"], [false, "No signal"]]} value={signal} onChange={pickSignal} />
         <SimRow label="Ready" items={[[true, "GPS-ready"], [false, "Course not ready"]]} value={courseReady} onChange={pickReady} />
         <SimRow label="Location" items={[[false, "Allowed"], [true, "Location denied"]]} value={locationDenied} onChange={pickLocation} />
+        <SimRow label="Map" items={[[false, "3D"], [true, "Flat"]]} value={flatMap} onChange={pickMap} />
         <SimButton label="New round" onPress={() => void prepare(holeState)} />
         <Text style={styles.hint}>{hint}</Text>
       </>

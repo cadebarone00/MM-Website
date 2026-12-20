@@ -101,6 +101,9 @@ async function build(hole: number) {
 function viewer() {
   copyFileSync("components/dev/scenery/phone/page.html", `${SITE}/viewer.html`);
   execFileSync("node_modules/.bin/esbuild", ["components/dev/scenery/phone/main.ts", "--bundle", "--minify", "--target=safari16", "--log-level=warning", `--outfile=${SITE}/viewer.js`], { stdio: "inherit" });
+  // GPS scoring from straight above (owner 2026-12-19): /course-3d/score.html, shown full screen by the app's GPS hole screen.
+  copyFileSync("components/dev/scenery/phone/score.html", `${SITE}/score.html`);
+  execFileSync("node_modules/.bin/esbuild", ["components/dev/scenery/phone/score.ts", "--bundle", "--minify", "--target=safari16", "--log-level=warning", `--outfile=${SITE}/score.js`], { stdio: "inherit" });
   // Which courses have 3D holes: the app reads this list, so a new course needs no app update.
   writeFileSync(`${SITE}/courses.json`, `${JSON.stringify({ "8d216375-78d5-4c7a-aaa2-a70a947c7834": COURSE }, null, 2)}\n`);
 }
