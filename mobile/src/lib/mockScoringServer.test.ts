@@ -4,8 +4,9 @@ import { submitCard } from "@/lib/platform/roundScoring";
 import { GREEN } from "@/lib/platform/golfGps/shots/fixtures";
 import { holeStep, startHole } from "@/lib/platform/golfGps/shots/flow";
 import { lieAt } from "@/lib/platform/golfGps/shots/lie";
+import type { GpsScoringCourse } from "@/lib/platform/golfGps/courseMap/gpsScoringCourse";
 import {
-  mockScoringReply, sampleGpsCourse, sampleGpsDraft, sampleGpsMarkers, sampleGpsPoint, setMockGpsCourseReady, setMockGpsSignal, startMockGps, startMockScoring, stopMockScoring,
+  downloadedGpsCourse, mockScoringReply, sampleGpsCourse, simScoringCourse, sampleGpsDraft, sampleGpsMarkers, sampleGpsPoint, setMockGpsCourseReady, setMockGpsSignal, startMockGps, startMockScoring, stopMockScoring,
   type SampleGpsDraft,
 } from "./mockScoringServer.ts";
 import { SAMPLE_SCORING_COURSE as course, sampleStats, sampleStrokes } from "./scoringSamples.ts";
@@ -220,6 +221,69 @@ test("GPS: No signal makes shots PUTs and marker saves fail with no HTTP status"
   setMockGpsSignal(true);
   assert.equal(mockScoringReply(`${base}/shots`, "PUT", { hole: sampleGpsDraft(1, "rundown") })!.status, 200);
   assert.equal(JSON.parse(mockScoringReply(`${base}/shots`, "GET", undefined)!.text).holes.length, 1);
+});
+
+// ---- GPS Scoring simulator on a real course (owner 2026-12-19: Pete Dye Challenge) ----
+const REAL_REF = "maroon:8d216375-78d5-4c7a-aaa2-a70a947c7834";
+/** A small stand-in for a downloaded real course: square tee and green near La Quinta, CA, `count` holes listed out of order. */
+const realCourse = (count: number) => {
+  const square = (lat: number, lng: number) => [[[lng, lat], [lng + 0.0001, lat], [lng + 0.0001, lat + 0.0001], [lng, lat + 0.0001], [lng, lat]]];
+  const holes = Array.from({ length: count }, (_, i) => {
+    const number = i + 1, lat = 33.69 + i * 0.002;
+    return { number, par: [4, 5, 3][i % 3], features: [
+      { id: `tee-${number}`, kind: "tee" as const, source: "osm" as const, holes: [number], geometry: { type: "Polygon" as const, coordinates: square(lat, -116.3) } },
+      { id: `green-${number}`, kind: "green" as const, source: "osm" as const, holes: [number], geometry: { type: "Polygon" as const, coordinates: square(lat + 0.003, -116.3) } },
+    ] };
+  });
+  return { ref: REAL_REF, name: "Pete Dye Challenge", version: "abc123", holes: holes.reverse() } as unknown as GpsScoringCourse;
+};
+
+test("real course: the pretend round's pars are the downloaded holes' pars, in hole order", () => {
+  const eighteen = simScoringCourse(course, realCourse(18));
+  assert.equal(eighteen.ref, REAL_REF);
+  assert.equal(eighteen.name, "Pete Dye Challenge");
+  assert.deepEqual(eighteen.par, Array.from({ length: 18 }, (_, i) => [4, 5, 3][i % 3]));
+  assert.ok(eighteen.tees.length > 0 && eighteen.tees.every((t) => t.holeYards === undefined), "no made-up yardages");
+  assert.equal(eighteen.strokeIndex, undefined);
+  const nine = simScoringCourse(course, realCourse(9));
+  assert.equal(nine.par.length, 9);
+  assert.deepEqual(nine.par, [4, 5, 3, 4, 5, 3, 4, 5, 3]);
+});
+
+test("real course: a download is used only when it is a 200 { ok, course } for that ref with holes", () => {
+  const real = realCourse(18);
+  assert.deepEqual(downloadedGpsCourse(REAL_REF, { status: 200, body: { ok: true, course: real } }), real);
+  for (const reply of [
+    { status: 401, body: null }, { status: 404, body: { ok: false, error: "x" } }, { status: 409, body: { ok: false, error: "x" } },
+    { status: 500, body: null }, { status: 0, body: null }, { status: 200, body: { ok: false } },
+    { status: 200, body: { ok: true, course: { ...real, ref: "other" } } }, { status: 200, body: { ok: true, course: { ...real, holes: [] } } },
+    { status: 200, body: { ok: true, course: { ...real, holes: [{ number: 1 }] } } },
+  ]) assert.equal(downloadedGpsCourse(REAL_REF, reply), null, `status ${reply.status}`);
+});
+
+test("real course: the pretend server answers its course route like production, and still answers markers and shots", () => {
+  const real = realCourse(18);
+  startMockScoring({ saveFails: false });
+  startMockGps(GPS_ROUND, real, "me", []);
+  const reply = mockScoringReply(`/api/courses/${encodeURIComponent(REAL_REF)}/gps-scoring`, "GET", undefined)!;
+  assert.equal(reply.status, 200);
+  assert.deepEqual(JSON.parse(reply.text), { ok: true, course: real });
+  assert.equal(mockScoringReply(`/api/courses/${encodeURIComponent(GPS_REF)}/gps-scoring`, "GET", undefined), null, "the sample course is not answered now");
+  assert.deepEqual(JSON.parse(mockScoringReply(`/api/rounds/shared/${GPS_ROUND}/markers`, "GET", undefined)!.text), { ok: true, markers: [] });
+  assert.deepEqual(JSON.parse(mockScoringReply(`/api/rounds/shared/${GPS_ROUND}/shots`, "GET", undefined)!.text), { ok: true, holes: [] });
+  // A real-world tee spot on hole 7 (La Quinta, CA) is taken.
+  const set = JSON.parse(mockScoringReply(`/api/rounds/shared/${GPS_ROUND}/markers`, "POST", { hole: 7, kind: "tee", lat: 33.70205, lng: -116.29995, shared: false })!.text);
+  assert.equal(set.ok, true);
+  assert.equal(set.status, "saved");
+  assert.deepEqual(set.marker.point, { lat: 33.70205, lng: -116.29995 });
+  // Tee and pin saved: the middle of each real hole's tee box and green.
+  startMockGps(GPS_ROUND, real, "me", sampleGpsMarkers(real, "me"));
+  const markers = JSON.parse(mockScoringReply(`/api/rounds/shared/${GPS_ROUND}/markers`, "GET", undefined)!.text).markers as { hole: number }[];
+  assert.equal(markers.length, 36);
+  // Course not ready still answers 409 for the real course and its markers.
+  setMockGpsCourseReady(false);
+  assert.equal(mockScoringReply(`/api/courses/${encodeURIComponent(REAL_REF)}/gps-scoring`, "GET", undefined)!.status, 409);
+  assert.equal(mockScoringReply(`/api/rounds/shared/${GPS_ROUND}/markers`, "GET", undefined)!.status, 409);
 });
 
 test("GPS: markers can start saved (Tee and pin saved), and stopping the simulator forgets everything", () => {
