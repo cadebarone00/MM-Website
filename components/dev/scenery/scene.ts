@@ -98,6 +98,9 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
   controls.target.set(0, 0, 0);
   controls.maxPolarAngle = Math.PI * 0.47;
   controls.enableDamping = true;
+  // Stage (HQ whole course, owner 2026-12-20), free roam: scrolling moves in on whatever the mouse is over (the green,
+  // a grandstand), and a right-drag slides across the ground instead of lifting the view. See the ground guard in tick().
+  if (stage) { controls.zoomToCursor = true; controls.screenSpacePanning = false; }
   // Top-down scoring view (owner 2026-12-19): its own camera, straight down. The page pans and zooms it (topDown.ts),
   // so the orbit controls stay switched off.
   const topCam = phone?.topDown ? new T.OrthographicCamera(-1, 1, 1, -1, 1, 3000) : null;
@@ -856,6 +859,10 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
     }
     waterTime.value = performance.now() / 1000;
     controls.update();
+    if (stage) { // free roam never sinks under the ground it is flying over
+      const floor = groundAt(camera.position.x, -camera.position.z) + 1.6;
+      if (camera.position.y < floor) { camera.position.y = floor; dirty = true; }
+    }
     frame = requestAnimationFrame(tick);
     if (phone && !dirty) return;
     if (stage) { // moving mode (see sharpRatio above)
