@@ -47,7 +47,7 @@ export async function POST(request: NextRequest) {
     const { sendEmail } = await import("@/lib/email/sendEmail"); // loaded only when an email goes out (server-only module)
     // Two emails, once per new address: first the "thank you for joining" email to the person, then the alert to the Balata inbox,
     // which says whether the thank-you went out (owner 2026-12-16: "how can I make sure people are getting it").
-    const thanks = await sendEmail(buildWaitlistThanks({ to: email }));
+    const thanks = await sendEmail(buildWaitlistThanks({ to: email, onList: wantsList }));
     const alert = await sendEmail({ to: waitlistNotifyTo(), ...buildWaitlistNotice({ email, at: new Date(), page, thanksSent: thanks.ok }) });
     if (!alert.ok) console.error("launch-interest notify email not sent", alert.code);
     if (!thanks.ok) console.error("launch-interest thank-you email not sent", thanks.code);
@@ -55,7 +55,10 @@ export async function POST(request: NextRequest) {
   // Ticked the box: save the proof (when, where, exact words), then add them to the Resend list with every topic on.
   // Same answer either way, so nobody can tell who was already signed up. A Resend failure leaves them "not synced" for the admin button.
   if (wantsList) {
-    const proof = await db.from("launch_interest").update({ email_list_opt_in: true, opt_in_at: new Date().toISOString(), opt_in_source: source, opt_in_wording: OPT_IN_WORDING }).eq("email", email).eq("email_list_opt_in", false);
+    const yes = { email_list_opt_in: true, opt_in_at: new Date().toISOString(), opt_in_source: source, opt_in_wording: OPT_IN_WORDING };
+    // A new yes, or someone who unsubscribed and ticked the box again (a fresh yes: new proof, back on the list).
+    let proof = await db.from("launch_interest").update({ ...yes, unsubscribed_at: null }).eq("email", email).or("email_list_opt_in.eq.false,unsubscribed_at.not.is.null");
+    if (proof.error?.code === "42703") proof = await db.from("launch_interest").update(yes).eq("email", email).eq("email_list_opt_in", false); // welcome series SQL not run yet
     if (proof.error) console.error("launch-interest opt-in not saved", proof.error.code);
     else {
       const { addToEmailList, markSynced } = await import("@/lib/website/emailListServer");

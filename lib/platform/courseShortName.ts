@@ -51,6 +51,23 @@ export function courseShortName(fullName: string): string {
   return noDashes(fits ?? candidates[0] ?? full);
 }
 
+/**
+ * One-line spots (owner 2026-12-19, the round sheet): the same course name from longest to shortest. The screen shows the
+ * first one that fits on one line. Starts at the everyday name ("Riviera GC"), then drops the filler words ("Riviera"),
+ * then a "Club – Course" name's course alone, then its club alone. Each step is shorter than the one before.
+ */
+export function courseNameSteps(fullName: string | null | undefined): string[] {
+  const full = (fullName ?? "").replace(/\s+/g, " ").trim();
+  if (!full) return [];
+  const [club, ...rest] = full.split(/\s+[–—-]\s+|\s*[:,]\s+/).map(tidy).filter(Boolean);
+  const course = rest.join(" ");
+  const steps: string[] = [];
+  for (const name of [ownerCourseRule(full), [club, course].filter(Boolean).join(" "), course.split(" ").length >= 2 ? course : "", club ?? ""].map(noDashes)) {
+    if (name && (!steps.length || name.length < steps[steps.length - 1].length)) steps.push(name);
+  }
+  return steps;
+}
+
 /** Owner rule 2026-12-16: no course name ever shows a dash. */
 function noDashes(text: string): string {
   return text.replace(/[-‐-―]/g, " ").replace(/\s+/g, " ").trim();

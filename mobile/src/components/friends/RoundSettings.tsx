@@ -21,7 +21,7 @@ export function useRoundSettingsSheet(controls: RoundSettingsControls | null) {
   const [open, setOpen] = useState(false);
   if (!controls?.value) return { settingsButton: undefined, innerSheet: null };
   const settingsButton = <Pressable accessibilityRole="button" accessibilityLabel="Round settings" onPress={() => setOpen(true)} style={styles.gear}>
-    <SymbolView name="gearshape" size={22} tintColor={colors.cream} />
+    <SymbolView name="gearshape" size={22} tintColor={colors.goldBright} />
   </Pressable>;
   // Opens inside the round sheet (iOS shows nothing for a second pop-up opened beside it).
   const withClose = controls.editStats ? { ...controls, editStats: () => { setOpen(false); controls.editStats!(); } } : controls;

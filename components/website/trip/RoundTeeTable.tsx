@@ -38,7 +38,8 @@ export async function fetchCourseTees(ref: string): Promise<CourseTees> {
 }
 
 /** The tee box picker: one row per tee set (dot, name, total yards, rating, slope) with a radio. */
-export function RoundTeeTable({ course, value, onChange, disabled }: { course: CourseTees; value: string | null; onChange: (tee: string) => void; disabled: boolean }) {
+/** `name` = this round's own radio group (several rounds' editors can be mounted at once). */
+export function RoundTeeTable({ course, value, onChange, disabled, name }: { course: CourseTees; value: string | null; onChange: (tee: string) => void; disabled: boolean; name: string }) {
   if (course.status === "loading") return <p className={s.fieldNote}>Loading tee boxes…</p>;
   if (course.status === "failed") return <p className={s.fieldNote}>Couldn&apos;t load this course&apos;s tee boxes.</p>;
   if (!course.tees.length) return <p className={s.fieldNote}>This course has no tee boxes listed.</p>;
@@ -48,7 +49,7 @@ export function RoundTeeTable({ course, value, onChange, disabled }: { course: C
       <th scope="col" className={hq.numeric}>Yards</th><th scope="col" className={hq.numeric}>Rating</th><th scope="col" className={hq.numeric}>Slope</th>
     </tr></thead>
     <tbody>{course.tees.map((tee) => <tr key={tee.name} data-picked={tee.name === value} onClick={disabled ? undefined : () => onChange(tee.name)}>
-      <td><input type="radio" name="round-tee" checked={tee.name === value} onChange={() => onChange(tee.name)} disabled={disabled} aria-label={`${tee.name} tees`} /></td>
+      <td><input type="radio" name={name} checked={tee.name === value} onChange={() => onChange(tee.name)} disabled={disabled} aria-label={`${tee.name} tees`} /></td>
       <td><TeeDot tee={tee.name} />{tee.name}</td>
       <td className={hq.numeric}>{tee.yards !== null ? showYards(tee.yards) : <Dash />}</td>
       <td className={hq.numeric}>{tee.rating !== null ? tee.rating.toFixed(1) : <Dash />}</td>
