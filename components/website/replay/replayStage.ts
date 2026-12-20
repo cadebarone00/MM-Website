@@ -3,7 +3,8 @@
  * the tracers, the numbered finish spots and the flag to the 3D hole (components/dev/scenery/scene.ts `tools`), plays the
  * shots one by one, and drives the camera. Browser only (three.js); the page loads it with a dynamic import.
  * The camera: while a replay camera drives it, OrbitControls is switched off and its phone-mode limits are lifted
- * (they would pull a low Behind the Ball view back up); "Free" puts them back exactly as they were.
+ * (they would pull a low Behind the Ball view back up). "Free" switches them back on, and on this page only also lets the
+ * view pan and zoom further; every phone setting is put back exactly as it was when the replay is closed.
  */
 import * as T from "three";
 import { Line2 } from "three/addons/lines/Line2.js";
@@ -98,16 +99,19 @@ export function startReplayStage(opts: {
     ball.scale.setScalar(Math.max(0.021, (BALL_PX * 2 * Math.tan((camera.fov * Math.PI) / 360) * d) / (host.clientHeight || 1)));
   };
   sizeUp();
-  window.addEventListener("resize", sizeUp);
 
   // ---- Camera ----
-  const saved = { enabled: controls.enabled, maxPolarAngle: controls.maxPolarAngle, enableDamping: controls.enableDamping };
+  const saved = {
+    enabled: controls.enabled, maxPolarAngle: controls.maxPolarAngle, enableDamping: controls.enableDamping,
+    enablePan: controls.enablePan, minDistance: controls.minDistance, maxDistance: controls.maxDistance,
+  };
+  /** Free on this page: drag to turn, right-drag (or two fingers) to pan, zoom from close up to the whole hole and more. */
+  const FREE = { enablePan: true, minDistance: 3, maxDistance: 2500 };
   let driving = false;
   const drive = (on: boolean) => {
-    if (on === driving) return;
     driving = on;
-    if (on) Object.assign(controls, { enabled: false, maxPolarAngle: Math.PI, enableDamping: false });
-    else Object.assign(controls, saved);
+    if (on) Object.assign(controls, saved, { enabled: false, maxPolarAngle: Math.PI, enableDamping: false });
+    else Object.assign(controls, saved, FREE);
   };
   let mode: CameraMode = plan.length ? "behind" : "overhead";
   let ease: { from: CameraView; to: CameraView; start: number } | null = null;
@@ -200,6 +204,12 @@ export function startReplayStage(opts: {
   // Free: the person drags the view; keep the ball its size on screen as they zoom.
   const onControls = () => { if (!driving) kick(); };
   controls.addEventListener("change", onControls);
+  // A new window shape: resize the lines and spots, and refit Overhead to it.
+  const onResize = () => {
+    sizeUp();
+    if (mode === "overhead") { aim(performance.now(), true); kick(); }
+  };
+  window.addEventListener("resize", onResize);
 
   aim(performance.now(), true);
   sizeBall();
@@ -227,9 +237,9 @@ export function startReplayStage(opts: {
     setCamera(next: CameraMode) { mode = next; aim(performance.now()); kick(); },
     dispose() {
       if (raf) cancelAnimationFrame(raf);
-      window.removeEventListener("resize", sizeUp);
+      window.removeEventListener("resize", onResize);
       controls.removeEventListener("change", onControls);
-      drive(false);
+      Object.assign(controls, saved);
       scene.remove(group);
       group.traverse((o) => {
         const mesh = o as T.Mesh;

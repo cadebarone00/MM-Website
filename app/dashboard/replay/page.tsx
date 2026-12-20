@@ -8,12 +8,13 @@ export const viewport = { width: "device-width", initialScale: 1, maximumScale: 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Replay | Balata", robots: { index: false, follow: false } };
 
-/** Dashboard → Replay (design .superpowers/sdd/gps-replay/design.md): watch my latest GPS-scored hole fly on the 3D hole. */
-export default async function Page() {
+/** Dashboard → Replay (design .superpowers/sdd/gps-replay/design.md): watch my latest GPS-scored hole fly on the 3D hole. ?demo=1 = built-in sample shots. */
+export default async function Page({ searchParams }: { searchParams: Promise<{ demo?: string }> }) {
+  const demo = (await searchParams).demo === "1";
   const current = await getCurrentProfile();
-  if (current.status === "signed-out") redirect("/login/email?next=%2Fdashboard%2Freplay");
+  if (current.status === "signed-out") redirect(demo ? "/login/email?next=%2Fdashboard%2Freplay%3Fdemo%3D1" : "/login/email?next=%2Fdashboard%2Freplay");
   if (current.status !== "ok") return <WebsiteUnfinished active="overview" />;
   return <DashboardShell active={null} displayName={current.profile.displayName}>
-    <HoleReplay />
+    <HoleReplay key={demo ? "demo" : "mine"} demo={demo} />
   </DashboardShell>;
 }

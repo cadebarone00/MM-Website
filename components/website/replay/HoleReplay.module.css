@@ -35,6 +35,7 @@
 .number{grid-area:n;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#240001;color:#f3e3bf;font-weight:700;font-size:14px}
 .club{grid-area:club;font-weight:600;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .finish{grid-area:finish;font-size:15px;display:inline-flex;gap:6px;align-items:center}
+.link{color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-color:var(--gold);text-underline-offset:3px}
 .penalty{color:#a3261f;font-weight:700}
 .detail{grid-area:detail;display:flex;flex-wrap:wrap;gap:2px 14px;color:var(--muted);font-size:14px}
 

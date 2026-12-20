@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { HoleShots } from "@/lib/platform/golfGps/shots/model";
 import type { SceneryData, TracedShapes, startScenery } from "@/components/dev/scenery/scene";
 import type { CameraMode, ReplayStage, StageState } from "./replayStage";
 import { scoreText, shotRows } from "./replayRows";
+import { sampleHole } from "./sampleHole";
 import styles from "./HoleReplay.module.css";
 
 /**
@@ -36,7 +38,8 @@ const plotted = (iso: string) => {
   return Number.isNaN(when.getTime()) ? "" : `Plotted ${when.toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}`;
 };
 
-export function HoleReplay() {
+/** `demo` (?demo=1): built-in sample shots on this hole, no server read. */
+export function HoleReplay({ demo = false }: { demo?: boolean }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<Scene | null>(null);
   const stageRef = useRef<ReplayStage | null>(null);
@@ -53,8 +56,10 @@ export function HoleReplay() {
   // The shots: my most recent save of this hole near this course's tee. No polling; Refresh reads again.
   const loadReplay = useCallback(async (from: HoleFile) => {
     try {
-      const tee = holeLine(from)[0];
+      const line = holeLine(from) as [number, number][];
+      const tee = line[0];
       if (!tee) throw new Error("This hole file has no hole 18 line.");
+      if (demo) { setReplay({ hole: sampleHole(line, HOLE), updatedAt: "", roundId: "sample" }); return; }
       const reply = await fetch(`/api/rounds/replay?hole=${HOLE}&near=${tee[1]},${tee[0]}`, { cache: "no-store" });
       const body = (await reply.json().catch(() => null)) as { ok?: boolean; replay?: Replay | null; error?: string } | null;
       if (!reply.ok || !body?.ok) { setReplay(body?.error ?? "Couldn't load your shots. Try again."); return; }
@@ -62,7 +67,7 @@ export function HoleReplay() {
     } catch {
       setReplay("Couldn't load your shots. Try again.");
     }
-  }, []);
+  }, [demo]);
 
   // The 3D hole: the same per-hole file and photo the phone's Scout In 3D page uses (components/dev/scenery/phone/main.ts).
   useEffect(() => {
@@ -121,7 +126,7 @@ export function HoleReplay() {
   return <section className={styles.page}>
     <header className={styles.head}>
       <h1>{COURSE_NAME}, Hole {HOLE}</h1>
-      {shots && <p className={styles.meta}><span>{scoreText(shots.hole)}</span><span>{plotted(shots.updatedAt)}</span></p>}
+      {shots && <p className={styles.meta}><span>{scoreText(shots.hole)}</span><span>{demo ? "Sample shots" : plotted(shots.updatedAt)}</span></p>}
     </header>
 
     <div className={styles.layout}>
@@ -158,6 +163,8 @@ export function HoleReplay() {
       <aside className={styles.list} aria-label="Shots">
         {replay === undefined && <p className={styles.note}>Loading your shots…</p>}
         {replay === null && <p className={styles.note}>{EMPTY}</p>}
+        {replay === null && !demo && <p className={styles.note}><Link className={styles.link} href="/dashboard/replay?demo=1">See sample shots</Link></p>}
+        {demo && <p className={styles.note}><Link className={styles.link} href="/dashboard/replay">Show my shots</Link></p>}
         {typeof replay === "string" && <p className={styles.note} role="alert">{replay}</p>}
         {shots && <ol className={styles.shots}>
           {rows.map((row) => <li key={row.index}>
