@@ -105,7 +105,7 @@ test("a file extension never makes a page public", () => {
 });
 
 test("public files are named folders with approved extensions only", () => {
-  for (const p of ["/marketing/hero.webp", "/brand/balata-ivory.png", "/fonts/spectral/Spectral_Regular.ttf", "/og-balata.png", "/icons/icon-192.png", "/email/logo.png"]) {
+  for (const p of ["/marketing/hero.webp", "/brand/balata-ivory.png", "/fonts/spectral/Spectral_Regular.ttf", "/og-balata.png", "/icons/icon-192.png", "/email/logo.png", "/course-3d/viewer.html", "/course-3d/pete-dye/18.json"]) {
     assert.equal(classifyRoute(p, "GET").kind, "asset", p);
     assert.ok(ASSET_FOLDERS.some((f) => p.startsWith(f.prefix)) || p === "/og-balata.png", `${p} is on the approved list, not the temporary one`);
   }

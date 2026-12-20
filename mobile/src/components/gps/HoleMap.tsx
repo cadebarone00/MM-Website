@@ -60,7 +60,7 @@ function buildFrame(features: CourseMapFeature[], tee: GolfCoordinate, pin: Golf
 }
 
 /** The player's own spot, asked for once per app session and never again after a no; every map waits for that one answer. */
-const locationAllowed = askOnce(() => Location.requestForegroundPermissionsAsync().then((r) => r.status === "granted"));
+export const locationAllowed = askOnce(() => Location.requestForegroundPermissionsAsync().then((r) => r.status === "granted"));
 /** Dev only (GPS Scoring simulator → Location denied): false = answer "no" without asking the phone. null = ask the phone. */
 let simLocationAnswer: false | null = null;
 export function setSimLocationAnswer(answer: false | null): void { simLocationAnswer = answer; }

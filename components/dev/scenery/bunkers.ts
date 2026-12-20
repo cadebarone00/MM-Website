@@ -92,8 +92,8 @@ export function partUnder(source: T.BufferGeometry, cx: number, cy: number, w: n
 }
 
 /** Makes a ground material see-through inside the bunkers, so the bowls show. The mesh must sit at the origin. */
-export function bunkerCutter(rings: number[][][], width: number, depth: number) {
-  const c = document.createElement("canvas"); c.width = 4096; c.height = Math.round((4096 * depth) / width);
+export function bunkerCutter(rings: number[][][], width: number, depth: number, detail = 4096) {
+  const c = document.createElement("canvas"); c.width = detail; c.height = Math.round((detail * depth) / width);
   const x = c.getContext("2d")!, scale = c.width / width;
   x.fillStyle = "#000"; x.fillRect(0, 0, c.width, c.height);
   x.fillStyle = "#fff"; x.strokeStyle = "#000"; x.lineWidth = 0.8 * scale; // leaves a thin overlap under the lip

@@ -1,3 +1,21 @@
+## 3D GPS in the app: Pete Dye first — APPROVED + BUILT 2026-12-19 (Expo Go; needs a new TestFlight build)
+**Side:** App + Server (hole files on our website; no SQL)
+
+**What it does / who uses it:** anyone presses Play on the Play box, taps Scout on the Tee Sheet, searches for a course, and looks at its holes in 3D, tee to green, with yardages; at the course, their own spot is the blue dot (owner 2026-12-19: "make a scout button on the play screen").
+**Proof so far:** hole 18 test page on the owner's iPhone: 60 and 55 frames a second over two walks (slowest 34).
+
+1. **Boundaries (owner: "only has to see from tee box to green"):** each hole is its own small file: 90 m either side of the hole line, 40 m behind the tee, 110 m past the green. Beyond that, haze. The view can turn and zoom a little but can't leave the hole. Trees and houses outside are not loaded (hole 18: about 190 scanned trees instead of 800; ground picture about 0.4 MB instead of 1.7 MB). Redraws only when something moves, to save battery.
+2. **Files:** scripts/scenery builds all 18 holes into public/course-3d/pete-dye/<hole>/ (served by our website, so a new course or a fixed picture needs no app update). The viewer page is the same one tested on the phone.
+3. **App screen:** mobile/src/app/courses/scout.tsx, a full-screen page showing the viewer in a web window (react-native-webview 14.0.1, already inside Expo Go). Front / Middle / Back, bunkers and water, tap for distance, previous / next hole. The next hole loads ahead.
+4. **Scout button** on the Tee Sheet (mobile/src/app/play.tsx, the screen after pressing Play; owner 2026-12-19): a second PlayCard beside Create a Round, same size and look, binoculars icon. The Play tab itself doesn't change. Opens the course search we already have (courses/search) with for=scout; picking a course opens its existing course page, with a gold "Scout In 3D" button at the top when the course has 3D holes (Pete Dye first: 8d216375-78d5-4c7a-aaa2-a70a947c7834). Other courses show "3D Coming Soon" and their tees and scorecard as now. The button also shows when the page is reached from On The Range. Opens on hole 1.
+5. **Your spot:** expo-location at high accuracy, only while the 3D screen is open, never saved or sent to our server. On the hole = live yardages from you; not on the hole (or location off) = yardages from the tee. iPhone permission wording changes to mention yardages.
+6. **Not in this version (next):** the same screen from a GPS button on the Scoring sheet, opening on the hole being scored; other courses, saved holes with no signal, Golf Trip scoring, Apple Watch, club suggestions.
+
+**Data / auth:** hole files are public pictures and shapes, no player data. No new database tables.
+**Done =** all 18 holes open in Expo Go on the owner's iPhone from Play, Tee Sheet, Scout, search, Pete Dye; every hole's bunkers and water checked by the owner; works with location off and with no connection (clear message); type checks + tests pass. Then a TestFlight build when the owner says so (the new web window and permission wording need one).
+
+3D course phone speed test (2026-12-19, owner: "test on one hole for the phone"). **Side:** App (test page only, not in the app yet). `npx tsx scripts/scenery/phoneHole.ts 18` builds one light hole (one joined ground picture, only nearby trees and houses, shadows drawn once) and shares just that page on the Wi-Fi at port 3002; "Walk Hole" moves the dot from tee to green and the speed is written to out/phone-hole/results.txt. Bunkers now belong to the hole they sit beside (components/dev/scenery/nearHoles.ts), not their HQ label, so each hole lists its own.
+
 3D scenery demo (2026-12-19): opens on a view of the whole course (no haze); picking a hole flies down to it.
 
 3D scenery demo (2026-12-19): scripts/scenery/addGeminiPictures.ts takes finished Gemini pictures in any order, works out which square each one is, checks nothing moved, and puts them on the map (public/dev/gemini/*.jpg). Roofs use the Gemini picture too.

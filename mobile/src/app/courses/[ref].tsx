@@ -2,13 +2,15 @@ import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { useEffect, useState } from "react";
 import { useDarkStatusBar } from "~/lib/statusBar.ts";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { PageHeader } from "~/components/PageHeader.tsx";
-import { apiJson } from "~/lib/api.ts";
+import { Button } from "~/components/Button.tsx";
+import { apiJson, assetUrl } from "~/lib/api.ts";
+import { COURSE_3D_LIST, course3dFolder } from "~/lib/course3d.ts";
 import { coursePlace } from "~/lib/courses.ts";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 
@@ -30,7 +32,7 @@ type Load = { status: "loading" } | { status: "ready"; course: CoursePreview } |
 export default function CoursePreviewScreen() {
   useLightStatusBar(); // dark page (owner 2026-12-17): light status bar text
   useDarkStatusBar(); // cream page
-  const params = useLocalSearchParams<{ ref: string; name?: string; city?: string; state?: string; par?: string }>();
+  const params = useLocalSearchParams<{ ref: string; name?: string; city?: string; state?: string; par?: string; scout?: string }>();
   const [load, setLoad] = useState<Load>({ status: "loading" });
 
   useEffect(() => {
@@ -41,6 +43,14 @@ export default function CoursePreviewScreen() {
       else setLoad({ status: "error", message: !reply.ok && reply.code === "busy" ? "Course data is busy right now. Try again in a few minutes." : !reply.ok && !reply.code ? "Couldn't reach course details. Check your connection." : "Course details aren't available right now." });
     });
     return () => controller.abort();
+  }, [params.ref]);
+
+  // Scout In 3D (owner 2026-12-19): undefined = still checking, null = no 3D holes yet.
+  const [folder, setFolder] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    let mounted = true;
+    void fetch(assetUrl(COURSE_3D_LIST)).then((reply) => reply.json()).then((list) => { if (mounted) setFolder(course3dFolder(list, params.ref)); }).catch(() => {});
+    return () => { mounted = false; };
   }, [params.ref]);
 
   const info = load.status === "ready" ? load.course : null;
@@ -63,6 +73,8 @@ export default function CoursePreviewScreen() {
           {par !== null && Number.isFinite(par) ? <Text style={styles.fact}>Par {par}</Text> : null}
           {info?.holeCount ? <Text style={styles.fact}>{info.holeCount} holes</Text> : null}
         </View>
+        {folder ? <Button label="Scout In 3D" icon="binoculars.fill" onPress={() => router.push({ pathname: "/courses/scout", params: { folder } })} />
+          : folder === null && params.scout === "1" ? <Text style={styles.hint}>3D Coming Soon</Text> : null}
         {load.status === "loading" && <View style={styles.row}><ActivityIndicator color={colors.goldBright} /><Text style={styles.hint}>Loading course details…</Text></View>}
         {load.status === "error" && <Text style={styles.error} accessibilityRole="alert">{load.message}</Text>}
         {status && (
