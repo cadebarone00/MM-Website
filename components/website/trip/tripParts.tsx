@@ -1,4 +1,4 @@
-import { teeColor } from "@/components/admin/hq/courses/ScorecardTab";
+import { teeColor } from "@/lib/platform/teeColor";
 import c from "@/components/admin/hq/courses/coursePage.module.css";
 import s from "./tripSchedule.module.css";
 

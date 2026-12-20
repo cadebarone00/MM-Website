@@ -10,14 +10,15 @@
 .row{position:relative;cursor:pointer}
 .row a::after{content:"";position:absolute;inset:0}
 .row a{color:var(--hq-ink);font-weight:500}
-.row[aria-current="true"],.row[aria-current="true"]:hover{background:#f4f7f1;box-shadow:inset 3px 0 0 var(--hq-gold)}
+/* Pale tints are mixed from --hq-green, so they follow the Maroon Masters mod (the default green look is unchanged). */
+.row[aria-current="true"],.row[aria-current="true"]:hover{background:color-mix(in srgb,var(--hq-green) 5%,white);box-shadow:inset 3px 0 0 var(--hq-gold)}
 .row td{padding-top:10px;padding-bottom:10px;vertical-align:top}
 .number{width:28px;color:var(--hq-muted);font-variant-numeric:tabular-nums}
 .unset{color:var(--hq-muted);font-weight:400!important}
 .dash{color:var(--hq-muted)}
 
 /* The date line above each day's rounds. */
-.dayRow th{padding:8px 18px!important;background:#f8faf6;color:var(--hq-green)!important;font-size:11px!important;font-weight:600!important;letter-spacing:.02em;border-bottom:1px solid var(--hq-line)}
+.dayRow th{padding:8px 18px!important;background:color-mix(in srgb,var(--hq-green) 3%,white);color:var(--hq-green)!important;font-size:11px!important;font-weight:600!important;letter-spacing:.02em;border-bottom:1px solid var(--hq-line)}
 
 /* Several short pieces shown side by side (tee times, format parts) with space between, never a dot. */
 .parts{display:inline-flex;flex-wrap:wrap;gap:2px 10px}
@@ -26,7 +27,7 @@
 
 /* Round panel */
 .facts{display:grid;margin:0;padding:6px 20px 16px}
-.facts div{display:grid;grid-template-columns:86px minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid #eef1ea;font-size:12px}
+.facts div{display:grid;grid-template-columns:86px minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid color-mix(in srgb,var(--hq-green) 7%,white);font-size:12px}
 .facts div:last-child{border-bottom:0}
 .facts dt{color:var(--hq-muted)}
 .facts dd{margin:0;min-width:0;overflow-wrap:anywhere}
@@ -89,3 +90,9 @@
 .actions .remove{margin-left:auto}
 .leave{margin:0}
 .leave p{margin:0}
+
+/* HQ rules this page reuses that keep a hard green, here through --hq-green so the Maroon Masters mod reaches them.
+   Scoped to this page (`.trip` on its root); HQ's own files are left as they are. */
+.trip nav[aria-label="Breadcrumb"] a{color:color-mix(in srgb,var(--hq-green) 85%,white)}
+.trip .primary:hover:not(:disabled){background:color-mix(in srgb,var(--hq-green) 88%,white)}
+.trip .savedLine[data-state="saved"]{border-color:color-mix(in srgb,var(--hq-green) 25%,white);background:color-mix(in srgb,var(--hq-green) 5%,white);color:var(--hq-green)}

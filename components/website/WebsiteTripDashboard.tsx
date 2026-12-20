@@ -18,6 +18,8 @@ import tv from "@/components/tap-in/LiveTvBoard.module.css";
 import hq from "@/components/admin/hq/hq.module.css";
 import c from "@/components/admin/hq/courses/coursePage.module.css";
 import styles from "./TripDashboard.module.css";
+// The trip page's scope class (`.trip`), so the Golf Schedule's HQ overrides reach the breadcrumb too.
+import schedule from "./trip/tripSchedule.module.css";
 
 /** The website's own trip tabs (owner 2026-11-30), kept in the address as `?tab=`. Organizer only shows for the trip's organizers. */
 export type TripTab = "schedule" | "competition" | "players" | "organizer";
@@ -53,7 +55,7 @@ export function WebsiteTripDashboard({ data, sampleQuery, tab, round }: { data: 
   // The open round only matters on Golf Schedule, so only that tab's link keeps it.
   const hrefFor = (key: TripTab) => `${pathname}?tab=${key}${key === "schedule" && round ? `&round=${round}` : ""}${sample}`;
   return <DashboardShell active="trips" displayName={data.displayName} sampleQuery={sampleQuery}>
-    <div className={`${hq.look} ${styles.page}`} data-mod={data.mod ?? undefined}>
+    <div className={`${hq.look} ${styles.page} ${schedule.trip}`} data-mod={data.mod ?? undefined}>
       <nav className={c.crumbs} aria-label="Breadcrumb">
         <Link href={`/dashboard/trips${sampleQuery}`}>Golf trips</Link><ChevronRight size={12} aria-hidden /><span>{trip.name}</span>
       </nav>

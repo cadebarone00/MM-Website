@@ -29,7 +29,7 @@ const PLACEHOLDER = "Course TBD";
 /** A saved settings map by slot key, or an empty one. */
 const map = <T,>(values: Record<string, unknown>, field: string) => (values[field] ?? {}) as Record<string, T | undefined>;
 
-/** `scoring`: today's rounds by round number. `yards`: total yards of each round's picked tee, by slot key. */
+/** `scoring`: rounds' scoring by round number (only a round dated `today` uses it). `yards`: total yards of each round's picked tee, by slot key. */
 export function scheduleRows(values: Record<string, unknown>, basis: SetupBasis, today: string, scoring: Record<number, TripRoundScoring | null>,
   yards: Record<string, number | null>): { days: ScheduleDayRows[]; canAdd: boolean; count: number } {
   const schedule = tripSchedule(values, basis);
@@ -39,7 +39,8 @@ export function scheduleRows(values: Record<string, unknown>, basis: SetupBasis,
     index: day.index, date: day.date,
     rows: day.slots.map((slot): ScheduleRow => {
       const pick = picked[slot.key], saved = tees[slot.key];
-      const hasCourse = !!pick || slot.course !== PLACEHOLDER;
+      // The placeholder test only (as openingDraft): a pick with an empty or missing name is not a course yet.
+      const hasCourse = slot.course !== PLACEHOLDER;
       const tee = saved?.tee || pick?.settings?.tees || null;
       const round = scoring[slot.number] ?? null;
       const live = slot.date === today && !!round && round.groups.some(groupStarted);

@@ -74,6 +74,16 @@ test("tags", () => {
   assert.equal(quiet[1].tag, "Ready");
 });
 
+test("a picked course with an empty or missing name never shows the placeholder as a course", () => {
+  const values = { roundsPerDay: { 0: 2, 1: 0, 2: 0 }, pickedCourses: { "0-0": { ref: "ref-x", name: "" }, "0-1": { ref: "ref-y" } } };
+  const rows = scheduleRows(values, threeDays, "2027-04-01", none, {}).days[0].rows;
+  for (const row of rows) {
+    assert.notEqual(row.course, "Course TBD");
+    assert.equal(row.course, null);
+    assert.equal(row.tag, "Needs a course");
+  }
+});
+
 test("a name from the trip's own dates counts as a course, like a hand-typed one", () => {
   const dated: SetupBasis = { ...threeDays, rounds: [{ roundNumber: 1, dayNumber: 1, playDate: "2027-04-22", courseName: "Dated Course" }] as SetupBasis["rounds"] };
   const row = scheduleRows({}, dated, "2027-04-01", none, {}).days[0].rows[0];
