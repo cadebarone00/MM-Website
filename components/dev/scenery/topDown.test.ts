@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { SceneryData, TracedShapes } from "./scene";
 import {
-  FLAG_TAP_MOVE, FLAG_TAP_RADIUS, GREEN_MARGIN, MIN_ACROSS, PIN_HOME_UP, PIN_LIFT,
-  bandOf, clampView, dragTip, fitGreen, fitHole, frameOf, holeFrame, holeShapes, inside, isFlagTap, pan, pinHome,
+  CHIP_GAP, CHIP_H, CHIP_W, FLAG_TAP_MOVE, FLAG_TAP_RADIUS, GREEN_MARGIN, MIN_ACROSS, PIN_HOME_UP, PIN_LIFT,
+  bandOf, centerInBand, clampView, dragTip, fitGreen, fitHole, frameOf, holeFrame, holeShapes, inside, isFlagTap, pan, pinChip, pinHome, pinReachable,
   toGround, toLngLat, toLocal, toScreen, zoomAbout, zoomLimits, type View, type XY,
 } from "./topDown";
 
@@ -165,4 +165,36 @@ test("inside() finds points in a ring", () => {
 
 test("holeShapes returns null for a hole that isn't in the file", () => {
   assert.equal(holeShapes({ features: [] }, 1, frame), null);
+});
+
+test("a pin inside the uncovered band is reachable: no chip", () => {
+  const v = { w: W, h: H, inset: { top: 90, bottom: 260 } };
+  assert.equal(pinReachable(v, [200, 300]), true);
+  assert.equal(pinChip(v, [200, 300]), null);
+  assert.equal(pinChip(v, [0, 90]), null, "on the band's corner");
+});
+
+test("a pin under the panel, above the top bar or off the side gets a chip at the band's nearest edge", () => {
+  const v = { w: W, h: H, inset: { top: 90, bottom: 260 } }, band = bandOf(v);
+  const under = pinChip(v, [200, 600])!; // under the bottom panel
+  assert.deepEqual([under.x, under.y], [200, band.bottom - CHIP_GAP - CHIP_H / 2]);
+  assert.deepEqual(under.toward, [0, 1]);
+  const above = pinChip(v, [5, 20])!; // under the top bar, near the left edge
+  assert.deepEqual([above.x, above.y], [CHIP_GAP + CHIP_W / 2, band.top + CHIP_GAP + CHIP_H / 2]);
+  const side = pinChip(v, [W + 40, 300])!; // off the right edge
+  assert.deepEqual([side.x, side.y], [W - CHIP_GAP - CHIP_W / 2, 300]);
+  assert.deepEqual(side.toward, [1, 0]);
+  // The chip never sits under the bars.
+  for (const c of [under, above, side]) assert.ok(c.y - CHIP_H / 2 >= band.top && c.y + CHIP_H / 2 <= band.bottom);
+});
+
+test("tapping the chip centers the pin in the band (same zoom), and then it is reachable", () => {
+  const inset = { top: 90, bottom: 260 }, start = fitGreen(hole, W, H, inset, null), band = bandOf(start);
+  // A pin placed on the hole, well down the fairway: from the green view it is below the band (under the panel).
+  const g: XY = [hole.tee[0] + (hole.end[0] - hole.tee[0]) * 0.5, hole.tee[1] + (hole.end[1] - hole.tee[1]) * 0.5];
+  assert.ok(pinChip(start, toScreen(start, g)), "out of reach first");
+  const v = centerInBand(hole, start, g), s = toScreen(v, g);
+  assert.equal(v.mpp, start.mpp);
+  assert.ok(pinReachable(v, s));
+  near(s[0], W / 2, 1, "x"); near(s[1], band.mid, 1, "y");
 });

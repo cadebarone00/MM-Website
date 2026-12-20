@@ -37,6 +37,7 @@ import { emptyStats, readMyStats, saveMyStats, useRoundScoring, type MyStats } f
 import type { HoleCard } from "@/lib/platform/golfGps/shots/card";
 import type { HoleShots } from "@/lib/platform/golfGps/shots/model";
 import { GpsHoleScreen } from "~/components/gps/GpsHoleScreen.tsx";
+import { prefetchCourse3dList } from "~/components/gps/Hole3dView.tsx";
 import { becomesManual, statsWithHole } from "~/lib/gpsCard.ts";
 import { useGpsRound } from "~/lib/useGpsRound.ts";
 
@@ -108,6 +109,8 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
   // shots still waiting to send are not dropped; the GPS buttons and screen follow canScore. Holes are 0-based here.
   const gpsCourse = state.status === "ready" && canEverScore(state.round, state.me) ? state.round.setup.course.ref : null;
   const gps = useGpsRound(id, gpsCourse, local);
+  // Which courses have 3D holes: asked now, so it is known before a hole's GPS screen opens (fire and forget).
+  useEffect(() => { if (gpsCourse) prefetchCourse3dList(); }, [gpsCourse]);
   const [gpsHole, setGpsHole] = useState<number | null>(null);
   const [gpsOpen, setGpsOpen] = useState(false);
   // After-round recap: the scorekeeper's from the submit (with the match as it stood); everyone else's when the round ends.

@@ -77,6 +77,8 @@ export interface ScoreInput {
   /** The hole's tee and pin as the map is framed on them (the flow's, or the saved or default spots while setting). */
   tee: GolfCoordinate | null;
   pin: GolfCoordinate | null;
+  /** Where the shot pin was last let go since its last reset (null = not placed yet). */
+  placedAt: GolfCoordinate | null;
   label: string | null;
   view: "hole" | "green";
   viewReset: number;
@@ -97,7 +99,9 @@ export function buildScoreState(input: ScoreInput): ScoreState {
   // A question about the spot just submitted (Putting?, Penalty Area, Out of Bounds): the pin stays on that spot.
   // Holed Out? and the Penalty button's question are not about a spot.
   const asked = !setting && flow && !flow.done && flow.prompt && "point" in flow.prompt ? flow.prompt.point : null;
-  const at = setting ? setting.at : asked;
+  // Otherwise the pin's last let-go spot: the page only uses `at` on a reset or its first state, so a restarted page
+  // shows the pin where Submit Shot would save it.
+  const at = setting ? setting.at : asked ?? input.placedAt;
   return {
     // While a marker is set, the pin is that marker: its old drawing is left out.
     tee: input.tee && setting?.kind !== "tee" ? toLngLat(input.tee) : null,

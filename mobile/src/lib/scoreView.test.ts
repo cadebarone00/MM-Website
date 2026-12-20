@@ -9,7 +9,7 @@ const pin = { lat: 30.601, lng: -96.3 };
 const hole = (shots: HoleShots["shots"], ending: HoleShots["ending"] = null): HoleShots => ({ hole: 3, tee, pin, shots, ending });
 const flowOf = (h: HoleShots, extra: Partial<HoleFlow> = {}): HoleFlow => ({ hole: h, prompt: null, placingDrop: false, onGreen: false, done: false, ...extra });
 const input = (extra: Partial<ScoreInput> = {}): ScoreInput => ({
-  flow: flowOf(hole([])), setting: null, tee, pin, label: null, view: "hole", viewReset: 0, pinReset: 0, inset: { top: 0, bottom: 0 }, me: null, ...extra,
+  flow: flowOf(hole([])), setting: null, tee, pin, placedAt: null, label: null, view: "hole", viewReset: 0, pinReset: 0, inset: { top: 0, bottom: 0 }, me: null, ...extra,
 });
 
 test("the page path names the course folder and hole", () => {
@@ -72,6 +72,14 @@ test("shots: dots are the shots with a spot, keyed by their index, numbered as t
   assert.equal(state.canMoveDots, true);
   assert.deepEqual(state.me, [-96.2, 30.5]);
   assert.deepEqual(state.inset, { top: 90, bottom: 260 });
+});
+
+test("a placed pin's spot is sent as `at` (a restarted page shows it there); a question's spot wins over it", () => {
+  const placedAt = { lat: 30.6004, lng: -96.3003 };
+  assert.deepEqual(buildScoreState(input({ placedAt })).pin.at, [-96.3003, 30.6004]);
+  assert.equal(buildScoreState(input()).pin.at, null); // not placed: home
+  const spot = { lat: 30.6007, lng: -96.3002 };
+  assert.deepEqual(buildScoreState(input({ placedAt, flow: flowOf(hole([]), { prompt: { kind: "out_of_bounds", point: spot } }) })).pin.at, [-96.3002, 30.6007]);
 });
 
 test("placing a penalty drop uses the drop pin", () => {

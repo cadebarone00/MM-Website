@@ -129,6 +129,30 @@ export function zoomAbout(hole: Hole, v: View, factor: number, sx: number, sy: n
 }
 
 export const pinHome = (w: number, h: number, inset: Inset): XY => [w / 2, bandOf({ h, inset }).bottom - PIN_HOME_UP];
+
+export const CHIP_W = 84, CHIP_H = 44, CHIP_GAP = 8; // the "pin is over here" chip and its gap from the band's edges
+/** Can the player reach a pin whose tip is at screen `tip`: inside the uncovered band and the page's width. */
+export function pinReachable(v: { w: number; h: number; inset: Inset }, [x, y]: readonly number[]): boolean {
+  const band = bandOf(v);
+  return x >= 0 && x <= v.w && y >= band.top && y <= band.bottom;
+}
+/**
+ * A pin out of reach (tip at screen `tip`): where its chip goes (center, screen px), at the nearest edge of the band,
+ * and which way the pin is from it. Null when the pin can be reached.
+ */
+export function pinChip(v: { w: number; h: number; inset: Inset }, tip: readonly number[]): { x: number; y: number; toward: XY } | null {
+  if (pinReachable(v, tip)) return null;
+  const band = bandOf(v), clamp = (n: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, n)));
+  const x = clamp(tip[0], CHIP_GAP + CHIP_W / 2, v.w - CHIP_GAP - CHIP_W / 2);
+  const y = clamp(tip[1], band.top + CHIP_GAP + CHIP_H / 2, band.bottom - CHIP_GAP - CHIP_H / 2);
+  const dx = tip[0] - x, dy = tip[1] - y, len = Math.hypot(dx, dy) || 1;
+  return { x, y, toward: [dx / len, dy / len] };
+}
+/** Pan (same zoom) so the ground point `g` sits in the middle of the band, as far as the pan limits allow. */
+export function centerInBand(hole: Hole, v: View, g: readonly number[]): View {
+  const [sx, sy] = toScreen(v, g);
+  return pan(hole, v, v.w / 2 - sx, bandOf(v).mid - sy);
+}
 export const dragTip = ([x, y]: readonly number[]): XY => [x, y - PIN_LIFT];
 const gap = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 /** maxMove = the farthest the finger got from where it started. */

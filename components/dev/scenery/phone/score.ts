@@ -7,7 +7,7 @@
  */
 import { startScenery, type SceneryData, type TracedShapes } from "../scene";
 import {
-  FLAG_TAP_RADIUS, clampView, dragTip, fitGreen, fitHole, frameOf, holeFrame, holeShapes, isFlagTap, pan, pinHome,
+  CHIP_H, CHIP_W, FLAG_TAP_RADIUS, centerInBand, clampView, dragTip, fitGreen, fitHole, frameOf, holeFrame, holeShapes, isFlagTap, pan, pinChip, pinHome,
   toGround, toLngLat, toLocal, toScreen, zoomAbout, type Frame, type Hole, type Inset, type LngLat, type View, type XY,
 } from "../topDown";
 
@@ -120,6 +120,7 @@ function pinArt(kind: PinKind) {
 const at = (node: Element, [x, y]: XY) => { node.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)})`); return node; };
 
 let drawQueued = false, shown: View | null = null;
+let chip: ReturnType<typeof pinChip> = null; // the "pin is over here" chip as last drawn
 function changed() {
   // The 3D picture is redrawn only when the view itself moved (views are replaced, never changed in place);
   // a new label or dot only redraws the SVG.
@@ -154,6 +155,15 @@ function draw() {
       parts.push(at(g, scr(dotGround(d))));
     }
     if (s.me) parts.push(at(svg("circle", { r: 7, fill: "#2f80ff", stroke: "#fff", "stroke-width": 2.5 }), scr(local(s.me))));
+    // A placed pin left out of reach (under the app's panels or off the side): a chip at the band's edge brings it back.
+    chip = s.pin.show && pinAt && grab.kind === "none" ? pinChip(v, pinScreen()) : null;
+    if (chip) {
+      const g = svg("g", { class: "chip" }), [tx, ty] = chip.toward, ax = tx * (CHIP_W / 2 + 7), ay = ty * (CHIP_H / 2 + 7);
+      g.append(svg("rect", { x: -CHIP_W / 2, y: -CHIP_H / 2, width: CHIP_W, height: CHIP_H, rx: CHIP_H / 2, fill: PIN_COLORS.shot, stroke: "#1d1a12", "stroke-width": 1.5 }),
+        svg("path", { d: `M${(ax + tx * 8).toFixed(1)} ${(ay + ty * 8).toFixed(1)} L${(ax - ty * 7).toFixed(1)} ${(ay + tx * 7).toFixed(1)} L${(ax + ty * 7).toFixed(1)} ${(ay - tx * 7).toFixed(1)} Z`, fill: PIN_COLORS.shot, stroke: "#1d1a12", "stroke-width": 1.5 }),
+        svg("text", { "text-anchor": "middle", dy: 5 }, "Pin"));
+      parts.push(at(g, [chip.x, chip.y]));
+    }
     if (s.pin.show) {
       const tip = pinScreen();
       parts.push(at(pinArt(s.pin.kind), tip));
@@ -169,7 +179,7 @@ function draw() {
 // ---- Touch: pin first, then a movable dot, else pan (near the flag it may be a flag tap); a second finger pinches ----
 type Grab =
   | { kind: "none" }
-  | { kind: "pin"; id: number }
+  | { kind: "pin"; id: number; moved: boolean }
   | { kind: "dot"; id: number; key: number; offset: XY }
   | { kind: "pan"; id: number; start: XY; far: number; flag: XY | null }
   | { kind: "pinch"; ids: [number, number] };
@@ -215,7 +225,13 @@ touch.addEventListener("pointerdown", (e) => {
   }
   fingers.clear(); fingers.set(e.pointerId, p);
   const dot = dotUnder(p), flag = flagScreen();
-  if (state?.pin.show && onPin(p)) grab = { kind: "pin", id: e.pointerId };
+  // The chip: the view pans so the pin is in the middle of the band (the pin itself never moves).
+  if (chip && pinAt && Math.abs(p[0] - chip.x) <= CHIP_W / 2 && Math.abs(p[1] - chip.y) <= CHIP_H / 2) {
+    view = centerInBand(shape, view, pinAt); fitted = null; changed();
+    fingers.clear(); grab = { kind: "none" };
+    return;
+  }
+  if (state?.pin.show && onPin(p)) grab = { kind: "pin", id: e.pointerId, moved: false };
   else if (dot) { const d = toScreen(view, dotGround(dot)); grab = { kind: "dot", id: e.pointerId, key: dot.key, offset: [d[0] - p[0], d[1] - p[1]] }; }
   else grab = { kind: "pan", id: e.pointerId, start: p, far: 0, flag: flag && gap(flag, p) <= FLAG_TAP_RADIUS ? flag : null };
 });
@@ -225,7 +241,10 @@ touch.addEventListener("pointermove", (e) => {
   if (!was || !view || !shape) return;
   const p = spot(e);
   fingers.set(e.pointerId, p);
-  if (grab.kind === "pin" && grab.id === e.pointerId) { pinAt = toGround(view, dragTip(p)); queuePin(); changed(); }
+  if (grab.kind === "pin" && grab.id === e.pointerId) {
+    if (p[0] === was[0] && p[1] === was[1]) return;
+    grab.moved = true; pinAt = toGround(view, dragTip(p)); queuePin(); changed();
+  }
   else if (grab.kind === "dot" && grab.id === e.pointerId) {
     dotsMoved.set(grab.key, toGround(view, [p[0] + grab.offset[0], p[1] + grab.offset[1]]));
     queueDot(grab.key); changed();
@@ -246,7 +265,8 @@ function lift(e: PointerEvent) {
   if (!fingers.has(e.pointerId)) return;
   const p = spot(e);
   fingers.delete(e.pointerId);
-  if (grab.kind === "pin" && grab.id === e.pointerId) { pinQueued = false; sendPin(false); grab = { kind: "none" }; }
+  // A tap on the pin with no move is not a placement: nothing is sent and the pin stays where it was.
+  if (grab.kind === "pin" && grab.id === e.pointerId) { pinQueued = false; if (grab.moved) sendPin(false); grab = { kind: "none" }; }
   else if (grab.kind === "dot" && grab.id === e.pointerId) { dotQueued = null; sendDot(grab.key, false); grab = { kind: "none" }; }
   else if (grab.kind === "pan" && grab.id === e.pointerId) {
     if (e.type === "pointerup" && isFlagTap(grab.start, p, grab.far, grab.flag)) post({ t: "flag" });
@@ -257,6 +277,7 @@ function lift(e: PointerEvent) {
     grab = there ? { kind: "pan", id: left, start: there, far: Infinity, flag: null } : { kind: "none" };
   }
   if (!fingers.size) grab = { kind: "none" };
+  changed(); // the gesture ended: the pin's chip may need showing
 }
 touch.addEventListener("pointerup", lift);
 touch.addEventListener("pointercancel", lift);

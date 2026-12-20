@@ -13,27 +13,27 @@ import { colors } from "~/lib/theme.ts";
 let simFlatMap = false;
 export function setSimFlatMap(on: boolean): void { simFlatMap = on; }
 
-/** The website's list of courses with 3D holes, fetched once per app session (a failed fetch is tried again next time). */
-let list: Promise<unknown> | null = null;
-let fetched: { value: unknown } | null = null;
-/** The answer without waiting, once the list has been fetched this session (undefined = not fetched yet). */
-export function course3dFolderNow(ref: string): string | null | undefined {
-  if (simFlatMap) return null;
-  return fetched ? course3dFolder(fetched.value, ref) : undefined;
-}
-/** Weak signal never holds up scoring: after this long the hole is scored on the flat map. */
-const LIST_WAIT_MS = 3000;
 /** How long a hole's 3D page may take to get ready before the flat map is used for that hole. */
 const PAGE_WAIT_MS = 20000;
-/** The 3D folder for a course ref, or null (no 3D holes, or the list couldn't be fetched in time). */
-export function course3dFolderFor(ref: string): Promise<string | null> {
-  if (simFlatMap) return Promise.resolve(null);
-  if (!list) {
-    list = fetch(assetUrl(COURSE_3D_LIST)).then((reply) => (reply.ok ? reply.json() : Promise.reject(new Error(String(reply.status)))));
-    list.then((value) => { fetched = { value }; }, () => { list = null; });
-  }
-  const found = list.then((value) => course3dFolder(value, ref), () => null);
-  return Promise.race([found, new Promise<null>((resolve) => setTimeout(() => resolve(null), LIST_WAIT_MS))]);
+
+/**
+ * The website's list of courses with 3D holes. Fetched when a round screen opens (`prefetchCourse3dList`), kept for the
+ * app session once it arrives; a failed fetch leaves it unknown and the next round screen tries again.
+ */
+let fetching = false;
+let fetched: { value: unknown } | null = null;
+export function prefetchCourse3dList(): void {
+  if (fetched || fetching) return;
+  fetching = true;
+  fetch(assetUrl(COURSE_3D_LIST))
+    .then((reply) => (reply.ok ? reply.json() : Promise.reject(new Error(String(reply.status)))))
+    .then((value: unknown) => { fetched = { value }; }, () => {})
+    .finally(() => { fetching = false; });
+}
+/** The 3D folder for a course ref, without waiting: null = no 3D holes, or the list isn't known (yet), so the flat map. */
+export function course3dFolderNow(ref: string): string | null {
+  if (simFlatMap || !fetched) return null;
+  return course3dFolder(fetched.value, ref);
 }
 
 /** The phone's spot while `on`: only read while the hole screen is open, never leaves the phone. */

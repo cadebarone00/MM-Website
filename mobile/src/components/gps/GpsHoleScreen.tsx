@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, Alert, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { CourseMapFeature } from "@/lib/platform/golfGps/courseMap/features";
 import type { GolfCoordinate } from "@/lib/platform/golfGps/domain";
@@ -8,7 +8,7 @@ import { holeStep, liveDistance, moveAllowed, PENALTY_CHOICES, penaltyAllowed, s
 import { defaultMarkerSpots, markersForHole } from "@/lib/platform/golfGps/shots/markers";
 import { gpsStrokes, isWholeScore, pinDistance, shotStart, type HoleShots } from "@/lib/platform/golfGps/shots/model";
 import { GpsHole3dLayout, type Panel3d } from "~/components/gps/GpsHole3dLayout.tsx";
-import { course3dFolderFor, course3dFolderNow, Hole3dView, useMyPoint } from "~/components/gps/Hole3dView.tsx";
+import { course3dFolderNow, Hole3dView, useMyPoint } from "~/components/gps/Hole3dView.tsx";
 import { HoleMap } from "~/components/gps/HoleMap.tsx";
 import { HoleRundown } from "~/components/gps/HoleRundown.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
@@ -68,12 +68,18 @@ export function GpsHoleScreen({ visible, hole, par, gps, partnerName, partnerStr
   const movingIndex = useRef<number | null>(null);
 
   // The 3D hole from above (design 2026-12-19), when the course has 3D holes and this hole's page hasn't failed.
-  // undefined = still checking. Everything below is only read by the 3D layout; the flat map never sees it.
-  const courseRef = ready?.course.ref ?? null;
-  const [folder, setFolder] = useState<string | null | undefined>(() => (courseRef ? course3dFolderNow(courseRef) : undefined));
+  // Decided once when a hole opens (the list of 3D courses not known yet = the flat map), never switched mid-hole except
+  // to fall back. Everything below is only read by the 3D layout; the flat map never sees it.
+  const decision = useRef<{ hole: number; folder: string | null } | null>(null);
+  if (!visible || !ready) decision.current = null;
+  else if (decision.current?.hole !== hole) decision.current = { hole, folder: course3dFolderNow(ready.course.ref) };
+  const folder = decision.current?.folder ?? null;
   const [failed3d, setFailed3d] = useState<number[]>([]);
   const pinPoint = useRef<GolfCoordinate | null>(null); // the pin's last reported spot since its last reset
-  const [placed, setPlaced] = useState(false);
+  // Where the pin was last let go since its last reset (null = not placed). Sent as `pin.at`, so a page that restarts
+  // shows the pin where Submit Shot would save it.
+  const [placedAt, setPlacedAt] = useState<GolfCoordinate | null>(null);
+  const placed = placedAt !== null;
   const [pinReset, setPinReset] = useState(0);
   const [pinLabel, setPinLabel] = useState<string | null>(null);
   const [dotLabel, setDotLabel] = useState<string | null>(null);
@@ -81,16 +87,10 @@ export function GpsHoleScreen({ visible, hole, par, gps, partnerName, partnerStr
   const [viewReset, setViewReset] = useState(0);
   const [inset, setInset] = useState({ top: 0, bottom: 0 });
   const [resend, setResend] = useState(0);
-  const resetPin = () => { pinPoint.current = null; setPlaced(false); setPinLabel(null); setPinReset((n) => n + 1); };
+  const resetPin = () => { pinPoint.current = null; setPlacedAt(null); setPinLabel(null); setPinReset((n) => n + 1); };
   const showView = (next: "hole" | "green") => { setView(next); setViewReset((n) => n + 1); };
   const on3dHole = !!folder && !failed3d.includes(hole);
   const me = useMyPoint(visible && on3dHole);
-  useEffect(() => {
-    if (!courseRef) return;
-    let live = true;
-    void course3dFolderFor(courseRef).then((found) => { if (live) setFolder(found); });
-    return () => { live = false; };
-  }, [courseRef]);
 
   /** Show a hole's flow without keeping it as a draft (nothing dropped yet, or straight from the saved shots). */
   const show = (next: HoleFlow | null) => { flowRef.current = next; setFlowState(next); };
@@ -111,7 +111,7 @@ export function GpsHoleScreen({ visible, hole, par, gps, partnerName, partnerStr
     if (!before.onGreen && after.onGreen) showView("green");
     if (after.prompt) {
       // A question about the submitted spot: the pin sits on that spot (still placed, so Cancel keeps Submit Shot on).
-      if (!before.prompt && "point" in after.prompt) { pinPoint.current = after.prompt.point; setPinReset((n) => n + 1); }
+      if (!before.prompt && "point" in after.prompt) { pinPoint.current = after.prompt.point; setPlacedAt(after.prompt.point); setPinReset((n) => n + 1); }
       return;
     }
     if (after.hole.shots.length > before.hole.shots.length || (action.type === "drop" && before.placingDrop)) resetPin();
@@ -223,7 +223,7 @@ export function GpsHoleScreen({ visible, hole, par, gps, partnerName, partnerStr
       // While a question is open the pin can't move: on letting go it goes back to the asked-about spot.
       if (current?.prompt) { if (!m.moving) setPinReset((n) => n + 1); return; }
       pinPoint.current = m.point;
-      if (!m.moving) setPlaced(true);
+      if (!m.moving) setPlacedAt(m.point);
       if (setting) { if (!m.moving) setSetting({ ...setting, point: m.point }); return; }
       if (current) setPinLabel(distanceText(liveDistance(current, m.point, features)));
       return;
@@ -274,13 +274,12 @@ export function GpsHoleScreen({ visible, hole, par, gps, partnerName, partnerStr
     : flow?.placingDrop ? "Drop where you played your next shot from."
     : flow && from ? `${distanceText(pinDistance(from.point, flow.hole.pin, flow.onGreen))} to the pin` : "";
 
-  // The full-screen 3D layout (still checking the course's 3D holes shows its spinner). Same flow, same buttons.
-  if (mapReady && frameTee && framePin && (folder === undefined || on3dHole)) {
+  // The full-screen 3D layout. Same flow, same buttons.
+  if (mapReady && frameTee && framePin && folder && on3dHole) {
     const manual = { label: "Manual Score", onPress: onManualScore };
     let panel: Panel3d | null = null;
     let rundownSheet: ReactNode = null;
-    if (folder === undefined) panel = null;
-    else if (setting) {
+    if (setting) {
       panel = {
         title: setting.kind === "tee" ? "Set tee" : "Set pin",
         hint: setting.kind === "tee" ? "Drag the tee marker to where you're teeing off." : "Drag the pin marker to where the pin is.",
@@ -311,13 +310,14 @@ export function GpsHoleScreen({ visible, hole, par, gps, partnerName, partnerStr
       ] };
     }
     const scoreState = buildScoreState({
-      flow, setting: setting ? { kind: setting.kind, at: setting.kind === "tee" ? frameTee : framePin } : null, tee: frameTee, pin: framePin,
+      // While setting a marker the pin's spot is the marker's (where it was let go, else the saved or default spot).
+      flow, setting: setting ? { kind: setting.kind, at: markerPoint } : null, tee: frameTee, pin: framePin, placedAt,
       label: pinLabel, view, viewReset, pinReset, inset, me,
     });
-    const map = folder ? (
+    const map = (
       <Hole3dView folder={folder} hole={hole} state={scoreState} resend={resend} onMessage={on3dMessage}
         onFailed={() => setFailed3d((holes) => (holes.includes(hole) ? holes : [...holes, hole]))} />
-    ) : <View style={styles.checking}><ActivityIndicator size="large" color={colors.cream} /></View>;
+    );
     return (
       <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
         <GpsHole3dLayout map={map} heading={`Hole ${hole}, Par ${par}`} status={header} live={setting ? "" : dotLabel ?? pinLabel ?? liveLine} note={note}
@@ -440,7 +440,6 @@ const styles = StyleSheet.create({
   moveText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
   map: { flex: 1, marginHorizontal: gutter, borderRadius: radius.card, overflow: "hidden" },
   mapEmpty: { flex: 1, backgroundColor: colors.fairway800 },
-  checking: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.fairway800 },
   panel: { paddingHorizontal: gutter, paddingTop: 6 },
   note: { height: 20, fontFamily: fonts.regular, fontSize: 14, color: colors.goldBright },
   // The body plus the footer is one fixed height in every state (the rundown uses the footer's room for its buttons).
