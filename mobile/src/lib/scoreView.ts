@@ -69,7 +69,10 @@ export function scoreSetScript(state: ScoreState): string {
 
 export interface ScoreInput {
   flow: HoleFlow | null;
-  /** A tee or pin marker being set (`at` = the saved or default spot the marker pin starts on). */
+  /**
+   * A tee or pin marker being set (`at` = the saved or default spot the marker pin starts on). With a question about a
+   * spot open, `pin.at` is that spot: the screen bumps `pinReset` when the question opens so the pin sits on it.
+   */
   setting: { kind: "tee" | "pin"; at: GolfCoordinate | null } | null;
   /** The hole's tee and pin as the map is framed on them (the flow's, or the saved or default spots while setting). */
   tee: GolfCoordinate | null;
@@ -91,12 +94,16 @@ export function buildScoreState(input: ScoreInput): ScoreState {
     .flatMap((shot, key) => (shot.end ? [{ key, lng: shot.end.lng, lat: shot.end.lat }] : []))
     .map((dot, n) => ({ ...dot, label: String(n + 1) }));
   const kind: ScoreState["pin"]["kind"] = setting ? (setting.kind === "tee" ? "tee" : "flag") : flow?.placingDrop ? "drop" : "shot";
+  // A question about the spot just submitted (Putting?, Penalty Area, Out of Bounds): the pin stays on that spot.
+  // Holed Out? and the Penalty button's question are not about a spot.
+  const asked = !setting && flow && !flow.done && flow.prompt && "point" in flow.prompt ? flow.prompt.point : null;
+  const at = setting ? setting.at : asked;
   return {
     // While a marker is set, the pin is that marker: its old drawing is left out.
     tee: input.tee && setting?.kind !== "tee" ? toLngLat(input.tee) : null,
     flag: input.pin && setting?.kind !== "pin" ? toLngLat(input.pin) : null,
     dots,
-    pin: { show: !!setting || playing, kind, reset: input.pinReset, at: setting?.at ? toLngLat(setting.at) : null, label: input.label },
+    pin: { show: !!setting || playing || !!asked, kind, reset: input.pinReset, at: at ? toLngLat(at) : null, label: input.label },
     view: input.view,
     viewReset: input.viewReset,
     canMoveDots: playing,

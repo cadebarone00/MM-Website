@@ -91,6 +91,21 @@ test("a question open or the hole done: no pin and no moving dots", () => {
   }
 });
 
+test("a question about the spot just submitted keeps the pin there: shot pin at that spot, no moving dots", () => {
+  const spot = { lat: 30.6007, lng: -96.3002 };
+  const h = hole([{ end: { lat: 30.6005, lng: -96.3 }, lie: "fairway" }]);
+  const prompts: HoleFlow["prompt"][] = [{ kind: "putting", point: spot }, { kind: "penalty_area", point: spot, lie: "water" }, { kind: "out_of_bounds", point: spot }];
+  for (const prompt of prompts) {
+    const state = buildScoreState(input({ flow: flowOf(h, { prompt }), pinReset: 5, label: "88 yd" }));
+    assert.deepEqual(state.pin, { show: true, kind: "shot", reset: 5, at: [-96.3002, 30.6007], label: "88 yd" }, prompt?.kind);
+    assert.equal(state.canMoveDots, false);
+  }
+  // Holed Out? and the Penalty button's question are not about a spot: no pin.
+  for (const prompt of [{ kind: "holed_out" }, { kind: "penalty" }] as const) {
+    assert.equal(buildScoreState(input({ flow: flowOf(h, { prompt }) })).pin.show, false, prompt.kind);
+  }
+});
+
 test("setting the tee or the pin: the marker pin starts at the saved or default spot, nothing else moves", () => {
   const at = { lat: 30.6001, lng: -96.3001 };
   const teeState = buildScoreState(input({ flow: null, setting: { kind: "tee", at }, pinReset: 1 }));

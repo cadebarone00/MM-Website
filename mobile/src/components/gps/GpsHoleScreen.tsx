@@ -109,7 +109,11 @@ export function GpsHoleScreen({ visible, hole, par, gps, partnerName, partnerStr
     // a shot added or a drop spot placed puts a fresh pin at home.
     if (after === before) return;
     if (!before.onGreen && after.onGreen) showView("green");
-    if (after.prompt) return;
+    if (after.prompt) {
+      // A question about the submitted spot: the pin sits on that spot (still placed, so Cancel keeps Submit Shot on).
+      if (!before.prompt && "point" in after.prompt) { pinPoint.current = after.prompt.point; setPinReset((n) => n + 1); }
+      return;
+    }
     if (after.hole.shots.length > before.hole.shots.length || (action.type === "drop" && before.placingDrop)) resetPin();
   };
 
@@ -216,6 +220,8 @@ export function GpsHoleScreen({ visible, hole, par, gps, partnerName, partnerStr
   function on3dMessage(m: ScoreMessage) {
     const current = flowRef.current;
     if (m.t === "pin") {
+      // While a question is open the pin can't move: on letting go it goes back to the asked-about spot.
+      if (current?.prompt) { if (!m.moving) setPinReset((n) => n + 1); return; }
       pinPoint.current = m.point;
       if (!m.moving) setPlaced(true);
       if (setting) { if (!m.moving) setSetting({ ...setting, point: m.point }); return; }
