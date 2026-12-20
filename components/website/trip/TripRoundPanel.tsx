@@ -150,8 +150,9 @@ export function TripRoundEditor(props: RoundEditorProps) {
   // Changed elsewhere with nothing unsaved here: follow it, so the panel always shows what the table shows.
   if (key && latest && opening && !dirty && settled && roundChangedElsewhere(values, basis, key, opening)) seed(roundOpening(values, basis, key));
 
-  // An open question or course search holds the re-reads too, so a re-seed can't swap the round under it.
-  const holding = confirmRemove || confirmUnlock || (picking && !row?.locks.round);
+  // An open question, or the course search after Change course, holds the re-reads too, so a re-seed can't swap the round
+  // under it (a re-seed would close that search). A round with no course keeps its search through a re-seed, so it doesn't hold.
+  const holding = confirmRemove || confirmUnlock || (picking && !!opening?.course && !row?.locks.round);
   const guard: RoundGuard = working || busy ? "busy" : dirty ? "dirty" : holding ? "hold" : null;
   useEffect(() => { onGuard(guard); }, [guard, onGuard]);
   useEffect(() => () => onGuard(null), [onGuard]);
