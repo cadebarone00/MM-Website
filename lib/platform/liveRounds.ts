@@ -108,6 +108,10 @@ export function buildLiveRound(input: LiveRoundInput): LiveRound {
   };
 }
 
+/** Has any tracked stat been entered yet? Until then a live sheet says Stats Off (owner 2026-12-20). */
+export const hasLiveStats = (tracked: LiveRoundInput["tracked"], holes: Pick<LiveRoundHole, "putts" | "fairway" | "green">[]) =>
+  holes.some((h) => (tracked.putts && h.putts !== null) || (tracked.fairways && h.fairway !== null) || (tracked.greens && h.green !== null));
+
 /** Still shown: playing, or finished less than FINAL_MINUTES ago. */
 export function isLive(input: Pick<LiveRoundInput, "finishedAt">, now: Date): boolean {
   if (!input.finishedAt) return true;

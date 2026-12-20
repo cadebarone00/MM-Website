@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { liveTripStats } from "./liveTripStats";
+import { liveTripStats, tripStarted } from "./liveTripStats";
 import type { TripRoundScoring } from "./tripScoring";
 
 const entries = (id: string, strokes: number[], by = id) => strokes.map((s, i) => ({ scoredProfileId: id, enteredByProfileId: by, hole: i + 1, strokes: s,
@@ -27,4 +27,12 @@ test("live trip stats: a re-sent round replaces the old copy", () => {
   const view = liveTripStats("t", [round(1, entries("a", Array(18).fill(5))), round(1, entries("a", Array(18).fill(4)))], [{ profileId: "a", name: "Ann" }]);
   assert.equal(view.rounds.length, 1);
   assert.equal(view.players[0].scoringAvg, 72);
+});
+
+test("the trip has started once a group presses Start or a score is in", () => {
+  const group = (startedAt: string | null) => ({ id: "g", groupNumber: 1, lockedAt: null, players: [], startedAt });
+  assert.equal(tripStarted([]), false);
+  assert.equal(tripStarted([{ ...round(1, []), groups: [group(null)] }]), false);
+  assert.equal(tripStarted([{ ...round(1, []), groups: [group("2026-12-20T09:00")] }]), true);
+  assert.equal(tripStarted([round(1, entries("a", [4]))]), true);
 });

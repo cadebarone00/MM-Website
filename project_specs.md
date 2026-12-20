@@ -1,3 +1,7 @@
+- **Friends' live stats fixed (owner 2026-12-20, App):** a Play round kept the scorer's putts / fairways / greens on their phone until Submit, so the live sheet's stats were always blank. They now go to the round as they're entered (quiet retry, never blocks Finish Round). A live sheet says Stats Off until a first stat is in. No SQL.
+
+- **No Trip Handicap before the trip starts (owner 2026-12-20, App):** the trip player sheet's Trip Handicap shows "—" until a group presses Start or the first score goes in (it was falling back to the player's normal handicap).
+
 ## 3D GPS in the app: Pete Dye first — APPROVED + BUILT 2026-12-19 (Expo Go; needs a new TestFlight build)
 **Side:** App + Server (hole files on our website; no SQL)
 

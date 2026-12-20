@@ -16,7 +16,8 @@ import { TripStatDetail, type StatDetail } from "./TripStatDetail.tsx";
  * own score changes. Same shared maths as the website (lib/platform/tripInsights.ts). Nothing is filled in from samples.
  */
 export type TripStatsView = { players: (TripStatsRow & { name: string })[]; trip: TripStatsTotals | null; rounds?: TripRound[];
-  /** Each round's trip handicap by profile id (live trips, owner 2026-12-16). */ handicaps?: Record<number, Record<string, number>> };
+  /** Each round's trip handicap by profile id (live trips, owner 2026-12-16). */ handicaps?: Record<number, Record<string, number>>;
+  /** False until the trip's first round starts: no Trip Handicap yet (owner 2026-12-20). */ started?: boolean };
 export type ScoreChangeLine = { name: string; edit: ScoreEdit };
 
 const toPar = (n: number, decimals = 2) => { const v = Number(n.toFixed(decimals)); return v === 0 ? "E" : v > 0 ? `+${v}` : String(v); };
@@ -33,7 +34,7 @@ const show = (n: number | null, suffix = "") => n === null ? "—" : `${n}${suff
 
 /** A trip's stats before any round is submitted: every player listed, every number blank (owner 2026-12-06). */
 export function emptyTripStats(players: { profileId: string; name: string }[]): TripStatsView {
-  return { players: players.map((p) => ({ ...p, rounds: 0, scoringAvg: 0, puttsAvg: null, fairwayPct: null, greenPct: null })), trip: null, rounds: [] };
+  return { players: players.map((p) => ({ ...p, rounds: 0, scoringAvg: 0, puttsAvg: null, fairwayPct: null, greenPct: null })), trip: null, rounds: [], started: false };
 }
 
 /** The whole Stats layout always shows; numbers are "—" until rounds are submitted (`stats` undefined or no totals yet). */
