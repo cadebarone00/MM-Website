@@ -1,3 +1,13 @@
+3D scenery demo (2026-12-19): opens on a view of the whole course (no haze); picking a hole flies down to it.
+
+3D scenery demo (2026-12-19): scripts/scenery/addGeminiPictures.ts takes finished Gemini pictures in any order, works out which square each one is, checks nothing moved, and puts them on the map (public/dev/gemini/*.jpg). Roofs use the Gemini picture too.
+
+3D scenery demo (2026-12-19): traced bunkers are dug into the ground (components/dev/scenery/bunkers.ts): raised lip, steep turf face, sunken sand floor, shadow from the sun. Works with the photo and Gemini pictures.
+
+3D scenery demo (2026-12-19): Gemini pictures now work in even 400 m squares (scripts/scenery/exportSquares.ts saves the USGS photos to out/gemini-squares; finished ones go in public/dev/gemini/pete-dye-square-N.png). Replaces the Download For Gemini button. Trees: very wide scanned trees become small groups, with fuller, rounder crowns.
+
+3D scenery demo (2026-12-19): Gemini handoff: "Download For Gemini" saves a hole's photo square (plus a guide copy with our outlines); a picture saved back as public/dev/gemini/pete-dye-hole-N.png is laid over that square (soft edges, "Gemini Look" switch). GPS still uses our traces.
+
 ## Import a trip: auto-send to everyone + accept card on Trips — BUILT (owner approved 2026-12-19)
 **Side:** App + Server (no new SQL)
 
