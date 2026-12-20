@@ -9,7 +9,7 @@ try{
   const page=await browser.newPage({viewport:{width:1280,height:900},deviceScaleFactor:1});
   page.on("pageerror",error=>errors.push(error.message));
   page.on("console",message=>{if(message.type()==="error"&&!message.text().includes("ERR_NETWORK_ACCESS_DENIED"))errors.push(message.text());});
-  await page.goto("http://localhost:3001/dev/course-kit",{waitUntil:"domcontentloaded",timeout:120000});
+  await page.goto(`${process.env.KIT_URL??"http://localhost:3001"}/dev/course-kit`,{waitUntil:"domcontentloaded",timeout:120000});
   const canvas=page.getByTestId("course-canvas");
   await page.waitForFunction(()=>document.querySelector('[data-testid="course-canvas"]')?.dataset.ready==="true",null,{timeout:120000});
   const metrics=()=>canvas.evaluate(e=>({...e.dataset}));
