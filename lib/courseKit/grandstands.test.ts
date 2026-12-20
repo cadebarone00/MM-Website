@@ -85,3 +85,14 @@ test("the crowd is the same every time for the same seed", () => {
   const first = [a(), a(), a()]; assert.deepEqual(first, [b(), b(), b()]); assert.notDeepEqual(first, [c(), c(), c()]);
   assert.ok(first.every(v => v >= 0 && v < 1));
 });
+
+test("marquee: a tall skirted base, a tent roof above the eave, peaks only on a marquee", () => {
+  const long = grandstandSpec({ type: "marquee", widthM: 40 }), d = standDims(long);
+  assert.deepEqual([long.rows, long.roof, long.peaks, d.wallH], [3, true, false, 2.8]);
+  assert.ok(d.ridge >= 1.4 && d.ridge <= 2.6 && d.topY > d.roofY + d.ridge && d.deckY === d.seatsTop);
+  const peaked = grandstandSpec({ type: "marquee", peaks: true });
+  assert.ok(peaked.peaks && standDims(peaked).ridge > d.ridge);
+  assert.equal(grandstandSpec({ type: "bleacher", peaks: true }).peaks, false);
+  assert.equal(standDims(grandstandSpec({ type: "pavilion" })).ridge, 0);
+  assert.ok(GRANDSTAND_PRESETS.filter((p) => p.spec.type === "marquee").length === 3);
+});

@@ -8,10 +8,13 @@ import type { XY } from "./model";
  *  - bleacher: open rows of seats above a branded front wall (the classic greenside stand)
  *  - pavilion: a few rows in front, then a covered upper deck with a white roof and a row of flags
  *  - suite:    a tall branded wall, an open terrace on top, and a glass-fronted box behind it
+ *  - marquee:  a tall skirted base (the sponsor wall) with a few rows and a deck on top, all under a long white
+ *              peaked tent roof on white posts (owner 2026-12-20, from the Dinah Shore 18th green photos);
+ *              `peaks` swaps the one long ridge for a row of pointed tent peaks
  *
  * Any of them can be longer or shorter, taller or lower, scaled as a whole, or bent around a green ("curveDeg").
  */
-export type StandType = "bleacher" | "pavilion" | "suite";
+export type StandType = "bleacher" | "pavilion" | "suite" | "marquee";
 export type StandBrand = "balata" | "maroonMasters" | "both";
 
 export interface GrandstandSpec {
@@ -29,6 +32,8 @@ export interface GrandstandSpec {
   flags: boolean;
   /** A flight of steps up to the front walkway, off the right-hand end. */
   stairs: boolean;
+  /** Marquee only: a row of pointed tent peaks instead of one long ridge. */
+  peaks: boolean;
   /** 0 = empty seats, 1 = full. */
   crowd: number;
   /** Whole-model size knob. 1 is real size. */
@@ -48,18 +53,19 @@ const clamp = (v: number, [lo, hi]: readonly [number, number], fallback: number)
 
 /** Fills in anything left out and keeps every number inside sensible limits. */
 export function grandstandSpec(input: Partial<GrandstandSpec> = {}): GrandstandSpec {
-  const type: StandType = input.type === "pavilion" || input.type === "suite" ? input.type : "bleacher";
+  const type: StandType = input.type === "pavilion" || input.type === "suite" || input.type === "marquee" ? input.type : "bleacher";
   const widthM = clamp(input.widthM ?? 16, STAND_LIMITS.widthM, 16);
   const maxCurve = Math.min(STAND_LIMITS.curveDeg[1], widthM / MIN_FRONT_RADIUS * 180 / Math.PI);
   return {
     type, widthM,
-    rows: Math.round(clamp(input.rows ?? (type === "pavilion" ? 4 : 8), STAND_LIMITS.rows, 8)),
+    rows: Math.round(clamp(input.rows ?? (type === "pavilion" ? 4 : type === "marquee" ? 3 : 8), STAND_LIMITS.rows, 8)),
     curveDeg: clamp(input.curveDeg ?? 0, [0, maxCurve], 0),
     brand: input.brand === "balata" || input.brand === "maroonMasters" ? input.brand : "both",
     skirt: /^#[0-9a-f]{6}$/i.test(input.skirt ?? "") ? input.skirt! : type === "suite" ? STAND_CREAM : STAND_MAROON,
     roof: input.roof ?? type !== "bleacher",
     flags: input.flags ?? type === "pavilion",
     stairs: input.stairs ?? type !== "suite",
+    peaks: type === "marquee" && input.peaks === true,
     crowd: clamp(input.crowd ?? .8, [0, 1], .8),
     scale: clamp(input.scale ?? 1, STAND_LIMITS.scale, 1),
     seed: Number.isFinite(input.seed) ? Math.trunc(input.seed!) : 7,
@@ -76,21 +82,26 @@ export const GRANDSTAND_PRESETS: { key: string; label: string; spec: GrandstandS
   { key: "pavilion-large", label: "Large pavilion", spec: grandstandSpec({ type: "pavilion", widthM: 34, rows: 6 }) },
   { key: "suite", label: "Suite", spec: grandstandSpec({ type: "suite", widthM: 18 }) },
   { key: "suite-corner", label: "Corner suite", spec: grandstandSpec({ type: "suite", widthM: 30, curveDeg: 70 }) },
+  { key: "marquee", label: "Marquee stand", spec: grandstandSpec({ type: "marquee", widthM: 30, rows: 3 }) },
+  { key: "marquee-long", label: "Long marquee stand", spec: grandstandSpec({ type: "marquee", widthM: 54, rows: 3 }) },
+  { key: "marquee-peaks", label: "Peaked marquee tent", spec: grandstandSpec({ type: "marquee", widthM: 14, rows: 2, peaks: true, stairs: false }) },
 ];
 
 /** Every measurement the model is built from, heights counted up from the stand's own level floor. */
 export function standDims(spec: GrandstandSpec) {
   const width = spec.widthM, rows = spec.type === "suite" ? 0 : spec.rows;
-  const wallH = spec.type === "suite" ? 3 : spec.type === "pavilion" ? 1.6 : Math.max(1.3, Math.min(2.2, 1.2 + rows * .07));
+  const wallH = spec.type === "suite" ? 3 : spec.type === "marquee" ? 2.8 : spec.type === "pavilion" ? 1.6 : Math.max(1.3, Math.min(2.2, 1.2 + rows * .07));
   // Behind the seat rows: nothing on a bleacher but its back wall, the covered deck on a pavilion, the box on a suite.
-  const walk = spec.type === "suite" ? 3.6 : STAND_WALK, upperDepth = spec.type === "bleacher" ? .2 : 5;
+  const walk = spec.type === "suite" ? 3.6 : STAND_WALK, upperDepth = spec.type === "bleacher" ? .2 : spec.type === "marquee" ? 3.6 : 5;
   const depth = walk + rows * STAND_TREAD + upperDepth, seatsTop = wallH + rows * STAND_RISE;
-  const deckY = spec.type === "pavilion" ? seatsTop + 1.3 : wallH;
-  const roofY = spec.type === "pavilion" ? deckY + 2.9 : spec.type === "suite" ? wallH + 3.4 : seatsTop + 3.4;
+  const deckY = spec.type === "pavilion" ? seatsTop + 1.3 : spec.type === "marquee" ? seatsTop : wallH;
+  // A marquee's roofY is its eave; the tent roof rises `ridge` above that (a long ridge, or taller pointed peaks).
+  const roofY = spec.type === "pavilion" ? deckY + 2.9 : spec.type === "suite" ? wallH + 3.4 : spec.type === "marquee" ? seatsTop + 2.7 : seatsTop + 3.4;
+  const ridge = spec.type !== "marquee" ? 0 : spec.peaks ? 3.4 : Math.min(2.6, Math.max(1.4, depth * .2));
   const hasRoof = spec.type !== "bleacher" || spec.roof;
-  const topY = (hasRoof ? roofY + .2 : seatsTop + 1.1) + (spec.flags ? 3.4 : 0);
+  const topY = (hasRoof ? roofY + .2 + ridge : seatsTop + 1.1) + (spec.flags ? 3.4 : 0);
   const steps = spec.stairs ? Math.ceil(wallH / .19) : 0;
-  return { width, depth, rows, wallH, walk, upperDepth, seatsTop, deckY, roofY, hasRoof, topY, steps, stairRun: steps * .3, frontZ: depth / 2, backZ: -depth / 2 };
+  return { width, depth, rows, wallH, walk, upperDepth, seatsTop, deckY, roofY, ridge, hasRoof, topY, steps, stairRun: steps * .3, frontZ: depth / 2, backZ: -depth / 2 };
 }
 
 /**

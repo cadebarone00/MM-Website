@@ -58,7 +58,7 @@ test("a saved piece goes to the renderer as hand-placed", () => {
 
 test("every piece on offer is a valid piece with its own key", () => {
   assert.equal(new Set(PIECE_CHOICES.map((c) => c.key)).size, PIECE_CHOICES.length);
-  assert.equal(PIECE_CHOICES.filter((c) => c.make().kind === "grandstand").length, 8);
+  assert.equal(PIECE_CHOICES.filter((c) => c.make().kind === "grandstand").length, 11);
   const pieces = PIECE_CHOICES.map((c, i) => ({ ...c.make(), id: `choice-${i}`, position: [-116.4, 33.8], rotationDeg: 0, lift: 0 }));
   assert.deepEqual(parseSetupInput(layout({ pieces })).pieces, pieces);
   // Two stands made from one choice never share their settings object.

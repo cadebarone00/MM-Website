@@ -114,7 +114,7 @@ export function GrandstandLab() {
         <button type="button" aria-pressed={lineUp} style={chip(lineUp)} onClick={() => { refit.current = true; setLineUp(on => !on); change({ skirt: STAND_MAROON }); }}>Line up every stand</button>
       </div>
       {!lineUp && <>
-        <label style={row}><span>Kind</span><select aria-label="Kind" value={spec.type} onChange={e => { refit.current = true; setPreset(""); setSpec(s => grandstandSpec({ type: e.target.value as StandType, widthM: s.widthM, rows: s.rows, curveDeg: s.curveDeg, brand: s.brand, crowd: s.crowd, scale: s.scale })); }}><option value="bleacher">Bleacher</option><option value="pavilion">Pavilion</option><option value="suite">Suite</option></select></label>
+        <label style={row}><span>Kind</span><select aria-label="Kind" value={spec.type} onChange={e => { refit.current = true; setPreset(""); setSpec(s => grandstandSpec({ type: e.target.value as StandType, widthM: s.widthM, rows: s.rows, curveDeg: s.curveDeg, brand: s.brand, crowd: s.crowd, scale: s.scale })); }}><option value="bleacher">Bleacher</option><option value="pavilion">Pavilion</option><option value="suite">Suite</option><option value="marquee">Marquee</option></select></label>
         {slider("Length", spec.widthM, STAND_LIMITS.widthM[0], STAND_LIMITS.widthM[1], 1, v => change({ widthM: v }), `${Math.round(spec.widthM * 1.0936)} yd`)}
         {spec.type !== "suite" && slider("Rows of seats", spec.rows, STAND_LIMITS.rows[0], STAND_LIMITS.rows[1], 1, v => change({ rows: v }), String(spec.rows))}
         {slider("Bend around the green", spec.curveDeg, 0, 180, 5, v => change({ curveDeg: v }), `${Math.round(spec.curveDeg)}°`)}

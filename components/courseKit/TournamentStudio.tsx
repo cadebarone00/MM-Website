@@ -316,7 +316,7 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
                 {sponsorChoices.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>}
               {stand && <>
                 <label className={s.row}><span>Kind</span><select aria-label="Kind" value={stand.type} onChange={(e) => change({}, grandstandSpec({ type: e.target.value as StandType, widthM: stand.widthM, rows: stand.rows, curveDeg: stand.curveDeg, brand: stand.brand, crowd: stand.crowd, scale: stand.scale, seed: stand.seed }))}>
-                  <option value="bleacher">Bleacher</option><option value="pavilion">Pavilion</option><option value="suite">Suite</option></select></label>
+                  <option value="bleacher">Bleacher</option><option value="pavilion">Pavilion</option><option value="suite">Suite</option><option value="marquee">Marquee</option></select></label>
                 <Slider label="Length" value={stand.widthM} min={limit.widthM[0]} max={limit.widthM[1]} step={1} show={`${Math.round(stand.widthM)} m`} set={(v) => change({}, { widthM: v })} />
                 {stand.type !== "suite" && <Slider label="Rows of seats" value={stand.rows} min={limit.rows[0]} max={limit.rows[1]} step={1} show={String(stand.rows)} set={(v) => change({}, { rows: v })} />}
                 <Slider label="Bend around the green" value={Math.round(stand.curveDeg)} min={0} max={limit.curveDeg[1]} step={5} show={stand.curveDeg ? `${Math.round(stand.curveDeg)} degrees` : "Straight"} set={(v) => change({}, { curveDeg: v })} />

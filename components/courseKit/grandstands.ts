@@ -186,6 +186,43 @@ export function createGrandstand(input: Partial<GrandstandSpec> = {}, groundAt?:
     for (let i = 0; i <= n; i++) { const x = -half + .08 + (W - .16) * i / n; bar([x, deck, rowsBack - .06], [x, roof, rowsBack - .06], WHITE, .12); }
     slab(-half - .3, half + .3, roof, roof + .18, back - .2, rowsBack + .7, WHITE); slab(-half - .3, half + .3, roof - .45, roof, rowsBack + .62, rowsBack + .7, WHITE);
     if (spec.flags) flagRow(roof + .18, rowsBack + .3);
+  } else if (spec.type === "marquee") {
+    // The marquee: rows and a deck on a tall skirted base, under a white tent roof on white posts.
+    const deck = d.deckY, eave = d.roofY, n = Math.max(1, Math.round(W / 5));
+    slab(-half, half, base, deck, back, rowsBack, skirt); slab(-half, half, deck, deck + .03, back, rowsBack, ALU);
+    slab(-half, half, deck, eave, back, back + .1, WHITE);                                  // the tent's back wall
+    for (const x of [-half, half - .1]) slab(x, x + .1, deck, deck + 1.1, back, rowsBack, WHITE); // low end walls by the deck
+    for (let i = 0; i <= n; i++) {
+      const x = -half + .1 + (W - .2) * i / n;
+      bar([x, wall, front - .12], [x, eave, front - .12], WHITE, .14); bar([x, deck, back + .2], [x, eave, back + .2], WHITE, .14);
+    }
+    const x0 = -half - .4, x1 = half + .4, z0 = back - .3, z1 = front + .5, zm = (z0 + z1) / 2;
+    slab(x0, x1, eave - .42, eave, z1 - .08, z1, WHITE); slab(x0, x1, eave - .42, eave, z0, z0 + .08, WHITE); // the valance, front and back
+    if (!spec.peaks) {
+      // One long ridge: a thin white sheet raised along its middle, with a white triangle closing each end.
+      const sheet = new T.BoxGeometry(x1 - x0, .12, z1 - z0, segments(x1 - x0), 1, 2).translate(0, eave + .06, zm), p = sheet.attributes.position;
+      for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + d.ridge * (1 - Math.abs(p.getZ(i) - zm) / ((z1 - z0) / 2)));
+      add(sheet, WHITE);
+      for (const x of [x0, x1]) {
+        const end = new T.BufferGeometry();
+        end.setAttribute("position", new T.Float32BufferAttribute([x, eave, z0, x, eave, z1, x, eave + d.ridge + .06, zm], 3)); end.setIndex([0, 1, 2, 2, 1, 0]);
+        add(end, WHITE);
+      }
+    } else {
+      // A row of pointed peaks, one about every 7 m, each a four-sided tent top.
+      const bays = Math.max(1, Math.round((x1 - x0) / 7)), w = (x1 - x0) / bays;
+      for (let j = 0; j < bays; j++) {
+        const a = x0 + j * w, b = a + w, top = new T.BufferGeometry();
+        top.setAttribute("position", new T.Float32BufferAttribute([a, eave, z0, b, eave, z0, b, eave, z1, a, eave, z1, (a + b) / 2, eave + d.ridge, zm], 3));
+        top.setIndex([0, 4, 1, 1, 4, 2, 2, 4, 3, 3, 4, 0, 1, 4, 0, 2, 4, 1, 3, 4, 2, 0, 4, 3]);
+        add(top, WHITE);
+        bar([(a + b) / 2, eave + d.ridge - .1, zm], [(a + b) / 2, eave + d.ridge + .9, zm], WHITE, .07);
+      }
+    }
+    if (spec.flags) flagRow(eave + d.ridge, zm);
+    // People on the deck stand behind the seats.
+    const count = Math.round(spec.crowd * W * 1.6);
+    for (let i = 0; i < count; i++) standing.push({ x: -half + .5 + random() * (W - 1), y: deck + .03, z: back + .5 + random() * (rowsBack - back - 1) });
   } else {
     // The suite: a glass-fronted box behind the terrace, with its own name band above the glass.
     const z = rowsBack, roof = d.roofY, band = isDark(skirt) ? STAND_CREAM : STAND_MAROON;
