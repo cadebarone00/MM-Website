@@ -103,7 +103,7 @@ export function createVideoBoard(input: Partial<VideoBoardSpec>, theme: Tourname
     const g = cv.getContext("2d")!, map = new T.CanvasTexture(cv);
     map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8; textures.push(map);
     const plain = () => {
-      g.fillStyle = darker; g.fillRect(0, 0, cv.width, cv.height);
+      g.fillStyle = dark; g.fillRect(0, 0, cv.width, cv.height);
       g.strokeStyle = `${theme.accent}55`; g.lineWidth = 4; g.strokeRect(14, 14, cv.width - 28, cv.height - 28);
     };
     const what = spotPaint(choice === "both" ? "none" : choice, sponsors);
@@ -122,12 +122,11 @@ export function createVideoBoard(input: Partial<VideoBoardSpec>, theme: Tourname
   if (spec.leftPanel) panel(-1, spec.leftSponsor);
   if (spec.rightPanel) panel(1, spec.rightSponsor);
 
-  // ---- Legs under the screen, with braces leaning back, and a low black skirt that hides the gap.
+  // ---- Legs under the screen, with braces leaning back.
   for (const lx of [-B.screenW / 2 + 0.5, 0, B.screenW / 2 - 0.5]) {
     box(screenX + lx, B.legs / 2, -B.deep / 2, 0.3, B.legs, 0.3);
     const brace = new T.Mesh(unit, frame); brace.scale.set(0.16, 4.6, 0.16); brace.position.set(screenX + lx, 2.0, -B.deep - 1.05); brace.rotation.x = 0.5; brace.castShadow = true; body.add(brace);
   }
-  box(screenX, B.legs * 0.42, -B.deep / 2 + 0.05, B.screenW + 0.24, B.legs * 0.84, 0.08);
 
   const part: VideoBoardPart = {
     group,

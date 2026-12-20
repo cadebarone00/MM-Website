@@ -29,6 +29,9 @@ export function VideoBoardLab({ view }: { view: CourseView }) {
   const [leftSponsor, setLeftSponsor] = useState<SponsorChoice>(SAMPLES[0].id), [rightSponsor, setRightSponsor] = useState<SponsorChoice>(SAMPLES[1].id);
   const [scale, setScale] = useState(1), [cycling, setCycling] = useState(true), [pageIndex, setPageIndex] = useState(0);
   const board = useRef<VideoBoardPart | null>(null), shown = useRef(0);
+  // The page asked for, readable by a board that is still being built when the page changes.
+  const wanted = useRef(pageIndex);
+  useEffect(() => { wanted.current = pageIndex; }, [pageIndex]);
   // Where it stands: 30 m past the middle of the green, facing back down the hole.
   const spot = useMemo(() => {
     const feature = view.holes.find((h) => h.number === HOLE)?.features.find((f) => f.kind === "hole_line" && f.geometry.type === "LineString");
@@ -51,6 +54,7 @@ export function VideoBoardLab({ view }: { view: CourseView }) {
       made = createVideoBoard({ scale, title: theme === "maroonMasters" ? "The Maroon Masters" : "Balata Invitational", leftPanel: left, rightPanel: right, leftSponsor, rightSponsor }, TOURNAMENT_THEMES[theme], SAMPLES);
       made.group.position.set(place.x, tools.groundAt(place.x, place.north), -place.north);
       made.group.rotation.y = Math.atan2(-place.dx, place.dn); // front (+Z) faces back toward the tee
+      shown.current = wanted.current;
       made.paint(SAMPLE_BOARD_PAGES[shown.current]);
       tools.scene.add(made.group); tools.shadows();
       board.current = made;
