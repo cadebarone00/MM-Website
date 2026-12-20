@@ -22,8 +22,8 @@
 .legend li{display:flex;align-items:center;gap:8px;white-space:nowrap}
 .legend i{flex:none;width:12px;height:12px;border-radius:50%;border:1.5px solid rgba(12,16,14,.85);box-shadow:0 0 0 1px rgba(255,255,255,.35)}
 
-/* One mark per ball, placed by teeBallStage.ts. The mark itself is an unseen 30 px target centered on the ball. */
-.mark{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;padding:0;border:0;background:none;pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent}
+/* One mark per ball, placed by teeBallStage.ts. The mark itself is an unseen 22 px target centered on the ball. */
+.mark{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;padding:0;border:0;background:none;pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .mark:hover,.mark:focus-visible,.mark[data-open]{z-index:3}
 .mark:focus-visible{outline:2px solid #ffe5a3;outline-offset:2px;border-radius:50%}
 .tag{position:absolute;right:64%;bottom:64%;padding:1px 5px;border-radius:4px;background:rgba(13,26,20,.82);color:#fbf8f1;font:600 11px/1.3 var(--font-spectral),Georgia,serif;letter-spacing:.03em;white-space:nowrap}
