@@ -23,6 +23,8 @@ const MARKER_STALE = "That marker was just changed. Check it and try again.";
 const SHOTS_DROPPED = "Couldn't save those shots.";
 /** Course refs that answered "not GPS-ready" (409) this app session: never asked again until the app restarts. */
 const notReadyThisSession = new Set<string>();
+/** Dev only (GPS Scoring simulator → Course): forget a "not GPS-ready" answer so the course can be switched back on. */
+export function forgetGpsNotReady(courseRef: string): void { notReadyThisSession.delete(courseRef); }
 
 // apiRaw, not apiJson: these routes answer { ok: false, error } with no code, so only the HTTP status tells a
 // course that isn't GPS-ready (409) from no connection (status 0).

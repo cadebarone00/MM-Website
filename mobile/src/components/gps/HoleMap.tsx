@@ -61,6 +61,9 @@ function buildFrame(features: CourseMapFeature[], tee: GolfCoordinate, pin: Golf
 
 /** The player's own spot, asked for once per app session and never again after a no; every map waits for that one answer. */
 const locationAllowed = askOnce(() => Location.requestForegroundPermissionsAsync().then((r) => r.status === "granted"));
+/** Dev only (GPS Scoring simulator → Location denied): false = answer "no" without asking the phone. null = ask the phone. */
+let simLocationAnswer: false | null = null;
+export function setSimLocationAnswer(answer: false | null): void { simLocationAnswer = answer; }
 
 function useMyLocation(showMe: boolean): GolfCoordinate | null {
   const [me, setMe] = useState<GolfCoordinate | null>(null);
@@ -69,7 +72,7 @@ function useMyLocation(showMe: boolean): GolfCoordinate | null {
     let stopped = false;
     let subscription: Location.LocationSubscription | null = null;
     (async () => {
-      if (!(await locationAllowed()) || stopped) return;
+      if (simLocationAnswer === false || !(await locationAllowed()) || stopped) return;
       const watch = await Location.watchPositionAsync({ accuracy: Location.Accuracy.Balanced, distanceInterval: 5 }, (position) => {
         setMe({ lat: position.coords.latitude, lng: position.coords.longitude });
       }).catch(() => null);

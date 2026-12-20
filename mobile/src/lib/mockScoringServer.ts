@@ -3,6 +3,13 @@ import { personalRound, type PersonalRoundSetup } from "@/lib/platform/personalR
 import type { ScoredCard, ShotResult } from "@/lib/platform/playerRounds";
 import { attestCheck, attestPartner, attestProblem } from "@/lib/platform/playAttest";
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
+import type { CourseMapFeature, Position } from "@/lib/platform/golfGps/courseMap/features";
+import type { GpsScoringCourse } from "@/lib/platform/golfGps/courseMap/gpsScoringCourse";
+import type { GolfCoordinate } from "@/lib/platform/golfGps/domain";
+import { HOLE as FIXTURE_HOLE, at, rect } from "@/lib/platform/golfGps/shots/fixtures";
+import { defaultMarkerSpots, parseMarkerInput, type HoleMarker } from "@/lib/platform/golfGps/shots/markers";
+import type { HoleShots, Shot } from "@/lib/platform/golfGps/shots/model";
+import { parseHoleShots } from "@/lib/platform/golfGps/shots/parse";
 
 /**
  * Scoring simulators (project_specs.md "Scoring simulators: Import Round + Play", 2026-12-06): a pretend server INSIDE
@@ -21,7 +28,7 @@ let shared: SimShared | null = null;
 
 export const SIM_ROUND_ID = "sim-round";
 export function startMockScoring(options: { saveFails: boolean }): void { sim = { ...options }; }
-export function stopMockScoring(): void { sim = null; shared = null; }
+export function stopMockScoring(): void { sim = null; shared = null; gps = null; }
 /** The Play simulator's pretend round with friends (null = none). `me` = my profile id in it. */
 export function startMockSharedRound(round: SharedRound | null, me: string, partnerOffHole: number | null): void {
   shared = round ? { round: structuredClone(round), me, partnerOffHole } : null;
@@ -71,11 +78,145 @@ function sharedReply(method: string, body: unknown): Reply {
   return json(200, { ok: true });
 }
 
+// ---- GPS Scoring simulator (GPS scoring plan 3, Task 9) ----
+// A pretend GPS-ready course and the round's tees, pins and shots, answered with the real routes' JSON shapes
+// (app/api/courses/[ref]/gps-scoring, lib/platform/roundMarkersApi.ts, lib/platform/roundShotsApi.ts).
+type SimGps = { roundId: string; course: GpsScoringCourse; me: string; signal: boolean; courseReady: boolean; markers: HoleMarker[]; holes: HoleShots[] };
+let gps: SimGps | null = null;
+
+/** Yards east between one sample hole and the next (the fixture hole is about 120 yards wide with its extra shapes). */
+const HOLE_SPACING_YARDS = 200;
+/** How far sample hole `hole` sits from the fixture hole, in degrees. */
+function holeShift(hole: number): { lat: number; lng: number } {
+  const moved = at(0, (hole - 1) * HOLE_SPACING_YARDS), origin = at(0, 0);
+  return { lat: moved.lat - origin.lat, lng: moved.lng - origin.lng };
+}
+/** The point `north` yards north and `east` yards east of sample hole `hole`'s tee (the fixture's `at`, moved over). */
+export function sampleGpsPoint(hole: number, north: number, east: number): GolfCoordinate {
+  const p = at(north, east), d = holeShift(hole);
+  return { lat: p.lat + d.lat, lng: p.lng + d.lng };
+}
+type Coords = Position | Coords[];
+const shiftCoords = (c: Coords, d: { lat: number; lng: number }): Coords =>
+  typeof c[0] === "number" ? [(c as Position)[0] + d.lng, (c as Position)[1] + d.lat] : (c as Coords[]).map((x) => shiftCoords(x, d));
+
+/** The fixture hole plus a red penalty area (left, in the trees) and an out-of-bounds strip (right, past the water). */
+const SAMPLE_HOLE: CourseMapFeature[] = [
+  ...FIXTURE_HOLE,
+  { ...rect("penalty_area", 250, 270, -45, -25), penaltyColor: "red" },
+  rect("out_of_bounds", -20, 380, 60, 80),
+];
+
+/** The GPS Scoring simulator's course: 18 holes, each the fixture hole moved further east, with the round's pars. */
+export function sampleGpsCourse(ref: string, par: number[]): GpsScoringCourse {
+  const holes = Array.from({ length: 18 }, (_, i) => {
+    const number = i + 1, d = holeShift(number);
+    const features = SAMPLE_HOLE.map((f): CourseMapFeature => ({
+      ...f, id: `${f.id}-${number}`, holes: [number],
+      geometry: { ...f.geometry, coordinates: shiftCoords(f.geometry.coordinates as Coords, d) } as CourseMapFeature["geometry"],
+    }));
+    return { number, par: par[i] ?? 4, features };
+  });
+  return { ref, name: "Simulator GPS Links", version: "sim-1", holes };
+}
+
+/** My own tee and pin on every hole, at the middle of its tee box and of its green (SIM → Tee and pin saved). */
+export function sampleGpsMarkers(course: GpsScoringCourse, me: string): HoleMarker[] {
+  return course.holes.flatMap((hole) => {
+    const spots = defaultMarkerSpots(hole.features);
+    return (["tee", "pin"] as const).flatMap((kind) => {
+      const point = spots[kind];
+      return point ? [{ id: `sim-${hole.number}-${kind}`, hole: hole.number, kind, point, shared: false, setBy: { profileId: me, name: "You" }, setAt: "2026-12-19T15:00:00.000Z", revision: 1 }] : [];
+    });
+  });
+}
+
+export type SampleGpsDraft = "on_green" | "penalty" | "rundown" | "picked_up";
+/**
+ * A hole being played, as the phone keeps it (gpsScoringStore drafts), that opens straight into a SIM state:
+ * on the green (putting), one shot short of a Penalty? (the next drag into the water asks it), the rundown of a
+ * holed 4, or picked up (the rundown asks for a score).
+ */
+export function sampleGpsDraft(hole: number, state: SampleGpsDraft): HoleShots {
+  const p = (north: number, east: number) => sampleGpsPoint(hole, north, east);
+  const pin = p(350, 0);
+  const drive: Shot = { end: p(230, 0), lie: "fairway" };
+  const onGreen: Shot = { end: p(348, 4), lie: "green" };
+  const base = { hole, tee: p(0, 0), pin };
+  switch (state) {
+    case "on_green": return { ...base, shots: [drive, onGreen], ending: null };
+    case "penalty": return { ...base, shots: [{ end: p(170, 0), lie: "fairway" }], ending: null };
+    case "rundown": return { ...base, shots: [drive, onGreen, { end: p(352, -3), lie: "green" }, { end: pin, lie: "green", holed: true }], ending: "holed" };
+    case "picked_up": return { ...base, shots: [drive, { end: p(320, 30), lie: "rough" }], ending: "picked_up" };
+  }
+}
+
+/** The GPS Scoring simulator's pretend course and round (markers = the ones already saved). */
+export function startMockGps(roundId: string, course: GpsScoringCourse, me: string, markers: HoleMarker[] = []): void {
+  gps = { roundId, course: structuredClone(course), me, signal: true, courseReady: true, markers: structuredClone(markers), holes: [] };
+}
+/** SIM → No signal: tee, pin and shot saves fail like a phone with no connection (no HTTP status). */
+export function setMockGpsSignal(on: boolean): void { if (gps) gps.signal = on; }
+/** SIM → Course not ready: the course and its round routes answer 409, as for a course that isn't GPS-ready. */
+export function setMockGpsCourseReady(ready: boolean): void { if (gps) gps.courseReady = ready; }
+
+const NOT_GPS_READY = () => json(409, { ok: false, error: "GPS scoring isn't available on this course yet." });
+const noSignal = () => { throw new TypeError("Network request failed"); };
+
+function gpsReply(g: SimGps, route: string, method: string, body: unknown): Reply | null {
+  if (route === `/api/courses/${encodeURIComponent(g.course.ref)}/gps-scoring`) {
+    if (method !== "GET") return null;
+    return g.courseReady ? json(200, { ok: true, course: g.course }) : NOT_GPS_READY();
+  }
+  const base = `/api/rounds/shared/${encodeURIComponent(g.roundId)}`;
+  if (route === `${base}/shots`) {
+    if (method === "GET") return json(200, { ok: true, holes: g.holes });
+    if (method !== "PUT") return null;
+    if (!g.signal) noSignal();
+    const hole = parseHoleShots((body as { hole?: unknown } | null)?.hole ?? null);
+    if (!hole) return json(400, { ok: false, error: "Those shots don't look right." });
+    g.holes = [...g.holes.filter((h) => h.hole !== hole.hole), hole].sort((a, b) => a.hole - b.hole);
+    return json(200, { ok: true });
+  }
+  if (route === `${base}/markers`) {
+    if (!g.courseReady) return NOT_GPS_READY();
+    if (method === "GET") return json(200, { ok: true, markers: g.markers });
+    if (method !== "POST") return null;
+    if (!g.signal) noSignal();
+    const input = parseMarkerInput(body);
+    if (!input || typeof (body as { shared?: unknown }).shared !== "boolean") return json(400, { ok: false, error: "That spot isn't on this course." });
+    const existing = g.markers.find((m) => m.hole === input.hole && m.kind === input.kind && !m.shared);
+    if (existing) return json(200, { ok: true, status: "already_set", marker: existing });
+    const marker: HoleMarker = { id: `sim-${input.hole}-${input.kind}-${Date.now()}`, hole: input.hole, kind: input.kind, point: input.point, shared: false,
+      setBy: { profileId: g.me, name: "You" }, setAt: new Date().toISOString(), revision: 1 };
+    g.markers = [...g.markers, marker];
+    return json(200, { ok: true, status: "saved", marker });
+  }
+  if (route.startsWith(`${base}/markers/`)) {
+    if (method !== "PUT") return null;
+    if (!g.courseReady) return NOT_GPS_READY();
+    if (!g.signal) noSignal();
+    const id = decodeURIComponent(route.slice(`${base}/markers/`.length));
+    const fields = (body ?? {}) as { lat?: unknown; lng?: unknown; expectedRevision?: unknown };
+    const spot = parseMarkerInput({ hole: 1, kind: "tee", lat: fields.lat, lng: fields.lng });
+    if (!spot || typeof fields.expectedRevision !== "number") return json(400, { ok: false, error: "That spot isn't on this course." });
+    const current = g.markers.find((m) => m.id === id);
+    if (!current) return json(404, { ok: false, error: "We couldn't find that round." });
+    if (current.revision !== fields.expectedRevision) return json(200, { ok: true, status: "stale", marker: current });
+    const marker = { ...current, point: spot.point, revision: current.revision + 1, setAt: new Date().toISOString() };
+    g.markers = g.markers.map((m) => (m.id === id ? marker : m));
+    return json(200, { ok: true, status: "changed", marker });
+  }
+  return null;
+}
+
 /** The pretend server's answer for this call, or null when it isn't one it handles (or no simulator is open). */
 export function mockScoringReply(path: string, method: string, body: unknown): Reply | null {
   if (!sim) return null;
   const route = path.split("?")[0];
-  if (shared && route === `/api/rounds/shared/${SIM_ROUND_ID}`) return sharedReply(method, body);
+  const gpsAnswer = gps ? gpsReply(gps, route, method, body) : null;
+  if (gpsAnswer) return gpsAnswer;
+  if (shared && route === `/api/rounds/shared/${encodeURIComponent(shared.round.id)}`) return sharedReply(method, body);
   if (method !== "POST") return null;
   if (route !== "/api/rounds/import" && route !== "/api/rounds/personal") return null;
   if (sim.saveFails) return json(500, { ok: false, code: "failed", error: "Couldn't save the round. Try again. (Simulator: Save = Fails)" });
@@ -87,7 +228,7 @@ export function mockScoringReply(path: string, method: string, body: unknown): R
     }
     const { setup, card, startedAt } = body as { setup: PersonalRoundSetup; card: ScoredCard; startedAt: string };
     // The pretend round with friends: the same attest rule as the real server (lib/platform/playAttest.ts).
-    if (shared && startedAt === SIM_ROUND_ID) {
+    if (shared && startedAt === shared.round.id) {
       const check = attestCheck(shared.round, shared.me, card.strokes);
       const partnerName = shared.round.players.find((p) => p.profileId === check?.partner)?.name ?? "your partner";
       const problem = attestProblem(check, partnerName);

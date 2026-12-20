@@ -33,7 +33,7 @@ import type { Place, PlaceCategory } from "@/lib/platform/venuePlaces";
 type GallerySection = "All" | "Screens" | "Components" | "States" | "Simulators" | "Notifications";
 const GalleryContext = createContext<GallerySection>("All");
 const screenSections = new Set(["App Skins", "Loading screen","Full-screen notifications", "Slide-up (85%)"]);
-const simulatorSections = new Set(["Account Creation simulator", "Friends simulator", "Trip simulator", "Trip onboarding simulator", "Round Moments simulator", "Match Selection simulator", "Match Selection animation", "Trip player cards", "Profile top (bio + socials)", "Friends' live rounds", "Import Round simulator", "Play simulator", "Play: 2 Players", "Start Round page", "Join screen simulator", "Scorecard simulator", "Live round simulator", "Player live round simulator", "Play tab: during a round", "Play Tab Leaderboard Sim", "Testimonial ask"]);
+const simulatorSections = new Set(["Account Creation simulator", "Friends simulator", "Trip simulator", "Trip onboarding simulator", "Round Moments simulator", "Match Selection simulator", "Match Selection animation", "Trip player cards", "Profile top (bio + socials)", "Friends' live rounds", "Import Round simulator", "Play simulator", "GPS Scoring simulator", "Play: 2 Players", "Start Round page", "Join screen simulator", "Scorecard simulator", "Live round simulator", "Player live round simulator", "Play tab: during a round", "Play Tab Leaderboard Sim", "Testimonial ask"]);
 const stateSections = new Set(["Fixed-size slot (no jumping)", "Tab badge"]);
 
 /** Dev only (Profile → Building blocks): every shared piece in every state, to check on the phone (Step 0). */
@@ -126,6 +126,10 @@ export default function BuildingBlocks() {
         <Section title="Play simulator">
           <Text style={styles.body}>The real Play round screen and scorecard on a sample course, with or without stats. Your real round on this phone isn't touched. Tap SIM for the controls.</Text>
           <Button label="Open Play simulator" variant="dark" onPress={() => router.push("/dev/play-round")} />
+        </Section>
+        <Section title="GPS Scoring simulator">
+          <Text style={styles.body}>The real Play round screen on a pretend GPS-ready course: set the tee and pin, drop your shots, answer the questions and submit each hole. Tap SIM for every hole state, no signal, course not ready and location denied. Your real round and GPS data on this phone aren't touched.</Text>
+          <Button label="Open GPS Scoring simulator" variant="dark" onPress={() => router.push("/dev/gps-scoring")} />
         </Section>
         <Section title="Scorecard simulator">
           <Text style={styles.body}>Try the scorecard with sample scores. Tap SIM to turn stats and attesting on or off.</Text>
