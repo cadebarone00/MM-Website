@@ -57,8 +57,14 @@ try {
   await page.route("**/api/courses/*", answerCourses);
   await page.route("**/api/rounds/course/*", answerCourses);
 
-  const panel = page.locator("#trip-panel aside");
-  const saved = page.locator("#trip-panel aside [data-state]");
+  // The side column, and inside it the open round's editor (other rounds with unsaved changes stay mounted, hidden).
+  const aside = page.locator("#trip-panel aside");
+  const panel = aside.locator("[data-open]");
+  const saved = panel.locator("[data-state]");
+  const day = panel.locator('select[id^="round-day"]');
+  const openRow = page.locator('#trip-panel tr[aria-current="true"]');
+  // A round's Save button lives in its own row, far right, only while that round has unsaved changes.
+  const rowSave = (row) => row.getByRole("button", { name: "Save", exact: true });
   const rowTexts = () => page.evaluate(() => [...document.querySelectorAll("#trip-panel tbody tr:has(td):not(aside *)")].map((tr) => tr.innerText.replace(/\s+/g, " ").trim()));
   const param = (name) => new URL(page.url()).searchParams.get(name);
   // React has taken over a server-drawn element (it carries React's own fields), so clicks and picks on it are heard.
@@ -109,11 +115,13 @@ try {
   await hydrated(page.getByRole("link", { name: "+ Add round" }));
   await page.getByRole("link", { name: "+ Add round" }).click(T);
   await page.waitForURL((u) => u.searchParams.get("round") === "new" && u.searchParams.get("sample") === "1", T);
-  await hydrated(page.locator("#round-day"));
+  await hydrated(day);
   assert.equal(await panel.locator("h2").textContent(), "New round");
-  assert.equal(await page.getByRole("button", { name: "Save round" }).isDisabled(), true, "no course yet: can't save");
-  const dayOptions = await page.locator("#round-day option").evaluateAll((os) => os.map((o) => o.value));
-  await page.selectOption("#round-day", dayOptions.at(-1));
+  assert.match(await openRow.innerText(), /Course not picked yet[\s\S]*Not saved yet/, "a new round has its own row in the table");
+  assert.equal(await rowSave(openRow).count(), 0, "no course yet: nothing to save");
+  assert.equal(await page.getByRole("button", { name: "Save round" }).count(), 0, "the Save button is in the row, not the panel");
+  const dayOptions = await day.locator("option").evaluateAll((os) => os.map((o) => o.value));
+  await day.selectOption(dayOptions.at(-1));
   assert.equal(await saved.textContent(), "Not saved yet", "a new round without a course isn't dirty, and isn't saved either");
 
   await page.getByLabel("Course name").fill("p");
@@ -146,15 +154,18 @@ try {
   await panel.getByLabel("Tee time 1", { exact: true }).fill("09:00");
   await panel.getByLabel("Tee time 2", { exact: true }).fill("09:10");
   await panel.getByRole("group", { name: "Starts on hole" }).getByRole("button", { name: "10" }).click();
+  assert.match(await openRow.innerText(), /Fixture/i, "the new round's row shows its picked course");
+  await rowSave(openRow).waitFor(T);
   await shot("round-new");
 
-  await page.getByRole("button", { name: "Save round" }).click(T);
+  await rowSave(openRow).click(T);
   await page.waitForURL((u) => /^\d+-\d+$/.test(u.searchParams.get("round") ?? "") && u.searchParams.get("sample") === "1", T);
   const key = param("round");
   assert.equal(key.split("-")[0], dayOptions.at(-1), "saved on the day picked");
   await page.waitForSelector('#trip-panel tr[aria-current="true"]', T);
-  await page.waitForFunction(() => document.querySelector("#trip-panel aside [data-state]")?.textContent === "All changes saved", null, T);
-  const added = await page.locator('#trip-panel tr[aria-current="true"]').innerText();
+  await page.waitForFunction(() => document.querySelector("#trip-panel aside [data-open] [data-state]")?.textContent === "All changes saved", null, T);
+  assert.equal(await rowSave(openRow).count(), 0, "saved: the row's Save button is gone");
+  const added = await openRow.innerText();
   console.log("added", key, added.replace(/\s+/g, " "));
   assert.equal((await rowTexts()).length, before.length + 1, "one more row");
   assert.match(added, /Fixture/i);
@@ -172,7 +183,7 @@ try {
       open: rgb(getComputedStyle(document.querySelector('#trip-panel tr[aria-current="true"]')).backgroundColor),
       day: rgb(getComputedStyle(document.querySelector("#trip-panel tbody tr:not(:has(td)) th")).backgroundColor),
       crumb: rgb(getComputedStyle(document.querySelector('nav[aria-label="Breadcrumb"] a')).color),
-      saved: rgb(getComputedStyle(document.querySelector("#trip-panel aside [data-state]")).color),
+      saved: rgb(getComputedStyle(document.querySelector("#trip-panel aside [data-open] [data-state]")).color),
       mod: look.getAttribute("data-mod"),
     };
   });
@@ -194,8 +205,8 @@ try {
   await panel.locator('input[name="round-tee"]').first().waitFor(T);
   await panel.locator('input[name="round-tee"]').nth(0).check();
   assert.equal(await saved.textContent(), "Unsaved changes");
-  await page.getByRole("button", { name: "Save round" }).click(T);
-  await page.waitForFunction(() => document.querySelector("#trip-panel aside [data-state]")?.textContent === "All changes saved", null, T);
+  await rowSave(openRow).click(T);
+  await page.waitForFunction(() => document.querySelector("#trip-panel aside [data-open] [data-state]")?.textContent === "All changes saved", null, T);
   const changed = await page.locator('#trip-panel tr[aria-current="true"]').innerText();
   console.log("tee changed", changed.replace(/\s+/g, " "));
   assert.ok(changed.includes("Black"));
@@ -206,7 +217,7 @@ try {
   await panel.getByRole("group", { name: "Starts on hole" }).getByRole("button", { name: "1", exact: true }).click(T);
   assert.equal(await saved.textContent(), "Unsaved changes");
   await panel.getByRole("button", { name: "Throw away changes" }).click(T);
-  await page.waitForFunction(() => document.querySelector("#trip-panel aside [data-state]")?.textContent === "All changes saved", null, T);
+  await page.waitForFunction(() => document.querySelector("#trip-panel aside [data-open] [data-state]")?.textContent === "All changes saved", null, T);
 
   // 5. Remove it (confirm first), back to the rows from before.
   await panel.getByRole("button", { name: "Remove round" }).click(T);
@@ -219,40 +230,69 @@ try {
   await page.waitForFunction((n) => document.querySelectorAll("#trip-panel tbody tr:has(td):not(aside *)").length === n, before.length, T);
   assert.deepEqual(await rowTexts(), before, "back to the rows from before");
 
-  // 6. Leave question: change a field, then click another row, a tab, or Add round.
+  // 6. Several rounds can have unsaved changes at once: each row gets its own Save, clicking another round asks nothing,
+  // and only leaving the tab asks.
   const rows = page.locator("#trip-panel tbody tr:has(td):not(aside *)");
   const clickRow = async (i) => { const box = await rows.nth(i).locator("td").nth(3).boundingBox(); await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); };
-  const openable = (await rowTexts()).findIndex((t) => !t.includes("Locked"));
-  assert.ok(openable >= 0, "an unlocked round to open");
-  await clickRow(openable);
+  const free = (await rowTexts()).map((t, i) => (t.includes("Locked") ? -1 : i)).filter((i) => i >= 0);
+  assert.ok(free.length >= 2, "two unlocked rounds to edit");
+  const [one, two] = free;
+  const toggleStart = () => panel.getByRole("group", { name: "Starts on hole" }).getByRole("button", { name: "10" }).click(T);
+  await clickRow(one);
   await page.waitForURL((u) => /^\d+-\d+$/.test(u.searchParams.get("round") ?? ""), T);
   const first = param("round");
   await page.waitForSelector('#trip-panel tr[aria-current="true"]', T);
   await panel.getByText("Set this round's pars in the app.").waitFor(T);
-  await panel.getByRole("group", { name: "Starts on hole" }).getByRole("button", { name: "10" }).click(T);
+  await toggleStart();
   assert.equal(await saved.textContent(), "Unsaved changes");
-  const another = openable === 0 ? 1 : 0;
-  const question = panel.getByText("Leave this round without saving?");
-  await clickRow(another);
-  await question.waitFor(T);
-  assert.equal(param("round"), first, "the address didn't move");
-  await shot("leave-question");
-  await panel.getByRole("button", { name: "Keep editing" }).click(T);
-  await question.waitFor({ state: "detached", ...T });
-  assert.equal(await saved.textContent(), "Unsaved changes", "draft kept");
+  await rowSave(rows.nth(one)).waitFor(T);
+  // Click the other round: no question, the address moves, and the first round keeps its Save button.
+  const question = aside.getByText("Leave without saving? Your unsaved rounds will be lost.");
+  await clickRow(two);
+  await page.waitForURL((u) => u.searchParams.get("round") !== first && /^\d+-\d+$/.test(u.searchParams.get("round") ?? ""), T);
+  const second = param("round");
+  assert.equal(await question.count(), 0, "clicking another round asks nothing");
+  await page.waitForFunction(() => document.querySelector("#trip-panel aside [data-open] [data-state]")?.textContent === "All changes saved", null, T);
+  assert.equal(await rowSave(rows.nth(one)).count(), 1, "the first round still shows Save");
+  assert.equal(await rowSave(rows.nth(two)).count(), 0, "the second round has nothing to save yet");
+  await toggleStart();
+  await rowSave(rows.nth(two)).waitFor(T);
+  assert.equal(await page.locator("#trip-panel tbody").getByRole("button", { name: "Save", exact: true }).count(), 2, "both rounds need their own Save");
+  await shot("two-unsaved");
+  // Leaving the tab asks; staying keeps both drafts.
   await page.getByRole("tab", { name: /Players/ }).click(T);
   await question.waitFor(T);
   assert.equal(param("tab"), "schedule");
-  await panel.getByRole("button", { name: "Keep editing" }).click(T);
+  await shot("leave-question");
+  await aside.getByRole("button", { name: "Keep editing" }).click(T);
   await question.waitFor({ state: "detached", ...T });
+  // Add round with unsaved rounds: no question; the new round gets its own row; the others keep their Save.
   await page.getByRole("link", { name: "+ Add round" }).click(T);
-  await question.waitFor(T);
-  await panel.getByRole("button", { name: "Keep editing" }).click(T);
-  await question.waitFor({ state: "detached", ...T });
-  await clickRow(another);
-  await panel.getByRole("button", { name: "Leave" }).click(T);
-  await page.waitForURL((u) => u.searchParams.get("round") !== first && /^\d+-\d+$/.test(u.searchParams.get("round") ?? ""), T);
-  await page.waitForFunction(() => document.querySelector("#trip-panel aside [data-state]")?.textContent === "All changes saved", null, T);
+  await page.waitForURL((u) => u.searchParams.get("round") === "new", T);
+  assert.equal(await question.count(), 0, "Add round asks nothing");
+  assert.equal(await page.locator("#trip-panel tbody").getByRole("button", { name: "Save", exact: true }).count(), 2);
+  // Save the first round from its own row while the new round is open: only that round is saved.
+  await rowSave(rows.nth(one)).click(T);
+  await rowSave(rows.nth(one)).waitFor({ state: "detached", ...T });
+  assert.equal(await rowSave(rows.nth(two)).count(), 1, "the second round is still unsaved");
+  assert.equal(param("round"), "new", "saving another round doesn't move the view");
+  // Back to the first round: it reads as saved (starts on 10). The second still holds its draft; throw it away.
+  await clickRow(one);
+  await page.waitForURL((u) => u.searchParams.get("round") === first, T);
+  await page.waitForFunction(() => document.querySelector("#trip-panel aside [data-open] [data-state]")?.textContent === "All changes saved", null, T);
+  assert.equal(await panel.getByRole("group", { name: "Starts on hole" }).getByRole("button", { name: "10" }).getAttribute("aria-pressed"), "true", "the first round saved its change");
+  await clickRow(two);
+  await page.waitForURL((u) => u.searchParams.get("round") === second, T);
+  assert.equal(await saved.textContent(), "Unsaved changes", "the second round kept its draft while other rounds were open");
+  await panel.getByRole("button", { name: "Throw away changes" }).click(T);
+  await page.waitForFunction(() => document.querySelector("#trip-panel aside [data-open] [data-state]")?.textContent === "All changes saved", null, T);
+  assert.equal(await page.locator("#trip-panel tbody").getByRole("button", { name: "Save", exact: true }).count(), 0, "nothing left unsaved");
+  // Put the first round back the way the sample had it, so the rest of the run reads the same rows.
+  await clickRow(one);
+  await page.waitForURL((u) => u.searchParams.get("round") === first, T);
+  await panel.getByRole("group", { name: "Starts on hole" }).getByRole("button", { name: "1", exact: true }).click(T);
+  await rowSave(rows.nth(one)).click(T);
+  await rowSave(rows.nth(one)).waitFor({ state: "detached", ...T });
 
   // 7. A played round is locked: Unlock to edit (asks first, as the app does), Lock again, and never Remove round.
   // (Changed on another device can't be shown here honestly: the sample keeps its edits in memory with no second
@@ -262,7 +302,7 @@ try {
   await unlock.waitFor({ state: "visible", ...T });
   await hydrated(unlock);
   assert.equal(await panel.getByRole("button", { name: "Remove round" }).count(), 0);
-  assert.equal(await page.locator("#round-day").isDisabled(), true);
+  assert.equal(await day.isDisabled(), true);
   await shot("round-locked");
   await unlock.click(T);
   const ask = panel.getByRole("alertdialog", { name: /^Unlock Round \d+\?$/ });
@@ -274,16 +314,16 @@ try {
   // Keep it locked: nothing changes.
   await ask.getByRole("button", { name: "Keep it locked" }).click(T);
   await ask.waitFor({ state: "detached", ...T });
-  assert.equal(await page.locator("#round-day").isDisabled(), true, "kept locked");
+  assert.equal(await day.isDisabled(), true, "kept locked");
   await unlock.click(T);
   await ask.getByRole("button", { name: "Unlock", exact: true }).click(T);
   await panel.getByRole("button", { name: "Lock again" }).waitFor(T);
-  assert.equal(await page.locator("#round-day").isDisabled(), false, "unlocked: editable");
+  assert.equal(await day.isDisabled(), false, "unlocked: editable");
   assert.equal(await panel.getByRole("button", { name: "Remove round" }).count(), 0, "no Remove round on a started or played round");
   await panel.getByRole("button", { name: "Lock again" }).click(T);
   await unlock.waitFor({ state: "visible", ...T });
   assert.equal(await panel.getByRole("button", { name: "Remove round" }).count(), 0, "locked again: no Remove round");
-  assert.equal(await page.locator("#round-day").isDisabled(), true, "locked again");
+  assert.equal(await day.isDisabled(), true, "locked again");
 
   // 8. Phone width: no sideways scroll.
   await page.setViewportSize({ width: 390, height: 844 });

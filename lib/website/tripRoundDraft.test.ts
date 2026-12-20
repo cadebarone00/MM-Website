@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { canSaveDraft, courseOrTeeChanged, dayChoices, draftDirty, nextTeeTime, openingDraft, roundChangedElsewhere, roundOpening, roundSaveInput, savedTee, type RoundDraft } from "./tripRoundDraft.ts";
+import { canSaveDraft, courseOrTeeChanged, dayChoices, draftDirty, nextTeeTime, openingDraft, rebaseOpening, roundChangedElsewhere, roundOpening, roundSaveInput, savedTee, type RoundDraft } from "./tripRoundDraft.ts";
 import type { SetupBasis } from "../platform/savedTripSetup.ts";
 import { defaultRoundComp } from "../platform/roundCompetition.ts";
 import { roundSaveDefaults } from "../platform/tripRoundSave.ts";
@@ -170,6 +170,23 @@ test("not changed elsewhere: a round was added or removed on a different day", (
   const opening = roundOpening(twins, threeDays, "1-0")!;
   assert.equal(roundChangedElsewhere({ ...twins, roundsPerDay: { 0: 2, 1: 1, 2: 1 } }, threeDays, "1-0", opening), false, "added on day 2");
   assert.equal(roundChangedElsewhere({ ...twins, ...removeRoundSlot(twins, threeDays, "0-1") }, threeDays, "1-0", opening), false, "removed on day 0");
+});
+
+test("after a save from this page: an unsaved round keeps going from its day's new round count", () => {
+  const opening = roundOpening(twins, threeDays, "1-0")!;
+  // A new round was just saved onto the same day: this round is untouched, only the day's count grew.
+  const added = { ...twins, roundsPerDay: { 0: 2, 1: 2, 2: 0 } };
+  const rebased = rebaseOpening(added, threeDays, "1-0", opening)!;
+  assert.equal(rebased.dayRounds, 2);
+  assert.equal(roundChangedElsewhere(added, threeDays, "1-0", rebased), false, "its Save goes through");
+  assert.equal(roundChangedElsewhere(added, threeDays, "1-0", opening), true, "without the rebase it would be refused");
+});
+
+test("after a save from this page: no rebase when the round itself changed or is gone", () => {
+  const opening = roundOpening(twins, threeDays, "1-0")!;
+  const otherTee = { ...twins, roundTees: { "1-0": { tee: "Red", perHole: false, holeTees: {} } } };
+  assert.equal(rebaseOpening(otherTee, threeDays, "1-0", opening), null, "its tee changed");
+  assert.equal(rebaseOpening({ ...twins, ...removeRoundSlot(twins, threeDays, "1-0") }, threeDays, "1-0", opening), null, "it was removed");
 });
 
 test("a new round has nothing to compare", () => {
