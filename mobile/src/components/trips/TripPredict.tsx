@@ -395,7 +395,7 @@ function PriceText({ p, style }: { p: number; style: object }) {
 
 /** `me`: my trip name (the sides where I'd do worse are locked). `openBet`: open this bet's page (a tapped notification). */
 /** `roundDays`: each round's golf day (round index → day number), for Day / Round. */
-export function TripPredict({ tripId, match, structure, off, sample = false, saved = null, me = null, openBet = null, roundDays, teamStrokes = null }: { tripId: string; match: GolfMatchPreview; structure: CompetitionStructure; off: string[]; sample?: boolean; saved?: Record<number, TripMatch[]> | null; me?: string | null; openBet?: { key: string; outcome: number } | null; roundDays?: number[];
+export function TripPredict({ tripId, match, structure, off, sample = false, saved = null, me = null, openBet = null, roundDays, teamStrokes = null, teamColors }: { /** Each team's color, for a match's chart lines. */ teamColors?: [string, string]; tripId: string; match: GolfMatchPreview; structure: CompetitionStructure; off: string[]; sample?: boolean; saved?: Record<number, TripMatch[]> | null; me?: string | null; openBet?: { key: string; outcome: number } | null; roundDays?: number[];
   /** Team wins by strokes (owner 2026-12-10). */ teamStrokes?: TeamStrokesSetup | null }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -762,7 +762,7 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
       {parlay.length > 0 && !sheetOpen && <PredictParlayBar legs={parlayLegs} note={parlayNote} format={slipFormat} canPlace={parlay.length >= PARLAY_MIN_LEGS && wallet.mode !== "loading"}
         onRemove={(i) => setParlay(parlay.filter((_, j) => j !== i))} onClear={() => setParlay([])} onPlace={() => setPlacingParlay(true)} />}
       {player && <PredictPlayerSheet name={player} username={usernames.get(player)!} onClose={() => setPlayer(null)} />}
-      {bet && <PredictBetSheet tripId={tripId} sample={sample} title={bet.title} volume={wallet.volume} focus={bet.focus} money={money} modelOf={(key) => poolByKey(models, key)?.chances}
+      {bet && <PredictBetSheet tripId={tripId} sample={sample} title={bet.title} volume={wallet.volume} focus={bet.focus} money={money} teamColors={teamColors} modelOf={(key) => poolByKey(models, key)?.chances}
         items={bet.items.map((it) => ({ ...it, pool: pools.get(it.pool.key) ?? it.pool }))}
         onClose={() => setBet(null)} onBuy={(pool, outcome) => { if (locked(pool, outcome)) { Alert.alert("Can't bet against yourself"); return; } setBet(null); if (parlay.length) pick(pool, outcome); else setTimeout(() => setTrade({ pool, outcome }), 450); }} />}
     </View>

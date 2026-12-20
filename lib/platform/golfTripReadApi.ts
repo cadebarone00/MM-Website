@@ -3,6 +3,7 @@ import { getCurrentProfileForRequest, tripProfileId } from "@/lib/profile/curren
 import { getGolfTripForProfile, getUserGolfTripsForProfile } from "./golfTripsServer";
 import { loadSavedTripSetup } from "./savedTripSetupServer";
 import { readTripCardInfo, readTripCardOdds } from "./tripCardOddsServer";
+import { readTripFinals } from "./tripFinalServer";
 import type { GolfTripSummary } from "./golfTripCreate";
 
 const headers = { "Cache-Control": "private, no-store", Vary: "Authorization, Cookie" };
@@ -25,8 +26,9 @@ export async function golfTripListResponse(request: Request): Promise<Response> 
     const ids = result.trips.map((t) => t.id);
     const cardOdds = await readTripCardOdds(tripProfileId(current)!, ids);
     // Each card's real info (typed team names, colors, Predict on / off, then the odds). cardOdds stays for older app builds.
-    const cardInfo = await readTripCardInfo(ids, cardOdds);
-    return Response.json({ ok: true, trips: result.trips.map(summary), cardOdds, cardInfo }, { headers });
+    // cardFinal (owner 2026-12-20): how each finished trip ended, for the Trip Archive.
+    const [cardInfo, cardFinal] = await Promise.all([readTripCardInfo(ids, cardOdds), readTripFinals(current, result.trips)]);
+    return Response.json({ ok: true, trips: result.trips.map(summary), cardOdds, cardInfo, cardFinal }, { headers });
   } catch {
     return failure(503, "unavailable", "Trips are temporarily unavailable.");
   }

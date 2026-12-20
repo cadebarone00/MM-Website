@@ -3,6 +3,7 @@ import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, View 
 import { SymbolView } from "expo-symbols";
 import type { GolfTripSummary } from "@/lib/platform/golfTripCreate";
 import type { TripCardInfo } from "@/lib/platform/tripCardInfo";
+import { finalScoreText, type TripFinal } from "@/lib/platform/tripFinal";
 import { cardLines, cardMeta, type CardLine, type TripPhase } from "~/lib/tripCardLayout.ts";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 import { teamPaint, type TeamPaint } from "./teamPaint.ts";
@@ -22,15 +23,15 @@ const FLAG: Record<TripPhase, string> = { live: colors.tripLive, upcoming: "#fff
 
 const pct = (p: number) => `${Math.round(p * 100)}%`;
 
-export function TripCard({ trip, phase, info, onPress }: { trip: GolfTripSummary; phase: TripPhase; info: TripCardInfo | undefined; onPress: () => void }) {
+export function TripCard({ trip, phase, info, final, onPress }: { trip: GolfTripSummary; phase: TripPhase; info: TripCardInfo | undefined; /** A finished trip's result: shown instead of the odds lines. */ final?: TripFinal; onPress: () => void }) {
   // Owner 2026-11-30: no LIVE / PLANNING / FINAL pill (the flag color says that): joined / players the trip is for.
   const total = trip.expectedTravelerCount ?? trip.memberCount;
   const meta = cardMeta(trip.destination, info);
-  const lines = cardLines(info, phase);
+  const lines = final ? [] : cardLines(info, phase);
   const paint = teamPaint(info?.teamColors ? { teamColors: info.teamColors } : undefined);
 
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${trip.name}. ${meta}. ${trip.memberCount} of ${total} players joined`} onPress={onPress} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${trip.name}. ${meta}. ${final ? finalLabel(final) : `${trip.memberCount} of ${total} players joined`}`} onPress={onPress} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
       <View style={styles.badge}><SymbolView name="flag.fill" size={12} tintColor={FLAG[phase]} /></View>
       <View style={styles.body}>
         <View style={styles.topRow}>
@@ -40,10 +41,37 @@ export function TripCard({ trip, phase, info, onPress }: { trip: GolfTripSummary
           </View>
         </View>
         <Text style={styles.meta} numberOfLines={1}>{meta}</Text>
+        {final && <FinalResult final={final} />}
         {lines.map((line, i) => <Line key={i} line={line} first={i === 0} paint={paint} />)}
       </View>
     </Pressable>
   );
+}
+
+function finalLabel(f: TripFinal): string {
+  if (f.kind === "individual") return `Champion ${f.champion}`;
+  const side = (i: 0 | 1) => `${f.names[i]}${f.score ? ` ${finalScoreText(f.score[i], f.byStrokes)}` : ""}`;
+  return `${side(0)}, ${side(1)}. ${f.winner === "tied" ? "Tied" : `${f.names[f.winner]} won`}`;
+}
+
+/** Trip Archive (owner 2026-12-20): both teams and the final score, the winner lit up; individual-only = the champion. */
+function FinalResult({ final }: { final: TripFinal }) {
+  const trophy = <SymbolView name="trophy.fill" size={13} tintColor={colors.goldBright} />;
+  if (final.kind === "individual") return <View style={[styles.finalRow, styles.firstLine]}>{trophy}<Text style={[styles.finalName, styles.finalChampion]} numberOfLines={1}>{final.champion}</Text></View>;
+  const { names, score, winner, byStrokes } = final;
+  const paint = teamPaint(final.colors ? { teamColors: final.colors } : undefined);
+  const name = (i: 0 | 1) => <View style={[styles.finalSide, i === 1 && styles.finalSideRight]}>
+    {winner === i && trophy}
+    <Text style={[styles.finalName, winner !== "tied" && winner !== i && styles.finalLost]} numberOfLines={1}>{names[i]}</Text>
+  </View>;
+  const points = (i: 0 | 1) => score && <Text style={[styles.finalScore, { color: paint[i].onDark }, winner !== "tied" && winner !== i && styles.finalLost]}>{finalScoreText(score[i], byStrokes)}</Text>;
+  return <View style={[styles.finalRow, styles.firstLine]}>
+    {name(0)}
+    {points(0)}
+    <Text style={styles.middle}>{score ? "–" : winner === "tied" ? "Tied" : "vs"}</Text>
+    {points(1)}
+    {name(1)}
+  </View>;
 }
 
 /**
@@ -173,6 +201,13 @@ const styles = StyleSheet.create({
   tallRow: { height: 37 },
   // The Golf tab bar has its % above the line, so its row is a little taller.
   barRow: { height: 27 },
+  finalRow: { height: 27, flexDirection: "row", alignItems: "center", gap: 8 },
+  finalSide: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 5 },
+  finalSideRight: { justifyContent: "flex-end" },
+  finalName: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
+  finalChampion: { color: colors.goldBright },
+  finalScore: { fontFamily: fonts.bold, fontSize: 20, fontVariant: ["tabular-nums"] },
+  finalLost: { opacity: 0.55 },
   pointsBox: { width: 34, justifyContent: "center" },
   sideBox: { width: 78, justifyContent: "center" },
   wideBox: { flex: 1, width: undefined },

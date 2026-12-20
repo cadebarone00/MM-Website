@@ -220,7 +220,7 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
         rounds={rounds.map((r) => ({ number: r.number, date: r.date, course: schedule[`round${r.number}Course`] || undefined, comp: roundComp(r.number) }))} /></View>}
       {/* Live trips have no recorded-round stats yet (same as the website); imported trips bring theirs in part 2g. */}
       {active === "Stats" && <View style={styles.section}><TripStats stats={tripStats} /></View>}
-      {active === "Predict" && games && <View style={styles.section}><TripPredict tripId={games.tripId} match={source} structure={structure} off={predict.off} sample={sample} saved={predictMatches ?? null} teamStrokes={predictTeamStrokes ?? null} me={viewerName} openBet={openBet ?? null} roundDays={rounds.map((r) => r.dayNumber)} /></View>}
+      {active === "Predict" && games && <View style={styles.section}><TripPredict tripId={games.tripId} match={source} structure={structure} off={predict.off} sample={sample} saved={predictMatches ?? null} teamStrokes={predictTeamStrokes ?? null} me={viewerName} openBet={openBet ?? null} teamColors={[paint[0].onDark, paint[1].onDark]} roundDays={rounds.map((r) => r.dayNumber)} /></View>}
     </ScrollView>
     </PastTrip.Provider>
   );

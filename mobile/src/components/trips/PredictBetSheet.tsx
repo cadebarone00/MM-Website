@@ -15,7 +15,7 @@ type Candle = { outcome: number; t: string; o: number; h: number; l: number; c: 
 type Bar = { t: number; o: number; h: number; l: number; c: number; v: number };
 
 // Saved candles are 1 minute (owner 2026-12-04); 1H shows them as they are, the longer ranges merge them.
-const UP = "#7fd39a", DOWN = "#ff9a9a", FLAT = "rgba(255,255,255,0.4)", BUCKET = 60_000;
+const UP = "#7fd39a", DOWN = "#ff9a9a", FLAT = "rgba(255,255,255,0.4)", TIE = "#8f98a8", BUCKET = 60_000;
 // Ranges (owner 2026-12-04): 1H / 6H, Trip = since the first bet on this pool, All Time = every candle on file (odds
 // moving with profile rounds before anyone bet, too). 0 = no fixed length.
 // 60 candles on every range (owner 2026-12-04): 1H = 1 minute each, 6H = 6 minutes, Trip / All Time = an even share.
@@ -72,12 +72,14 @@ export function notePrices(pools: Iterable<Pool>) {
  * traded under it, then every outcome to buy. Prices are the house's (the model moved by everyone's bets).
  * `items`: the pools this card can chart (e.g. each line or player), picked from the drop-down on the title.
  */
-export function PredictBetSheet({ tripId, title, items, sample, volume = {}, focus, money = "price", modelOf, onBuy, onClose }: {
+export function PredictBetSheet({ tripId, title, items, sample, volume = {}, focus, money = "price", teamColors, modelOf, onBuy, onClose }: {
   tripId: string; title: string; items: { label: string; pool: Pool }[]; sample: boolean; volume?: Record<string, number[]>;
   /** Opened from a bet button on the card: start on that pool and outcome. */
   focus?: { key: string; outcome: number };
   /** ¢ or × — set by the switch on the Predict screen (owner 2026-12-04). */
   money?: "price" | "multiple";
+  /** Each team's line color on a match's chart (left, right). */
+  teamColors?: [string, string];
   /** The odds model's own chances for a pool (before betting moves them), shown next to the price (owner 2026-12-04). */
   modelOf?: (key: string) => number[] | undefined;
   onBuy: (pool: Pool, outcome: number) => void; onClose: () => void;
@@ -201,12 +203,15 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
   // candles; a line on a bet with several options follows the picked option) and ¢ / × (price, or what a winning
   // contract multiplies your coins by: 1 ÷ price).
   const [style, setStyle] = useState<"candles" | "line" | null>(null);
-  const lineMode = (style ?? (binary ? "line" : "candles")) === "line";
+  // Match bets (owner 2026-12-20): lines only, no candles. The winner charts three at once: each team's win and the tie.
+  const isMatch = !!pool?.key.startsWith("todayMatches");
+  const matchWin = isMatch && pool?.outcomes.length === 3;
+  const lineMode = isMatch || (style ?? (binary ? "line" : "candles")) === "line";
   const fmt = (p: number) => money === "price" ? cents(p) : multiple(p);
   const when = (t: number) => range === "All Time" ? dateOf(t) : clock(t);
   // A two-sided bet charts its Yes / Over price only (owner 2026-12-07), green when up over the range, red when down.
-  const lines = useMemo(() => !lineMode || !pool ? null : [bars], [lineMode, pool, bars]);
-  const lineColors = [((bars[bars.length - 1]?.c ?? 0) >= (bars[0]?.o ?? 0)) ? UP : DOWN];
+  const lines = useMemo(() => !lineMode || !pool ? null : matchWin ? pool.chances.map((price, i) => barsFor(i, price)) : [bars], [lineMode, matchWin, pool, bars]);
+  const lineColors = matchWin ? [teamColors?.[0] ?? UP, TIE, teamColors?.[1] ?? DOWN] : [((bars[bars.length - 1]?.c ?? 0) >= (bars[0]?.o ?? 0)) ? UP : DOWN];
 
   if (!pool) return null;
   const first = bars[0]?.o ?? now, move = moveLabel(first, now, money);
@@ -244,25 +249,30 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
               : <Dropdown label={parts.what ?? ""} options={whats} chosen={Math.max(0, whats.indexOf(parts.what ?? ""))} open={menu === "what"}
                 onToggle={() => setMenu(menu === "what" ? null : "what")} onPick={(i) => { pickParts(parts.who, whats[i]); setMenu(null); }} />)}
             {/* A two-sided bet has no switch (owner 2026-12-07): just its line ("O/U 72.5") and the Yes / Over price. */}
-            {binary ? <Text style={styles.outcome} numberOfLines={1}>{sidesLabel(pool)}</Text>
+            {matchWin ? null : binary ? <Text style={styles.outcome} numberOfLines={1}>{sidesLabel(pool)}</Text>
               : <Dropdown label={pool.outcomes[outcome] ?? ""} options={pool.outcomes} chosen={outcome} open={menu === "outcome"}
                 onToggle={() => setMenu(menu === "outcome" ? null : "outcome")} onPick={(i) => { setOutcome(i); setPicked(null); setMenu(null); }} />}
-            <View style={styles.priceRow}>
+            {matchWin ? <View style={styles.matchLegend}>
+              {pool.outcomes.map((name, i) => <View key={i} style={[styles.matchSide, i === 1 && styles.matchTie]}>
+                <Text style={[styles.matchName, { color: lineColors[i] }, i === 1 && { textAlign: "center" }, i === 2 && { textAlign: "right" }]} numberOfLines={1}>{i === 1 ? "Tie" : name}</Text>
+                <Text style={[styles.matchPrice, i === 1 && { textAlign: "center" }, i === 2 && { textAlign: "right" }]}>{fmt(lineTip?.prices[i] ?? pool.chances[i])}</Text>
+              </View>)}
+            </View> : <View style={styles.priceRow}>
               <Text style={styles.price}>{fmt(now)}</Text>
               <Text style={[styles.change, { color: move.dir > 0 ? UP : move.dir < 0 ? DOWN : white(0.55) }]}>{move.text}</Text>
               {/* The model's own odds aren't shown (owner 2026-12-08): only the price. */}
               {/* Chart toggle level with the big price (owner 2026-12-04). */}
-              <View style={{ marginLeft: "auto", alignSelf: "center" }}>
+              {!isMatch && <View style={{ marginLeft: "auto", alignSelf: "center" }}>
                 <Toggle options={[<CandleIcon key="c" />, <LineIcon key="l" />]} names={["Candles", "Line"]} value={lineMode ? 1 : 0} onChange={(i) => { setStyle(i ? "line" : "candles"); setPicked(null); }} label="Chart" />
-              </View>
-            </View>
+              </View>}
+            </View>}
             <Text style={styles.tip}>{lines
-              ? lineTip ? `${when(lineTip.t)}   ${lineTip.prices.map((p) => (p !== undefined ? fmt(p) : "—")).join("  ")}   ${Math.round(lineTip.v)} coins` : " "
+              ? lineTip ? `${when(lineTip.t)}   ${matchWin ? "" : `${lineTip.prices.map((p) => (p !== undefined ? fmt(p) : "—")).join("  ")}   `}${Math.round(lineTip.v)} coins` : " "
               : tip ? `${when(tip.t)}   O ${fmt(tip.o)}  H ${fmt(tip.h)}  L ${fmt(tip.l)}  C ${fmt(tip.c)}   ${Math.round(tip.v)} coins` : " "}</Text>
           </View>
 
           {/* Candlestick chart + volume bars. */}
-          <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: H + VOL + 6 }} accessibilityLabel={`Price chart, now ${fmt(now)}`}>
+          <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: H + VOL + 6 }} accessibilityLabel={matchWin ? `Price chart. ${pool.outcomes.map((name, i) => `${i === 1 ? "Tie" : name} ${fmt(pool.chances[i])}`).join(", ")}` : `Price chart, now ${fmt(now)}`}>
             {width > 0 && <>
               {/* No y-axis (owner 2026-12-08): no price labels or grid lines; the price now is shown above the chart. */}
               {lines ? <>
@@ -270,7 +280,7 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
                 {lines.map((series, which) => series.slice(1).map((b, i) => (
                   <Segment key={`${which}-${b.t}`} x1={i * slot + slot / 2} y1={y(series[i].c)} x2={(i + 1) * slot + slot / 2} y2={y(b.c)} color={lineColors[which]} />
                 )))}
-                {lines.map((series, which) => { const last = series[series.length - 1]; return last ? <View key={which} style={[styles.dot, { left: (series.length - 1) * slot + slot / 2 - 4, top: y(last.c) - 4, backgroundColor: lineColors[which] }]} /> : null; })}
+                {!matchWin && lines.map((series, which) => { const last = series[series.length - 1]; return last ? <View key={which} style={[styles.dot, { left: (series.length - 1) * slot + slot / 2 - 4, top: y(last.c) - 4, backgroundColor: lineColors[which] }]} /> : null; })}
                 {Array.from({ length: count }, (_, i) => {
                   const v = lines.reduce((a, l) => a + (l[i]?.v ?? 0), 0);
                   const topVol = Math.max(1, ...Array.from({ length: count }, (_, j) => lines.reduce((a, l) => a + (l[j]?.v ?? 0), 0)));
@@ -470,6 +480,11 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   optionText: { flex: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   optionOn: { fontFamily: fonts.bold, color: colors.goldBright },
   check: { fontFamily: fonts.bold, fontSize: 14, color: colors.goldBright },
+  matchLegend: { flexDirection: "row", alignItems: "flex-end", gap: 12 },
+  matchSide: { flex: 1, minWidth: 0 },
+  matchTie: { flex: 0, minWidth: 56 },
+  matchName: { fontFamily: fonts.bold, fontSize: 14 },
+  matchPrice: { fontFamily: fonts.bold, fontSize: 28, color: colors.cream, fontVariant: ["tabular-nums"] },
   priceRow: { flexDirection: "row", alignItems: "baseline", gap: 10 },
   price: { fontFamily: fonts.bold, fontSize: 40, color: colors.cream, fontVariant: ["tabular-nums"] },
   change: { fontFamily: fonts.bold, fontSize: 16, fontVariant: ["tabular-nums"] },

@@ -9,14 +9,16 @@ import { TripCard } from "~/components/trips/TripCard.tsx";
 import { tripDateRange, type GolfTripSummary } from "@/lib/platform/golfTripCreate";
 import { groupTripSeries, type TripSeries } from "@/lib/platform/tripSeries";
 import type { TripCardInfo } from "@/lib/platform/tripCardInfo";
+import { seriesTeamRecord, type TripFinal } from "@/lib/platform/tripFinal";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 
 /**
  * Trip Archive (project_specs.md "Trips screen: Trip Archive", owner 2026-12-19): past trips, newest first. Same-name trips
  * across years sit in one stacked "series" card that opens to one row per year.
  */
-export function TripArchive({ visible, trips, infoOf, onOpenTrip, onClose }: {
+export function TripArchive({ visible, trips, infoOf, finalOf, onOpenTrip, onClose }: {
   visible: boolean; trips: GolfTripSummary[]; infoOf: (trip: GolfTripSummary) => TripCardInfo | undefined;
+  finalOf: (trip: GolfTripSummary) => TripFinal | undefined;
   onOpenTrip: (trip: GolfTripSummary) => void; onClose: () => void;
 }) {
   const series = useMemo(() => groupTripSeries(trips), [trips]);
@@ -42,11 +44,11 @@ export function TripArchive({ visible, trips, infoOf, onOpenTrip, onClose }: {
                 <Text style={styles.year}>{trip.startDate.slice(0, 4)}</Text>
                 <Text style={styles.yearDates}>{tripDateRange(trip.startDate, trip.endDate)}</Text>
               </View>
-              <TripCard trip={trip} phase="past" info={infoOf(trip)} onPress={() => openTrip(trip)} />
+              <TripCard trip={trip} phase="past" info={infoOf(trip)} final={finalOf(trip)} onPress={() => openTrip(trip)} />
             </View>
           )) : series.map(s => s.trips.length > 1
-            ? <SeriesCard key={s.key} series={s} onPress={() => setOpenKey(s.key)} />
-            : <TripCard key={s.key} trip={s.trips[0]} phase="past" info={infoOf(s.trips[0])} onPress={() => openTrip(s.trips[0])} />)}
+            ? <SeriesCard key={s.key} series={s} record={seriesTeamRecord(s.trips.map(finalOf))} onPress={() => setOpenKey(s.key)} />
+            : <TripCard key={s.key} trip={s.trips[0]} phase="past" info={infoOf(s.trips[0])} final={finalOf(s.trips[0])} onPress={() => openTrip(s.trips[0])} />)}
           {!open && !series.length && <Text style={styles.empty}>No past trips</Text>}
         </ScrollView>
       </FullScreenPage>
@@ -59,9 +61,9 @@ function yearSpan(s: TripSeries): string {
 }
 
 /** The "folder": a deck of cards, two edges peeking out under the top card. */
-function SeriesCard({ series, onPress }: { series: TripSeries; onPress: () => void }) {
+function SeriesCard({ series, record, onPress }: { series: TripSeries; record: ReturnType<typeof seriesTeamRecord>; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${series.name}, ${series.trips.length} trips`} onPress={onPress}
+    <Pressable accessibilityRole="button" accessibilityLabel={`${series.name}, ${series.trips.length} trips${record ? `, ${record.names[0]} ${record.record} ${record.names[1]}` : ""}`} onPress={onPress}
       style={({ pressed }) => [styles.deck, pressed && styles.pressed]}>
       <View style={[styles.edge, styles.edgeBack]} />
       <View style={[styles.edge, styles.edgeMid]} />
@@ -70,6 +72,13 @@ function SeriesCard({ series, onPress }: { series: TripSeries; onPress: () => vo
         <View style={styles.deckText}>
           <Text style={styles.deckName} numberOfLines={1}>{series.name}</Text>
           <Text style={styles.deckMeta}>{yearSpan(series)}</Text>
+          {record && (
+            <View style={styles.record}>
+              <Text style={styles.recordTeam} numberOfLines={1}>{record.names[0]}</Text>
+              <Text style={styles.recordNum}>{record.record}</Text>
+              <Text style={styles.recordTeam} numberOfLines={1}>{record.names[1]}</Text>
+            </View>
+          )}
         </View>
         <View style={styles.count}>
           <Text style={styles.countNum}>{series.trips.length}</Text>
@@ -99,6 +108,9 @@ const styles = StyleSheet.create({
   deckText: { flex: 1, minWidth: 0, gap: 2 },
   deckName: { fontFamily: fonts.bold, fontSize: 19, color: colors.cream },
   deckMeta: { fontFamily: fonts.regular, fontSize: 14, color: "rgba(251,248,241,0.7)" },
+  record: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 2 },
+  recordTeam: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
+  recordNum: { fontFamily: fonts.bold, fontSize: 17, fontVariant: ["tabular-nums"], color: colors.goldBright },
   count: { alignItems: "center", minWidth: 40 },
   countNum: { fontFamily: fonts.bold, fontSize: 22, color: colors.goldBright },
   countLabel: { fontFamily: fonts.capsBold, fontSize: 9, letterSpacing: 1, color: "rgba(251,248,241,0.6)" },

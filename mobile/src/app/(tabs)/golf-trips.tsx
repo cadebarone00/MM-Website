@@ -8,6 +8,7 @@ import { ScrollView } from "~/components/ScrollView.tsx";
 import { splitGolfTrips, type GolfTripSummary } from "@/lib/platform/golfTripCreate";
 import type { TripCardOdds } from "@/lib/platform/tripCard";
 import { infoFromOdds, type TripCardInfo } from "@/lib/platform/tripCardInfo";
+import type { TripFinal } from "@/lib/platform/tripFinal";
 import { TripCard } from "~/components/trips/TripCard.tsx";
 import { TripArchive } from "~/components/trips/TripArchive.tsx";
 import { TripInviteCard } from "~/components/trips/TripInviteCard.tsx";
@@ -20,7 +21,7 @@ import { apiJson } from "~/lib/api.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 
-type Load = { status: "loading" } | { status: "ok"; trips: GolfTripSummary[]; odds: Record<string, TripCardOdds>; info: Record<string, TripCardInfo> } | { status: "signed-out" } | { status: "error" };
+type Load = { status: "loading" } | { status: "ok"; trips: GolfTripSummary[]; odds: Record<string, TripCardOdds>; info: Record<string, TripCardInfo>; final: Record<string, TripFinal> } | { status: "signed-out" } | { status: "error" };
 
 /**
  * Golf Trips (website GolfTripsView; project_specs.md "Expo app Step 2", part 2a): Create · Join,
@@ -42,8 +43,8 @@ export default function GolfTrips() {
     void apiJson<{ invites?: EventInvite[] }>("/api/app/invites").then((r) => {
       if (r.ok && Array.isArray(r.body.invites)) setInvites(r.body.invites.filter((i) => i.kind === "trip"));
     });
-    const reply = await apiJson<{ trips?: GolfTripSummary[]; cardOdds?: Record<string, TripCardOdds>; cardInfo?: Record<string, TripCardInfo> }>("/api/golf-trips");
-    if (reply.ok && Array.isArray(reply.body.trips)) setLoad({ status: "ok", trips: reply.body.trips, odds: reply.body.cardOdds ?? {}, info: reply.body.cardInfo ?? {} });
+    const reply = await apiJson<{ trips?: GolfTripSummary[]; cardOdds?: Record<string, TripCardOdds>; cardInfo?: Record<string, TripCardInfo>; cardFinal?: Record<string, TripFinal> }>("/api/golf-trips");
+    if (reply.ok && Array.isArray(reply.body.trips)) setLoad({ status: "ok", trips: reply.body.trips, odds: reply.body.cardOdds ?? {}, info: reply.body.cardInfo ?? {}, final: reply.body.cardFinal ?? {} });
     else setLoad(!reply.ok && (reply.code === "unauthorized" || reply.code === "signed_out") ? { status: "signed-out" } : { status: "error" });
   }, []);
   // Live odds (saved on the server after every score): re-read every 15 s while this tab is on screen and the app is open.
@@ -105,7 +106,7 @@ export default function GolfTrips() {
       </ScrollView>
 
       {load.status === "ok" && (
-        <TripArchive visible={archiveOpen} trips={past} infoOf={trip => load.info[trip.id] ?? infoFromOdds(load.odds[trip.id])} onClose={() => setArchiveOpen(false)}
+        <TripArchive visible={archiveOpen} trips={past} infoOf={trip => load.info[trip.id] ?? infoFromOdds(load.odds[trip.id])} finalOf={trip => load.final[trip.id]} onClose={() => setArchiveOpen(false)}
           onOpenTrip={trip => { setArchiveOpen(false); router.push({ pathname: "/trips/[id]", params: { id: trip.id, name: trip.name } }); }} />
       )}
 
