@@ -2,19 +2,22 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { CourseView, HoleView } from "@/lib/platform/golfGps/courseMap/courseView";
+import { loadOfficialModel, type OfficialModel } from "@/lib/courseKit/officialModel";
 import { loadTerrain, type TerrainTile } from "@/lib/courseKit/terrain";
 import type { SetupInput, TournamentSetup } from "@/lib/courseKit/tournamentSetup";
 import { TournamentStudio } from "@/components/courseKit/TournamentStudio";
 import { courseApi } from "./courseApi";
 import c from "./coursePage.module.css";
 import { Hole3dPreview } from "./Hole3dPreview";
+import { tabHint } from "./kit3dTabView";
 
 /** The course's tournament layout as the 3D tab needs it: what is saved, whether saving is set up, and any unsaved edits. */
 export interface TournamentState { saved: TournamentSetup | null; setUp: boolean; draft: TournamentSetup | null }
 
 /**
- * The 3D tab: the Balata course kit drawn from everything saved, on real ground where we have it, with the Tournament
- * Builder (grandstands and other pieces placed by hand). The old view stays one click away.
+ * The 3D tab. Each course has one official 3D model: the enhanced 3D (the one players see in the app) when the course is on
+ * the website's list, otherwise the Balata course kit drawn from everything saved, on real ground where we have it. Either
+ * way it carries the Tournament Builder (grandstands and other pieces placed by hand). Only the kit has an old view and a New 3D button.
  */
 export function Kit3dTab({ view, hole, onNew3d, onEdit, tournament, onTournamentSaved, onTournamentDraft }: {
   view: CourseView; hole: HoleView; onNew3d: () => void; onEdit: () => void;
@@ -25,19 +28,57 @@ export function Kit3dTab({ view, hole, onNew3d, onEdit, tournament, onTournament
     onTournamentSaved(stored);
     return stored;
   }, [view.id, onTournamentSaved]);
-  const [puttTest, setPuttTest] = useState(false), [puttReplay, setPuttReplay] = useState(0);
+  const [puttTest, setPuttTest] = useState(false), [puttReplay, setPuttReplay] = useState(0), [shapes, setShapes] = useState(false);
   const [old, setOld] = useState(false), [realGround, setRealGround] = useState(true), [loaded, setLoaded] = useState<{ courseId: string; tile: TerrainTile | null } | null>(null);
+  // The course's one official model, kept with the course it answers for so a stale answer for another course is never shown. null model = could not be loaded.
+  const [answer, setAnswer] = useState<{ courseId: string; model: OfficialModel | null } | null>(null), [attempt, setAttempt] = useState(0);
+  const [goOverview, setGoOverview] = useState<(() => void) | null>(null);
+  const onOverview = useCallback((go: (() => void) | null) => setGoOverview(() => go), []);
+  // A different course starts with these off.
+  useEffect(() => { setPuttTest(false); setShapes(false); setOld(false); setGoOverview(null); }, [view.id]);
   useEffect(() => {
+    let cancelled = false;
+    void loadOfficialModel(view.id).then((model) => { if (!cancelled) setAnswer({ courseId: view.id, model }); });
+    return () => { cancelled = true; };
+  }, [view.id, attempt]);
+  const answered = answer?.courseId === view.id, model = answered ? answer!.model : null, isKit = model?.kind === "kit";
+  // The ground belongs to the course kit; the enhanced 3D has its own, so a top-tier course never fetches the kit's tile.
+  useEffect(() => {
+    if (!isKit) return;
     let cancelled = false;
     void loadTerrain(view.id).then((tile) => { if (!cancelled) setLoaded({ courseId: view.id, tile }); });
     return () => { cancelled = true; };
-  }, [view.id]);
+  }, [view.id, isKit]);
   /** Wait for the ground before building, so the scene is built once and not flat first, then again. */
   const waiting = loaded?.courseId !== view.id, tile = waiting ? null : loaded!.tile;
+
+  if (!answered) return <div className={c.editor}><div className={c.kitBox}><p className={c.note} role="status">Loading the course…</p></div></div>;
+  // A list that cannot be read never falls back to the course kit: that would show a second model for the course.
+  if (!model) return <div className={c.editor}>
+    <div className={c.kitBox} role="alert">
+      <p className={c.note}>The enhanced 3D for this course could not be loaded</p>
+      <button className={c.toolButton} onClick={() => { setAnswer(null); setAttempt((n) => n + 1); }}>Try Again</button>
+    </div>
+  </div>;
+  if (model.kind === "scenery") return <div className={c.editor}>
+    <div className={c.toolbar} role="toolbar" aria-label="3D view">
+      <button className={c.toolButton} aria-pressed={puttTest} onClick={() => setPuttTest((on) => !on)}>Putt test {puttTest ? "on" : "off"}</button>
+      {puttTest && <button className={c.toolButton} onClick={() => setPuttReplay((n) => n + 1)}>Again</button>}
+      <button className={c.toolButton} aria-pressed={shapes} onClick={() => setShapes((on) => !on)}>Show drawn shapes {shapes ? "on" : "off"}</button>
+      <button className={c.toolButton} disabled={!goOverview} onClick={() => goOverview?.()}>Whole course</button>
+      <button className={c.toolButton} onClick={onEdit}>Back to the map</button>
+    </div>
+    <p className={c.hint}>{tabHint(model, { puttTest, setUp: tournament.setUp })}</p>
+    <TournamentStudio view={view} hole={hole.number} model={model} showShapes={shapes} onOverview={onOverview} puttTest={puttTest} puttReplay={puttReplay}
+      saved={tournament.saved} resume={tournament.draft} onDraft={onTournamentDraft} save={saveTournament} />
+  </div>;
+
+  // The course kit: today's tab.
   if (old) return <>
     <div className={c.toolbar} role="toolbar" aria-label="3D view"><button className={c.toolButton} onClick={() => setOld(false)}>Back to the Balata 3D view</button></div>
     <Hole3dPreview view={view} hole={hole} onNew3d={onNew3d} onEdit={onEdit} />
   </>;
+  const ground = tile ? "The hole you pick is shown on real measured ground (US government laser survey), with the real aerial photo around the course. Turn Real ground off to compare with flat." : waiting ? "Loading the ground." : "This course is flat for now: no measured ground has been added yet.";
   return <div className={c.editor}>
     <div className={c.toolbar} role="toolbar" aria-label="3D view">
       {tile && <button className={c.toolButton} aria-pressed={realGround} onClick={() => setRealGround((on) => !on)}>Real ground {realGround ? "on" : "off"}</button>}
@@ -47,12 +88,7 @@ export function Kit3dTab({ view, hole, onNew3d, onEdit, tournament, onTournament
       <button className={c.toolButton} onClick={onEdit}>Back to the map</button>
       <button className={c.new3d} onClick={onNew3d}>New 3D</button>
     </div>
-    <p className={c.hint}>
-      {tile ? "The hole you pick is shown on real measured ground (US government laser survey), with the real aerial photo around the course. Turn Real ground off to compare with flat." : waiting ? "Loading the ground." : "This course is flat for now: no measured ground has been added yet."}
-      {" "}{puttTest ? "Putt test is on: click a spot on the green and a ball rolls from there into the cup. Dragging still looks around. Press Again to replay." : "Drag to look around, scroll to zoom. It takes a while to build. Press New 3D to rebuild it from everything saved since."}
-      {" "}Press Build to place grandstands and other tournament pieces; the Tournament switch shows or hides them.
-      {!tournament.setUp && " Run supabase/course_tournament_setups.sql before a layout can be saved."}
-    </p>
+    <p className={c.hint}>{tabHint(model, { puttTest, setUp: tournament.setUp, ground })}</p>
     {waiting ? <div className={c.kitBox}><p className={c.note} role="status">Loading the ground…</p></div>
       : <TournamentStudio view={view} hole={hole.number} model={{ kind: "kit" }} terrain={realGround && tile ? tile : undefined} puttTest={puttTest} puttReplay={puttReplay}
           saved={tournament.saved} resume={tournament.draft} onDraft={onTournamentDraft} save={saveTournament} />}
