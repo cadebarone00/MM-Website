@@ -388,7 +388,7 @@ test("artwork is judged by its bytes: only PNG, JPG or WebP, never SVG, never ov
   const renamed = picture(new TextEncoder().encode("GIF89a.........."), "logo.png", "image/png");
   const huge = picture(pngHeader(1200, 300, 4 * 1024 * 1024));
   const giant = picture(pngHeader(9000, 300));
-  for (const [art, status, words] of [[svg, 400, /PNG, JPG or WebP/], [renamed, 400, /PNG, JPG or WebP/], [huge, 413, /4 MB/], [giant, 400, /8192 pixels/]] as const) {
+  for (const [art, status, words] of [[svg, 400, /PNG, JPG or WebP/], [renamed, 400, /PNG, JPG or WebP/], [huge, 413, /4 MB/], [giant, 400, /4096 pixels/]] as const) {
     const { sendForm, calls } = setup();
     const response = await sendForm("POST", "/sponsors", { ...PANEL, art });
     assert.equal(response.status, status);

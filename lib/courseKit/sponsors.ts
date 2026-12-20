@@ -27,7 +27,7 @@ export interface SponsorRecord extends SponsorArt {
   courses: number;
 }
 
-export const SPONSOR_LIMITS = { name: 60, artBytes: 4 * 1024 * 1024, artSide: 8192 } as const;
+export const SPONSOR_LIMITS = { name: 60, artBytes: 4 * 1024 * 1024, artSide: 4096 } as const;
 export const DEFAULT_PANEL_COLOR = "#ffffff";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HEX = /^#[0-9a-f]{6}$/i;

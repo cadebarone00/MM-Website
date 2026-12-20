@@ -7,6 +7,7 @@ test("an SVG's shape comes from its width and height, else its viewBox", () => {
   assert.deepEqual(svgShape("<svg width='64px' height='32px' viewBox='0 0 10 10'>"), { w: 64, h: 32 });
   assert.deepEqual(svgShape('<svg viewBox="0 0 560 520" xmlns="http://www.w3.org/2000/svg">'), { w: 560, h: 520 });
   assert.deepEqual(svgShape('<svg width="100%" height="100%" viewBox="-5,-5,40,20">'), { w: 40, h: 20 });
+  assert.deepEqual(svgShape('<svg stroke-width="2" width="200" height="100">'), { w: 200, h: 100 }, "stroke-width is not the width");
 });
 
 test("an SVG that says neither has no shape", () => {

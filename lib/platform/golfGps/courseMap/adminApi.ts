@@ -139,8 +139,9 @@ async function sponsorsFor3d(deps: CourseAdminDeps): Promise<SponsorArt[]> {
   try {
     return (await deps.store.listSponsors()).flatMap((s) => { const art = sponsorArt(sponsorRecord(s, deps)); return art ? [art] : []; });
   } catch (error) {
-    if (error instanceof CourseMapStoreError && error.code === "not_set_up") return [];
-    throw error;
+    // The course page must still open when the sponsor list can't be read: its pieces then show plain.
+    if (!(error instanceof CourseMapStoreError && error.code === "not_set_up")) console.error("Sponsor list couldn't be read for the 3D view", error);
+    return [];
   }
 }
 
@@ -157,7 +158,7 @@ async function readSponsorForm(request: Request) {
   return { fields, file: file instanceof Blob && file.size > 0 ? file : null };
 }
 
-/** Checks an uploaded artwork file by its own bytes: PNG, JPEG or WebP only, at most 4 MB and 8192 pixels a side. */
+/** Checks an uploaded artwork file by its own bytes: PNG, JPEG or WebP only, at most 4 MB and 4096 pixels a side. */
 async function readArtwork(file: Blob) {
   if (file.size > SPONSOR_LIMITS.artBytes) throw new HttpError(413, "That picture is bigger than 4 MB. Try a smaller one.");
   const bytes = new Uint8Array(await file.arrayBuffer());

@@ -7,8 +7,8 @@ import { fitArt, type SponsorArt } from "@/lib/courseKit/sponsors";
  * the piece's own color with nothing on it, never a broken picture.
  */
 
-/** Settled artwork by address: the picture, or null when it failed (remembered, so it is never asked for again). */
-const settled = new Map<string, HTMLImageElement | null>();
+/** Loaded artwork by address. A failed load is not remembered, so the next piece that needs it asks again. */
+const settled = new Map<string, HTMLImageElement>();
 const loading = new Map<string, Promise<HTMLImageElement | null>>();
 
 export function loadSponsorImage(url: string): Promise<HTMLImageElement | null> {
@@ -23,7 +23,7 @@ export function loadSponsorImage(url: string): Promise<HTMLImageElement | null> 
       image.onload = () => resolve(image.naturalWidth > 0 && image.naturalHeight > 0 ? image : null);
       image.onerror = () => resolve(null);
       image.src = url;
-    }).then((image) => { settled.set(url, image); loading.delete(url); return image; });
+    }).then((image) => { if (image) settled.set(url, image); loading.delete(url); return image; });
     loading.set(url, waiting);
   }
   return waiting;
@@ -40,9 +40,12 @@ export function withSponsorImage(sponsor: SponsorArt, paint: (image: HTMLImageEl
   void loadSponsorImage(sponsor.artUrl).then((image) => { if (image && live()) paint(image); });
 }
 
-/** The artwork's own shape: the size saved with the sponsor, or the picture's if that is unusable. */
+/**
+ * The artwork's own shape, as the browser shows it. A phone photo can be saved sideways with a "turn me" note that the
+ * browser follows, so the loaded picture's size is trusted over the size saved with the sponsor.
+ */
 function artSize(sponsor: SponsorArt, image: HTMLImageElement) {
-  return sponsor.artWidth > 0 && sponsor.artHeight > 0 ? { artW: sponsor.artWidth, artH: sponsor.artHeight } : { artW: image.naturalWidth, artH: image.naturalHeight };
+  return image.naturalWidth > 0 && image.naturalHeight > 0 ? { artW: image.naturalWidth, artH: image.naturalHeight } : { artW: sponsor.artWidth, artH: sponsor.artHeight };
 }
 
 /**
