@@ -5,14 +5,18 @@ import type { CourseView, HoleView } from "@/lib/platform/golfGps/courseMap/cour
 import { loadOfficialModel, type OfficialModel } from "@/lib/courseKit/officialModel";
 import { loadTerrain, type TerrainTile } from "@/lib/courseKit/terrain";
 import type { SetupInput, TournamentSetup } from "@/lib/courseKit/tournamentSetup";
+import type { SponsorArt } from "@/lib/courseKit/sponsors";
 import { TournamentStudio } from "@/components/courseKit/TournamentStudio";
 import { courseApi } from "./courseApi";
 import c from "./coursePage.module.css";
 import { Hole3dPreview } from "./Hole3dPreview";
 import { tabButtons, tabHint, type ButtonId } from "./kit3dTabView";
 
-/** The course's tournament layout as the 3D tab needs it: what is saved, whether saving is set up, and any unsaved edits. */
-export interface TournamentState { saved: TournamentSetup | null; setUp: boolean; draft: TournamentSetup | null }
+/**
+ * The course's tournament layout as the 3D tab needs it: what is saved, whether saving is set up, any unsaved edits,
+ * and the sponsor list (HQ → Sponsors) the pieces can show.
+ */
+export interface TournamentState { saved: TournamentSetup | null; setUp: boolean; draft: TournamentSetup | null; sponsors: SponsorArt[] }
 
 /**
  * The 3D tab. Each course has one official 3D model: the enhanced 3D (the one players see in the app) when the course is on
@@ -76,7 +80,7 @@ export function Kit3dTab({ view, hole, onNew3d, onEdit, tournament, onTournament
     {toolbar}
     <p className={c.hint}>{tabHint(model, { puttTest, setUp: tournament.setUp })}</p>
     <TournamentStudio view={view} hole={hole.number} model={model} showShapes={shapes} onOverview={onOverview} puttTest={puttTest} puttReplay={puttReplay}
-      saved={tournament.saved} resume={tournament.draft} onDraft={onTournamentDraft} save={saveTournament} />
+      saved={tournament.saved} resume={tournament.draft} onDraft={onTournamentDraft} save={saveTournament} sponsors={tournament.sponsors} />
   </div>;
 
   // The course kit: today's tab.
@@ -90,6 +94,6 @@ export function Kit3dTab({ view, hole, onNew3d, onEdit, tournament, onTournament
     <p className={c.hint}>{tabHint(model, { puttTest, setUp: tournament.setUp, ground })}</p>
     {waiting ? <div className={c.kitBox}><p className={c.note} role="status">Loading the ground…</p></div>
       : <TournamentStudio view={view} hole={hole.number} model={{ kind: "kit" }} terrain={realGround && tile ? tile : undefined} puttTest={puttTest} puttReplay={puttReplay}
-          saved={tournament.saved} resume={tournament.draft} onDraft={onTournamentDraft} save={saveTournament} />}
+          saved={tournament.saved} resume={tournament.draft} onDraft={onTournamentDraft} save={saveTournament} sponsors={tournament.sponsors} />}
   </div>;
 }

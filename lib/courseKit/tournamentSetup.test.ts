@@ -116,3 +116,28 @@ test("outsideBoundary is true only when the course has a boundary and the spot i
   assert.equal(outsideBoundary(withBoundary, [-116.4, 33.8]), false);
   assert.equal(outsideBoundary(withBoundary, [-116.3, 33.8]), true);
 });
+
+const SPONSOR_ID = "5b1d7a52-1c7e-4b0a-9f3e-0a1b2c3d4e5f";
+
+test("every new piece starts plain", () => {
+  for (const choice of PIECE_CHOICES) assert.equal(choice.make().sponsor, "none", choice.key);
+});
+
+test("a piece's sponsor is kept when it is one, and quietly dropped when it isn't", () => {
+  const sent = [piece({ sponsor: "both" }), piece({ id: "piece-0002", kind: "leaderboard", sponsor: SPONSOR_ID.toUpperCase() }), piece({ id: "piece-0003", kind: "leaderboard", sponsor: "both" }),
+    piece({ id: "piece-0004", kind: "hospitality_tent", sponsor: "Michelob" }), piece({ id: "piece-0005", kind: "tv_tower", sponsor: 7 }), piece({ id: "piece-0006", kind: "tee_backdrop" }),
+    piece({ id: "piece-0007", kind: "tee_backdrop", sponsor: "none" })];
+  const pieces = parseSetupInput(layout({ pieces: sent })).pieces;
+  assert.deepEqual(pieces.map((p) => p.sponsor), ["both", SPONSOR_ID, undefined, undefined, undefined, undefined, "none"]);
+  assert.deepEqual(pieces.map((p) => "sponsor" in p), [true, true, false, false, false, false, true]);
+});
+
+test("a layout saved before sponsor spots looks the same: old stands keep their logos, simple pieces the layout's name", () => {
+  const old = parseSetupInput(layout({ pieces: [piece({ stand: { brand: "balata" } }), piece({ id: "piece-0002", stand: {} }), piece({ id: "piece-0003", kind: "leaderboard" }),
+    piece({ id: "piece-0004", kind: "hospitality_tent" }), piece({ id: "piece-0005", kind: "tv_tower" }), piece({ id: "piece-0006", kind: "flags" })] })).pieces;
+  assert.deepEqual(old.map((p) => pieceStructure(p, "maroonMasters").sponsor), ["balata", "both", "maroonMasters", "maroonMasters", "none", "none"]);
+  assert.deepEqual(old.map((p) => pieceStructure(p, "balata").sponsor), ["balata", "both", "balata", "balata", "none", "none"]);
+  // A new plain piece and a sponsored one say so whatever the look.
+  assert.equal(pieceStructure({ ...old[2], sponsor: "none" }, "balata").sponsor, "none");
+  assert.equal(pieceStructure({ ...old[0], sponsor: SPONSOR_ID }, "balata").sponsor, SPONSOR_ID);
+});

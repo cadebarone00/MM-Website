@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CourseView } from "@/lib/platform/golfGps/courseMap/courseView";
 import type { Position } from "@/lib/platform/golfGps/courseMap/features";
-import { grandstandSpec, STAND_CREAM, STAND_LIMITS, STAND_MAROON, type GrandstandSpec, type StandBrand, type StandType } from "@/lib/courseKit/grandstands";
+import { grandstandSpec, STAND_CREAM, STAND_LIMITS, STAND_MAROON, type GrandstandSpec, type StandType } from "@/lib/courseKit/grandstands";
+import { pieceSponsor, sponsorOptions, type SponsorArt, type SponsorChoice } from "@/lib/courseKit/sponsors";
 import type { TerrainTile } from "@/lib/courseKit/terrain";
 import type { TournamentOptions } from "@/lib/courseKit/tournament";
 import {
@@ -61,7 +62,10 @@ export interface TournamentStudioProps {
   onDraft?: (draft: TournamentSetup | null) => void;
   /** Saves the layout and returns what was stored. Throws an Error whose message can be shown as is. */
   save: (input: SetupInput) => Promise<TournamentSetup>;
+  /** The sponsor list (HQ → Sponsors), offered in each piece's Sponsor choice after None, Balata and Maroon Masters. */
+  sponsors?: readonly SponsorArt[];
 }
+const NO_SPONSORS: readonly SponsorArt[] = [];
 
 /**
  * The 3D course with the Tournament Builder: a switch that shows or hides the course's saved tournament layout, and a
@@ -75,7 +79,7 @@ export interface TournamentStudioProps {
  * The pieces are only rebuilt whole when the look or the switch changes, and on the course kit when the hole changes.
  * Every edit goes to the one piece it touches, so a slider never waits on the whole course.
  */
-export function TournamentStudio({ view, hole, model, showShapes = false, onOverview, terrain, puttTest = false, puttReplay = 0, saved, resume, onDraft, save }: TournamentStudioProps) {
+export function TournamentStudio({ view, hole, model, showShapes = false, onOverview, terrain, puttTest = false, puttReplay = 0, saved, resume, onDraft, save, sponsors = NO_SPONSORS }: TournamentStudioProps) {
   const scenery = model.kind === "scenery";
   const [stored, setStored] = useState<TournamentSetup>(saved ?? EMPTY_SETUP);
   const [draft, setDraft] = useState<TournamentSetup>(resume ?? saved ?? EMPTY_SETUP);
@@ -101,11 +105,11 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
   if (!scenery && base.hole !== hole) { setBase({ hole, theme: draft.theme, pieces: draft.pieces }); setPickedId(null); }
 
   const kitTournament = useMemo<TournamentOptions | undefined>(
-    () => shown && !scenery ? { theme: base.theme, structures: piecesNear(view, base.pieces, base.hole).map(pieceStructure) } : undefined,
-    [shown, scenery, base, view]);
+    () => shown && !scenery ? { theme: base.theme, structures: piecesNear(view, base.pieces, base.hole).map((p) => pieceStructure(p, base.theme)), sponsors } : undefined,
+    [shown, scenery, base, view, sponsors]);
   const sceneryTournament = useMemo<TournamentOptions | undefined>(
-    () => shown && scenery ? { theme: base.theme, structures: base.pieces.map(pieceStructure) } : undefined,
-    [shown, scenery, base.theme, base.pieces]);
+    () => shown && scenery ? { theme: base.theme, structures: base.pieces.map((p) => pieceStructure(p, base.theme)), sponsors } : undefined,
+    [shown, scenery, base.theme, base.pieces, sponsors]);
   const nearCount = useMemo(() => scenery ? 0 : piecesNear(view, draft.pieces, hole).length, [scenery, view, draft.pieces, hole]);
   const ends = useMemo(() => viewTargets(view), [view]);
 
@@ -121,7 +125,7 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
   const failed = (error: unknown) => { console.error("Tournament piece failed", error); setNote({ text: "That piece could not be drawn. Try again.", bad: true }); };
   /** Rebuilds one piece on the ground. If the 3D view has no tournament to put it in (it failed to load), the whole layout is built again. */
   function commit(piece: SetupPiece) {
-    void engine?.tournamentEdit.commit(pieceStructure(piece)).then((done) => {
+    void engine?.tournamentEdit.commit(pieceStructure(piece, draftRef.current.theme)).then((done) => {
       if (!done) setBase((now) => ({ ...now, theme: draftRef.current.theme, pieces: draftRef.current.pieces }));
     }).catch(failed);
   }
@@ -131,13 +135,13 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
   }
   /** Shows the change at once (slide, turn, lift) and rebuilds the piece on the ground once the slider rests. */
   function rebuildSoon(piece: SetupPiece) {
-    engine?.tournamentEdit.preview(pieceStructure(piece));
+    engine?.tournamentEdit.preview(pieceStructure(piece, draftRef.current.theme));
     const waiting = timers.current.get(piece.id); if (waiting) clearTimeout(waiting);
     timers.current.set(piece.id, setTimeout(() => { timers.current.delete(piece.id); commit(piece); }, SETTLE_MS));
   }
   const putPiece = (piece: SetupPiece) => setDraft((d) => ({ ...d, pieces: d.pieces.some((p) => p.id === piece.id) ? d.pieces.map((p) => p.id === piece.id ? piece : p) : [...d.pieces, piece] }));
 
-  function change(patch: Partial<Pick<SetupPiece, "position" | "rotationDeg" | "lift" | "size" | "lengthM">>, stand?: Partial<GrandstandSpec>) {
+  function change(patch: Partial<Pick<SetupPiece, "position" | "rotationDeg" | "lift" | "size" | "lengthM" | "sponsor">>, stand?: Partial<GrandstandSpec>) {
     if (!picked) return;
     const next: SetupPiece = { ...picked, ...patch };
     next.rotationDeg = tidyRotation(next.rotationDeg); next.lift = tidyLift(next.lift);
@@ -159,7 +163,8 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
     const choice = PIECE_CHOICES.find((c) => c.key === armed);
     if (!choice) { setPickedId(null); return; }
     const made = choice.make();
-    // A stand dropped on a Balata course starts in Balata's green with Balata's logo. A cream suite stays cream.
+    // A stand dropped on a Balata course starts in Balata's green. A cream suite stays cream. Every new piece starts
+    // with no sponsor (PIECE_CHOICES); its old "brand" only matters if the sponsor is ever lost.
     if (made.stand && draft.theme === "balata") made.stand = grandstandSpec({ ...made.stand, brand: "balata", skirt: made.stand.type === "suite" ? made.stand.skirt : BALATA_GREEN });
     // On the enhanced 3D a stand can sit anywhere on the course, so it starts watching the tee or green nearest it.
     if (scenery && made.kind === "grandstand") { const suggested = suggestView(ends, position); if (suggested) made.views = [suggested.view]; }
@@ -197,6 +202,11 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
     onMove: (id: string, position: Position) => latest.current.moved(id, position),
   }), []);
   useEffect(() => { engine?.tournamentEdit.enable(building ? handlers : null); }, [engine, building, handlers]);
+  // While building, fetch every sponsor's artwork once, so a piece shows its sponsor the moment it is picked.
+  useEffect(() => {
+    if (!building || !sponsors.length) return;
+    void import("./sponsorArt").then(({ loadSponsorImage }) => { sponsors.forEach((sponsor) => void loadSponsorImage(sponsor.artUrl)); });
+  }, [building, sponsors]);
   useEffect(() => { engine?.tournamentEdit.select(building ? pickedId : null); }, [engine, building, pickedId]);
 
   // ---- Enhanced 3D extras: the drawn shapes, and the fly back up to the whole course.
@@ -258,6 +268,11 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
   }
 
   const stand = picked?.stand, limit = STAND_LIMITS;
+  // The picked piece's Sponsor choice. A piece saved before sponsor spots shows what it shows today; a sponsor that has
+  // been removed from the list shows as None, the way it is drawn.
+  const sponsorChoices = picked ? sponsorOptions(picked.kind, sponsors) : [];
+  const shownSponsor = picked ? pieceSponsor(picked, draft.theme) : "none";
+  const sponsorNow = sponsorChoices.some((o) => o.value === shownSponsor) ? shownSponsor : "none";
   return <div className={s.studio} data-testid="tournament-studio" data-pieces={draft.pieces.length} data-dirty={dirty} data-version={stored.version}>
     <div className={s.bar}>
       <button role="switch" aria-checked={shown} onClick={() => switchOn(!shown)}>Tournament <span>{shown ? "On" : "Off"}</span></button>
@@ -297,6 +312,8 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
                 <button aria-label="Nudge west" onClick={() => change({ position: shifted(picked.position, -.5, 0) })}>←</button>
                 <button aria-label="Nudge east" onClick={() => change({ position: shifted(picked.position, .5, 0) })}>→</button>
               </div>
+              {sponsorChoices.length > 0 && <label className={s.row}><span>Sponsor</span><select aria-label="Sponsor" value={sponsorNow} onChange={(e) => change({ sponsor: e.target.value as SponsorChoice })}>
+                {sponsorChoices.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>}
               {stand && <>
                 <label className={s.row}><span>Kind</span><select aria-label="Kind" value={stand.type} onChange={(e) => change({}, grandstandSpec({ type: e.target.value as StandType, widthM: stand.widthM, rows: stand.rows, curveDeg: stand.curveDeg, brand: stand.brand, crowd: stand.crowd, scale: stand.scale, seed: stand.seed }))}>
                   <option value="bleacher">Bleacher</option><option value="pavilion">Pavilion</option><option value="suite">Suite</option></select></label>
@@ -305,8 +322,6 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
                 <Slider label="Bend around the green" value={Math.round(stand.curveDeg)} min={0} max={limit.curveDeg[1]} step={5} show={stand.curveDeg ? `${Math.round(stand.curveDeg)} degrees` : "Straight"} set={(v) => change({}, { curveDeg: v })} />
                 <Slider label="Whole size" value={stand.scale} min={limit.scale[0]} max={limit.scale[1]} step={.05} show={`${Math.round(stand.scale * 100)}%`} set={(v) => change({}, { scale: v })} />
                 <Slider label="Crowd" value={stand.crowd} min={0} max={1} step={.05} show={`${Math.round(stand.crowd * 100)}% full`} set={(v) => change({}, { crowd: v })} />
-                <label className={s.row}><span>Logos</span><select aria-label="Logos" value={stand.brand} onChange={(e) => change({}, { brand: e.target.value as StandBrand })}>
-                  <option value="both">Balata and Maroon Masters</option><option value="balata">Balata</option><option value="maroonMasters">Maroon Masters</option></select></label>
                 <label className={s.row}><span>Wall color</span><select aria-label="Wall color" value={stand.skirt.toLowerCase()} onChange={(e) => change({}, { skirt: e.target.value })}>
                   {WALLS.map(([name, hex]) => <option key={hex} value={hex}>{name}</option>)}</select></label>
                 <div className={s.checks}>

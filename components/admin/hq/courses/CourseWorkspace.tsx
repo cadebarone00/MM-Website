@@ -7,6 +7,7 @@ import { ChevronRight } from "lucide-react";
 import type { ChecklistItem, CourseView } from "@/lib/platform/golfGps/courseMap/courseView";
 import { kindName, type MapFeatureKind } from "@/lib/platform/golfGps/courseMap/features";
 import type { TournamentSetup } from "@/lib/courseKit/tournamentSetup";
+import { sponsorArt } from "@/lib/courseKit/sponsors";
 import { HqLoading } from "../HqUi";
 import s from "../hq.module.css";
 import c from "./coursePage.module.css";
@@ -46,12 +47,17 @@ export function CourseWorkspace({ courseId }: { courseId: string }) {
   const [focus, setFocus] = useState<{ kind: MapFeatureKind; n: number } | null>(null);
 
   /** The course's tournament layout (3D tab). Unsaved edits are kept here so they survive a visit to another tab. */
-  const [tournament, setTournament] = useState<TournamentState>({ saved: null, setUp: true, draft: null });
+  const [tournament, setTournament] = useState<TournamentState>({ saved: null, setUp: true, draft: null, sponsors: [] });
   const onTournamentSaved = useCallback((saved: TournamentSetup) => setTournament((now) => ({ ...now, saved, draft: null })), []);
   const onTournamentDraft = useCallback((draft: TournamentSetup | null) => setTournament((now) => now.draft === draft ? now : { ...now, draft }), []);
 
-  const reload = useCallback(() => courseApi<{ course: CourseView; tournament?: TournamentSetup | null; tournamentSetUp?: boolean }>(`/${courseId}`)
-    .then(({ course, tournament: saved, tournamentSetUp }) => { setView(course); setTournament((now) => ({ ...now, saved: saved ?? null, setUp: tournamentSetUp !== false })); setError(""); })
+  const reload = useCallback(() => courseApi<{ course: CourseView; tournament?: TournamentSetup | null; tournamentSetUp?: boolean; sponsors?: unknown[] }>(`/${courseId}`)
+    .then(({ course, tournament: saved, tournamentSetUp, sponsors }) => {
+      setView(course); setError("");
+      // The sponsor list for the 3D builder's Sponsor choice. One that can't be used is simply left out.
+      const usable = (Array.isArray(sponsors) ? sponsors : []).flatMap((raw) => { const art = sponsorArt(raw); return art ? [art] : []; });
+      setTournament((now) => ({ ...now, saved: saved ?? null, setUp: tournamentSetUp !== false, sponsors: usable }));
+    })
     .catch((e: Error) => setError(e.message)), [courseId]);
   useEffect(() => { void reload(); }, [reload]);
 

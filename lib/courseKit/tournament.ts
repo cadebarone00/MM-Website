@@ -2,6 +2,7 @@ import type {CourseView} from "../platform/golfGps/courseMap/courseView";
 import type {Position} from "../platform/golfGps/courseMap/features";
 import {uniqueFeatures,polygonCoordinates,inPolygon,boundsOf,type XY,type Polygon} from "./model";
 import type {GrandstandSpec} from "./grandstands";
+import type {SponsorArt,SponsorChoice} from "./sponsors";
 
 export type StructureType="grandstand"|"hospitality_tent"|"leaderboard"|"tee_sign"|"rope_line"|"tee_backdrop"|"tv_tower"|"flags";
 export interface Structure {
@@ -24,13 +25,19 @@ export interface Structure {
   stand?:Partial<GrandstandSpec>;
   /** Placed by hand: never hidden for being close to a green, fairway or tree. */
   placed?:boolean;
+  /**
+   * What the piece's sponsor spots show (lib/courseKit/sponsors.ts): "none", "balata", "maroonMasters", "both" or a
+   * sponsor's id. Left out (suggested pieces): the spots show the theme, as they always have.
+   */
+  sponsor?:SponsorChoice;
 }
 export interface TournamentTheme {primary:string;trim:string;text:string;accent:string;wordmark:string}
 export const TOURNAMENT_THEMES:Record<"balata"|"maroonMasters",TournamentTheme>={
   balata:{primary:"#163b2d",trim:"#f4efdf",text:"#fff3d7",accent:"#bda46c",wordmark:"Balata"},
   maroonMasters:{primary:"#500001",trim:"#f4ead5",text:"#fff3db",accent:"#c7a55e",wordmark:"The Maroon Masters"},
 };
-export type TournamentOptions={theme:keyof typeof TOURNAMENT_THEMES|TournamentTheme;structures:Structure[]};
+/** `sponsors`: the sponsor list, for pieces whose sponsor is one of them. A sponsor not on it shows as plain. */
+export type TournamentOptions={theme:keyof typeof TOURNAMENT_THEMES|TournamentTheme;structures:Structure[];sponsors?:readonly SponsorArt[]};
 export const groundHeightAt=(_x:number,_z:number)=>0;
 export const golfScore=(score:number)=>!Number.isFinite(score)?"—":score===0?"E":score>0?`+${Math.trunc(score)}`:String(Math.trunc(score));
 

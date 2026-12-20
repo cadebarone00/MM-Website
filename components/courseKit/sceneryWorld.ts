@@ -8,6 +8,7 @@ import { suggestView, viewTargets, type HoleEnds } from "@/lib/courseKit/tournam
 import { startScenery, type StageTools } from "@/components/dev/scenery/scene";
 import type { WholeCourseFile } from "@/components/dev/scenery/wholeCourse";
 import { createPins } from "./pins";
+import { onLateArt } from "./sponsorArt";
 import { createStageTools, type CourseStage, type StageWorld, type XZ } from "./stageTools";
 
 export type { XZ };
@@ -125,6 +126,8 @@ function stageOn(host: HTMLElement, view: CourseView, scenery: ReturnType<typeof
   canvas.addEventListener("pointermove", pointerMoved);
   canvas.addEventListener("pointerup", pointerMoved);
   canvas.addEventListener("pointercancel", pointerMoved); // a cancelled drag puts the piece and its ring back
+  // A logo or sponsor picture that was still loading gets painted after the last draw: draw once more so it shows.
+  const stopLateArt = onLateArt(() => tools.redraw());
 
   const edit = stage.tournamentEdit;
   const tournamentEdit: CourseStage["tournamentEdit"] = {
@@ -154,6 +157,7 @@ function stageOn(host: HTMLElement, view: CourseView, scenery: ReturnType<typeof
       if (disposed) return;
       disposed = true;
       stopFrames();
+      stopLateArt();
       controls.removeEventListener("start", grabbed);
       canvas.removeEventListener("pointermove", pointerMoved);
       canvas.removeEventListener("pointerup", pointerMoved);

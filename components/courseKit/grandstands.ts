@@ -4,6 +4,14 @@ import {
   grandstandSpec, groundFit, standAisles, standBend, standDims, standOutline, standRandom,
   STAND_CREAM, STAND_MAROON, STAND_RISE, STAND_TREAD, type GrandstandSpec, type StandBrand,
 } from "@/lib/courseKit/grandstands";
+import { spotPaint, type SponsorArt, type SponsorChoice } from "@/lib/courseKit/sponsors";
+import { lateArtPainted, sponsorWallTexture } from "./sponsorArt";
+
+/**
+ * What a stand's sponsor spots show (lib/courseKit/sponsors.ts). Left out, or with no `sponsor`, the stand shows its own
+ * `brand` as it always has. `sponsors` is the list a sponsor id is looked up in.
+ */
+export type StandSpots = { sponsor?: SponsorChoice; sponsors?: readonly SponsorArt[] };
 
 /**
  * Draws one tournament grandstand (see lib/courseKit/grandstands.ts for the three kinds and every measurement).
@@ -63,11 +71,11 @@ function logoStrip(widthM: number, heightM: number, background: string, brand: S
     texture.needsUpdate = true;
   }
   draw(null, "Georgia, 'Times New Roman', serif");
-  void loadBrandAssets().then(image => { if (live()) draw(image, document.fonts.check("600 italic 40px StandScript") ? "StandScript" : "Georgia, 'Times New Roman', serif"); });
+  void loadBrandAssets().then(image => { if (live()) { draw(image, document.fonts.check("600 italic 40px StandScript") ? "StandScript" : "Georgia, 'Times New Roman', serif"); lateArtPainted(); } });
   return texture;
 }
 
-export function createGrandstand(input: Partial<GrandstandSpec> = {}, groundAt?: (x: number, z: number) => number, lift = 0): GrandstandPart {
+export function createGrandstand(input: Partial<GrandstandSpec> = {}, groundAt?: (x: number, z: number) => number, lift = 0, spots: StandSpots = {}): GrandstandPart {
   const spec = grandstandSpec(input), d = standDims(spec), bend = standBend(spec), W = d.width, half = W / 2;
   const fit = groundFit(groundAt ? [...standOutline(spec), { x: 0, z: 0 }].map(p => groundAt(p.x, p.z)) : [], lift);
   /** Heights below are counted from the stand's level floor; "base" is where the skirt stops, under the lowest ground. */
@@ -106,10 +114,14 @@ export function createGrandstand(input: Partial<GrandstandSpec> = {}, groundAt?:
     for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n; bar([x, y, z], [x, y + 1.05, z], hex); }
     bar([x0, y + 1.05, z], [x1, y + 1.05, z], hex); bar([x0, y + .55, z], [x1, y + .55, z], hex, .035);
   }
-  /** A branded face on a wall, looking out the front. */
+  /** What the sponsor spots show: the stand's own brand unless a sponsor choice was handed in. */
+  const shows = spots.sponsor === undefined ? { kind: "brand" as const, brand: spec.brand } : spotPaint(spots.sponsor, spots.sponsors ?? []);
+  /** A sponsor spot on a wall, looking out the front. A plain spot is just the wall itself. */
   function face(x0: number, x1: number, y0: number, y1: number, z: number, background: string) {
+    if (shows.kind === "none") return;
     const geometry = shape(new T.PlaneGeometry(x1 - x0, y1 - y0, segments(x1 - x0), 1).translate((x0 + x1) / 2, (y0 + y1) / 2, z)); geometry.computeVertexNormals();
-    faces.push({ geometry, texture: logoStrip(x1 - x0, y1 - y0, background, spec.brand, () => alive) });
+    const live = () => alive;
+    faces.push({ geometry, texture: shows.kind === "brand" ? logoStrip(x1 - x0, y1 - y0, background, shows.brand, live) : sponsorWallTexture(x1 - x0, y1 - y0, shows.sponsor, background, live) });
   }
   function flagRow(y: number, z: number) {
     const n = Math.max(3, Math.round(W / 3.6)), colors = [STAND_CREAM, STAND_MAROON, GOLD];
@@ -234,9 +246,9 @@ export function createGrandstand(input: Partial<GrandstandSpec> = {}, groundAt?:
  * "yaw" turns it clockwise seen from above, the same as every other tournament structure. "lift" raises it (or sinks
  * it, below zero) by that many meters from where it settles by itself.
  */
-export function placeGrandstand(input: Partial<GrandstandSpec>, at: { x: number; z: number }, yaw: number, heightAt: (x: number, z: number) => number, lift = 0): GrandstandPart {
+export function placeGrandstand(input: Partial<GrandstandSpec>, at: { x: number; z: number }, yaw: number, heightAt: (x: number, z: number) => number, lift = 0, spots: StandSpots = {}): GrandstandPart {
   const spec = grandstandSpec(input), cos = Math.cos(yaw), sin = Math.sin(yaw), here = heightAt(at.x, at.z), s = spec.scale;
-  const part = createGrandstand(spec, (lx, lz) => (heightAt(at.x + (lx * cos + lz * sin) * s, at.z + (-lx * sin + lz * cos) * s) - here) / s, lift / s);
+  const part = createGrandstand(spec, (lx, lz) => (heightAt(at.x + (lx * cos + lz * sin) * s, at.z + (-lx * sin + lz * cos) * s) - here) / s, lift / s, spots);
   part.group.position.set(at.x, here, at.z); part.group.rotation.y = yaw; part.group.scale.setScalar(s);
   return part;
 }

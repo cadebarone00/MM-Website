@@ -3,7 +3,7 @@ import test from "node:test";
 import type { GolfCourse } from "../domain";
 import { GolfProviderError } from "../providers/GolfCourseProvider";
 import { handleCourseAdminApi, type CourseAdminDeps } from "./adminApi";
-import { CourseMapStoreError, type CourseMapState, type CourseMapStore } from "./courseMapStore";
+import { CourseMapStoreError, SPONSORS_NOT_SET_UP_MESSAGE, type CourseMapState, type CourseMapStore, type StoredSponsor } from "./courseMapStore";
 import type { CourseMapFeature } from "./features";
 import type { TournamentSetup } from "../../../courseKit/tournamentSetup";
 
@@ -27,6 +27,8 @@ const SAVED: CourseMapFeature = { ...(TREES as unknown as CourseMapFeature), id:
 
 const PIECE = { id: "piece-0001", kind: "grandstand", position: [-121.9, 36.5], rotationDeg: 90, lift: -1 };
 const LAYOUT: TournamentSetup = { name: "Maroon Masters", theme: "maroonMasters", official: true, show: true, pieces: [], version: 1 };
+const SPONSOR_ID = "5b1d7a52-1c7e-4b0a-9f3e-0a1b2c3d4e5f";
+const STORED: StoredSponsor = { id: SPONSOR_ID, name: "Sample Lager", artPath: `${SPONSOR_ID}/old.png`, artWidth: 1200, artHeight: 300, panelColor: "#13233f", updatedAt: "2026-12-20T00:00:00Z", courses: 2 };
 
 function setup(overrides: { store?: Partial<CourseMapStore>; deps?: Partial<CourseAdminDeps> } = {}) {
   const calls: unknown[][] = [];
@@ -40,6 +42,13 @@ function setup(overrides: { store?: Partial<CourseMapStore>; deps?: Partial<Cour
       { id: "7c0a3c1e-1111-4222-8333-444455556666", name: "Busy Muni", city: null, state: null, holeCount: 18, playerRounds: 40, holes: [], layers: {}, balata: [] },
     ]),
     loadTournament: log("loadTournament", null), saveTournament: log("saveTournament", LAYOUT),
+    listSponsors: log("listSponsors", [STORED]),
+    saveSponsor: async (input, userId, create) => {
+      calls.push(["saveSponsor", input, userId, create]);
+      return { sponsor: { ...STORED, id: input.id, name: input.name, panelColor: input.panelColor, ...(input.artPath && { artPath: input.artPath, artWidth: input.artWidth!, artHeight: input.artHeight! }) },
+        oldArtPath: input.artPath && !create ? STORED.artPath : null };
+    },
+    removeSponsor: log("removeSponsor", STORED.artPath),
     ...overrides.store,
   };
   const deps: CourseAdminDeps = {
@@ -47,6 +56,11 @@ function setup(overrides: { store?: Partial<CourseMapStore>; deps?: Partial<Cour
     getCourse: async (id) => (id === COURSE_ID || id.startsWith("7c") ? { ...COURSE, id } : null),
     importCourse: async (ref) => (ref === "known" ? { id: COURSE_ID } : null),
     searchPlaces: async (text) => { calls.push(["searchPlaces", text]); return [{ label: "Mission Hills Country Club, Rancho Mirage", lat: 33.8084, lng: -116.4337 }]; },
+    sponsorArt: {
+      upload: async (path, bytes, contentType) => { calls.push(["upload", path, bytes.length, contentType]); },
+      remove: async (path) => { calls.push(["removeFile", path]); },
+      url: (path) => `https://files.example.test/sponsor-art/${path}`,
+    },
     ...overrides.deps,
   };
   const send = (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
@@ -54,7 +68,13 @@ function setup(overrides: { store?: Partial<CourseMapStore>; deps?: Partial<Cour
       headers: { ...(body !== undefined && { "content-type": "application/json" }), ...headers } });
     return handleCourseAdminApi(request, path.split("?")[0].split("/").filter(Boolean), deps);
   };
-  return { send, calls };
+  /** A sponsor form, as HQ's page sends it. */
+  const sendForm = (method: string, path: string, fields: Record<string, string | Blob>, headers: Record<string, string> = {}) => {
+    const form = new FormData();
+    for (const [key, value] of Object.entries(fields)) form.append(key, value);
+    return handleCourseAdminApi(new Request(`${BASE}${path}`, { method, body: form, headers }), path.split("/").filter(Boolean), deps);
+  };
+  return { send, sendForm, calls };
 }
 const failing = (error: unknown) => async () => { throw error; };
 const json = async (response: Response) => await response.json() as Record<string, unknown>;
@@ -318,4 +338,133 @@ test("saving a tournament layout checks it first, then stores it for the signed-
   assert.deepEqual([stale.status, (await json(stale)).error], [409, "This layout changed. Reload."]);
   const notRun = await setup({ store: { saveTournament: failing(new CourseMapStoreError("not_set_up", "Run supabase/course_tournament_setups.sql to save tournament layouts.")) } }).send("PUT", `/${COURSE_ID}/tournament`, good);
   assert.deepEqual([notRun.status, (await json(notRun)).error], [503, "Run supabase/course_tournament_setups.sql to save tournament layouts."]);
+});
+
+// ---- Sponsors.
+
+/** The first bytes of a real PNG of that size: all the server reads to know it is one. */
+function pngHeader(width: number, height: number, extra = 64) {
+  const bytes = new Uint8Array(33 + extra), view = new DataView(bytes.buffer);
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+  view.setUint32(16, width); view.setUint32(20, height);
+  return bytes;
+}
+const picture = (bytes: Uint8Array<ArrayBuffer>, name = "logo.png", type = "image/png") => new File([bytes], name, { type });
+const WIDE = picture(pngHeader(1200, 300));
+const PANEL = { name: "  Sample Lager ", panelColor: "#13233F" };
+const NEW_FILE = new RegExp(`^${SPONSOR_ID}/[0-9a-f-]{36}\\.png$`);
+
+test("the sponsor list comes with each artwork's address, and says so before its SQL is run", async () => {
+  const body = await json(await setup().send("GET", "/sponsors"));
+  assert.deepEqual(body, { setUp: true, sponsors: [{ ...STORED, artUrl: `https://files.example.test/sponsor-art/${STORED.artPath}` }] });
+  const notRun = await setup({ store: { listSponsors: failing(new CourseMapStoreError("not_set_up", SPONSORS_NOT_SET_UP_MESSAGE)) } }).send("GET", "/sponsors");
+  assert.deepEqual([notRun.status, await json(notRun)], [200, { setUp: false, sponsors: [] }]);
+  assert.equal((await setup({ store: { listSponsors: failing(new CourseMapStoreError("failed", "boom")) } }).send("GET", "/sponsors")).status, 500);
+});
+
+test("a course page carries the sponsor list for the 3D view, and still opens before the sponsor SQL is run", async () => {
+  const body = await json(await setup().send("GET", `/${COURSE_ID}`));
+  assert.deepEqual(body.sponsors, [{ id: SPONSOR_ID, name: "Sample Lager", artUrl: `https://files.example.test/sponsor-art/${STORED.artPath}`, artWidth: 1200, artHeight: 300, panelColor: "#13233f" }]);
+  const notRun = await setup({ store: { listSponsors: failing(new CourseMapStoreError("not_set_up", SPONSORS_NOT_SET_UP_MESSAGE)) } }).send("GET", `/${COURSE_ID}`);
+  assert.equal(notRun.status, 200);
+  assert.deepEqual((await json(notRun)).sponsors, []);
+});
+
+test("adding a sponsor checks the form, reads the picture's real size, stores the file, then saves the sponsor", async () => {
+  const { sendForm, calls } = setup();
+  const response = await sendForm("POST", "/sponsors", { ...PANEL, art: WIDE });
+  assert.equal(response.status, 200);
+  const [upload, save] = calls as [[string, string, number, string], [string, { id: string; name: string; panelColor: string; artPath: string; artWidth: number; artHeight: number }, string, boolean]];
+  assert.equal(upload[0], "upload");
+  assert.match(upload[1], /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.png$/);
+  assert.deepEqual([upload[2], upload[3]], [WIDE.size, "image/png"]);
+  assert.deepEqual([save[0], save[1].name, save[1].panelColor, save[1].artPath, save[1].artWidth, save[1].artHeight, save[2], save[3]],
+    ["saveSponsor", "Sample Lager", "#13233f", upload[1], 1200, 300, USER, true]);
+  assert.ok(upload[1].startsWith(`${save[1].id}/`), "the file lives in the sponsor's own folder");
+  assert.equal(calls.length, 2, "nothing to delete on an add");
+  const { sponsor } = await json(response) as { sponsor: { artUrl: string; name: string } };
+  assert.deepEqual([sponsor.name, sponsor.artUrl], ["Sample Lager", `https://files.example.test/sponsor-art/${upload[1]}`]);
+});
+
+test("artwork is judged by its bytes: only PNG, JPG or WebP, never SVG, never over 4 MB", async () => {
+  const svg = picture(new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>'), "logo.png", "image/png");
+  const renamed = picture(new TextEncoder().encode("GIF89a.........."), "logo.png", "image/png");
+  const huge = picture(pngHeader(1200, 300, 4 * 1024 * 1024));
+  const giant = picture(pngHeader(9000, 300));
+  for (const [art, status, words] of [[svg, 400, /PNG, JPG or WebP/], [renamed, 400, /PNG, JPG or WebP/], [huge, 413, /4 MB/], [giant, 400, /4096 pixels/]] as const) {
+    const { sendForm, calls } = setup();
+    const response = await sendForm("POST", "/sponsors", { ...PANEL, art });
+    assert.equal(response.status, status);
+    assert.match(String((await json(response)).error), words);
+    assert.deepEqual(calls, [], "nothing stored");
+  }
+  const tooLong = await setup().sendForm("POST", "/sponsors", { ...PANEL, art: WIDE }, { "content-length": String(5 * 1024 * 1024) });
+  assert.equal(tooLong.status, 413);
+});
+
+test("a sponsor form needs a name, a color and (to add) the artwork, from this site, sent as a form", async () => {
+  for (const fields of [{ ...PANEL, name: "", art: WIDE }, { ...PANEL, name: "x".repeat(61), art: WIDE }, { ...PANEL, panelColor: "navy", art: WIDE }, { ...PANEL }]) {
+    const { sendForm, calls } = setup();
+    assert.equal((await sendForm("POST", "/sponsors", fields)).status, 400, JSON.stringify(Object.keys(fields)));
+    assert.deepEqual(calls, []);
+  }
+  const { send, sendForm, calls } = setup();
+  assert.equal((await sendForm("POST", "/sponsors", { ...PANEL, art: WIDE }, { origin: "https://evil.test" })).status, 400);
+  assert.equal((await send("POST", "/sponsors", { ...PANEL })).status, 400, "JSON is not a form");
+  assert.deepEqual(calls, []);
+});
+
+test("changing a sponsor keeps its artwork, or swaps in new artwork and deletes the old file", async () => {
+  const keep = setup();
+  assert.equal((await keep.sendForm("PUT", `/sponsors/${SPONSOR_ID.toUpperCase()}`, { name: "Sample Lager Light", panelColor: "#000000" })).status, 200);
+  assert.deepEqual(keep.calls, [["saveSponsor", { id: SPONSOR_ID, name: "Sample Lager Light", panelColor: "#000000" }, USER, false]]);
+
+  const swap = setup();
+  const response = await swap.sendForm("PUT", `/sponsors/${SPONSOR_ID}`, { ...PANEL, art: picture(pngHeader(800, 800)) });
+  assert.equal(response.status, 200);
+  const [upload, save, removed] = swap.calls as [[string, string], [string, { artPath: string; artWidth: number }], [string, string]];
+  assert.match(upload[1], NEW_FILE);
+  assert.deepEqual([save[1].artPath, save[1].artWidth], [upload[1], 800]);
+  assert.deepEqual(removed, ["removeFile", STORED.artPath]);
+});
+
+test("a failed save deletes the file it just stored; a failed upload saves nothing", async () => {
+  const gone = setup({ store: { saveSponsor: failing(new CourseMapStoreError("sponsor_not_found")) } });
+  const response = await gone.sendForm("PUT", `/sponsors/${SPONSOR_ID}`, { ...PANEL, art: WIDE });
+  assert.deepEqual([response.status, (await json(response)).error], [404, "That sponsor doesn't exist any more. Reload."]);
+  const uploaded = (gone.calls[0] as string[])[1];
+  assert.deepEqual(gone.calls.at(-1), ["removeFile", uploaded]);
+
+  const notRun = setup({ store: { saveSponsor: failing(new CourseMapStoreError("not_set_up", SPONSORS_NOT_SET_UP_MESSAGE)) } });
+  const refused = await notRun.sendForm("POST", "/sponsors", { ...PANEL, art: WIDE });
+  assert.deepEqual([refused.status, (await json(refused)).error], [503, SPONSORS_NOT_SET_UP_MESSAGE]);
+
+  const down = setup({ deps: { sponsorArt: { upload: failing(new Error("storage down")), remove: async () => {}, url: (p) => p } } });
+  const noUpload = await down.sendForm("POST", "/sponsors", { ...PANEL, art: WIDE });
+  assert.equal(noUpload.status, 502);
+  assert.deepEqual(down.calls, []);
+});
+
+test("removing a sponsor deletes its artwork file too", async () => {
+  const { send, calls } = setup();
+  const response = await send("DELETE", `/sponsors/${SPONSOR_ID}`);
+  assert.deepEqual(await json(response), { ok: true, removed: true });
+  assert.deepEqual(calls, [["removeSponsor", SPONSOR_ID], ["removeFile", STORED.artPath]]);
+  const none = setup({ store: { removeSponsor: async () => null } });
+  assert.deepEqual(await json(await none.send("DELETE", `/sponsors/${SPONSOR_ID}`)), { ok: true, removed: false });
+  assert.deepEqual(none.calls, []);
+});
+
+test("sponsors are for admins only, and unknown sponsor paths are 404", async () => {
+  const forbidden = setup({ deps: { authorize: async () => ({ status: "forbidden" }) } });
+  assert.equal((await forbidden.send("GET", "/sponsors")).status, 403);
+  assert.equal((await forbidden.sendForm("POST", "/sponsors", { ...PANEL, art: WIDE })).status, 403);
+  assert.equal((await forbidden.send("DELETE", `/sponsors/${SPONSOR_ID}`)).status, 403);
+  const out = setup({ deps: { authorize: async () => ({ status: "signed-out" }) } });
+  assert.equal((await out.send("GET", "/sponsors")).status, 401);
+  assert.deepEqual([forbidden.calls, out.calls], [[], []]);
+  const { send } = setup();
+  assert.equal((await send("DELETE", "/sponsors/not-an-id")).status, 404);
+  assert.equal((await send("DELETE", "/sponsors")).status, 404);
+  assert.equal((await send("GET", `/sponsors/${SPONSOR_ID}/art`)).status, 404);
 });
