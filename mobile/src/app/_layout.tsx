@@ -48,6 +48,8 @@ function Screens() {
           <Stack.Screen name="rounds/edit-stats" />
           <Stack.Screen name="courses/search" options={{ animation: "fade_from_bottom" }} />
           <Stack.Screen name="courses/[ref]" />
+          {/* Scout In 3D: dragging turns the hole, so no swipe back. */}
+          <Stack.Screen name="courses/scout" options={{ gestureEnabled: false, animation: "fade" }} />
           <Stack.Screen name="range" />
           <Stack.Screen name="invites" />
           <Stack.Screen name="live" />

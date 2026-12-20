@@ -21,7 +21,7 @@ type Result = { status: "loading" } | { status: "done"; courses: CourseResult[];
  * Course search in the standard search look (website CourseSearchScreen): Recent courses before typing, results after
  * 2+ letters, a moment after typing stops; a newer search cancels the older one. `for=play` → picking starts a new
  * round with that course; `for=setup` → hands the course back to the round setup that opened it; `for=explore`
- * (On The Range → Courses) → the course preview; `for=import` (Import Round) hands it back like setup, no add by hand. Play / setup can also add a course by hand (its scorecard is built while playing).
+ * (On The Range → Courses) and `for=scout` (Tee Sheet → Scout) → the course preview; `for=import` (Import Round) hands it back like setup, no add by hand. Play / setup can also add a course by hand (its scorecard is built while playing).
  */
 export default function CourseSearch() {
   useLightStatusBar();
@@ -76,7 +76,7 @@ export default function CourseSearch() {
     if (forRound || purpose === "import" || purpose === "import-new") {
       chooseForRound({ ref: course.ref, name: course.name, place: coursePlace(course), par: course.par });
     } else {
-      router.push({ pathname: "/courses/[ref]", params: { ref: course.ref, name: course.name, city: course.city ?? "", state: course.state ?? "", par: course.par === null ? "" : String(course.par) } });
+      router.push({ pathname: "/courses/[ref]", params: { ref: course.ref, name: course.name, city: course.city ?? "", state: course.state ?? "", par: course.par === null ? "" : String(course.par), ...(purpose === "scout" ? { scout: "1" } : {}) } });
     }
   }
 

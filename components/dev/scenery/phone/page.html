@@ -1,21 +1,25 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Hole Test</title>
+<meta name="robots" content="noindex">
+<title>Scout</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #bcd6ea; font: 500 14px -apple-system, system-ui; color: #fff; -webkit-user-select: none; user-select: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #bcd6ea; font: 500 14px -apple-system, system-ui; color: #fff; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   #scene { position: fixed; inset: 0; touch-action: none; }
-  #speed { position: fixed; top: calc(env(safe-area-inset-top) + 10px); left: 12px; padding: 6px 10px; border-radius: 8px; background: #0f2a1ecc; font-size: 12px; white-space: pre; }
-  #panel { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 12px); padding: 12px 16px; border-radius: 14px; background: #0f2a1ee6; }
-  .row { display: flex; justify-content: space-between; align-items: center; }
-  .yards { display: grid; grid-template-columns: 1fr 1fr 1fr; text-align: center; align-items: end; margin: 6px 0; }
-  .yards b { display: block; font-size: 24px; } .yards .mid b { font-size: 40px; line-height: 1; } .yards span, #hazards { font-size: 12px; opacity: .75; }
-  #hazards { display: grid; grid-template-columns: 1fr 56px 56px; row-gap: 2px; text-align: right; } #hazards :nth-child(3n+1) { text-align: left; }
-  button { border: 0; border-radius: 8px; padding: 10px 18px; background: #fff; color: #0f2a1e; font: 600 15px -apple-system, system-ui; }
-  #tap { min-height: 18px; color: #ffd65c; font-size: 13px; margin-top: 4px; }
+  #panel { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 10px); padding: 8px 14px 12px; border-radius: 16px; background: #0f2a1eeb; }
+  .row { display: flex; justify-content: space-between; align-items: center; } .row strong { font-size: 18px; }
+  .row button { width: 48px; height: 44px; border: 0; border-radius: 10px; background: #ffffff1f; color: #fff; font: 400 26px/1 -apple-system, system-ui; }
+  .yards { display: grid; grid-template-columns: 1fr 1fr 1fr; text-align: center; align-items: end; margin: 4px 0 8px; }
+  .yards b { display: block; font-size: 24px; } .yards .mid b { font-size: 40px; line-height: 1; } .yards span, #hazards { font-size: 12px; opacity: .8; }
+  #hazards { display: grid; grid-template-columns: 1fr 56px 56px; row-gap: 2px; text-align: right; max-height: 74px; overflow-y: auto; font-size: 13px; } #hazards :nth-child(3n+1) { text-align: left; }
+  #walk { display: flex; align-items: center; gap: 10px; font-size: 12px; } #walk input { flex: 1; height: 32px; accent-color: #dec277; }
+  #tap { min-height: 18px; color: #ffd65c; font-size: 14px; text-align: center; }
+  [hidden] { display: none !important; }
 </style></head>
-<body><div id="scene"></div><div id="speed">Loading</div>
-<div id="panel"><div class="row"><strong id="hole"></strong><button id="walk">Walk Hole</button></div>
+<body><div id="scene"></div>
+<div id="panel"><div class="row"><button id="prev" aria-label="Previous Hole">‹</button><strong id="hole"></strong><button id="next" aria-label="Next Hole">›</button></div>
 <div class="yards"><div><b id="front"></b><span>Front</span></div><div class="mid"><b id="middle"></b><span>Middle</span></div><div><b id="back"></b><span>Back</span></div></div>
-<div id="hazards"></div><div id="tap"></div></div>
-<script src="phone.js"></script></body></html>
+<div id="tap"></div>
+<div id="walk"><span>Tee</span><input id="part" type="range" min="0" max="0.96" step="0.005" value="0" aria-label="Move Down The Hole"><span>Green</span></div>
+<div id="hazards"></div></div>
+<script src="viewer.js"></script></body></html>

@@ -79,6 +79,8 @@ export default function PlayScreen() {
       {/* Owner 2026-12-17: Create a Round sits above the upcoming rounds; Find Rounds removed. */}
       <View style={styles.grid}>
         <PlayCard title="Create a Round" icon="plus" accent onPress={() => router.push("/rounds/new")} />
+        {/* Owner 2026-12-19: look at a course in 3D before playing it. */}
+        <PlayCard title="Scout" icon="binoculars.fill" onPress={() => router.push({ pathname: "/courses/search", params: { for: "scout" } })} />
       </View>
         {loading ? <ActivityIndicator color={colors.goldBright} style={styles.loading} /> : <>
         {activeId && <Pressable accessibilityRole="button" style={styles.round} onPress={() => router.push({ pathname: "/rounds/[id]", params: { id: activeId } })}><Text style={styles.roundTitle}>Continue Round</Text><Text style={styles.chevron}>›</Text></Pressable>}

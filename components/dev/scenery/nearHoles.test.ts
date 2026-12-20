@@ -16,12 +16,17 @@ test("bunkers go to the hole they sit beside, not their label", () => {
   assert.deepEqual(found.get(practice), []);
 });
 
-test("Pete Dye: hole 18 gets its bunker and hole 1 loses the strays", () => {
+test("Pete Dye: every hole gets its own bunkers and water", () => {
   const shapes = JSON.parse(readFileSync("lib/dev/sceneryDyeShapes.json", "utf8")) as TracedShapes;
   const k = Math.cos((33.8 * Math.PI) / 180) * 111320;
-  const count = new Map<number, number>();
-  for (const holes of nearHoles(shapes, ([lng, lat]) => [lng * k, lat * 111320]).values()) for (const n of holes) count.set(n, (count.get(n) ?? 0) + 1);
-  console.log(Array.from({ length: 18 }, (_, i) => `${i + 1}:${count.get(i + 1) ?? 0}`).join(" "));
-  assert.ok((count.get(18) ?? 0) >= 1);
-  assert.ok((count.get(1) ?? 0) <= 6);
+  const count = (kind: string) => {
+    const per = new Map<number, number>();
+    for (const [f, holes] of nearHoles(shapes, ([lng, lat]) => [lng * k, lat * 111320])) if (f.properties.kind === kind) for (const n of holes) per.set(n, (per.get(n) ?? 0) + 1);
+    console.log(kind, Array.from({ length: 18 }, (_, i) => `${i + 1}:${per.get(i + 1) ?? 0}`).join(" "));
+    return (n: number) => per.get(n) ?? 0;
+  };
+  const bunkers = count("bunker"), water = count("water");
+  assert.equal(bunkers(18), 1);
+  assert.ok(bunkers(1) >= 1 && bunkers(1) <= 6);
+  for (const n of [7, 14, 18]) assert.ok(water(n) >= 1, `hole ${n} has water beside it`);
 });

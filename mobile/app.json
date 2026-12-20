@@ -62,7 +62,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Balata uses your approximate location to show the real weather and sky on the Play screen.",
+          "locationWhenInUsePermission": "Balata uses your location to show yardages on the course and the real weather on the Play screen.",
           "isIosBackgroundLocationEnabled": false,
           "isAndroidBackgroundLocationEnabled": false,
           "isAndroidForegroundServiceEnabled": false

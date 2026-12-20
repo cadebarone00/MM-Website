@@ -22,6 +22,8 @@ export function isPublicSitePath(pathname: string): boolean {
   if (["/start/log-in", "/start/forgot", "/start/reset-code", "/start/reset-password"].includes(pathname)) return true;
   if (["/manifest.webmanifest", "/favicon.ico", "/icon.png", "/apple-icon.png", "/og-balata.png"].includes(pathname)) return true;
   if (/^\/(brand|marketing|fonts|assets|icons|email)\/[^/]+\.(png|jpe?g|webp|svg|gif|avif|ico|woff2?|ttf|otf|mp4)$/i.test(pathname)) return true;
+  // The app's 3D holes (Scout): pictures and shapes only, no player data; the app's web window has no website login.
+  if (/^\/course-3d\/([a-z0-9-]+\/)?[a-z0-9-]+\.(html|js|json|jpg)$/.test(pathname)) return true;
   if (/^\/_next\/(static|image)\//.test(pathname)) return true;
   return PUBLIC_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }

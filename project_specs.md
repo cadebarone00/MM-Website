@@ -1,4 +1,4 @@
-## 3D GPS in the app: Pete Dye first — APPROVED (owner 2026-12-19)
+## 3D GPS in the app: Pete Dye first — APPROVED + BUILT 2026-12-19 (Expo Go; needs a new TestFlight build)
 **Side:** App + Server (hole files on our website; no SQL)
 
 **What it does / who uses it:** anyone presses Play on the Play box, taps Scout on the Tee Sheet, searches for a course, and looks at its holes in 3D, tee to green, with yardages; at the course, their own spot is the blue dot (owner 2026-12-19: "make a scout button on the play screen").

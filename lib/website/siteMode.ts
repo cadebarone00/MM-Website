@@ -133,6 +133,7 @@ export const ASSET_FOLDERS: readonly AssetFolder[] = [
   { prefix: "/assets/", extensions: IMAGE_EXT, why: "shared interface images" },
   { prefix: "/icons/", extensions: IMAGE_EXT, why: "app and web icons (not the .txt image-prompt file)" },
   { prefix: "/email/", extensions: ["png", "jpg", "jpeg", "gif"], why: "pictures that emails link to (mail apps fetch them with no login)" },
+  { prefix: "/course-3d/", extensions: ["html", "js", "json", "jpg"], why: "the app's 3D golf holes (Scout): pictures and shapes only, opened in the app's web window, which has no website login" },
 ];
 export const ASSET_FILES: readonly string[] = ["/og-balata.png"];
 

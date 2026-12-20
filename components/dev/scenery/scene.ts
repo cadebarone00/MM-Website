@@ -7,7 +7,7 @@ import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { partUnder, bunkerBowls, bunkerCutter } from "./bunkers";
 import { courseSquares, SQUARE_SIDE } from "./squares";
-import { nearHoles } from "./nearHoles";
+import { along, nearHoles } from "./nearHoles";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 type Building = { outline: number[][]; height: number; base: number; pitched: boolean };
@@ -24,8 +24,11 @@ export type SceneryData = {
 
 const PHOTO = "https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage";
 
-/** Phone version (one hole, scripts/scenery/phoneHole.ts): the ground picture is already joined into one file. */
-export type PhoneOptions = { photo: string; ready: () => void };
+/**
+ * Phone version (one hole, scripts/scenery/courseHoles.ts): the ground picture is already joined into one file, the view
+ * stays on the hole, and it redraws only when something changes (saves battery).
+ */
+export type PhoneOptions = { photo: string; ready: () => void; failed: () => void; holeMeters: number };
 
 export function startScenery(host: HTMLElement, data: SceneryData, shapes?: TracedShapes, phone?: PhoneOptions) {
   const width = data.widthMeters, depth = data.depthMeters;
@@ -44,10 +47,13 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
   const camera = new T.PerspectiveCamera(phone ? 52 : 42, host.clientWidth / host.clientHeight, 1, 4000);
   const reach = Math.max(width, depth);
   // Starts high enough to see the whole course with no haze; picking a hole flies down and brings the haze back.
-  const haze = phone ? new T.Fog(sky, reach * 0.5, reach) : new T.Fog(sky, reach * 0.45, reach * 1.3);
+  const haze = phone ? new T.Fog(sky, phone.holeMeters + 70, phone.holeMeters + 330) : new T.Fog(sky, reach * 0.45, reach * 1.3);
   camera.position.set(0, reach * 0.72, reach * 0.55);
   scene.fog = null;
+  let dirty = true; // something moved or loaded: draw again
   const controls = new OrbitControls(camera, renderer.domElement);
+  controls.addEventListener("change", () => { dirty = true; });
+  if (phone) { controls.enablePan = false; controls.rotateSpeed = 0.5; }
   controls.target.set(0, 0, 0);
   controls.maxPolarAngle = Math.PI * 0.47;
   controls.enableDamping = true;
@@ -82,7 +88,7 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
   // A sharper photo when we enhance it (the course areas get smoothed anyway, the rest benefits).
   const photoWide = shapes ? 3600 : 2048;
   const photoUrl = `${PHOTO}?bbox=${x0},${y0},${x1},${y1}&bboxSR=3857&imageSR=3857&size=${photoWide},${Math.round((photoWide * depth) / width)}&format=jpg&f=image`;
-  const photo: T.Texture = phone ? new T.TextureLoader().load(phone.photo, phone.ready) : (() => {
+  const photo: T.Texture = phone ? new T.TextureLoader().load(phone.photo, () => { dirty = true; phone.ready(); }, undefined, phone.failed) : (() => {
     // Full-detail photo (owner 2026-12-19): the USGS photo is 0.3 m per pixel, so fetch it at that size in
     // up to 4 pieces (the service gives at most 4000 px each) and join them into one picture.
     const fullW = Math.min(renderer.capabilities.maxTextureSize, 8192, Math.ceil(width / 0.3));
@@ -330,9 +336,10 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
     }
   }
   // A wide plain apron so the edge of the data fades into haze instead of ending in a cliff.
-  const apron = new T.Mesh(new T.PlaneGeometry(6000, 6000), new T.MeshStandardMaterial({ color: "#9aa47a", roughness: 1 }));
+  const apron = new T.Mesh(new T.PlaneGeometry(6000, 6000), new T.MeshStandardMaterial({ color: phone ? "#6f7a4c" : "#9aa47a", roughness: 1 }));
   apron.rotateX(-Math.PI / 2);
-  apron.position.y = -0.4;
+  // The phone's hole is a cut-out, so the plain land around it sits just under its lowest spot (deep bunkers included).
+  apron.position.y = phone ? heights.reduce((low, h) => Math.min(low, h), Infinity) - 3 : -0.4;
   apron.receiveShadow = true;
   scene.add(apron);
 
@@ -577,10 +584,14 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
     const { you: from, green: mid, ring } = current;
     const { front, back } = frontBack(from, mid, ring);
     const dx = mid[0] - from[0], dy = mid[1] - from[1], len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
+    const hole = along((byHole("hole_line", n)[0].geometry.coordinates as number[][]).map(local));
+    const toLine = ([x, y]: number[]) => Math.min(...hole.map((p) => Math.hypot(p[0] - x, p[1] - y)));
     const hazards = [...byHole("bunker", n), ...byHole("water", n), ...byHole("penalty_area", n)].map((f) => {
-      const pts = (f.geometry.coordinates as number[][][])[0].map(local);
-      const along = pts.map(([x, y]) => (x - from[0]) * ux + (y - from[1]) * uy);
-      return { kind: f.properties.kind === "bunker" ? "Bunker" : "Water", reach: yards(Math.max(0, Math.min(...along))), carry: yards(Math.max(...along)) };
+      const edge = along((f.geometry.coordinates as number[][][])[0].map(local));
+      // Only the part beside this hole: a long lake can run on past it.
+      const near = edge.filter((p) => toLine(p) <= 50);
+      const far = (near.length ? near : edge).map(([x, y]) => (x - from[0]) * ux + (y - from[1]) * uy);
+      return { kind: f.properties.kind === "bunker" ? "Bunker" : "Water", reach: yards(Math.max(0, Math.min(...far))), carry: yards(Math.max(...far)) };
     }).filter((h) => h.carry > 0).sort((a, b) => a.reach - b.reach);
     return { hole: n, front: yards(front), middle: yards(len), back: yards(back), hazards };
   };
@@ -614,26 +625,48 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
     return holeInfo(n);
   };
 
-  /** Stand somewhere on the hole (0 = tee, 1 = green): moves the dot, the line, the camera and the yardages. */
+  /** Stand at a spot: moves the dot, the line and the yardages, and (unless told not to) the camera. */
+  const standAt = (n: number, at: [number, number], moveCamera = true): HoleInfo | null => {
+    if (!current) return null;
+    current.you = at;
+    you.position.copy(onGround(at, 1.5)); target.visible = false;
+    const [gx, gy] = current.green, togo = Math.max(1, Math.hypot(gx - at[0], gy - at[1])), ux = (gx - at[0]) / togo, uy = (gy - at[1]) / togo;
+    setRoute(arc(onGround(at), onGround(current.green)));
+    dirty = true;
+    if (moveCamera) {
+      fly = null;
+      const ahead = togo * (phone ? 0.3 : 0.42); // a tall phone screen looks lower, so the hole fills it instead of sky
+      Object.assign(controls, { minAzimuthAngle: -Infinity, maxAzimuthAngle: Infinity, minDistance: 0, maxDistance: Infinity });
+      camera.position.copy(onGround([at[0] - ux * 45, at[1] - uy * 45], 18 + togo * 0.09));
+      controls.target.copy(onGround([at[0] + ux * ahead, at[1] + uy * ahead]));
+      if (phone) { // tee to green only: turn and zoom a little, never off the hole
+        const turn = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z), away = camera.position.distanceTo(controls.target);
+        Object.assign(controls, { minAzimuthAngle: turn - 0.6, maxAzimuthAngle: turn + 0.6, minDistance: away * 0.45, maxDistance: away * 1.15 });
+      }
+    }
+    return holeInfo(n);
+  };
+  const lineOf = (n: number) => (byHole("hole_line", n)[0].geometry.coordinates as number[][]).map(local);
+  /** Part way down the hole (0 = tee, 1 = green). */
   const walkTo = (n: number, part: number): HoleInfo | null => {
-    const line = byHole("hole_line", n)[0];
-    if (!line || !current) return null;
-    const pts = (line.geometry.coordinates as number[][]).map(local);
+    const pts = lineOf(n);
     let left = part * pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0), at = pts[pts.length - 1];
     for (let i = 1; i < pts.length; i++) {
       const [a, b] = [pts[i - 1], pts[i]], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
       if (left <= len) { at = [a[0] + ((b[0] - a[0]) * left) / len, a[1] + ((b[1] - a[1]) * left) / len]; break; }
       left -= len;
     }
-    current.you = at;
-    you.position.copy(onGround(at, 1.5)); target.visible = false;
-    const [gx, gy] = current.green, togo = Math.max(1, Math.hypot(gx - at[0], gy - at[1])), ux = (gx - at[0]) / togo, uy = (gy - at[1]) / togo;
-    setRoute(arc(onGround(at), onGround(current.green)));
-    fly = null;
-    camera.position.copy(onGround([at[0] - ux * 45, at[1] - uy * 45], 18 + togo * 0.09));
-    const ahead = togo * (phone ? 0.3 : 0.42); // a tall phone screen looks lower, so the hole fills it instead of sky
-    controls.target.copy(onGround([at[0] + ux * ahead, at[1] + uy * ahead]));
-    return holeInfo(n);
+    return standAt(n, at);
+  };
+  /** The phone's real location. Null when it isn't on this hole. */
+  let cameraAt: [number, number] | null = null;
+  const standHere = (n: number, lngLat: number[]): HoleInfo | null => {
+    const at = local(lngLat);
+    if (Math.min(...along(lineOf(n)).map((p) => Math.hypot(p[0] - at[0], p[1] - at[1]))) > 70) { cameraAt = null; return null; }
+    // Small steps move only the dot, so the view doesn't jump while you look around.
+    const move = !cameraAt || Math.hypot(at[0] - cameraAt[0], at[1] - cameraAt[1]) > 25;
+    if (move) cameraAt = at;
+    return standAt(n, at, move);
   };
 
   // Tap the ground: distance from you to that spot, and from there to the middle of the green.
@@ -648,7 +681,7 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
     const hit = ray.intersectObject(ground)[0];
     if (!hit) return;
     const spot: [number, number] = [hit.point.x, -hit.point.z];
-    target.position.copy(onGround(spot, 1.2)); target.visible = true;
+    target.position.copy(onGround(spot, 1.2)); target.visible = true; dirty = true;
     const from = onGround(current.you), to = onGround(current.green), at = onGround(spot);
     setRoute([...arc(from, at), ...arc(at, to).slice(1)]);
     tapListener?.({ toTarget: yards(Math.hypot(spot[0] - current.you[0], spot[1] - current.you[1])), targetToGreen: yards(Math.hypot(current.green[0] - spot[0], current.green[1] - spot[1])) });
@@ -665,11 +698,14 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
     }
     waterTime.value = performance.now() / 1000;
     controls.update();
+    frame = requestAnimationFrame(tick);
+    if (phone && !dirty) return;
+    dirty = false;
     // On a phone the dots keep the same size on screen, near or far.
     if (phone) for (const [dot, px, size] of [[you, 9, 4], [target, 8, 3.5], [flag, 6, 3]] as const) {
       dot.scale.setScalar((px * 2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.distanceTo(dot.position)) / host.clientHeight / size);
     }
-    renderer.render(scene, camera); frame = requestAnimationFrame(tick);
+    renderer.render(scene, camera);
   };
   tick();
   // ---- Gemini pictures (owner 2026-12-19) ----
@@ -750,21 +786,20 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
   // The phone's yardage panel covers the bottom, so slide the view up to keep "you" above it.
   const lift = () => { if (phone) camera.setViewOffset(host.clientWidth, host.clientHeight, 0, 110, host.clientWidth, host.clientHeight); };
   lift();
-  const resize = () => { renderer.setSize(host.clientWidth, host.clientHeight); camera.aspect = host.clientWidth / host.clientHeight; lift(); camera.updateProjectionMatrix(); };
+  const resize = () => { renderer.setSize(host.clientWidth, host.clientHeight); camera.aspect = host.clientWidth / host.clientHeight; lift(); camera.updateProjectionMatrix(); dirty = true; };
   window.addEventListener("resize", resize);
   return {
     counts: { buildings: data.buildings.length, trees: trees.length, palms: palms.length, shapes: shapes?.features.length ?? 0 },
     holes: holeNumbers,
     selectHole,
     walkTo,
+    standHere,
     renderer,
-    /** Size of the job for the graphics chip (phone test). */
-    load: () => ({ triangles: renderer.info.render.triangles, draws: renderer.info.render.calls }),
     onGemini(listener: (count: number) => void) { geminiListener = listener; listener(geminiGroup.children.length); },
     showGemini(on: boolean) { geminiGroup.visible = on; },
     onTap(listener: (info: TapInfo) => void) { tapListener = listener; },
     /** Show or hide our traced shapes (compare with the photo underneath). */
     showShapes(on: boolean) { enhancedOn = on; courseSurfaces.visible = on; if (shapeLayer) shapeLayer.visible = on; if (water) water.visible = on; if (photoBowls) photoBowls.visible = !on; },
-    dispose() { renderer.domElement.removeEventListener("pointerdown", onDown); renderer.domElement.removeEventListener("pointerup", onUp); cancelAnimationFrame(frame); window.removeEventListener("resize", resize); controls.dispose(); renderer.dispose(); host.removeChild(renderer.domElement); },
+    dispose() { renderer.domElement.removeEventListener("pointerdown", onDown); renderer.domElement.removeEventListener("pointerup", onUp); cancelAnimationFrame(frame); window.removeEventListener("resize", resize); controls.dispose(); renderer.dispose(); renderer.forceContextLoss(); host.removeChild(renderer.domElement); },
   };
 }
