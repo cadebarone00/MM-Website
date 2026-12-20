@@ -9,6 +9,9 @@ import { splitGolfTrips, type GolfTripSummary } from "@/lib/platform/golfTripCre
 import type { TripCardOdds } from "@/lib/platform/tripCard";
 import { infoFromOdds, type TripCardInfo } from "@/lib/platform/tripCardInfo";
 import { TripCard } from "~/components/trips/TripCard.tsx";
+import { TripArchive } from "~/components/trips/TripArchive.tsx";
+import { TripInviteCard } from "~/components/trips/TripInviteCard.tsx";
+import type { EventInvite } from "@/lib/platform/eventInvites";
 import { JoinCodeCard } from "~/components/play/JoinCodeCard.tsx";
 import { ActionBox } from "~/components/ActionBox.tsx";
 import { TabTopBar } from "~/components/TabTopBar.tsx";
@@ -29,10 +32,16 @@ export default function GolfTrips() {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuSwipe = useMenuEdgeSwipe(() => setMenuOpen(true), !menuOpen);
   const [load, setLoad] = useState<Load>({ status: "loading" });
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [joining, setJoining] = useState(false);
+  const [invites, setInvites] = useState<EventInvite[]>([]);
 
   const fetchTrips = useCallback(async () => {
+    // Trips waiting for me (owner 2026-12-19): imported trips sent to me and friends' trip invites, Join / Decline on top.
+    void apiJson<{ invites?: EventInvite[] }>("/api/app/invites").then((r) => {
+      if (r.ok && Array.isArray(r.body.invites)) setInvites(r.body.invites.filter((i) => i.kind === "trip"));
+    });
     const reply = await apiJson<{ trips?: GolfTripSummary[]; cardOdds?: Record<string, TripCardOdds>; cardInfo?: Record<string, TripCardInfo> }>("/api/golf-trips");
     if (reply.ok && Array.isArray(reply.body.trips)) setLoad({ status: "ok", trips: reply.body.trips, odds: reply.body.cardOdds ?? {}, info: reply.body.cardInfo ?? {} });
     else setLoad(!reply.ok && (reply.code === "unauthorized" || reply.code === "signed_out") ? { status: "signed-out" } : { status: "error" });
@@ -61,12 +70,25 @@ export default function GolfTrips() {
 
         {load.status === "ok" ? (
           <>
-            {/* Owner 2026-11-30: no Live / Upcoming / Past headings: one list in that order, the flag's color says which. */}
+            {/* Owner 2026-11-30: no Live / Upcoming headings, the flag's color says which. Owner 2026-12-19: past trips live in the Trip Archive. */}
             <View style={styles.group}>
-              {[...liveTrips.map(trip => [trip, "live"] as const), ...upcomingTrips.map(trip => [trip, "upcoming"] as const), ...past.map(trip => [trip, "past"] as const)]
+              {invites.map((invite) => <TripInviteCard key={invite.inviteId} invite={invite} onAnswered={(tripId) => {
+                setInvites((list) => list.filter((i) => i.inviteId !== invite.inviteId));
+                void fetchTrips();
+                if (tripId) router.push({ pathname: "/trips/[id]", params: { id: tripId, name: invite.name } });
+              }} />)}
+              {[...liveTrips.map(trip => [trip, "live"] as const), ...upcomingTrips.map(trip => [trip, "upcoming"] as const)]
                 .map(([trip, phase]) => <TripCard key={trip.id} trip={trip} phase={phase} info={load.info[trip.id] ?? infoFromOdds(load.odds[trip.id])}
                   onPress={() => router.push({ pathname: "/trips/[id]", params: { id: trip.id, name: trip.name } })} />)}
-              {!liveTrips.length && !upcomingTrips.length && !past.length && <Text style={styles.emptyText}>No trips yet.</Text>}
+              {!liveTrips.length && !upcomingTrips.length && !invites.length && <Text style={styles.emptyText}>{past.length ? "No upcoming trips" : "No trips yet"}</Text>}
+              {past.length > 0 && (
+                <Pressable accessibilityRole="button" accessibilityLabel={`Trip Archive, ${past.length} trips`} onPress={() => setArchiveOpen(true)} style={({ pressed }) => [styles.archive, pressed && styles.pressed]}>
+                  <SymbolView name="archivebox.fill" size={20} tintColor={colors.goldBright} />
+                  <Text style={styles.archiveText}>Trip Archive</Text>
+                  <Text style={styles.archiveCount}>{past.length}</Text>
+                  <SymbolView name="chevron.right" size={14} tintColor="rgba(251,248,241,0.6)" />
+                </Pressable>
+              )}
               <Pressable accessibilityRole="button" onPress={() => router.push("/trips/import")} hitSlop={8} style={styles.importLink}>
                 <Text style={styles.headingAction}>Import past trip</Text>
               </Pressable>
@@ -81,6 +103,11 @@ export default function GolfTrips() {
           </View>
         )}
       </ScrollView>
+
+      {load.status === "ok" && (
+        <TripArchive visible={archiveOpen} trips={past} infoOf={trip => load.info[trip.id] ?? infoFromOdds(load.odds[trip.id])} onClose={() => setArchiveOpen(false)}
+          onOpenTrip={trip => { setArchiveOpen(false); router.push({ pathname: "/trips/[id]", params: { id: trip.id, name: trip.name } }); }} />
+      )}
 
       <Modal visible={joining} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setJoining(false)}>
         <View style={styles.sheet}>
@@ -119,6 +146,9 @@ const styles = StyleSheet.create({
   heading: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: "rgba(251,248,241,0.8)" },
   headingAction: { fontFamily: fonts.semibold, fontSize: 14, color: colors.avatarGold },
   group: { gap: 8, marginTop: 12 },
+  archive: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, marginTop: 8, paddingHorizontal: 16, borderRadius: 16, borderWidth: 1, borderColor: "rgba(201,168,110,0.4)", backgroundColor: "rgba(255,255,255,0.04)" },
+  archiveText: { flex: 1, fontFamily: fonts.semibold, fontSize: 17, color: colors.cream },
+  archiveCount: { fontFamily: fonts.semibold, fontSize: 15, color: "rgba(251,248,241,0.7)" },
   importLink: { alignSelf: "flex-end", marginTop: 4 },
   tripRow: { minHeight: 64, justifyContent: "center", paddingVertical: 10 },
   emptyText: { color: colors.cream, fontFamily: fonts.regular, fontSize: 15 },

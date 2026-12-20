@@ -32,14 +32,16 @@ export function GamePicker({ gameId, onPick, playerCount, startOpen = false, emp
       {groups.map((group) => (
         <View key={group.title} style={styles.inlineGroup}>
           <Text style={styles.inlineTitle}>{group.title}</Text>
-          <View style={styles.pills}>
+          {/* Owner 2026-12-17: boxes in a 2-column grid instead of pills; the picked one fills gold. */}
+          <View style={styles.boxes}>
             {group.ids.map((id) => {
               const game = gameDef(id), on = gameId === id, fits = fitsCount(id);
               return (
-                <Pressable key={id} accessibilityRole="button" accessibilityState={{ selected: on, disabled: !fits }}
+                <Pressable key={id} accessibilityRole="button" accessibilityLabel={`${game.name}, ${playersLabel(game.players)}`} accessibilityState={{ selected: on, disabled: !fits }}
                   onPress={() => (fits ? onPick(on ? "" : id) : Alert.alert(game.name, `${playerRange(game.players)}.`))}
-                  onLongPress={() => Alert.alert(game.name, game.blurb)} style={[styles.pill, on && styles.pillOn, !fits && styles.gameOff]}>
-                  <Text style={[styles.pillText, on && styles.pillTextOn]}>{game.name}</Text>
+                  onLongPress={() => Alert.alert(game.name, game.blurb)} style={[styles.box, on && styles.boxOn, !fits && styles.gameOff]}>
+                  <Text style={[styles.boxName, on && styles.boxTextOn]} numberOfLines={1}>{game.name}</Text>
+                  <Text style={[styles.boxNote, on && styles.boxTextOn]} numberOfLines={1}>{playersLabel(game.players)}</Text>
                 </Pressable>
               );
             })}
@@ -105,14 +107,15 @@ const playerRange = (sizes: number[]) => {
 };
 
 const styles = StyleSheet.create({
-  inline: { gap: 10 },
-  inlineGroup: { gap: 6 },
+  inline: { gap: 8 },
+  inlineGroup: { gap: 5 },
   inlineTitle: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
-  pills: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  pill: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill, borderWidth: 1, borderColor: "rgba(251,248,241,0.25)" },
-  pillOn: { backgroundColor: colors.goldBright, borderColor: colors.goldBright },
-  pillText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
-  pillTextOn: { color: colors.maroon900 },
+  boxes: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  box: { width: "32%", minHeight: 44, justifyContent: "center", alignItems: "center", gap: 1, paddingHorizontal: 6, paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: "rgba(251,248,241,0.22)", backgroundColor: "rgba(255,255,255,0.05)" },
+  boxOn: { backgroundColor: colors.goldBright, borderColor: colors.goldBright },
+  boxName: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream, textAlign: "center" },
+  boxNote: { fontFamily: fonts.regular, fontSize: 10, color: "rgba(251,248,241,0.6)", textAlign: "center" },
+  boxTextOn: { color: colors.maroon900 },
   pickRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   pick: { flex: 1, minHeight: 52, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.gold, borderRadius: radius.control, backgroundColor: colors.wizardFill },
   pickName: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },

@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from "react";
+import { useContext, useMemo, useRef, useState } from "react";
+import { SheetDragContext } from "~/components/dragToClose.ts";
 import * as Haptics from "expo-haptics";
 import { SymbolView } from "expo-symbols";
 import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
@@ -15,12 +16,14 @@ type Person = { key: string; name: string };
  * Round setup → Order (owner 2026-12-01): a drop-down with Randomize, and the name cards in playing order. Press and
  * hold a card, then drag it up or down to its spot. `onDragging` lets the page stop scrolling while a card moves.
  */
-export function OrderList({ people, onOrder, onDragging }: { people: Person[]; onOrder: (keys: string[]) => void; onDragging?: (on: boolean) => void }) {
-  const [open, setOpen] = useState(false);
+export function OrderList({ people, onOrder, onDragging, startOpen = false }: { people: Person[]; onOrder: (keys: string[]) => void; onDragging?: (on: boolean) => void; startOpen?: boolean }) {
+  const [open, setOpen] = useState(startOpen);
   const [from, setFrom] = useState<number | null>(null);
   const [to, setTo] = useState<number | null>(null);
   const dy = useRef(new Animated.Value(0)).current;
-  const live = useRef({ from: null as number | null, to: null as number | null, people, onOrder, onDragging });
+  const sheet = useContext(SheetDragContext);
+  const live = useRef({ from: null as number | null, to: null as number | null, people, onOrder, onDragging, sheet });
+  live.current.sheet = sheet;
   live.current.people = people;
   live.current.onOrder = onOrder;
   live.current.onDragging = onDragging;
@@ -32,6 +35,7 @@ export function OrderList({ people, onOrder, onDragging }: { people: Person[]; o
     setFrom(null); setTo(null);
     dy.setValue(0);
     live.current.onDragging?.(false);
+    live.current.sheet?.hold?.(false);
   };
 
   const pan = useMemo(() => PanResponder.create({
@@ -58,6 +62,7 @@ export function OrderList({ people, onOrder, onDragging }: { people: Person[]; o
     live.current.from = i; live.current.to = i;
     setFrom(i); setTo(i);
     live.current.onDragging?.(true);
+    sheet?.hold?.(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
   };
 

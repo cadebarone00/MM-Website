@@ -1,0 +1,109 @@
+import { useMemo, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { SymbolView } from "expo-symbols";
+import { AppModal as Modal } from "~/components/AppModal.tsx";
+import { BackButton } from "~/components/BackButton.tsx";
+import { FullScreenPage } from "~/components/FullScreenPage.tsx";
+import { ScrollView } from "~/components/ScrollView.tsx";
+import { TripCard } from "~/components/trips/TripCard.tsx";
+import { tripDateRange, type GolfTripSummary } from "@/lib/platform/golfTripCreate";
+import { groupTripSeries, type TripSeries } from "@/lib/platform/tripSeries";
+import type { TripCardInfo } from "@/lib/platform/tripCardInfo";
+import { colors, fonts, gutter } from "~/lib/theme.ts";
+
+/**
+ * Trip Archive (project_specs.md "Trips screen: Trip Archive", owner 2026-12-19): past trips, newest first. Same-name trips
+ * across years sit in one stacked "series" card that opens to one row per year.
+ */
+export function TripArchive({ visible, trips, infoOf, onOpenTrip, onClose }: {
+  visible: boolean; trips: GolfTripSummary[]; infoOf: (trip: GolfTripSummary) => TripCardInfo | undefined;
+  onOpenTrip: (trip: GolfTripSummary) => void; onClose: () => void;
+}) {
+  const series = useMemo(() => groupTripSeries(trips), [trips]);
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const open = series.find(s => s.key === openKey && s.trips.length > 1) ?? null;
+  const close = () => { setOpenKey(null); onClose(); };
+  const openTrip = (trip: GolfTripSummary) => { setOpenKey(null); onOpenTrip(trip); };
+
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => open ? setOpenKey(null) : close()}>
+      <FullScreenPage style={styles.page}>
+        <View style={styles.top}>
+          <BackButton onPress={() => open ? setOpenKey(null) : close()} />
+          <View pointerEvents="none" style={styles.titleBox}>
+            <Text accessibilityRole="header" style={styles.title} numberOfLines={1}>{open ? open.name : "Trip Archive"}</Text>
+            {open && <Text style={styles.subtitle}>{yearSpan(open)}</Text>}
+          </View>
+        </View>
+        <ScrollView contentContainerStyle={styles.list}>
+          {open ? open.trips.map(trip => (
+            <View key={trip.id} style={styles.yearRow}>
+              <View style={styles.yearHead}>
+                <Text style={styles.year}>{trip.startDate.slice(0, 4)}</Text>
+                <Text style={styles.yearDates}>{tripDateRange(trip.startDate, trip.endDate)}</Text>
+              </View>
+              <TripCard trip={trip} phase="past" info={infoOf(trip)} onPress={() => openTrip(trip)} />
+            </View>
+          )) : series.map(s => s.trips.length > 1
+            ? <SeriesCard key={s.key} series={s} onPress={() => setOpenKey(s.key)} />
+            : <TripCard key={s.key} trip={s.trips[0]} phase="past" info={infoOf(s.trips[0])} onPress={() => openTrip(s.trips[0])} />)}
+          {!open && !series.length && <Text style={styles.empty}>No past trips</Text>}
+        </ScrollView>
+      </FullScreenPage>
+    </Modal>
+  );
+}
+
+function yearSpan(s: TripSeries): string {
+  return s.firstYear === s.lastYear ? String(s.lastYear) : `${s.firstYear} – ${s.lastYear}`;
+}
+
+/** The "folder": a deck of cards, two edges peeking out under the top card. */
+function SeriesCard({ series, onPress }: { series: TripSeries; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${series.name}, ${series.trips.length} trips`} onPress={onPress}
+      style={({ pressed }) => [styles.deck, pressed && styles.pressed]}>
+      <View style={[styles.edge, styles.edgeBack]} />
+      <View style={[styles.edge, styles.edgeMid]} />
+      <View style={styles.deckTop}>
+        <View style={styles.trophy}><SymbolView name="trophy.fill" size={18} tintColor={colors.goldBright} /></View>
+        <View style={styles.deckText}>
+          <Text style={styles.deckName} numberOfLines={1}>{series.name}</Text>
+          <Text style={styles.deckMeta}>{yearSpan(series)}</Text>
+        </View>
+        <View style={styles.count}>
+          <Text style={styles.countNum}>{series.trips.length}</Text>
+          <Text style={styles.countLabel}>TRIPS</Text>
+        </View>
+        <SymbolView name="chevron.right" size={14} tintColor="rgba(251,248,241,0.6)" />
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.darkBackground },
+  top: { flexDirection: "row", alignItems: "center", minHeight: 44, paddingHorizontal: gutter },
+  titleBox: { position: "absolute", left: 64, right: 64, alignItems: "center" },
+  title: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
+  subtitle: { fontFamily: fonts.regular, fontSize: 13, color: "rgba(251,248,241,0.7)", marginTop: 1 },
+  list: { paddingHorizontal: gutter, paddingTop: 16, paddingBottom: 48, gap: 14 },
+  empty: { textAlign: "center", marginTop: 24, fontFamily: fonts.regular, fontSize: 15, color: colors.cream },
+  pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
+  deck: { paddingBottom: 12 },
+  edge: { position: "absolute", height: 20, borderRadius: 16, borderWidth: 1, borderColor: "rgba(201,168,110,0.35)", backgroundColor: colors.maroon900 },
+  edgeBack: { left: 24, right: 24, bottom: 0, opacity: 0.55 },
+  edgeMid: { left: 12, right: 12, bottom: 6, opacity: 0.8 },
+  deckTop: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 76, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 18, borderWidth: 1, borderColor: "rgba(201,168,110,0.6)", backgroundColor: colors.maroon900 },
+  trophy: { width: 38, height: 38, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(201,168,110,0.14)" },
+  deckText: { flex: 1, minWidth: 0, gap: 2 },
+  deckName: { fontFamily: fonts.bold, fontSize: 19, color: colors.cream },
+  deckMeta: { fontFamily: fonts.regular, fontSize: 14, color: "rgba(251,248,241,0.7)" },
+  count: { alignItems: "center", minWidth: 40 },
+  countNum: { fontFamily: fonts.bold, fontSize: 22, color: colors.goldBright },
+  countLabel: { fontFamily: fonts.capsBold, fontSize: 9, letterSpacing: 1, color: "rgba(251,248,241,0.6)" },
+  yearRow: { gap: 6 },
+  yearHead: { flexDirection: "row", alignItems: "baseline", gap: 10, paddingHorizontal: 4 },
+  year: { fontFamily: fonts.bold, fontSize: 28, color: colors.goldBright },
+  yearDates: { fontFamily: fonts.regular, fontSize: 14, color: "rgba(251,248,241,0.7)" },
+});

@@ -1,3 +1,65 @@
+3D scenery demo (2026-12-19): opens on a view of the whole course (no haze); picking a hole flies down to it.
+
+3D scenery demo (2026-12-19): scripts/scenery/addGeminiPictures.ts takes finished Gemini pictures in any order, works out which square each one is, checks nothing moved, and puts them on the map (public/dev/gemini/*.jpg). Roofs use the Gemini picture too.
+
+3D scenery demo (2026-12-19): traced bunkers are dug into the ground (components/dev/scenery/bunkers.ts): raised lip, steep turf face, sunken sand floor, shadow from the sun. Works with the photo and Gemini pictures.
+
+3D scenery demo (2026-12-19): Gemini pictures now work in even 400 m squares (scripts/scenery/exportSquares.ts saves the USGS photos to out/gemini-squares; finished ones go in public/dev/gemini/pete-dye-square-N.png). Replaces the Download For Gemini button. Trees: very wide scanned trees become small groups, with fuller, rounder crowns.
+
+3D scenery demo (2026-12-19): Gemini handoff: "Download For Gemini" saves a hole's photo square (plus a guide copy with our outlines); a picture saved back as public/dev/gemini/pete-dye-hole-N.png is laid over that square (soft edges, "Gemini Look" switch). GPS still uses our traces.
+
+## Import a trip: auto-send to everyone + accept card on Trips — BUILT (owner approved 2026-12-19)
+**Side:** App + Server (no new SQL)
+
+**What it does:**
+- **Auto-send on import:** tapping **Add Trip** sends every player who has a Balata account their invite straight away (the same invite the Lobby's **Send** button sends today: notification + chat card). No tapping Send one by one. Players without an account still get **Text Invite** in the Lobby.
+- **Accept card on the Trips page:** every invited player sees the trip at the top of **Trips** as a card: trip name, "From {who sent it}" (the invite list has no year), **Join** (gold) / **Decline**.
+  - **Join:** the spot becomes theirs, the rounds go onto their profile (same as today), and the card turns into the normal trip card.
+  - **Decline:** the card goes away.
+- Also shows normal trip invites from friends the same way, so all waiting trips live in one place.
+- **Lobby:** players already sent show **Sent**; the Send button stays for a resend.
+
+**Done looks like:** import a trip with two account players → both get a notification → both see the card on Trips → Join → trip shows in their list and the rounds are on their profile.
+
+## Trips screen: Trip Archive with trip series — BUILT (owner approved 2026-12-19)
+**Side:** App
+- **Trips screen:** only live and upcoming trips (live first). Past trips (end date before today) leave this list.
+- **Trip Archive button** at the bottom of the list: archive-box icon, "Trip Archive", count of past trips, ›. Hidden when there are no past trips.
+- **Archive page** (full page, iOS back button, title "Trip Archive"), newest first.
+- **Trip series (the "folder"):** past trips whose names match once the year is taken out are grouped ("Myrtle Beach 2024" + "Myrtle Beach '25" + "2026 Myrtle Beach" → "Myrtle Beach"). Matching ignores case, a 4-digit year (19xx/20xx), a short year ('25), extra spaces and punctuation.
+  - Shown as a **stacked card**: two card edges peeking out behind it like a deck, series name, year span ("2024 – 2026"), trip count, a small trophy icon.
+  - Tap opens the series: one row per year, newest first (big year number, dates, then the normal trip card); tap a trip to open it.
+  - A name used only once shows as a normal trip card, no folder.
+- No pills, no dots, no sentences. No server change: uses the trip list the screen already loads.
+- Done = live/upcoming only on Trips; archive button opens past trips; same-name trips across years sit in one stacked series that opens to its years; type checks and tests pass.
+
+3D scenery demo (2026-12-19): satellite photo lightly smoothed (tiny blur hides pixels and JPEG blocks) with a little more color and contrast.
+
+3D scenery demo (2026-12-19): realistic trees: leafy crowns (clumps of see-through leaf cards around a dark core, three shapes, slight color mix) and palms with arching leaflet fronds.
+
+3D scenery demo (2026-12-19): default look matches the first demo again (original sky, tree and ground colors, water from the photo); the drawn water only shows with Video Game Look.
+
+3D scenery demo (2026-12-19): back to the real satellite photo with 3D trees and houses on top, now at full USGS detail (0.3 m, fetched in pieces); the drawn course is an optional "Video Game Look" switch; GPS unchanged.
+
+3D scenery demo (2026-12-19): fairways, greens, fringes, first cut, tees and bunkers are now their own 3D surfaces laid on the ground, so edges stay sharp up close instead of blurry.
+
+3D scenery demo (2026-12-19): video-game look like TOURCAST: rough drawn as soft dark green from the photo, our traced fairways, greens, fringes, tees, bunkers and water drawn in clean colors; calmer dark water; darker trees.
+
+3D scenery GPS view at Pete Dye (owner 2026-12-18), demo page /dev/scenery?course=dye: our traced shapes from HQ painted on the 3D ground (plain darker fairways, greens with fringe, sand bunkers, blue water, tees; on/off switch); hole picker 1-18 (or ?hole=N) flies the camera behind the tee looking down the hole; Front / Middle / Back of the green along the line to the green, Reach / Carry for that hole's bunkers and water; tap the ground for "to spot / then to green". Shapes are a saved copy (lib/dev/sceneryDyeShapes.json), not live from HQ yet.
+
+3D scenery for Mission Hills Pete Dye Challenge (owner 2026-12-18): built from the USGS 2021 scan files (6 tiles, downloaded in parallel pieces) with our traced fairways / greens / bunkers / water / tees cut out: 652 buildings, 6,738 trees (672 palms), shown at /dev/scenery?course=dye. The scan reader now sums points into 1 m squares as it reads; buildScenery takes the traced shapes and an optional tree share (%).
+
+## BUILT (owner 2026-12-18): 3D scenery demo, trees and buildings from the USGS laser scan
+**Side:** Website dev page only (demo, runs on the Mac, not the live site or the app yet).
+- Data: USGS 3DEP laser scan "CA_SaltonSea_EarthMRI_3_D21" (public domain, covers Mission Hills, has ground / building / tree labels). Ground photo: the USGS photo we already use.
+- A one-off script pulls only the area around one Mission Hills hole (about 800 x 500 m) and saves a small file: trees (spot, height, crown width, palm or round) and buildings (outline, height, flat or pitched roof). Raw scan is not kept.
+  - Tree height = top of the laser returns minus the ground under them; the tallest points mark each tree.
+  - Buildings = points the scan labels "building": outline traced, height = roof minus ground, roof shape from how the roof slopes.
+- Demo page /dev/scenery: the hole on the photo, 3D trees (palm or round, real height and width) and 3D buildings (real outline and height, photo on the roof, plain stucco walls with window rows), sun, shadows and haze; drag to orbit.
+- New package: laz-perf (reads the laser scan file), used by the script only.
+- Done: the demo shows that hole's real trees and buildings in the right places and sizes; checks pass. About 0.5-1M tokens.
+- Built: Mission Hills itself isn't in the fast online copy of the scan (the government file server was too slow for the raw files), so the demo uses a Palm Desert hole inside it: 129 buildings, 1,441 trees (247 palms). Scripts: scripts/scenery/fetchLidar.ts, buildScenery.ts; page /dev/scenery.
+
 HQ Map tab: the hole checklist moves below the map (in columns) so the map keeps its full width next to the tools panel (owner 2026-12-18).
 
 HQ Map tab: the drawing buttons (Tee, Green, Bunker, Fairway, …) and all their options sit in a panel on the right of the map that stays in view (owner 2026-12-18); narrow screens stack it above the map.
