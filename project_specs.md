@@ -13760,3 +13760,13 @@ Each shows the exact message a player would see.
 **Order to ship:** run the SQL file, deploy the website, then the app build. The server works before the SQL is run (comments just have no tag).
 
 **Follow-ups (not built):** comments on upcoming tee times (makes Pre-round real); the graph on finished trip rounds (needs their hole scores loaded in the trip player card).
+
+## One official 3D model per course — BUILT 2026-12-20 (branch worktree-official-3d, not merged)
+
+**Side:** Website (HQ admin tool) + Server (existing SQL to run)
+
+- Built: the HQ Courses 3D tab shows Cam's whole-course 3D for a top-tier course (Pete Dye) with no way to reach the course kit view; it loads from saved files (`public/course-3d/pete-dye/course.json`, `base.jpg`, `small/*`) and draws only when something changes.
+- Built: Tournament Builder (grandstands with "watches" views, tents, leaderboard, TV tower, flags, tee backdrop), the putt test and Show drawn shapes all work on that 3D; courses not on the list keep the course kit exactly as before; the phone's 3D pages are untouched.
+- Built: saved layouts per course (`course_tournament_setups`) with an admin-checked save and read.
+- Numbers (dev mode, this machine): download about 35 MB before, about 9 MB after; seconds to ready about 51 (busy: 178) before, about 32 after (target of about 5 NOT met, the rest is CPU start-up work); an untouched page draws 0 frames.
+- Owner runs: supabase/course_tournament_setups.sql

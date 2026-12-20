@@ -2,7 +2,7 @@
 
 **Side:** Website (HQ admin tool, `/admin`) + Server (one SQL file that is already written, not yet run). No app change.
 
-**Status:** DRAFT 2026-12-20, waiting on the owner's approval. No code yet.
+**Status:** BUILT 2026-12-20 on branch `worktree-official-3d`, not merged, waiting on the owner's HQ check and on the owner running `supabase/course_tournament_setups.sql`.
 
 **This is project 1 of 2.** Project 2 is the Shot Tracer sim (phone plots shots with club, shape and flight; the desktop flies them on the 3D hole in Player, Free roam, Green and Fan views). Fan view sits the camera in a grandstand, so it needs the grandstands this project lets the owner place. Project 2 gets its own design.
 
