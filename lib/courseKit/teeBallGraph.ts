@@ -88,7 +88,7 @@ function unit(v: World): World {
  */
 export function teeView(tee: Flat, toward: Flat, heightAt: (x: number, z: number) => number): { eye: World; target: World } {
   const d = heading(tee, toward), ahead = Math.min(220, Math.max(80, d.length * 0.7));
-  const ex = tee.x - d.dx * 6, ez = tee.z - d.dz * 6, tx = tee.x + d.dx * ahead, tz = tee.z + d.dz * ahead;
+  const ex = tee.x - d.dx * 9.5, ez = tee.z - d.dz * 9.5, tx = tee.x + d.dx * ahead, tz = tee.z + d.dz * ahead;
   const teeGround = heightAt(tee.x, tee.z);
   return { eye: { x: ex, y: Math.max(teeGround, heightAt(ex, ez)) + 2.4, z: ez }, target: { x: tx, y: teeGround + 7, z: tz } };
 }
