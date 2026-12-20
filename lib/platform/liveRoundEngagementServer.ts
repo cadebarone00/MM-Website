@@ -6,9 +6,11 @@ import { savedRoundForKey, setRoundPost } from "./roundPostsServer.ts";
 import { liveSettingsRow, saveLiveSettings, deleteAllEngagement, postKeyFor } from "./liveRoundSettingsServer.ts";
 import { effectiveRoundSettings, settingsRow, type RoundSettings, type RoundSettingsChange } from "./liveRoundSettings.ts";
 import {
-  COMMENT_MAX, activityLine, canEngage, effectiveSetting, isEngagementSetting, isReaction, isReactionTarget, latestReactions, roundKey, settingChoices, summarize, summaryDue, withRoundSwitch,
+  COMMENT_MAX, activityLine, canEngage, effectiveSetting, isEngagementSetting, isMissingColumn, isReaction, isReactionTarget, latestReactions, roundKey, settingChoices, summarize, summaryDue, withRoundSwitch,
   type Engagement, type EngagementSetting, type LiveComment, type Reaction,
 } from "./liveRoundEngagement.ts";
+import { commentMoment, type CommentPhase } from "./roundCommentMoments.ts";
+import type { LiveRound } from "./liveRounds.ts";
 
 /**
  * Live round reactions + comments (docs/superpowers/specs/2026-12-07-live-round-reactions-comments-design.md). Every read
@@ -87,20 +89,31 @@ export async function loadEngagement(viewerId: string, playerId: string, key: st
   const off: Engagement = { on: false, setting: access.setting, reactions: {}, comments: [] };
   // Off = hidden from everyone, the golfer too, but kept saved (owner 2026-12-08); turning it back on brings them back.
   if (!access.allowed || access.setting === "off") return { ok: true, value: off };
+  type CommentRow = { id: string; author: string; body: string; created_at: string; phase?: string | null; hole?: number | null };
+  const commentRows = async (columns: string) => {
+    const reply = await db().from("live_round_comments").select(columns).in("round_key", discussion.keys).eq("player", playerId).is("deleted_at", null).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(200);
+    return { data: reply.data as unknown as CommentRow[] | null, error: reply.error };
+  };
+  // Each comment's moment (phase + hole, supabase/live_round_comment_moments.sql); before that file is run, without it.
+  const withMoments = async () => {
+    const reply = await commentRows("id, author, body, created_at, phase, hole");
+    return isMissingColumn(reply.error) ? commentRows("id, author, body, created_at") : reply;
+  };
   const [reactions, comments] = await Promise.all([
     db().from("live_round_reactions").select("target, reactor, emoji, created_at").in("round_key", discussion.keys).eq("player", playerId),
-    db().from("live_round_comments").select("id, author, body, created_at").in("round_key", discussion.keys).eq("player", playerId).is("deleted_at", null).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(200),
+    withMoments(),
   ]);
   if (reactions.error || comments.error) {
     const result = failed(reactions.error ?? comments.error);
     return result.code === "not_installed" ? { ok: true, value: off } : result;
   }
-  const rows = ((comments.data ?? []) as { id: string; author: string; body: string; created_at: string }[]).reverse();
+  const rows = (comments.data ?? []).reverse();
   const people = await authors([...new Set(rows.map((r) => r.author))]);
   const list: LiveComment[] = rows.map((r) => {
     const who = people.get(r.author);
+    const phase: CommentPhase | null = r.phase === "pre" || r.phase === "round" || r.phase === "post" ? r.phase : null;
     return { id: r.id, authorId: r.author, name: who?.name ?? "A golfer", username: who?.username ?? null, photoUrl: who?.photoUrl ?? null, body: r.body, at: r.created_at,
-      mine: r.author === viewerId, canDelete: r.author === viewerId || playerId === viewerId };
+      mine: r.author === viewerId, canDelete: r.author === viewerId || playerId === viewerId, phase, hole: phase === "round" ? r.hole ?? null : null };
   });
   return { ok: true, value: { on: true, setting: access.setting, reactions: summarize(latestReactions(reactions.data ?? []), viewerId), comments: list } };
 }
@@ -113,13 +126,16 @@ async function authors(ids: string[]) {
     .map((p) => [p.id, { name: p.display_name?.trim() || p.username || "A golfer", username: p.username ?? null, photoUrl: profilePhotoUrl(p.avatar_path ?? null) }]));
 }
 
-/** Writes only go on the player's current (or just-finished) round, so nobody posts on a made-up round key. */
-async function checkWrite(viewerId: string, playerId: string, key: string): Promise<EngagementResult<null>> {
+/**
+ * Writes only go on the player's current (or just-finished) round, so nobody posts on a made-up round key.
+ * The value is that live round as it stands right now (a comment's hole is stamped from it), or null for a saved round.
+ */
+async function checkWrite(viewerId: string, playerId: string, key: string): Promise<EngagementResult<LiveRound | null>> {
   const access = await engagementAccess(viewerId, playerId, key);
   if (!access.allowed || access.setting === "off") return refused("Reactions and comments are off for this round.");
   // The live round now, or one of their saved rounds (round posts: comments keep going after the round, owner 2026-12-07).
   const round = await loadPlayerLiveRound(playerId);
-  if (round && roundKey(round) === key) return { ok: true, value: null };
+  if (round && roundKey(round) === key) return { ok: true, value: round };
   if (await savedRoundForKey(playerId, key).catch(() => null)) return { ok: true, value: null };
   return refused("This round isn't live anymore.");
 }
@@ -150,7 +166,12 @@ export async function comment(viewerId: string, playerId: string, key: string, b
   const discussion = await discussionKeys(playerId, key);
   const ok = await checkWrite(viewerId, playerId, discussion.canonical);
   if (!ok.ok) return ok;
-  const { error } = await db().from("live_round_comments").insert({ round_key: discussion.canonical, player: playerId, author: viewerId, body: text });
+  // The server stamps the moment (owner 2026-12-20): the hole being played right now, or post-round. It never changes later.
+  const moment = commentMoment(ok.value);
+  const row = { round_key: discussion.canonical, player: playerId, author: viewerId, body: text };
+  let { error } = await db().from("live_round_comments").insert({ ...row, phase: moment.phase, hole: moment.hole });
+  // supabase/live_round_comment_moments.sql not run yet: save the comment without its moment.
+  if (isMissingColumn(error)) ({ error } = await db().from("live_round_comments").insert(row));
   return error ? failed(error) : { ok: true, value: null };
 }
 

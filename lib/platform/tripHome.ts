@@ -277,7 +277,9 @@ export function tripHomeView(data: TripHomeData, now: string, momentum: Momentum
     slides: homeSlides(going, now, data.flightSummary),
     mom: { travel, arrivalDay: draft.startDate, plans: going ?? [], rounds, afterRound },
     livePath: tapInPath(savedTrip.trip.watch_code),
-    roster: { players, teams, slots, unassigned, allotted, showInvite: !homeRosterFull(players.length, allotted, !!teams) },
+    roster: { players, teams, slots, unassigned, allotted,
+      // With team spots on show, the invite link stays until every one is taken (owner 2026-12-20).
+      showInvite: slots ? slots.some((team) => team.open > 0) : !homeRosterFull(players.length, allotted, !!teams) },
     drafts: competitionTypes ? homeDrafts({ setup, competitionTypes, team: competitive ? savedTeamDraft(setup, types?.team ?? null) : undefined, players: draftPlayers, rounds: competitive ? rounds : [],
       playedThrough: afterRound, teamNames, now }) : null,
     rateVisits: travel ? placesToRate(travel.items

@@ -13,7 +13,11 @@ const RUNDOWN = 286;
 
 export type PanelButtonSpec = { label: string; onPress(): void; primary?: boolean; disabled?: boolean };
 /** What the bottom panel shows: a title (a question's is big and centered), a hint, then rows of buttons. */
-export type Panel3d = { title?: string; question?: boolean; hint?: string; rows: PanelButtonSpec[][] };
+export type Panel3d = {
+  title?: string; question?: boolean; hint?: string; rows: PanelButtonSpec[][];
+  /** A small text button at the top right of the body (Edit Shot), when there is no title. */
+  link?: PanelButtonSpec;
+};
 
 /**
  * The GPS hole screen's full-screen layout over the 3D hole (design addendum): the map fills the screen, the header
@@ -60,6 +64,14 @@ export function GpsHole3dLayout({ map, heading, status, live, note, moves, panel
           <View style={styles.body}>
             {panel.title ? <Text style={panel.question ? styles.question : styles.title} accessibilityRole="header">{panel.title}</Text> : null}
             {panel.hint ? <Text style={styles.hint}>{panel.hint}</Text> : null}
+            {panel.link && !panel.title ? (
+              <View style={styles.linkRow}>
+                <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!panel.link.disabled }} disabled={panel.link.disabled} hitSlop={8}
+                  onPress={panel.link.onPress} style={({ pressed }) => [styles.link, panel.link?.disabled && styles.disabled, pressed && styles.pressed]}>
+                  <Text style={styles.linkText}>{panel.link.label}</Text>
+                </Pressable>
+              </View>
+            ) : null}
             <View style={styles.rows}>
               {panel.rows.map((row, r) => (
                 <View key={r} style={styles.row}>{row.map((b) => <PanelButton key={b.label} {...b} />)}</View>
@@ -115,6 +127,9 @@ const styles = StyleSheet.create({
   hint: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.cream },
   question: { fontFamily: fonts.bold, fontSize: 28, color: colors.cream, textAlign: "center" },
   row: { flexDirection: "row", gap: 10 },
+  linkRow: { height: 30, flexDirection: "row", justifyContent: "flex-end" },
+  link: { height: 30, paddingHorizontal: 4, justifyContent: "center" },
+  linkText: { fontFamily: fonts.bold, fontSize: 15, color: colors.tripGold, textDecorationLine: "underline" },
   button: { flex: 1, height: 46, borderRadius: radius.control, alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },
   primary: { backgroundColor: colors.gold },
   secondary: { borderWidth: 1, borderColor: colors.tripBorder },

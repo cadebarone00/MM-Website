@@ -46,12 +46,23 @@ test("missing organizer minutes default to 10", () => {
   assert.ok(session.rounds.every(r => r.type === "Response"));
 });
 
-test("Response mock: the player places and submits for both teams", () => {
+test("Response mock: each pick hands the turn over, no Submit", () => {
   const base = mockBaseFromBox(fixture());
-  let s = run("Response", null, [{ action: "start" }, { action: "place", round: "0-0", match: 0, team: 0, slot: 0, player: "a2" }, { action: "submit" }], base);
+  let s = run("Response", null, [{ action: "start" }, { action: "place", round: "0-0", match: 0, team: 0, slot: 0, player: "a2" }], base);
   assert.equal(mockResponse(base, "Response", s, T0).turn?.team, 1);
-  s = run("Response", s, [{ action: "place", round: "0-0", match: 0, team: 1, slot: 0, player: "b3" }, { action: "submit" }], base);
+  s = run("Response", s, [{ action: "place", round: "0-0", match: 0, team: 1, slot: 0, player: "b3" }], base);
   assert.deepEqual(mockResponse(base, "Response", s, T0).turn, { round: "0-0", match: 1, team: 1, opening: true });
+});
+
+test("Response mock in pairs: the turn waits for the second player, and the last pick finishes it", () => {
+  const base = mockBaseFromBox(fixture({ rounds: [round("0-0", 1, { matches: 1, perSide: 2 })] }));
+  const place = (team: 0 | 1, slot: number, player: string) => ({ action: "place" as const, round: "0-0", match: 0, team, slot, player });
+  let s = run("Response", null, [{ action: "start" }, place(0, 0, "a1")], base);
+  assert.equal(mockResponse(base, "Response", s, T0).turn?.team, 0);
+  s = run("Response", s, [place(0, 1, "a2")], base);
+  assert.equal(mockResponse(base, "Response", s, T0).turn?.team, 1);
+  s = run("Response", s, [place(1, 0, "b1"), place(1, 1, "b2")], base);
+  assert.equal(mockResponse(base, "Response", s, T0).completed, true);
 });
 
 test("Ranks mock: both teams lock in, then confirm", () => {

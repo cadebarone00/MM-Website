@@ -151,7 +151,10 @@ function TripLiveCard({ tripId, profileId, card }: { tripId: string; profileId: 
   const live = watch.status === "live" && roundKey(watch.round) === `trip:${tripId}:${card.match.round}` ? watch.round : null;
   // The comments box is there from the start and while another round's load (owner 2026-12-13): empty, same size.
   const engagement = useEngagement(profileId, `trip:${tripId}:${shownRound}`);
-  const engagementUi = useEngagementUi(engagement, !engagement.engagement);
+  // The comments page's round graph (owner 2026-12-20) needs hole scores, which are only in hand for the round being
+  // played right now. Another round (yesterday's, Round 1 while on Round 2): tags, no graph, until those scores load here.
+  const commentsRound = live && shownRound === card.match.round ? { holes: live.holes, final: live.status === "final", parsKnown: live.parsKnown } : null;
+  const engagementUi = useEngagementUi(engagement, !engagement.engagement, commentsRound);
   return <TripPlayerCardBody atmosphericStats {...card} {...engagementUi} onRoundChange={setShownRound} course={live?.course || card.match.course}
     holeStats={live?.holes} statsTracking={live?.tracked} graphParsKnown={live?.parsKnown ?? false} />;
 }

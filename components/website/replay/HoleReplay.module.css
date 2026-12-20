@@ -1,0 +1,46 @@
+/* Website replay (components/website/replay/HoleReplay.tsx): the dashboard's maroon, cream and gold, in Spectral. */
+.page{--ink:#240001;--muted:color-mix(in srgb,#240001 62%,transparent);--gold:#b8955a;--line:color-mix(in srgb,#240001 14%,transparent);
+  padding:24px 16px 40px;max-width:1280px;margin:0 auto;color:var(--ink);font-family:var(--font-spectral),Georgia,serif;box-sizing:border-box}
+.head h1{margin:0;font:600 28px/1.15 var(--font-spectral),Georgia,serif}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;margin:6px 0 0;color:var(--muted);font-size:16px}
+.meta span:first-child{color:var(--ink);font-weight:600}
+
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;margin-top:18px;align-items:start}
+.stageColumn{min-width:0}
+.scene{position:relative;height:min(64vh,620px);min-height:340px;border-radius:12px;overflow:hidden;background:#1d0b11;border:1px solid var(--line)}
+.canvas{position:absolute;inset:0}
+.canvas canvas{display:block}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;margin:0;padding:16px;
+  background:color-mix(in srgb,#1d0b11 70%,transparent);color:#fbf8f1;font-size:18px;text-align:center}
+.overlay p{margin:0}
+
+.controls{display:flex;flex-wrap:wrap;gap:10px 16px;margin-top:12px}
+.group{display:flex;flex-wrap:wrap;gap:6px}
+.button{min-height:38px;padding:0 14px;border:1px solid color-mix(in srgb,#240001 22%,transparent);border-radius:999px;background:#fbf8f1;color:var(--ink);
+  font:600 15px/1 var(--font-spectral),Georgia,serif;cursor:pointer}
+.button:hover:not(:disabled){border-color:var(--gold)}
+.button[aria-pressed=true]{background:#240001;border-color:#240001;color:#f3e3bf}
+.button:disabled{opacity:.45;cursor:default}
+.button:focus-visible,.shot:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.overlay .button{background:#fbf8f1}
+
+.list{min-width:0;border:1px solid var(--line);border-radius:12px;background:#fffdf8;padding:8px;max-height:min(64vh,620px);overflow-y:auto;box-sizing:border-box}
+.note{margin:8px;color:var(--muted);font-size:16px;line-height:1.4}
+.shots{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.shot{display:grid;grid-template-columns:32px minmax(0,1fr) auto;grid-template-areas:"n club finish" "n detail detail";gap:2px 10px;align-items:center;width:100%;
+  padding:10px;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+.shot:hover:not(:disabled){background:color-mix(in srgb,#b8955a 10%,transparent)}
+.shot[aria-current=true]{border-color:var(--gold);background:color-mix(in srgb,#b8955a 16%,transparent)}
+.shot:disabled{cursor:default;color:var(--muted)}
+.number{grid-area:n;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#240001;color:#f3e3bf;font-weight:700;font-size:14px}
+.club{grid-area:club;font-weight:600;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.finish{grid-area:finish;font-size:15px;display:inline-flex;gap:6px;align-items:center}
+.link{color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-color:var(--gold);text-underline-offset:3px}
+.penalty{color:#a3261f;font-weight:700}
+.detail{grid-area:detail;display:flex;flex-wrap:wrap;gap:2px 14px;color:var(--muted);font-size:14px}
+
+@media (max-width:900px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+  .scene{height:56vh;min-height:300px}
+  .list{max-height:none}
+}

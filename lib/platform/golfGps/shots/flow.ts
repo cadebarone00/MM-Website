@@ -1,5 +1,6 @@
 import type { CourseMapFeature } from "../courseMap/features";
 import type { GolfCoordinate } from "../domain";
+import { APEX_MAX_FEET, APEX_MIN_FEET, CLUBS, type Club } from "./flight";
 import { lieAt } from "./lie";
 import { isWholeScore, pinDistance, shotStart, type HoleShots, type Lie, type Shot } from "./model";
 import { MAX_SHOTS_PER_HOLE } from "./parse";
@@ -50,7 +51,42 @@ export type HoleAction =
   | { type: "typed_strokes"; strokes: number }
   | { type: "move"; index: number; point: GolfCoordinate }
   | { type: "undo" }
-  | { type: "keep_editing" };
+  | { type: "keep_editing" }
+  /** Shot details for shot `index`: the club hit, the height and the shape (null clears that field). */
+  | { type: "details"; index: number; club: Club | null; apexFeet: number | null; curve: number | null };
+
+/**
+ * Can shot `index` have shot details? It needs a spot (not a lost ball) and must not be a putt (played from a stored
+ * "green" lie). A penalty shot can: it flew somewhere.
+ */
+export function detailsAllowed(hole: HoleShots, index: number): boolean {
+  const shot = hole.shots[index];
+  return !!shot && !!shot.end && shotStart(hole, index).lie !== "green";
+}
+
+/** Shot `index` can have shot details and has no club yet: the shot details sheet offers itself for it. */
+export function needsDetails(hole: HoleShots, index: number): boolean {
+  return detailsAllowed(hole, index) && hole.shots[index].club === undefined;
+}
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+/** Shot `index` with its details set (or cleared). Nothing that counts toward the score changes. */
+function withDetails(flow: HoleFlow, action: Extract<HoleAction, { type: "details" }>): HoleFlow {
+  const { hole } = flow;
+  if (!detailsAllowed(hole, action.index)) return flow;
+  // An unknown club name is refused (the sheet only offers CLUBS); a height or shape that is not a number clears it.
+  if (action.club !== null && !(CLUBS as readonly string[]).includes(action.club)) return flow;
+  const shot: Shot = { ...hole.shots[action.index] };
+  if (action.club === null) delete shot.club;
+  else shot.club = action.club;
+  if (action.apexFeet === null || !Number.isFinite(action.apexFeet)) delete shot.apexFeet;
+  else shot.apexFeet = clamp(action.apexFeet, APEX_MIN_FEET, APEX_MAX_FEET);
+  if (action.curve === null || !Number.isFinite(action.curve)) delete shot.curve;
+  else shot.curve = clamp(action.curve, -1, 1);
+  const shots = hole.shots.map((s, i) => (i === action.index ? shot : s));
+  return { ...flow, hole: { ...hole, shots } };
+}
 
 /** Putting = the spot the next shot is played from is a stored "green" lie. */
 const isPutting = (hole: HoleShots) => hole.shots.length > 0 && shotStart(hole, hole.shots.length).lie === "green";
@@ -129,6 +165,10 @@ export function holeStep(flow: HoleFlow, action: HoleAction, features: CourseMap
     case "answer":
     case "choose":
       return flow;
+
+    case "details":
+      // Allowed on a finished hole too (it never changes the score); ignored while a question is open (above).
+      return withDetails(flow, action);
 
     case "penalty":
       return penaltyAllowed(flow) ? { ...flow, prompt: { kind: "penalty" } } : flow;

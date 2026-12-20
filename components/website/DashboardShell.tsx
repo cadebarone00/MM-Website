@@ -22,6 +22,7 @@ const GROUPS = (q: string): Item[][] => [
   [
     { area: "stats", label: "Stats", icon: BarChart3, href: `/dashboard/stats${q}` },
     { area: "history", label: "History", icon: Flag, href: `/dashboard/history${q}` },
+    { label: "Replay", icon: Flag, href: `/dashboard/replay${q}` },
   ],
   [
     { area: "trips", label: "Golf trips", icon: Plane, href: `/dashboard/trips${q}` },

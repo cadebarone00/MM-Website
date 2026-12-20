@@ -56,7 +56,7 @@ export function sceneryFacing(ends: HoleEnds[], lngLat: Position): number | null
  */
 export function createSceneryStage(host: HTMLElement, file: WholeCourseFile, view: CourseView, onReady: () => void, onFailed: () => void): CourseStage & { overview(): void; tools: StageTools } {
   const scenery = startScenery(host, file.scenery, file.shapes, undefined, { photo: file.photo, pictures: file.pictures, ready: onReady, failed: onFailed });
-  const tools = scenery.tools;
+  const tools = scenery.stageTools;
   if (!tools) { scenery.dispose(); throw new Error("The scene did not hand out its stage tools"); }
   // Anything that fails after the scene is up (odd view data) must not leave its canvas and graphics context behind.
   try { return stageOn(host, view, scenery, tools); } catch (error) { scenery.dispose(); throw error; }

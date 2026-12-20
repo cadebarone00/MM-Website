@@ -6,17 +6,19 @@ import type { FriendInviteList } from "@/lib/platform/eventInvites";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SearchBar, SearchNote, SearchRow } from "~/components/Search.tsx";
-import { apiJson } from "~/lib/api.ts";
+import { apiGet, apiJson } from "~/lib/api.ts";
 import { colors, fonts, lift } from "~/lib/theme.ts";
 
+export type InvitePick = { id: string; name: string; username: string | null; photoUrl?: string | null };
 type Person = { id: string; name: string; username: string | null; photoUrl?: string | null };
 type State = "none" | "sending" | "invited" | "joined";
 
 /**
  * Invite your friends in the app (owner 2026-12-15): under the trip link, a search bar (friends or any @username) and
  * Suggested = my friends, each row like the Friends list with an Invite button. Sends the normal trip invite (Messages card, Activity, notification).
+ * Trip builder (owner 2026-12-20): there's no trip yet, so `picks` / `onPicks` hold who to invite; Create Trip sends them.
  */
-export function CrewInvites({ tripId }: { tripId: string }) {
+export function CrewInvites({ tripId, picks, onPicks }: { tripId: string; picks?: undefined; onPicks?: undefined } | { tripId?: undefined; picks: InvitePick[]; onPicks: (picks: InvitePick[]) => void }) {
   const [friends, setFriends] = useState<Person[] | null>(null);
   const [state, setState] = useState<Record<string, State>>({});
   const [query, setQuery] = useState("");
@@ -24,6 +26,11 @@ export function CrewInvites({ tripId }: { tripId: string }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!tripId) {
+      void apiGet<{ friends?: Person[] }>("/api/app/profile?view=friends").then((reply) =>
+        setFriends(reply.ok ? (reply.data.friends ?? []).map(({ id, name, username, photoUrl }) => ({ id, name, username, photoUrl })) : []));
+      return;
+    }
     void apiJson<{ list?: FriendInviteList }>(`/api/app/invites/friends?kind=trip&id=${encodeURIComponent(tripId)}`).then((reply) => {
       const list = reply.ok ? reply.body.list?.friends ?? [] : [];
       setFriends(list);
@@ -43,6 +50,11 @@ export function CrewInvites({ tripId }: { tripId: string }) {
   }, [words]);
 
   async function invite(person: Person) {
+    if (picks) {
+      Haptics.selectionAsync().catch(() => {});
+      onPicks(picks.some((p) => p.id === person.id) ? picks.filter((p) => p.id !== person.id) : [...picks, { id: person.id, name: person.name, username: person.username, photoUrl: person.photoUrl }]);
+      return;
+    }
     if (state[person.id] && state[person.id] !== "none") return;
     Haptics.selectionAsync().catch(() => {});
     setError(null);
@@ -58,15 +70,19 @@ export function CrewInvites({ tripId }: { tripId: string }) {
     const w = words.replace(/^@/, "").toLowerCase();
     return !w || p.name.toLowerCase().includes(w) || (p.username ?? "").toLowerCase().includes(w);
   };
-  const shownFriends = (friends ?? []).filter(match);
-  const friendIds = new Set((friends ?? []).map((f) => f.id));
+  // Someone picked who isn't a friend stays in the list, so they can be taken off again.
+  const known = [...(picks ?? []).filter((p) => !(friends ?? []).some((f) => f.id === p.id)), ...(friends ?? [])];
+  const shownFriends = known.filter(match);
+  const friendIds = new Set(known.map((f) => f.id));
   const others = (found ?? []).filter((p) => !friendIds.has(p.id));
 
   const row = (p: Person) => {
+    const picked = !!picks?.some((x) => x.id === p.id);
     const s = state[p.id] ?? "none";
-    return <LiftedBox key={p.id} style={styles.card}>
+    return <LiftedBox key={p.id} style={styles.card} contentStyle={styles.cardContent}>
       <SearchRow compact goldSubtitle title={p.name} subtitle={p.username ? `@${p.username}` : undefined} person={{ name: p.name, photoUrl: p.photoUrl }}
-        end={s === "none" ? <Pressable accessibilityRole="button" accessibilityLabel={`Invite ${p.name}`} onPress={() => void invite(p)} hitSlop={6} style={styles.invite}>
+        end={picked ? <Pressable accessibilityRole="button" accessibilityLabel={`Don't invite ${p.name}`} onPress={() => void invite(p)} hitSlop={6}><Text style={styles.done}>Invited</Text></Pressable>
+          : s === "none" ? <Pressable accessibilityRole="button" accessibilityLabel={`Invite ${p.name}`} onPress={() => void invite(p)} hitSlop={6} style={styles.invite}>
           <LinearGradient pointerEvents="none" colors={[colors.maroon500, colors.maroon700]} style={StyleSheet.absoluteFill} />
           <Text style={styles.inviteText}>Invite</Text>
         </Pressable>
@@ -81,7 +97,7 @@ export function CrewInvites({ tripId }: { tripId: string }) {
     <ScrollView style={styles.list} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
       {!words && <Text style={styles.heading}>Suggested</Text>}
       {friends === null ? <SearchNote>Loading your friends…</SearchNote> : shownFriends.map(row)}
-      {friends !== null && !words && !friends.length && <SearchNote>No friends yet. Search by @username.</SearchNote>}
+      {friends !== null && !words && !known.length && <SearchNote>No friends yet. Search by @username.</SearchNote>}
       {words && others.length > 0 && <Text style={styles.heading}>Players</Text>}
       {others.map(row)}
       {words && found !== null && !shownFriends.length && !others.length && <SearchNote>{`No golfers match “${words}”.`}</SearchNote>}
@@ -95,6 +111,7 @@ const styles = StyleSheet.create({
   content: { gap: 8, paddingBottom: 12 },
   heading: { fontFamily: fonts.bold, fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase", color: colors.goldBright, marginTop: 4 },
   card: { alignSelf: "stretch" },
+  cardContent: { paddingHorizontal: 12 },
   invite: { minWidth: 72, height: 32, borderRadius: 6, overflow: "hidden", alignItems: "center", justifyContent: "center", paddingHorizontal: 12, backgroundColor: colors.maroon500, ...lift.tightShadow },
   inviteText: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
   done: { minWidth: 72, textAlign: "center", fontFamily: fonts.semibold, fontSize: 14, color: colors.searchMuted },

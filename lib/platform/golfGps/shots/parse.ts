@@ -1,4 +1,5 @@
 import type { GolfCoordinate } from "../domain";
+import { APEX_MAX_FEET, APEX_MIN_FEET } from "./flight";
 import { isWholeScore, type HoleEnding, type HoleShots, type Lie, type Shot } from "./model";
 
 export const MAX_SHOTS_PER_HOLE = 30;
@@ -8,6 +9,7 @@ const LIES: readonly string[] = ["tee", "fairway", "rough", "fringe", "green", "
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isLie = (v: unknown): v is Lie => typeof v === "string" && LIES.includes(v);
+const isNumberIn = (v: unknown, min: number, max: number): v is number => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
 
 /** A real spot on earth (same rules as a tee or pin marker). null = not one. */
 function parseCoordinate(raw: unknown): GolfCoordinate | null {
@@ -60,6 +62,9 @@ function parseShot(raw: unknown): Shot | null {
 
   // Projects 2 and 3: kept when valid, dropped (not refused) when not.
   if (typeof raw.club === "string" && raw.club.length <= MAX_CLUB_LENGTH) shot.club = raw.club;
+  // Shot details (flight.ts): the height slider's range and the shape slider's range.
+  if (isNumberIn(raw.apexFeet, APEX_MIN_FEET, APEX_MAX_FEET)) shot.apexFeet = raw.apexFeet;
+  if (isNumberIn(raw.curve, -1, 1)) shot.curve = raw.curve;
   if (raw.flight === "low" || raw.flight === "stock" || raw.flight === "high") shot.flight = raw.flight;
   if (raw.shape === "straight" || raw.shape === "fade" || raw.shape === "draw") shot.shape = raw.shape;
   if (typeof raw.curveYards === "number" && Number.isFinite(raw.curveYards)) shot.curveYards = raw.curveYards;

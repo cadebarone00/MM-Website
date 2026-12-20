@@ -47,7 +47,13 @@ export function mockAct(base: MockBase, type: MockType, state: BoxState | null, 
   const team: Side | null = "team" in input ? input.team : input.action === "submit" && state ? boxTurn(session, state.spots)?.team ?? null : null;
   // No captains passed: the mock player is both captains, so the real captains don't need to be set.
   const out = applyBox(session, base.rosters, state, mockViewer(base, team), input, now, random);
-  return { state: out.state, error: out.error };
+  if (out.error || !out.state || type !== "Response" || input.action !== "place") return { state: out.state, error: out.error };
+  // No Submit in a mock (owner 2026-12-20): the pick that fills the single / pairing hands the turn over by itself.
+  const turn = boxTurn(session, out.state.spots);
+  const placed = turn ? out.state.spots.filter(spot => spot.round === turn.round && spot.match === turn.match && spot.team === turn.team).length : 0;
+  if (!turn || placed < session.rounds.find(round => round.key === turn.round)!.perSide) return { state: out.state, error: null };
+  const sent = applyBox(session, base.rosters, out.state, mockViewer(base, turn.team), { action: "submit" }, now, random);
+  return { state: sent.error ? out.state : sent.state, error: null };
 }
 
 /** Timers run out exactly as on the server. Returns the same object when nothing changed. */

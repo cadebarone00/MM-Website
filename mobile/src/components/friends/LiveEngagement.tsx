@@ -1,6 +1,8 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { HoldMenu, holdMenusBuilt } from "~/components/HoldMenu.tsx";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { commentsAtStop, momentTag, scrubStops, type GraphHole } from "@/lib/platform/roundCommentMoments";
+import { RoundCommentsGraph } from "~/components/friends/RoundCommentsGraph.tsx";
 import { showActionSheet } from "~/lib/actionSheet";
 import { Keyboard, LayoutAnimation, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -62,7 +64,11 @@ export function CommentsBox({ comments, onOpen, onWrite, loading = false }: { co
         </View>
         <View style={styles.boxLines}>
           {loading ? null : newest.length ? newest.map((c) => (
-            <Text key={c.id} style={styles.boxLine} numberOfLines={1}><Text style={styles.boxName}>{firstName(c.name)} </Text>{c.body}</Text>
+            <View key={c.id} style={styles.boxRow}>
+              <Text style={[styles.boxLine, styles.boxName]} numberOfLines={1}>{firstName(c.name)}</Text>
+              <MomentChip comment={c} />
+              <Text style={[styles.boxLine, { flex: 1 }]} numberOfLines={1}>{c.body}</Text>
+            </View>
           )) : <Text style={styles.boxEmpty}>No comments yet.</Text>}
         </View>
       </Pressable>
@@ -75,25 +81,58 @@ export function CommentsBox({ comments, onOpen, onWrite, loading = false }: { co
   );
 }
 
+/** The hole a comment was written on, next to the name (owner 2026-12-20): PRE, H4, POST. Always the same width; empty for old comments. */
+function MomentChip({ comment }: { comment: LiveComment }) {
+  const styles = useStyles();
+  const tag = momentTag(comment);
+  return <Text style={styles.chip} numberOfLines={1} accessibilityLabel={tag ? chipLabel(comment) : undefined}>{tag ?? ""}</Text>;
+}
+const chipLabel = (c: LiveComment) => (c.phase === "pre" ? "Before the round" : c.phase === "post" ? "After the round" : `Hole ${c.hole}`);
+
+/** The round a comments page belongs to: its holes in play order, for the graph. No pars = no graph. */
+export type CommentsRound = { holes: GraphHole[]; final: boolean; parsKnown: boolean };
+type CommentsTab = "round" | "pre" | "post" | "all";
+const TAB_LABEL: Record<CommentsTab, string> = { round: "Round", pre: "Pre-round", post: "Post-round", all: "All" };
+
 /**
  * The full thread, full screen (owner 2026-12-13): newest at the bottom, the write bar right on top of the keyboard
  * (280 max), long-press a comment to delete or report it. From "Say something?" it opens with the keyboard up.
+ * Owner 2026-12-20 (docs/superpowers/specs/2026-12-20-round-comments-graph-design.md): tabs Round / Pre-round /
+ * Post-round / All. Round = the round graph with a line you drag; the comments up to that hole show under it.
  */
-export function CommentsSheet({ comments, onClose, onSend, onDelete, onReport, problem, focusComposer = false }: {
+export function CommentsSheet({ comments, onClose, onSend, onDelete, onReport, problem, focusComposer = false, round = null }: {
   comments: LiveComment[]; focusComposer?: boolean; onClose: () => void; onSend: (body: string) => Promise<boolean>; onDelete: (id: string) => void; onReport: (id: string) => void; problem: string | null;
+  round?: CommentsRound | null;
 }) {
   const styles = useStyles();
+  const hasGraph = !!round && round.parsKnown && round.holes.length > 0;
+  const hasPre = comments.some((c) => c.phase === "pre");
+  const tabs: CommentsTab[] = [...(hasGraph ? ["round" as const] : []), ...(hasPre ? ["pre" as const] : []), "post", "all"];
+  // Until a tab is tapped it's Round when there's a graph (also when the round only loads a moment after the page opens).
+  const [picked, setPicked] = useState<CommentsTab | null>(null);
+  const tab = picked && tabs.includes(picked) ? picked : hasGraph ? "round" : "all";
+  const stops = useMemo(() => (hasGraph ? scrubStops(round!.holes, comments, round!.final) : []), [hasGraph, round, comments]);
+  // The drag line starts at the far right (everything so far) and stays there as the round goes on, until it's dragged back.
+  const [stopAt, setStopAt] = useState<number | null>(null);
+  const stopIndex = stopAt === null ? stops.length - 1 : Math.min(stopAt, stops.length - 1);
+  const onStop = (index: number) => setStopAt(index >= stops.length - 1 ? null : index);
+  // Parked at the far right = everything, like the page always was: old comments with no hole too, and a comment the
+  // server saved without one (its SQL not run yet), so nothing ever looks lost. Dragged back = only up to that stop.
+  const shown = tab === "round" ? (stopAt === null || !stops.length ? comments : commentsAtStop(comments, stops[stopIndex], round!.holes))
+    : tab === "all" ? comments : comments.filter((c) => c.phase === tab);
   const [text, setText] = useState("");
   const inputRef = useRef<React.ElementRef<typeof TextInput>>(null);
   const [sending, setSending] = useState(false);
   const lift = useKeyboardLift();
+  const typing = useKeyboardUp();
   const glass = useGlass();
   const thread = useRef<React.ElementRef<typeof ScrollView>>(null);
   const send = async () => {
     const body = text.trim();
     if (!body || sending) return;
     setSending(true);
-    if (await onSend(body)) setText("");
+    // Sent: back to the far right so my comment is in view.
+    if (await onSend(body)) { setText(""); setStopAt(null); }
     setSending(false);
   };
   const more = (c: LiveComment) => showActionSheet({ title: "Comment", message: c.body, choices: [
@@ -110,8 +149,17 @@ export function CommentsSheet({ comments, onClose, onSend, onDelete, onReport, p
             <Text style={styles.sheetTitle} accessibilityRole="header">Comments</Text>
             <Pressable accessibilityRole="button" onPress={onClose} hitSlop={8}><Text style={styles.done}>Done</Text></Pressable>
           </View>
+          <View style={styles.tabs} accessibilityRole="tablist" accessibilityLabel="Choose comments">
+            {tabs.map((key) => (
+              <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: tab === key }} onPress={() => setPicked(key)} style={[styles.tab, tab === key && styles.tabOn]}>
+                <Text style={[styles.tabText, tab === key && styles.tabTextOn]}>{TAB_LABEL[key]}</Text>
+              </Pressable>
+            ))}
+          </View>
+          {/* Typing: the graph steps aside so the comments still fit above the keyboard on a small phone. */}
+          {tab === "round" && !typing && <RoundCommentsGraph holes={round!.holes} comments={comments} stops={stops} stopIndex={stopIndex} onStop={onStop} />}
           <ScrollView ref={thread} contentContainerStyle={styles.thread} keyboardDismissMode="interactive" onContentSizeChange={() => thread.current?.scrollToEnd({ animated: false })}>
-            {comments.length ? comments.map((c) => (
+            {shown.length ? shown.map((c) => (
               <HoldMenu key={c.id} actions={[
                 ...(c.canDelete ? [{ label: "Delete", icon: "trash" as const, destructive: true, onPress: () => onDelete(c.id) }] : []),
                 ...(!c.mine ? [{ label: "Report", icon: "exclamationmark.bubble" as const, onPress: () => onReport(c.id) }] : []),
@@ -119,12 +167,16 @@ export function CommentsSheet({ comments, onClose, onSend, onDelete, onReport, p
               <Pressable onLongPress={holdMenusBuilt ? undefined : () => more(c)} accessibilityHint="Long press to delete or report" style={styles.comment}>
                 <Avatar name={c.name} photoUrl={c.photoUrl} size={32} />
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={styles.commentName}>{c.name} <Text style={styles.commentTime}>{ago(c.at)}</Text></Text>
+                  <View style={styles.commentHead}>
+                    <Text style={[styles.commentName, { flexShrink: 1 }]} numberOfLines={1}>{c.name}</Text>
+                    <MomentChip comment={c} />
+                    <Text style={styles.commentTime}>{ago(c.at)}</Text>
+                  </View>
                   <Text style={styles.commentBody}>{c.body}</Text>
                 </View>
               </Pressable>
               </HoldMenu>
-            )) : <Text style={styles.boxEmpty}>No comments yet. Be the first.</Text>}
+            )) : <Text style={styles.boxEmpty}>{tab === "pre" || tab === "post" ? "No comments yet." : tab === "round" && comments.length && stopAt !== null ? "No comments yet at this point." : "No comments yet. Be the first."}</Text>}
           </ScrollView>
           {problem ? <Text accessibilityRole="alert" style={styles.problem}>{problem}</Text> : null}
           <View style={styles.compose}>
@@ -162,6 +214,17 @@ function useKeyboardLift() {
   return lift;
 }
 
+/** Is the keyboard up? (iPhone and Android.) */
+function useKeyboardUp() {
+  const [up, setUp] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", () => setUp(true));
+    const hide = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide", () => setUp(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+  return up;
+}
+
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 function ago(at: string): string {
   const minutes = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 60000));
@@ -190,7 +253,16 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   boxCount: { fontFamily: fonts.semibold, fontSize: 12, color: cream(0.6) },
   boxLines: { height: BOX_LINE * 4 },
   boxLine: { height: BOX_LINE, fontFamily: fonts.regular, fontSize: 13, lineHeight: BOX_LINE, color: colors.cream },
-  boxName: { fontFamily: fonts.bold },
+  boxName: { fontFamily: fonts.bold, maxWidth: 96 },
+  boxRow: { height: BOX_LINE, flexDirection: "row", alignItems: "center" },
+  // The hole tag: one fixed width (fits "POST") so names and comments line up whatever the tag, or with none.
+  chip: { width: 38, textAlign: "center", fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.4, color: colors.avatarGold },
+  tabs: { flexDirection: "row", gap: 6, paddingHorizontal: gutter, paddingBottom: 10 },
+  tab: { height: 30, paddingHorizontal: 12, borderRadius: 15, alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth, borderColor: cream(0.22) },
+  tabOn: { backgroundColor: colors.avatarGold, borderColor: colors.avatarGold },
+  tabText: { fontFamily: fonts.semibold, fontSize: 13, color: cream(0.75) },
+  tabTextOn: { color: colors.maroon900 },
+  commentHead: { flexDirection: "row", alignItems: "center" },
   boxEmpty: { fontFamily: fonts.regular, fontSize: 13, lineHeight: BOX_LINE, color: cream(0.55) },
   sayBar: { height: 32, marginTop: 6, paddingHorizontal: 12, borderRadius: 16, overflow: "hidden", justifyContent: "center" },
   sayBarPlain: { borderWidth: StyleSheet.hairlineWidth, borderColor: cream(0.22), backgroundColor: cream(0.05) },

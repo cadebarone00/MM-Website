@@ -33,3 +33,15 @@ export function oddsUpToDateRule(row: RefreshRow, sameModel: boolean, now: numbe
   const requested = Date.parse(row.requested_at), started = Date.parse(row.started_at ?? "");
   return Number.isFinite(started) && requested <= started;
 }
+
+/** The trip settings the odds are worked out from: teams, how it's won, the schedule, courses / tees, formats, matches. */
+const ODDS_SETTINGS = ["localCompetitionType", "teamSelection", "submittedTeams", "teamPicks", "teamNames", "unevenTeams", "unevenSizes", "playerTotal", "teamWinBy", "teamWinCount", "teamTie",
+  "dayCount", "roundsPerDay", "arrivalShift", "golfOnArrival", "golfOnDeparture", "pickedCourses", "roundTees", "compRounds", "compFormats", "allowSittingOut",
+  "matchSelections", "matchSelectionResults", "completedMatchDrafts", "roundRobinResults", "matchSelectionBoxes", "matchPerRound", "allRoundsMatch", "pairsMode",
+  "predictSettings", "roundStats", "playerStats", "endedEarly"];
+/** The same text for the same value whatever order its keys came back from the database in. */
+const steady = (value: unknown): string => JSON.stringify(value, (_key, v) => v && typeof v === "object" && !Array.isArray(v)
+  ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => a < b ? -1 : 1)) : v) ?? "";
+/** Saving trip settings moved something the odds use (owner 2026-12-20: teams were picked but Predict had no Team tab for up to an hour). */
+export const oddsSettingsChanged = (before: Record<string, unknown> | null, after: Record<string, unknown>): boolean =>
+  ODDS_SETTINGS.some((key) => steady(before?.[key]) !== steady(after[key]));

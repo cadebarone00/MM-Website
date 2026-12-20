@@ -974,8 +974,19 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
     onTap(listener: (info: TapInfo) => void) { tapListener = listener; },
     /** Show or hide our traced shapes (compare with the photo underneath). */
     showShapes(on: boolean) { enhancedOn = on; courseSurfaces.visible = on; if (shapeLayer) shapeLayer.visible = on; if (water) water.visible = on; if (photoBowls) photoBowls.visible = !on; },
-    /** Stage (HQ whole course, owner 2026-12-20): null unless `stage` was passed. */
-    tools: stageTools,
+    // Replay tools (owner 2026-12-20): for outside code (the website replay, components/website/replay/) to add its own
+    // objects, read the ground, move the camera and ask for a redraw. Nothing here runs unless someone calls it.
+    tools: {
+      scene, camera, controls,
+      /** lng-lat -> three.js x (east) and z (south), on the same ground as everything above. */
+      toScene(lngLat: number[]) { const [x, y] = local(lngLat); return { x, z: -y }; },
+      /** Ground height under three.js (x, z). */
+      heightAt(x: number, z: number) { return groundAt(x, -z); },
+      /** Draw again on the next frame (a phone scene only draws when something changed). */
+      requestDraw() { dirty = true; },
+    },
+    // Stage (HQ whole course, owner 2026-12-20): null unless `stage` was passed. Named stageTools because `tools` above is the replay's.
+    stageTools,
     dispose() { if (stage) stageOff(); renderer.domElement.removeEventListener("pointerdown", onDown); renderer.domElement.removeEventListener("pointerup", onUp); cancelAnimationFrame(frame); window.removeEventListener("resize", resize); controls.dispose(); renderer.dispose(); renderer.forceContextLoss(); host.removeChild(renderer.domElement); },
   };
 }
