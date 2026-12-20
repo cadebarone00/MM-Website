@@ -25,7 +25,7 @@ export type StageWorld = {
   greenSurface(x: number, z: number): number;
   /** Exact spot the ray meets the ground, or null when it misses it. */
   groundSpot(ray: T.Raycaster): XZ | null;
-  /** Which way a piece dropped at `at` turns (degrees, 0 = north, clockwise). */
+  /** Which way a piece dropped at `at` turns, in degrees as the kit turns pieces (atan2(dx, dz), z = minus north): a target due south is 0, east 90, north 180, west 270. */
   facingDeg(at: XZ): number;
   pinSpots: XZ[];
   pins: { pull(index: number): void };

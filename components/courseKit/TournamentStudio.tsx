@@ -7,11 +7,15 @@ import { grandstandSpec, STAND_CREAM, STAND_LIMITS, STAND_MAROON, type Grandstan
 import type { TerrainTile } from "@/lib/courseKit/terrain";
 import type { TournamentOptions } from "@/lib/courseKit/tournament";
 import {
-  EMPTY_SETUP, PIECE_CHOICES, piecesNear, pieceStructure, SETUP_LIMITS, tidyLift, tidyRotation,
-  type SetupInput, type SetupPiece, type SetupTheme, type TournamentSetup,
+  EMPTY_SETUP, LOOK_ATS, outsideBoundary, PIECE_CHOICES, piecesNear, pieceStructure, SETUP_LIMITS, suggestView, tidyLift, tidyRotation, viewTargets,
+  type LookAt, type SetupInput, type SetupPiece, type SetupTheme, type StandView, type TournamentSetup,
 } from "@/lib/courseKit/tournamentSetup";
+import type { OfficialModel } from "@/lib/courseKit/officialModel";
+import { SHAPE_LEGEND } from "@/lib/courseKit/drawnShapes";
+import type { StageTools } from "@/components/dev/scenery/scene";
 import { CourseScene } from "./CourseScene";
-import type { CourseRenderer } from "./renderer";
+import { SceneryStage } from "./SceneryStage";
+import type { CourseStage } from "./stageTools";
 import s from "./tournamentStudio.module.css";
 
 const BALATA_GREEN = "#163b2d";
@@ -28,10 +32,24 @@ function shifted([lng, lat]: Position, east: number, north: number): Position {
   return [lng + east / (meters * Math.cos(lat * Math.PI / 180)), lat + north / meters];
 }
 const liftWords = (lift: number) => lift === 0 ? "On the ground" : `${Math.abs(lift).toFixed(2)} m ${lift > 0 ? "up" : "down"}`;
+const LOOK_NAMES: Record<LookAt, string> = { tee: "Tee", fairway: "Fairway", green: "Green" };
+const BOUNDARY_NOTE = "This piece is outside the course boundary";
+const viewWords = (v: StandView) => `Hole ${v.hole}, ${LOOK_NAMES[v.lookAt]}`;
+type DrawnShapes = ReturnType<typeof import("./drawnShapes").createDrawnShapes>;
 
 export interface TournamentStudioProps {
   view: CourseView;
   hole: number;
+  /** The course's one official 3D: the course kit, or the enhanced 3D in its folder. */
+  model: OfficialModel;
+  /** Enhanced 3D only: lay the shapes drawn in HQ on the ground as colored outlines, with a legend. */
+  showShapes?: boolean;
+  /**
+   * Enhanced 3D only: handed a function that flies back up to the whole course once the scene is up, and null when
+   * there is none (the course kit, or the scene is gone). Keep it in state as `setGo(() => go)`: a function handed
+   * straight to a state setter is called, not stored.
+   */
+  onOverview?: (go: (() => void) | null) => void;
   terrain?: TerrainTile;
   puttTest?: boolean;
   puttReplay?: number;
@@ -50,10 +68,15 @@ export interface TournamentStudioProps {
  * Build panel for placing, moving, turning, raising, sinking and reshaping its pieces by hand
  * (spec: docs/superpowers/specs/2026-12-19-tournament-builder-design.md).
  *
- * The 3D view is only rebuilt whole when the hole, the look or the switch changes. Every edit goes to the one piece
- * it touches, so a slider never waits on the whole course.
+ * It runs on the course's one official model: the course kit (CourseScene) or the enhanced 3D (SceneryStage). Both
+ * hand up the same stage calls, so the panel works the same on either
+ * (spec: docs/superpowers/specs/2026-12-20-one-official-3d-per-course-design.md).
+ *
+ * The pieces are only rebuilt whole when the look or the switch changes, and on the course kit when the hole changes.
+ * Every edit goes to the one piece it touches, so a slider never waits on the whole course.
  */
-export function TournamentStudio({ view, hole, terrain, puttTest = false, puttReplay = 0, saved, resume, onDraft, save }: TournamentStudioProps) {
+export function TournamentStudio({ view, hole, model, showShapes = false, onOverview, terrain, puttTest = false, puttReplay = 0, saved, resume, onDraft, save }: TournamentStudioProps) {
+  const scenery = model.kind === "scenery";
   const [stored, setStored] = useState<TournamentSetup>(saved ?? EMPTY_SETUP);
   const [draft, setDraft] = useState<TournamentSetup>(resume ?? saved ?? EMPTY_SETUP);
   const [on, setOn] = useState(() => { const first = resume ?? saved; return !!first && first.show && first.pieces.length > 0; });
@@ -62,29 +85,38 @@ export function TournamentStudio({ view, hole, terrain, puttTest = false, puttRe
   const [armed, setArmed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null);
-  const [engine, setEngine] = useState<CourseRenderer | null>(null);
+  /** The live 3D view, whichever model draws it. */
+  const [engine, setEngine] = useState<CourseStage | null>(null);
+  /** Enhanced 3D only: the scene's own tools (for the drawn shapes and the fly back up). */
+  const [tools, setTools] = useState<StageTools | null>(null);
   /** What the 3D view was last built from whole. Edits since then went to single pieces and are not in it. */
   const [base, setBase] = useState({ hole, theme: draft.theme, pieces: draft.pieces });
+  const [addHole, setAddHole] = useState<number | null>(null), [addLook, setAddLook] = useState<LookAt>("green");
 
   const dirty = !sameLayout(draft, stored), shown = on || building;
   const picked = draft.pieces.find((p) => p.id === pickedId) ?? null;
   const rebase = (pieces = draft.pieces, theme = draft.theme) => setBase({ hole, theme, pieces });
-  // A new hole draws a different set of pieces: build from the layout as it stands now.
-  if (base.hole !== hole) { setBase({ hole, theme: draft.theme, pieces: draft.pieces }); setPickedId(null); }
+  // The course kit draws only the pieces near the hole: a new hole draws a different set, built from the layout as it
+  // stands now. The enhanced 3D draws every piece whatever the hole, so a hole change leaves its pieces alone.
+  if (!scenery && base.hole !== hole) { setBase({ hole, theme: draft.theme, pieces: draft.pieces }); setPickedId(null); }
 
-  const tournament = useMemo<TournamentOptions | undefined>(
-    () => shown ? { theme: base.theme, structures: piecesNear(view, base.pieces, base.hole).map(pieceStructure) } : undefined,
-    [shown, base, view]);
-  const nearCount = useMemo(() => piecesNear(view, draft.pieces, hole).length, [view, draft.pieces, hole]);
+  const kitTournament = useMemo<TournamentOptions | undefined>(
+    () => shown && !scenery ? { theme: base.theme, structures: piecesNear(view, base.pieces, base.hole).map(pieceStructure) } : undefined,
+    [shown, scenery, base, view]);
+  const sceneryTournament = useMemo<TournamentOptions | undefined>(
+    () => shown && scenery ? { theme: base.theme, structures: base.pieces.map(pieceStructure) } : undefined,
+    [shown, scenery, base.theme, base.pieces]);
+  const nearCount = useMemo(() => scenery ? 0 : piecesNear(view, draft.pieces, hole).length, [scenery, view, draft.pieces, hole]);
+  const ends = useMemo(() => viewTargets(view), [view]);
 
   // ---- Talking to the 3D view.
   const draftRef = useRef(draft), timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   useEffect(() => { draftRef.current = draft; }, [draft]);
   useEffect(() => { const pending = timers.current; return () => { pending.forEach(clearTimeout); pending.clear(); }; }, []);
   /** A fresh 3D view (first load, real ground switched, course redrawn) starts from the layout as it stands now. */
-  const onRenderer = useCallback((renderer: CourseRenderer | null) => {
-    setEngine(renderer);
-    if (renderer) setBase((now) => ({ ...now, theme: draftRef.current.theme, pieces: draftRef.current.pieces }));
+  const onStage = useCallback((stage: CourseStage | null) => {
+    setEngine(stage);
+    if (stage) setBase((now) => ({ ...now, theme: draftRef.current.theme, pieces: draftRef.current.pieces }));
   }, []);
   const failed = (error: unknown) => { console.error("Tournament piece failed", error); setNote({ text: "That piece could not be drawn. Try again.", bad: true }); };
   /** Rebuilds one piece on the ground. If the 3D view has no tournament to put it in (it failed to load), the whole layout is built again. */
@@ -112,9 +144,16 @@ export function TournamentStudio({ view, hole, terrain, puttTest = false, puttRe
     if (stand && picked.stand) next.stand = grandstandSpec({ ...picked.stand, ...stand });
     putPiece(next); rebuildSoon(next);
   }
+  /** True when the piece went in (a course has room for it). */
   function add(piece: SetupPiece) {
-    if (draft.pieces.length >= SETUP_LIMITS.pieces) { setNote({ text: `A course can hold ${SETUP_LIMITS.pieces} pieces at most. Remove one first.`, bad: true }); return; }
+    if (draft.pieces.length >= SETUP_LIMITS.pieces) { setNote({ text: `A course can hold ${SETUP_LIMITS.pieces} pieces at most. Remove one first.`, bad: true }); return false; }
     putPiece(piece); rebuildNow(piece); setPickedId(piece.id); setNote(null);
+    return true;
+  }
+  /** A piece outside the course's drawn boundary is allowed; the note only says so. Back inside, that note goes. */
+  function checkBoundary(position: Position) {
+    if (outsideBoundary(view, position)) setNote({ text: BOUNDARY_NOTE, bad: false });
+    else setNote((now) => now?.text === BOUNDARY_NOTE ? null : now);
   }
   function place(position: Position, facingDeg: number) {
     const choice = PIECE_CHOICES.find((c) => c.key === armed);
@@ -122,7 +161,9 @@ export function TournamentStudio({ view, hole, terrain, puttTest = false, puttRe
     const made = choice.make();
     // A stand dropped on a Balata course starts in Balata's green with Balata's logo. A cream suite stays cream.
     if (made.stand && draft.theme === "balata") made.stand = grandstandSpec({ ...made.stand, brand: "balata", skirt: made.stand.type === "suite" ? made.stand.skirt : BALATA_GREEN });
-    add({ ...made, id: crypto.randomUUID(), position, rotationDeg: tidyRotation(facingDeg), lift: 0 });
+    // On the enhanced 3D a stand can sit anywhere on the course, so it starts watching the tee or green nearest it.
+    if (scenery && made.kind === "grandstand") { const suggested = suggestView(ends, position); if (suggested) made.views = [suggested.view]; }
+    if (add({ ...made, id: crypto.randomUUID(), position, rotationDeg: tidyRotation(facingDeg), lift: 0 })) checkBoundary(position);
     setArmed(null);
   }
   function copy() {
@@ -137,7 +178,14 @@ export function TournamentStudio({ view, hole, terrain, puttTest = false, puttRe
   }
   function moved(id: string, position: Position) {
     const piece = draft.pieces.find((p) => p.id === id); if (!piece) return;
-    const next = { ...piece, position }; putPiece(next); rebuildNow(next);
+    const next = { ...piece, position }; putPiece(next); rebuildNow(next); checkBoundary(position);
+  }
+  /** A stand's views are saved with the layout but are not drawn, so the 3D piece is left as it is. */
+  function setViews(views: StandView[]) {
+    if (!picked) return;
+    const next: SetupPiece = { ...picked };
+    if (views.length > 0) next.views = [...views].sort((a, b) => a.hole - b.hole); else delete next.views;
+    putPiece(next);
   }
 
   // The 3D view calls these long after it was handed them, so they always go through the newest ones.
@@ -150,6 +198,29 @@ export function TournamentStudio({ view, hole, terrain, puttTest = false, puttRe
   }), []);
   useEffect(() => { engine?.tournamentEdit.enable(building ? handlers : null); }, [engine, building, handlers]);
   useEffect(() => { engine?.tournamentEdit.select(building ? pickedId : null); }, [engine, building, pickedId]);
+
+  // ---- Enhanced 3D extras: the drawn shapes, and the fly back up to the whole course.
+  const shapesOn = scenery && showShapes && !!tools;
+  useEffect(() => {
+    if (!scenery || !showShapes || !tools) return;
+    let cancelled = false, shapes: DrawnShapes | null = null;
+    // Loaded only when asked for, so the course kit's page does not carry it.
+    void import("./drawnShapes").then(({ createDrawnShapes }) => {
+      if (cancelled) return;
+      shapes = createDrawnShapes(view, tools);
+      tools.scene.add(shapes.group); tools.redraw();
+    }).catch((error) => console.error("Drawn shapes failed", error));
+    return () => {
+      cancelled = true;
+      if (shapes) { tools.scene.remove(shapes.group); shapes.dispose(); tools.redraw(); }
+    };
+  }, [scenery, showShapes, tools, view]);
+  const handOverview = useRef(onOverview);
+  useEffect(() => { handOverview.current = onOverview; }, [onOverview]);
+  useEffect(() => {
+    handOverview.current?.(scenery && tools ? () => tools.overview() : null);
+    return () => handOverview.current?.(null);
+  }, [scenery, tools]);
 
   // ---- Unsaved work.
   useEffect(() => { onDraft?.(dirty ? draft : null); }, [onDraft, dirty, draft]);
@@ -195,7 +266,12 @@ export function TournamentStudio({ view, hole, terrain, puttTest = false, puttRe
     </div>
     <div className={s.body} data-building={building}>
       <div className={s.stage}>
-        <CourseScene view={view} hole={hole} tournament={tournament} terrain={terrain} puttTest={puttTest && !building} puttReplay={puttReplay} onRenderer={onRenderer} />
+        {model.kind === "scenery"
+          ? <SceneryStage folder={model.folder} view={view} hole={hole} tournament={sceneryTournament} puttTest={puttTest && !building} puttReplay={puttReplay} onStage={onStage} onTools={setTools} />
+          : <CourseScene view={view} hole={hole} tournament={kitTournament} terrain={terrain} puttTest={puttTest && !building} puttReplay={puttReplay} onRenderer={onStage} />}
+        {shapesOn && <ul className={s.legend} aria-label="Drawn shapes">
+          {SHAPE_LEGEND.map((row) => <li key={row.kind}><span style={{ background: row.color }} />{row.label}</li>)}
+        </ul>}
       </div>
       {building && <aside className={s.panel} aria-label="Tournament build">
         <fieldset disabled={busy}>
@@ -238,6 +314,7 @@ export function TournamentStudio({ view, hole, terrain, puttTest = false, puttRe
                   <label><input type="checkbox" checked={stand.flags} onChange={(e) => change({}, { flags: e.target.checked })} />Flags</label>
                   <label><input type="checkbox" checked={stand.stairs} onChange={(e) => change({}, { stairs: e.target.checked })} />Stairs</label>
                 </div>
+                <Watches views={picked.views ?? []} holes={view.holes.map((h) => h.number)} hole={addHole} look={addLook} setHole={setAddHole} setLook={setAddLook} set={setViews} />
               </>}
               <div className={s.actions}><button onClick={copy}>Copy</button><button className={s.remove} onClick={remove}>Remove</button></div>
             </>}
@@ -251,7 +328,7 @@ export function TournamentStudio({ view, hole, terrain, puttTest = false, puttRe
               <label><input type="checkbox" checked={draft.official} onChange={(e) => setDraft((d) => ({ ...d, official: e.target.checked }))} />Official course</label>
               <label><input type="checkbox" checked={draft.show} onChange={(e) => setDraft((d) => ({ ...d, show: e.target.checked }))} />Show by default</label>
             </div>
-            <p>{draft.pieces.length === 1 ? "1 piece" : `${draft.pieces.length} pieces`} on this course, {nearCount} near hole {hole}.</p>
+            <p>{draft.pieces.length === 1 ? "1 piece" : `${draft.pieces.length} pieces`} on this course{scenery ? "." : `, ${nearCount} near hole ${hole}.`}</p>
           </section>
 
           <section className={`${s.section} ${s.save}`}>
@@ -261,6 +338,35 @@ export function TournamentStudio({ view, hole, terrain, puttTest = false, puttRe
           </section>
         </fieldset>
       </aside>}
+    </div>
+  </div>;
+}
+
+/**
+ * Which holes a grandstand watches, and what it looks at on each: one row per hole, then "Add a hole" for the holes
+ * it does not watch yet. The hole and look picked for adding are kept by the panel, so they survive a re-render.
+ */
+function Watches({ views, holes, hole, look, setHole, setLook, set }: {
+  views: StandView[]; holes: number[]; hole: number | null; look: LookAt;
+  setHole: (hole: number) => void; setLook: (look: LookAt) => void; set: (views: StandView[]) => void;
+}) {
+  const free = holes.filter((n) => !views.some((v) => v.hole === n));
+  // The hole picked for adding, or the first free one when that hole is now watched (or none was picked yet).
+  const adding = hole !== null && free.includes(hole) ? hole : free[0];
+  return <div className={s.watches}>
+    <h4>Watches</h4>
+    {views.length === 0 ? <p>Not watched from any hole yet.</p> : <ul>
+      {views.map((v) => <li key={v.hole}><span>{viewWords(v)}</span><button aria-label={`Remove ${viewWords(v)}`} onClick={() => set(views.filter((w) => w.hole !== v.hole))}>Remove</button></li>)}
+    </ul>}
+    <div className={s.addView} role="group" aria-label="Add a hole">
+      <span>Add a hole</span>
+      <select aria-label="Hole to watch" value={adding ?? ""} disabled={adding === undefined} onChange={(e) => setHole(Number(e.target.value))}>
+        {free.map((n) => <option key={n} value={n}>Hole {n}</option>)}
+      </select>
+      <select aria-label="Looks at" value={look} onChange={(e) => setLook(e.target.value as LookAt)}>
+        {LOOK_ATS.map((l) => <option key={l} value={l}>{LOOK_NAMES[l]}</option>)}
+      </select>
+      <button disabled={adding === undefined} onClick={() => { if (adding !== undefined) set([...views, { hole: adding, lookAt: look }]); }}>Add</button>
     </div>
   </div>;
 }

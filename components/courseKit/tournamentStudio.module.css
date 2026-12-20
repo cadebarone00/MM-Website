@@ -40,4 +40,17 @@
 .remove{color:#8a1c1c !important}
 .note{padding:8px 10px;border-radius:6px;background:#f3ead6;color:#4f4319;font-size:14px;line-height:1.4}
 .note[data-bad="true"]{background:#f8e1dc;color:#7a1f14}
+/* A grandstand's Watches: one row per hole it watches, then "Add a hole". */
+.watches{display:grid;gap:6px;padding-top:8px;border-top:1px dashed #e2d8c8}
+.watches h4{margin:0;font:600 15px/1.2 var(--font-spectral),Georgia,serif;color:#500001}
+.watches ul{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.watches li{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
+.watches li button,.addView button{min-height:30px;padding:4px 10px;border:1px solid #d9cfc0;border-radius:6px;background:#fff;color:#240001;font:500 14px/1 var(--font-spectral),Georgia,serif;cursor:pointer}
+.addView{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;align-items:center}
+.addView > span{grid-column:1 / -1;font-size:14px;color:#240001}
+.addView select{min-width:0;min-height:30px;padding:4px 6px;border:1px solid #d9cfc0;border-radius:6px;background:#fff;color:#240001;font:500 14px/1.2 var(--font-spectral),Georgia,serif}
+/* The drawn shapes' legend, over the bottom-left of the 3D view. */
+.legend{position:absolute;left:12px;bottom:12px;z-index:2;display:grid;gap:3px;margin:0;padding:8px 10px;list-style:none;border-radius:6px;background:rgba(18,16,14,.78);color:#fbf8f1;font:500 13px/1.2 var(--font-spectral),Georgia,serif;pointer-events:none}
+.legend li{display:flex;align-items:center;gap:7px}
+.legend span{width:14px;height:4px;border-radius:2px}
 @media (max-width:900px){.body[data-building="true"]{grid-template-columns:minmax(0,1fr)}.panel{max-height:none}}

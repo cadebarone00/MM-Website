@@ -54,7 +54,7 @@ export function Kit3dTab({ view, hole, onNew3d, onEdit, tournament, onTournament
       {!tournament.setUp && " Run supabase/course_tournament_setups.sql before a layout can be saved."}
     </p>
     {waiting ? <div className={c.kitBox}><p className={c.note} role="status">Loading the ground…</p></div>
-      : <TournamentStudio view={view} hole={hole.number} terrain={realGround && tile ? tile : undefined} puttTest={puttTest} puttReplay={puttReplay}
+      : <TournamentStudio view={view} hole={hole.number} model={{ kind: "kit" }} terrain={realGround && tile ? tile : undefined} puttTest={puttTest} puttReplay={puttReplay}
           saved={tournament.saved} resume={tournament.draft} onDraft={onTournamentDraft} save={saveTournament} />}
   </div>;
 }
