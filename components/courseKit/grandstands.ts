@@ -19,7 +19,7 @@ export type StandSpots = { sponsor?: SponsorChoice; sponsors?: readonly SponsorA
  * for the branded wall, and one each for seats, bodies and heads, however long the stand is.
  */
 
-const ALU = "#c4c8cd", STEP = "#9da2a8", WHITE = "#f6f3ea", GLASS = "#3d596b", SEAT = "#26262b", GOLD = "#c7a55e";
+const ALU = "#c4c8cd", STEP = "#9da2a8", WHITE = "#f6f3ea", GLASS = "#3d596b", SEAT = "#26262b", GOLD = "#c7a55e", ROOF_GREY = "#8f9296";
 const SHIRTS = ["#f4f1e8", "#f4f1e8", "#e9dcc0", "#1f3a5f", "#7fb2d9", "#b3262b", "#500001", "#2f6b4a", "#e7a3b5", "#e3c24a", "#8a8d91", "#20242b"];
 const SKIN = ["#e8c4a0", "#d6a57c", "#b07a52", "#7a4e33"];
 /** The Maroon "M", from public/brand/maroon-m-white.svg, so no file has to load before it can be painted. */
@@ -186,6 +186,33 @@ export function createGrandstand(input: Partial<GrandstandSpec> = {}, groundAt?:
     for (let i = 0; i <= n; i++) { const x = -half + .08 + (W - .16) * i / n; bar([x, deck, rowsBack - .06], [x, roof, rowsBack - .06], WHITE, .12); }
     slab(-half - .3, half + .3, roof, roof + .18, back - .2, rowsBack + .7, WHITE); slab(-half - .3, half + .3, roof - .45, roof, rowsBack + .62, rowsBack + .7, WHITE);
     if (spec.flags) flagRow(roof + .18, rowsBack + .3);
+  } else if (spec.type === "twoDeck") {
+    // The two-deck building: on each level a glass-fronted room with a balcony of chairs, a flat grey roof with a
+    // sponsor band along its front edge, on a solid base that carries sponsor spots.
+    const L = d.level, z = rowsBack, roof = d.roofY, n = Math.max(1, Math.round(W / 5)), band = "#ece9e1";
+    slab(-half, half, base, wall, back, z, skirt);
+    for (const y of [wall, wall + L]) {
+      slab(-half, half, y, y + L, back, z, WHITE);                                    // the room
+      slab(-half + .3, half - .3, y + .2, y + L - .7, z, z + .04, GLASS);            // its glass front
+      const panes = Math.max(1, Math.round((W - .6) / 2.2));
+      for (let i = 0; i <= panes; i++) { const x = -half + .3 + (W - .6) * i / panes; slab(x - .04, x + .04, y + .2, y + L - .7, z, z + .08, WHITE); }
+      if (y > wall) { slab(-half, half, y - .14, y, z, front, WHITE); fence(-half, half, y, front - .06, WHITE); for (const x of [-half + .04, half - .04]) bar([x, y + 1.05, front], [x, y + 1.05, z], WHITE); }
+      seatRow(y + .03, front - 1.05); seatRow(y + .03, front - 2.0);
+      const guests = Math.round(spec.crowd * W * .7);
+      for (let i = 0; i < guests; i++) standing.push({ x: -half + .5 + random() * (W - 1), y: y + .03, z: z + .35 + random() * .5 });
+    }
+    for (let i = 0; i <= n; i++) { const x = -half + .1 + (W - .2) * i / n; bar([x, wall, front - .1], [x, roof, front - .1], WHITE, .16); }
+    slab(-half - .5, half + .5, roof, roof + .22, back - .3, front + .7, ROOF_GREY);
+    slab(-half - .5, half + .5, roof - .95, roof, front + .58, front + .7, band); face(-half, half, roof - .95, roof, front + .712, band);
+    if (d.knuckleW) {
+      // The knuckle: a round tower on the left end, a little taller than the roof, that a joined building turns on.
+      const r = d.depth / 2 + .5, cx = -half - d.knuckleW / 2, cz = (front + back) / 2;
+      const drum = (y0: number, y1: number, radius: number, hex: string) => add(new T.CylinderGeometry(radius, radius, y1 - y0, 20).translate(cx, (y0 + y1) / 2, cz), hex);
+      drum(base, wall, r, skirt); drum(wall, roof + .7, r - .15, WHITE);
+      for (const y of [wall, wall + L]) drum(y + .5, y + L - .7, r - .1, GLASS);
+      drum(roof + .7, roof + .95, r + .35, ROOF_GREY);
+    }
+    if (spec.flags) flagRow(roof + .22, back + .4);
   } else if (spec.type === "marquee") {
     // The marquee: rows and a deck on a tall skirted base, under a white tent roof on white posts.
     const deck = d.deckY, eave = d.roofY, n = Math.max(1, Math.round(W / 5));

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CourseView } from "@/lib/platform/golfGps/courseMap/courseView";
 import type { Position } from "@/lib/platform/golfGps/courseMap/features";
-import { grandstandSpec, STAND_CREAM, STAND_LIMITS, STAND_MAROON, type GrandstandSpec, type StandType } from "@/lib/courseKit/grandstands";
+import { attachOffset, grandstandSpec, STAND_CREAM, STAND_LIMITS, STAND_MAROON, STAND_SANDSTONE, swingOnKnuckle, type GrandstandSpec, type StandType } from "@/lib/courseKit/grandstands";
 import { pieceSponsor, sponsorOptions, type SponsorArt, type SponsorChoice } from "@/lib/courseKit/sponsors";
 import type { TerrainTile } from "@/lib/courseKit/terrain";
 import type { TournamentOptions } from "@/lib/courseKit/tournament";
@@ -21,7 +21,7 @@ import type { CourseStage } from "./stageTools";
 import s from "./tournamentStudio.module.css";
 
 const BALATA_GREEN = "#163b2d";
-const WALLS = [["Maroon", STAND_MAROON], ["Cream", STAND_CREAM], ["Green", BALATA_GREEN], ["Black", "#15171a"]] as const;
+const WALLS = [["Maroon", STAND_MAROON], ["Cream", STAND_CREAM], ["Green", BALATA_GREEN], ["Black", "#15171a"], ["Sandstone", STAND_SANDSTONE]] as const;
 const KIND_NAMES: Record<SetupPiece["kind"], string> = { grandstand: "Grandstand", hospitality_tent: "Hospitality tent", leaderboard: "Leaderboard", video_board: "Video leaderboard", tv_tower: "TV tower", flags: "Flag row", tee_backdrop: "Tee backdrop" };
 /** How long a slider rests before the piece is rebuilt properly on the ground. */
 const SETTLE_MS = 220;
@@ -37,7 +37,7 @@ const liftWords = (lift: number) => lift === 0 ? "On the ground" : `${Math.abs(l
 const LOOK_NAMES: Record<LookAt, string> = { tee: "Tee", fairway: "Fairway", green: "Green" };
 const BOUNDARY_NOTE = "This piece is outside the course boundary";
 const viewWords = (v: StandView) => `Hole ${v.hole}, ${LOOK_NAMES[v.lookAt]}`;
-const STAND_NAMES: Record<StandType, string> = { bleacher: "Bleacher", pavilion: "Pavilion", suite: "Suite", marquee: "Marquee stand" };
+const STAND_NAMES: Record<StandType, string> = { bleacher: "Bleacher", pavilion: "Pavilion", suite: "Suite", marquee: "Marquee stand", twoDeck: "Two-deck hospitality" };
 /** A piece's name in the list of pieces: a grandstand says which kind it is. */
 const pieceLabel = (p: SetupPiece) => p.kind === "grandstand" && p.stand ? STAND_NAMES[p.stand.type] ?? KIND_NAMES[p.kind] : KIND_NAMES[p.kind];
 type DrawnShapes = ReturnType<typeof import("./drawnShapes").createDrawnShapes>;
@@ -169,7 +169,7 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
     const made = choice.make();
     // A stand dropped on a Balata course starts in Balata's green. A cream suite stays cream. Every new piece starts
     // with no sponsor (PIECE_CHOICES); its old "brand" only matters if the sponsor is ever lost.
-    if (made.stand && draft.theme === "balata") made.stand = grandstandSpec({ ...made.stand, brand: "balata", skirt: made.stand.type === "suite" ? made.stand.skirt : BALATA_GREEN });
+    if (made.stand && draft.theme === "balata") made.stand = grandstandSpec({ ...made.stand, brand: "balata", skirt: made.stand.type === "suite" || made.stand.type === "twoDeck" ? made.stand.skirt : BALATA_GREEN });
     // On the enhanced 3D a stand can sit anywhere on the course, so it starts watching the tee or green nearest it.
     if (scenery && made.kind === "grandstand") { const suggested = suggestView(ends, position); if (suggested) made.views = [suggested.view]; }
     if (add({ ...made, id: crypto.randomUUID(), position, rotationDeg: tidyRotation(facingDeg), lift: 0 })) checkBoundary(position);
@@ -178,6 +178,19 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
   function copy() {
     if (!picked) return;
     add({ ...picked, ...(picked.stand && { stand: { ...picked.stand, seed: picked.stand.seed + 1 } }), id: crypto.randomUUID(), position: shifted(picked.position, 6, -6) });
+  }
+  /** Two-deck buildings: joins another one to the picked one's right end, through a knuckle the new one can turn on. */
+  function attach() {
+    if (!picked?.stand || picked.stand.type !== "twoDeck") return;
+    const next = grandstandSpec({ ...picked.stand, knuckle: true, seed: picked.stand.seed + 1 }), off = attachOffset(picked.stand, next, picked.rotationDeg);
+    const { views: _views, ...rest } = picked; void _views;
+    add({ ...rest, stand: next, id: crypto.randomUUID(), position: shifted(picked.position, off.east, off.north) });
+  }
+  /** Two-deck buildings with a knuckle: turns the picked one around its knuckle, so it stays joined. */
+  function swing(byDeg: number) {
+    if (!picked?.stand?.knuckle) return;
+    const to = swingOnKnuckle(picked.stand, picked.rotationDeg, byDeg);
+    change({ position: shifted(picked.position, to.east, to.north), rotationDeg: to.rotationDeg });
   }
   /** Takes one piece off the course. It is only gone for good once the layout is saved. */
   function removePiece(id: string) {
@@ -354,9 +367,19 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
               })()}
               {stand && <>
                 <label className={s.row}><span>Kind</span><select aria-label="Kind" value={stand.type} onChange={(e) => change({}, grandstandSpec({ type: e.target.value as StandType, widthM: stand.widthM, rows: stand.rows, curveDeg: stand.curveDeg, brand: stand.brand, crowd: stand.crowd, scale: stand.scale, seed: stand.seed }))}>
-                  <option value="bleacher">Bleacher</option><option value="pavilion">Pavilion</option><option value="suite">Suite</option><option value="marquee">Marquee</option></select></label>
+                  <option value="bleacher">Bleacher</option><option value="pavilion">Pavilion</option><option value="suite">Suite</option><option value="marquee">Marquee</option><option value="twoDeck">Two-deck hospitality</option></select></label>
                 <Slider label="Length" value={stand.widthM} min={limit.widthM[0]} max={limit.widthM[1]} step={1} show={`${Math.round(stand.widthM)} m`} set={(v) => change({}, { widthM: v })} />
-                {stand.type !== "suite" && <Slider label="Rows of seats" value={stand.rows} min={limit.rows[0]} max={limit.rows[1]} step={1} show={String(stand.rows)} set={(v) => change({}, { rows: v })} />}
+                {stand.type === "twoDeck" && <>
+                  <div className={s.turn}>
+                    <button onClick={attach}>Add attachment</button>
+                    <button aria-pressed={stand.knuckle} onClick={() => change({}, { knuckle: !stand.knuckle })}>Knuckle {stand.knuckle ? "on" : "off"}</button>
+                  </div>
+                  {stand.knuckle && <div className={s.turn}>
+                    <button onClick={() => swing(-15)}>Swing left 15</button>
+                    <button onClick={() => swing(15)}>Swing right 15</button>
+                  </div>}
+                </>}
+                {stand.type !== "suite" && stand.type !== "twoDeck" && <Slider label="Rows of seats" value={stand.rows} min={limit.rows[0]} max={limit.rows[1]} step={1} show={String(stand.rows)} set={(v) => change({}, { rows: v })} />}
                 <Slider label="Bend around the green" value={Math.round(stand.curveDeg)} min={0} max={limit.curveDeg[1]} step={5} show={stand.curveDeg ? `${Math.round(stand.curveDeg)} degrees` : "Straight"} set={(v) => change({}, { curveDeg: v })} />
                 <Slider label="Whole size" value={stand.scale} min={limit.scale[0]} max={limit.scale[1]} step={.05} show={`${Math.round(stand.scale * 100)}%`} set={(v) => change({}, { scale: v })} />
                 <Slider label="Crowd" value={stand.crowd} min={0} max={1} step={.05} show={`${Math.round(stand.crowd * 100)}% full`} set={(v) => change({}, { crowd: v })} />

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GRANDSTAND_PRESETS, grandstandSpec, groundFit, standAisles, standBend, standDims, standOutline, standRadius, standRandom, STAND_CREAM, STAND_MAROON } from "./grandstands";
+import { attachOffset, knuckleReach, swingOnKnuckle, GRANDSTAND_PRESETS, grandstandSpec, groundFit, standAisles, standBend, standDims, standOutline, standRadius, standRandom, STAND_CREAM, STAND_MAROON } from "./grandstands";
 
 const near = (a: number, b: number, by = 1e-6) => assert.ok(Math.abs(a - b) <= by, `${a} is not ${b}`);
 
@@ -95,4 +95,25 @@ test("marquee: a tall skirted base, a tent roof above the eave, peaks only on a 
   assert.equal(grandstandSpec({ type: "bleacher", peaks: true }).peaks, false);
   assert.equal(standDims(grandstandSpec({ type: "pavilion" })).ridge, 0);
   assert.ok(GRANDSTAND_PRESETS.filter((p) => p.spec.type === "marquee").length === 3);
+});
+
+test("two-deck: two levels on a base, no seat rows, a knuckle only when asked for and only on a two-deck", () => {
+  const plain = grandstandSpec({ type: "twoDeck" }), d = standDims(plain);
+  assert.deepEqual([d.rows, d.knuckleW, plain.stairs, plain.knuckle], [0, 0, false, false]);
+  near(d.roofY, d.wallH + 2 * d.level);
+  const joined = grandstandSpec({ type: "twoDeck", knuckle: true });
+  assert.ok(standDims(joined).knuckleW > 0 && Math.min(...standOutline(joined).map((p) => p.x)) < Math.min(...standOutline(plain).map((p) => p.x)));
+  assert.equal(grandstandSpec({ type: "bleacher", knuckle: true }).knuckle, false);
+});
+
+test("joining two-deck buildings: the new one's knuckle lands on the first one's right end, and swinging pivots on the knuckle", () => {
+  const first = grandstandSpec({ type: "twoDeck", widthM: 20 }), next = grandstandSpec({ type: "twoDeck", widthM: 30, knuckle: true });
+  const off = attachOffset(first, next, 0), reach = knuckleReach(next);
+  // Turn 0: the building runs east. The new one's knuckle middle = its own middle minus its reach = the first one's right end plus half a knuckle.
+  near(off.east - reach, 10 + standDims(next).knuckleW / 2); near(off.north, 0);
+  // Swinging a quarter turn keeps the knuckle where it was: the middle moves from due east of it to due north of it.
+  const swing = swingOnKnuckle(next, 0, 90);
+  near(swing.east, -reach); near(swing.north, reach); assert.equal(swing.rotationDeg, 90);
+  const back = swingOnKnuckle(next, 90, -90);
+  near(swing.east + back.east, 0); near(swing.north + back.north, 0);
 });
