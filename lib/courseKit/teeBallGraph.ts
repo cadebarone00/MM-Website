@@ -97,6 +97,19 @@ export function teeView(tee: Flat, toward: Flat, heightAt: (x: number, z: number
 }
 
 /**
+ * Where the camera drifts toward first (owner 2026-12-20: "start raising slowly to keep all the tracers in"): up and a
+ * little back from the player's view, looking further down the hole and higher, by an amount that grows with the
+ * highest shot. The camera never stops here: it is the bend in one slow, smooth move from the tee view to the settled one.
+ */
+export function riseView(start: { eye: World; target: World }, tee: Flat, toward: Flat, apexMeters: number, heightAt: (x: number, z: number) => number): { eye: World; target: World } {
+  const d = heading(tee, toward), apex = Math.max(0, apexMeters), ahead = Math.min(170, Math.max(60, d.length * 0.5));
+  return {
+    eye: { x: start.eye.x - d.dx * 16, y: start.eye.y + 9 + apex * 0.7, z: start.eye.z - d.dz * 16 },
+    target: { x: tee.x + d.dx * ahead, y: heightAt(tee.x, tee.z) + apex * 0.5, z: tee.z + d.dz * ahead },
+  };
+}
+
+/**
  * The view the camera settles on: above and behind the main group of balls, looking toward the green, pulled back just
  * far enough that every main ball and the green fit, with the green near the top of the screen. `balls` are the main
  * group only (strays are left out by the caller).

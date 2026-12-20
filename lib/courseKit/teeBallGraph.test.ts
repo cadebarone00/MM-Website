@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { edgePointer, initials, mainGroup, onScreen, sampleTeeShots, scoreBand, SCORE_BANDS, settleView, teeView } from "./teeBallGraph";
+import { edgePointer, initials, mainGroup, onScreen, riseView, sampleTeeShots, scoreBand, SCORE_BANDS, settleView, teeView } from "./teeBallGraph";
 
 const flatGround = () => 0;
 const METERS = (Math.PI * 6371008.8) / 180;
@@ -84,4 +84,13 @@ test("sample players on a par 3 land around the green, and nobody makes a hole-i
   assert.ok(north.filter((m) => Math.abs(m - 150) < 20).length >= 10);
   assert.ok(shots.every((s) => s.score >= 2));
   assert.deepEqual(sampleTeeShots([[-116.4, 33.8]], 3, 5), []);
+});
+
+test("the rise view is above and behind the player's view, and a 30 m high shot's top is in it", () => {
+  const tee = { x: 0, z: 0 }, green = { x: 0, z: -400 };
+  const start = teeView(tee, green, flatGround), rise = riseView(start, tee, green, 30, flatGround);
+  assert.ok(rise.eye.y > start.eye.y + 15 && rise.eye.z > start.eye.z);
+  const top = onScreen(rise.eye, rise.target, { x: 0, y: 30, z: -150 }, 42, 1.6);
+  assert.ok(top.front && Math.abs(top.y) < 0.9, `apex at ${top.y}`);
+  assert.ok(riseView(start, tee, green, 60, flatGround).eye.y > rise.eye.y, "higher shots lift it more");
 });

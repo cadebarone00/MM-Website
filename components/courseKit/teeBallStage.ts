@@ -11,15 +11,15 @@ import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import type { StageTools } from "@/components/dev/scenery/scene";
 import { shotSeconds, worldPath } from "@/components/website/replay/replayPath";
 import { flightPath } from "@/lib/platform/golfGps/shots/flight";
-import { bandColor, edgePointer, initials, mainGroup, scoreBand, settleView, teeView, type Flat, type TeeShot, type World } from "@/lib/courseKit/teeBallGraph";
+import { bandColor, edgePointer, initials, mainGroup, riseView, scoreBand, settleView, teeView, type Flat, type TeeShot, type World } from "@/lib/courseKit/teeBallGraph";
 
 export type TeeBallState = "ready" | "playing" | "done";
 export type TeeBallStage = { play(): void; dispose(): void };
 
-const LEAD_IN_SECONDS = 0.7; // the camera eases to the tee before anything flies
+const LEAD_IN_SECONDS = 1.4; // the camera eases to the tee before anything flies
 const HEAD_PX = 7, TRACER_PX = 2.5, TRACER_OPACITY = 0.95;
 // Once the last ball is down the tracers fade away, leaving only the balls (owner 2026-12-20).
-const FADE_SECONDS = 1;
+const FADE_SECONDS = 1.8;
 // The landed balls are glossy spheres lying on the ground, far bigger than a real ball (the look of a TV shot chart,
 // owner 2026-12-20). They are real 3D things, so they grow and get clearer as the view moves in; from far away they
 // never shrink below a few pixels, so they can always be found.
@@ -34,6 +34,8 @@ function dotTexture(color: string): T.CanvasTexture {
   return map;
 }
 const smooth = (t: number) => t * t * (3 - 2 * t);
+/** A gentler ease than `smooth`: it starts and stops with no jolt at all (the camera's whole move uses it). */
+const gentle = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 const mix = (a: World, b: World, t: number): World => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t });
 
 export function startTeeBallStage(opts: {
@@ -138,7 +140,8 @@ export function startTeeBallStage(opts: {
   };
 
   // ---- Playing.
-  let startedAt: number | null = null, from: { eye: World; target: World } | null = null, views: { start: { eye: World; target: World }; end: { eye: World; target: World } } | null = null;
+  type View = { eye: World; target: World };
+  let startedAt: number | null = null, from: View | null = null, views: { start: View; rise: View; end: View } | null = null;
   let controlsWere = controls.enabled, disposed = false;
   // While a graphic is up, scrolling moves in on whatever the mouse is over (a ball), not on the middle of the view.
   const zoomedToCursor = controls.zoomToCursor, tiltLimit = controls.maxPolarAngle;
@@ -159,12 +162,12 @@ export function startTeeBallStage(opts: {
     sizeUp(); sizeBalls();
     if (startedAt === null || !views || !from) { placeMarks(); return false; }
     const t = (now - startedAt) / 1000 - LEAD_IN_SECONDS;
-    // Camera: ease to the tee, hold, then from a quarter of the way into the flight follow the balls down the hole,
-    // a little slower than they fly, and settle over the group with the green in view.
-    const followStart = longest * 0.25, followEnd = longest * 1.25 + 0.8;
+    // Camera (owner 2026-12-20, "soothing"): ease to the player's view, then ONE slow, unbroken move for the whole
+    // graphic. It begins by rising gently (so the tops of the tracers stay in the picture), bends down the hole after
+    // the balls, slower than they fly, and settles over the group with the green in view. No stops along the way.
+    const cameraSeconds = longest * 1.6 + 3;
     if (t < 0) lookFrom(mix3(from, views.start, smooth(Math.min(1, 1 + t / LEAD_IN_SECONDS))));
-    else if (t < followStart) lookFrom(views.start);
-    else lookFrom(mix3(views.start, views.end, smooth(Math.min(1, (t - followStart) / (followEnd - followStart)))));
+    else lookFrom(bend(views.start, views.rise, views.end, gentle(Math.min(1, t / cameraSeconds))));
     // Balls: all leave together; each lands in its own time.
     if (t >= 0) for (const p of plan) {
       if (p.landed) continue;
@@ -180,7 +183,7 @@ export function startTeeBallStage(opts: {
       if (left <= 0) for (const p of plan) p.line.visible = false;
     }
     placeMarks();
-    if (t >= followEnd && t >= longest + FADE_SECONDS) {
+    if (t >= cameraSeconds && t >= longest + FADE_SECONDS) {
       startedAt = null;
       controls.enabled = controlsWere;
       controls.maxPolarAngle = tiltLimit;
@@ -188,8 +191,12 @@ export function startTeeBallStage(opts: {
     }
     return true;
   });
-  function mix3(a: { eye: World; target: World }, b: { eye: World; target: World }, t: number) {
+  function mix3(a: View, b: View, t: number): View {
     return { eye: mix(a.eye, b.eye, t), target: mix(a.target, b.target, t) };
+  }
+  /** A smooth curve from `a` to `c` that leans toward `b` on the way (it leaves `a` heading for `b`). */
+  function bend(a: View, b: View, c: View, t: number): View {
+    return mix3(mix3(a, b, t), mix3(b, c, t), t);
   }
 
   opts.onState("ready");
@@ -199,8 +206,10 @@ export function startTeeBallStage(opts: {
       if (disposed) return;
       reset();
       const aspect = (host.clientWidth || 1) / (host.clientHeight || 1);
+      const start = teeView(tee, green, heightAt), teeGround = heightAt(tee.x, tee.z);
+      const apex = Math.max(0, ...plan.flatMap((p) => p.points.map((q) => q.y - teeGround)));
       views = {
-        start: teeView(tee, green, heightAt),
+        start, rise: riseView(start, tee, green, apex, heightAt),
         end: settleView(plan.filter((_, i) => main[i]).map((p) => p.end), tee, green, heightAt, camera.fov, aspect),
       };
       from = { eye: { x: camera.position.x, y: camera.position.y, z: camera.position.z }, target: { x: controls.target.x, y: controls.target.y, z: controls.target.z } };
