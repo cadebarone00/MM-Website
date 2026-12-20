@@ -340,6 +340,8 @@ const EXPECTED_STRANGER_PRELAUNCH: readonly string[] = [
   
   "GET /balata-press",
   "GET /about",
+  "GET /email/unsubscribe",
+  "POST /api/email/unsubscribe",
   
   "GET /auth/callback",
   "GET /auth/website-complete",

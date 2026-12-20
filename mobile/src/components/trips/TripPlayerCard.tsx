@@ -1,13 +1,13 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFonts, Spectral_500Medium_Italic } from "@expo-google-fonts/spectral";
-import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, PanResponder, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { formatHandicapIndex } from "@/lib/handicap/format";
 import { parLabel } from "@/lib/platform/golfTab";
-import { courseDisplayName } from "@/lib/platform/courseDisplayName";
+import { courseNameSteps } from "@/lib/platform/courseShortName";
 import { rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
 import { normalizeCompetitor, type GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
 import { nonIndividualRound } from "@/lib/platform/nonIndividualRound";
@@ -113,6 +113,8 @@ type CardProps = {
   onRoundChange?: (round: number) => void;
   /** Tapping the name at the top (trip player sheet): open their real profile (owner 2026-12-16). */
   onNamePress?: () => void;
+  /** The live look: tells the sheet when the slim bar (small photo, name, score) is showing, so it can hide its gear. */
+  onCompactChange?: (compact: boolean) => void;
 };
 
 /**
@@ -155,7 +157,7 @@ function TripLiveCard({ tripId, profileId, card }: { tripId: string; profileId: 
 }
 
 /** The card itself, for a sheet that's already open (the live round sheet keeps one slide-up while it loads). */
-export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stableford, holes, snapshot, tripStats, showStats, sample, sampleNumbers, solo = false, liveLine, footer, today, aboveScorecard, headerContent, course, teeDetails, courseOf, formatsOf, roundFormats, compactStatus, cardReaction, statReaction, todayLabel = "Today", atmosphericStats = false, holeStats, graphParsKnown = false, statsTracking, onRoundChange, onNamePress }: CardProps) {
+export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stableford, holes, snapshot, tripStats, showStats, sample, sampleNumbers, solo = false, liveLine, footer, today, aboveScorecard, headerContent, course, teeDetails, courseOf, formatsOf, roundFormats, compactStatus, cardReaction, statReaction, todayLabel = "Today", atmosphericStats = false, holeStats, graphParsKnown = false, statsTracking, onRoundChange, onNamePress, onCompactChange }: CardProps) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const round = match.round;
@@ -215,6 +217,13 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
   const compactStart = Math.max(0, topHeight - SLIM_BAR - 32);
   const compactEnd = Math.max(compactStart + 1, topHeight - SLIM_BAR);
   const compactOpacity = topHeight ? scrollY.interpolate({ inputRange: [compactStart, compactEnd], outputRange: [0, 1], extrapolate: "clamp" }) : 0;
+  // The slim bar starting to show: the sheet's gear goes away (owner 2026-12-19); back at the top it returns.
+  const compactNow = useRef(false);
+  const liveScroll = (y: number) => {
+    scrollY.setValue(y);
+    const compact = topHeight > 0 && y > compactStart;
+    if (compact !== compactNow.current) { compactNow.current = compact; onCompactChange?.(compact); }
+  };
   // Round 1 / 2 / …: inside the card box on the old card; on the live look, out on the page above Card / Match / Games
   // (owner 2026-12-13).
   const pickRound = (n: number) => { setSelected(n); onRoundChange?.(n); };
@@ -230,7 +239,7 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
         style={[styles.roundTab, selected === n && styles.roundTabOn]}><Text style={[styles.roundTabText, selected === n && styles.roundTabTextOn]}>Round {n}</Text></Pressable>)}
     </ScrollView>;
   // The course of the round shown: today's from the live round, any other from the trip's schedule (owner 2026-12-13).
-  const shownCourse = courseDisplayName(selected === round ? course || courseOf?.(round) || match.course : courseOf?.(selected) || "Course TBD");
+  const shownCourseFull = (selected === round ? course || courseOf?.(round) || match.course : courseOf?.(selected) || "Course TBD") ?? "";
   // Under the course (owner 2026-12-13): "Indi Comp" / its format, a space, "Team Comp" / its format, for the round shown.
   const formats = roundFormats ?? formatsOf?.(selected) ?? null;
   useFonts({ Spectral_500Medium_Italic });
@@ -244,7 +253,7 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
     {atmosphericStats && <View style={styles.courseDetailsLive}>
       {teeDetails?.date && <Text style={styles.courseDetailText}>{teeDetails.date}</Text>}
       <View style={styles.courseWrapLive}>
-        <Text style={[styles.courseLine, styles.courseLineLive]} accessibilityLabel={shownCourse || undefined}>{shownCourse || " "}</Text>
+        <OneLineCourse key={shownCourseFull} name={shownCourseFull} style={[styles.courseLine, styles.courseLineLive]} />
       </View>
       {teeDetails?.tee && <Text style={styles.courseDetailText}>{teeDetails.tee}</Text>}
       {teeDetails?.yards != null && <Text style={styles.courseDetailText}>{teeDetails.yards.toLocaleString()} yds</Text>}
@@ -287,7 +296,7 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
           <View onLayout={(e) => { const next = e.nativeEvent.layout.height; setTopHeight((height) => height === next ? height : next); }}>{playerHeader}</View>
         </Animated.View>
         </>}
-        <ScrollView onScroll={atmosphericStats ? (event) => scrollY.setValue(Math.max(0, event.nativeEvent.contentOffset.y)) : collapse.onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingTop: atmosphericStats ? 0 : 12, paddingBottom: 40, gap: 12 }}>
+        <ScrollView onScroll={atmosphericStats ? (event) => liveScroll(Math.max(0, event.nativeEvent.contentOffset.y)) : collapse.onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingTop: atmosphericStats ? 0 : 12, paddingBottom: 40, gap: 12 }}>
           {atmosphericStats && <View onLayout={(event) => { const height = event.nativeEvent.layout.height; setTopHeight((old) => old === height ? old : height); }}>{playerHeader}</View>}
           {aboveScorecard}
           {atmosphericStats && !solo && roundTabs}
@@ -512,6 +521,20 @@ function TripNumbers({ name, stats, statReaction, atmospheric = false }: { name:
   </View>;
 }
 
+/**
+ * The course on one line (owner 2026-12-19): the longest version of its name that fits. It starts at the everyday name
+ * and, each time the words spill onto a second line, steps down to the next shorter one; the shortest gets "…" if even
+ * that is too long. The box around it is one line tall, so nothing moves while it works it out.
+ */
+function OneLineCourse({ name, style }: { name: string; style: StyleProp<TextStyle> }) {
+  const steps = useMemo(() => courseNameSteps(name), [name]);
+  const [step, setStep] = useState(0);
+  const last = step >= steps.length - 1;
+  const shown = steps[Math.min(step, steps.length - 1)] ?? "";
+  return <Text style={style} numberOfLines={last ? 1 : undefined} accessibilityLabel={steps[0] || undefined}
+    onTextLayout={last ? undefined : (event) => { if (event.nativeEvent.lines.length > 1) setStep((now) => now + 1); }}>{shown || " "}</Text>;
+}
+
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
   headerBox: {},
@@ -536,14 +559,15 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   competitionStackLive: { width: "100%", flexDirection: "row", justifyContent: "flex-start", gap: 24, marginTop: 16 },
   leftText: { textAlign: "left" },
   formatCol: { alignItems: "flex-start", flexShrink: 1 },
-  courseDetailsLive: { width: "100%", minWidth: 0, alignItems: "flex-start", gap: 1, marginTop: 28 },
-  courseDetailText: { width: "100%", textAlign: "left", fontFamily: fonts.capsSemibold, fontSize: 11, lineHeight: 12, color: cream(0.8) },
-  courseWrapLive: { alignSelf: "stretch", marginTop: 2, paddingHorizontal: 0, paddingBottom: 0 },
+  // Date, course, tees and slope / rating sit on the right (owner 2026-12-19), 16 from the edge of the sheet.
+  courseDetailsLive: { width: "100%", minWidth: 0, alignItems: "flex-end", gap: 1, marginTop: 28, paddingRight: gutter - 6 },
+  courseDetailText: { width: "100%", textAlign: "right", fontFamily: fonts.capsSemibold, fontSize: 11, lineHeight: 12, color: cream(0.8) },
+  courseWrapLive: { alignSelf: "stretch", height: 20, overflow: "hidden", marginTop: 2, paddingHorizontal: 0, paddingBottom: 0 },
   formatOut: { width: "100%", textAlign: "right", fontFamily: fonts.italic, fontSize: 13, lineHeight: 17, color: "rgba(251,248,241,0.7)" },
   formatLabel: { textAlign: "right", fontFamily: fonts.italic, fontSize: 13, lineHeight: 17, color: "rgba(251,248,241,0.7)" },
   formatName: { textAlign: "right", fontFamily: fonts.semibold, fontSize: 13, lineHeight: 17, color: colors.cream },
   courseLine: { textAlign: "center", fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, color: colors.cream },
-  courseLineLive: { textAlign: "left", fontSize: 15, lineHeight: 20 },
+  courseLineLive: { textAlign: "right", fontSize: 15, lineHeight: 20 },
   cardComments: { marginTop: 14, marginHorizontal: -10, marginBottom: -4, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(251,248,241,0.16)" },
   name: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   topStats: { flexDirection: "row", gap: 22, marginTop: 8 },

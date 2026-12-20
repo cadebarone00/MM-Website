@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { eventPreview, liveStatsRound, profileCard } from "@/lib/platform/liveRoundProfile";
 import { PAIR_FORMATS } from "@/lib/platform/leagues";
@@ -60,6 +60,8 @@ export function LiveRoundSheetView({ state, event, engagement, ownerControls, se
   ownerControls?: ReactNode; settingsButton?: ReactNode; compactTotal?: number;
   /** A sheet opened from this one (e.g. Round settings). It must render inside this sheet: iOS won't show a second pop-up beside one that's open. */
   innerSheet?: ReactNode; onClose: () => void }) {
+  // Scrolled down to the slim bar (small photo, name, score): the gear is gone until you're back at the top (owner 2026-12-19).
+  const [compact, setCompact] = useState(false);
   return (
     <SlideUp onClose={onClose} flushTop>
       {state.status !== "live" ? (
@@ -68,14 +70,14 @@ export function LiveRoundSheetView({ state, event, engagement, ownerControls, se
           <StateSlot height={240} tone="dark" state={state.status === "loading" || state.status === "not-live" ? { kind: "loading" }
             : { kind: "error", message: state.message }} />
         </View>
-      ) : <LiveRoundProfile round={state.round} problem={state.problem} event={state.open ? event : null} engagement={engagement} ownerControls={ownerControls} compactTotal={compactTotal} />}
-      {settingsButton && <View style={styles.settingsButton}>{settingsButton}</View>}
+      ) : <LiveRoundProfile round={state.round} problem={state.problem} event={state.open ? event : null} engagement={engagement} ownerControls={ownerControls} compactTotal={compactTotal} onCompactChange={setCompact} />}
+      {settingsButton && !(compact && state.status === "live") && <View style={styles.settingsButton}>{settingsButton}</View>}
       {innerSheet}
     </SlideUp>
   );
 }
 
-export function LiveRoundProfile({ round, problem, event, engagement, ownerControls, compactTotal }: { round: LiveRound; problem: string | null; event: WatchView | null; engagement?: EngagementControls; ownerControls?: ReactNode; compactTotal?: number }) {
+export function LiveRoundProfile({ round, problem, event, engagement, ownerControls, compactTotal, onCompactChange }: { round: LiveRound; problem: string | null; event: WatchView | null; engagement?: EngagementControls; ownerControls?: ReactNode; compactTotal?: number; onCompactChange?: (compact: boolean) => void }) {
   // On and visible to me: the comments box + every reaction spot; off or not for me: none of them (owner 2026-12-07).
   // The comments box is there from the start (owner 2026-12-13: no popping in): empty while they load.
   const engagementUi = useEngagementUi(engagement, !!engagement && !engagement.engagement);
@@ -100,7 +102,7 @@ export function LiveRoundProfile({ round, problem, event, engagement, ownerContr
       holes={card.holes} snapshot={card.snapshot} showStats sample={false} solo={card.solo} liveLine={problem ? <Text accessibilityRole="alert" style={styles.problem}>{problem}</Text> : null} today={card.solo ? today : undefined} atmosphericStats
       todayLabel={live ? "Today" : "This round"} footer={ownerControls} course={round.course} teeDetails={{ date: roundDate, tee: round.tee, yards: round.totalYards, rating: round.teeRating, slope: round.teeSlope }} roundFormats={roundFormats} holeStats={round.holes} graphParsKnown={round.parsKnown} statsTracking={round.tracked}
       compactStatus={compactRoundStatus({ teeTime: round.teeTime, status: round.status, thru: round.thru, toPar: round.toPar, total: compactTotal ?? (round.thru ? round.holes.reduce((sum, hole) => sum + (hole.strokes ?? 0), 0) : null), hasPar: round.thru > 0 && round.parsKnown })}
-      {...engagementUi} />
+      onCompactChange={onCompactChange} {...engagementUi} />
   );
 }
 

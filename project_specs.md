@@ -13225,7 +13225,7 @@ Full design: `docs/superpowers/specs/2026-12-17-golf-gps-design.md`.
 - Step 4: Cam's Round Wrapped reads the same shapes.
 - Capture once, reuse, refine: tees (boxes), greens, hole lines, fairways, bunkers, water, tree areas/trees, cart paths, boundary; heights/slopes/tree heights come from USGS later. Never trace Google imagery.
 
-## Feature: Email list with topics from the website "Notify me" box (owner request 2026-12-17) — APPROVED + BUILT 2026-12-17 (uncommitted); supabase/launch_interest_marketing.sql NOT run; Resend key needs Full access
+## Feature: Email list with topics from the website "Notify me" box (owner request 2026-12-17) — APPROVED + BUILT 2026-12-17 (uncommitted); supabase/launch_interest_marketing.sql RUN in prod 2026-12-17; Resend key needs Full access
 
 **Side:** Website (Notify me box) + Server (waitlist API, Resend sync) + one SQL file. No app change (owner: website only for now).
 
@@ -13339,7 +13339,7 @@ Our photos, players' approved photos (under their agreement), our rankings, note
 - **Setup files:** `supabase/golf_destinations.sql` (places; re-running only adds new places, so HQ owns them after the first run) then `supabase/locations.sql` (photo library, 1 MB photo limit). Code: `lib/platform/locations.ts` (rules, tested), `lib/platform/locationsServer.ts`, `app/api/admin/locations/[[...segments]]`, `components/admin/hq/locations/*`. `sharp` added to package.json at the version already installed (0.35.4).
 
 
-## Feature: Welcome series + HQ Email schedule + HQ Social schedule (owner request 2026-12-17) — DRAFT, waiting for approval
+## Feature: Welcome series + HQ Email schedule + HQ Social schedule (owner request 2026-12-17) — APPROVED 2026-12-19; Phase 1 BUILT 2026-12-20 (uncommitted): waiting on owner word approval + mailing address (lib/website/welcomeSeries.ts switches), supabase/email_welcome_series.sql + supabase/hq_schedule_cron.sql NOT run
 
 **Side:** Website (Balata HQ pages, admin only) + Server (timer route, Resend) + SQL. No app change.
 
@@ -13588,3 +13588,47 @@ Plan: `docs/superpowers/plans/2026-12-19-gps-scoring-plan-3-play-map.md`. Spec: 
 - New: course shapes route for players, `supabase/round_hole_shots.sql` (owner runs), shots route for Play rounds, the hole map and GPS hole screen in `mobile/`, a GPS Scoring simulator.
 - Not in this plan: trip rounds, pin setters in the app, Require GPS scoring (Plan 4).
 - Done when: the simulator walk in Task 9 passes and the card shows the score and stats from the dropped shots.
+
+
+## One official 3D model per course (owner 2026-12-20) — design DRAFT, waiting on approval, no code
+
+**Side:** Website (HQ admin tool) + Server (existing SQL to run)
+
+Design: `docs/superpowers/specs/2026-12-20-one-official-3d-per-course-design.md`.
+
+- What: the HQ 3D tab shows Cam's 3D for a course that has it (Pete Dye Challenge) and the course kit for every other course. The Tournament Builder (grandstands and other pieces) and the putt test work on whichever is showing. A "Show drawn shapes" switch lays the HQ map shapes over Cam's 3D.
+- Why: one official model per course, the best version we have; the grandstands placed here feed the Shot Tracer sim's Fan view (project 2, own design).
+- Owner runs: `supabase/course_tournament_setups.sql` before a layout can be saved.
+- Not in this project: the phone showing tournament pieces, one source for shapes, HQ generating Cam-quality 3D.
+
+## Profile Photo simulator (owner request 2026-12-20) — APPROVED + BUILT 2026-12-20 (uncommitted), not phone-checked yet
+
+**Side:** App
+
+**What it is:** a new simulator in Building blocks → Simulators, "Profile Photo", so the owner can walk every photo moment on the phone without changing anyone's real profile. Same pattern as the Account Creation simulator: look-alike screens built from the real pieces, inside the shared SimulatorShell (SIM pill top right).
+
+**Screens it walks (SIM → Screen):**
+1. Sign-up "Add a profile image" step (Tap to choose → Continue / Skip for now).
+2. Edit profile → tap the picture → Edit photo menu (Add / Change / Remove) → Profile photo preview → upload spinner → done.
+3. Where the photo then shows: the gold-ring avatar on Profile and a feed row (photo or initials).
+
+**Real parts it uses:** the phone's real photo picker and square crop, and the real shrink step (512 px JPEG). After shrinking it shows "Before 2.4 MB → After 48 KB" so we can see the photo diet working.
+
+**Pretend server (default):** nothing is sent. SIM → Problem picks what the upload "answers":
+- None (works)
+- Logged out ("Log in to change your photo." — the build 14 bug)
+- Offline / timed out
+- Too big (over 3 MB)
+- Wrong file type
+- Server error
+Each shows the exact message a player would see.
+
+**Real upload (SIM switch, off by default):** sends the shrunk photo to the real server for the signed-in account, so it really changes YOUR photo. Shows the server's answer (worked / the error and code). This is the "does upload work on this build" check.
+
+**Files:** new `mobile/src/app/dev/photo-sim.tsx` (+ its Stack.Screen line in `_layout.tsx` under the dev guard), a small pretend-server file `mobile/src/lib/photoSim.ts` with a test, and one Section in `simulatorSections` in `dev/blocks.tsx`. No website, server or database changes.
+
+**Circle cropper (owner 2026-12-20, replaces the plain preview):** after picking, the whole photo shows with a circle on top (outside the circle darkened). Drag the circle to move it; pinch to make it smaller (zoom in) or bigger (zoom out); it always stays on the photo. Tap **Preview** → the photo cut to exactly that circle, shown big plus at Profile and feed sizes, with **Back** (adjust again) and **Submit**. The phone's own square crop is turned off for this flow. Built as one reusable part (`mobile/src/components/photo/CircleCropper.tsx` + math in `mobile/src/lib/photoCrop.ts` with a test); the real sign-up and Edit profile screens switch to it only after the owner OKs it in the simulator.
+
+**Rule after this:** when the real photo screens' words or steps change, change photo-sim.tsx too.
+
+**Done looks like:** the simulator opens from Building blocks; every Problem shows its message; the before/after sizes show; Real upload on changes the photo and shows "worked"; app tests and type check pass. Owner checks it on the dev build (it's JS-only, so it also lands in the next TestFlight build).

@@ -7,7 +7,7 @@ import { EmailListSyncButton } from "@/components/admin/EmailListSyncButton";
 export const metadata: Metadata = { title: "Launch emails | Balata", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-type Row = { email: string; created_at: string; email_list_opt_in?: boolean; email_list_synced_at?: string | null };
+type Row = { email: string; created_at: string; email_list_opt_in?: boolean; email_list_synced_at?: string | null; unsubscribed_at?: string | null };
 
 /**
  * Emails left in the website's "Notify me" box (supabase/launch_interest.sql), and who said yes to the email list
@@ -19,7 +19,9 @@ export default async function LaunchInterestPage() {
   if (check.status === "forbidden") notFound();
   const db = createSupabaseServiceRoleClient();
   let listReady = true;
-  let result = await db.from("launch_interest").select("email, created_at, email_list_opt_in, email_list_synced_at").order("created_at", { ascending: false }).limit(5000);
+  let result = await db.from("launch_interest").select("email, created_at, email_list_opt_in, email_list_synced_at, unsubscribed_at").order("created_at", { ascending: false }).limit(5000);
+  if (result.error?.code === "42703") // welcome series SQL not run yet: no unsubscribed column
+    result = await db.from("launch_interest").select("email, created_at, email_list_opt_in, email_list_synced_at").order("created_at", { ascending: false }).limit(5000) as typeof result;
   if (result.error?.code === "42703") { // list SQL not run yet: still show the waitlist
     listReady = false;
     result = await db.from("launch_interest").select("email, created_at").order("created_at", { ascending: false }).limit(5000) as typeof result;
@@ -46,7 +48,7 @@ export default async function LaunchInterestPage() {
           {rows.map((row) => <li key={row.email} className="flex flex-wrap justify-between gap-2 px-5 py-3 text-sm">
             <span className="text-ink-900">{row.email}</span>
             <span className="flex gap-3 text-ink-600">
-              {listReady && <span>{!row.email_list_opt_in ? "Waitlist only" : row.email_list_synced_at ? "On email list" : "Yes, not added yet"}</span>}
+              {listReady && <span>{row.unsubscribed_at ? "Unsubscribed" : !row.email_list_opt_in ? "Waitlist only" : row.email_list_synced_at ? "On email list" : "Yes, not added yet"}</span>}
               <span>{new Date(row.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Chicago" })}</span>
             </span>
           </li>)}

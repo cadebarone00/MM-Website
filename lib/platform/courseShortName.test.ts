@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { COURSE_SHORT_NAME_MAX, courseDisplayName, courseShortName, courseOverviewName } from "./courseShortName.ts";
+import { COURSE_SHORT_NAME_MAX, courseDisplayName, courseShortName, courseOverviewName, courseNameSteps } from "./courseShortName.ts";
 
 test("overview course names retain club and layout without over-shortening or inferring an unrelated venue", () => {
   assert.equal(courseOverviewName("Mission Hills Country Club — Pete Dye Challenge Course"), "Mission Hills CC Pete Dye");
@@ -51,4 +51,17 @@ test("the organizer's short name wins, trimmed and capped", () => {
   assert.equal(courseDisplayName("PGA West Stadium Course", "  "), "PGA West Stadium");
   assert.equal(courseDisplayName("PGA West Stadium Course", null), "PGA West Stadium");
   assert.equal(courseDisplayName("x", "A very long typed short name here").length, COURSE_SHORT_NAME_MAX);
+});
+
+test("one-line spots step a course name down from longest to shortest", () => {
+  assert.deepEqual(courseNameSteps("Riviera Golf Club"), ["Riviera GC", "Riviera"]);
+  assert.deepEqual(courseNameSteps("Pebble Beach Golf Course"), ["Pebble Beach"]);
+  assert.deepEqual(courseNameSteps("Bandon Dunes Golf Resort - Pacific Dunes"), ["Bandon Dunes Golf Resort Pacific Dunes", "Bandon Dunes Pacific Dunes", "Pacific Dunes", "Bandon Dunes"]);
+  assert.deepEqual(courseNameSteps(""), []);
+  assert.deepEqual(courseNameSteps(null), []);
+  for (const name of ["Mission Hills Country Club - Pete Dye Challenge Course", "The Olympic Club", "TPC Sawgrass - THE PLAYERS Stadium Course"]) {
+    const steps = courseNameSteps(name);
+    assert.ok(steps.length >= 1, name);
+    steps.forEach((step, i) => { assert.ok(!/[-–—]/.test(step), step); if (i) assert.ok(step.length < steps[i - 1].length, step); });
+  }
 });
