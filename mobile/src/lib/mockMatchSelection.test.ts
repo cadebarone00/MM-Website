@@ -50,7 +50,7 @@ test("captains are required before a simulated selection can start and appear on
   startMockTrip(page);
   const route = `/api/golf-trips/${SAMPLE_TRIP_ID}/match-selection`;
   const get = mockReply(`${route}?round=${rounds[0].key}`, "GET", null)!;
-  assert.match(JSON.parse(get.text).startError, /captain on each team/);
+  assert.match(JSON.parse(get.text).startError, /needs a captain/);
   assert.equal(mockReply(route, "POST", { round: rounds[0].key, action: "start" })!.status, 400);
 });
 

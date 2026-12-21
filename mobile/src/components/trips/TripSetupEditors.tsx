@@ -18,7 +18,7 @@ import { countByOf, stablefordMixError } from "@/lib/platform/countingScores";
 import { COUNTING_SCORES, countOf, DEFAULT_COUNT, defaultRoundComp, isCountingScores, nassauPointsOf, playersForTeeSlots, ROUND_FORMATS, roundMatchCount, roundPointsAvailable, type RoundCompSettings } from "@/lib/platform/roundCompetition";
 import { MAX_TRIP_PLAYERS, type SetupBasis } from "@/lib/platform/savedTripSetup";
 import { teamDraftSize, teamDraftTeamCount, teamLetter } from "@/lib/platform/teamDraft";
-import { removeFromTeamPatch, teamsAreSaved } from "@/lib/platform/teamsSaved";
+import { removeFromTeamPatch, teamsAreSaved, withOrganizerCaptain } from "@/lib/platform/teamsSaved";
 import { TEAM_COLORS, teamColor } from "@/lib/platform/teamColors";
 import { TRIP_GAMES, tripGamesHidden } from "@/lib/platform/tripGames";
 import { GROUP_MODES, groupModeOf, type GroupMode } from "@/lib/platform/matchDraft";
@@ -517,7 +517,7 @@ function Teams({ values, write, saveWith, trip, readOnly, teamType, onDraftSwitc
   const saveTeams = async () => {
     if (!saveWith) return;
     setTeamNote("");
-    const ok = await saveWith(() => ({ teamPicks: picks, submittedTeams: teamsFrom(picks), teamsSaved: true }));
+    const ok = await saveWith((latest) => ({ teamPicks: picks, submittedTeams: teamsFrom(picks), draftCaptains: withOrganizerCaptain({ ...latest, draftCaptains: captains }, teamsFrom(picks), players), teamsSaved: true }));
     setTeamNote(ok ? "Teams locked. You can now choose captains and co-captains." : "Couldn't lock the teams. Try again.");
   };
   // Random (owner 2026-12-15): Draw Teams shuffles everyone into even teams and saves them; Draw Again re-draws.
@@ -525,8 +525,8 @@ function Teams({ values, write, saveWith, trip, readOnly, teamType, onDraftSwitc
     if (!saveWith || readOnly) return;
     setTeamNote("");
     const next = drawTeams(players.length, count);
-    const ok = await saveWith(() => ({ teamPicks: next, submittedTeams: teamsFrom(next), draftCaptains: {} }));
-    setTeamNote(ok ? "Teams drawn. Choose a captain for each team." : "Couldn't save the draw. Try again.");
+    const ok = await saveWith(() => ({ teamPicks: next, submittedTeams: teamsFrom(next), draftCaptains: withOrganizerCaptain({}, teamsFrom(next), players) }));
+    setTeamNote(ok ? "Teams drawn. Choose a captain for the other team." : "Couldn't save the draw. Try again.");
   };
   const unlockTeams = async () => {
     if (!saveWith) return;
@@ -544,7 +544,7 @@ function Teams({ values, write, saveWith, trip, readOnly, teamType, onDraftSwitc
         if (v === "Draft" && selection !== "Draft") {
           Alert.alert("Switch to Team Draft?", "Switching to Team Draft will remove all players from the teams they are currently on when you save. Continue?", [
             { text: "No", style: "cancel" },
-            { text: "Yes", onPress: () => { onDraftSwitchConfirmed?.(true); void write("teamSelection", "Draft"); } },
+            { text: "Yes", onPress: () => { onDraftSwitchConfirmed?.(true); void write("teamSelection", "Draft"); const me = players.find((p) => p.role === "organizer")?.profileId; if (me && !Object.keys(captains).length) void write("draftCaptains", { 0: me }); } },
           ]);
           return;
         }
@@ -596,7 +596,7 @@ function Teams({ values, write, saveWith, trip, readOnly, teamType, onDraftSwitc
       {manual && !saved && !everyTeamFilled && !readOnly && <Text style={styles.muted}>Put at least one player on every team to lock the teams.</Text>}
       {selection === "Random" && !readOnly && saveWith && <Pressable accessibilityRole="button" disabled={players.length < 2} onPress={() => {
         if (!saved) { void drawRandom(); return; }
-        Alert.alert("Draw Again?", "Everyone gets a new team and the captains are cleared.", [{ text: "Cancel", style: "cancel" }, { text: "Draw Again", onPress: () => void drawRandom() }]);
+        Alert.alert("Draw Again?", "Everyone gets a new team and the captains start over.", [{ text: "Cancel", style: "cancel" }, { text: "Draw Again", onPress: () => void drawRandom() }]);
       }} style={({ pressed }) => [styles.saveTeams, players.length < 2 && styles.dim, pressed && { opacity: 0.8 }]}>
         <Text style={styles.saveTeamsText}>{saved ? "Draw Again" : "Draw Teams"}</Text></Pressable>}
       {selection === "Draft" && !saved && <Text style={styles.muted}>The teams save when the draft finishes.</Text>}

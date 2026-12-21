@@ -198,7 +198,14 @@ export const toParText = (n: number) => n === 0 ? "E" : n > 0 ? `+${n}` : String
 export interface TodayMatch {
   left: string; right: string; status: string; chances: [number, number, number];
   format?: TeamScoring; margins?: SpreadLine[]; defaultMargin?: number; teams?: [MatchTeamLine, MatchTeamLine];
+  /** Ends By (owner 2026-12-20, replaces Margin on screen): per side, "wins and it's over by hole N" (line = N + .5);
+   *  `favorite` = the side shown, `defaultEnd` = its line nearest 50 / 50. Both sides are kept so every slip settles. */
+  endsBy?: [EndLine[], EndLine[]]; favorite?: 0 | 1; defaultEnd?: number;
+  /** Each side's team name and players (owner 2026-12-20: the match card shows who's playing and for which team). */
+  sides?: [MatchSide, MatchSide];
 }
+export interface EndLine { line: number; chance: number }
+export interface MatchSide { team: 0 | 1; teamName: string; players: string[] }
 /** A side's team score line (strokes; Stableford: points), with every .5 line on its arrows. */
 export interface MatchTeamLine { name: string; line: number; over: number; lines: { line: number; over: number }[] }
 
@@ -341,6 +348,8 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
   const roundResults = rounds.map((r) => r.matches.map(() => [0, 0, 0])); // every round's matches (owner 2026-12-07)
   // Per match, per run: holes up at the end (left side) and each side's team score for the round's format.
   const matchLeads = rounds.map((r) => r.matches.map(() => [] as number[]));
+  // …and the winner (0 left, 1 right, null halved) with the hole it was decided on.
+  const matchEnds = rounds.map((r) => r.matches.map(() => [] as { win: 0 | 1 | null; hole: number }[]));
   const teamScores = rounds.map((r) => r.matches.map(() => [[], []] as [number[], number[]]));
   let simTeam = [0, 0], simPlayer = players.map(() => 0), simLead = 0;
   // Random pairings for players without one: their own seeded numbers, so the phone and the server agree and no player's
@@ -420,19 +429,22 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
         ? simulatedPressCredits(left.map((p) => holes[p].map((x, h) => x - (match.net ? received[r][p][h] : 0))), right.map((p) => holes[p].map((x, h) => x - (match.net ? received[r][p][h] : 0))))
         : null;
       for (const [from, to, segment] of segments) {
-        let lead = 0, closed: number | null = null;
+        let lead = 0, closed: number | null = null, closedLead: number | null = null, closedAt = to;
         for (let h = from; h < to; h++) {
           if (pressCredits) { lead += pressCredits[h] ?? 0; continue; }
           const score = (p: number) => holes[p][h] - (match.net ? received[r][p][h] : 0);
           const l = Math.min(...left.map(score)), rr = Math.min(...right.map(score));
           lead += l < rr ? 1 : l > rr ? -1 : 0;
-          if (closed === null && Math.abs(lead) > to - h - 1) closed = Math.abs(lead);
+          if (closed === null && Math.abs(lead) > to - h - 1) { closed = Math.abs(lead); closedLead = lead; closedAt = h + 1; }
         }
         if (from === 0 && to === 18) { simLead = Math.max(simLead, closed ?? Math.abs(lead)); leadHere = Math.max(leadHere, closed ?? Math.abs(lead)); }
         if (from === 0 && to === 18 && at >= 0) {
           const index = at;
           roundResults[r][index][lead > 0 ? 0 : lead < 0 ? 2 : 1]++;
-          matchLeads[r][index].push(lead);
+          // The margin is what it was when the match was decided (owner 2026-12-20): a 4&3 stays 4 even if the
+          // other side wins the holes played after it.
+          matchLeads[r][index].push(closedLead ?? lead);
+          matchEnds[r][index].push({ win: lead > 0 ? 0 : lead < 0 ? 1 : null, hole: closedAt });
           const how = teamScoring(match.format, Math.max(left.length, right.length));
           [left, right].forEach((sidePlayers, which) => teamScores[r][index][which].push(teamScore(how, sidePlayers, holes, r, match.net ? received[r] : null)));
         }
@@ -668,21 +680,42 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
       // Margin: spreads for the left side (left + spread beats right), .5 lines between 3% and 97%.
       const leads = Float64Array.from(matchLeads[r][i]).sort() as unknown as number[];
       const margins: SpreadLine[] = [];
-      const top = leads.length ? Math.ceil(Math.max(Math.abs(leads[0]), Math.abs(leads[leads.length - 1]))) + 0.5 : 0.5;
+      // Decided (every run ends the same way): every line up to 10&8 stays, at 0 or 1, so slips on any line pay out
+      // (owner 2026-12-20: a line that went past 97% used to vanish, leaving its slips with nothing to settle on).
+      const decided = leads.length > 0 && leads[0] === leads[leads.length - 1];
+      const top = decided ? 10.5 : leads.length ? Math.ceil(Math.max(Math.abs(leads[0]), Math.abs(leads[leads.length - 1]))) + 0.5 : 0.5;
       for (let spread = -top; spread <= top; spread += 1) {
         const chanceA = leads.length ? countAbove(leads, -spread) / leads.length : 0.5;
-        if (chanceA >= 0.03 && chanceA <= 0.97) margins.push({ spread, chanceA });
+        if (decided || (chanceA >= 0.03 && chanceA <= 0.97)) margins.push({ spread, chanceA });
       }
+      // Ends By: each side wins and it's over by hole N (N + .5 lines from 9.5 to 17.5), 3%–97% unless decided.
+      const ends = matchEnds[r][i], holes = rounds[r].course.par.length || 18;
+      const endDecided = ends.length > 0 && ends.every((e) => e.win === ends[0].win && e.hole === ends[0].hole);
+      const endsBy = ([0, 1] as const).map((side) => {
+        const lines: EndLine[] = [];
+        for (let hole = Math.ceil(holes / 2); hole < holes; hole++) {
+          const chance = ends.length ? ends.filter((e) => e.win === side && e.hole <= hole).length / ends.length : 0;
+          if (endDecided || (chance >= 0.03 && chance <= 0.97)) lines.push({ line: hole + 0.5, chance });
+        }
+        return lines;
+      }) as [EndLine[], EndLine[]];
+      const favorite: 0 | 1 = roundResults[r][i][0] >= roundResults[r][i][2] ? 0 : 1;
+      const favLines = endsBy[favorite];
+      const defaultEnd = favLines.length ? favLines.reduce((b, l) => Math.abs(l.chance - 0.5) < Math.abs(b.chance - 0.5) ? l : b).line : undefined;
       const defaultMargin = margins.length ? margins.reduce((b, l) => Math.abs(l.chanceA - 0.5) < Math.abs(b.chanceA - 0.5) ? l : b).spread : 0.5;
       const team = (samples: number[], sideName: string): MatchTeamLine => {
         const line = nearMiddleLine(samples, 0);
         return { name: sideName, line, over: samples.filter((v) => v > line).length / (samples.length || 1), lines: lineRange(samples, 0, line) };
       };
+      const sideOf = (ids: string[], fallback: 0 | 1): MatchSide => {
+        const team = players.find((p) => p.id === ids[0])?.team ?? fallback;
+        return { team, teamName: setup.teamNames[team] || `Team ${team + 1}`, players: ids.map(name) };
+      };
       return {
-        left: leftName, right: rightName,
+        left: leftName, right: rightName, sides: [sideOf(match.left, 0), sideOf(match.right, 1)],
         status: matchStatus(match, setup, r, rounds[r].course.par.length, match.net ? received[r] : null),
         chances: roundResults[r][i].map((c) => c / n) as [number, number, number],
-        format: how, margins: margins.length ? margins : [{ spread: 0.5, chanceA: 0.5 }], defaultMargin,
+        format: how, margins: margins.length ? margins : [{ spread: 0.5, chanceA: 0.5 }], defaultMargin, endsBy, favorite, ...(defaultEnd !== undefined ? { defaultEnd } : {}),
         teams: [team(teamScores[r][i][0], leftName), team(teamScores[r][i][1], rightName)],
       };
     }) });

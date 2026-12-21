@@ -8,6 +8,8 @@ import { notifyFollowersRoundFinal } from "./followPushes.ts";
 import { markerSetRecipients } from "./markerSetRecipients.ts";
 import type { HoleMarker } from "@/lib/platform/golfGps/shots/markers";
 import { catalogEntry, type NotificationKind } from "./catalog.ts";
+import { loadCoCaptains } from "@/lib/platform/golfTripCoCaptainsServer";
+import type { Clock } from "@/lib/platform/onTheClock";
 
 /** Round Moments Step 4 types send only once the owner approves their wording (catalog `approved`). */
 const approved = (kind: NotificationKind) => catalogEntry(kind).approved;
@@ -90,6 +92,19 @@ export function pushMatchDraftLive(tripId: string, leaderIds: (string | null)[],
   const to = [...new Set(leaderIds.filter((id): id is string => !!id))].filter((id) => id !== actorId);
   if (!to.length) return;
   quietly(async () => sendPush({ to, kind: "matchDraftLive", values: { Trip: await tripName(tripId), "Trip ID": tripId }, groupId: tripId }));
+}
+
+/** Match Selection (owner 2026-12-20): each team that just went on the clock — its captain and co-captains. Once per turn. */
+export function pushSelectionClocks(tripId: string, clocks: Clock[], captains: [string | null, string | null]) {
+  if (!clocks.length) return;
+  quietly(async () => {
+    const coCaptains = (await loadCoCaptains(tripId)) ?? [];
+    const trip = await tripName(tripId);
+    for (const clock of clocks) {
+      const to = [...new Set([captains[clock.team], ...coCaptains.filter((c) => c.team === clock.team).map((c) => c.profileId)].filter((id): id is string => !!id))];
+      if (to.length && await claimOnce(`selection-clock:${tripId}:${clock.key}`.slice(0, 200))) await sendPush({ to, kind: "selectionPick", values: { Trip: trip, "Trip ID": tripId }, groupId: tripId });
+    }
+  });
 }
 
 /** Team Draft: the captain now on the clock (not when they're the one who just picked, e.g. a snake turn). */

@@ -226,6 +226,9 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
   );
 }
 
+/** The THRU column already says it (owner 2026-12-20): "Thru 12" → "12" (F stays F). */
+const holesThru = (thru: string) => thru.replace(/^Thru\s*/i, "");
+
 /** Individual leaderboard: POS · player · (HCP when net) · TOT / PTS · (SKINS) · THRU · TDY, best first; Gross / Net when both count. */
 function Leaderboard({ match, byToday, tripStats, showStats, sample }: { match: GolfMatchPreview; byToday: boolean; tripStats?: TripStatsView; showStats: boolean; sample: boolean }) {
   const colors = useTripColors();
@@ -274,7 +277,7 @@ function Leaderboard({ match, byToday, tripStats, showStats, sample }: { match: 
           {showNet && <Text style={[styles.lbValue, styles.lbHcp]} accessibilityLabel={`Handicap ${golfer.hcp}`}>{golfer.hcp}</Text>}
           <Text style={[styles.lbValue, styles.lbNum, scoreColor(stableford ? undefined : parColor(tot), colors)]} accessibilityLabel={`Total ${tot}`}>{tot}</Text>
           {skins && <Text style={[styles.lbValue, styles.lbSkins]}>{skins.has(golfer.name) ? skins.get(golfer.name) : "—"}</Text>}
-          <Text style={[styles.lbValue, styles.lbNum]} accessibilityLabel={fresh ? "Not started" : `Thru ${thru}`}>{fresh ? "" : thru}</Text>
+          <Text style={[styles.lbValue, styles.lbNum]} accessibilityLabel={fresh ? "Not started" : `Thru ${holesThru(thru)}`}>{fresh ? "" : holesThru(thru)}</Text>
           <Text style={[styles.lbValue, styles.lbNum, scoreColor(stableford ? undefined : parColor(tdy), colors)]} accessibilityLabel={`Today ${tdy}`}>{tdy}</Text>
         </View>
         </Fragment>;

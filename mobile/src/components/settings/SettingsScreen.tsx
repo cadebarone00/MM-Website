@@ -14,6 +14,7 @@ import { Button } from "~/components/Button.tsx";
 import { TripAreaHeader } from "~/components/trips/TripAreaHeader.tsx";
 import { ChangePassword, Devices } from "~/components/settings/AccountParts.tsx";
 import { PhoneNotifications } from "~/components/settings/PhoneNotifications.tsx";
+import { PhoneAccess } from "~/components/settings/PhoneAccess.tsx";
 import { SettingsError, SettingsNote, SettingsRow, SettingsSection, SettingsText, SettingsToggle } from "~/components/settings/SettingsParts.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
 import { apiGet, apiJson, shareUrl } from "~/lib/api.ts";
@@ -127,7 +128,8 @@ export default function Settings({ onBack, area = "all", onLeave }: { onBack?: (
         </SettingsSection>}
 
 
-        {(area === "all" || area === "notifications") && <SettingsSection title="Notifications">
+        {/* App Settings = this phone (owner 2026-12-21): notifications, Live Activities and every kind of access in one place. */}
+        {(area === "all" || area === "app" || area === "notifications") && <SettingsSection title="Notifications">
           <PhoneNotifications />
           {/* One On / Off switch, phone only (owner 2026-12-13, was All / Important / Big moments / None; no notification
               emails). Not picked yet = On. Off = nothing at all. */}
@@ -136,10 +138,15 @@ export default function Settings({ onBack, area = "all", onLeave }: { onBack?: (
                 value={notificationsOn(prefs.notificationLevel)} onChange={(on) => void change({ notificationLevel: on ? "all" : "none" })} />}
         </SettingsSection>}
 
+        {(area === "all" || area === "app") && <SettingsSection title="This Phone">
+          <PhoneAccess />
+        </SettingsSection>}
+
         {/* Golf preferences moved to ☰ → Golf Settings (2026-11-28), with the round presets. */}
         {(area === "all" || area === "golf") && <GolfSettings prefs={prefs} error={prefError} change={(next) => void change(next)} />}
 
-        {(area === "all" || area === "app") && <SettingsSection title="Organizer">
+        {/* Organizer offers live with Golf Settings (owner 2026-12-21: App Settings is about the phone). */}
+        {(area === "all" || area === "golf") && <SettingsSection title="Organizer">
           <SettingsNote>When you organize a tournament or trip, your organizer tools live here.</SettingsNote>
           {offers.length === 0 ? <SettingsRow label="Organizer offers" detail="No offers right now" last={!data.contentAdmin} /> : offers.map((offer) => (
             <View key={offer.tripId} style={styles.offer}>

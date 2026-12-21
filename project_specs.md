@@ -1,3 +1,27 @@
+- 2026-12-21 Predict match card laid out like Team Winner & spread: Moneyline rows (team in its color, players stacked, bar, price; Halved), Ends By shown right under (was hidden), Team Score after More Bets.
+- 2026-12-21 Predict Team tab: the Day / Round lists show every round; a round whose matches aren't set yet says "Odds will show when matches are announced".
+- 2026-12-20 Predict match card, simpler: two team boxes (team name in team color, each player on their own line, price), Halved under them, Margin and Team Score behind More Bets.
+- 2026-12-20 Trip scoring sheet: Finish Round shows only on the last hole of play (18, or 9 when the group starts on 10). Play and Tourney rounds unchanged.
+- 2026-12-20 Live round stats: the numbers in the stat boxes get taller lines so their tops aren't cut off.
+- 2026-12-20 Trip scoring sheet shows each hole's yards (from the round's course and tee) on the hole header and the Scorecard tab.
+- **Home round card: smaller course and tee time (owner 2026-12-20, App):** 24 to 19 points.
+
+## Moving a trip that has started: warn, then reset that round — PROPOSED 2026-12-20 (waiting for the owner)
+**Side:** App + Server + SQL (one new file the owner runs in Supabase)
+**Today:** once any round's day has come, Arrival / Departure can't be changed at all (the app hides the pickers; the database refuses any date change once scoring groups exist).
+**Owner 2026-12-20:** a trip moved to today can still have its dates edited; moving it off today warns that the round's progress will be reset.
+1. **Dates stay editable** for the organizer and co-organizers whatever the date, until the trip is over.
+2. **A move that touches no started round** saves as now, no warning.
+3. **A move that shifts a round with progress** (a group started, a score, a submitted card) off its day shows one warning first: "Move the trip? Round 2 will be reset: all its scores, groups and cards are cleared." Cancel / Move Trip (red).
+4. **Move Trip:** the server clears those rounds' groups, hole scores, submissions and their saved rounds on player profiles, then saves the new dates, all in one step (nothing half done). Other rounds keep everything.
+5. **Predict:** bets on a reset round are cancelled and their money refunded (recommended), so nobody wins or loses on a round that never happened.
+**Files:** `supabase/golf_trip_move_reset.sql` (new; replaces save_golf_trip_setup with a "reset these rounds" option), the setup save route, `TripSetupEditors.tsx` TripDetailsEditor.
+**Done looks like:** a test trip with a started round today moved to tomorrow: the warning shows, Cancel changes nothing, Move Trip clears only that round and the dates move; a move that touches no started round shows no warning.
+
+- **Pete's round twice on his profile (owner 2026-12-20, App):** for an hour after a Play round ends, the profile showed the finished live card and the saved round. The saved round is now recognised as the same round. No SQL.
+
+- **Predict Matches: a card per match (owner 2026-12-20, App):** the Matches tab showed one "Match" card holding every match; each match is now its own card like the other tabs (title Match 1, its format, status on the right; tap for that match's chart). No server change.
+
 ## Records: one per trip folder, tabs, scorecard marks — BUILT 2026-12-20 (owner request)
 **Side:** App + Server (no SQL)
 - The Records button is only inside a trip folder and shows that folder's records alone; folders never mix. A trip with no folder (one year only) has no Records button.
@@ -12462,11 +12486,71 @@ A stranger sees only the approved editorial pages, auth plumbing, necessary bran
 ## Trip Home: teams by dragging, rename on Home — BUILT 2026-12-20 (owner request)
 **Side:** App (no SQL, no server change)
 - Home → Teams: the organizer / co-organizers get a grip on every player's row. Dragging it dims the page and shows both teams as drop boxes (plus Not On A Team for someone on a team); letting go over one saves. The page can't scroll meanwhile.
-- 2 Teams trips only. Manual teams anytime; Draft / Random once the draw is done. Locked teams stay locked; a captain / co-captain who leaves their team loses the role; once the competition has started the server refuses and says why.
+- 2 Teams trips only. Manual teams until they're locked; Draft / Random once the draw is done. A captain / co-captain who leaves their team loses the role; once the competition has started the server refuses and says why.
 - Organizer / co-organizers tap the pencil by a team's name on Home: one pop-up with the name, a color wheel and a brightness bar. A wheel color is saved as #rrggbb in `teamColors` (the palette ids still work everywhere).
 - The invite link stays under Teams until every spot on the team list is taken. Beside it, a Search players box opens the in-app invite list ready to type (only for people who may invite).
+- Lock Teams sits under the two teams (Manual) once every player is on one: organizer and co-organizers only. Locked, it says Unlock Teams and nobody can be dragged. Same lock as Trip Settings → Team Selection (players hear their team).
+- The organizer is captain of the team they're on once teams are locked or drawn (first team for a Team Draft), unless that team has a captain or the organizer was taken off as captain.
+- Match Selection without captains says how to make one (Trip Home: lock the teams, hold a player's name).
 - The two teams sit side by side (no row numbers; Captain / Co-captain under the name).
 - Trip Settings → Players no longer picks teams or names them: just invites, members and roles. (Team Settings keeps its own team page.)
+
+## Match Selection: slide to submit — BUILT 2026-12-20 (owner request)
+**Side:** App
+- No Submit buttons on the board. Once the single / pairing on turn is drafted (or a whole ranking is filled in), "Slide To Submit Pick(s)" shows at the top of the players card; sliding it all the way locks the picks. Let go early = nothing happens. Until then the picks can still be changed.
+
+## Match Selection: last group fills itself, "on the clock" — BUILT 2026-12-20 (owner request)
+**Side:** Server + App
+- Response picks: when the group on turn is a team's last one in its round and the team has exactly that many players left, they go in and are submitted by themselves (and again if the next turn is forced too). A spare player = still a choice = nothing filled.
+- On the clock (the team on turn; in Ranks, each team not locked in): inside the room a "You're On The Clock" toast; anywhere else a phone notification ("selectionPick", to the captain and co-captains, once per turn). In the room that notification's banner is hidden, since the toast already shows.
+- A turn handed over by a timer is only noticed when someone opens the trip, so that notification can come late.
+
+## Predict: match margin counts at the close-out — FIXED 2026-12-20 (owner report)
+**Side:** Server (shared odds code)
+- A match's Margin is the holes up when it was decided (4&3 = 4), not after all 18. Once decided, every margin line stays (at 0 / 1) so every slip pays out; before, lines past 97% vanished and their slips couldn't settle.
+
+## Predict: Ends By instead of Margin — BUILT 2026-12-20 (owner request)
+**Side:** Server + App
+- Each match card's Margin wheel is now "Ends By": the favourite's lines, e.g. "Team A 16½" = Team A wins and the match is over by hole 16 (No = it goes past 16, is halved, or the other side wins). Lines 9½–17½, the one nearest 50 / 50 first.
+- Odds for both sides are kept (the favourite can change), and once decided every line stays at 0 / 1 so every slip pays. Old Margin slips still settle.
+- Either team (owner 2026-12-20): underlined team tabs above the wheel ("Team A Ends By" | "Team B Ends By"), the favourite first; a team with no line between 3% and 97% has no tab. Each team's wheel opens on its line nearest 50 / 50.
+
+## Predict: bet volume list loads — FIXED 2026-12-20 (owner report)
+**Side:** App
+- The coins / who-bet list on a bet sat on "Loading…" forever (the app read the server's reply in the wrong shape). Now it loads; a failure says so.
+
+## Scorecard: no Submit Score — BUILT 2026-12-20 (owner request)
+**Side:** App
+- Every scorecard (trips, Play, tourneys, leagues): no Submit Score button. Each tap saves straight away; holes change with the hole chips. An empty box shows par faded (not saved); tapping the number records par. Finish Round stays greyed until every hole is in. Edit Stats keeps its Next Hole.
+- Trip scorecard: a tap never locks the card. It saves on the phone and shows at once; sending to the server runs behind, in order.
+
+## App Settings: one place for the phone (notifications, Live Activities, access) — APPROVED + BUILT 2026-12-21 (owner: "build as described")
+**Side:** App
+- ☰ → App Settings becomes the one place for the app on this phone: Notifications (Balata on / off + the phone's permission, moved from ☰ → Notifications, which goes), Live Activities (On / Off; tap opens iPhone Settings → Balata), Location (GPS scoring, weather), Camera (QR codes), Photos (profile picture, scorecard photos).
+- Each row: short status; off → tap asks, or opens iPhone Settings if it was refused before.
+- Organizer offers move from App Settings to Golf Settings. Account & Security, Golf Settings, Resources, Help, Feedback unchanged.
+- Built: App Settings = Notifications + This Phone (components/settings/PhoneAccess.tsx, rules in lib/phoneAccess.ts, tested). Status words On / Off / Some (Photos, limited). Live Activities only shows in the real app (not Expo Go) and always opens iPhone Settings (Apple has no prompt for it).
+
+## Home Round card fits its contents — BUILT 2026-12-21 (owner request)
+**Side:** App
+- No fixed height (was 230 / 300 / 370 by what's played, 2026-12-16): the card is as tall as what it shows, so no empty space under "Round 3/3 · Stroke Play"; the gold button sits right under the last line.
+
+## Home Round card: tee time under the match — BUILT 2026-12-20 (owner request)
+**Side:** App
+- With a match on the card, TEE TIME (and its countdown) sits in the middle under MATCH n until the first hole is scored, then THRU n / F as before. No match on the card = tee time stays top right.
+
+## Live Round settings gear on Home — BUILT 2026-12-20 (owner request)
+**Side:** App
+- Owner 2026-12-20 (after trying the scorecard gear): the Live Round settings box is now a gear in Home's Round box, beside TEE TIME, organizer and co-organizers only, while the round is live. Its menu: Rain / Frost / Other Delay (or Resume Play during one), End Round Early, Restart Round.
+
+## Individual leaderboard: no "Thru" in the rows — BUILT 2026-12-20 (owner request)
+**Side:** App
+- The THRU column header already says it: each row shows just the number (or F).
+
+## Trip scorecard bar on every tab — BUILT 2026-12-20 (owner request)
+**Side:** App
+- Once my round has started, the scorecard bar stays at the bottom of Home, Golf, Venue and Itinerary.
+- It only opens when tapped (or a Live Activity / Start Round's Open scorecard); switching tabs never opens it by itself.
 
 ## Mock Selection: no Submit, Clear Selection — BUILT 2026-12-20 (owner request)
 **Side:** App
@@ -13957,3 +14041,55 @@ Owner's order: (1) electronic leaderboards, (2) the Dinah Shore 18 set, (3) the 
 - **One exception to the scaling rules, on purpose:** while Phone simulator is picked, that HQ page asks the server every 5 seconds (the rule is 60). It is one admin's test page, only while it is open and in front, and it stops by itself after 20 minutes with nothing new. The live site will use "look again" signals, not this.
 - **What has to happen before it can be tried:** (1) the owner runs `supabase/gps_sim_rounds.sql`; (2) the work is pushed (the phone talks to the live site); (3) the phone runs an app with this change (the Expo dev app straight away, or a new TestFlight build).
 - **Checked:** the server logic (4 tests); the app's own type check and its 443 tests; in a browser with a pretend phone answering the route: nothing sent → "Waiting for a hole from your phone"; hole 1 sent → it appeared within the next look and started playing; hole 2 sent → it followed to hole 2; back to Sample round fine; no errors. Not checked: the switch on a real phone; the real route end to end (needs the SQL).
+
+## App Settings: Live Activities switch (owner 2026-12-21)
+**Side:** App
+- ☰ → App Settings → This Phone → Live Activities is an On / Off switch (kept on this phone).
+- Off: the round leaves the lock screen and Dynamic Island, none start, and the server forgets this phone's Live Activity addresses so it can't push one. On: addresses sent again, shows as before.
+- If Live Activities are off in iPhone Settings, the row says Off and opens iPhone Settings instead. Hidden in Expo Go.
+
+## Predict notifications, round 2 (owner 2026-12-21: "all of them except #7") — PLAN, waiting for approval
+**Side:** Server (sends), App (settings and links only)
+
+What it does: 18 more betting notifications on trips, all under the existing **Predict** switch (☰ → App Settings → Notifications). Each one opens the bet it's about (or Predict). Coins only, no money.
+
+**When the server checks** (nothing new to run on a phone):
+- After every bet or sell (the predict-book route).
+- After every odds refresh, which already runs after each score save (at most every 30 seconds) and after each finished card.
+- Every 5 minutes on the existing reminders timer (push_reminders_cron), for the timed ones.
+
+**The notifications** (wording is a first draft; numbers can be changed)
+| # | Name | Example | Who gets it | When |
+|---|---|---|---|---|
+| 1 | Heating Up | "📈 Cam 2 UP: 38% → 55% this hour" | Everyone on the trip | A price rises 15+ points within an hour, from 3+ different bettors. Once per bet per day |
+| 2 | Crowd Pile-On | "6 bets on Team A in 20 min" | Everyone | 5+ bets on the same side from 3+ people in 20 minutes. Once per bet per day |
+| 3 | Fading Fast | "📉 Cade to win: 60% → 35%" | Everyone | A price falls 15+ points within an hour. Once per bet per day |
+| 4 | Bet Against You | "Cade bet 150 against you" | The player | 50+ coins against them (200+ is already "big bet on you") |
+| 5 | Your Price Moved | "Your odds to win today: 20% → 45%" | The player | Their main bet (win the round / trip) moves 20+ points since their last one of these. Max 2 a day |
+| 6 | Underdog Love | "Someone bet 100 on you at 12%" | The player | 50+ coins on them at 20% or less |
+| 8 | Swing Alert | "Your bet: 30% → 70%" | Each holder | A bet they hold moves 30+ points after a score. Max 1 per bet per round |
+| 9 | Cash Out Window | "Up 80 coins on Cam 2 UP. Sell?" | Each holder | Selling now would pay 50%+ more than they paid (min 50 coins profit). Once per bet |
+| 10 | Bet Settled | "Won! +240 on Cam 2 UP" / "Lost 100 on Team B" | Each holder | The bet is decided. Several at once → one notification ("3 bets settled: +180") |
+| 11 | Bad Beat | "Lost on 18 😬 Cam 2 UP was 92%" | The holder | Instead of #10 when the bet was 90%+ at some point that day and lost |
+| 12 | Biggest Winner of the Day | "Cade turned 500 into 1,340 today" | Everyone | 9 PM trip time on a day with bets settled |
+| 13 | Leaderboard Change | "Cade passed you, you're #2" | The one passed | Someone passes them in coins. Top 3 only, max 2 a day |
+| 14 | Upset Watch | "Team B (15% before the round) is 2 UP" | Everyone | A side priced 20% or less at tee time leads mid-round. Once per match |
+| 15 | Lock Reminder | "Round 2 bets close in 15 min" | Everyone with coins left | 15 minutes before the first tee time |
+| 16 | New Bets Open | "Match 3 lines are up" | Everyone | Matches are set (match selection done) |
+| 17 | Copycat | "3 people copied your bet" | The first bettor | 3 others bet the same side after them within the hour. Once per bet |
+| 18 | Hot Hand | "Cam has won 5 bets in a row 🔥" | Everyone | 5 settled wins in a row, then at 10 |
+| 19 | Called It | "Cade hit the 8% upset: +1,100" | Everyone | A bet bought at 10% or less wins 300+ coins |
+
+**Rules for all of them**
+- Never about your own bet to yourself, except your own results (#8–11, #13).
+- Test players and archived trips: none.
+- Max 3 betting notifications per person per hour (Bet Settled and Bad Beat don't count); extras are dropped, not queued.
+- Each one goes out once (push_reminders_sent), so two servers can't both send it.
+- In-app toasts are not part of this. Opening the app doesn't repeat them.
+
+**Data:** nothing new to store. Prices come from golf_trip_predict_candles (every 10 minutes), bets from the trade log and wallets (golf_trip_predict_books), "sent already" from push_reminders_sent. #11, #14 and #19 use the price at tee time / at purchase (already in the candles and positions).
+
+**Done means**
+- Each notification has a catalog entry, a rule in a tested shared file (lib/platform/predictBetPushes.ts and a new predictMomentum.ts), and a test for when it fires and when it mustn't.
+- Fake bets on the test trip set them off (test page Predict section).
+- Site tsc clean, Predict and notification tests pass.

@@ -361,3 +361,41 @@ test("Lowest Total Line: under a higher number is more likely (owner 2026-12-15)
   for (let i = 1; i < low.lines.length; i++) assert.ok(low.lines[i].chance >= low.lines[i - 1].chance);
   assert.ok(low.lines.every((l) => l.label.startsWith("Under ")));
 });
+
+test("match margin counts at the close-out: a 4&3 stays 4 even if the other side wins the last 3 holes (owner 2026-12-20)", async () => {
+  const { poolsFor } = await import("./predictPools");
+  // Ace pars every hole; Cy bogeys 1-4 (Ace 4 up), pars 5-15 (closed out 4&3), then birdies 16-18 (would be 1 up).
+  const ace = PAR.slice(), cy = PAR.map((p, h) => h < 4 ? p + 1 : h >= 15 ? p - 1 : p);
+  const card = (r0: number[]) => [r0, Array(18).fill(null)];
+  const setup: TripSetup = { ...teamTrip, rounds: [{ course, matches: [{ left: ["a"], right: ["c"], points: 1, nassau: false }] }],
+    live: { holes: { a: card(ace), c: card(cy), b: card(PAR.slice()), d: card(PAR.slice()) },
+      roundTotals: { a: [ace.reduce((x, y) => x + y, 0)], c: [cy.reduce((x, y) => x + y, 0)], b: [72], d: [72] } } };
+  const m = get<"matches">(priceTrip(setup, 400, 5), "todayMatches").matches[0];
+  assert.deepEqual(m.chances, [1, 0, 0], "Ace won");
+  const line = (spread: number) => m.margins!.find((l) => l.spread === spread)?.chanceA;
+  assert.equal(line(-3.5), 1, "Ace −3.5 wins: the margin is 4");
+  assert.equal(line(-4.5), 0, "Ace −4.5 loses");
+  assert.equal(line(-10.5), 0, "every line is still there once it's decided");
+  assert.ok(priceTrip(setup, 400, 5).flatMap(poolsFor).some((p) => p.key.endsWith(":m-3.5")));
+});
+
+test("Ends By (owner 2026-12-20): the favourite wins and it's over by hole N; decided = every line at 0 / 1", async () => {
+  const { poolsFor } = await import("./predictPools");
+  const ace = PAR.slice(), cy = PAR.map((p, h) => h < 4 ? p + 1 : h >= 15 ? p - 1 : p); // Ace wins 4&3: over on 15
+  const card = (r0: number[]) => [r0, Array(18).fill(null)];
+  const setup: TripSetup = { ...teamTrip, rounds: [{ course, matches: [{ left: ["a"], right: ["c"], points: 1, nassau: false }] }],
+    live: { holes: { a: card(ace), c: card(cy), b: card(PAR.slice()), d: card(PAR.slice()) } } };
+  const m = get<"matches">(priceTrip(setup, 400, 5), "todayMatches").matches[0];
+  assert.equal(m.favorite, 0);
+  const at = (side: 0 | 1, line: number) => m.endsBy![side].find((l) => l.line === line)?.chance;
+  assert.equal(at(0, 15.5), 1, "Ace 15½ wins");
+  assert.equal(at(0, 14.5), 0, "Ace 14½ loses: it went to 15");
+  assert.equal(at(1, 17.5), 0, "Cy never wins");
+  const pool = priceTrip(setup, 400, 5).flatMap(poolsFor).find((p) => p.key.endsWith(":e0:15.5"))!;
+  assert.deepEqual(pool.outcomes, ["Maroon 15½", "No"]);
+  // Before it starts: the favourite's lines get likelier the later the hole.
+  const fresh = get<"matches">(priceTrip({ ...setup, live: undefined }, 1500, 5), "todayMatches").matches[0];
+  const lines = fresh.endsBy![fresh.favorite!];
+  assert.ok(lines.length > 1 && lines.every((l, k) => k === 0 || l.chance >= lines[k - 1].chance));
+  assert.ok(fresh.defaultEnd !== undefined);
+});

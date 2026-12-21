@@ -14,8 +14,14 @@ import { pushRoute } from "./pushRoutes.ts";
  * Needs the app's Expo project id (app.json extra.eas.projectId, made by `eas init`) and a real phone; Expo Go on
  * Android can't receive them at all. While the app is open a notification still shows as a banner.
  */
+// Owner 2026-12-20: inside the Match Selection room "on the clock" is a toast there instead, so no banner on top.
+let quietKind: string | null = null;
+export const quietPushes = (kind: string | null) => { quietKind = kind; };
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+  handleNotification: async (n) => {
+    const show = !quietKind || (n.request.content.data as { kind?: unknown } | undefined)?.kind !== quietKind;
+    return { shouldShowBanner: show, shouldShowList: true, shouldPlaySound: show, shouldSetBadge: false };
+  },
 });
 
 const TOKEN_KEY = "maroon-push-token-v1";

@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { AppState } from "react-native";
 import { router } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { MyLiveRound, StartPrompt } from "@/lib/notifications/myLiveRound";
 import { apiJson } from "./api.ts";
 import { endLiveActivities, listLiveActivities, liveActivityBuilt, liveActivitySupported, onIslandToken, startLiveActivity, updateLiveActivity, type IslandToken } from "./liveActivity.ts";
@@ -18,6 +19,22 @@ import { CHECK_EVERY_MS, islandStep, type IslandShowing } from "./myLiveActivity
  * up) with the app closed. A Live Activity the server started is adopted here, not started twice.
  */
 let showing: IslandShowing = null;
+/** App Settings → Live Activities switch (owner 2026-12-21): kept on this phone; off = none shown, server not told. */
+const OFF_KEY = "balata.liveActivityOff";
+let islandOff: boolean | null = null;
+async function readOff(): Promise<boolean> {
+  if (islandOff === null) islandOff = (await AsyncStorage.getItem(OFF_KEY).catch(() => null)) === "1";
+  return islandOff;
+}
+export async function liveActivitiesOn(): Promise<boolean> { return !(await readOff()); }
+export async function setLiveActivitiesOn(on: boolean): Promise<void> {
+  islandOff = !on;
+  await AsyncStorage.setItem(OFF_KEY, on ? "0" : "1").catch(() => undefined);
+  if (on) { for (const t of heard.values()) void sendToken(t); void check(); return; }
+  showing = null;
+  await endLiveActivities().catch(() => undefined);
+  await forgetIslandTokens();
+}
 let dismissed: string | null = null;
 let busy = false;
 let again = false;
@@ -38,6 +55,7 @@ async function check(): Promise<void> {
     const reply = await apiJson<{ data: { activity: MyLiveRound | null; prompt: StartPrompt | null } | null }>("/api/app/live-activity");
     if (!reply.ok) return; // offline / server trouble: leave everything as it is
     prompt(reply.body.data?.prompt ?? null);
+    if (await readOff()) { if (!simulatorOwnsIsland() && (showing || listLiveActivities().length)) { showing = null; await endLiveActivities(); } return; }
     if (!liveActivityBuilt || simulatorOwnsIsland() || !liveActivitySupported()) return;
     const found = reply.body.data?.activity ?? null;
     const step = islandStep(showing, found, dismissed);
@@ -66,9 +84,13 @@ async function check(): Promise<void> {
 
 /** S4: the push addresses this phone gave the server while signed in (forgotten at sign-out). */
 const sentTokens = new Set<string>();
+/** Every address heard this session, so turning Live Activities back on can send them again. */
+const heard = new Map<string, IslandToken>();
 
 async function sendToken(token: IslandToken): Promise<void> {
   if (!/^[0-9a-f]{16,400}$/.test(token.token)) return;
+  heard.set(token.token, token);
+  if (await readOff()) return;
   const body = token.kind === "start" ? { kind: "start", token: token.token, bundleId: token.bundleId }
     : token.tripId?.startsWith("play-lobby-") ? null // a scheduled Play round not started yet: nothing to update by push
     : token.tripId?.startsWith("play-") ? { kind: "update", token: token.token, bundleId: token.bundleId, playRoundId: token.tripId.slice(5) }

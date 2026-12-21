@@ -64,13 +64,16 @@ export function responseTurn(round: SelectionRound, spots: SelectionSpot[]): { m
   return null;
 }
 
+/** Why picking can't start without captains, and how to make one (owner 2026-12-20). */
+export const CAPTAINS_NEEDED = "Each team needs a captain to make its picks. On Trip Home, lock the teams, then hold a player's name to make them captain.";
+
 /** Why this round can't start (teams too small for its matches), or null. */
 export function selectionStartError(round: SelectionRound, rosters: SelectionRosters, captains?: [string | null, string | null]): string | null {
   if (!round.matches) return "This round has no matches to set.";
   if (!rosters[0].length && !rosters[1].length) return "Set the teams first (Settings → Teams).";
   for (const team of [0, 1] as const) if (rosters[team].length < total(round)) return `${sideName(team)} needs ${total(round)} players for this round (it has ${rosters[team].length}).`;
   // Randomized is drawn, so nobody picks: no captains needed (owner 2026-12-09).
-  if (round.type !== "Randomized" && captains && captains.some((captain, team) => !captain || !rosters[team].includes(captain))) return "Assign a captain on each team in Settings → Teams before starting match selection.";
+  if (round.type !== "Randomized" && captains && captains.some((captain, team) => !captain || !rosters[team].includes(captain))) return CAPTAINS_NEEDED;
   return null;
 }
 
@@ -95,6 +98,21 @@ function fillEmpty(round: SelectionRound, rosters: SelectionRosters, spots: Sele
   return [...spots, ...added];
 }
 
+/** No choice left (owner 2026-12-20): a team's last group, with exactly that many players left, fills and submits itself. */
+export function fillForced(round: SelectionRound, rosters: SelectionRosters, spots: SelectionSpot[], at: string): SelectionSpot[] {
+  for (let guard = 0; guard < total(round) * 2 + 2; guard++) {
+    const turn = responseTurn(round, spots);
+    if (!turn) break;
+    const final = spots.filter(spot => spot.team === turn.team && spot.submitted);
+    if (total(round) - final.length !== round.perSide) break;
+    const left = rosters[turn.team].filter(id => !final.some(spot => spot.profileId === id));
+    if (left.length !== round.perSide) break;
+    spots = [...spots.filter(spot => !(spot.match === turn.match && spot.team === turn.team)),
+      ...left.map((profileId, slot) => ({ match: turn.match, team: turn.team, slot, profileId, placedBy: null, placedAt: at, submitted: true }))];
+  }
+  return spots;
+}
+
 /**
  * Timers: every turn / window whose time has run out is finished at its own deadline (even if nobody had the room open):
  * Response fills the empty spots of the group on turn at random from that team and submits it; Ranks fills each team's
@@ -109,8 +127,8 @@ export function catchUpSelection(round: SelectionRound, rosters: SelectionRoster
       const turn = responseTurn(round, next.spots);
       if (!turn) break;
       const at = next.deadline;
-      const filled = fillEmpty(round, rosters, next.spots, turn.team, [turn.match], at, random)
-        .map(spot => spot.match === turn.match && spot.team === turn.team ? { ...spot, submitted: true } : spot);
+      const filled = fillForced(round, rosters, fillEmpty(round, rosters, next.spots, turn.team, [turn.match], at, random)
+        .map(spot => spot.match === turn.match && spot.team === turn.team ? { ...spot, submitted: true } : spot), at);
       events.push({ who: "Timer", text: `${sideName(turn.team)}'s time ran out — Match ${turn.match + 1} filled at random and submitted`, ok: true });
       const following = responseTurn(round, filled);
       next = { ...next, spots: filled, deadline: following ? iso(Date.parse(at) + selectionMinutes(following.opening ? round.putForwardMinutes : round.responseMinutes) * 60000) : null };
@@ -191,7 +209,7 @@ export function applySelection(round: SelectionRound, rosters: SelectionRosters,
     if (!mayActFor(viewer, turn.team)) return refuse(`It's ${sideName(turn.team)}'s turn.`);
     const group = state.spots.filter(spot => spot.match === turn.match && spot.team === turn.team);
     if (group.length < round.perSide) return refuse(round.perSide === 1 ? "Choose a player first." : `Choose ${round.perSide} players first.`);
-    const spots = state.spots.map(spot => spot.match === turn.match && spot.team === turn.team ? { ...spot, submitted: true } : spot);
+    const spots = fillForced(round, rosters, state.spots.map(spot => spot.match === turn.match && spot.team === turn.team ? { ...spot, submitted: true } : spot), at);
     const following = responseTurn(round, spots);
     const completedAt = following ? null : at;
     return { state: { ...state, spots, completedAt, deadline: following ? iso(now + selectionMinutes(following.opening ? round.putForwardMinutes : round.responseMinutes) * 60000) : null },

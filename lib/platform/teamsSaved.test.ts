@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canPlaceOnTeam, moveToTeamPatch, removeFromTeamPatch, teamsAreSaved } from "./teamsSaved.ts";
+import { canPlaceOnTeam, lockTeamsPatch, moveToTeamPatch, removeFromTeamPatch, teamsAreSaved, withOrganizerCaptain } from "./teamsSaved.ts";
 
 test("Manual teams count as saved only after Save Teams, with every team filled", () => {
   const manual = { teamSelection: "Manual", submittedTeams: [[0, 2], [1, 3]] };
@@ -37,8 +37,8 @@ test("moving a player: onto a team, across, off, locked, drafted and not allowed
   assert.deepEqual(moveToTeamPatch(two, 1, 1, "p1"), { submittedTeams: [[], [1]], teamPicks: { 1: 1 }, teamSelection: "Manual" });
   // Only picks saved so far: they're kept.
   assert.deepEqual(moveToTeamPatch({ ...two, teamPicks: { 0: 0 } }, 2, 1, null)?.submittedTeams, [[0], [2]]);
-  // Locked teams stay locked (teamsSaved isn't touched), everyone else stays put.
-  const teams = { ...two, teamSelection: "Manual", teamsSaved: true, submittedTeams: [[0, 2], [1]], draftCaptains: { 0: "p0", 1: "p1" } };
+  // Everyone else stays put.
+  const teams = { ...two, teamSelection: "Manual", teamsSaved: false, submittedTeams: [[0, 2], [1]], draftCaptains: { 0: "p0", 1: "p1" } };
   const added = moveToTeamPatch(teams, 3, 1, "p3")!;
   assert.deepEqual(added.submittedTeams, [[0, 2], [1, 3]]);
   assert.equal("teamsSaved" in added || "draftCaptains" in added, false);
@@ -50,5 +50,28 @@ test("moving a player: onto a team, across, off, locked, drafted and not allowed
   assert.equal(canPlaceOnTeam({ ...two, teamSelection: "Draft", submittedTeams: [] }), false);
   assert.equal(canPlaceOnTeam({ localCompetitionType: { team: "Pairs" } }), false);
   assert.equal(moveToTeamPatch(teams, 0, 0, null), null);
+  assert.equal(moveToTeamPatch({ ...teams, teamsSaved: true }, 0, 1, null), null); // locked: unlock first
   assert.equal(moveToTeamPatch(two, -1, 1, null), null);
+});
+
+const people = (n: number) => Array.from({ length: n }, (_, i) => ({ profileId: `p${i}`, role: i === 1 ? "organizer" : "member" }));
+test("locking on Trip Home: only once everyone is on a team, and unlocking", () => {
+  const two = { localCompetitionType: { team: "2 Teams" }, teamSelection: "Manual" };
+  const ready = { ...two, submittedTeams: [[0, 2], [1]] };
+  assert.deepEqual(lockTeamsPatch(ready, people(3), true), { teamSelection: "Manual", submittedTeams: [[0, 2], [1]], teamPicks: { 0: 0, 1: 1, 2: 0 }, draftCaptains: { 1: "p1" }, teamsSaved: true });
+  assert.equal(lockTeamsPatch(ready, people(4), true), null); // someone isn't on a team
+  assert.equal(lockTeamsPatch({ ...two, submittedTeams: [[0, 1], []] }, people(2), true), null);
+  assert.deepEqual(lockTeamsPatch({ ...ready, teamsSaved: true }, people(3), false), { teamsSaved: false });
+  assert.equal(lockTeamsPatch({ ...ready, teamsSaved: true }, people(3), true), null);
+  assert.equal(lockTeamsPatch({ ...ready, teamSelection: "Draft" }, people(3), false), null);
+});
+
+test("the organizer captains their team unless that was changed", () => {
+  const teams = [[0, 2], [1, 3]];
+  assert.deepEqual(withOrganizerCaptain({}, teams, people(4)), { 1: "p1" });
+  assert.deepEqual(withOrganizerCaptain({ draftCaptains: { 0: "p0", 1: "p3" } }, teams, people(4)), { 0: "p0", 1: "p3" });
+  assert.deepEqual(withOrganizerCaptain({ draftCaptains: { 1: "p0" } }, teams, people(4)), { 1: "p1" }); // that captain isn't on the team anymore
+  assert.deepEqual(withOrganizerCaptain({ draftCaptains: {}, lockedTeams: { p1: 1 } }, teams, people(4)), {}); // taken off since the last lock
+  assert.deepEqual(withOrganizerCaptain({ lockedTeams: { p1: 0 } }, teams, people(4)), { 1: "p1" }); // moved teams
+  assert.deepEqual(withOrganizerCaptain({}, [[0], [2]], people(3)), {});
 });

@@ -38,6 +38,11 @@ function rawPools(market: Market): Pool[] {
       const sign = (n: number) => n > 0 ? `+${n}` : String(n);
       return [{ key: base, title: head, outcomes: [m.left, "Halved", m.right], chances: m.chances },
         ...(m.margins ?? []).map((l) => ({ key: `${base}:m${l.spread}`, title: `${head} Margin`, outcomes: [`${m.left} ${sign(l.spread)}`, `${m.right} ${sign(-l.spread)}`], chances: [l.chanceA, 1 - l.chanceA] })),
+        // Ends By (owner 2026-12-20): "Team A 16½" = Team A wins and it's over by hole 16.
+        ...(m.endsBy ?? []).flatMap((lines, side) => lines.map((l) => {
+          const who = m.sides?.[side]?.teamName ?? (side ? m.right : m.left);
+          return { key: `${base}:e${side}:${l.line}`, title: `${head} Ends By`, outcomes: [`${who} ${endsByLabel(l.line)}`, "No"], chances: [l.chance, 1 - l.chance] };
+        })),
         ...(m.teams ?? []).flatMap((t, side) => t.lines.map((l) => ({ key: `${base}:t${side}:${l.line}`, title: `${head} Team score`, outcomes: [`${t.name} over ${l.line}`, `${t.name} under ${l.line}`], chances: [l.over, 1 - l.over] })))];
     });
     // One yes / no pool per line on the player's wheel (owner 2026-12-02); the 50 / 50 line keeps its old key.
@@ -62,6 +67,9 @@ function rawPools(market: Market): Pool[] {
 /** A player row's wheel lines (older saved markets may not have them: just the 50 / 50 line). */
 export const rowLines = (row: PlayerLine) => row.lines?.length ? row.lines : [{ line: row.line, over: row.over }];
 
+/** An Ends By line as shown: 16.5 → "16½". */
+export const endsByLabel = (line: number) => `${Math.floor(line)}½`;
+
 /** A Head To Head pool's key: the pair (A first), today or the trip, and A's spread. */
 export const headToHeadKey = (bet: string, scope: "today" | "day" | "trip", pair: Pick<HeadToHeadPair, "a" | "b">, spread: number) => `${bet}:${scope}:${pair.a}:${pair.b}:${spread}`;
 
@@ -79,7 +87,7 @@ export function headlineKeys(market: Market): string[] {
     // Matches: the winner, the margin's middle line and each side's middle team-score line.
     case "matches": return market.matches.flatMap((m, i) => {
       const base = `${bet}:${market.round}:${i}`;
-      return [base, ...(m.defaultMargin !== undefined && m.margins ? [`${base}:m${m.defaultMargin}`] : []), ...(m.teams ?? []).map((t, side) => `${base}:t${side}:${t.line}`)];
+      return [base, ...(m.defaultMargin !== undefined && m.margins ? [`${base}:m${m.defaultMargin}`] : []), ...(m.defaultEnd !== undefined ? [`${base}:e${m.favorite ?? 0}:${m.defaultEnd}`] : []), ...(m.teams ?? []).map((t, side) => `${base}:t${side}:${t.line}`)];
     });
     default: return poolsFor(market).map((p) => p.key);
   }

@@ -10,7 +10,7 @@ import { betDef, marketKey, marketRound, TEAM_SCORING_LABEL, toParText, type Bet
 import { parseBook, type Book, type Position, type Trade } from "@/lib/platform/predictBook";
 import { tripSetupFromPreview } from "@/lib/platform/predictFromPreview";
 import { predictProfilesFromJson, type PredictProfiles } from "@/lib/platform/predictProfiles";
-import { headlineKeys, headToHeadKey, periodOf, poolByKey, poolsFor, rowLines, splitNoKey, statRound, type Pool } from "@/lib/platform/predictPools";
+import { endsByLabel, headlineKeys, headToHeadKey, periodOf, poolByKey, poolsFor, rowLines, splitNoKey, statRound, type Pool } from "@/lib/platform/predictPools";
 import { LEG_MAX, LEG_MIN, legsConflict, namesIn, PARLAY_MAX_LEGS, PARLAY_MIN_LEGS, parlayPrice, type LegInfo } from "@/lib/platform/predictParlay";
 import { buyShares, marketPrices, sellValue } from "@/lib/platform/predictMarket";
 import { runPredictServer } from "@/lib/platform/predictRun";
@@ -498,7 +498,9 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
   const tripCards = (m: Market) => (!m.span && marketRound(m) === null) || m.kind === "headToHead";
   const sessionCards = (r: number) => (m: Market) => sessionOf(m) === r || (m.kind === "headToHead" && (m.scoreRound ?? m.round) === r);
   const dayCards = (d: number) => (m: Market) => (m.span?.kind === "day" && m.span.n === d) || (m.kind === "headToHead" && m.day === d);
-  const roundsHere = [...new Set(inGroup.map(sessionOf).filter((r): r is number => r !== null))].sort((a, b) => a - b);
+  // Team lists every round (owner 2026-12-21: "3 rounds prepared but only two show"): a round whose matches aren't set
+  // yet has no team bets, and says so, instead of vanishing from the Day / Round lists.
+  const roundsHere = [...new Set([...inGroup.map(sessionOf).filter((r): r is number => r !== null), ...(group === "Team" && roundDays ? roundDays.map((_, i) => i) : [])])].sort((a, b) => a - b);
   const daysHere = [...new Set(roundsHere.map(dayOf))].sort((a, b) => a - b);
   const scopes = (["trip", "day", "round"] as Scope[]).filter((sc) => sc === "trip" ? inGroup.some(tripCards) : sc === "day" ? roundsHere.length > 0 : twoPerDay && roundsHere.length > 0);
   const scope: Scope = scopePick && scopes.includes(scopePick) ? scopePick : scopes[0] ?? "trip";
@@ -734,12 +736,13 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
         {block.heading && <Text style={styles.blockHeading}>{block.heading}</Text>}
         {block.sections.map((sec) => <View key={sec.title} style={{ gap: 10 }}>
           <Text style={styles.section}>{sec.title}</Text>
-          {sec.cards.map((m) => <ScoringCard key={marketKey(m)} locked={locked} market={m} alt={shown.find((x) => x.bet === m.bet && x.variant && sameScope(x, m))}
-            worst={worstOf(m)} worstAlt={(w) => shown.find((x) => x.bet === w.bet && x.variant && sameScope(x, w))} spread={m.bet === "teamWinner" ? shown.find((x) => x.bet === "teamSpread" && sameScope(x, m)) : undefined} pools={pools} onPick={pick} player={{ tappable, onPress: onPlayer }} onOpen={(title, items, focus) => setBet({ title, items, focus })} />)}
+          {/* A card per match (owner 2026-12-20: the Matches tab looks like the other tabs). */}
+          {sec.cards.flatMap((m) => (m.kind === "matches" ? m.matches.map((_, i) => i) : [undefined]).map((at) => <ScoringCard key={`${marketKey(m)}#${at ?? ""}`} matchAt={at} teamColors={teamColors} locked={locked} market={m} alt={shown.find((x) => x.bet === m.bet && x.variant && sameScope(x, m))}
+            worst={worstOf(m)} worstAlt={(w) => shown.find((x) => x.bet === w.bet && x.variant && sameScope(x, w))} spread={m.bet === "teamWinner" ? shown.find((x) => x.bet === "teamSpread" && sameScope(x, m)) : undefined} pools={pools} onPick={pick} player={{ tappable, onPress: onPlayer }} onOpen={(title, items, focus) => setBet({ title, items, focus })} />))}
         </View>)}
       </View>)}
       {loading && <Text style={styles.empty} accessibilityRole="text">Working out the odds…</Text>}
-      {!loading && !inTab.length && !periodDone && <Text style={styles.empty}>No bets here yet.</Text>}
+      {!loading && !inTab.length && !periodDone && !(pane === "Matches" && !hasMatches) && <Text style={styles.empty}>{group === "Team" && scope !== "trip" ? "Odds will show when matches are announced" : "No bets here yet."}</Text>}
       {/* Room at the bottom so the ticker doesn't cover the last card. */}
       {tickerItems.length > 0 && <View style={{ height: TICKER_HEIGHT }} />}
 
@@ -779,7 +782,7 @@ const pickName = (pool: Pool, outcome: number) => pool.outcomes.length > 2 ? `${
 /** Net trip (owner 2026-12-02): a scoring bet's card with a Gross | Net switch when it comes both ways. */
 type PlayerTap = { tappable: (name: string) => boolean; onPress?: (name: string) => void };
 type OpenBet = (title: string, items: { label: string; pool: Pool }[], focus?: { key: string; outcome: number }) => void;
-function ScoringCard({ market: best, alt: bestAlt, worst, worstAlt, ...rest }: { market: Market; alt?: Market; worst?: Market; worstAlt?: (w: Market) => Market | undefined; spread?: Market; pools: Map<string, Pool>; onPick: (pool: Pool, outcome: number) => void; player?: PlayerTap; onOpen?: OpenBet; locked?: (pool: Pool, outcome: number) => boolean }) {
+function ScoringCard({ market: best, alt: bestAlt, worst, worstAlt, ...rest }: { market: Market; alt?: Market; worst?: Market; worstAlt?: (w: Market) => Market | undefined; spread?: Market; matchAt?: number; teamColors?: [string, string]; pools: Map<string, Pool>; onPick: (pool: Pool, outcome: number) => void; player?: PlayerTap; onOpen?: OpenBet; locked?: (pool: Pool, outcome: number) => boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [choice, setChoice] = useState<"gross" | "net">(best.bet === "individualWinner" ? "net" : "gross");
@@ -811,7 +814,7 @@ function ScoringCard({ market: best, alt: bestAlt, worst, worstAlt, ...rest }: {
 
 /** One bet's card (same layout rules as the website: a moneyline's spread sits under it; long player lists show the top 3). */
 /** `locked`: a side you can't buy (betting on yourself to do worse, owner 2026-12-08): shows 🔒 and can't be tapped. */
-function MarketCard({ market, spread, pools, onPick, toggle, net = false, player, onOpen, locked, title }: { title?: string; market: Market; spread?: Market; pools: Map<string, Pool>; onPick: (pool: Pool, outcome: number) => void; toggle?: ReactNode; net?: boolean; player?: PlayerTap; onOpen?: OpenBet; locked?: (pool: Pool, outcome: number) => boolean }) {
+function MarketCard({ market, spread, matchAt, teamColors, pools, onPick, toggle, net = false, player, onOpen, locked, title }: { title?: string; market: Market; /** A match bet: only this match, as its own card. */ matchAt?: number; teamColors?: [string, string]; spread?: Market; pools: Map<string, Pool>; onPick: (pool: Pool, outcome: number) => void; toggle?: ReactNode; net?: boolean; player?: PlayerTap; onOpen?: OpenBet; locked?: (pool: Pool, outcome: number) => boolean }) {
   const isLocked = (pool: Pool, outcome: number) => !!locked?.(pool, outcome);
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -827,12 +830,14 @@ function MarketCard({ market, spread, pools, onPick, toggle, net = false, player
   };
   const bet = marketKey(market); // where this version's pools live
   const def = betDef(market.bet);
+  const [moreBets, setMoreBets] = useState(false); // a match card's Margin + Team score (owner 2026-12-20: keep the card simple)
   const [side, setSide] = useState<"most" | "least">("most");
   const [stat, setStat] = useState<StatKey>("gir");
   // The line each wheel sits on (by value, so a live refresh keeps it); none yet = the 50 / 50 line.
   const [ladderLine, setLadderLine] = useState<number | null>(null);
   const [rowLine, setRowLine] = useState<Record<string, number>>({});
-  const [marginLine, setMarginLine] = useState<Record<string, number>>({}); // each match's margin line (by value)
+  const [marginLine, setMarginLine] = useState<Record<string, number>>({}); // each match's Ends By line (by value), per side
+  const [endSide, setEndSide] = useState<Record<string, 0 | 1>>({}); // each match's Ends By team (owner 2026-12-20: the underdog too)
   const [expanded, setExpanded] = useState(false);
   // Head To Head: the two players (ids), Today or Trip, A's spread, and which name is being picked.
   const [h2h, setH2h] = useState<{ a: string | null; b: string | null; scope: "today" | "day" | "trip"; spread: number | null; picking: "a" | "b" | null }>({ a: null, b: null, scope: "today", spread: null, picking: null });
@@ -946,29 +951,68 @@ function MarketCard({ market, spread, pools, onPick, toggle, net = false, player
   else if (market.kind === "matches") body = <>
     {/* Each match (owner 2026-12-07): Winner, Margin (holes up, ‹ › spread) and each side's Team score for the round's format. */}
     {market.matches.map((m, i) => {
+      if (matchAt !== undefined && i !== matchAt) return null;
       const base = `${bet}:${market.round}:${i}`, pool = pools.get(base);
       if (!pool) return null;
-      const margins = m.margins ?? [], id = `${market.round}:${i}`;
-      const mIndex = Math.max(0, margins.findIndex((l) => l.spread === (marginLine[id] ?? m.defaultMargin)));
-      const margin = margins[mIndex], marginPool = margin ? pools.get(`${base}:m${margin.spread}`) : undefined;
-      const sign = (n: number) => n > 0 ? `+${n}` : String(n);
+      // Ends By (owner 2026-12-20, in place of Margin): the favourite wins and it's over by hole N ("Team A 16½").
+      // Either team (owner 2026-12-20): the favourite first; a side shows only when it has lines to bet.
+      const id = `${market.round}:${i}`, endSides = ([0, 1] as const).filter((side) => (m.endsBy?.[side]?.length ?? 0) > 0);
+      const fav = endSides.includes(endSide[id] ?? (m.favorite ?? 0)) ? endSide[id] ?? (m.favorite ?? 0) : endSides[0] ?? 0, ends = m.endsBy?.[fav] ?? [];
+      const nearHalf = ends.length ? ends.reduce((b, l) => Math.abs(l.chance - 0.5) < Math.abs(b.chance - 0.5) ? l : b).line : undefined;
+      const eIndex = Math.max(0, ends.findIndex((l) => l.line === (marginLine[`${id}:${fav}`] ?? nearHalf)));
+      const end = ends[eIndex], endPool = end ? pools.get(`${base}:e${fav}:${end.line}`) : undefined;
+      const sideName = (side: 0 | 1) => m.sides?.[side]?.teamName ?? (side ? m.right : m.left);
+      const endsBlock = end && endPool ? <>
+        {endSides.length > 1 ? switcher(endSides.map((side) => [String(side) as "0" | "1", `${sideName(side)} Ends By`]), String(fav) as "0" | "1", (v) => setEndSide((x) => ({ ...x, [id]: Number(v) as 0 | 1 })), "Ends By team")
+          : <Text style={styles.wheelWord}>{sideName(fav)} Ends By</Text>}
+        <LineWheel label={`${sideName(fav)} ends by`} labels={ends.map((l) => endsByLabel(l.line))} index={eIndex} onChange={(k) => setMarginLine((x) => ({ ...x, [`${id}:${fav}`]: ends[k].line }))} />
+        {pair(endPool, [endPool.outcomes[0], endPool.outcomes[1]])}
+      </> : null;
       const teamRows: PlayerLine[] = (m.teams ?? []).map((t, side) => ({ id: `t${side}`, name: t.name, line: t.line, over: t.over, count: 0, lines: t.lines }));
-      return <View key={i} style={styles.matchBox}>
-        <View style={styles.matchHead}>
+      // One match's own card (owner 2026-12-21: "looks horrible"; laid out like Team Winner & spread): Moneyline rows (each
+      // side's team in its color, its players stacked, a bar and the price; then Halved), Ends By right under, Team Score
+      // after More Bets.
+      if (matchAt !== undefined) {
+        const sides = m.sides ?? [{ team: 0 as const, teamName: "Team 1", players: [m.left] }, { team: 1 as const, teamName: "Team 2", players: [m.right] }];
+        const sideRow = (o: 0 | 1 | 2) => {
+          const s = o === 1 ? null : sides[o ? 1 : 0], tint = s ? teamColors?.[s.team] ?? TAN : TAN, price = pool.chances[o], lock = isLocked(pool, o);
+          return <Pressable key={o} accessibilityRole="button" accessibilityLabel={`${s ? `${s.teamName}: ${s.players.join(" and ")}` : "Halved"}, ${lock ? "locked" : pct(price)}`}
+            disabled={lock} onPress={() => onPick(pool, o)} style={[styles.outcome, s && styles.sideRow]}>
+            <View style={styles.nameSlot}>
+              {s ? <>
+                <Text style={[styles.sideTeam, { color: tint }]} numberOfLines={1}>{s.teamName}</Text>
+                {s.players.map((n) => <Text key={n} style={styles.sidePlayer} numberOfLines={1}>{n}</Text>)}
+              </> : <Text style={styles.outcomeName}>Halved</Text>}
+            </View>
+            <View style={styles.bar}><View style={[styles.barFill, { width: `${Math.round(price * 100)}%`, backgroundColor: tint }]} /></View>
+            <Text style={styles.price}>{lock ? "🔒" : pct(price)}</Text>
+          </Pressable>;
+        };
+        return <View key={i} style={styles.matchOwn}>
+          <Text style={styles.subhead}>Moneyline</Text>
+          {sideRow(0)}{sideRow(2)}{sideRow(1)}
+          {endsBlock && <><Text style={styles.subhead}>Ends By</Text>{endsBlock}</>}
+          {teamRows.length > 0 && <Pressable accessibilityRole="button" onPress={() => setMoreBets((x) => !x)} style={styles.moreBets}>
+            <Text style={styles.moreBetsText}>{moreBets ? "Fewer Bets" : "More Bets"}</Text>
+          </Pressable>}
+          {moreBets && teamRows.length > 0 && <>
+            {lineHeader(m.format === "stableford" ? "Team Points" : "Team Score")}
+            {lineRows(teamRows.map((r, side) => ({ ...r, name: sides[side]?.teamName ?? r.name })), (r, line) => `${base}:${r.id}:${line}`, `m${id}`)}
+          </>}
+        </View>;
+      }
+      return <View key={i} style={matchAt === undefined ? styles.matchBox : styles.matchOwn}>
+        {matchAt === undefined && <View style={styles.matchHead}>
           <Text style={styles.label}>Match {i + 1}{m.format ? <Text style={styles.small}>  {TEAM_SCORING_LABEL[m.format]}</Text> : null}</Text>
           <Text style={styles.small}>{m.status}</Text>
-        </View>
+        </View>}
         <View style={styles.pair}>
           {[m.left, "Halved", m.right].map((label, o) => <Pressable key={o} accessibilityRole="button" accessibilityLabel={`${label} ${isLocked(pool, o) ? "locked" : pct(pool.chances[o])}`} disabled={isLocked(pool, o)} onPress={() => onPick(pool, o)} style={[styles.pairButton, o === 1 && styles.pairNo]}>
             <Text style={styles.pairLabel} numberOfLines={2}>{label}</Text><Text style={styles.price}>{isLocked(pool, o) ? "🔒" : pct(pool.chances[o])}</Text>
           </Pressable>)}
         </View>
-        {/* Margin: the same swipe wheel as Head To Head's spread (owner 2026-12-08). */}
-        {margin && marginPool && <>
-          <Text style={styles.wheelWord}>{m.left} margin</Text>
-          <LineWheel label={`${m.left} margin`} labels={margins.map((l) => sign(l.spread))} index={mIndex} onChange={(k) => setMarginLine((x) => ({ ...x, [id]: margins[k].spread }))} />
-          {pair(marginPool, [marginPool.outcomes[0], marginPool.outcomes[1]])}
-        </>}
+        {/* Ends By: the same swipe wheel as Head To Head's spread (owner 2026-12-20, in place of Margin). */}
+        {endsBlock}
         {teamRows.length > 0 && <>
           {lineHeader(m.format === "stableford" ? "Team points" : "Team score")}
           {lineRows(teamRows, (r, line) => `${base}:${r.id}:${line}`, `m${id}`)}
@@ -1035,9 +1079,11 @@ function MarketCard({ market, spread, pools, onPick, toggle, net = false, player
   else body = pair(pools.get(bet)!, ["Yes", "No"]);
 
   // Tap the title (owner 2026-12-04): the bet page with its chart. Every pool this card can chart, each with a short label.
-  const cardTitle = spreadBody && market.kind === "outcomes" ? `${title ?? def.title} & spread` : title ?? def.title;
+  const one = market.kind === "matches" && matchAt !== undefined ? market.matches[matchAt] : undefined;
+  const cardTitle = one ? `Match ${matchAt! + 1}` : spreadBody && market.kind === "outcomes" ? `${title ?? def.title} & spread` : title ?? def.title;
+  const oneBase = one && market.kind === "matches" ? `${bet}:${market.round}:${matchAt}` : null;
   const chartItems = market.kind === "headToHead" ? (h2hPool ? [{ label: afterScope(h2hPool.title) || def.title, pool: h2hPool }] : [])
-    : headlineKeys(market).flatMap((key) => { const pool = pools.get(key); return pool ? [{ label: chartLabel(market, pool, def.title), pool }] : []; });
+    : headlineKeys(market).filter((key) => !oneBase || key === oneBase || key.startsWith(`${oneBase}:`)).flatMap((key) => { const pool = pools.get(key); return pool ? [{ label: chartLabel(market, pool, def.title), pool }] : []; });
   // The whole card opens the bet page (owner 2026-12-04: "the cards don't do anything when I press them"). A plain touch
   // handler on the card, not a button: the buttons inside answer first (the deepest touch handler wins), and a scroll
   // takes the touch back, so only a tap on the card itself (title, blurb, gaps) opens it. No button inside a button
@@ -1056,8 +1102,9 @@ function MarketCard({ market, spread, pools, onPick, toggle, net = false, player
       <View style={styles.titleRow} accessible accessibilityRole="button" accessibilityLabel={`${cardTitle}: open chart`}
         onAccessibilityTap={() => { if (canOpen) onOpen!(cardTitle, chartItems); }}>
         <Text style={[styles.cardTitle, { flex: 1 }]}>{cardTitle}</Text>
+        {one && <Text style={styles.small}>{one.status}</Text>}
       </View>
-      <Text style={styles.small} numberOfLines={1}>{def.blurb}{net ? " After handicaps." : ""}</Text>
+      <Text style={styles.small} numberOfLines={1}>{one ? `${one.format ? TEAM_SCORING_LABEL[one.format] : def.title}${net ? ", after handicaps" : ""}` : `${def.blurb}${net ? " After handicaps." : ""}`}</Text>
       {toggle}
       <View style={{ gap: 8, marginTop: 6 }}>{body}</View>
     </View>
@@ -1235,6 +1282,12 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   showAll: { minHeight: 36, justifyContent: "center" },
   link: { fontFamily: fonts.semibold, fontSize: 13, color: colors.boardLink },
   matchBox: { gap: 8, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: white(0.12) },
+  matchOwn: { gap: 8 },
+  sideRow: { paddingVertical: 8 },
+  sideTeam: { fontFamily: fonts.capsBold, fontSize: 11, lineHeight: 15, letterSpacing: 0.6, textTransform: "uppercase" },
+  sidePlayer: { fontFamily: fonts.capsBold, fontSize: 13, lineHeight: 18, color: colors.white },
+  moreBets: { alignSelf: "center", paddingVertical: 6, paddingHorizontal: 12 },
+  moreBetsText: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 0.6, color: "rgba(220,196,149,0.85)" },
   matchHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   position: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
   sell: { minHeight: 36, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorder, justifyContent: "center" },

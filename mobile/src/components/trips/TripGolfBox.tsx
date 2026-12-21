@@ -20,7 +20,8 @@ import type { TeamPaint } from "./teamPaint.ts";
  * section per competition I'm in (a match with each side's players stacked; "Round n/N of … Comp"), then Start Round.
  * Never "·" between pieces (owner rule).
  */
-export function TripGolfBox({ box, paint, startRound, startReady, onStartRound, scoringRound, onOpenScoring, onOpenMatch, now, suspended = null }: {
+export function TripGolfBox({ box, paint, startRound, startReady, onStartRound, scoringRound, onOpenScoring, onOpenMatch, now, suspended = null, gear = null }: {
+  /** The organizer's Live Round settings gear (owner 2026-12-20), top right. */ gear?: ReactNode;
   box: GolfBox; paint?: [TeamPaint, TeamPaint];
   /** Play suspended (Round Moments Step 5a): "Rain delay" etc.; shown in the note line under the button. */ suspended?: string | null;
   /** A simulator's clock ("YYYY-MM-DDTHH:mm"): the countdown uses it instead of the phone's. */ now?: string;
@@ -34,37 +35,36 @@ export function TripGolfBox({ box, paint, startRound, startReady, onStartRound, 
   // Like the match box: the leading team's corner glows in its color (none before it starts or when level).
   const leader = match?.kind === "match" ? match.view.leader : null;
   const glow = paint && leader ? { color: paint[leader === "left" ? 0 : 1].glow, corner: leader } : null;
-  // Always the big, expanded box (owner 2026-12-16: "it should draw attention"), one fixed size by what's being played:
-  // no comp = big, one comp = bigger, team + individual = biggest. The button row is always there at the bottom.
-  const comps = Number(box.sections.some((x) => x.kind !== "indi")) + Number(box.sections.some((x) => x.kind === "indi"));
-  const size = [styles.sizeNone, styles.sizeOne, styles.sizeBoth][comps];
+  // Fits what it shows (owner 2026-12-21: no empty space; it was one fixed size by what's played, from 2026-12-16).
+  const tee = box.teeTime ? teeTimeLabel(box.teeTime) : "TBD";
+  const countdown = box.phase === "before" && box.teeTime && box.date ? <Countdown target={`${box.date}T${box.teeTime}:00`} now={now} /> : null;
   if (box.state === "none") return (
-    <LiftedBox glass corner={MATCH_GLASS_CORNER} contentStyle={[styles.inside, size]}>
+    <LiftedBox glass corner={MATCH_GLASS_CORNER} contentStyle={styles.inside}>
       <Text style={styles.label}>GOLF</Text>
       <Text style={styles.empty}>No rounds scheduled yet</Text>
-      <View style={{ flex: 1 }} />
       <View style={styles.line} />
       <GoldButton label="Start Round" accessibilityLabel="Start Round. No rounds scheduled yet" />
     </LiftedBox>
   );
   return (
-    <LiftedBox glass corner={MATCH_GLASS_CORNER} glow={glow} contentStyle={[styles.inside, size]}>
+    <LiftedBox glass corner={MATCH_GLASS_CORNER} glow={glow} contentStyle={styles.inside}>
       <View style={styles.head}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={styles.label}>{box.state === "next" ? `NEXT UP  ROUND ${box.round}` : `ROUND ${box.round}`}</Text>
           <Text style={styles.course} numberOfLines={1}>{courseDisplayName(box.course)}</Text>
         </View>
-        <View style={styles.teeSide}>
+        {gear}
+        {/* With a match, the tee time sits under it until the first score (owner 2026-12-20); otherwise up here. */}
+        {!match && <View style={styles.teeSide}>
           <Text style={styles.label}>TEE TIME</Text>
-          <Text style={styles.tee}>{box.teeTime ? teeTimeLabel(box.teeTime) : "TBD"}</Text>
-          {box.phase === "before" && box.teeTime && box.date ? <Countdown target={`${box.date}T${box.teeTime}:00`} now={now} /> : null}
-        </View>
+          <Text style={styles.tee}>{tee}</Text>
+          {countdown}
+        </View>}
       </View>
       {box.sections.map((section, i) => <View key={i}>
         <View style={styles.line} />
-        <Section section={section} onOpenMatch={box.round ? (index) => onOpenMatch(box.round!, index) : undefined} />
+        <Section section={section} onOpenMatch={box.round ? (index) => onOpenMatch(box.round!, index) : undefined} tee={tee} countdown={countdown} />
       </View>)}
-      <View style={{ flex: 1 }} />
       {<StartRow box={box} startRound={startRound} startReady={startReady} onStartRound={onStartRound} scoringRound={scoringRound} onOpenScoring={onOpenScoring} suspended={suspended} />}
     </LiftedBox>
   );
@@ -81,12 +81,13 @@ function Countdown({ target, now: fixed }: { target: string; now?: string }) {
 }
 const pad = (n: number) => String(n).padStart(2, "0");
 
-function Section({ section, onOpenMatch }: { section: GolfBoxSection; onOpenMatch?: (matchIndex: number) => void }) {
+function Section({ section, onOpenMatch, tee, countdown }: { section: GolfBoxSection; onOpenMatch?: (matchIndex: number) => void; tee: string; countdown: ReactNode }) {
   const styles = useTripColors() === defaultColors ? defaultStyles : modStyles;
-  // A picked match = the Golf tab match box (owner 2026-12-16), minus the tee time (it's top right): THRU n while
-  // playing, F when done, the match score on the leading side.
+  // A picked match = the Golf tab match box (owner 2026-12-16): the tee time under MATCH n until the first score
+  // (owner 2026-12-20), then THRU n while playing, F when done, the match score on the leading side.
   if (section.kind === "match") {
     const { view } = section;
+    const scored = view.status.kind === "final" || (view.status.kind === "thru" && view.status.holes > 0);
     return (
       <Pressable accessibilityRole="button" accessibilityLabel={`Open match ${section.number}. ${matchBoxSummary(view, section.number)}`}
         onPress={() => onOpenMatch?.(section.matchIndex)} disabled={!onOpenMatch} style={({ pressed }) => [styles.section, pressed && { opacity: 0.75 }]}>
@@ -94,8 +95,9 @@ function Section({ section, onOpenMatch }: { section: GolfBoxSection; onOpenMatc
         <View style={styles.matchRow}>
           <MatchCardHalf side={view.left} align="left" leading={view.leader === "left"} />
           <View style={styles.middle}>
-            {view.status.kind === "final" ? <Text style={styles.middleMain}>F</Text>
-              : view.status.kind === "thru" ? <><Text style={styles.middleSub}>THRU</Text><Text style={styles.middleMain}>{view.status.holes || " "}</Text></> : null}
+            {!scored ? <><Text style={styles.middleSub}>TEE TIME</Text><Text style={styles.middleMain}>{tee}</Text>{countdown}</>
+              : view.status.kind === "final" ? <Text style={styles.middleMain}>F</Text>
+              : <><Text style={styles.middleSub}>THRU</Text><Text style={styles.middleMain}>{view.status.kind === "thru" ? view.status.holes : ""}</Text></>}
           </View>
           <MatchCardHalf side={view.right} align="right" leading={view.leader === "right"} />
         </View>
@@ -163,15 +165,12 @@ function StartRow({ box, startRound, startReady, onStartRound, scoringRound, onO
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   inside: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 14 },
   // The box's fixed sizes (owner 2026-12-16): no comp < one comp < team + individual.
-  sizeNone: { minHeight: 230 },
-  sizeOne: { minHeight: 300 },
-  sizeBoth: { minHeight: 370 },
   head: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   // Spectral, our font (owner 2026-12-16), like the Golf tab's "MATCH n".
   label: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.6, color: colors.tripGold },
-  course: { marginTop: 4, fontFamily: fonts.bold, fontSize: 24, lineHeight: 29, color: colors.cream },
+  course: { marginTop: 4, fontFamily: fonts.bold, fontSize: 19, lineHeight: 24, color: colors.cream },
   teeSide: { alignItems: "flex-end" },
-  tee: { marginTop: 4, fontFamily: fonts.bold, fontSize: 24, lineHeight: 29, color: colors.cream },
+  tee: { marginTop: 4, fontFamily: fonts.bold, fontSize: 19, lineHeight: 24, color: colors.cream },
   countdown: { marginTop: 2, fontFamily: fonts.semibold, fontSize: 13, color: colors.tripLabel, fontVariant: ["tabular-nums"] },
   line: { height: StyleSheet.hairlineWidth, marginVertical: 12, backgroundColor: colors.tripLineFaint },
   section: { gap: 8 },

@@ -257,3 +257,27 @@ test("Players: each player puts only themselves in an open spot on their own tea
   for (const [id, team, slot] of [["a3", 0, 1], ["b1", 1, 0], ["b2", 1, 1]] as const) state = run(s, state, me(id, team), { action: "place", round: "0-0", match: 0, team, slot, player: id });
   assert.ok(state.completedAt);
 });
+
+test("Response: a team's last group with exactly that many players left fills and submits itself (owner 2026-12-20)", () => {
+  const small: SelectionRosters = [["a1", "a2"], ["b1", "b2"]];
+  const s = session("Response", { rounds: [round("0-0", 1, 2)] });
+  const go = (state: BoxState | null, viewer: SelectionViewer, input: BoxAction) => { const r = applyBox(s, small, state, viewer, input, T0, () => 0.3, captains); assert.equal(r.error, null); return r.state!; };
+  let state = go(null, org, { action: "start" });
+  state = go(state, capA, { action: "place", round: "0-0", match: 0, team: 0, slot: 0, player: "a2" });
+  state = go(state, capA, { action: "submit" });
+  state = go(state, capB, { action: "place", round: "0-0", match: 0, team: 1, slot: 0, player: "b1" });
+  state = go(state, capB, { action: "submit" });
+  // Match 2: both teams have one player left for one spot — no choice, so it's done.
+  assert.ok(state.completedAt);
+  assert.deepEqual(state.spots.filter(spot => spot.match === 1).map(spot => [spot.team, spot.profileId, spot.submitted]).sort(), [[0, "a1", true], [1, "b2", true]]);
+  // With a spare player there's still a choice: nothing is filled.
+  const spare: SelectionRosters = [["a1", "a2", "a3"], ["b1", "b2"]];
+  let other = applyBox(s, spare, null, org, { action: "start" }, T0, () => 0.3, captains).state!;
+  other = applyBox(s, spare, other, capA, { action: "place", round: "0-0", match: 0, team: 0, slot: 0, player: "a2" }, T0, () => 0.3, captains).state!;
+  other = applyBox(s, spare, other, capA, { action: "submit" }, T0, () => 0.3, captains).state!;
+  other = applyBox(s, spare, other, capB, { action: "place", round: "0-0", match: 0, team: 1, slot: 0, player: "b1" }, T0, () => 0.3, captains).state!;
+  other = applyBox(s, spare, other, capB, { action: "submit" }, T0, () => 0.3, captains).state!;
+  assert.equal(other.completedAt, null);
+  assert.deepEqual(boxTurn(s, other.spots), { round: "0-0", match: 1, team: 0, opening: false });
+  assert.ok(other.spots.some(spot => spot.match === 1 && spot.team === 1 && spot.profileId === "b2" && spot.submitted));
+});

@@ -63,7 +63,12 @@ const ownStrokes = (scoring: TripRoundScoring, id: string) => new Map(scoring.en
 
 const routes: Record<string, (body: Record<string, unknown>) => Promise<unknown>> = {
   async state() {
-    return { site: SITE, players: accounts().map((a) => ({ number: a.number, name: a.name, username: a.username, handicap: a.handicap })) };
+    // The trips the first test player is on, so the page can fill in the trip box by itself.
+    const first = accounts()[0];
+    const body = first ? (await asPlayer<{ trips?: { id: string; name: string }[] }>(first, "/api/golf-trips")).body : null;
+    const trips = body?.trips ?? [];
+    return { site: SITE, trips: Array.isArray(trips) ? trips.map((t) => ({ id: t.id, name: t.name })) : [],
+      players: accounts().map((a) => ({ number: a.number, name: a.name, username: a.username, handicap: a.handicap })) };
   },
   async handicap({ number, handicap }) {
     const list = accounts(), a = list.find((x) => x.number === Number(number));

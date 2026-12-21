@@ -11,7 +11,7 @@
  *   - Randomized: each round drawn on its own;
  *   - Manual: only the organizer places, either team, any order, no timers, nothing hidden; Confirm finishes it.
  */
-import { mayActFor, selectionMinutes, type MatchSelectionResponse, type SelectionMember, type SelectionRosters, type SelectionRound, type SelectionSpot, type SelectionType, type SelectionViewer, type Side, type VisibleSpot } from "./matchSelection.ts";
+import { CAPTAINS_NEEDED, mayActFor, selectionMinutes, type MatchSelectionResponse, type SelectionMember, type SelectionRosters, type SelectionRound, type SelectionSpot, type SelectionType, type SelectionViewer, type Side, type VisibleSpot } from "./matchSelection.ts";
 import { teamLetter } from "./teamDraft.ts";
 
 export type BoxType = SelectionType;
@@ -82,7 +82,7 @@ export function boxStartError(session: BoxSession, rosters: SelectionRosters, ca
     if (rosters[team].length < need) return `${sideName(team)} needs ${need} players for Round ${round.number} (it has ${rosters[team].length}).`;
   }
   // Manual (organizer places) and Randomized (drawn) have nobody picking, so they need no captains (owner 2026-12-09).
-  if (session.type !== "Manual" && session.type !== "Randomized" && session.type !== "Standings" && session.type !== "Players" && captains && captains.some((captain, team) => !captain || !rosters[team].includes(captain))) return "Assign a captain on each team in Settings → Teams before starting match selection.";
+  if (session.type !== "Manual" && session.type !== "Randomized" && session.type !== "Standings" && session.type !== "Players" && captains && captains.some((captain, team) => !captain || !rosters[team].includes(captain))) return CAPTAINS_NEEDED;
   return null;
 }
 
@@ -115,6 +115,25 @@ function fillEmpty(session: BoxSession, rosters: SelectionRosters, spots: BoxSpo
   }
   return [...spots, ...added];
 }
+/**
+ * No choice left (owner 2026-12-20): when the group on turn is a team's last one in its round and that team has exactly
+ * as many players left as the group has spots, those players go in and are submitted by themselves. Repeats while the
+ * next turn is forced too (e.g. the other team's last group right after).
+ */
+export function fillForcedBox(session: BoxSession, rosters: SelectionRosters, spots: BoxSpot[], at: string): BoxSpot[] {
+  for (let guard = 0; guard < teamTotal(session) * 2 + 2; guard++) {
+    const turn = boxTurn(session, spots);
+    const round = turn && session.rounds.find(item => item.key === turn.round);
+    if (!turn || !round) break;
+    const final = spots.filter(spot => spot.round === round.key && spot.team === turn.team && spot.submitted);
+    if (round.matches * round.perSide - final.length !== round.perSide) break;
+    const left = rosters[turn.team].filter(id => !final.some(spot => spot.profileId === id));
+    if (left.length !== round.perSide) break;
+    spots = [...spots.filter(spot => !(spot.round === round.key && spot.match === turn.match && spot.team === turn.team)),
+      ...left.map((profileId, slot) => ({ round: round.key, match: turn.match, team: turn.team, slot, profileId, placedBy: null, placedAt: at, submitted: true }))];
+  }
+  return spots;
+}
 const everyGroup = (session: BoxSession) => session.rounds.flatMap(round => Array.from({ length: round.matches }, (_, match) => ({ round: round.key, match })));
 const nextDeadline = (session: BoxSession, turn: BoxTurn | null, from: number) => turn && session.timer !== false ? iso(from + selectionMinutes(turn.opening ? session.putForwardMinutes : session.responseMinutes) * 60000) : null;
 
@@ -130,12 +149,13 @@ export function catchUpBox(session: BoxSession, rosters: SelectionRosters, state
       const turn = boxTurn(session, next.spots);
       if (!turn) break;
       const at = next.deadline;
-      const filled = fillEmpty(session, rosters, next.spots, turn.team, [turn], at, random)
+      let filled = fillEmpty(session, rosters, next.spots, turn.team, [turn], at, random)
         .map(spot => spot.round === turn.round && spot.match === turn.match && spot.team === turn.team ? { ...spot, submitted: true } : spot);
       // Not enough players left to fill the group: stop here rather than re-running the same turn.
       const perSide = session.rounds.find(round => round.key === turn.round)?.perSide ?? 1;
       if (filled.filter(spot => spot.round === turn.round && spot.match === turn.match && spot.team === turn.team).length < perSide) break;
       events.push(`${sideName(turn.team)}'s time ran out — filled at random and submitted`);
+      filled = fillForcedBox(session, rosters, filled, at);
       next = { ...next, spots: filled, deadline: nextDeadline(session, boxTurn(session, filled), Date.parse(at)) };
     }
   } else if (session.type === "Ranks" && Date.parse(next.deadline) <= now) {
@@ -193,7 +213,12 @@ export function applyBox(session: BoxSession, rosters: SelectionRosters, state: 
       return { state: { ...fresh(session, at, null), locked: [at, at], completedAt: at, spots }, error: null, event: "Randomized the matches" };
     }
     const minutes = session.type === "Ranks" ? selectionMinutes(session.rankMinutes) : selectionMinutes(session.putForwardMinutes);
-    return { state: fresh(session, at, free || session.timer === false ? null : iso(now + minutes * 60000)), error: null, event: `Started match selection (${session.type})` };
+    const opened = fresh(session, at, free || session.timer === false ? null : iso(now + minutes * 60000));
+    if (session.type === "Response") {
+      const spots = fillForcedBox(session, rosters, [], at);
+      if (spots.length) { const following = boxTurn(session, spots); return { state: { ...opened, spots, completedAt: following ? null : at, deadline: nextDeadline(session, following, now) }, error: null, event: `Started match selection (${session.type})` }; }
+    }
+    return { state: opened, error: null, event: `Started match selection (${session.type})` };
   }
   // Manual needs no Start: the organizer's first placement starts it.
   let started = state;
@@ -247,7 +272,7 @@ export function applyBox(session: BoxSession, rosters: SelectionRosters, state: 
     const perSide = session.rounds.find(item => item.key === turn.round)!.perSide;
     const group = current.spots.filter(spot => spot.round === turn.round && spot.match === turn.match && spot.team === turn.team);
     if (group.length < perSide) return refuse(perSide === 1 ? "Choose a player first." : `Choose ${perSide} players first.`);
-    const spots = current.spots.map(spot => group.includes(spot) ? { ...spot, submitted: true } : spot);
+    const spots = fillForcedBox(session, rosters, current.spots.map(spot => group.includes(spot) ? { ...spot, submitted: true } : spot), at);
     const following = boxTurn(session, spots);
     return { state: { ...current, spots, completedAt: following ? null : at, deadline: nextDeadline(session, following, now) }, error: null, event: `${sideName(turn.team)} ${turn.opening ? "put forward" : "responded"}` };
   }

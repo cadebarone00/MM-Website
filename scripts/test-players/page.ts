@@ -107,6 +107,11 @@ async function loadState() {
   const s = await call("state");
   $("site").textContent = "Acting on " + s.site + " · " + s.players.length + " test players";
   players = s.players;
+  // Remember the trip box across reloads; empty and the test players are on one trip = that trip.
+  const saved = localStorage.getItem("testTrip");
+  if (!$("trip").value) $("trip").value = saved || (s.trips && s.trips.length === 1 ? s.trips[0].id : "");
+  $("trip").addEventListener("change", () => localStorage.setItem("testTrip", $("trip").value));
+  if ($("trip").value) localStorage.setItem("testTrip", $("trip").value);
   $("players").innerHTML = "<tr><th style='text-align:left'>Player</th><th>Handicap</th></tr>" + players.map((p) =>
     "<tr><td style='text-align:left'>" + p.name + " <span class='small'>@" + p.username + "</span></td><td><input type='number' step='0.1' value='" + p.handicap + "' style='width:70px' onchange='setHcp(" + p.number + ", this.value)'></td></tr>").join("");
   $("bettor").innerHTML = players.map((p) => "<option value='" + p.number + "'>" + p.name + "</option>").join("");
