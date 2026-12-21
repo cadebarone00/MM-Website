@@ -490,7 +490,33 @@ export const NOTIFICATION_CATALOG = [
     { title: "{Player} has bet against {Against}", body: "{Coins} coins. Tail?" },
     { title: "{Player} is fading {Against}", body: "{Coins} coins on it. Do you want to tail?" },
     { title: "{Player} bet against {Against}", body: "{Coins} coins down. Tail?" },
+  ], note: "Retired 2026-12-21: replaced by Big Pick." },
+  // ---------- Predict, round 2 (owner 2026-12-21, project_specs.md "Predict notifications, round 2") ----------
+  { kind: "predictBigPick", name: "Big pick", switch: "predict", icon: "flame", audience: "Everyone on the trip but the bettor and the player it's about", trigger: "Someone puts 25%+ of the starting coins AND 25%+ of their own coins on one pick", link: `${TRIP}/predict/{Bet}/{Outcome}`, surfaces: ["phone", "banner"], approved: true, wording: [
+    { title: "🐋 Big pick", body: "Someone put {Coins} on {Pick}" },
+    { title: "🐋 Big pick on {Trip}", body: "Someone just put {Coins} coins on {Pick}" },
+    { title: "🐋 Someone went big", body: "{Coins} coins on {Pick}" },
   ] },
+  { kind: "predictBoldPick", name: "Bold pick", switch: "predict", icon: "trophy", audience: "Everyone on the trip but the bettor", trigger: "Someone puts 50+ coins on a pick at 15% or less", link: `${TRIP}/predict/{Bet}/{Outcome}`, surfaces: ["phone", "banner"], approved: true, wording: [
+    { title: "{Player} just took {Coins} → {Payout}", body: "{Pick}. Tap to see the pick." },
+    { title: "{Player}: {Coins} → {Payout}", body: "{Pick}. Join {Player}?" },
+    { title: "Bold pick from {Player}", body: "{Coins} coins on {Pick} pays {Payout}. Tap to see it." },
+  ] },
+  { kind: "predictUnderdog", name: "Underdog love", switch: "predict", icon: "flame", audience: "The player a long-shot pick is on", trigger: "Someone puts 50+ coins on me at 20% or less", link: `${TRIP}/predict/{Bet}/{Outcome}`, surfaces: ["phone", "banner"], approved: true, wording: [
+    { title: "🐶 Underdog love", body: "Someone bet {Coins} on you at {Chance}" },
+    { title: "🐶 Someone believes in you", body: "{Coins} coins on you at {Chance}" },
+    { title: "🐶 Backing the underdog", body: "Someone put {Coins} on you at {Chance}" },
+  ] },
+  { kind: "predictCopycat", name: "Copycat", switch: "predict", icon: "users", audience: "The first person on a pick", trigger: "3 others take the same side within an hour after me", link: `${TRIP}/predict/{Bet}/{Outcome}`, surfaces: ["phone", "banner"], approved: true, wording: [
+    { title: "🦜 {Count} people copied your pick", body: "{Pick}" },
+    { title: "🦜 You started something", body: "{Count} people followed your pick: {Pick}" },
+    { title: "🦜 Copycats", body: "{Count} people took your side: {Pick}" },
+  ] },
+  { kind: "predictAgainst", name: "Bets against you", switch: "predict", icon: "users", audience: "The player picks are against", trigger: "50+ coins against me; every pick in 15 minutes goes in one message; the tap opens the newest one", link: `${TRIP}/predict/{Bet}/{Outcome}`, surfaces: ["phone", "banner"], approved: true, wording: [
+    { title: "{Title}", body: "{Body}" },
+    { title: "{Title}", body: "{Body}" },
+    { title: "{Title}", body: "{Body}" },
+  ], note: "Title and body come from againstSummary (lib/platform/predictBetPushes.ts)." },
   // ---------- Chat ----------
   { kind: "chat", name: "Chat message", switch: "chat", icon: "messageCircle", audience: "Everyone in the chat except the sender", trigger: "A new message in a trip chat", link: `${TRIP}#chat`, surfaces: ["phone", "banner"], approved: true, wording: [
     { title: "{Player} · {Trip}", body: "{Message}" },
@@ -539,6 +565,7 @@ export const CATALOG_SAMPLE_VALUES: Record<string, string> = {
   Time: "2:10 PM", Minutes: "30", Hole: "14", Count: "2", "Profile ID": "00000000-0000-4000-8000-000000000002", Tourney: "Member-Guest", League: "Tuesday Night League", Message: "Who's driving to dinner tonight? I can take four.", Score: "77", "A Score": "a 77", ToPar: "+5", "Tourney ID": "00000000-0000-4000-8000-000000000003", "League ID": "00000000-0000-4000-8000-000000000004", "Round ID": "00000000-0000-4000-8000-000000000005", Username: "collinross", Matchup: "you vs Ty Fox", Activity: "12 reactions and 4 comments", Rounds: "1–3", Team: "Team Maroon", "Team 2": "Team Gold", "Player 2": "Ty Fox", Moves: "Ty Fox → Team Gold, Sam Lee → Team Maroon, Cam Ross → Team Gold + 1 more", Role: "captain", Place: "3rd",
   Name: "Collin Ross", What: "pin", Plan: "Dinner at Ruth's Chris", Change: "moved it to Fri, Apr 23 · 7:30 PM",
   Coins: "250", Pick: "on you to shoot over 71.5", Line: "Collin -1.5 in Round 2", Against: "Ty Fox", Bet: "cm91bmRTY29yZTox", Outcome: "0",
+  Payout: "3,750", Chance: "12%", Title: "Collin Ross bet against you", Body: "150 coins on you to shoot over 78.5",
 };
 /** Worst cases (long names) for the push length check. */
 export const CATALOG_LONG_VALUES: Record<string, string> = {
@@ -548,6 +575,8 @@ export const CATALOG_LONG_VALUES: Record<string, string> = {
   Pick: "against you to finish in the top 3 of the trip", Line: "Christopher -2.5 over the whole trip", Against: "Alexander Fitzgerald-Hamilton",
   Message: "Running ten minutes late, save me a seat and order the wings. Also, does anyone have an extra sleeve of balls? Lost mine on 14.",
   Matchup: "you & Christopher Montgomery-Wellington vs Alexander Fitzgerald & Benjamin Hartley", Team: "The Thursday Night Sandbaggers", "Team 2": "The Saturday Morning Grinders", "Player 2": "Alexander Fitzgerald-Hamilton",
+  Payout: "1,000,000", Title: "Christopher Montgomery-Wellington bet against you",
+  Body: "to finish in the top 3 of the trip on Day 2, to shoot over 79.5 on the front 9 in Round 3, to have over 3.5 threeputts +47 more",
   Moves: "Christopher Montgomery-Wellington → The Thursday Night Sandbaggers, Alexander Fitzgerald-Hamilton → The Saturday Morning Grinders + 5 more", Role: "co-captain",
 };
 
