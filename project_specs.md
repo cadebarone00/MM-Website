@@ -13847,3 +13847,14 @@ Owner's order: (1) electronic leaderboards, (2) the Dinah Shore 18 set, (3) the 
   - Clear saving and deleting (owner asked): **Save layout** and **Delete this piece** sit in the top bar while building; the Delete key deletes the picked piece; "Pieces on this course" lists every piece with its own Delete; Save no longer stops to ask for a name (uses the course's name); the note says how many pieces were saved. Deleting is undone by "Throw away changes" until the layout is saved.
   - Checked in a browser on the dev builder (hole 18): placed a long marquee, a big video board at the water and a peaked tent; saved; deleted from the list and with the Delete key; reloaded and the saved layout came back; joined two two-deck buildings and swung one 30 degrees. No errors.
 - **Not built yet:** the leaderboard's live pages (what was really happening at that moment); the Graphics tab showing the saved pieces; the Tee Ball Graph view picker (Traditional, Green, Side, Free roam, Grandstands). Saving in HQ itself still needs `supabase/course_tournament_setups.sql` run (the dev page saves in the browser).
+
+## Tee Ball Graph views + saved layout in Graphics — BUILT 2026-12-20 (owner said "go"; on local main, not pushed)
+
+**Side:** Website (HQ admin tool)
+
+- The Graphics tab now draws the course's saved tournament layout (grandstands, leaderboards) around the graphic.
+- View picker on the Tee Ball Graph: **Traditional** (as before), **Green view** (behind the green, the balls fly toward you; drifts back and up slowly), **Side view** (on the player's right, square to the hole; the camera stays put and turns slowly from the tee toward the balls), **Free roam** (the camera is never moved; you steer while it plays), **Grandstands** (you sit in a saved stand: look around only, no moving; arrows jump stand to stand; the seat starts looking at what that stand "Watches" on this hole).
+- Which stands: the ones whose Watches include this hole; if none does, every stand within 450 m of the green.
+- Picking a view jumps to where it starts, so it can be seen before Play.
+- Checked in a browser on the dev pages (hole 18, a layout saved in that browser): green, side and grandstand views played with no errors; pictures looked right. Not checked: other holes, HQ itself with the real saved layout.
+- Not built: the leaderboard's live pages.
