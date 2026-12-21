@@ -101,3 +101,85 @@ export function shareBudget(asked: readonly number[], budget: number = CROWD_LIM
   let left = Math.max(0, budget);
   return asked.map((n) => { const give = Math.max(0, Math.min(n, left)); left -= give; return give; });
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Joined walkways (owner 2026-12-20): walkways whose ends touch are one network. A walker that reaches a joined end
+// carries on down the walkway it is joined to; at a loose end it leaves the picture and someone arrives at another
+// loose end somewhere on the course.
+
+/** How busy a walkway is: `people` (0 to 150) means that many walkers on every 500 m of it. */
+export const walkerCount = (lengthM: number, people: number) => Math.max(0, Math.round((lengthM / 500) * people));
+/** The same thing for a person to read: walkers per 100 yards. */
+export const perHundredYards = (people: number) => Math.round((people / 500) * 91.44 * 10) / 10;
+
+/** The nearest spot on a line to a point: how far away it is and how far along the line. */
+export function nearestOnLine(line: readonly XZ[], p: XZ): { distance: number; along: number } {
+  let best = { distance: Infinity, along: 0 }, run = 0;
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1], b = line[i], dx = b.x - a.x, dz = b.z - a.z, len2 = dx * dx + dz * dz, len = Math.sqrt(len2);
+    const t = len2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / len2)) : 0;
+    const d = Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t);
+    if (d < best.distance) best = { distance: d, along: run + len * t };
+    run += len;
+  }
+  if (line.length === 1) best = { distance: Math.hypot(p.x - line[0].x, p.z - line[0].z), along: 0 };
+  return best;
+}
+
+/** Where a walker goes on from one end of a walkway: onto walkway `line`, `along` meters down it, heading `way` (0 = either way: it joined in the middle). */
+export interface WalkwayLink { line: number; along: number; way: 1 | -1 | 0 }
+/**
+ * For every walkway, what its start (index 0) and its end (index 1) are joined to: any other walkway that passes
+ * within `snapM` of that end. Joined at the other one's start = carry on down it; at its end = walk it backwards; in
+ * its middle = either way.
+ */
+export function joinWalkways(lines: readonly (readonly XZ[])[], snapM = 1.5): [WalkwayLink[], WalkwayLink[]][] {
+  const lengths = lines.map((l) => measureLine(l).length);
+  return lines.map((line, i) => ([0, 1] as const).map((endIndex) => {
+    const end = endIndex === 0 ? line[0] : line[line.length - 1], links: WalkwayLink[] = [];
+    if (!end) return links;
+    lines.forEach((other, j) => {
+      if (j === i || other.length < 2) return;
+      const near = nearestOnLine(other, end);
+      if (near.distance > snapM) return;
+      const atStart = near.along <= snapM, atEnd = near.along >= lengths[j] - snapM;
+      links.push({ line: j, along: atStart ? 0 : atEnd ? lengths[j] : near.along, way: atStart ? 1 : atEnd ? -1 : 0 });
+    });
+    return links;
+  }) as [WalkwayLink[], WalkwayLink[]]);
+}
+
+/** A walker on the network: which walkway it is on, plus everything a walker has. */
+export interface NetworkWalker extends Walker { line: number }
+/**
+ * Moves a network walker on by `seconds`. Past a joined end it carries on down a joined walkway (picked by `random`);
+ * past a loose end it arrives at another loose end of the network (any walkway). Returns how visible it is: it shrinks
+ * away over the last 3 m before a loose end and grows over the first 3 m after one; joined ends do not fade.
+ */
+export function stepNetworkWalker(w: NetworkWalker, lengths: readonly number[], links: readonly [WalkwayLink[], WalkwayLink[]][], seconds: number, random: () => number): number {
+  const length = lengths[w.line] ?? 0;
+  if (length <= 0) return 0;
+  w.along += w.way * w.speed * seconds;
+  if (w.along > length || w.along < 0) {
+    const over = w.along > length ? w.along - length : -w.along, joined = links[w.line]?.[w.along > length ? 1 : 0] ?? [];
+    if (joined.length) {
+      const to = joined[Math.floor(random() * joined.length) % joined.length];
+      w.line = to.line; w.way = to.way === 0 ? (random() < 0.5 ? 1 : -1) : to.way;
+      w.along = Math.max(0, Math.min(lengths[to.line] ?? 0, to.along + w.way * over));
+    } else {
+      // A loose end: leave here, arrive at some loose end (this one's other end included).
+      const loose: { line: number; end: 0 | 1 }[] = [];
+      links.forEach((pair, line) => { if ((lengths[line] ?? 0) > 0) for (const end of [0, 1] as const) if (pair[end].length === 0) loose.push({ line, end }); });
+      const at = loose.length ? loose[Math.floor(random() * loose.length) % loose.length] : { line: w.line, end: (w.along > length ? 0 : 1) as 0 | 1 };
+      w.line = at.line; w.way = at.end === 0 ? 1 : -1; w.along = at.end === 0 ? over : (lengths[at.line] ?? 0) - over;
+    }
+  }
+  const here = lengths[w.line] ?? 0, pair = links[w.line];
+  const fromStart = pair && pair[0].length ? Infinity : w.along, fromEnd = pair && pair[1].length ? Infinity : here - w.along;
+  return Math.max(0, Math.min(1, Math.min(fromStart, fromEnd) / 3));
+}
+
+/** How far a point is from a line of points (a hole's line), for "only the people near the hole being looked at". */
+export const distanceToLine = (line: readonly XZ[], p: XZ) => line.length ? nearestOnLine(line, p).distance : Infinity;
+/** People further than this from the hole being looked at are not drawn. */
+export const FOCUS_REACH_M = 170;

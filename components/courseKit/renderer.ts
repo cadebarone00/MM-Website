@@ -35,6 +35,10 @@ export type TournamentEdit={
   /** Adds the piece, or rebuilds it properly on the ground. False = there is no tournament in the scene to add it to (it failed to load): set the whole tournament again. */
   commit:(structure:Structure)=>Promise<boolean>;
   remove:(id:string)=>void;
+  /** Turns the crowd down or up (0 to 1) to see a quiet moment or a big one. Kept when the tournament is rebuilt. */
+  crowdLevel:(share:number)=>void;
+  /** Only the people near this hole are drawn (null = everyone). Kept when the tournament is rebuilt. */
+  focusHole:(hole:number|null)=>void;
 };
 export type CourseRenderer={setHole:(hole:number)=>void;camera:(mode:CameraMode)=>void;setTournament:(options?:TournamentOptions)=>Promise<void>;tournamentEdit:TournamentEdit;
   /** Putt test: while on, a click on a green rolls a ball from there into the cup. */

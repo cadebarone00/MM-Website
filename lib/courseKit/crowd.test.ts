@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CROWD_LIMITS, crowdRandom, insideShape, measureLine, minPoints, pathMiddle, seedOf, shareBudget, spotsInside, startWalkers, stepWalker, tidyPeople, tidyWidth } from "./crowd";
+import { CROWD_LIMITS, crowdRandom, distanceToLine, insideShape, joinWalkways, measureLine, nearestOnLine, perHundredYards, stepNetworkWalker, walkerCount, minPoints, pathMiddle, seedOf, shareBudget, spotsInside, startWalkers, stepWalker, tidyPeople, tidyWidth } from "./crowd";
 
 const square = [{ x: 0, z: 0 }, { x: 20, z: 0 }, { x: 20, z: 20 }, { x: 0, z: 20 }];
 
@@ -48,4 +48,34 @@ test("numbers are tidied, and the smallest shapes are known", () => {
   assert.deepEqual([minPoints("crowd_area"), minPoints("walkway")], [3, 2]);
   assert.deepEqual(pathMiddle([[-116.4, 33.8], [-116.2, 33.6]]).map((n) => Number(n.toFixed(4))), [-116.3, 33.7]);
   assert.notEqual(seedOf("piece-a"), seedOf("piece-b"));
+});
+
+test("joined walkways: ends that touch are linked the right way round, a T joins in the middle, far ends stay loose", () => {
+  const a = [{ x: 0, z: 0 }, { x: 100, z: 0 }], b = [{ x: 100, z: 0.5 }, { x: 100, z: -80 }], c = [{ x: 50, z: 0 }, { x: 50, z: 60 }], far = [{ x: 500, z: 500 }, { x: 560, z: 500 }];
+  const links = joinWalkways([a, b, c, far]);
+  assert.deepEqual(links[0], [[], [{ line: 1, along: 0, way: 1 }]]);            // a's end runs into b's start
+  assert.deepEqual(links[1][0], [{ line: 0, along: 100, way: -1 }]);             // b's start runs into a's end: walk a backwards
+  assert.deepEqual(links[2][0], [{ line: 0, along: 50, way: 0 }]);               // c starts in the middle of a
+  assert.deepEqual([links[1][1], links[2][1], links[3]], [[], [], [[], []]]);
+});
+
+test("a network walker carries on through a join without fading, and at a loose end arrives at another loose end", () => {
+  const lines = [[{ x: 0, z: 0 }, { x: 100, z: 0 }], [{ x: 100, z: 0 }, { x: 100, z: -80 }]], lengths = lines.map((l) => measureLine(l).length), links = joinWalkways(lines);
+  const w = { line: 0, along: 99.5, side: 0, way: 1 as 1 | -1, speed: 1, phase: 0 };
+  assert.equal(stepNetworkWalker(w, lengths, links, 1, () => 0), 1);
+  assert.deepEqual([w.line, w.way, Number(w.along.toFixed(2))], [1, 1, 0.5]);
+  // On to the loose end of walkway 2: it leaves there and comes in at a loose end (here walkway 1's start), faint.
+  w.along = 79.8;
+  const shown = stepNetworkWalker(w, lengths, links, 1, () => 0);
+  assert.deepEqual([w.line, w.way], [0, 1]);
+  assert.ok(w.along < 1 && shown < 0.4);
+  for (let i = 0; i < 5000; i++) { stepNetworkWalker(w, lengths, links, 0.05, Math.random); assert.ok(w.along >= 0 && w.along <= lengths[w.line]); }
+});
+
+test("how busy a walkway is, nearest spots, and distance to a hole's line", () => {
+  assert.deepEqual([walkerCount(500, 30), walkerCount(2000, 30), walkerCount(100, 0)], [30, 120, 0]);
+  assert.equal(perHundredYards(50), 9.1);
+  assert.deepEqual(nearestOnLine([{ x: 0, z: 0 }, { x: 10, z: 0 }, { x: 10, z: 10 }], { x: 12, z: 5 }), { distance: 2, along: 15 });
+  assert.equal(distanceToLine([{ x: 0, z: 0 }, { x: 0, z: -400 }], { x: 30, z: -200 }), 30);
+  assert.equal(distanceToLine([], { x: 0, z: 0 }), Infinity);
 });

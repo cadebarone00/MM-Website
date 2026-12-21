@@ -77,6 +77,8 @@ export function createStageTools(world: StageWorld): {
     tournamentLoading = run.then(showRing, () => {});
     return run;
   }
+  // Walking people: how much of the crowd is shown, and the hole whose people are drawn (both outlive a rebuild).
+  let crowdShare = 1, focusLine: XZ[] | null = null;
   async function loadTournament(options?: TournamentOptions) {
     const request = ++tournamentRequest;
     if (tournament) { scene.remove(tournament.group); tournament.dispose(); tournament = null; world.changed(); }
@@ -87,6 +89,7 @@ export function createStageTools(world: StageWorld): {
     const built = await createTournament(world.view, options, world.project, heightAt);
     if (disposed || request !== tournamentRequest) { built.dispose(); return; }
     tournament = built;
+    built.crowdLevel(crowdShare); built.focus(focusLine);
     scene.add(built.group);
     world.changed();
     host.dataset.tournament = String(built.count);
@@ -259,6 +262,13 @@ export function createStageTools(world: StageWorld): {
       if (picked === id) picked = null;
       world.changed();
       showRing();
+    },
+    crowdLevel(share) { crowdShare = share; tournament?.crowdLevel(share); world.changed(); },
+    focusHole(hole) {
+      const feature = hole === null ? undefined : world.view.holes.find((h) => h.number === hole)?.features.find((f) => f.kind === "hole_line" && f.geometry.type === "LineString");
+      const line = feature?.geometry.type === "LineString" ? feature.geometry.coordinates.map((p) => world.project(p)) : [];
+      focusLine = line.length >= 2 ? line : null;
+      tournament?.focus(focusLine); world.changed();
     },
   };
 

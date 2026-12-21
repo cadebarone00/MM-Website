@@ -199,6 +199,9 @@ export function outsideBoundary(view: CourseView, position: Position): boolean {
   return ![...boundaries.values()].some((b) => insideFeature(point, b));
 }
 
+/** Holes whose grandstands are full no matter who is playing them (owner 2026-12-20). A setting per layout later; these for now. */
+export const ALWAYS_FULL_HOLES: readonly number[] = [1, 16, 17, 18];
+
 const SAMPLE_ROWS = [{ name: "Player A", score: -3 }, { name: "Player B", score: 0 }, { name: "Player C", score: 2 }];
 
 /**
@@ -211,6 +214,7 @@ export function pieceStructure(piece: SetupPiece, theme: SetupTheme = EMPTY_SETU
     ...(piece.stand && { stand: piece.stand }), ...(piece.board && { board: piece.board }), ...(piece.size && { size: piece.size }),
     ...(piece.path && { path: piece.path }), ...(piece.people !== undefined && { people: piece.people }), ...(piece.widthM !== undefined && !piece.lengthM && { widthM: piece.widthM }), ...(piece.lengthM !== undefined && { lengthM: piece.lengthM }),
     ...(piece.kind === "leaderboard" && { rows: SAMPLE_ROWS }),
+    ...(piece.kind === "grandstand" && piece.views?.some((v) => ALWAYS_FULL_HOLES.includes(v.hole)) && { fullAlways: true }),
     sponsor: pieceSponsor(piece, theme),
   };
 }

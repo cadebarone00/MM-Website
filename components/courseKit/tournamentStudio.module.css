@@ -65,3 +65,8 @@
 .pieces li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
 .pieces button{min-height:32px;padding:5px 9px;border:1px solid #d9cfc0;border-radius:6px;background:#fff;color:#240001;font:500 14px/1.15 var(--font-spectral),Georgia,serif;cursor:pointer;text-align:left}
 .pieces .pieceName[aria-pressed="true"]{background:#500001;border-color:#500001;color:#fbf8f1}
+
+/* The Crowd slider in the top bar: quiet moment to big moment. */
+.crowdLevel{display:inline-flex;align-items:center;gap:8px;font:600 14px/1 var(--font-spectral),Georgia,serif;color:#240001}
+.crowdLevel input{width:130px;accent-color:#500001}
+.crowdLevel b{min-width:52px;font-weight:600;color:#500001}

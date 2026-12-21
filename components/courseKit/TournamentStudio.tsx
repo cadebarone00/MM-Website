@@ -12,7 +12,7 @@ import {
   type LookAt, type SetupInput, type SetupPiece, type SetupTheme, type StandView, type TournamentSetup,
 } from "@/lib/courseKit/tournamentSetup";
 import type { OfficialModel } from "@/lib/courseKit/officialModel";
-import { CROWD_DEFAULTS, CROWD_LIMITS, isCrowdKind, minPoints, pathMiddle } from "@/lib/courseKit/crowd";
+import { CROWD_DEFAULTS, CROWD_LIMITS, isCrowdKind, minPoints, pathMiddle, perHundredYards } from "@/lib/courseKit/crowd";
 import { VIDEO_BOARD_LIMITS, videoBoardSpec, type VideoBoardSpec } from "@/lib/courseKit/videoBoard";
 import { SHAPE_LEGEND } from "@/lib/courseKit/drawnShapes";
 import type { StageTools } from "@/components/dev/scenery/scene";
@@ -169,6 +169,9 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
     else setNote((now) => now?.text === BOUNDARY_NOTE ? null : now);
   }
   // ---- Walking people: drawing a crowd area or a walkway, one click on the ground per point.
+  // The Crowd slider: how much of the crowd is shown, to see a quiet moment or a big one. Never saved.
+  const [crowd, setCrowd] = useState(100);
+  useEffect(() => { engine?.tournamentEdit.crowdLevel(crowd / 100); }, [engine, crowd]);
   const [drawing, setDrawing] = useState<{ kind: "crowd_area" | "walkway"; id: string; path: Position[]; from?: SetupPiece } | null>(null);
   const drawingRef = useRef(drawing);
   useEffect(() => { drawingRef.current = drawing; }, [drawing]);
@@ -181,10 +184,26 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
   /** Shows the shape as it stands, with its outline and a dot on every point, from the very first click. */
   const showDrawing = (d: Drawing) => { void engine?.tournamentEdit.commit({ ...pieceStructure(drawnPiece(d), draftRef.current.theme), outline: true }).catch(failed); };
   function startDrawing(kind: "crowd_area" | "walkway") { setArmed(null); setPickedId(null); setNote(null); setDrawing({ kind, id: crypto.randomUUID(), path: [] }); }
+  /** A click within 8 m of a point of another walkway lands exactly on it, so the two walkways join there. Ends win over middle points. */
+  function snapToWalkway(position: Position, skipId: string): Position | null {
+    const meters = Math.PI * 6371008.8 / 180, east = meters * Math.cos(position[1] * Math.PI / 180);
+    let best: Position | null = null, bestScore = 8;
+    for (const piece of draft.pieces) {
+      if (piece.kind !== "walkway" || piece.id === skipId || !piece.path) continue;
+      piece.path.forEach((p, i) => {
+        const d = Math.hypot((p[0] - position[0]) * east, (p[1] - position[1]) * meters), isEnd = i === 0 || i === piece.path!.length - 1;
+        const score = isEnd ? d * 0.5 : d;   // an end 8 m away beats a middle point 5 m away
+        if (d <= 8 && score < bestScore) { bestScore = score; best = [p[0], p[1]]; }
+      });
+    }
+    return best;
+  }
   function addPoint(position: Position) {
     if (!drawing) return;
     if (drawing.path.length >= CROWD_LIMITS.points) { setNote({ text: `One shape can have ${CROWD_LIMITS.points} points at most. Press Finish.`, bad: true }); return; }
-    const next = { ...drawing, path: [...drawing.path, position] };
+    const joined = drawing.kind === "walkway" ? snapToWalkway(position, drawing.id) : null;
+    setNote(joined ? { text: "Joined to another walkway: people will walk from one onto the other.", bad: false } : null);
+    const next = { ...drawing, path: [...drawing.path, joined ?? position] };
     setDrawing(next); showDrawing(next);
   }
   function undoPoint() {
@@ -207,10 +226,12 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
     if (drawing.from) rebuildNow(drawing.from); else engine?.tournamentEdit.remove(drawing.id);
     setDrawing(null);
   }
-  /** Adds points onto the end of the picked area or walkway. */
-  function resumeDrawing() {
+  /** Adds points onto the end of the picked area or walkway, or (a walkway's other end) onto its start. */
+  function resumeDrawing(atStart = false) {
     if (!picked || !isCrowdKind(picked.kind)) return;
-    const d = { kind: picked.kind, id: picked.id, path: [...(picked.path ?? [])], from: picked };
+    // To grow from the start the line is turned around: new points always go on the end.
+    const path = atStart ? [...(picked.path ?? [])].reverse() : [...(picked.path ?? [])];
+    const d = { kind: picked.kind, id: picked.id, path, from: picked };
     setPickedId(null); setDrawing(d); showDrawing(d);
   }
 
@@ -382,6 +403,10 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
     <div className={s.bar}>
       <button role="switch" aria-checked={shown} onClick={() => switchOn(!shown)}>Tournament <span>{shown ? "On" : "Off"}</span></button>
       <button aria-pressed={building} onClick={() => build(!building)}>{building ? "Done building" : "Build"}</button>
+      {shown && <label className={s.crowdLevel}>Crowd
+        <input type="range" aria-label="Crowd level" min={0} max={100} step={5} value={crowd} onChange={(e) => setCrowd(Number(e.target.value))} />
+        <b>{crowd <= 20 ? "Quiet" : crowd <= 50 ? "Steady" : crowd <= 85 ? "Busy" : "Packed"}</b>
+      </label>}
       {building && <button className={s.barSave} disabled={!dirty || busy} onClick={() => void saveNow()}>{busy ? "Saving" : dirty ? "Save layout" : "Saved"}</button>}
       {building && picked && <button className={s.barDelete} disabled={busy} onClick={remove}>Delete this piece</button>}
       {building && note && <span className={s.barNote} data-bad={note.bad} role={note.bad ? "alert" : "status"}>{note.text}</span>}
@@ -407,7 +432,7 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
           <section className={s.section}>
             <h3>People</h3>
             {!drawing ? <>
-              <p>Draw where people may be. They stand inside a crowd area and stroll along a walkway, and never go anywhere else.</p>
+              <p>Draw where people may be. They stand inside a crowd area and stroll along a walkway, and never go anywhere else. Click on another walkway while drawing one and the two join.</p>
               <div className={s.choices}>
                 <button onClick={() => startDrawing("crowd_area")}>Draw a crowd area</button>
                 <button onClick={() => startDrawing("walkway")}>Draw a walkway</button>
@@ -427,10 +452,14 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
             {!picked && <p>Click a piece on the course to change it. Drag it to move it.</p>}
             {picked && <>
               {isCrowdKind(picked.kind) && <>
-                <Slider label="People" value={picked.people ?? 0} min={0} max={CROWD_LIMITS.people} step={5} show={String(picked.people ?? 0)} set={(v) => change({ people: v })} />
+                {picked.kind === "walkway"
+                  ? <Slider label="How busy" value={picked.people ?? 0} min={0} max={CROWD_LIMITS.people} step={5} show={`${perHundredYards(picked.people ?? 0)} people per 100 yards`} set={(v) => change({ people: v })} />
+                  : <Slider label="People" value={picked.people ?? 0} min={0} max={CROWD_LIMITS.people} step={5} show={String(picked.people ?? 0)} set={(v) => change({ people: v })} />}
                 {picked.kind === "walkway" && <Slider label="Width each side" value={picked.widthM ?? CROWD_DEFAULTS.widthM} min={CROWD_LIMITS.widthM[0]} max={CROWD_LIMITS.widthM[1]} step={.05} show={`${((picked.widthM ?? CROWD_DEFAULTS.widthM) / .9144).toFixed(1)} yards`} set={(v) => change({ widthM: v })} />}
-                <div className={s.turn}><button onClick={resumeDrawing}>Add more points</button></div>
-                <p>{picked.path?.length ?? 0} points. People stay inside the gold outline. The whole course shows {CROWD_LIMITS.budget} people on the ground at most.</p>
+                {picked.kind === "walkway"
+                  ? <div className={s.turn}><button onClick={() => resumeDrawing(true)}>Extend from the start</button><button onClick={() => resumeDrawing(false)}>Extend from the end</button></div>
+                  : <div className={s.turn}><button onClick={() => resumeDrawing(false)}>Add more points</button></div>}
+                <p>{picked.path?.length ?? 0} points. People stay inside the gold outline.{picked.kind === "walkway" ? " The two big dots are its ends: extend from one and click on another walkway to join them. A walkway can run the whole property; on a hole, only the people near that hole are drawn." : ""} The course shows {CROWD_LIMITS.budget} people on the ground at most.</p>
               </>}
               {!isCrowdKind(picked.kind) && <>
               <Slider label="Turn" value={Math.round(picked.rotationDeg)} min={0} max={359} step={1} show={`${Math.round(picked.rotationDeg)} degrees`} set={(v) => change({ rotationDeg: v })} />

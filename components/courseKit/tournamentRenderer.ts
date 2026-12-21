@@ -5,12 +5,12 @@ import {grandstandSpec,standRadius} from "@/lib/courseKit/grandstands";
 import {createRopeLine,createTournamentPart,loadTournamentFont,type TournamentPart} from "./tournamentParts";
 import {placeGrandstand} from "./grandstands";
 import {createVideoBoard,loadBoardFont} from "./videoBoard";
-import {createCrowdPart} from "./crowd";
-import {CROWD_DEFAULTS,CROWD_LIMITS,isCrowdKind,seedOf,tidyPeople,tidyWidth} from "@/lib/courseKit/crowd";
+import {createCrowdPart,createWalkerCrowd} from "./crowd";
+import {CROWD_DEFAULTS,CROWD_LIMITS,distanceToLine,FOCUS_REACH_M,isCrowdKind,seedOf,tidyPeople,tidyWidth,type XZ} from "@/lib/courseKit/crowd";
 import {SAMPLE_BOARD_PAGES,VIDEO_BOARD,videoBoardSpec,wantsBigType} from "@/lib/courseKit/videoBoard";
 
 type Ground=(x:number,z:number)=>number;
-type Entry={part:TournamentPart&{people?:number;radius?:number};structure:Structure;x:number;z:number;y:number;ground:number};
+type Entry={part:TournamentPart&{people?:number;radius?:number;level?:(share:number)=>void};structure:Structure;x:number;z:number;y:number;ground:number};
 
 /** How far a piece reaches from its middle, for the ring drawn around the picked one. */
 function reach(s:Structure){
@@ -29,6 +29,20 @@ export async function createTournament(view:CourseView,options:TournamentOptions
   const group=new T.Group();group.name="tournament";
   const theme=typeof options.theme==="string"?TOURNAMENT_THEMES[options.theme]:options.theme,sponsors=options.sponsors??[];
   const entries=new Map<string,Entry>();let unnamed=0;
+  // Walking people. Every walker on the course is in one crowd, because walkways that touch are one network.
+  const walkers=createWalkerCrowd(heightAt);group.add(walkers.group);
+  let crowdShare=1,focusLine:XZ[]|null=null,booting=true;
+  function refreshWalkers(){
+    if(booting)return;
+    let standing=0;const walkways:{points:XZ[];widthM:number;people:number}[]=[];
+    entries.forEach(e=>{standing+=e.part.people??0;if(e.structure.type==="walkway")walkways.push({points:(e.structure.path??[]).map(q=>project(q)),widthM:tidyWidth(e.structure.widthM),people:tidyPeople(e.structure.people,CROWD_DEFAULTS.walkwayPeople)});});
+    walkers.rebuild(walkways,CROWD_LIMITS.budget-standing);walkers.level(crowdShare);walkers.focus(focusLine);
+  }
+  /** One piece's share of the crowd, and whether it is near enough to the hole being looked at to be drawn (crowd areas only). */
+  function dress(e:Entry){
+    if(!e.structure.fullAlways)e.part.level?.(crowdShare);
+    if(e.structure.type==="crowd_area")e.part.group.visible=!focusLine||distanceToLine(focusLine,{x:e.x,z:e.z})<=FOCUS_REACH_M+(e.part.radius??0);
+  }
   function build(s:Structure):TournamentPart|null{
     // Suggested pieces stay clear of greens, fairways and trees. Hand-placed ones go where they were put.
     if(!s.placed&&!isTournamentStructureClear(view,s))return null;
@@ -40,7 +54,8 @@ export async function createTournament(view:CourseView,options:TournamentOptions
     if(isCrowdKind(s.type)){
       // Walking people: standers in an area, strollers on a walkway. The whole course shares one people budget.
       let used=0;entries.forEach(e=>{used+=e.part.people??0;});
-      const asked=tidyPeople(s.people,s.type==="walkway"?CROWD_DEFAULTS.walkwayPeople:CROWD_DEFAULTS.areaPeople);
+      // A walkway's part is only its outline: its walkers belong to the course's one walker crowd (refreshWalkers).
+      const asked=s.type==="walkway"?0:tidyPeople(s.people,CROWD_DEFAULTS.areaPeople);
       return createCrowdPart(s.type,(s.path??[]).map(q=>project(q)),{widthM:tidyWidth(s.widthM),people:Math.max(0,Math.min(asked,CROWD_LIMITS.budget-used)),seed:seedOf(s.id??"crowd"),outline:s.outline},heightAt);
     }
     const p=project(s.position);
@@ -72,6 +87,7 @@ export async function createTournament(view:CourseView,options:TournamentOptions
   function remove(id:string){
     const entry=entries.get(id);if(!entry)return;
     group.remove(entry.part.group);entry.part.dispose();entries.delete(id);
+    if(entry.structure.type==="walkway")refreshWalkers();
   }
   /** Adds a piece, or rebuilds it properly on the ground when it is already there. */
   function set(s:Structure){
@@ -80,7 +96,9 @@ export async function createTournament(view:CourseView,options:TournamentOptions
     part.group.userData.pieceId=id;
     const p=s.type==="rope_line"?{x:0,z:0}:project(s.position);
     // (a crowd area or walkway is built in the course's own coordinates; its `position` is the middle of its points, for the ring)
-    entries.set(id,{part,structure:s,x:p.x,z:p.z,y:part.group.position.y,ground:heightAt(p.x,p.z)});group.add(part.group);
+    const entry:Entry={part,structure:s,x:p.x,z:p.z,y:part.group.position.y,ground:heightAt(p.x,p.z)};
+    entries.set(id,entry);group.add(part.group);dress(entry);
+    if(s.type==="walkway")refreshWalkers();
   }
   /**
    * Cheap, for while a slider or the mouse is moving: slides, turns and lifts the model that is already built, without
@@ -93,6 +111,7 @@ export async function createTournament(view:CourseView,options:TournamentOptions
   }
   try{for(const s of options.structures)set(s);}
   catch(error){entries.forEach(e=>e.part.dispose());throw error;}
+  booting=false;refreshWalkers();
   return {
     group,get count(){return entries.size;},set,remove,preview,
     has:(id:string)=>entries.has(id),
@@ -103,11 +122,15 @@ export async function createTournament(view:CourseView,options:TournamentOptions
     /** Where a piece is right now (previews included) and how far it reaches. */
     spot(id:string){const e=entries.get(id);if(!e)return null;return e.part.radius!==undefined?{x:e.x,z:e.z,radius:e.part.radius}:{x:e.part.group.position.x,z:e.part.group.position.z,radius:reach(e.structure)};},
     /** Moves the pieces that move. True when one of them changed the picture, so a draw-on-demand scene must draw. */
-    tick(seconds:number){let moved=false;entries.forEach(e=>{if(e.part.tick&&e.part.tick(seconds)!==false)moved=true;});return moved;},
+    tick(seconds:number){let moved=false;entries.forEach(e=>{if(e.part.tick&&e.part.tick(seconds)!==false)moved=true;});if(walkers.tick(seconds))moved=true;return moved;},
+    /** Turns the crowd down or up (0 to 1): people on the ground and in the stands, except stands on always-full holes. */
+    crowdLevel(share:number){crowdShare=Math.max(0,Math.min(1,share));entries.forEach(dress);walkers.level(crowdShare);},
+    /** Only the people near this line (the hole being looked at) are drawn; null = everyone. */
+    focus(line:XZ[]|null){focusLine=line&&line.length>=2?line:null;entries.forEach(dress);walkers.focus(focusLine);},
     /** Lets pieces that change with their size on screen repaint. True when one did, so the view must draw. */
     look(camera:T.Camera,viewHeightPx:number){let changed=false;entries.forEach(e=>{if(e.part.look?.(camera,viewHeightPx))changed=true;});return changed;},
     /** True when some built piece moves by itself (a piece with a tick, like waving flags), so a draw-on-demand scene must keep drawing. */
     get moving(){for(const e of entries.values())if(e.part.tick)return true;return false;},
-    dispose(){entries.forEach(e=>e.part.dispose());entries.clear();group.clear();},
+    dispose(){entries.forEach(e=>e.part.dispose());entries.clear();walkers.dispose();group.clear();},
   };
 }

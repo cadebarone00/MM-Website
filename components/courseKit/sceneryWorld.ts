@@ -136,6 +136,8 @@ function stageOn(host: HTMLElement, view: CourseView, scenery: ReturnType<typeof
     preview(structure) { edit.preview(structure); tools.redraw(); },
     async commit(structure) { const done = await edit.commit(structure); tools.redraw(); return done; },
     remove(id) { edit.remove(id); tools.redraw(); },
+    crowdLevel(share) { edit.crowdLevel(share); tools.redraw(); },
+    focusHole(hole) { edit.focusHole(hole); tools.redraw(); },
   };
 
   let disposed = false;
@@ -144,7 +146,8 @@ function stageOn(host: HTMLElement, view: CourseView, scenery: ReturnType<typeof
     tournamentEdit,
     setTournament: (options) => stage.setTournament(options),
     // The first hole it is told about flies down from the whole course, so the view always matches the picked hole (owner 2026-12-20).
-    setHole(n) { scenery.selectHole(n); },
+    // Only the people near the picked hole are drawn, so walkways never have to be made hole by hole.
+    setHole(n) { scenery.selectHole(n); edit.focusHole(n); },
     overview() { tools.overview(); },
     // The flagsticks cast shadows and this scene redraws shadows only when told: showing or hiding them must redraw
     // the shadows too, or they would be missing while shown and left behind on the ground once hidden.

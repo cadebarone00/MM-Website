@@ -25,7 +25,8 @@ const SKIN = ["#e8c4a0", "#d6a57c", "#b07a52", "#7a4e33"];
 /** The Maroon "M", from public/brand/maroon-m-white.svg, so no file has to load before it can be painted. */
 const MAROON_M = "M 80 190 C 93 168 103 145 114 116 C 134 61 153 15 170 13 C 190 8 183 62 188 111 C 190 135 200 156 189 161 C 174 171 170 152 184 133 C 208 96 228 32 252 14 C 258 10 265 10 267 15 C 269 19 265 24 261 30 C 239 70 226 111 235 132 C 247 163 289 122 331 72 C 313 106 284 150 258 161 C 247 166 239 163 232 157 C 208 137 230 67 247 37 C 227 66 211 111 192 137 C 185 146 180 156 187 155 C 194 153 187 136 183 114 C 175 72 179 34 171 32 C 160 31 145 82 126 127 C 111 161 96 182 80 190 Z";
 
-export type GrandstandPart = { group: T.Group; dispose: () => void; info: { seats: number; people: number; triangles: number } };
+/** `level` shows a share of the stand's people (0 to 1): the crowd turned down for a quiet moment, up for a big one. */
+export type GrandstandPart = { group: T.Group; dispose: () => void; level: (share: number) => void; info: { seats: number; people: number; triangles: number } };
 
 const isDark = (hex: string) => { const c = new T.Color(hex); return .2126 * c.r + .7152 * c.g + .0722 * c.b < .35; };
 
@@ -288,6 +289,8 @@ export function createGrandstand(input: Partial<GrandstandSpec> = {}, groundAt?:
   seats.forEach((s, i) => place(seatMesh, i, s.x, s.y, s.z));
   // The crowd: a block for the body and a block for the head, in mixed shirts. Enough to read as people from the fairway.
   const people = [...seats.filter(() => random() < spec.crowd).map(s => ({ ...s, up: false })), ...standing.map(s => ({ ...s, up: true }))];
+  // Mixed up, so showing only a share of them (level) thins the whole stand evenly instead of emptying one end.
+  for (let i = people.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [people[i], people[j]] = [people[j], people[i]]; }
   const unit = () => new T.BoxGeometry(1, 1, 1).translate(0, .5, 0), plain = () => new T.MeshStandardMaterial({ roughness: .9 });
   const bodies = instanced(unit(), plain(), people.length), heads = instanced(unit(), plain(), people.length);
   people.forEach((p, i) => {
@@ -301,6 +304,7 @@ export function createGrandstand(input: Partial<GrandstandSpec> = {}, groundAt?:
   const triangles = body.attributes.position.count / 3 + faces.reduce((n, f) => n + (f.geometry.index?.count ?? 0) / 3, 0) + seats.length * 24 + people.length * 24;
   return {
     group, info: { seats: seats.length, people: people.length, triangles },
+    level(share) { const n = Math.round(people.length * Math.max(0, Math.min(1, share))); bodies.count = n; heads.count = n; },
     dispose() { alive = false; for (const mesh of [seatMesh, bodies, heads]) mesh.dispose(); geometries.forEach(g => g.dispose()); materials.forEach(m => m.dispose()); textures.forEach(t => t.dispose()); group.clear(); },
   };
 }

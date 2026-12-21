@@ -156,3 +156,11 @@ test("walking people: a crowd area and a walkway are saved with their points, ti
   refused(layout({ pieces: [{ ...walk, path: [[-116.4, 33.8], [999, 33.8]] }] }));
   refused(layout({ pieces: [{ ...walk, path: "x" }] }));
 });
+
+test("a grandstand that watches hole 1, 16, 17 or 18 is always full; any other is not", () => {
+  const full = parseSetupInput(layout({ pieces: [piece({ views: [{ hole: 3, lookAt: "tee" }, { hole: 17, lookAt: "green" }] })] })).pieces[0];
+  const other = parseSetupInput(layout({ pieces: [piece({ views: [{ hole: 9, lookAt: "green" }] })] })).pieces[0];
+  assert.equal(pieceStructure(full).fullAlways, true);
+  assert.equal(pieceStructure(other).fullAlways, undefined);
+  assert.equal(pieceStructure(parseSetupInput(layout()).pieces[0]).fullAlways, undefined);
+});

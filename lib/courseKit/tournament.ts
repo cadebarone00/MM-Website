@@ -18,6 +18,8 @@ export interface Structure {
   path?:Position[];
   /** Walking people (lib/courseKit/crowd.ts): how far a walkway's people spread to each side, how many people, and whether to draw its gold outline (while it is drawn or picked in the builder). */
   widthM?:number;people?:number;outline?:boolean;
+  /** A grandstand on an always-full hole (1, 16, 17, 18 by default): turning the crowd down leaves it full. */
+  fullAlways?:boolean;
   roof?:boolean;
   /** Set on pieces placed by hand in the Tournament Builder: lets the renderer find, move and rebuild one piece. */
   id?:string;
