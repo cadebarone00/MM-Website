@@ -64,7 +64,7 @@ export function golfDayRounds(match?: GolfMatchPreview, schedule?: GolfTripDraft
     const snapshot = match.roundStandings?.find(r => r.round === round.number && (r.standingsRound === undefined || r.standingsRound === round.number));
     return { ...match, round: round.number, roundDate: round.date,
       course: schedule?.[`round${round.number}Course`] || "Course not set",
-      format: schedule?.[`round${round.number}Format`] || "Format not set", formatDef: undefined,
+      format: schedule?.[`round${round.number}Format`] || snapshot?.format || "Format not set", formatDef: undefined,
       matches: match.matches.filter(p => p.round === round.number), leaderboard: snapshot?.leaderboard ?? [],
     };
   });

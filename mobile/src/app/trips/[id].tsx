@@ -403,10 +403,10 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
             onLockTeams={live ? async (lock) => teamSaved(await lockTeams(live.savedTrip, lock)) : undefined}
             startRound={startView?.round ?? null} startRoundReady={!!startView?.ready && (startView.turnedOn || runsRounds) && !myGroupStarted} onStartRound={startView ? () => setStartOpen(true) : undefined}
             suspended={todayScoring?.delay ? delayLabel(todayScoring.delay) : null}
-            liveSettings={runsRounds && todayScoring?.turnedOnAt && todayScoring.groups.some((g) => g.players.some((p) => !p.submittedAt))
+            liveSettings={runsRounds && todayScoring && !(todayScoring.groups.length > 0 && todayScoring.groups.every((g) => g.players.every((p) => !!p.submittedAt)))
               ? <LiveRoundSettings tripId={id} round={todayScoring.roundNumber} delay={todayScoring.delay ?? null} onChanged={() => void reload(true)}
                 slotKey={tripSchedule(live!.setupSnapshot.values as Record<string, unknown>, live!.setupSnapshot.basis).slots.find((slot) => slot.number === todayScoring.roundNumber)?.key ?? null}
-                onOpenSchedule={() => setMenuArea("schedule")} /> : null}
+                onOpenSchedule={() => setMenuArea("schedule")} started={todayScoring.turnedOnAt !== null} /> : null}
             scoringRound={seated && myGroup && playerStarted(myGroup, live!.viewer.profileId) ? seated.roundNumber : null} onOpenScoring={seated && myGroup && playerStarted(myGroup, live!.viewer.profileId) ? () => setScorecardOpens((n) => n + 1) : undefined} />
         </TeamDragScrollView></TeamDragArea>
       ) : tab === "Golf" ? (

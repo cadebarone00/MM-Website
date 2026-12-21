@@ -94,8 +94,8 @@ export function myLiveRound(input: MyLiveRoundInput): MyLiveRound | null {
       nextCourse: next ? courseDisplayName(next.course) : null, updatedAt,
     });
     const look = tripModForCode(input.tripCode) === "maroon-masters" ? "maroonMasters" as const : "balata" as const;
-    // Play suspended (Step 5a): the round's open delay shows while it's live.
-    const suspended = state === "live" && sheet?.delay ? delayLabel(sheet.delay) : null;
+    // Play suspended (Step 5a): the round's open delay shows while it's live, or before the start (owner 2026-12-21).
+    const suspended = (state === "live" || state === "pre") && sheet?.delay ? delayLabel(sheet.delay) : null;
     return { key: `${input.tripId}:${round.number}`, activity: { ...activity, look, ...(suspended ? { suspended } : {}) }, nowLocal };
   }
   return null;
@@ -119,6 +119,7 @@ export function startPromptDue(input: Pick<MyLiveRoundInput, "tripId" | "meId" |
     const sheet = input.scoring && input.scoring.roundNumber === round.number ? input.scoring : null;
     const group = sheet?.groups.find((g) => g.players.some((p) => p.profileId === input.meId)) ?? null;
     if (sheet && !group) continue;
+    if (sheet?.delay) continue; // a delay before the start (frost, rain): no Start round screen until play resumes
     if (group && playerStarted(group, input.meId)) continue; // I already pressed Start
     return { tripId: input.tripId, round: round.number, teeAt: round.teeAt };
   }

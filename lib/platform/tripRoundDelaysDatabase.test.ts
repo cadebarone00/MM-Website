@@ -34,3 +34,14 @@ test("Delays: organizer only, round must be on, one at a time, resume ends it", 
   assert.equal(other.reason, "Course backed up");
   await db.close();
 });
+
+test("Delays before the start (owner 2026-12-21): golf_trip_round_delays_before_start.sql lets the organizer delay a round not yet on", async () => {
+  const db = await scoringDatabase(["golf_trip_start_round.sql", "golf_trip_round_moments.sql", "golf_trip_round_delays.sql", "golf_trip_round_delays_before_start.sql"]);
+  await db.exec(sqlFile("golf_trip_round_delays_before_start.sql")); // safe to run twice
+  const { trip, cade, jake } = await tripWithPlayers(db);
+  await refused(call(db, "start_trip_round_delay", jake, trip, 1, "frost", null), /Only the organizer/);
+  const frost = await call<Delay>(db, "start_trip_round_delay", cade, trip, 1, "frost", null);
+  assert.equal(frost.kind, "frost");
+  const resumed = await call<{ id: string | null }>(db, "end_trip_round_delay", cade, trip, 1);
+  assert.equal(resumed.id, frost.id);
+});

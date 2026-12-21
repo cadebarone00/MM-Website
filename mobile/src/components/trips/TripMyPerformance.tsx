@@ -42,7 +42,7 @@ export function TripMyPerformance({ match, schedule, structure, viewerName, setu
       if (r.number === match.round) return match;
       const snapshot = match.roundStandings?.find((x) => x.round === r.number && (x.standingsRound === undefined || x.standingsRound === r.number));
       return { ...match, round: r.number, roundDate: r.date, course: schedule[`round${r.number}Course`] || "Course not set",
-        format: schedule[`round${r.number}Format`] || "Format not set", formatDef: undefined,
+        format: schedule[`round${r.number}Format`] || snapshot?.format || "Format not set", formatDef: undefined,
         matches: match.matches.filter((p) => p.round === r.number), leaderboard: snapshot?.leaderboard ?? [] };
     };
     const byDay = new Map<number, typeof planned>();

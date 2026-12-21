@@ -143,7 +143,7 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
     if (!selected || selected.number === source.round) return source;
     const snapshot = source.roundStandings?.find((row) => row.round === selected.number);
     return { ...source, round: selected.number, roundDate: selected.date, course: schedule[`round${selected.number}Course`] || "Course TBD",
-      format: schedule[`round${selected.number}Format`] || "Format not set", formatDef: undefined,
+      format: schedule[`round${selected.number}Format`] || snapshot?.format || "Format not set", formatDef: undefined,
       matches: source.matches.filter((p) => p.round === selected.number), leaderboard: snapshot?.leaderboard ?? [], par: snapshot?.par ?? source.par };
   }, [source, selected, schedule]);
   // Counting Scores rounds (owner 2026-12-08): their results come from the server; their points join the team points.

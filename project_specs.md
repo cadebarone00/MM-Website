@@ -1,3 +1,7 @@
+- 2026-12-21 Predict: a match decided by the scores in (the status the card shows, even with a partner's card blank) settles right away: winner 100%, margin and Ends By settled, team-score lines wait for every card.
+- 2026-12-21 Predict: a decided bet lights up its winning box ("Won"), dims the rest of the card and can't be bet; finished rounds and days can be opened again from the drop-downs.
+- 2026-12-21 Predict match card Moneyline: team and player names sit above; the bet box under them holds only the price.
+- 2026-12-21 Predict match card: Moneyline across in three small boxes (Team | Halved | Team), Ends By and below unchanged.
 - 2026-12-21 Predict match card laid out like Team Winner & spread: Moneyline rows (team in its color, players stacked, bar, price; Halved), Ends By shown right under (was hidden), Team Score after More Bets.
 - 2026-12-21 Predict Team tab: the Day / Round lists show every round; a round whose matches aren't set yet says "Odds will show when matches are announced".
 - 2026-12-20 Predict match card, simpler: two team boxes (team name in team color, each player on their own line, price), Halved under them, Margin and Team Score behind More Bets.
@@ -14093,3 +14097,20 @@ What it does: 18 more betting notifications on trips, all under the existing **P
 - Each notification has a catalog entry, a rule in a tested shared file (lib/platform/predictBetPushes.ts and a new predictMomentum.ts), and a test for when it fires and when it mustn't.
 - Fake bets on the test trip set them off (test page Predict section).
 - Site tsc clean, Predict and notification tests pass.
+
+## Live Activity: all trip long, from midnight (owner 2026-12-21) — PLAN, waiting for approval
+**Side:** Server (lib/notifications/myLiveRound.ts, islandPushServer), App (myLiveActivity.ts keys)
+- **Starts at 00:00 trip time on the first round day** (was: 60 min before my tee time): countdown to my group's first tee time that day.
+- **Live score version once my group starts scoring** (Start Round), as now.
+- **Between rounds** (after my card, overnight, rest days): stays up with "Next: Round 3 · 8:10 AM · Course"; at 00:00 on the next round day it becomes that day's countdown.
+- **Ends when the trip is over:** 60 min after my group submits in the last round (or at 23:59 on the trip's last day if never submitted).
+- **Apple's limit:** one Live Activity can only stay live for 8 hours, then iPhone freezes it (it stays on the lock screen up to 4 more hours). So each stage is its own Live Activity, replaced automatically: countdown (from 00:00) → live round → between rounds. Overnight / rest days get a fresh one each midnight. The server starts each by push (no need to open the app); the countdown text keeps ticking even when frozen.
+- No tee time set for the day: shows "Round 2 · Today · Course" with no countdown.
+- The App Settings switch still turns it all off.
+
+## Round card gear all round day (owner 2026-12-21) — BUILT
+**Side:** App, Server (one SQL function)
+- The organizer's gear on Home's Round card shows all round day (until every card is in), not only after Start Round.
+- Before the start: Rain / Frost / Other Delay (or Resume Play). End Round Early and Restart Round appear once the round has started.
+- A delay before the start: the Round card and Live Activity show it, and the Start Round screen doesn't pop up until play resumes.
+- Needs supabase/golf_trip_round_delays_before_start.sql run (lifts "Turn the round on first"); until then a delay before the start says that.
