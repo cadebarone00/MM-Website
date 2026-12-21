@@ -1,18 +1,39 @@
 import { splitNoKey } from "./predictPools";
+import { worseForMe } from "./predictSelf";
+import { STARTING_COINS } from "./predictBook";
 
 /**
  * Predict notifications (owner 2026-12-08, project_specs.md "Predict notifications: whale bets, challenges, tails"):
  * which notifications one bet sends, and the words. Pure (the server sends them: lib/notifications/predictPushes.ts).
  */
 export const WHALE_COINS = 200;
+/* Predict notifications, round 2 (owner 2026-12-21, project_specs.md "Predict notifications, round 2"). */
+/** Big Pick: at least this share of the starting coins AND of the bettor's free coins right before the pick. */
+export const BIG_SHARE = 0.25;
+/** Bold Pick: at least BOLD_COINS at a bought price of BOLD_PRICE or less. */
+export const BOLD_PRICE = 0.15;
+export const BOLD_COINS = 50;
+/** Bets Against You: at least this many coins on a player's worse side. */
+export const AGAINST_COINS = 50;
+/** Underdog Love: at least AGAINST_COINS on a player at this price or less. */
+export const UNDERDOG_PRICE = 0.2;
+/** Copycat: this many other people take the same side within COPYCAT_MS after the first. */
+export const COPYCAT_PEOPLE = 3;
+export const COPYCAT_MS = 3_600_000;
 
 export type PlannedBetPushes = {
   /** A big bet about one player: that player, and the pick ("on you to shoot over 71.5"). */
   whale?: { to: string; pick: string };
   /** A player bet on themselves in a Head To Head: the other player, and the line ("Cam -1.5 today"). */
   challenge?: { to: string; line: string; pair: [string, string]; scope: string };
-  /** A big Head To Head bet between two other players: who it's against, and the two players (not told). */
-  tail?: { against: string; pair: [string, string] };
+  /** A big pick (anonymous) to everyone but the bettor and `skip` (the player(s) it's about, who get their own). */
+  bigPick?: { skip: string[] };
+  /** A long-shot pick (bettor named) to everyone but the bettor; `payout` = coins it would pay. */
+  boldPick?: { payout: number };
+  /** A pick on a player's worse side: added to that player's 15-minute window (`words` for the summary). */
+  against?: { to: string; words: string };
+  /** A pick on a player at a long price (anonymous): that player. */
+  underdog?: { to: string; pick: string };
 };
 
 const betOf = (key: string) => key.split(":")[0].split("@")[0];
@@ -62,21 +83,57 @@ function betAboutPlain(bet: string, base: string, parts: string[], no: { base: s
   return player ? { player, pick: `on you ${words}` } : null;
 }
 
-/** Every notification one bet sends. `bettor` = the bettor's trip name. Parlays send none (the caller skips them). */
-export function plannedBetPushes(input: { key: string; outcome: number; spend: number; bettor: string; outcomes?: string[]; baseOutcomes?: string[] }): PlannedBetPushes {
-  const { key, outcome, spend, bettor } = input;
+/** Every notification one bet sends. `bettor` = the bettor's trip name; `price` = the price bought at, `payout` = coins it
+ * would pay, `coinsBefore` = the bettor's free coins right before the pick. Parlays send none (the caller skips them). */
+export function plannedBetPushes(input: { key: string; outcome: number; spend: number; bettor: string; outcomes?: string[]; baseOutcomes?: string[]; price: number; payout: number; coinsBefore: number }): PlannedBetPushes {
+  const { key, outcome, spend, bettor, price, payout, coinsBefore } = input;
   const parts = key.split(":");
+  const plan: PlannedBetPushes = {};
+  let skip: string[] = [];
   if (betOf(key) === "headToHead" && parts.length >= 5) {
     const [scope, a, b] = [parts[1], parts[2], parts[3]], spread = Number(parts[4]);
     const picked = outcome === 0 ? a : b, other = outcome === 0 ? b : a, spreadPicked = outcome === 0 ? spread : -spread;
     const when = scope === "today" ? "today" : scope === "day" ? "for the day" : "over the trip";
+    skip = [a, b];
     if (bettor === a || bettor === b) {
-      // On yourself: a challenge (any amount). Betting your opponent is locked, so nothing else is sent.
-      return bettor === picked ? { challenge: { to: other, line: `${picked} ${Number.isFinite(spreadPicked) ? sign(spreadPicked) : ""} ${when}`.replace(/\s+/g, " ").trim(), pair: [a, b], scope } } : {};
+      // On yourself: a challenge (any amount). Betting your opponent is locked, so nothing is sent.
+      if (bettor !== picked) return {};
+      plan.challenge = { to: other, line: `${picked} ${Number.isFinite(spreadPicked) ? sign(spreadPicked) : ""} ${when}`.replace(/\s+/g, " ").trim(), pair: [a, b], scope };
+    } else if (spend >= AGAINST_COINS) plan.against = { to: other, words: `${picked} to beat you` };
+  } else {
+    const about = betAbout(key, outcome, input.outcomes, input.baseOutcomes);
+    if (about) skip = [about.player];
+    if (about && about.player !== bettor) {
+      if (spend >= WHALE_COINS) plan.whale = { to: about.player, pick: about.pick };
+      const worse = worseForMe(key, outcome, about.player, input.outcomes, input.baseOutcomes);
+      if (worse && spend >= AGAINST_COINS) plan.against = { to: about.player, words: about.pick.replace(/^on you /, "") };
+      // Whale and Underdog on one pick: only Whale.
+      if (!worse && !plan.whale && spend >= AGAINST_COINS && price <= UNDERDOG_PRICE) plan.underdog = { to: about.player, pick: about.pick };
     }
-    return spend >= WHALE_COINS ? { tail: { against: other, pair: [a, b] } } : {};
   }
-  if (spend < WHALE_COINS) return {};
-  const about = betAbout(key, outcome, input.outcomes, input.baseOutcomes);
-  return about && about.player !== bettor ? { whale: { to: about.player, pick: about.pick } } : {};
+  // Big and Bold on one pick: only Bold.
+  if (spend >= BOLD_COINS && price <= BOLD_PRICE) plan.boldPick = { payout };
+  else if (spend >= BIG_SHARE * STARTING_COINS && spend >= BIG_SHARE * coinsBefore) plan.bigPick = { skip };
+  return plan;
+}
+
+/** The grouped "Bets Against You" words for one window's picks (one pick names the bettor; several list up to 3). */
+export function againstSummary(picks: { bettor: string; words: string; coins: number }[]): { title: string; body: string } {
+  if (picks.length === 1) {
+    const [p] = picks, coins = Math.round(p.coins).toLocaleString("en-US");
+    // "to shoot over 78.5" reads "on you to …"; a Head To Head's "Ace to beat you" reads "on Ace to beat you".
+    return { title: `${p.bettor} bet against you`, body: p.words.startsWith("to ") ? `${coins} coins on you ${p.words}` : `${coins} coins on ${p.words}` };
+  }
+  const more = picks.length - 3;
+  return { title: `${picks.length} picks against you`, body: `${picks.slice(0, 3).map((p) => p.words).join(", ")}${more > 0 ? ` +${more} more` : ""}` };
+}
+
+/** Copycat: `log` = the bets on one key and side. The first bettor, once COPYCAT_PEOPLE others took the same side within
+ * COPYCAT_MS after them (each person counted once); else null. */
+export function copycatOf(log: { profileId: string; at: number }[], now: number): { profileId: string; at: number } | null {
+  const seen = log.filter((b) => b.at <= now).sort((x, y) => x.at - y.at);
+  const first = seen[0];
+  if (!first) return null;
+  const others = new Set(seen.filter((b) => b.profileId !== first.profileId && b.at - first.at <= COPYCAT_MS).map((b) => b.profileId));
+  return others.size >= COPYCAT_PEOPLE ? { profileId: first.profileId, at: first.at } : null;
 }
