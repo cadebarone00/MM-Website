@@ -199,7 +199,7 @@ export function startTeeBallStage(opts: {
    */
   function freeControls() {
     if (mode === "stand") Object.assign(controls, { enabled: true, zoomToCursor: false, enableZoom: false, enablePan: false, minDistance: 1, maxDistance: 1, minPolarAngle: Math.PI * 0.25, maxPolarAngle: Math.PI * 0.6 });
-    else Object.assign(controls, { ...kept, enabled: true, zoomToCursor: true, maxPolarAngle: Math.PI * 0.4995 });
+    else Object.assign(controls, { ...kept, enabled: true, zoomToCursor: true, maxPolarAngle: Math.PI * 0.4995, minDistance: 1.5 });
   }
   const reset = () => {
     for (const p of plan) { p.line.visible = false; p.head.visible = false; p.ball.visible = false; p.landed = false; p.mark.hidden = true; delete p.mark.dataset.open; }

@@ -63,7 +63,8 @@ export function startRoundStage(opts: {
     group.add(line);
     return [{ holeIndex, shotIndex, start, end, points, roll: input.roll, length: input.lengthMeters, seconds: shotSeconds(input.lengthMeters, input.roll), line, geometry, tee: flat(hole.tee), pin: flat(hole.pin), holed: shot.holed === true }];
   }));
-  const ballShape = new T.SphereGeometry(1, 24, 16), ballLook = new T.MeshPhongMaterial({ color: "#ffffff", specular: "#ffffff", shininess: 120 });
+  // The ball rests ON its spot (its lowest point is the spot), so it is never half in the grass.
+  const ballShape = new T.SphereGeometry(1, 24, 16).translate(0, 1, 0), ballLook = new T.MeshPhongMaterial({ color: "#ffffff", specular: "#ffffff", shininess: 120 });
   const ball = new T.Mesh(ballShape, ballLook);
   ball.visible = steps.length > 0;
   group.add(ball);
@@ -73,7 +74,7 @@ export function startRoundStage(opts: {
   let mode: TeeBallView = opts.view ?? "traditional", seat: TeeBallSeat | null = opts.seat ?? null;
   function freeControls() {
     if (mode === "stand") Object.assign(controls, { enabled: true, zoomToCursor: false, enableZoom: false, enablePan: false, minDistance: 1, maxDistance: 1, minPolarAngle: Math.PI * 0.25, maxPolarAngle: Math.PI * 0.6 });
-    else Object.assign(controls, { ...kept, enabled: true, zoomToCursor: true, maxPolarAngle: Math.PI * 0.4995 });
+    else Object.assign(controls, { ...kept, enabled: true, zoomToCursor: true, maxPolarAngle: Math.PI * 0.4995, minDistance: 1.5 });   // 1.5 m: right down at the cup
   }
   const lookFrom = (view: View) => {
     camera.position.set(view.eye.x, view.eye.y, view.eye.z);
