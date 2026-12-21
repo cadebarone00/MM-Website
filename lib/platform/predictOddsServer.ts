@@ -20,6 +20,7 @@ import { forgetHistory } from "@/lib/platform/tripCardOddsServer";
 import { oddsUpToDateRule, waitBeforeRun, WAIT_BUDGET_MS, type RefreshRow } from "@/lib/platform/predictRefreshRules";
 import { notifyPredictChanged } from "@/lib/platform/tripLiveSignal";
 import { pushPredictMoves } from "@/lib/notifications/predictMovesServer";
+import { pushPredictResults } from "@/lib/notifications/predictResultsServer";
 
 /**
  * The server's own Predict odds (owner 2026-12-07: "the odds need to change after every round is entered … Biggest Movers
@@ -153,6 +154,8 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
   // The notifications a price move sets off (Predict notifications Part 2, owner 2026-12-21), after the reply; only when
   // something changed. Not on a model update above (a one-time shift, not a move). `round` = the live round, if any.
   if (changed.length) pushPredictMoves({ trip: view.trip, pools: markets.flatMap(poolsFor), flow, b, changed, round: live?.roundNumber ?? null });
+  // How picks turned out (Part 3, owner 2026-12-21): whenever the odds were worked out again, changed prices or not.
+  if (!reuse) pushPredictResults({ trip: view.trip, oldPools: kept ? kept.markets.flatMap(poolsFor) : null, pools: markets.flatMap(poolsFor), flow, b });
   // One log line with everything needed to see what happened (owner 2026-12-07: charts / movers not showing).
   return `${reuse ? "odds unchanged" : "odds worked out"}; recorded ${changed.length} changed prices (${fresh.length} prices, ${last.size} saved before, ${before.length} befores, midnight ${morningSaved}${morningNote})${errors.length ? ` ERRORS: ${errors.slice(0, 3).join(" | ")}` : ""}`;
 }
