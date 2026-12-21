@@ -117,6 +117,7 @@ const RULES: readonly Rule[] = [
   { exact: ["/api/app/version"], methods: GET_HEAD, kind: "technical", surface: "api", why: "the app asks for the oldest supported build before it signs in" },
   // cron jobs: the route itself checks CRON_SECRET
   { test: /^\/api\/internal\/[^/]+(\/.*)?$/, methods: GET_HEAD, kind: "cron", surface: "api", why: "scheduled jobs; each route requires the cron secret and has no user" },
+  { exact: ["/api/internal/csuite/writeup"], methods: ["POST"], kind: "cron", surface: "api", why: "Claude's morning C-suite write-up; the route checks CSUITE_WRITER_TOKEN and has no user" },
   // rights every signed-in account keeps, tester or not (deleting your account, privacy requests, signing out)
   { exact: ["/settings/delete-account"], methods: GET_HEAD, kind: "account_rights", surface: "page", why: "an account holder can always delete their account" },
   { exact: ["/api/account/delete", "/api/account/privacy", "/api/account/sessions", "/api/account/me", "/api/auth/signout"], kind: "account_rights", surface: "api", why: "deleting, privacy requests, session list and sign-out never depend on tester status" },

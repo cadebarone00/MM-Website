@@ -31,8 +31,8 @@ async function expectJson(method, path, status, code) {
   if (r.status === status && r.type.includes("json") && body && (!code || body.code === code)) return pass(`${method} ${path} -> ${status} ${code ?? ""}`);
   fail(`${method} ${path}`, `expected JSON ${status}${code ? " " + code : ""}, got ${r.status} ${r.type} ${r.text.slice(0, 80)}`);
 }
-async function expectNotWalled(path, why) {
-  const r = await call("GET", path);
+async function expectNotWalled(path, why, method = "GET") {
+  const r = await call(method, path);
   if (r.status === 307 && path_(r.location) === "/") return fail(`reachable ${path}`, `${why}: but it was sent to the home page`);
   if (r.status === 401 && r.type.includes("json")) { try { if (JSON.parse(r.text).code === "sign_in_required") return fail(`reachable ${path}`, `${why}: but the wall refused it`); } catch { /* fine */ } }
   pass(`reachable ${path} (${why}) -> ${r.status}`);
@@ -107,6 +107,7 @@ await expectWalled("/balata-live/WC4ZGX/tv");
 await expectWalled("/watch/WC4ZGX");
 await expectJson("GET", "/api/watch/WC4ZGX", 401, "sign_in_required");
 await expectNotWalled("/api/internal/account-deletions", "scheduled jobs check their own secret");
+await expectNotWalled("/api/internal/csuite/writeup", "Claude's morning write-up checks its own token", "POST");
 await expectNotWalled("/marketing/course-hero.jpg", "the home page picture");
 await expectNotWalled("/brand/balata.png", "the logo");
 await expectNotWalled("/og-balata.png", "link preview picture");

@@ -229,6 +229,8 @@ test("deleting an account, privacy requests and sign-out never depend on tester 
 test("scheduled jobs are reachable (their own secret check applies); app version check is public in every mode", () => {
   for (const mode of ["private", "prelaunch"] as const) {
     assert.equal(allowed(run(mode, stranger, "/api/internal/account-deletions")), true);
+    assert.equal(allowed(run(mode, stranger, "/api/internal/csuite/writeup", "POST")), true); // Claude's morning write-up (route checks CSUITE_WRITER_TOKEN)
+    assert.equal(allowed(run(mode, stranger, "/api/internal/account-deletions", "POST")), false); // other internal jobs stay GET-only
     assert.equal(allowed(run(mode, stranger, "/api/app/version")), true);
   }
 });
@@ -388,7 +390,7 @@ test("the real route tree: every discovered route outside the approved list is r
   for (const url of ROUTES) {
     for (const method of ["GET", "POST", "PUT", "PATCH", "DELETE"]) {
       const key = `${method} ${url}`;
-      if (expected.has(key) || (cron.has(url) && method === "GET")) continue;
+      if (expected.has(key) || (cron.has(url) && method === "GET") || key === "POST /api/internal/csuite/writeup") continue; // the writer posts with its own token
       const mine = run("prelaunch", stranger, url, method);
       if (url === "/api/auth/signup" || url === "/api/auth/age-check") { assert.equal(mine.action, "deny", key); continue; }
       assert.equal(allowed(mine), false, `stranger ${key}`);
