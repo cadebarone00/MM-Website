@@ -13931,3 +13931,13 @@ Owner's order: (1) electronic leaderboards, (2) the Dinah Shore 18 set, (3) the 
 - **Step 1 as built:** third card in the showroom. Files: `lib/courseKit/playRound.ts` (+test: the sample round, the words on screen), `components/courseKit/roundStage.ts` (tracers, ball, camera, controls), `components/admin/hq/courses/RoundGraph.tsx` (the screen). The video leaderboards take a page through `tournamentEdit.boardShows`. The sample player is "Cole Brennan", five over par with two birdies and a double.
 - **Checked in a browser (dev page):** it played hole 1 to hole 18 without stopping and finished "+5, Thru 18" (about 100 seconds at 4x from hole 2); Pause held; Next shot and Previous shot moved one shot; the green and side views were switched to mid-round; no errors. Pictures looked right for a drive from the player's view, a putt, and an approach from the green view.
 - **Not checked:** the Grandstands view during a round; the leaderboards showing the player's moment and the crossings closing (the test layout had no boards or crossings); the hole picker jumping; real HQ.
+
+## Tee and pin spots — BUILT 2026-12-20 (owner asked directly; on local main, not pushed)
+
+**Side:** Website (HQ admin tool: Tournament Builder + Graphics showroom)
+
+- **Why:** real rounds come with a tee box and a pin for every hole (the tee is usually preset, the pin is set by the player or a group's pin setter in the app). To see how the graphics look with them, a tee and a pin can be preset per hole.
+- **Setting them:** Build panel → "Tee and pin, hole N" (the hole being looked at): **Set the tee** / **Set the pin**, then click the ground. One of each a hole: pressing again (**Move the tee** / **Move the pin**) moves it, and it can be dragged. They are in "Pieces on this course" ("Pin, hole 18") and are deleted there; deleted, the hole goes back to its drawn line's ends. Saved with Save layout as pieces of kind `tee_spot` / `pin_spot` (no new SQL).
+- **On the course:** a pin is a flagstick with a flag in the layout's color and a cup; a tee is two markers square to the way the hole plays.
+- **The graphics use them:** the Tee Ball Graph starts at the set tee, the Green Dispersion Graph gathers around the set pin, and Play a Round plays every hole from its set tee to its set pin. A real round will bring its own tee and pin instead.
+- Checked in a browser (dev pages, hole 18): set a tee and a pin, moved the pin (still one), saved (`tee_spot hole 18`, `pin_spot hole 18`), and the dispersion graph's balls gathered around the new pin with the flagstick among them; no errors. Not checked by eye: the tee markers up close; Play a Round with marks.
