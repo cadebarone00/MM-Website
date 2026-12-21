@@ -121,8 +121,8 @@ export function plannedBetPushes(input: { key: string; outcome: number; spend: n
 export function againstSummary(picks: { bettor: string; words: string; coins: number }[]): { title: string; body: string } {
   if (picks.length === 1) {
     const [p] = picks, coins = Math.round(p.coins).toLocaleString("en-US");
-    // "to shoot over 78.5" reads "on you to …"; a Head To Head's "Ace to beat you" reads "on Ace to beat you".
-    return { title: `${p.bettor} bet against you`, body: p.words.startsWith("to ") ? `${coins} coins on you ${p.words}` : `${coins} coins on ${p.words}` };
+    // "to shoot over 78.5" / "not to win the trip" read "on you …"; a Head To Head's "Ace to beat you" reads "on Ace to beat you".
+    return { title: `${p.bettor} bet against you`, body: /^(to|not) /.test(p.words) ? `${coins} coins on you ${p.words}` : `${coins} coins on ${p.words}` };
   }
   const more = picks.length - 3;
   return { title: `${picks.length} picks against you`, body: `${picks.slice(0, 3).map((p) => p.words).join(", ")}${more > 0 ? ` +${more} more` : ""}` };
@@ -133,7 +133,8 @@ export function againstSummary(picks: { bettor: string; words: string; coins: nu
 export function copycatOf(log: { profileId: string; at: number }[], now: number): { profileId: string; at: number } | null {
   const seen = log.filter((b) => b.at <= now).sort((x, y) => x.at - y.at);
   const first = seen[0];
-  if (!first) return null;
+  // Only while the hour is still on: an old copied pick doesn't send days later.
+  if (!first || now - first.at > COPYCAT_MS) return null;
   const others = new Set(seen.filter((b) => b.profileId !== first.profileId && b.at - first.at <= COPYCAT_MS).map((b) => b.profileId));
   return others.size >= COPYCAT_PEOPLE ? { profileId: first.profileId, at: first.at } : null;
 }

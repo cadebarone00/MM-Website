@@ -57,4 +57,12 @@ test("copycatOf: the first bettor once 3 others follow within the hour", () => {
   assert.deepEqual(copycatOf([{ profileId: "a", at: t }, { profileId: "b", at: t + 1 }, { profileId: "c", at: t + 2 }, { profileId: "d", at: t + 3 }], t + 3), { profileId: "a", at: t });
   assert.equal(copycatOf([{ profileId: "a", at: t }, { profileId: "b", at: t + 1 }, { profileId: "b", at: t + 2 }, { profileId: "c", at: t + 3 }], t + 3), null, "b twice counts once");
   assert.equal(copycatOf([{ profileId: "a", at: t }, { profileId: "b", at: t + 1 }, { profileId: "c", at: t + 2 }, { profileId: "d", at: t + 3_600_001 }], t + 3_600_001), null, "late");
+  // Review fix: an old copied pick doesn't send days later when someone else bets on it.
+  assert.equal(copycatOf([{ profileId: "a", at: t }, { profileId: "b", at: t + 1 }, { profileId: "c", at: t + 2 }, { profileId: "d", at: t + 3 }, { profileId: "e", at: t + 864_000_000 }], t + 864_000_000), null, "stale");
+});
+
+test("againstSummary: a No pick reads 'on you not to …' (review fix)", () => {
+  const against = plannedBetPushes({ key: "individualWinner|no:2", outcome: 1, bettor: "Ace", spend: 150, baseOutcomes: ["Ace", "Bo", "Cade"], price: 0.5, payout: 300, coinsBefore: 100_000 }).against;
+  assert.deepEqual(against, { to: "Cade", words: "not to win the trip" });
+  assert.equal(againstSummary([{ bettor: "Ace", words: against!.words, coins: 150 }]).body, "150 coins on you not to win the trip");
 });
