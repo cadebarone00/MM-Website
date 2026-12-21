@@ -164,3 +164,11 @@ test("a grandstand that watches hole 1, 16, 17 or 18 is always full; any other i
   assert.equal(pieceStructure(other).fullAlways, undefined);
   assert.equal(pieceStructure(parseSetupInput(layout()).pieces[0]).fullAlways, undefined);
 });
+
+test("a walkway's crossings are saved as tidy part numbers, and only on a walkway", () => {
+  const walk = { id: "walk-0002", kind: "walkway", position: [-116.4, 33.8], rotationDeg: 0, lift: 0, crossings: [1, 1, 7, 0], path: [[-116.4, 33.8], [-116.4, 33.801], [-116.4, 33.802]] };
+  const w = parseSetupInput(layout({ pieces: [walk] })).pieces[0];
+  assert.deepEqual(w.crossings, [0, 1]);
+  assert.deepEqual(pieceStructure(w).crossings, [0, 1]);
+  assert.equal("crossings" in parseSetupInput(layout({ pieces: [{ ...walk, crossings: [] }] })).pieces[0], false);
+});

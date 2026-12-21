@@ -78,7 +78,11 @@ export function createStageTools(world: StageWorld): {
     return run;
   }
   // Walking people: how much of the crowd is shown, and the hole whose people are drawn (both outlive a rebuild).
-  let crowdShare = 1, focusLine: XZ[] | null = null;
+  let crowdShare = 1, focusLine: XZ[] | null = null, playLines: XZ[][] = [];
+  const holeLine = (hole: number): XZ[] => {
+    const feature = world.view.holes.find((h) => h.number === hole)?.features.find((f) => f.kind === "hole_line" && f.geometry.type === "LineString");
+    return feature?.geometry.type === "LineString" ? feature.geometry.coordinates.map((p) => world.project(p)) : [];
+  };
   async function loadTournament(options?: TournamentOptions) {
     const request = ++tournamentRequest;
     if (tournament) { scene.remove(tournament.group); tournament.dispose(); tournament = null; world.changed(); }
@@ -89,7 +93,7 @@ export function createStageTools(world: StageWorld): {
     const built = await createTournament(world.view, options, world.project, heightAt);
     if (disposed || request !== tournamentRequest) { built.dispose(); return; }
     tournament = built;
-    built.crowdLevel(crowdShare); built.focus(focusLine);
+    built.crowdLevel(crowdShare); built.focus(focusLine); built.inPlay(playLines);
     scene.add(built.group);
     world.changed();
     host.dataset.tournament = String(built.count);
@@ -265,11 +269,11 @@ export function createStageTools(world: StageWorld): {
     },
     crowdLevel(share) { crowdShare = share; tournament?.crowdLevel(share); world.changed(); },
     focusHole(hole) {
-      const feature = hole === null ? undefined : world.view.holes.find((h) => h.number === hole)?.features.find((f) => f.kind === "hole_line" && f.geometry.type === "LineString");
-      const line = feature?.geometry.type === "LineString" ? feature.geometry.coordinates.map((p) => world.project(p)) : [];
+      const line = hole === null ? [] : holeLine(hole);
       focusLine = line.length >= 2 ? line : null;
       tournament?.focus(focusLine); world.changed();
     },
+    inPlay(holes) { playLines = holes.map(holeLine).filter((l) => l.length >= 2); tournament?.inPlay(playLines); },
   };
 
   return {

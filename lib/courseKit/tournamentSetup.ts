@@ -5,7 +5,7 @@ import { GRANDSTAND_PRESETS, grandstandSpec, type GrandstandSpec } from "./grand
 import { pieceSponsor, tidySponsor, type SponsorChoice } from "./sponsors";
 import type { Structure } from "./tournament";
 import { savedVideoBoard, videoBoardSpec, type VideoBoardSpec } from "./videoBoard";
-import { CROWD_DEFAULTS, CROWD_LIMITS, isCrowdKind, minPoints, pathMiddle, tidyPeople, tidyWidth } from "./crowd";
+import { CROWD_DEFAULTS, CROWD_LIMITS, isCrowdKind, minPoints, pathMiddle, tidyCrossings, tidyPeople, tidyWidth } from "./crowd";
 
 /**
  * A course's saved tournament layout: the grandstands and other pieces placed by hand in the HQ 3D tab
@@ -45,6 +45,8 @@ export interface SetupPiece {
   path?: Position[];
   people?: number;
   widthM?: number;
+  /** A walkway's parts that cross a hole (part 0 = point 0 to point 1). People do not step onto them while shots are being hit there. */
+  crossings?: number[];
   size?: "small" | "medium" | "large";
   lengthM?: number;
   /**
@@ -122,7 +124,11 @@ function parsePiece(raw: unknown, seen: Set<string>, holeCount: number): SetupPi
     piece.path = path.map((p) => [p[0], p[1]] as Position);
     piece.position = pathMiddle(piece.path); piece.rotationDeg = 0; piece.lift = 0;
     piece.people = tidyPeople(raw.people, piece.kind === "walkway" ? CROWD_DEFAULTS.walkwayPeople : CROWD_DEFAULTS.areaPeople);
-    if (piece.kind === "walkway") piece.widthM = tidyWidth(raw.widthM);
+    if (piece.kind === "walkway") {
+      piece.widthM = tidyWidth(raw.widthM);
+      const crossings = tidyCrossings(raw.crossings, piece.path.length);
+      if (crossings.length) piece.crossings = crossings;
+    }
   } else {
     if (SIZES.includes(raw.size as typeof SIZES[number])) piece.size = raw.size as SetupPiece["size"];
     if (finite(raw.lengthM)) piece.lengthM = clamp(raw.lengthM, 3, 60);
@@ -212,7 +218,7 @@ export function pieceStructure(piece: SetupPiece, theme: SetupTheme = EMPTY_SETU
   return {
     id: piece.id, type: piece.kind, position: piece.position, rotationDeg: piece.rotationDeg, lift: piece.lift, placed: true,
     ...(piece.stand && { stand: piece.stand }), ...(piece.board && { board: piece.board }), ...(piece.size && { size: piece.size }),
-    ...(piece.path && { path: piece.path }), ...(piece.people !== undefined && { people: piece.people }), ...(piece.widthM !== undefined && !piece.lengthM && { widthM: piece.widthM }), ...(piece.lengthM !== undefined && { lengthM: piece.lengthM }),
+    ...(piece.path && { path: piece.path }), ...(piece.crossings?.length && { crossings: piece.crossings }), ...(piece.people !== undefined && { people: piece.people }), ...(piece.widthM !== undefined && !piece.lengthM && { widthM: piece.widthM }), ...(piece.lengthM !== undefined && { lengthM: piece.lengthM }),
     ...(piece.kind === "leaderboard" && { rows: SAMPLE_ROWS }),
     ...(piece.kind === "grandstand" && piece.views?.some((v) => ALWAYS_FULL_HOLES.includes(v.hole)) && { fullAlways: true }),
     sponsor: pieceSponsor(piece, theme),

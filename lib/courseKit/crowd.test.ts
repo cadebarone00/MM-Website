@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CROWD_LIMITS, crowdRandom, distanceToLine, insideShape, joinWalkways, measureLine, nearestOnLine, perHundredYards, stepNetworkWalker, walkerCount, minPoints, pathMiddle, seedOf, shareBudget, spotsInside, startWalkers, stepWalker, tidyPeople, tidyWidth } from "./crowd";
+import type { NetworkWalker } from "./crowd";
+import { CROWD_LIMITS, crossingSpans, crowdRandom, distanceToLine, partLengths, tidyCrossings, insideShape, joinWalkways, measureLine, nearestOnLine, perHundredYards, stepNetworkWalker, walkerCount, minPoints, pathMiddle, seedOf, shareBudget, spotsInside, startWalkers, stepWalker, tidyPeople, tidyWidth } from "./crowd";
 
 const square = [{ x: 0, z: 0 }, { x: 20, z: 0 }, { x: 20, z: 20 }, { x: 0, z: 20 }];
 
@@ -78,4 +79,33 @@ test("how busy a walkway is, nearest spots, and distance to a hole's line", () =
   assert.deepEqual(nearestOnLine([{ x: 0, z: 0 }, { x: 10, z: 0 }, { x: 10, z: 10 }], { x: 12, z: 5 }), { distance: 2, along: 15 });
   assert.equal(distanceToLine([{ x: 0, z: 0 }, { x: 0, z: -400 }], { x: 30, z: -200 }), 30);
   assert.equal(distanceToLine([], { x: 0, z: 0 }), Infinity);
+});
+
+test("crossings: parts of a walkway, tidied and measured, neighbors merged", () => {
+  const line = [{ x: 0, z: 0 }, { x: 40, z: 0 }, { x: 70, z: 0 }, { x: 100, z: 0 }, { x: 150, z: 0 }];
+  assert.deepEqual(tidyCrossings([2, 1, 1, 9, -1, 1.5, "x"], 5), [1, 2]);
+  assert.deepEqual(crossingSpans(line, [1, 2]), [{ from: 40, to: 100, closed: false }]);
+  assert.deepEqual(crossingSpans(line, [0, 3]), [{ from: 0, to: 40, closed: false }, { from: 100, to: 150, closed: false }]);
+  assert.deepEqual(crossingSpans(line, []), []);
+  const lengths = partLengths([[-116.4, 33.8], [-116.4, 33.8009], [-116.4, 33.8018]]);
+  assert.ok(lengths.length === 2 && Math.abs(lengths[0] - 100.08) < 0.5);
+});
+
+test("a closed crossing: nobody steps onto it, people wait a few meters short, and anyone on it hurries off; open, they cross", () => {
+  const lengths = [150], links: [never[], never[]][] = [[[], []]];
+  const closed = [[{ from: 60, to: 90, closed: true }]], open = [[{ from: 60, to: 90, closed: false }]];
+  const w: NetworkWalker = { line: 0, along: 40, side: 0, way: 1, speed: 1.2, phase: 0.4 };
+  for (let i = 0; i < 600; i++) stepNetworkWalker(w, lengths, links, 0.1, () => 0, closed);
+  assert.ok(w.along < 60 && w.along >= 53 && w.waiting === true, `waits short of the crossing, at ${w.along}`);
+  // Coming the other way, it waits beyond the far edge.
+  const back: NetworkWalker = { line: 0, along: 120, side: 0, way: -1, speed: 1.2, phase: 0.4 };
+  for (let i = 0; i < 600; i++) stepNetworkWalker(back, lengths, links, 0.1, () => 0, closed);
+  assert.ok(back.along > 90 && back.along <= 97 && back.waiting === true);
+  // Already on it when it closes: it keeps going, faster, and gets off the far side.
+  const on: NetworkWalker = { line: 0, along: 70, side: 0, way: 1, speed: 1, phase: 0 };
+  stepNetworkWalker(on, lengths, links, 1, () => 0, closed);
+  assert.ok(Math.abs(on.along - 71.7) < 1e-9 && on.waiting === false);
+  // Open again: the one that waited walks across.
+  for (let i = 0; i < 400; i++) stepNetworkWalker(w, lengths, links, 0.1, () => 0, open);
+  assert.ok(w.along > 90 || w.along < 53, "it went across (and on round the walkway)");
 });

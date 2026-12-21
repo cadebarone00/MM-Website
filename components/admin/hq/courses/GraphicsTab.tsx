@@ -11,6 +11,7 @@ import { pieceStructure, type SetupPiece, type TournamentSetup } from "@/lib/cou
 import type { StageTools } from "@/components/dev/scenery/scene";
 import { SceneryStage } from "@/components/courseKit/SceneryStage";
 import type { TeeBallSeat, TeeBallStage, TeeBallState } from "@/components/courseKit/teeBallStage";
+import type { CourseStage } from "@/components/courseKit/stageTools";
 import hq from "../hq.module.css";
 import c from "./coursePage.module.css";
 import g from "./graphics.module.css";
@@ -64,7 +65,10 @@ const NO_SPONSORS: readonly SponsorArt[] = [];
 function TeeBallGraph({ view, hole, folder, saved, sponsors }: { view: CourseView; hole: HoleView; folder: string; saved: TournamentSetup | null; sponsors: readonly SponsorArt[] }) {
   const box = useRef<HTMLDivElement>(null), overlay = useRef<HTMLDivElement>(null), stage = useRef<TeeBallStage | null>(null);
   const [tools, setTools] = useState<StageTools | null>(null);
+  const [engine, setEngine] = useState<CourseStage | null>(null);
   const [state, setState] = useState<TeeBallState | null>(null);
+  // While the tee shots are in the air, shots are being hit on this hole: people wait at its crossings.
+  useEffect(() => { engine?.tournamentEdit.inPlay(state === "playing" ? [hole.number] : []); }, [engine, state, hole.number]);
   const [mode, setMode] = useState<TeeBallView>("traditional"), [standIndex, setStandIndex] = useState(0);
   const line = useMemo(() => {
     const feature = hole.features.find((f) => f.kind === "hole_line" && f.geometry.type === "LineString");
@@ -149,7 +153,7 @@ function TeeBallGraph({ view, hole, folder, saved, sponsors }: { view: CourseVie
     {mode === "stand" && stands.length === 0 && <p className={c.note}>No grandstand is saved near this hole yet. Place some in the 3D tab (Build), set what they watch, and press Save layout.</p>}
     {line.length < 2 ? <p className={c.note}>This hole has no hole line yet, so there is nowhere to fly the shots. Draw one on the Map tab.</p>
       : <div className={g.stageBox} ref={box}>
-        <SceneryStage folder={folder} view={view} hole={hole.number} tournament={tournament} onTools={setTools} />
+        <SceneryStage folder={folder} view={view} hole={hole.number} tournament={tournament} onStage={setEngine} onTools={setTools} />
         <div className={g.overlay} ref={overlay} />
         <ul className={g.legend} aria-label="Ball colors">
           {SCORE_BANDS.map((band) => <li key={band.band}><i style={{ background: band.color }} />{band.label}</li>)}

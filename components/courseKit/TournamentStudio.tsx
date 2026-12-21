@@ -12,7 +12,7 @@ import {
   type LookAt, type SetupInput, type SetupPiece, type SetupTheme, type StandView, type TournamentSetup,
 } from "@/lib/courseKit/tournamentSetup";
 import type { OfficialModel } from "@/lib/courseKit/officialModel";
-import { CROWD_DEFAULTS, CROWD_LIMITS, isCrowdKind, minPoints, PACKED_TIMES, pathMiddle, perHundredYards } from "@/lib/courseKit/crowd";
+import { CROWD_DEFAULTS, CROWD_LIMITS, isCrowdKind, minPoints, PACKED_TIMES, partLengths, pathMiddle, perHundredYards, tidyCrossings } from "@/lib/courseKit/crowd";
 import { VIDEO_BOARD_LIMITS, videoBoardSpec, type VideoBoardSpec } from "@/lib/courseKit/videoBoard";
 import { SHAPE_LEGEND } from "@/lib/courseKit/drawnShapes";
 import type { StageTools } from "@/components/dev/scenery/scene";
@@ -131,7 +131,8 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
   /** The crowd area or walkway whose gold outline is showing (the picked one, while building). */
   const outlined = useRef<string | null>(null);
   /** A piece as the 3D view takes it. A crowd area or walkway that is picked also gets its outline. */
-  const asStructure = (piece: SetupPiece) => ({ ...pieceStructure(piece, draftRef.current.theme), ...(isCrowdKind(piece.kind) && outlined.current === piece.id && { outline: true }) });
+  const buildingNow = useRef(false);
+  const asStructure = (piece: SetupPiece) => ({ ...pieceStructure(piece, draftRef.current.theme), ...(isCrowdKind(piece.kind) && buildingNow.current && { outline: outlined.current === piece.id ? true as const : "dim" as const }) });
   /** Rebuilds one piece on the ground. If the 3D view has no tournament to put it in (it failed to load), the whole layout is built again. */
   function commit(piece: SetupPiece) {
     void engine?.tournamentEdit.commit(asStructure(piece)).then((done) => {
@@ -150,7 +151,7 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
   }
   const putPiece = (piece: SetupPiece) => setDraft((d) => ({ ...d, pieces: d.pieces.some((p) => p.id === piece.id) ? d.pieces.map((p) => p.id === piece.id ? piece : p) : [...d.pieces, piece] }));
 
-  function change(patch: Partial<Pick<SetupPiece, "position" | "rotationDeg" | "lift" | "size" | "lengthM" | "sponsor" | "board" | "people" | "widthM">>, stand?: Partial<GrandstandSpec>) {
+  function change(patch: Partial<Pick<SetupPiece, "position" | "rotationDeg" | "lift" | "size" | "lengthM" | "sponsor" | "board" | "people" | "widthM" | "crossings">>, stand?: Partial<GrandstandSpec>) {
     if (!picked) return;
     const next: SetupPiece = { ...picked, ...patch };
     next.rotationDeg = tidyRotation(next.rotationDeg); next.lift = tidyLift(next.lift);
@@ -172,7 +173,7 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
   // The Crowd slider: how much of the packed crowd is shown, to see a quiet moment (a tenth of it) or a big one. Never saved.
   const [crowd, setCrowd] = useState(10);
   useEffect(() => { engine?.tournamentEdit.crowdLevel(crowd / 100); }, [engine, crowd]);
-  const [drawing, setDrawing] = useState<{ kind: "crowd_area" | "walkway"; id: string; path: Position[]; from?: SetupPiece } | null>(null);
+  const [drawing, setDrawing] = useState<{ kind: "crowd_area" | "walkway"; id: string; path: Position[]; from?: SetupPiece; crossings?: number[] } | null>(null);
   const drawingRef = useRef(drawing);
   useEffect(() => { drawingRef.current = drawing; }, [drawing]);
   type Drawing = NonNullable<typeof drawing>;
@@ -180,6 +181,7 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
     id: d.id, kind: d.kind, position: pathMiddle(d.path), rotationDeg: 0, lift: 0, path: d.path,
     people: d.from?.people ?? (d.kind === "walkway" ? CROWD_DEFAULTS.walkwayPeople : CROWD_DEFAULTS.areaPeople),
     ...(d.kind === "walkway" && { widthM: d.from?.widthM ?? CROWD_DEFAULTS.widthM }),
+    ...(d.crossings?.length && { crossings: tidyCrossings(d.crossings, d.path.length) }),
   });
   /** Shows the shape as it stands, with its outline and a dot on every point, from the very first click. */
   const showDrawing = (d: Drawing) => { void engine?.tournamentEdit.commit({ ...pieceStructure(drawnPiece(d), draftRef.current.theme), outline: true }).catch(failed); };
@@ -231,7 +233,9 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
     if (!picked || !isCrowdKind(picked.kind)) return;
     // To grow from the start the line is turned around: new points always go on the end.
     const path = atStart ? [...(picked.path ?? [])].reverse() : [...(picked.path ?? [])];
-    const d = { kind: picked.kind, id: picked.id, path, from: picked };
+    // Turned around, part i becomes part (last - i), so the crossings stay on the same stretches of ground.
+    const crossings = (picked.crossings ?? []).map((i) => atStart ? path.length - 2 - i : i);
+    const d = { kind: picked.kind, id: picked.id, path, from: picked, crossings };
     setPickedId(null); setDrawing(d); showDrawing(d);
   }
 
@@ -330,6 +334,13 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
     const to = building && !drawingRef.current ? pickedId : null, from = outlined.current;
     if (from !== to) reoutline.current(from, to);
   }, [building, pickedId]);
+  // Going into Build shows every crowd area and walkway (and its crossings); leaving it hides them again.
+  const showAll = useRef(() => {});
+  useEffect(() => { showAll.current = () => { for (const piece of draftRef.current.pieces) if (isCrowdKind(piece.kind)) rebuildNow(piece); }; });
+  useEffect(() => { buildingNow.current = building; if (engine) showAll.current(); }, [building, engine]);
+  // "Shots being hit": people wait at this hole's crossings. A preview switch; the golf will drive it later.
+  const [hitting, setHitting] = useState(false);
+  useEffect(() => { engine?.tournamentEdit.inPlay(hitting ? [hole] : []); }, [engine, hitting, hole]);
   // Leaving Build with a shape half drawn drops it.
   const dropDrawing = useRef(cancelDrawing);
   useEffect(() => { dropDrawing.current = cancelDrawing; });
@@ -403,6 +414,7 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
     <div className={s.bar}>
       <button role="switch" aria-checked={shown} onClick={() => switchOn(!shown)}>Tournament <span>{shown ? "On" : "Off"}</span></button>
       <button aria-pressed={building} onClick={() => build(!building)}>{building ? "Done building" : "Build"}</button>
+      {shown && <button aria-pressed={hitting} onClick={() => setHitting((on) => !on)}>Shots being hit {hitting ? "on" : "off"}</button>}
       {shown && <label className={s.crowdLevel}>Crowd
         <input type="range" aria-label="Crowd level" min={0} max={100} step={5} value={crowd} onChange={(e) => setCrowd(Number(e.target.value))} />
         <b>{crowd === 0 ? "Empty" : crowd <= 15 ? "Quiet" : crowd <= 45 ? "Steady" : crowd <= 80 ? "Busy" : "Packed"}</b>
@@ -459,6 +471,12 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
                 {picked.kind === "walkway"
                   ? <div className={s.turn}><button onClick={() => resumeDrawing(true)}>Extend from the start</button><button onClick={() => resumeDrawing(false)}>Extend from the end</button></div>
                   : <div className={s.turn}><button onClick={() => resumeDrawing(false)}>Add more points</button></div>}
+                {picked.kind === "walkway" && (picked.path?.length ?? 0) >= 2 && <div className={s.watches}>
+                  <h4>Crossings</h4>
+                  <p>Tick the parts that cross a hole (shown in red). People use them to get across, but wait while shots are being hit there.</p>
+                  <ul>{partLengths(picked.path ?? []).map((meters, i) => <li key={i}><label><input type="checkbox" checked={picked.crossings?.includes(i) ?? false}
+                    onChange={(e) => change({ crossings: tidyCrossings(e.target.checked ? [...(picked.crossings ?? []), i] : (picked.crossings ?? []).filter((n) => n !== i), picked.path?.length ?? 0) })} />Part {i + 1}, {Math.round(meters / .9144)} yards</label></li>)}</ul>
+                </div>}
                 <p>{picked.path?.length ?? 0} points. People stay inside the gold outline.{picked.kind === "walkway" ? " The two big dots are its ends: extend from one and click on another walkway to join them. A walkway can run the whole property; on a hole, only the people near that hole are drawn." : ""} At most {CROWD_LIMITS.budget.toLocaleString("en-US")} people on the ground are drawn at once.</p>
               </>}
               {!isCrowdKind(picked.kind) && <>

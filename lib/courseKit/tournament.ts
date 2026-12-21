@@ -17,7 +17,11 @@ export interface Structure {
   /** WGS84 path: a rope_line's posts, a crowd area's outline, a walkway's line. */
   path?:Position[];
   /** Walking people (lib/courseKit/crowd.ts): how far a walkway's people spread to each side, how many people, and whether to draw its gold outline (while it is drawn or picked in the builder). */
-  widthM?:number;people?:number;outline?:boolean;
+  widthM?:number;people?:number;
+  /** true = picked or being drawn (bright), "dim" = shown while building. */
+  outline?:boolean|"dim";
+  /** A walkway's parts that cross a hole (part 0 = point 0 to point 1): closed while shots are being hit on that hole. */
+  crossings?:number[];
   /** A grandstand on an always-full hole (1, 16, 17, 18 by default): turning the crowd down leaves it full. */
   fullAlways?:boolean;
   roof?:boolean;

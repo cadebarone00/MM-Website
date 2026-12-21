@@ -31,12 +31,12 @@ export async function createTournament(view:CourseView,options:TournamentOptions
   const entries=new Map<string,Entry>();let unnamed=0;
   // Walking people. Every walker on the course is in one crowd, because walkways that touch are one network.
   const walkers=createWalkerCrowd(heightAt);group.add(walkers.group);
-  let crowdShare=1,focusLine:XZ[]|null=null,booting=true;
+  let crowdShare=1,focusLine:XZ[]|null=null,playing:XZ[][]=[],booting=true;
   function refreshWalkers(){
     if(booting)return;
-    const walkways:{points:XZ[];widthM:number;people:number}[]=[];
-    entries.forEach(e=>{if(e.structure.type==="walkway")walkways.push({points:(e.structure.path??[]).map(q=>project(q)),widthM:tidyWidth(e.structure.widthM),people:tidyPeople(e.structure.people,CROWD_DEFAULTS.walkwayPeople)*PACKED_TIMES});});
-    walkers.rebuild(walkways,CROWD_LIMITS.budget);walkers.level(crowdShare);walkers.focus(focusLine);
+    const walkways:{points:XZ[];widthM:number;people:number;crossings?:number[]}[]=[];
+    entries.forEach(e=>{if(e.structure.type==="walkway")walkways.push({points:(e.structure.path??[]).map(q=>project(q)),widthM:tidyWidth(e.structure.widthM),people:tidyPeople(e.structure.people,CROWD_DEFAULTS.walkwayPeople)*PACKED_TIMES,crossings:e.structure.crossings});});
+    walkers.rebuild(walkways,CROWD_LIMITS.budget);walkers.inPlay(playing);walkers.level(crowdShare);walkers.focus(focusLine);
   }
   /** One piece's share of the crowd, and whether it is near enough to the hole being looked at to be drawn (crowd areas only). */
   function dress(e:Entry){
@@ -57,7 +57,7 @@ export async function createTournament(view:CourseView,options:TournamentOptions
       // A walkway's part is only its outline: its walkers belong to the course's one walker crowd (refreshWalkers).
       // Built for a packed moment (ten times the quiet number set on it); the Crowd level shows a share of that.
       const asked=s.type==="walkway"?0:tidyPeople(s.people,CROWD_DEFAULTS.areaPeople)*PACKED_TIMES;
-      return createCrowdPart(s.type,(s.path??[]).map(q=>project(q)),{widthM:tidyWidth(s.widthM),people:asked,seed:seedOf(s.id??"crowd"),outline:s.outline},heightAt);
+      return createCrowdPart(s.type,(s.path??[]).map(q=>project(q)),{widthM:tidyWidth(s.widthM),people:asked,seed:seedOf(s.id??"crowd"),outline:s.outline,crossings:s.crossings},heightAt);
     }
     const p=project(s.position);
     if(s.type==="video_board"){
@@ -128,6 +128,8 @@ export async function createTournament(view:CourseView,options:TournamentOptions
     crowdLevel(share:number){crowdShare=Math.max(0,Math.min(1,share));entries.forEach(dress);walkers.level(crowdShare);},
     /** Only the people near this line (the hole being looked at) are drawn; null = everyone. */
     focus(line:XZ[]|null){focusLine=line&&line.length>=2?line:null;entries.forEach(dress);walkers.focus(focusLine);},
+    /** The lines of the holes where shots are being hit: people do not step onto those holes' crossings. */
+    inPlay(lines:XZ[][]){playing=lines;walkers.inPlay(lines);},
     /** Lets pieces that change with their size on screen repaint. True when one did, so the view must draw. */
     look(camera:T.Camera,viewHeightPx:number){let changed=false;entries.forEach(e=>{if(e.part.look?.(camera,viewHeightPx))changed=true;});return changed;},
     /** True when some built piece moves by itself (a piece with a tick, like waving flags), so a draw-on-demand scene must keep drawing. */

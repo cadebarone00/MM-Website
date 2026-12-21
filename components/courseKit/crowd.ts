@@ -6,7 +6,7 @@
  * course with people on it does not have to be redrawn at full speed. Browser only.
  */
 import * as T from "three";
-import { crowdRandom, distanceToLine, FOCUS_REACH_M, joinWalkways, measureLine, spotsInside, stepNetworkWalker, walkerCount, type NetworkWalker, type XZ } from "@/lib/courseKit/crowd";
+import { CROSSING_REACH_M, crossingSpans, crowdRandom, distanceToLine, FOCUS_REACH_M, joinWalkways, measureLine, spotsInside, stepNetworkWalker, walkerCount, type Crossing, type NetworkWalker, type XZ } from "@/lib/courseKit/crowd";
 import type { TournamentPart } from "./tournamentParts";
 
 /** `level` shows a share of the people (0 to 1): the crowd turned down for a quiet moment, up for a big one. */
@@ -49,7 +49,7 @@ function people(count: number, random: () => number) {
  */
 export function createCrowdPart(
   kind: "crowd_area" | "walkway", points: XZ[],
-  o: { widthM: number; people: number; seed: number; outline?: boolean },
+  o: { widthM: number; people: number; seed: number; outline?: boolean | "dim"; crossings?: number[] },
   heightAt: (x: number, z: number) => number,
 ): CrowdPart {
   const group = new T.Group(); group.name = `tournament-${kind}`;
@@ -68,10 +68,13 @@ export function createCrowdPart(
   const pose = (seconds: number) => { standers.forEach((p, i) => crowd.stand(i, p.x, p.y, p.z, p.yaw + Math.sin(seconds * 0.35 + p.phase) * 0.3, 1)); crowd.flush(); };
   pose(0);
 
-  // While it is being drawn or is picked: a gold outline of where people may be, and a dot on every point.
+  // While building: an outline of where people may be (bright gold for the picked one, fainter for the rest), a dot on
+  // every point of the picked one, and a walkway's crossings in red.
   if (o.outline && points.length) {
-    const gold = new T.LineBasicMaterial({ color: "#e8c66a", depthTest: false, transparent: true }), dot = new T.MeshBasicMaterial({ color: "#e8c66a", depthTest: false, transparent: true });
-    materials.push(gold, dot);
+    const bright = o.outline === true, faint = bright ? 1 : 0.55;
+    const gold = new T.LineBasicMaterial({ color: "#e8c66a", depthTest: false, transparent: true, opacity: faint }), dot = new T.MeshBasicMaterial({ color: "#e8c66a", depthTest: false, transparent: true, opacity: faint });
+    const red = new T.LineBasicMaterial({ color: "#ff4a3d", depthTest: false, transparent: true });
+    materials.push(gold, dot, red);
     const up = (p: XZ) => new T.Vector3(p.x, heightAt(p.x, p.z) + 0.35, p.z);
     const lines: XZ[][] = [];
     if (kind === "crowd_area") lines.push(points.length >= 3 ? [...points, points[0]] : points);
@@ -84,9 +87,26 @@ export function createCrowdPart(
       const geometry = new T.BufferGeometry().setFromPoints(path.map(up)); geometries.push(geometry);
       const drawn = new T.Line(geometry, gold); drawn.renderOrder = 21; drawn.frustumCulled = false; drawn.raycast = () => {}; group.add(drawn);
     }
-    // The two ends of a walkway get a bigger dot: they are what joins onto another walkway.
+    // Crossings: the walkway's edges and middle again in red over each one, with a red bar across each end.
+    if (kind === "walkway" && points.length >= 2) {
+      const line = measureLine(points);
+      for (const span of crossingSpans(points, o.crossings ?? [])) {
+        const steps = Math.max(1, Math.ceil((span.to - span.from) / 3)), paths: XZ[][] = [];
+        for (const side of [-o.widthM, 0, o.widthM]) paths.push(Array.from({ length: steps + 1 }, (_, i) => { const at = line.at(span.from + ((span.to - span.from) * i) / steps); return { x: at.x + at.dz * side, z: at.z - at.dx * side }; }));
+        for (const along of [span.from, span.to]) { const at = line.at(along); paths.push([-o.widthM, o.widthM].map((side) => ({ x: at.x + at.dz * side, z: at.z - at.dx * side }))); }
+        for (const path of paths) {
+          const geometry = new T.BufferGeometry().setFromPoints(path.map((p) => { const v = up(p); v.y += 0.12; return v; })); geometries.push(geometry);
+          const drawn = new T.Line(geometry, red); drawn.renderOrder = 23; drawn.frustumCulled = false; drawn.raycast = () => {}; group.add(drawn);
+        }
+      }
+    }
+    // The picked one shows its points; the two ends of a walkway get a bigger dot (they are what joins onto another walkway).
     const ball = new T.SphereGeometry(0.45, 10, 8); geometries.push(ball);
-    points.forEach((p, i) => { const m = new T.Mesh(ball, dot); m.position.copy(up(p)); if (kind === "walkway" && (i === 0 || i === points.length - 1)) m.scale.setScalar(2); m.renderOrder = 22; m.raycast = () => {}; group.add(m); });
+    points.forEach((p, i) => {
+      const end = kind === "walkway" && (i === 0 || i === points.length - 1);
+      if (!bright && !end) return;
+      const m = new T.Mesh(ball, dot); m.position.copy(up(p)); if (end) m.scale.setScalar(2); m.renderOrder = 22; m.raycast = () => {}; group.add(m);
+    });
   }
 
   let last = -1;
@@ -115,20 +135,29 @@ export function createWalkerCrowd(heightAt: (x: number, z: number) => number) {
   const group = new T.Group(); group.name = "tournament-walkers";
   let crowd: ReturnType<typeof people> | null = null, walkers: NetworkWalker[] = [];
   let lines: ReturnType<typeof measureLine>[] = [], lengths: number[] = [], widths: number[] = [], links: ReturnType<typeof joinWalkways> = [];
+  // Crossings per walkway, and the lines of the holes where shots are being hit right now (their crossings are closed).
+  let gates: Crossing[][] = [], playing: XZ[][] = [];
   let share = 1, focusLine: XZ[] | null = null, last = -1;
+  function shutGates() {
+    gates.forEach((list, i) => list.forEach((gate) => {
+      const at = lines[i].at((gate.from + gate.to) / 2);
+      gate.closed = playing.some((hole) => distanceToLine(hole, at) <= CROSSING_REACH_M);
+    }));
+  }
   const random = crowdRandom(20261220);
 
   function pose(seconds: number, stepped: number) {
     if (!crowd) return;
     const active = Math.round(walkers.length * share);
     walkers.forEach((w, i) => {
-      const shown = stepNetworkWalker(w, lengths, links, stepped, random);
+      const shown = stepNetworkWalker(w, lengths, links, stepped, random, gates);
       if (i >= active) { crowd!.stand(i, 0, 0, 0, 0, 0); return; }
       const at = lines[w.line].at(w.along), side = Math.max(-widths[w.line], Math.min(widths[w.line], w.side));
       // Left of the heading (dx, dz) is (dz, -dx); a walker keeps to its own side of the line.
       const x = at.x + at.dz * side, z = at.z - at.dx * side;
       if (focusLine && distanceToLine(focusLine, { x, z }) > FOCUS_REACH_M) { crowd!.stand(i, 0, 0, 0, 0, 0); return; }
-      crowd!.stand(i, x, heightAt(x, z) + Math.abs(Math.sin(seconds * 5.5 * w.speed + w.phase)) * 0.045, z, Math.atan2(at.dx * w.way, at.dz * w.way), shown);
+      // Someone held at a closed crossing stands still (no walking bob), still facing the way they were going.
+      crowd!.stand(i, x, heightAt(x, z) + (w.waiting ? 0 : Math.abs(Math.sin(seconds * 5.5 * w.speed + w.phase)) * 0.045), z, Math.atan2(at.dx * w.way, at.dz * w.way), shown);
     });
     crowd.flush();
   }
@@ -136,11 +165,12 @@ export function createWalkerCrowd(heightAt: (x: number, z: number) => number) {
     group,
     get people() { return walkers.length; },
     /** Builds the walkers again from the walkways as they are now. `budget` = the most walkers the course may show. */
-    rebuild(walkways: { points: XZ[]; widthM: number; people: number }[], budget: number) {
+    rebuild(walkways: { points: XZ[]; widthM: number; people: number; crossings?: number[] }[], budget: number) {
       if (crowd) { group.remove(crowd.bodies, crowd.heads); crowd.dispose(); crowd = null; }
       const usable = walkways.filter((w) => w.points.length >= 2);
       lines = usable.map((w) => measureLine(w.points)); lengths = lines.map((l) => l.length); widths = usable.map((w) => w.widthM);
       links = joinWalkways(usable.map((w) => w.points));
+      gates = usable.map((w) => crossingSpans(w.points, w.crossings ?? [])); shutGates();
       const asked = usable.map((w, i) => walkerCount(lengths[i], w.people)), total = asked.reduce((a, b) => a + b, 0), cut = total > budget && total > 0 ? Math.max(0, budget) / total : 1;
       const seeded = crowdRandom(7 + usable.length * 131 + Math.round(lengths.reduce((a, b) => a + b, 0)));
       walkers = [];
@@ -156,6 +186,8 @@ export function createWalkerCrowd(heightAt: (x: number, z: number) => number) {
     },
     level(next: number) { share = Math.max(0, Math.min(1, next)); pose(Math.max(0, last), 0); },
     focus(line: XZ[] | null) { focusLine = line && line.length >= 2 ? line : null; pose(Math.max(0, last), 0); },
+    /** The lines of the holes where shots are being hit right now: every crossing on those holes is closed. */
+    inPlay(holes: XZ[][]) { playing = holes.filter((h) => h.length >= 2); shutGates(); },
     /** Moves the walkers on. True when it changed the picture (about 20 times a second, never more). */
     tick(seconds: number) {
       if (!crowd || walkers.length === 0 || share <= 0) return false;

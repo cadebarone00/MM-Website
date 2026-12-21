@@ -39,6 +39,8 @@ export type TournamentEdit={
   crowdLevel:(share:number)=>void;
   /** Only the people near this hole are drawn (null = everyone). Kept when the tournament is rebuilt. */
   focusHole:(hole:number|null)=>void;
+  /** The holes where shots are being hit right now: people wait at those holes' crossings. Kept when the tournament is rebuilt. */
+  inPlay:(holes:number[])=>void;
 };
 export type CourseRenderer={setHole:(hole:number)=>void;camera:(mode:CameraMode)=>void;setTournament:(options?:TournamentOptions)=>Promise<void>;tournamentEdit:TournamentEdit;
   /** Putt test: while on, a click on a green rolls a ball from there into the cup. */

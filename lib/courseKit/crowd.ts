@@ -86,7 +86,7 @@ export function measureLine(line: readonly XZ[]) {
 }
 
 /** One person strolling a walkway: where along it, how far to the side of the line, which way, how fast. */
-export interface Walker { along: number; side: number; way: 1 | -1; speed: number; phase: number }
+export interface Walker { along: number; side: number; way: 1 | -1; speed: number; phase: number; /** Held at a closed crossing right now. */ waiting?: boolean }
 export function startWalkers(length: number, widthM: number, count: number, random: () => number): Walker[] {
   return Array.from({ length: length > 0 ? count : 0 }, () => ({
     along: random() * length, side: (random() * 2 - 1) * widthM, way: random() < 0.5 ? 1 : -1, speed: 0.85 + random() * 0.5, phase: random() * Math.PI * 2,
@@ -163,10 +163,21 @@ export interface NetworkWalker extends Walker { line: number }
  * past a loose end it arrives at another loose end of the network (any walkway). Returns how visible it is: it shrinks
  * away over the last 3 m before a loose end and grows over the first 3 m after one; joined ends do not fade.
  */
-export function stepNetworkWalker(w: NetworkWalker, lengths: readonly number[], links: readonly [WalkwayLink[], WalkwayLink[]][], seconds: number, random: () => number): number {
+export function stepNetworkWalker(w: NetworkWalker, lengths: readonly number[], links: readonly [WalkwayLink[], WalkwayLink[]][], seconds: number, random: () => number, gates: readonly (readonly Crossing[])[] = []): number {
   const length = lengths[w.line] ?? 0;
   if (length <= 0) return 0;
-  w.along += w.way * w.speed * seconds;
+  // Crossings (owner 2026-12-20): while shots are being hit on a hole its crossings are closed. Nobody steps onto a
+  // closed crossing: walkers stop a few meters short of it and wait. Anyone already on it hurries off.
+  let step = w.way * w.speed * seconds;
+  w.waiting = false;
+  for (const gate of gates[w.line] ?? []) {
+    if (!gate.closed) continue;
+    if (w.along > gate.from && w.along < gate.to) { step *= 1.7; break; }
+    const back = 1 + ((w.phase * 7.3) % 1) * 6, stopAt = w.way > 0 ? gate.from - back : gate.to + back;
+    const coming = w.way > 0 ? w.along <= gate.from && w.along + step > stopAt : w.along >= gate.to && w.along + step < stopAt;
+    if (coming) { step = w.way > 0 ? Math.max(0, stopAt - w.along) : Math.min(0, stopAt - w.along); w.waiting = true; break; }
+  }
+  w.along += step;
   if (w.along > length || w.along < 0) {
     const over = w.along > length ? w.along - length : -w.along, joined = links[w.line]?.[w.along > length ? 1 : 0] ?? [];
     if (joined.length) {
@@ -190,3 +201,34 @@ export function stepNetworkWalker(w: NetworkWalker, lengths: readonly number[], 
 export const distanceToLine = (line: readonly XZ[], p: XZ) => line.length ? nearestOnLine(line, p).distance : Infinity;
 /** People further than this from the hole being looked at are not drawn. */
 export const FOCUS_REACH_M = 170;
+
+// ---------------------------------------------------------------------------------------------------------------
+// Crossings (owner 2026-12-20): a part of a walkway that crosses a hole. People use it to get across, but not while
+// shots are being hit on that hole.
+
+/** One crossing on a walkway: from and to in meters along it, and whether it is closed right now. */
+export interface Crossing { from: number; to: number; closed: boolean }
+/** A walkway's parts are the stretches between its points: part 0 runs from point 0 to point 1. Tidies a list of them. */
+export function tidyCrossings(raw: unknown, points: number): number[] {
+  if (!Array.isArray(raw)) return [];
+  return [...new Set(raw.filter((n): n is number => Number.isInteger(n) && n >= 0 && n < points - 1))].sort((a, b) => a - b);
+}
+/** The crossings of a line as stretches along it (parts next to each other become one crossing). All open. */
+export function crossingSpans(line: readonly XZ[], parts: readonly number[]): Crossing[] {
+  const starts: number[] = [0];
+  for (let i = 1; i < line.length; i++) starts.push(starts[i - 1] + Math.hypot(line[i].x - line[i - 1].x, line[i].z - line[i - 1].z));
+  const spans: Crossing[] = [];
+  for (const part of tidyCrossings([...parts], line.length)) {
+    const last = spans[spans.length - 1];
+    if (last && Math.abs(last.to - starts[part]) < 1e-9) last.to = starts[part + 1];
+    else spans.push({ from: starts[part], to: starts[part + 1], closed: false });
+  }
+  return spans;
+}
+/** How long each part of a walkway is, in meters, from its [lng, lat] points. */
+export function partLengths(path: readonly (readonly [number, number])[]): number[] {
+  const meters = (Math.PI * 6371008.8) / 180;
+  return path.slice(1).map((p, i) => Math.hypot((p[0] - path[i][0]) * meters * Math.cos((p[1] * Math.PI) / 180), (p[1] - path[i][1]) * meters));
+}
+/** A crossing belongs to a hole when its middle is within this many meters of that hole's line. */
+export const CROSSING_REACH_M = 70;
