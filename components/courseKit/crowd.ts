@@ -2,7 +2,7 @@
  * The little people on the ground (owner 2026-12-20; rules and math in lib/courseKit/crowd.ts): standers inside a crowd
  * area, strollers along the walkways. The same body-and-head blocks as the grandstand crowd. A crowd area draws its own
  * standers (two draw calls). ALL the walkers on a course are one pair of draw calls, because walkways that touch are
- * one network and a walker passes from one to the next. They move at a gentle rate (about 20 pictures a second), so a
+ * one network and a walker passes from one to the next. They move at a gentle rate (12 pictures a second), so a
  * course with people on it does not have to be redrawn at full speed. Browser only.
  */
 import * as T from "three";
@@ -15,7 +15,7 @@ export type CrowdPart = TournamentPart & { people: number; radius: number; level
 const SHIRTS = ["#f4f1e8", "#f4f1e8", "#e9dcc0", "#1f3a5f", "#7fb2d9", "#b3262b", "#500001", "#2f6b4a", "#e7a3b5", "#e3c24a", "#8a8d91", "#20242b"];
 const SKIN = ["#e8c4a0", "#d6a57c", "#b07a52", "#7a4e33"];
 /** Seconds between the walkers' own pictures, and between the standers' (who only shift their weight). */
-const STEP = 0.05, STAND_STEP = 0.25;
+const STEP = 1 / 12, STAND_STEP = 0.5;
 
 /** A pair of instanced meshes (bodies and heads) for up to `count` people, with shirts and builds from `random`. */
 function people(count: number, random: () => number) {
