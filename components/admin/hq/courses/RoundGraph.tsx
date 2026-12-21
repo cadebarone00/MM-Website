@@ -8,7 +8,7 @@ import { roundMoment, SAMPLE_ROUND_PLAYER, sampleRound, shotInfo, toParThrough, 
 import type { SponsorArt } from "@/lib/courseKit/sponsors";
 import { TEE_BALL_VIEWS, type TeeBallView } from "@/lib/courseKit/teeBallGraph";
 import { golfScore, type TournamentOptions } from "@/lib/courseKit/tournament";
-import { pieceStructure, type SetupPiece, type TournamentSetup } from "@/lib/courseKit/tournamentSetup";
+import { holeMarks, markedLine, pieceStructure, type SetupPiece, type TournamentSetup } from "@/lib/courseKit/tournamentSetup";
 import type { StageTools } from "@/components/dev/scenery/scene";
 import { SceneryStage } from "@/components/courseKit/SceneryStage";
 import type { RoundProgress, RoundStage } from "@/components/courseKit/roundStage";
@@ -61,7 +61,8 @@ export function RoundGraph({ view, pageHole, folder, saved, sponsors }: { view: 
   const [progress, setProgress] = useState<RoundProgress | null>(null);
   const [mode, setMode] = useState<TeeBallView>("traditional"), [standIndex, setStandIndex] = useState(0), [speed, setSpeed] = useState<number>(1);
 
-  const holes = useMemo<RoundHole[]>(() => view.holes.map((h) => ({ number: h.number, par: h.par, line: lineOf(h) })).filter((h) => h.line.length >= 2), [view]);
+  // Each hole is played from the tee, and to the pin, set for it in the layout (else the ends of its drawn line).
+  const holes = useMemo<RoundHole[]>(() => view.holes.map((h) => ({ number: h.number, par: h.par, line: markedLine(lineOf(h), holeMarks(saved?.pieces, h.number)) })).filter((h) => h.line.length >= 2), [view, saved]);
   const round = useMemo(() => sampleRound(holes), [holes]), pars = useMemo(() => holes.map((h) => h.par), [holes]);
   const holeIndex = progress?.holeIndex ?? 0, hole = holes[holeIndex], played = round[holeIndex];
   const info = played && progress ? shotInfo(played, progress.shotIndex) : null;

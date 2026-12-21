@@ -7,7 +7,7 @@ import { loadOfficialModel, type OfficialModel } from "@/lib/courseKit/officialM
 import type { SponsorArt } from "@/lib/courseKit/sponsors";
 import { sampleApproachShots, sampleTeeShots, SCORE_BANDS, TEE_BALL_VIEWS, type TeeBallView } from "@/lib/courseKit/teeBallGraph";
 import type { TournamentOptions } from "@/lib/courseKit/tournament";
-import { pieceStructure, type SetupPiece, type TournamentSetup } from "@/lib/courseKit/tournamentSetup";
+import { holeMarks, markedLine, pieceStructure, type SetupPiece, type TournamentSetup } from "@/lib/courseKit/tournamentSetup";
 import type { StageTools } from "@/components/dev/scenery/scene";
 import { SceneryStage } from "@/components/courseKit/SceneryStage";
 import type { TeeBallSeat, TeeBallStage, TeeBallState } from "@/components/courseKit/teeBallStage";
@@ -86,10 +86,12 @@ function TeeBallGraph({ kind, view, hole, folder, saved, sponsors }: { kind: "te
   // While the tee shots are in the air, shots are being hit on this hole: people wait at its crossings.
   useEffect(() => { engine?.tournamentEdit.inPlay(kind === "tee" && state === "playing" ? [hole.number] : []); }, [engine, kind, state, hole.number]);
   const [mode, setMode] = useState<TeeBallView>("traditional"), [standIndex, setStandIndex] = useState(0);
+  // The hole's line, starting at the tee and ending at the pin set for it in the layout when there are any.
   const line = useMemo(() => {
     const feature = hole.features.find((f) => f.kind === "hole_line" && f.geometry.type === "LineString");
-    return feature?.geometry.type === "LineString" ? (feature.geometry.coordinates as [number, number][]) : [];
-  }, [hole]);
+    const drawn = feature?.geometry.type === "LineString" ? (feature.geometry.coordinates as [number, number][]) : [];
+    return markedLine(drawn, holeMarks(saved?.pieces, hole.number));
+  }, [hole, saved]);
   const shots = useMemo(() => (kind === "green" ? sampleApproachShots : sampleTeeShots)(line, hole.par, hole.number), [kind, line, hole.par, hole.number]);
   // The player's view starts right behind the tee: a grandstand placed there must not block it, so anything standing
   // between the camera and the tee is not drawn while the Traditional view is up (owner 2026-12-20).

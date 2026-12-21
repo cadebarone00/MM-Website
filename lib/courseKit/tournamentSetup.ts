@@ -11,7 +11,7 @@ import { CROWD_DEFAULTS, CROWD_LIMITS, isCrowdKind, minPoints, pathMiddle, tidyC
  * A course's saved tournament layout: the grandstands and other pieces placed by hand in the HQ 3D tab
  * (spec: docs/superpowers/specs/2026-12-19-tournament-builder-design.md). One layout per course. Rules only, no drawing.
  */
-export const PIECE_KINDS = ["grandstand", "hospitality_tent", "leaderboard", "video_board", "tv_tower", "flags", "tee_backdrop", "crowd_area", "walkway"] as const;
+export const PIECE_KINDS = ["grandstand", "hospitality_tent", "leaderboard", "video_board", "tv_tower", "flags", "tee_backdrop", "crowd_area", "walkway", "tee_spot", "pin_spot"] as const;
 export type PieceKind = typeof PIECE_KINDS[number];
 export type SetupTheme = "maroonMasters" | "balata";
 
@@ -38,6 +38,11 @@ export interface SetupPiece {
   views?: StandView[];
   /** An electronic leaderboard's own settings: size, side panels and their sponsors, skirted base. */
   board?: VideoBoardSpec;
+  /**
+   * A tee spot or a pin spot (owner 2026-12-20): the hole it is for. It says where that hole is played from and where
+   * its hole is cut, for the graphics, until a real round brings its own. One tee and one pin a hole.
+   */
+  hole?: number;
   /**
    * Walking people (lib/courseKit/crowd.ts). A crowd area's outline or a walkway's line, [lng, lat] points; `position`
    * is their middle. `people` = how many stand or stroll there; `widthM` = how far a walkway's people spread to each side.
@@ -114,6 +119,9 @@ function parsePiece(raw: unknown, seen: Set<string>, holeCount: number): SetupPi
     piece.stand = grandstandSpec(isObject(raw.stand) ? raw.stand as Partial<GrandstandSpec> : {});
     const views = parseViews(raw.views, holeCount);
     if (views) piece.views = views;
+  } else if (piece.kind === "tee_spot" || piece.kind === "pin_spot") {
+    if (!Number.isInteger(raw.hole) || (raw.hole as number) < 1 || (raw.hole as number) > holeCount) throw new SetupInputError(piece.kind === "pin_spot" ? "A pin isn't on a hole of this course." : "A tee isn't on a hole of this course.");
+    piece.hole = raw.hole as number;
   } else if (piece.kind === "video_board") {
     piece.board = savedVideoBoard(raw.board);
   } else if (isCrowdKind(piece.kind)) {
@@ -150,7 +158,11 @@ export function parseSetupInput(raw: unknown, holeCount = MOST_HOLES): SetupInpu
   if (raw.pieces.length > SETUP_LIMITS.pieces) throw new SetupInputError(`A course can hold ${SETUP_LIMITS.pieces} pieces at most.`);
   if (!Number.isInteger(raw.expectedVersion) || (raw.expectedVersion as number) < 0) throw new SetupInputError("That isn't a layout.");
   const seen = new Set<string>();
-  return { name, theme: raw.theme, official: raw.official, show: raw.show, pieces: raw.pieces.map((p) => parsePiece(p, seen, Math.min(holeCount, MOST_HOLES))), expectedVersion: raw.expectedVersion as number };
+  const pieces = raw.pieces.map((p) => parsePiece(p, seen, Math.min(holeCount, MOST_HOLES)));
+  // One tee and one pin a hole: a later one replaces an earlier one.
+  const lastMark = new Map<string, number>();
+  pieces.forEach((p, i) => { if (p.kind === "tee_spot" || p.kind === "pin_spot") lastMark.set(`${p.kind}:${p.hole}`, i); });
+  return { name, theme: raw.theme, official: raw.official, show: raw.show, pieces: pieces.filter((p, i) => (p.kind !== "tee_spot" && p.kind !== "pin_spot") || lastMark.get(`${p.kind}:${p.hole}`) === i), expectedVersion: raw.expectedVersion as number };
 }
 
 /** The pieces close enough to a hole to be drawn while looking at it. A hole with no line drawn yet shows them all. */
@@ -218,6 +230,7 @@ export function pieceStructure(piece: SetupPiece, theme: SetupTheme = EMPTY_SETU
   return {
     id: piece.id, type: piece.kind, position: piece.position, rotationDeg: piece.rotationDeg, lift: piece.lift, placed: true,
     ...(piece.stand && { stand: piece.stand }), ...(piece.board && { board: piece.board }), ...(piece.size && { size: piece.size }),
+    ...(piece.hole !== undefined && { hole: piece.hole }),
     ...(piece.path && { path: piece.path }), ...(piece.crossings?.length && { crossings: piece.crossings }), ...(piece.people !== undefined && { people: piece.people }), ...(piece.widthM !== undefined && !piece.lengthM && { widthM: piece.widthM }), ...(piece.lengthM !== undefined && { lengthM: piece.lengthM }),
     ...(piece.kind === "leaderboard" && { rows: SAMPLE_ROWS }),
     ...(piece.kind === "grandstand" && piece.views?.some((v) => ALWAYS_FULL_HOLES.includes(v.hole)) && { fullAlways: true }),
@@ -238,3 +251,24 @@ export const PIECE_CHOICES: { key: string; label: string; make(): PieceTemplate 
   { key: "flags", label: "Flag row", make: () => ({ kind: "flags", lengthM: 10, sponsor: "none" }) },
   { key: "tee-backdrop", label: "Tee backdrop", make: () => ({ kind: "tee_backdrop", lengthM: 6, sponsor: "none" }) },
 ];
+
+/** The tee and the pin set for a hole in the layout, [lng, lat] each, when there is one. */
+export function holeMarks(pieces: readonly SetupPiece[] | undefined, hole: number): { tee?: Position; pin?: Position } {
+  const marks: { tee?: Position; pin?: Position } = {};
+  for (const p of pieces ?? []) {
+    if (p.hole !== hole) continue;
+    if (p.kind === "tee_spot") marks.tee = p.position; else if (p.kind === "pin_spot") marks.pin = p.position;
+  }
+  return marks;
+}
+/**
+ * A hole's line with the set tee as its first point and the set pin as its last, so everything played along it (the
+ * graphics, the sample shots) starts at that tee and finishes at that pin. Without marks it is the line as drawn.
+ */
+export function markedLine<P extends readonly [number, number] | Position>(line: readonly P[], marks: { tee?: Position; pin?: Position }): [number, number][] {
+  const out = line.map((p) => [p[0], p[1]] as [number, number]);
+  if (out.length < 2) return out;
+  if (marks.tee) out[0] = [marks.tee[0], marks.tee[1]];
+  if (marks.pin) out[out.length - 1] = [marks.pin[0], marks.pin[1]];
+  return out;
+}

@@ -72,7 +72,7 @@ export function tidySponsor(value: unknown, kind: string): SponsorChoice | undef
 
 /** The pieces with no sponsor spot. A TV tower had no sign before sponsor spots, so an old one stays bare. */
 // An electronic leaderboard has a sponsor per side panel instead of one for the whole piece.
-const NO_SPOT = new Set(["flags", "video_board", "crowd_area", "walkway"]);
+const NO_SPOT = new Set(["flags", "video_board", "crowd_area", "walkway", "tee_spot", "pin_spot"]);
 const NO_OLD_SIGN = new Set(["tv_tower"]);
 
 /**

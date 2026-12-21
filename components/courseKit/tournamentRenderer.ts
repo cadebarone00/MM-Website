@@ -64,6 +64,18 @@ export async function createTournament(view:CourseView,options:TournamentOptions
       return createCrowdPart(s.type,(s.path??[]).map(q=>project(q)),{widthM:tidyWidth(s.widthM),people:asked,seed:seedOf(s.id??"crowd"),outline:s.outline,crossings:s.crossings},heightAt);
     }
     const p=project(s.position);
+    if(s.type==="pin_spot"||s.type==="tee_spot"){
+      // A set pin: a flagstick with a flag in the look's color and a dark cup. A set tee: two markers, square to the way the hole plays.
+      const mark=new T.Group(),geometries:T.BufferGeometry[]=[],materials:T.Material[]=[];
+      const add=(geometry:T.BufferGeometry,color:string,x:number,y:number,z:number)=>{const material=new T.MeshStandardMaterial({color,roughness:.7,side:T.DoubleSide});geometries.push(geometry);materials.push(material);const mesh=new T.Mesh(geometry,material);mesh.position.set(x,y,z);mesh.castShadow=true;mark.add(mesh);return mesh;};
+      if(s.type==="pin_spot"){
+        add(new T.CylinderGeometry(.03,.03,2.3,8),"#f6f3ea",0,1.15,0);
+        add(new T.PlaneGeometry(.75,.48),theme.primary,.4,2.04,0);
+        add(new T.CylinderGeometry(.16,.16,.02,16),"#141414",0,.012,0);
+      }else for(const x of [-2.3,2.3]){add(new T.BoxGeometry(.34,.2,.34),theme.primary,x,.1,0);add(new T.BoxGeometry(.36,.05,.36),theme.accent,x,.215,0);}
+      mark.position.set(p.x,heightAt(p.x,p.z)+lift,p.z);mark.rotation.y=yaw;
+      return {group:mark,dispose(){geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());mark.clear();}};
+    }
     if(s.type==="video_board"){
       // The electronic leaderboard. It shows the leaders (made-up names until the live pages are wired in) and switches
       // to its big type when it is small on the screen.

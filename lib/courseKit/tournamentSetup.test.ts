@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { CourseView } from "../platform/golfGps/courseMap/courseView";
-import { EMPTY_SETUP, outsideBoundary, parseSetupInput, PIECE_CHOICES, piecesNear, pieceStructure, SetupInputError, suggestView, tidyLift, tidyRotation, viewTargets, type SetupPiece } from "./tournamentSetup";
+import { holeMarks, markedLine, EMPTY_SETUP, outsideBoundary, parseSetupInput, PIECE_CHOICES, piecesNear, pieceStructure, SetupInputError, suggestView, tidyLift, tidyRotation, viewTargets, type SetupPiece } from "./tournamentSetup";
 
 const piece = (extra: Record<string, unknown> = {}) => ({ id: "piece-0001", kind: "grandstand", position: [-116.4, 33.8], rotationDeg: 90, lift: 0, ...extra });
 const layout = (extra: Record<string, unknown> = {}) => ({ name: "Maroon Masters", theme: "maroonMasters", official: true, show: true, pieces: [piece()], expectedVersion: 0, ...extra });
@@ -171,4 +171,19 @@ test("a walkway's crossings are saved as tidy part numbers, and only on a walkwa
   assert.deepEqual(w.crossings, [0, 1]);
   assert.deepEqual(pieceStructure(w).crossings, [0, 1]);
   assert.equal("crossings" in parseSetupInput(layout({ pieces: [{ ...walk, crossings: [] }] })).pieces[0], false);
+});
+
+test("tee and pin spots: one of each a hole (a later one replaces an earlier one), on a real hole, and they bend the hole's line", () => {
+  const mark = (id: string, kind: string, hole: unknown, lng: number) => ({ id, kind, hole, position: [lng, 33.8], rotationDeg: 0, lift: 0 });
+  const saved = parseSetupInput(layout({ pieces: [mark("tee-000001", "tee_spot", 7, -116.401), mark("pin-000001", "pin_spot", 7, -116.402), mark("pin-000002", "pin_spot", 7, -116.403), mark("pin-000003", "pin_spot", 8, -116.404)] }), 18).pieces;
+  assert.deepEqual(saved.map((p) => p.id), ["tee-000001", "pin-000002", "pin-000003"]);
+  assert.deepEqual(holeMarks(saved, 7), { tee: [-116.401, 33.8], pin: [-116.403, 33.8] });
+  assert.deepEqual(holeMarks(saved, 9), {});
+  assert.equal(pieceStructure(saved[1]).hole, 7);
+  refused(layout({ pieces: [mark("pin-000004", "pin_spot", 0, -116.4)] }));
+  refused(layout({ pieces: [mark("pin-000005", "pin_spot", "7", -116.4)] }));
+  assert.throws(() => parseSetupInput(layout({ pieces: [mark("tee-000002", "tee_spot", 19, -116.4)] }), 18), SetupInputError);
+  const line: [number, number][] = [[-116.4, 33.8], [-116.4, 33.801], [-116.4, 33.802]];
+  assert.deepEqual(markedLine(line, holeMarks(saved, 7)), [[-116.401, 33.8], [-116.4, 33.801], [-116.403, 33.8]]);
+  assert.deepEqual(markedLine(line, {}), line);
 });

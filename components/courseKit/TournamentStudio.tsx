@@ -23,7 +23,7 @@ import s from "./tournamentStudio.module.css";
 
 const BALATA_GREEN = "#163b2d";
 const WALLS = [["Maroon", STAND_MAROON], ["Cream", STAND_CREAM], ["Green", BALATA_GREEN], ["Black", "#15171a"], ["Sandstone", STAND_SANDSTONE]] as const;
-const KIND_NAMES: Record<SetupPiece["kind"], string> = { grandstand: "Grandstand", hospitality_tent: "Hospitality tent", leaderboard: "Leaderboard", video_board: "Video leaderboard", crowd_area: "Crowd area", walkway: "Walkway", tv_tower: "TV tower", flags: "Flag row", tee_backdrop: "Tee backdrop" };
+const KIND_NAMES: Record<SetupPiece["kind"], string> = { grandstand: "Grandstand", hospitality_tent: "Hospitality tent", leaderboard: "Leaderboard", video_board: "Video leaderboard", crowd_area: "Crowd area", walkway: "Walkway", tee_spot: "Tee", pin_spot: "Pin", tv_tower: "TV tower", flags: "Flag row", tee_backdrop: "Tee backdrop" };
 /** How long a slider rests before the piece is rebuilt properly on the ground. */
 const SETTLE_MS = 220;
 
@@ -40,7 +40,7 @@ const BOUNDARY_NOTE = "This piece is outside the course boundary";
 const viewWords = (v: StandView) => `Hole ${v.hole}, ${LOOK_NAMES[v.lookAt]}`;
 const STAND_NAMES: Record<StandType, string> = { bleacher: "Bleacher", pavilion: "Pavilion", suite: "Suite", marquee: "Marquee stand", twoDeck: "Two-deck hospitality" };
 /** A piece's name in the list of pieces: a grandstand says which kind it is. */
-const pieceLabel = (p: SetupPiece) => p.kind === "grandstand" && p.stand ? STAND_NAMES[p.stand.type] ?? KIND_NAMES[p.kind] : KIND_NAMES[p.kind];
+const pieceLabel = (p: SetupPiece) => p.kind === "grandstand" && p.stand ? STAND_NAMES[p.stand.type] ?? KIND_NAMES[p.kind] : p.hole !== undefined ? `${KIND_NAMES[p.kind]}, hole ${p.hole}` : KIND_NAMES[p.kind];
 type DrawnShapes = ReturnType<typeof import("./drawnShapes").createDrawnShapes>;
 
 export interface TournamentStudioProps {
@@ -239,8 +239,23 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
     setPickedId(null); setDrawing(d); showDrawing(d);
   }
 
+  // ---- The tee and the pin of the hole being looked at: press the button, click the ground. One of each a hole.
+  const [marking, setMarking] = useState<"tee_spot" | "pin_spot" | null>(null);
+  const teeSet = draft.pieces.find((p) => p.kind === "tee_spot" && p.hole === hole), pinSet = draft.pieces.find((p) => p.kind === "pin_spot" && p.hole === hole);
+  function placeMark(kind: "tee_spot" | "pin_spot", position: Position) {
+    // A tee's two markers stand square to the way the hole plays: it faces this hole's pin (the set one, else the green).
+    const toward = kind === "tee_spot" ? pinSet?.position ?? ends.find((e) => e.hole === hole)?.green : undefined;
+    const meters = Math.PI * 6371008.8 / 180, east = meters * Math.cos(position[1] * Math.PI / 180);
+    const rotationDeg = toward ? tidyRotation(Math.atan2((toward[0] - position[0]) * east, -(toward[1] - position[1]) * meters) * 180 / Math.PI) : 0;
+    const had = kind === "tee_spot" ? teeSet : pinSet;
+    const piece: SetupPiece = { id: had?.id ?? crypto.randomUUID(), kind, hole, position, rotationDeg, lift: 0 };
+    if (had) { putPiece(piece); rebuildNow(piece); setPickedId(piece.id); } else add(piece);
+    setMarking(null);
+  }
+
   function place(position: Position, facingDeg: number) {
     if (drawing) { addPoint(position); return; }
+    if (marking) { placeMark(marking, position); return; }
     const choice = PIECE_CHOICES.find((c) => c.key === armed);
     if (!choice) { setPickedId(null); return; }
     const made = choice.make();
@@ -439,6 +454,16 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
             <h3>Add a piece</h3>
             <p>{armed ? "Now click the ground where it should go." : "Pick a piece, then click the ground."}</p>
             <div className={s.choices}>{PIECE_CHOICES.map((c) => <button key={c.key} aria-pressed={armed === c.key} onClick={() => { setArmed(armed === c.key ? null : c.key); setPickedId(null); }}>{c.label}</button>)}</div>
+          </section>
+
+          <section className={s.section}>
+            <h3>Tee and pin, hole {hole}</h3>
+            <p>{marking ? `Now click the ground where hole ${hole}'s ${marking === "pin_spot" ? "pin" : "tee"} goes.` : "Where this hole is played from and where its hole is cut. The graphics use them. Drag one to move it."}</p>
+            <div className={s.choices}>
+              <button aria-pressed={marking === "tee_spot"} onClick={() => { setMarking(marking === "tee_spot" ? null : "tee_spot"); setArmed(null); }}>{teeSet ? "Move the tee" : "Set the tee"}</button>
+              <button aria-pressed={marking === "pin_spot"} onClick={() => { setMarking(marking === "pin_spot" ? null : "pin_spot"); setArmed(null); }}>{pinSet ? "Move the pin" : "Set the pin"}</button>
+            </div>
+            <p>{teeSet ? "Tee set." : "Tee: where the hole's line starts."} {pinSet ? "Pin set." : "Pin: the middle of the green."}</p>
           </section>
 
           <section className={s.section}>

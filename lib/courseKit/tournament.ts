@@ -4,7 +4,7 @@ import {uniqueFeatures,polygonCoordinates,inPolygon,boundsOf,type XY,type Polygo
 import type {GrandstandSpec} from "./grandstands";
 import type {SponsorArt,SponsorChoice} from "./sponsors";
 
-export type StructureType="grandstand"|"hospitality_tent"|"leaderboard"|"video_board"|"tee_sign"|"rope_line"|"tee_backdrop"|"tv_tower"|"flags"|"crowd_area"|"walkway";
+export type StructureType="grandstand"|"hospitality_tent"|"leaderboard"|"video_board"|"tee_sign"|"rope_line"|"tee_backdrop"|"tv_tower"|"flags"|"crowd_area"|"walkway"|"tee_spot"|"pin_spot";
 export interface Structure {
   type:StructureType;
   position:Position;
@@ -22,6 +22,8 @@ export interface Structure {
   outline?:boolean|"dim";
   /** A walkway's parts that cross a hole (part 0 = point 0 to point 1): closed while shots are being hit on that hole. */
   crossings?:number[];
+  /** A tee spot or pin spot: the hole it is for. */
+  hole?:number;
   /** A grandstand on an always-full hole (1, 16, 17, 18 by default): turning the crowd down leaves it full. */
   fullAlways?:boolean;
   roof?:boolean;
@@ -66,6 +68,8 @@ export function structureDimensions(s:Structure){
     case "flags":return {width:length,depth:2.8,rows:0};
     case "rope_line":return {width:.25,depth:.25,rows:0};
     case "crowd_area":case "walkway":return {width:20,depth:20,rows:0};
+    case "tee_spot":return {width:6,depth:3,rows:0};
+    case "pin_spot":return {width:2.4,depth:2.4,rows:0};
   }
 }
 function projection(view:CourseView){
