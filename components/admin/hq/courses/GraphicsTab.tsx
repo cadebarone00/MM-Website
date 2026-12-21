@@ -83,6 +83,12 @@ function TeeBallGraph({ kind, view, hole, folder, saved, sponsors }: { kind: "te
     return feature?.geometry.type === "LineString" ? (feature.geometry.coordinates as [number, number][]) : [];
   }, [hole]);
   const shots = useMemo(() => (kind === "green" ? sampleApproachShots : sampleTeeShots)(line, hole.par, hole.number), [kind, line, hole.par, hole.number]);
+  // The player's view starts right behind the tee: a grandstand placed there must not block it, so anything standing
+  // between the camera and the tee is not drawn while the Traditional view is up (owner 2026-12-20).
+  useEffect(() => {
+    engine?.tournamentEdit.seeThrough(kind === "tee" && mode === "traditional" && line.length >= 2 ? line[0] : null);
+    return () => engine?.tournamentEdit.seeThrough(null);
+  }, [engine, kind, mode, line]);
 
   // The saved tournament layout, drawn around the graphic.
   const tournament = useMemo<TournamentOptions | undefined>(

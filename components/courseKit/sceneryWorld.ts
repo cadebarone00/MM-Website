@@ -139,6 +139,7 @@ function stageOn(host: HTMLElement, view: CourseView, scenery: ReturnType<typeof
     crowdLevel(share) { edit.crowdLevel(share); tools.redraw(); },
     focusHole(hole) { edit.focusHole(hole); tools.redraw(); },
     inPlay(holes) { edit.inPlay(holes); tools.redraw(); },
+    seeThrough(spot) { edit.seeThrough(spot); tools.redraw(); },
   };
 
   let disposed = false;

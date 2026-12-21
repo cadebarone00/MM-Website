@@ -32,6 +32,8 @@ export async function createTournament(view:CourseView,options:TournamentOptions
   // Walking people. Every walker on the course is in one crowd, because walkways that touch are one network.
   const walkers=createWalkerCrowd(heightAt);group.add(walkers.group);
   let crowdShare=1,focusLine:XZ[]|null=null,playing:XZ[][]=[],booting=true;
+  // The spot the camera is watching from close by (a tee): pieces in the way of it are not drawn (see seeThrough).
+  let through:XZ|null=null;const eyeAt=new T.Vector3();
   function refreshWalkers(){
     if(booting)return;
     const walkways:{points:XZ[];widthM:number;people:number;crossings?:number[]}[]=[];
@@ -131,7 +133,29 @@ export async function createTournament(view:CourseView,options:TournamentOptions
     /** The lines of the holes where shots are being hit: people do not step onto those holes' crossings. */
     inPlay(lines:XZ[][]){playing=lines;walkers.inPlay(lines);},
     /** Lets pieces that change with their size on screen repaint. True when one did, so the view must draw. */
-    look(camera:T.Camera,viewHeightPx:number){let changed=false;entries.forEach(e=>{if(e.part.look?.(camera,viewHeightPx))changed=true;});return changed;},
+    look(camera:T.Camera,viewHeightPx:number){
+      let changed=false;
+      entries.forEach(e=>{if(e.part.look?.(camera,viewHeightPx))changed=true;});
+      if(through){
+        // Hide a piece the camera is standing in (or right beside), and one sitting on the line from the camera to the spot.
+        camera.getWorldPosition(eyeAt);
+        const sx=through.x-eyeAt.x,sz=through.z-eyeAt.z,len2=sx*sx+sz*sz;
+        entries.forEach(e=>{
+          if(isCrowdKind(e.structure.type)||e.structure.type==="rope_line")return;
+          const r=e.part.radius??reach(e.structure),low=eyeAt.y<e.part.group.position.y+18;
+          const t=len2>0?((e.x-eyeAt.x)*sx+(e.z-eyeAt.z)*sz)/len2:0;
+          const inside=Math.hypot(e.x-eyeAt.x,e.z-eyeAt.z)<r+5,between=t>0&&t<1&&Math.hypot(eyeAt.x+sx*t-e.x,eyeAt.z+sz*t-e.z)<r*.8;
+          const show=!(inside||(low&&between));   // standing in it: never drawn; in the way: only while the camera is low
+          if(e.part.group.visible!==show){e.part.group.visible=show;changed=true;}
+        });
+      }
+      return changed;
+    },
+    /** See TournamentEdit.seeThrough: the spot being watched, in the course's own coordinates; null puts every piece back. */
+    seeThrough(spot:XZ|null){
+      through=spot;
+      if(!spot)entries.forEach(e=>{if(!isCrowdKind(e.structure.type))e.part.group.visible=true;});
+    },
     /** True when some built piece moves by itself (a piece with a tick, like waving flags), so a draw-on-demand scene must keep drawing. */
     get moving(){for(const e of entries.values())if(e.part.tick)return true;return false;},
     dispose(){entries.forEach(e=>e.part.dispose());entries.clear();walkers.dispose();group.clear();},

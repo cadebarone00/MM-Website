@@ -41,6 +41,12 @@ export type TournamentEdit={
   focusHole:(hole:number|null)=>void;
   /** The holes where shots are being hit right now: people wait at those holes' crossings. Kept when the tournament is rebuilt. */
   inPlay:(holes:number[])=>void;
+  /**
+   * The camera is watching this spot (a tee, [lng, lat]) from close by: any piece the camera is standing in, or that
+   * sits between the camera and the spot, is not drawn, so a grandstand behind a tee never blocks the player's view.
+   * Null = every piece is drawn again. Kept when the tournament is rebuilt.
+   */
+  seeThrough:(spot:Position|null)=>void;
 };
 export type CourseRenderer={setHole:(hole:number)=>void;camera:(mode:CameraMode)=>void;setTournament:(options?:TournamentOptions)=>Promise<void>;tournamentEdit:TournamentEdit;
   /** Putt test: while on, a click on a green rolls a ball from there into the cup. */
