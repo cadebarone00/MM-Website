@@ -71,6 +71,8 @@ export async function createTournament(view:CourseView,options:TournamentOptions
       // moves a dozen times a second at most.
       const pins=createPins([{x:0,z:0}],()=>0,theme.wordmark.includes("Maroon")?"maroonMasters":"plain");let last=-1;
       pins.group.position.set(p.x,heightAt(p.x,p.z)+lift,p.z);
+      // The cup's parts are drawn after the close-up green (closeGreens.ts, a see-through-edged surface drawn late), or that grass would paint over the hole.
+      pins.group.traverse(o=>{if(o instanceof T.Mesh&&o.renderOrder>=5){o.renderOrder+=4;(o.material as T.Material).transparent=true;}});
       return {group:pins.group,tick(seconds){if(seconds-last<1/12)return false;last=seconds;pins.tick(seconds);return true;},
         dispose(){pins.group.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose();});pins.materials.forEach(m=>m.dispose());pins.textures.forEach(t=>t.dispose());pins.group.clear();}};
     }
