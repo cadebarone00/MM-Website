@@ -11,8 +11,10 @@ export function loadTournamentFont(){
 /**
  * `look`: called before each drawn frame with the camera and the view's height in pixels, for a piece that changes with
  * how big it is on screen (an electronic leaderboard's big type). It returns true when it repainted itself.
+ * `tick` may return false to say "nothing changed this time" (walking people move about 20 times a second, not every frame);
+ * anything else, nothing included, means it moved.
  */
-export type TournamentPart={group:T.Group;tick?:(seconds:number)=>void;look?:(camera:T.Camera,viewHeightPx:number)=>boolean;dispose:()=>void};
+export type TournamentPart={group:T.Group;tick?:(seconds:number)=>void|boolean;look?:(camera:T.Camera,viewHeightPx:number)=>boolean;dispose:()=>void};
 
 /** How tall a sponsored leaderboard's header is, on its 1024-wide board picture. The rows of names start below it. */
 const BOARD_HEADER=150;

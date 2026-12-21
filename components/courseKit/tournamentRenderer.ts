@@ -5,10 +5,12 @@ import {grandstandSpec,standRadius} from "@/lib/courseKit/grandstands";
 import {createRopeLine,createTournamentPart,loadTournamentFont,type TournamentPart} from "./tournamentParts";
 import {placeGrandstand} from "./grandstands";
 import {createVideoBoard,loadBoardFont} from "./videoBoard";
+import {createCrowdPart} from "./crowd";
+import {CROWD_DEFAULTS,CROWD_LIMITS,isCrowdKind,seedOf,tidyPeople,tidyWidth} from "@/lib/courseKit/crowd";
 import {SAMPLE_BOARD_PAGES,VIDEO_BOARD,videoBoardSpec,wantsBigType} from "@/lib/courseKit/videoBoard";
 
 type Ground=(x:number,z:number)=>number;
-type Entry={part:TournamentPart;structure:Structure;x:number;z:number;y:number;ground:number};
+type Entry={part:TournamentPart&{people?:number;radius?:number};structure:Structure;x:number;z:number;y:number;ground:number};
 
 /** How far a piece reaches from its middle, for the ring drawn around the picked one. */
 function reach(s:Structure){
@@ -34,6 +36,12 @@ export async function createTournament(view:CourseView,options:TournamentOptions
     if(s.type==="rope_line"){
       const path=(s.path??[]).map(p=>{const q=project(p);return new T.Vector3(q.x,heightAt(q.x,q.z),q.z);});
       return createRopeLine(path,theme,heightAt);
+    }
+    if(isCrowdKind(s.type)){
+      // Walking people: standers in an area, strollers on a walkway. The whole course shares one people budget.
+      let used=0;entries.forEach(e=>{used+=e.part.people??0;});
+      const asked=tidyPeople(s.people,s.type==="walkway"?CROWD_DEFAULTS.walkwayPeople:CROWD_DEFAULTS.areaPeople);
+      return createCrowdPart(s.type,(s.path??[]).map(q=>project(q)),{widthM:tidyWidth(s.widthM),people:Math.max(0,Math.min(asked,CROWD_LIMITS.budget-used)),seed:seedOf(s.id??"crowd"),outline:s.outline},heightAt);
     }
     const p=project(s.position);
     if(s.type==="video_board"){
@@ -71,6 +79,7 @@ export async function createTournament(view:CourseView,options:TournamentOptions
     const part=build(s);if(!part)return;
     part.group.userData.pieceId=id;
     const p=s.type==="rope_line"?{x:0,z:0}:project(s.position);
+    // (a crowd area or walkway is built in the course's own coordinates; its `position` is the middle of its points, for the ring)
     entries.set(id,{part,structure:s,x:p.x,z:p.z,y:part.group.position.y,ground:heightAt(p.x,p.z)});group.add(part.group);
   }
   /**
@@ -78,7 +87,7 @@ export async function createTournament(view:CourseView,options:TournamentOptions
    * re-levelling it on the ground. Call set() once the change has settled.
    */
   function preview(s:Structure){
-    const entry=s.id?entries.get(s.id):undefined;if(!entry||s.type==="rope_line")return;
+    const entry=s.id?entries.get(s.id):undefined;if(!entry||s.type==="rope_line"||isCrowdKind(s.type))return;
     const p=project(s.position),g=entry.part.group;
     g.position.set(p.x,entry.y+(heightAt(p.x,p.z)-entry.ground)+((s.lift??0)-(entry.structure.lift??0)),p.z);g.rotation.y=s.rotationDeg*Math.PI/180;
   }
@@ -92,8 +101,9 @@ export async function createTournament(view:CourseView,options:TournamentOptions
     /** Which piece a clicked object belongs to. */
     idOf(object:T.Object3D|null){for(let o=object;o&&o!==group;o=o.parent)if(typeof o.userData.pieceId==="string")return o.userData.pieceId as string;return null;},
     /** Where a piece is right now (previews included) and how far it reaches. */
-    spot(id:string){const e=entries.get(id);return e?{x:e.part.group.position.x,z:e.part.group.position.z,radius:reach(e.structure)}:null;},
-    tick(seconds:number){entries.forEach(e=>e.part.tick?.(seconds));},
+    spot(id:string){const e=entries.get(id);if(!e)return null;return e.part.radius!==undefined?{x:e.x,z:e.z,radius:e.part.radius}:{x:e.part.group.position.x,z:e.part.group.position.z,radius:reach(e.structure)};},
+    /** Moves the pieces that move. True when one of them changed the picture, so a draw-on-demand scene must draw. */
+    tick(seconds:number){let moved=false;entries.forEach(e=>{if(e.part.tick&&e.part.tick(seconds)!==false)moved=true;});return moved;},
     /** Lets pieces that change with their size on screen repaint. True when one did, so the view must draw. */
     look(camera:T.Camera,viewHeightPx:number){let changed=false;entries.forEach(e=>{if(e.part.look?.(camera,viewHeightPx))changed=true;});return changed;},
     /** True when some built piece moves by itself (a piece with a tick, like waving flags), so a draw-on-demand scene must keep drawing. */

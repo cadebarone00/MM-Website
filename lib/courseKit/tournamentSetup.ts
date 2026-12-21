@@ -5,12 +5,13 @@ import { GRANDSTAND_PRESETS, grandstandSpec, type GrandstandSpec } from "./grand
 import { pieceSponsor, tidySponsor, type SponsorChoice } from "./sponsors";
 import type { Structure } from "./tournament";
 import { savedVideoBoard, videoBoardSpec, type VideoBoardSpec } from "./videoBoard";
+import { CROWD_DEFAULTS, CROWD_LIMITS, isCrowdKind, minPoints, pathMiddle, tidyPeople, tidyWidth } from "./crowd";
 
 /**
  * A course's saved tournament layout: the grandstands and other pieces placed by hand in the HQ 3D tab
  * (spec: docs/superpowers/specs/2026-12-19-tournament-builder-design.md). One layout per course. Rules only, no drawing.
  */
-export const PIECE_KINDS = ["grandstand", "hospitality_tent", "leaderboard", "video_board", "tv_tower", "flags", "tee_backdrop"] as const;
+export const PIECE_KINDS = ["grandstand", "hospitality_tent", "leaderboard", "video_board", "tv_tower", "flags", "tee_backdrop", "crowd_area", "walkway"] as const;
 export type PieceKind = typeof PIECE_KINDS[number];
 export type SetupTheme = "maroonMasters" | "balata";
 
@@ -37,6 +38,13 @@ export interface SetupPiece {
   views?: StandView[];
   /** An electronic leaderboard's own settings: size, side panels and their sponsors, skirted base. */
   board?: VideoBoardSpec;
+  /**
+   * Walking people (lib/courseKit/crowd.ts). A crowd area's outline or a walkway's line, [lng, lat] points; `position`
+   * is their middle. `people` = how many stand or stroll there; `widthM` = how far a walkway's people spread to each side.
+   */
+  path?: Position[];
+  people?: number;
+  widthM?: number;
   size?: "small" | "medium" | "large";
   lengthM?: number;
   /**
@@ -106,6 +114,15 @@ function parsePiece(raw: unknown, seen: Set<string>, holeCount: number): SetupPi
     if (views) piece.views = views;
   } else if (piece.kind === "video_board") {
     piece.board = savedVideoBoard(raw.board);
+  } else if (isCrowdKind(piece.kind)) {
+    const path = raw.path;
+    if (!Array.isArray(path) || path.length < minPoints(piece.kind) || path.length > CROWD_LIMITS.points
+      || !path.every((p) => Array.isArray(p) && p.length === 2 && finite(p[0]) && finite(p[1]) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90))
+      throw new SetupInputError(piece.kind === "walkway" ? "A walkway needs 2 to 60 points on the map." : "A crowd area needs 3 to 60 points on the map.");
+    piece.path = path.map((p) => [p[0], p[1]] as Position);
+    piece.position = pathMiddle(piece.path); piece.rotationDeg = 0; piece.lift = 0;
+    piece.people = tidyPeople(raw.people, piece.kind === "walkway" ? CROWD_DEFAULTS.walkwayPeople : CROWD_DEFAULTS.areaPeople);
+    if (piece.kind === "walkway") piece.widthM = tidyWidth(raw.widthM);
   } else {
     if (SIZES.includes(raw.size as typeof SIZES[number])) piece.size = raw.size as SetupPiece["size"];
     if (finite(raw.lengthM)) piece.lengthM = clamp(raw.lengthM, 3, 60);
@@ -191,7 +208,8 @@ const SAMPLE_ROWS = [{ name: "Player A", score: -3 }, { name: "Player B", score:
 export function pieceStructure(piece: SetupPiece, theme: SetupTheme = EMPTY_SETUP.theme): Structure {
   return {
     id: piece.id, type: piece.kind, position: piece.position, rotationDeg: piece.rotationDeg, lift: piece.lift, placed: true,
-    ...(piece.stand && { stand: piece.stand }), ...(piece.board && { board: piece.board }), ...(piece.size && { size: piece.size }), ...(piece.lengthM !== undefined && { lengthM: piece.lengthM }),
+    ...(piece.stand && { stand: piece.stand }), ...(piece.board && { board: piece.board }), ...(piece.size && { size: piece.size }),
+    ...(piece.path && { path: piece.path }), ...(piece.people !== undefined && { people: piece.people }), ...(piece.widthM !== undefined && !piece.lengthM && { widthM: piece.widthM }), ...(piece.lengthM !== undefined && { lengthM: piece.lengthM }),
     ...(piece.kind === "leaderboard" && { rows: SAMPLE_ROWS }),
     sponsor: pieceSponsor(piece, theme),
   };

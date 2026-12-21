@@ -12,6 +12,7 @@ import {
   type LookAt, type SetupInput, type SetupPiece, type SetupTheme, type StandView, type TournamentSetup,
 } from "@/lib/courseKit/tournamentSetup";
 import type { OfficialModel } from "@/lib/courseKit/officialModel";
+import { CROWD_DEFAULTS, CROWD_LIMITS, isCrowdKind, minPoints, pathMiddle } from "@/lib/courseKit/crowd";
 import { VIDEO_BOARD_LIMITS, videoBoardSpec, type VideoBoardSpec } from "@/lib/courseKit/videoBoard";
 import { SHAPE_LEGEND } from "@/lib/courseKit/drawnShapes";
 import type { StageTools } from "@/components/dev/scenery/scene";
@@ -22,7 +23,7 @@ import s from "./tournamentStudio.module.css";
 
 const BALATA_GREEN = "#163b2d";
 const WALLS = [["Maroon", STAND_MAROON], ["Cream", STAND_CREAM], ["Green", BALATA_GREEN], ["Black", "#15171a"], ["Sandstone", STAND_SANDSTONE]] as const;
-const KIND_NAMES: Record<SetupPiece["kind"], string> = { grandstand: "Grandstand", hospitality_tent: "Hospitality tent", leaderboard: "Leaderboard", video_board: "Video leaderboard", tv_tower: "TV tower", flags: "Flag row", tee_backdrop: "Tee backdrop" };
+const KIND_NAMES: Record<SetupPiece["kind"], string> = { grandstand: "Grandstand", hospitality_tent: "Hospitality tent", leaderboard: "Leaderboard", video_board: "Video leaderboard", crowd_area: "Crowd area", walkway: "Walkway", tv_tower: "TV tower", flags: "Flag row", tee_backdrop: "Tee backdrop" };
 /** How long a slider rests before the piece is rebuilt properly on the ground. */
 const SETTLE_MS = 220;
 
@@ -127,9 +128,13 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
     if (stage) setBase((now) => ({ ...now, theme: draftRef.current.theme, pieces: draftRef.current.pieces }));
   }, []);
   const failed = (error: unknown) => { console.error("Tournament piece failed", error); setNote({ text: "That piece could not be drawn. Try again.", bad: true }); };
+  /** The crowd area or walkway whose gold outline is showing (the picked one, while building). */
+  const outlined = useRef<string | null>(null);
+  /** A piece as the 3D view takes it. A crowd area or walkway that is picked also gets its outline. */
+  const asStructure = (piece: SetupPiece) => ({ ...pieceStructure(piece, draftRef.current.theme), ...(isCrowdKind(piece.kind) && outlined.current === piece.id && { outline: true }) });
   /** Rebuilds one piece on the ground. If the 3D view has no tournament to put it in (it failed to load), the whole layout is built again. */
   function commit(piece: SetupPiece) {
-    void engine?.tournamentEdit.commit(pieceStructure(piece, draftRef.current.theme)).then((done) => {
+    void engine?.tournamentEdit.commit(asStructure(piece)).then((done) => {
       if (!done) setBase((now) => ({ ...now, theme: draftRef.current.theme, pieces: draftRef.current.pieces }));
     }).catch(failed);
   }
@@ -139,13 +144,13 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
   }
   /** Shows the change at once (slide, turn, lift) and rebuilds the piece on the ground once the slider rests. */
   function rebuildSoon(piece: SetupPiece) {
-    engine?.tournamentEdit.preview(pieceStructure(piece, draftRef.current.theme));
+    engine?.tournamentEdit.preview(asStructure(piece));
     const waiting = timers.current.get(piece.id); if (waiting) clearTimeout(waiting);
     timers.current.set(piece.id, setTimeout(() => { timers.current.delete(piece.id); commit(piece); }, SETTLE_MS));
   }
   const putPiece = (piece: SetupPiece) => setDraft((d) => ({ ...d, pieces: d.pieces.some((p) => p.id === piece.id) ? d.pieces.map((p) => p.id === piece.id ? piece : p) : [...d.pieces, piece] }));
 
-  function change(patch: Partial<Pick<SetupPiece, "position" | "rotationDeg" | "lift" | "size" | "lengthM" | "sponsor" | "board">>, stand?: Partial<GrandstandSpec>) {
+  function change(patch: Partial<Pick<SetupPiece, "position" | "rotationDeg" | "lift" | "size" | "lengthM" | "sponsor" | "board" | "people" | "widthM">>, stand?: Partial<GrandstandSpec>) {
     if (!picked) return;
     const next: SetupPiece = { ...picked, ...patch };
     next.rotationDeg = tidyRotation(next.rotationDeg); next.lift = tidyLift(next.lift);
@@ -163,7 +168,54 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
     if (outsideBoundary(view, position)) setNote({ text: BOUNDARY_NOTE, bad: false });
     else setNote((now) => now?.text === BOUNDARY_NOTE ? null : now);
   }
+  // ---- Walking people: drawing a crowd area or a walkway, one click on the ground per point.
+  const [drawing, setDrawing] = useState<{ kind: "crowd_area" | "walkway"; id: string; path: Position[]; from?: SetupPiece } | null>(null);
+  const drawingRef = useRef(drawing);
+  useEffect(() => { drawingRef.current = drawing; }, [drawing]);
+  type Drawing = NonNullable<typeof drawing>;
+  const drawnPiece = (d: Drawing): SetupPiece => ({
+    id: d.id, kind: d.kind, position: pathMiddle(d.path), rotationDeg: 0, lift: 0, path: d.path,
+    people: d.from?.people ?? (d.kind === "walkway" ? CROWD_DEFAULTS.walkwayPeople : CROWD_DEFAULTS.areaPeople),
+    ...(d.kind === "walkway" && { widthM: d.from?.widthM ?? CROWD_DEFAULTS.widthM }),
+  });
+  /** Shows the shape as it stands, with its outline and a dot on every point, from the very first click. */
+  const showDrawing = (d: Drawing) => { void engine?.tournamentEdit.commit({ ...pieceStructure(drawnPiece(d), draftRef.current.theme), outline: true }).catch(failed); };
+  function startDrawing(kind: "crowd_area" | "walkway") { setArmed(null); setPickedId(null); setNote(null); setDrawing({ kind, id: crypto.randomUUID(), path: [] }); }
+  function addPoint(position: Position) {
+    if (!drawing) return;
+    if (drawing.path.length >= CROWD_LIMITS.points) { setNote({ text: `One shape can have ${CROWD_LIMITS.points} points at most. Press Finish.`, bad: true }); return; }
+    const next = { ...drawing, path: [...drawing.path, position] };
+    setDrawing(next); showDrawing(next);
+  }
+  function undoPoint() {
+    if (!drawing || drawing.path.length === 0) return;
+    const next = { ...drawing, path: drawing.path.slice(0, -1) };
+    setDrawing(next);
+    if (next.path.length) showDrawing(next); else engine?.tournamentEdit.remove(next.id);
+  }
+  function finishDrawing() {
+    if (!drawing || drawing.path.length < minPoints(drawing.kind)) return;
+    const piece = drawnPiece(drawing);
+    setDrawing(null);
+    if (drawing.from) { putPiece(piece); setPickedId(piece.id); outlined.current = piece.id; rebuildNow(piece); }
+    else if (draft.pieces.length >= SETUP_LIMITS.pieces) { engine?.tournamentEdit.remove(piece.id); setNote({ text: `A course can hold ${SETUP_LIMITS.pieces} pieces at most. Remove one first.`, bad: true }); }
+    else { outlined.current = piece.id; add(piece); }
+  }
+  function cancelDrawing() {
+    if (!drawing) return;
+    // A shape that was being added to goes back to how it was saved in the layout; a new one is taken off.
+    if (drawing.from) rebuildNow(drawing.from); else engine?.tournamentEdit.remove(drawing.id);
+    setDrawing(null);
+  }
+  /** Adds points onto the end of the picked area or walkway. */
+  function resumeDrawing() {
+    if (!picked || !isCrowdKind(picked.kind)) return;
+    const d = { kind: picked.kind, id: picked.id, path: [...(picked.path ?? [])], from: picked };
+    setPickedId(null); setDrawing(d); showDrawing(d);
+  }
+
   function place(position: Position, facingDeg: number) {
+    if (drawing) { addPoint(position); return; }
     const choice = PIECE_CHOICES.find((c) => c.key === armed);
     if (!choice) { setPickedId(null); return; }
     const made = choice.make();
@@ -234,7 +286,7 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
   const latest = useRef({ place, moved });
   useEffect(() => { latest.current = { place, moved }; });
   const handlers = useMemo(() => ({
-    onPick: (id: string) => { setPickedId(id); setArmed(null); },
+    onPick: (id: string) => { if (drawingRef.current) return; setPickedId(id); setArmed(null); },
     onGround: (position: Position, facingDeg: number) => latest.current.place(position, facingDeg),
     onMove: (id: string, position: Position) => latest.current.moved(id, position),
   }), []);
@@ -245,6 +297,22 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
     void import("./sponsorArt").then(({ loadSponsorImage }) => { sponsors.forEach((sponsor) => void loadSponsorImage(sponsor.artUrl)); });
   }, [building, sponsors]);
   useEffect(() => { engine?.tournamentEdit.select(building ? pickedId : null); }, [engine, building, pickedId]);
+  // The picked crowd area or walkway shows its gold outline; the one picked before loses it.
+  const reoutline = useRef((_from: string | null, _to: string | null) => {});
+  useEffect(() => {
+    reoutline.current = (from, to) => {
+      outlined.current = to;
+      for (const id of new Set([from, to])) { const piece = id ? draftRef.current.pieces.find((p) => p.id === id) : undefined; if (piece && isCrowdKind(piece.kind)) rebuildNow(piece); }
+    };
+  });
+  useEffect(() => {
+    const to = building && !drawingRef.current ? pickedId : null, from = outlined.current;
+    if (from !== to) reoutline.current(from, to);
+  }, [building, pickedId]);
+  // Leaving Build with a shape half drawn drops it.
+  const dropDrawing = useRef(cancelDrawing);
+  useEffect(() => { dropDrawing.current = cancelDrawing; });
+  useEffect(() => { if (!building) dropDrawing.current(); }, [building]);
 
   // ---- Enhanced 3D extras: the drawn shapes, and the fly back up to the whole course.
   const shapesOn = scenery && showShapes && !!tools;
@@ -337,9 +405,34 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
           </section>
 
           <section className={s.section}>
+            <h3>People</h3>
+            {!drawing ? <>
+              <p>Draw where people may be. They stand inside a crowd area and stroll along a walkway, and never go anywhere else.</p>
+              <div className={s.choices}>
+                <button onClick={() => startDrawing("crowd_area")}>Draw a crowd area</button>
+                <button onClick={() => startDrawing("walkway")}>Draw a walkway</button>
+              </div>
+            </> : <>
+              <p>{drawing.kind === "walkway" ? "Walkway" : "Crowd area"}: click the ground to add points, then press Finish. {drawing.path.length === 1 ? "1 point" : `${drawing.path.length} points`} so far{drawing.path.length < minPoints(drawing.kind) ? ` (it needs ${minPoints(drawing.kind)})` : ""}.</p>
+              <div className={s.choices}>
+                <button aria-pressed={drawing.path.length >= minPoints(drawing.kind)} disabled={drawing.path.length < minPoints(drawing.kind)} onClick={finishDrawing}>Finish</button>
+                <button disabled={drawing.path.length === 0} onClick={undoPoint}>Undo last point</button>
+                <button onClick={cancelDrawing}>Cancel</button>
+              </div>
+            </>}
+          </section>
+
+          <section className={s.section}>
             <h3>{picked ? KIND_NAMES[picked.kind] : "Picked piece"}</h3>
             {!picked && <p>Click a piece on the course to change it. Drag it to move it.</p>}
             {picked && <>
+              {isCrowdKind(picked.kind) && <>
+                <Slider label="People" value={picked.people ?? 0} min={0} max={CROWD_LIMITS.people} step={5} show={String(picked.people ?? 0)} set={(v) => change({ people: v })} />
+                {picked.kind === "walkway" && <Slider label="Width each side" value={picked.widthM ?? CROWD_DEFAULTS.widthM} min={CROWD_LIMITS.widthM[0]} max={CROWD_LIMITS.widthM[1]} step={.05} show={`${((picked.widthM ?? CROWD_DEFAULTS.widthM) / .9144).toFixed(1)} yards`} set={(v) => change({ widthM: v })} />}
+                <div className={s.turn}><button onClick={resumeDrawing}>Add more points</button></div>
+                <p>{picked.path?.length ?? 0} points. People stay inside the gold outline. The whole course shows {CROWD_LIMITS.budget} people on the ground at most.</p>
+              </>}
+              {!isCrowdKind(picked.kind) && <>
               <Slider label="Turn" value={Math.round(picked.rotationDeg)} min={0} max={359} step={1} show={`${Math.round(picked.rotationDeg)} degrees`} set={(v) => change({ rotationDeg: v })} />
               <div className={s.turn}>
                 <button onClick={() => change({ rotationDeg: picked.rotationDeg - 15 })}>Turn left 15</button>
@@ -352,6 +445,7 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
                 <button aria-label="Nudge west" onClick={() => change({ position: shifted(picked.position, -.5, 0) })}>←</button>
                 <button aria-label="Nudge east" onClick={() => change({ position: shifted(picked.position, .5, 0) })}>→</button>
               </div>
+              </>}
               {sponsorChoices.length > 0 && <label className={s.row}><span>Sponsor</span><select aria-label="Sponsor" value={sponsorNow} onChange={(e) => change({ sponsor: e.target.value as SponsorChoice })}>
                 {sponsorChoices.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>}
               {picked.board && (() => {
@@ -396,7 +490,7 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
                 </div>
                 <Watches views={picked.views ?? []} holes={view.holes.map((h) => h.number)} hole={addHole} look={addLook} setHole={setAddHole} setLook={setAddLook} set={setViews} />
               </>}
-              <div className={s.actions}><button onClick={copy}>Copy</button><button className={s.remove} onClick={remove}>Remove</button></div>
+              <div className={s.actions}>{!isCrowdKind(picked.kind) && <button onClick={copy}>Copy</button>}<button className={s.remove} onClick={remove}>Remove</button></div>
             </>}
           </section>
 

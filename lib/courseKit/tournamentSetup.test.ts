@@ -141,3 +141,18 @@ test("a layout saved before sponsor spots looks the same: old stands keep their 
   assert.equal(pieceStructure({ ...old[2], sponsor: "none" }, "balata").sponsor, "none");
   assert.equal(pieceStructure({ ...old[0], sponsor: SPONSOR_ID }, "balata").sponsor, SPONSOR_ID);
 });
+
+test("walking people: a crowd area and a walkway are saved with their points, tidied, and sit at their middle", () => {
+  const area = { id: "area-0001", kind: "crowd_area", position: [0.5, 0.5], rotationDeg: 77, lift: 2, people: 999, path: [[-116.4, 33.8], [-116.399, 33.8], [-116.399, 33.801]] };
+  const walk = { id: "walk-0001", kind: "walkway", position: [-116.4, 33.8], rotationDeg: 0, lift: 0, widthM: 99, path: [[-116.4, 33.8], [-116.4, 33.802]] };
+  const [a, w] = parseSetupInput(layout({ pieces: [area, walk] })).pieces;
+  assert.deepEqual([a.people, a.rotationDeg, a.lift, a.widthM, a.path?.length], [150, 0, 0, undefined, 3]);
+  assert.ok(Math.abs(a.position[0] + 116.39933) < 1e-4 && Math.abs(a.position[1] - 33.80033) < 1e-4, "an area sits at the middle of its points");
+  assert.deepEqual([w.people, Number(w.widthM?.toFixed(3)), "sponsor" in w], [30, 4.572, false]);
+  assert.deepEqual(pieceStructure(w).path, walk.path);
+  assert.equal(pieceStructure(a).people, 150);
+  refused(layout({ pieces: [{ ...area, path: [[-116.4, 33.8], [-116.399, 33.8]] }] }));   // a shape needs three points
+  refused(layout({ pieces: [{ ...walk, path: [[-116.4, 33.8]] }] }));                      // a line needs two
+  refused(layout({ pieces: [{ ...walk, path: [[-116.4, 33.8], [999, 33.8]] }] }));
+  refused(layout({ pieces: [{ ...walk, path: "x" }] }));
+});

@@ -282,7 +282,7 @@ export function createStageTools(world: StageWorld): {
       let moving = false;
       // Always ticked as before; it only asks for a draw when a piece in it actually moves (flags), so an empty or still
       // tournament leaves a draw-on-demand scene idle. The course kit draws every frame anyway and ignores this.
-      if (tournament && !world.reducedMotion) { tournament.tick(now / 1000); if (tournament.moving) moving = true; }
+      if (tournament && !world.reducedMotion && tournament.tick(now / 1000)) moving = true;
       if (tournament?.look(camera, host.clientHeight || 1)) moving = true;
       const ball = puttView.tick(now);
       // Once the camera has settled, it trails the ball toward the hole (until you grab the view yourself).

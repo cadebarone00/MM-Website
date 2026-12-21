@@ -4,7 +4,7 @@ import {uniqueFeatures,polygonCoordinates,inPolygon,boundsOf,type XY,type Polygo
 import type {GrandstandSpec} from "./grandstands";
 import type {SponsorArt,SponsorChoice} from "./sponsors";
 
-export type StructureType="grandstand"|"hospitality_tent"|"leaderboard"|"video_board"|"tee_sign"|"rope_line"|"tee_backdrop"|"tv_tower"|"flags";
+export type StructureType="grandstand"|"hospitality_tent"|"leaderboard"|"video_board"|"tee_sign"|"rope_line"|"tee_backdrop"|"tv_tower"|"flags"|"crowd_area"|"walkway";
 export interface Structure {
   type:StructureType;
   position:Position;
@@ -14,8 +14,10 @@ export interface Structure {
   lengthM?:number;
   text?:string;
   rows?:{name:string;score:number}[];
-  /** WGS84 path for rope_line. */
+  /** WGS84 path: a rope_line's posts, a crowd area's outline, a walkway's line. */
   path?:Position[];
+  /** Walking people (lib/courseKit/crowd.ts): how far a walkway's people spread to each side, how many people, and whether to draw its gold outline (while it is drawn or picked in the builder). */
+  widthM?:number;people?:number;outline?:boolean;
   roof?:boolean;
   /** Set on pieces placed by hand in the Tournament Builder: lets the renderer find, move and rebuild one piece. */
   id?:string;
@@ -57,6 +59,7 @@ export function structureDimensions(s:Structure){
     case "tv_tower":return {width:4.5,depth:4.5,rows:0};
     case "flags":return {width:length,depth:2.8,rows:0};
     case "rope_line":return {width:.25,depth:.25,rows:0};
+    case "crowd_area":case "walkway":return {width:20,depth:20,rows:0};
   }
 }
 function projection(view:CourseView){
