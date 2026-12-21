@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { sideHoles, type SideKind } from "@/lib/platform/tripSideGames";
 import { useSideDistances } from "~/lib/useSideDistances.ts";
 import { SideDistanceBox } from "./TripSideGames.tsx";
@@ -52,9 +52,13 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [sheetOpen, setSheetOpen] = useState(openAtStart);
-  useEffect(() => { if (openSignal > 0) setSheetOpen(true); }, [openSignal]);
+  // Only a new tap opens it: coming back to a tab never reopens it by itself (owner 2026-12-20).
+  const seenSignal = useRef(openSignal);
+  useEffect(() => { if (openSignal !== seenSignal.current) { seenSignal.current = openSignal; setSheetOpen(true); } }, [openSignal]);
+  useEffect(() => { if (openAtStart) setSheetOpen(true); }, [openAtStart]);
   useEffect(() => { onVisibilityChange?.(sheetOpen); return () => onVisibilityChange?.(false); }, [sheetOpen, onVisibilityChange]);
-  const [busy, setBusy] = useState(false);
+  // Each hole's yards from the round's tees (owner 2026-12-20: the trip scorecard showed "- YDS").
+  const yardage = useRoundYards(initial.pars?.courseRef ?? null, initial.pars?.tee ?? null);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const score = useTripScoring(tripId, profileId, initial);
@@ -98,10 +102,8 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
     if (!editable) { Alert.alert("Hole locked", kind === "own" ? "Your card is submitted. Request a correction to change a hole." : "That card is submitted, so this hole can't change."); return; }
     // Re-attesting a reopened golfer: only an entry made now, for their approved correction, carries its id.
     const madeFor = kind === "attest" && open.attestRequestId && open.attest?.includes(entry.hole) ? open.attestRequestId : undefined;
-    setBusy(true);
     setMessage(null);
     try { await score.edit(kind, entry, madeFor); } catch { Alert.alert("Couldn't save", "Try again when your phone can save scores."); }
-    finally { setBusy(false); }
   };
   const statsChanged = (next: MyStats) => {
     const index = next.putts.findIndex((_, i) => next.putts[i] !== myStats.putts[i] || next.fairways[i] !== myStats.fairways[i] || next.greens[i] !== myStats.greens[i] || JSON.stringify(next.penalties[i]) !== JSON.stringify(myStats.penalties[i]));
@@ -143,7 +145,8 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
   </View>;
 
   // My games this round that have something to tap on a hole (Wolf partner, Vegas pairs, Daytona, BBB, 3-putts, doubles).
-  const sheetLocked = (seat.submitted && !reopened) || busy || submitting || Boolean(score.problem) || conflicts.length > 0 || rejected.length > 0;
+  // A tap never locks the card while it saves (owner 2026-12-20): saves queue on the phone and send in order.
+  const sheetLocked = (seat.submitted && !reopened) || submitting || Boolean(score.problem) || conflicts.length > 0 || rejected.length > 0;
   const mainPicks = (g: TripGame) => Boolean((gameDef(g.config.id).holeInput && !(g.config.id === "snake" && g.config.snakeTrack === "stats"))
     || (g.config.id === "vegas" && g.config.vegasTeams === "hole") || (g.config.doubles && allowsDoubles(g.config.id)));
   const hasPicks = (g: TripGame) => mainPicks(g) || !!g.config.sideGames;
@@ -210,7 +213,24 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
     onFinish={() => {}} holeAlert={(h) => card.holes[h] != null && (myGames.some((g) => holePickMissing(g.config, g.inputs[h])) || pressWaiting.includes(h + 1))} holeExtra={holeExtra}
     game={null} gameFits={false} sideGames={undefined} inputs={[]} onPick={() => {}}
     onSubmit={() => void submit()} submitting={submitting} cardNotice={cardNotice}
-    locked={sheetLocked} />;
+    locked={sheetLocked} yardage={yardage} finishOnLastHole />;
+}
+
+/** The course's yards per hole for one tee (null until loaded, or when the course has none). */
+function useRoundYards(ref: string | null, tee: string | null): (number | null)[] | null {
+  const [yards, setYards] = useState<(number | null)[] | null>(null);
+  useEffect(() => {
+    if (!ref || !tee) { setYards(null); return; }
+    let live = true;
+    void apiRaw<{ course?: { scorecard?: { number: number; yards?: Record<string, number> }[] } }>(`/api/courses/${encodeURIComponent(ref)}`).then((r) => {
+      const holes = [...(r.body?.course?.scorecard ?? [])].sort((x, y) => x.number - y.number);
+      const name = Object.keys(holes[0]?.yards ?? {}).find((n) => n.toLowerCase() === tee.toLowerCase());
+      const list = name && holes.length === 18 ? holes.map((h) => h.yards?.[name] ?? null) : null;
+      if (live) setYards(list?.some((y) => y !== null) ? list : null);
+    });
+    return () => { live = false; };
+  }, [ref, tee]);
+  return yards;
 }
 
 /** Why the scoring sheet isn't showing for today's round (or null when it is / there's no round today). */
