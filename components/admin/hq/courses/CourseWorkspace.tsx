@@ -101,7 +101,7 @@ export function CourseWorkspace({ courseId }: { courseId: string }) {
           {tab === "wrapped" && <HoleSketch view={view} hole={hole} />}
           {tab === "3d" && <Kit3dTab view={view} hole={hole} onNew3d={() => void reload()} onEdit={() => go({ tab: "map" })}
             tournament={tournament} onTournamentSaved={onTournamentSaved} onTournamentDraft={onTournamentDraft} />}
-          {tab === "graphics" && <GraphicsTab view={view} hole={hole} />}
+          {tab === "graphics" && <GraphicsTab view={view} hole={hole} saved={tournament.saved} sponsors={tournament.sponsors} />}
           {(tab === "style" || tab === "shots") && <ComingSoonTab tab={tab} />}
         </section>
         {tab !== "route" && <aside className={c.checklist} aria-label={`Hole ${hole.number} checklist`}>

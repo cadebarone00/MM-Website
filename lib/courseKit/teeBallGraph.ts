@@ -140,6 +140,52 @@ export function settleView(balls: Flat[], tee: Flat, green: Flat, heightAt: (x: 
   return { eye, target };
 }
 
+/** The ways the Tee Ball Graph can be watched (owner 2026-12-20). */
+export const TEE_BALL_VIEWS = [
+  { key: "traditional", label: "Traditional" },
+  { key: "green", label: "Green view" },
+  { key: "side", label: "Side view" },
+  { key: "free", label: "Free roam" },
+  { key: "stand", label: "Grandstands" },
+] as const;
+export type TeeBallView = typeof TEE_BALL_VIEWS[number]["key"];
+
+/**
+ * Green view: behind the green, raised, looking back up the hole so the balls fly toward the camera. It starts looking
+ * at the middle of the flights (high enough for their tops) and drifts back and up a little while it comes down to
+ * look at where the balls end up.
+ */
+export function greenViews(balls: Flat[], tee: Flat, green: Flat, apexMeters: number, heightAt: (x: number, z: number) => number): { start: { eye: World; target: World }; end: { eye: World; target: World } } {
+  const d = heading(tee, green), group = balls.length ? balls : [green];
+  const mid = { x: group.reduce((s, b) => s + b.x, 0) / group.length, z: group.reduce((s, b) => s + b.z, 0) / group.length };
+  const greenY = heightAt(green.x, green.z), eye = (back: number, up: number): World => ({ x: green.x + d.dx * back, y: greenY + up, z: green.z + d.dz * back });
+  const half = { x: (tee.x + mid.x) / 2, z: (tee.z + mid.z) / 2 };
+  return {
+    start: { eye: eye(34, 11), target: { x: half.x, y: heightAt(half.x, half.z) + Math.max(0, apexMeters) * 0.45, z: half.z } },
+    end: { eye: eye(42, 15), target: { x: mid.x, y: heightAt(mid.x, mid.z), z: mid.z } },
+  };
+}
+
+/**
+ * Side view: off to the player's right of the hole, square to it, far enough away that the tee, the tops of the shots
+ * and every main ball fit. The camera stays where it is and slowly turns from the tee end toward the balls.
+ */
+export function sideViews(balls: Flat[], tee: Flat, green: Flat, apexMeters: number, heightAt: (x: number, z: number) => number, fovDegrees: number, aspect: number): { start: { eye: World; target: World }; end: { eye: World; target: World } } {
+  const group = balls.length ? balls : [green], apex = Math.max(0, apexMeters);
+  const far = { x: group.reduce((s, b) => s + b.x, 0) / group.length, z: group.reduce((s, b) => s + b.z, 0) / group.length };
+  const d = heading(tee, far), mid = { x: (tee.x + far.x) / 2, z: (tee.z + far.z) / 2 }, midY = heightAt(mid.x, mid.z);
+  const ground = (p: Flat): World => ({ x: p.x, y: heightAt(p.x, p.z), z: p.z });
+  const mustSee = [ground(tee), ...group.map(ground), { x: mid.x, y: midY + apex, z: mid.z }];
+  const target: World = { x: mid.x, y: midY + apex * 0.35, z: mid.z };
+  let eye = target;
+  for (let away = Math.max(40, d.length * 0.4); away <= 1500; away *= 1.1) {
+    eye = { x: mid.x - d.dz * away, y: midY + 8 + away * 0.1, z: mid.z + d.dx * away }; // right of (dx, dz) is (-dz, dx)
+    if (mustSee.every((p) => { const s = onScreen(eye, target, p, fovDegrees, aspect); return s.front && Math.abs(s.x) <= 0.8 && Math.abs(s.y) <= 0.78; })) break;
+  }
+  const slide = (toward: Flat, part: number): World => ({ x: target.x + (toward.x - mid.x) * part, y: target.y, z: target.z + (toward.z - mid.z) * part });
+  return { start: { eye, target: slide(tee, 0.18) }, end: { eye, target: slide(far, 0.14) } };
+}
+
 function heading(a: Flat, b: Flat) {
   const x = b.x - a.x, z = b.z - a.z, length = Math.hypot(x, z);
   return length > 1e-9 ? { dx: x / length, dz: z / length, length } : { dx: 0, dz: -1, length: 0 };

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { attachOffset, knuckleReach, swingOnKnuckle, GRANDSTAND_PRESETS, grandstandSpec, groundFit, standAisles, standBend, standDims, standOutline, standRadius, standRandom, STAND_CREAM, STAND_MAROON } from "./grandstands";
+import { attachOffset, knuckleReach, standSeat, swingOnKnuckle, GRANDSTAND_PRESETS, grandstandSpec, groundFit, standAisles, standBend, standDims, standOutline, standRadius, standRandom, STAND_CREAM, STAND_MAROON } from "./grandstands";
 
 const near = (a: number, b: number, by = 1e-6) => assert.ok(Math.abs(a - b) <= by, `${a} is not ${b}`);
 
@@ -116,4 +116,13 @@ test("joining two-deck buildings: the new one's knuckle lands on the first one's
   near(swing.east, -reach); near(swing.north, reach); assert.equal(swing.rotationDeg, 90);
   const back = swingOnKnuckle(next, 90, -90);
   near(swing.east + back.east, 0); near(swing.north + back.north, 0);
+});
+
+test("a seat in a stand is above its wall, inside its footprint, and higher in a two-deck building", () => {
+  for (const type of ["bleacher", "pavilion", "suite", "marquee", "twoDeck"] as const) {
+    const spec = grandstandSpec({ type }), d = standDims(spec), seat = standSeat(spec);
+    assert.ok(seat.up > d.wallH + 1 && seat.forward < d.frontZ && seat.forward > d.backZ, type);
+  }
+  assert.ok(standSeat(grandstandSpec({ type: "twoDeck" })).up > 7);
+  near(standSeat(grandstandSpec({ type: "bleacher", scale: 2 })).up, standSeat(grandstandSpec({ type: "bleacher" })).up * 2);
 });

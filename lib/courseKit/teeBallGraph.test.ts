@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { edgePointer, initials, mainGroup, onScreen, riseView, sampleTeeShots, scoreBand, SCORE_BANDS, settleView, teeView } from "./teeBallGraph";
+import { edgePointer, greenViews, initials, mainGroup, onScreen, riseView, sideViews, sampleTeeShots, scoreBand, SCORE_BANDS, settleView, teeView } from "./teeBallGraph";
 
 const flatGround = () => 0;
 const METERS = (Math.PI * 6371008.8) / 180;
@@ -93,4 +93,26 @@ test("the rise view is above and behind the player's view, and a 30 m high shot'
   const top = onScreen(rise.eye, rise.target, { x: 0, y: 30, z: -150 }, 42, 1.6);
   assert.ok(top.front && Math.abs(top.y) < 0.9, `apex at ${top.y}`);
   assert.ok(riseView(start, tee, green, 60, flatGround).eye.y > rise.eye.y, "higher shots lift it more");
+});
+
+test("green view: behind the green looking back up the hole, with the balls and the tee in front of it", () => {
+  const tee = { x: 0, z: 0 }, green = { x: 0, z: -400 }, balls = [{ x: -10, z: -240 }, { x: 12, z: -255 }];
+  const v = greenViews(balls, tee, green, 30, flatGround);
+  assert.ok(v.start.eye.z < green.z && v.end.eye.z < v.start.eye.z && v.end.eye.y > v.start.eye.y, "past the green, drifting back and up");
+  for (const p of [...balls, tee]) assert.ok(onScreen(v.end.eye, v.end.target, { x: p.x, y: 0, z: p.z }, 42, 1.6).front);
+  assert.ok(v.start.target.y > v.end.target.y, "it starts looking higher, at the flights");
+});
+
+test("side view: on the player's right, with the tee, the top of the shots and the balls all in the picture", () => {
+  const tee = { x: 0, z: 0 }, green = { x: 0, z: -400 }, balls = [{ x: -10, z: -240 }, { x: 12, z: -255 }];
+  for (const aspect of [1.7, 1.0]) {
+    const v = sideViews(balls, tee, green, 32, flatGround, 42, aspect);
+    assert.ok(v.start.eye.x > 50, "playing north, the player's right is east");
+    assert.deepEqual(v.start.eye, v.end.eye);
+    const mid = { eye: v.start.eye, target: { x: (v.start.target.x + v.end.target.x) / 2, y: v.start.target.y, z: (v.start.target.z + v.end.target.z) / 2 } };
+    for (const p of [{ x: 0, y: 0, z: 0 }, { x: 0, y: 32, z: -124 }, ...balls.map((b) => ({ x: b.x, y: 0, z: b.z }))]) {
+      const s = onScreen(mid.eye, mid.target, p, 42, aspect);
+      assert.ok(s.front && Math.abs(s.x) < 0.95 && Math.abs(s.y) < 0.95, `in view at aspect ${aspect}`);
+    }
+  }
 });

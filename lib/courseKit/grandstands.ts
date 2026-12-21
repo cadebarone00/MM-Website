@@ -181,3 +181,12 @@ export function swingOnKnuckle(spec: GrandstandSpec, rotationDeg: number, byDeg:
   const reach = knuckleReach(spec), from = alongOf(rotationDeg), to = alongOf(rotationDeg + byDeg);
   return { east: (to.east - from.east) * reach, north: (to.north - from.north) * reach, rotationDeg: rotationDeg + byDeg };
 }
+
+/**
+ * Where a spectator's eyes are in a stand, at its placed size: meters above the ground the stand sits on, and meters
+ * forward of its middle (toward its front). Upper balcony of a two-deck building, about two thirds up the rows otherwise.
+ */
+export function standSeat(spec: GrandstandSpec) {
+  const d = standDims(spec), floor = spec.type === "twoDeck" ? d.wallH + d.level : spec.type === "suite" ? d.wallH : d.wallH + d.rows * STAND_RISE * .65;
+  return { up: (floor + 1.25) * spec.scale, forward: (d.frontZ - d.walk - (spec.type === "suite" || spec.type === "twoDeck" ? -d.walk * .5 : d.rows * STAND_TREAD * .65)) * spec.scale };
+}

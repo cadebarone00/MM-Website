@@ -11,10 +11,17 @@ import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import type { StageTools } from "@/components/dev/scenery/scene";
 import { shotSeconds, worldPath } from "@/components/website/replay/replayPath";
 import { flightPath } from "@/lib/platform/golfGps/shots/flight";
-import { bandColor, edgePointer, initials, mainGroup, riseView, scoreBand, settleView, teeView, type Flat, type TeeShot, type World } from "@/lib/courseKit/teeBallGraph";
+import { bandColor, edgePointer, greenViews, initials, mainGroup, riseView, scoreBand, settleView, sideViews, teeView, type Flat, type TeeBallView, type TeeShot, type World } from "@/lib/courseKit/teeBallGraph";
 
 export type TeeBallState = "ready" | "playing" | "done";
-export type TeeBallStage = { play(): void; dispose(): void };
+/** A seat in a grandstand: where the eyes are and what they look at first, in the 3D scene's own coordinates. */
+export type TeeBallSeat = { eye: World; lookAt: World };
+export type TeeBallStage = {
+  play(): void;
+  /** Switch how the graphic is watched. It jumps to where that view starts; "stand" needs the seat to sit in. */
+  setView(view: TeeBallView, seat?: TeeBallSeat | null): void;
+  dispose(): void;
+};
 
 const LEAD_IN_SECONDS = 1.4; // the camera eases to the tee before anything flies
 const HEAD_PX = 7, TRACER_PX = 2.5, TRACER_OPACITY = 0.95;
@@ -47,6 +54,8 @@ export function startTeeBallStage(opts: {
   shots: TeeShot[];
   /** CSS class names for the HTML marks (a CSS module's). */
   classes: { mark: string; tag: string; name: string; arrow: string };
+  /** The view to start in (and its seat, for "stand"). The camera goes there when Play is pressed. */
+  view?: TeeBallView; seat?: TeeBallSeat | null;
   onState(state: TeeBallState): void;
 }): TeeBallStage {
   const { tools, host, overlay, classes } = opts;
@@ -139,13 +148,44 @@ export function startTeeBallStage(opts: {
     }
   };
 
-  // ---- Playing.
+  // ---- Views and playing.
   type View = { eye: World; target: World };
-  let startedAt: number | null = null, from: View | null = null, views: { start: View; rise: View; end: View } | null = null;
-  let controlsWere = controls.enabled, disposed = false;
-  // While a graphic is up, scrolling moves in on whatever the mouse is over (a ball), not on the middle of the view.
-  const zoomedToCursor = controls.zoomToCursor, tiltLimit = controls.maxPolarAngle;
-  controls.zoomToCursor = true;
+  type Path = { start: View; rise: View; end: View };
+  // The mouse controls as they were, put back when the graphic is closed.
+  const kept = { enabled: controls.enabled, zoomToCursor: controls.zoomToCursor, maxPolarAngle: controls.maxPolarAngle, minPolarAngle: controls.minPolarAngle, minDistance: controls.minDistance, maxDistance: controls.maxDistance, enableZoom: controls.enableZoom, enablePan: controls.enablePan };
+  let mode: TeeBallView = opts.view ?? "traditional", seat: TeeBallSeat | null = opts.seat ?? null;
+  let startedAt: number | null = null, from: View | null = null, path: Path | null = null, seated = false, disposed = false;
+
+  const mix3 = (a: View, b: View, t: number): View => ({ eye: mix(a.eye, b.eye, t), target: mix(a.target, b.target, t) });
+  /** A smooth curve from `a` to `c` that leans toward `b` on the way (it leaves `a` heading for `b`). */
+  const bend = (a: View, b: View, c: View, t: number): View => mix3(mix3(a, b, t), mix3(b, c, t), t);
+  const lookFrom = (view: View) => {
+    camera.position.set(view.eye.x, view.eye.y, view.eye.z);
+    controls.target.set(view.target.x, view.target.y, view.target.z); // the controls' own update() turns the camera to it
+  };
+  /** The camera's whole move for this view, or null when the view leaves the camera alone (free roam, a grandstand seat). */
+  function cameraPath(): Path | null {
+    const aspect = (host.clientWidth || 1) / (host.clientHeight || 1), teeGround = heightAt(tee.x, tee.z);
+    const apex = Math.max(0, ...plan.flatMap((p) => p.points.map((q) => q.y - teeGround))), ends = plan.filter((_, i) => main[i]).map((p) => p.end);
+    if (mode === "traditional") { const start = teeView(tee, green, heightAt); return { start, rise: riseView(start, tee, green, apex, heightAt), end: settleView(ends, tee, green, heightAt, camera.fov, aspect) }; }
+    if (mode === "green") { const v = greenViews(ends, tee, green, apex, heightAt); return { start: v.start, rise: mix3(v.start, v.end, 0.5), end: v.end }; }
+    if (mode === "side") { const v = sideViews(ends, tee, green, apex, heightAt, camera.fov, aspect); return { start: v.start, rise: mix3(v.start, v.end, 0.5), end: v.end }; }
+    return null;
+  }
+  /** A seat as a view: the eyes, looking one meter toward what the seat faces. Turning the view then looks around from the seat. */
+  function seatView(s: TeeBallSeat): View {
+    const dx = s.lookAt.x - s.eye.x, dy = s.lookAt.y - s.eye.y, dz = s.lookAt.z - s.eye.z, length = Math.hypot(dx, dy, dz) || 1;
+    return { eye: s.eye, target: { x: s.eye.x + dx / length, y: s.eye.y + dy / length, z: s.eye.z + dz / length } };
+  }
+  /**
+   * Hands the view to the mouse the way the current view allows. In a grandstand seat you can only look around: no
+   * moving in, no sliding. Everywhere else scrolling moves in on whatever the mouse is over, and the view may come
+   * down almost level with the ground (the player's view is lower than the 3D tab normally allows).
+   */
+  function freeControls() {
+    if (mode === "stand") Object.assign(controls, { enabled: true, zoomToCursor: false, enableZoom: false, enablePan: false, minDistance: 1, maxDistance: 1, minPolarAngle: Math.PI * 0.25, maxPolarAngle: Math.PI * 0.6 });
+    else Object.assign(controls, { ...kept, enabled: true, zoomToCursor: true, maxPolarAngle: Math.PI * 0.4995 });
+  }
   const reset = () => {
     for (const p of plan) { p.line.visible = false; p.head.visible = false; p.ball.visible = false; p.landed = false; p.mark.hidden = true; delete p.mark.dataset.open; }
     tracerLook.opacity = TRACER_OPACITY;
@@ -153,21 +193,23 @@ export function startTeeBallStage(opts: {
   const land = (p: (typeof plan)[number]) => {
     p.landed = true; p.head.visible = false; p.ball.visible = true; sizeBalls(); p.line.geometry.instanceCount = Infinity; p.mark.hidden = false;
   };
-  const lookFrom = (view: { eye: World; target: World }) => {
-    camera.position.set(view.eye.x, view.eye.y, view.eye.z);
-    controls.target.set(view.target.x, view.target.y, view.target.z); // the controls' own update() turns the camera to it
-  };
   const stopFrames = tools.onFrame((now) => {
     if (disposed) return false;
     sizeUp(); sizeBalls();
-    if (startedAt === null || !views || !from) { placeMarks(); return false; }
+    if (startedAt === null) { placeMarks(); return false; }
     const t = (now - startedAt) / 1000 - LEAD_IN_SECONDS;
-    // Camera (owner 2026-12-20, "soothing"): ease to the player's view, then ONE slow, unbroken move for the whole
-    // graphic. It begins by rising gently (so the tops of the tracers stay in the picture), bends down the hole after
-    // the balls, slower than they fly, and settles over the group with the green in view. No stops along the way.
-    const cameraSeconds = longest * 1.6 + 3;
-    if (t < 0) lookFrom(mix3(from, views.start, smooth(Math.min(1, 1 + t / LEAD_IN_SECONDS))));
-    else lookFrom(bend(views.start, views.rise, views.end, gentle(Math.min(1, t / cameraSeconds))));
+    // Camera (owner 2026-12-20, "soothing"): ease to where the view starts, then ONE slow, unbroken move for the whole
+    // graphic, with no stops along the way. Traditional rises gently first (so the tops of the tracers stay in the
+    // picture), bends down the hole after the balls and settles over the group with the green in view. A grandstand
+    // seat is eased into and then left to the mouse; free roam is never touched.
+    const cameraSeconds = path ? longest * 1.6 + 3 : 0;
+    if (path && from) {
+      if (t < 0) lookFrom(mix3(from, path.start, smooth(Math.min(1, 1 + t / LEAD_IN_SECONDS))));
+      else lookFrom(bend(path.start, path.rise, path.end, gentle(Math.min(1, t / cameraSeconds))));
+    } else if (mode === "stand" && seat && from && !seated) {
+      if (t < 0) lookFrom(mix3(from, seatView(seat), smooth(Math.min(1, 1 + t / LEAD_IN_SECONDS))));
+      else { lookFrom(seatView(seat)); seated = true; freeControls(); }
+    }
     // Balls: all leave together; each lands in its own time.
     if (t >= 0) for (const p of plan) {
       if (p.landed) continue;
@@ -185,47 +227,43 @@ export function startTeeBallStage(opts: {
     placeMarks();
     if (t >= cameraSeconds && t >= longest + FADE_SECONDS) {
       startedAt = null;
-      controls.enabled = controlsWere;
-      controls.maxPolarAngle = tiltLimit;
+      freeControls();
       opts.onState("done");
     }
     return true;
   });
-  function mix3(a: View, b: View, t: number): View {
-    return { eye: mix(a.eye, b.eye, t), target: mix(a.target, b.target, t) };
-  }
-  /** A smooth curve from `a` to `c` that leans toward `b` on the way (it leaves `a` heading for `b`). */
-  function bend(a: View, b: View, c: View, t: number): View {
-    return mix3(mix3(a, b, t), mix3(b, c, t), t);
-  }
 
+  freeControls();
   opts.onState("ready");
   tools.redraw();
   return {
     play() {
       if (disposed) return;
       reset();
-      const aspect = (host.clientWidth || 1) / (host.clientHeight || 1);
-      const start = teeView(tee, green, heightAt), teeGround = heightAt(tee.x, tee.z);
-      const apex = Math.max(0, ...plan.flatMap((p) => p.points.map((q) => q.y - teeGround)));
-      views = {
-        start, rise: riseView(start, tee, green, apex, heightAt),
-        end: settleView(plan.filter((_, i) => main[i]).map((p) => p.end), tee, green, heightAt, camera.fov, aspect),
-      };
+      path = cameraPath(); seated = false;
       from = { eye: { x: camera.position.x, y: camera.position.y, z: camera.position.z }, target: { x: controls.target.x, y: controls.target.y, z: controls.target.z } };
-      if (startedAt === null) controlsWere = controls.enabled;
-      controls.enabled = false; // nobody steers while it plays; handed back when it settles
-      controls.maxPolarAngle = Math.PI * 0.4995; // the player's view is nearly level, lower than the view's usual tilt limit
+      // Nobody steers while the camera is being moved; free roam keeps the mouse the whole time.
+      if (path || (mode === "stand" && seat)) { controls.enabled = false; controls.maxPolarAngle = Math.PI * 0.6; controls.minDistance = 0; controls.maxDistance = Infinity; }
       startedAt = performance.now();
       opts.onState("playing");
+      tools.redraw();
+    },
+    setView(view, nextSeat = null) {
+      if (disposed) return;
+      mode = view; seat = nextSeat;
+      startedAt = null; reset(); freeControls();
+      // Jump to where this view starts, so it can be seen before Play. Free roam stays wherever the view already is.
+      if (mode === "stand") { if (seat) { controls.minDistance = 0; controls.maxDistance = Infinity; lookFrom(seatView(seat)); controls.minDistance = 1; controls.maxDistance = 1; } }
+      else if (mode !== "free") { const start = cameraPath()?.start; if (start) lookFrom(start); }
+      placeMarks(true);
+      opts.onState("ready");
       tools.redraw();
     },
     dispose() {
       if (disposed) return;
       disposed = true;
       stopFrames();
-      if (startedAt !== null) controls.enabled = controlsWere;
-      controls.zoomToCursor = zoomedToCursor; controls.maxPolarAngle = tiltLimit;
+      Object.assign(controls, kept);
       scene.remove(group);
       for (const p of plan) { p.geometry.dispose(); p.mark.remove(); }
       ballShape.dispose();
