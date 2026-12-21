@@ -4,7 +4,7 @@ import { parseBook, parseTrade, type SaveResult } from "@/lib/platform/predictBo
 import { dueBonusRounds, importWallet, loadWallet, tradeWallet, tripMarket } from "@/lib/platform/predictBookServer";
 import { pushPredictBet, selfBetRefused } from "@/lib/notifications/predictPushes";
 import { memberPlaceIds } from "@/lib/platform/predictFromSaved";
-import { liquidity, poolChances } from "@/lib/platform/predictMarket";
+import { liquidity } from "@/lib/platform/predictMarket";
 import { notifyPredictChanged } from "@/lib/platform/tripLiveSignal";
 
 /**
@@ -67,8 +67,9 @@ export async function PUT(request: Request, { params }: Params) {
       if (bought && bought.key === trade.key && bought.shares > 0) {
         pushPredictBet({ trip: who.trip, bettorId: who.profileId, key: trade.key, outcome: trade.outcome, spend: bought.paid,
           price: bought.paid / bought.shares, payout: bought.shares, coinsBefore: book.balance + bought.paid,
-          // The pool as it stands after the trade (Cash Out prices everyone else's bets on it).
-          chances: poolChances(trade.chance, trade.outcome, trade.chances), market: { sold: traded.flow[trade.key] ?? [], b: traded.liquidity } });
+          // The pool as it stands after the trade (Cash Out prices everyone else's bets on it). Only with the whole pool's
+          // chances from the phone: an older phone's one chance can't price the other outcomes.
+          chances: trade.chances && trade.chances.length > trade.outcome ? trade.chances : null, market: { sold: traded.flow[trade.key] ?? [], b: traded.liquidity } });
       }
     }
     result = traded.result;
