@@ -163,7 +163,8 @@ export async function createTournament(view:CourseView,options:TournamentOptions
         camera.getWorldPosition(eyeAt);
         const sx=through.x-eyeAt.x,sz=through.z-eyeAt.z,len2=sx*sx+sz*sz;
         entries.forEach(e=>{
-          if(isCrowdKind(e.structure.type)||e.structure.type==="rope_line")return;
+          // A flagstick is never in the way: on a short putt the view stands right beside it and must still show the cup.
+          if(isCrowdKind(e.structure.type)||e.structure.type==="rope_line"||e.structure.type==="pin_spot")return;
           const r=e.part.radius??reach(e.structure),low=eyeAt.y<e.part.group.position.y+18;
           const t=len2>0?((e.x-eyeAt.x)*sx+(e.z-eyeAt.z)*sz)/len2:0;
           const inside=Math.hypot(e.x-eyeAt.x,e.z-eyeAt.z)<r+5,between=t>0&&t<1&&Math.hypot(eyeAt.x+sx*t-e.x,eyeAt.z+sz*t-e.z)<r*.8;
