@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { requirePlatformAdmin } from "@/lib/portal/requirePlatformAdmin";
 import { HqOverviewDashboard } from "@/components/admin/hq/HqOverviewDashboard";
+import { AgentStatusBox } from "@/components/admin/hq/csuite/AgentStatusBox";
 import { loadHqOverview } from "./data";
 import { loadWebsiteVisits } from "@/lib/hq/websiteVisitsServer";
 
@@ -13,5 +14,5 @@ export default async function HqOverviewPage() {
   if (check.status === "signed-out") redirect("/login");
   if (check.status === "forbidden") notFound();
   const [overview, visits] = await Promise.all([loadHqOverview(), loadWebsiteVisits()]);
-  return <HqOverviewDashboard overview={overview} visits={visits} />;
+  return <><AgentStatusBox /><HqOverviewDashboard overview={overview} visits={visits} /></>;
 }
