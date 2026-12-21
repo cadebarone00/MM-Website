@@ -14,8 +14,8 @@ export type CrowdPart = TournamentPart & { people: number; radius: number; level
 
 const SHIRTS = ["#f4f1e8", "#f4f1e8", "#e9dcc0", "#1f3a5f", "#7fb2d9", "#b3262b", "#500001", "#2f6b4a", "#e7a3b5", "#e3c24a", "#8a8d91", "#20242b"];
 const SKIN = ["#e8c4a0", "#d6a57c", "#b07a52", "#7a4e33"];
-/** Seconds between the crowd's own pictures. */
-const STEP = 0.05;
+/** Seconds between the walkers' own pictures, and between the standers' (who only shift their weight). */
+const STEP = 0.05, STAND_STEP = 0.25;
 
 /** A pair of instanced meshes (bodies and heads) for up to `count` people, with shirts and builds from `random`. */
 function people(count: number, random: () => number) {
@@ -93,11 +93,11 @@ export function createCrowdPart(
   return {
     group, people: count, radius,
     level(share) { const n = Math.round(count * Math.max(0, Math.min(1, share))); crowd.bodies.count = n; crowd.heads.count = n; },
-    /** Lets the standers shift a little. True when it changed the picture (about 20 times a second, never more). */
+    /** Lets the standers shift a little. True when it changed the picture (four times a second: thousands may be standing). */
     tick(seconds) {
       if (count === 0 || !group.visible) return false;
       if (last < 0) { last = seconds; return false; }
-      if (seconds - last < STEP) return false;
+      if (seconds - last < STAND_STEP) return false;
       last = seconds;
       pose(seconds);
       return true;

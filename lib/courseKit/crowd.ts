@@ -14,9 +14,16 @@ export const CROWD_LIMITS = {
   people: 150,
   /** How far people spread to each side of a walkway's line: 3 to 5 yards. */
   widthM: [3 * YARD, 5 * YARD],
-  /** People on the ground over the whole course, so a busy layout stays smooth. */
-  budget: 600,
+  /** People on the ground that may be drawn at once (around the hole being looked at), so a packed course stays smooth. */
+  budget: 6000,
 } as const;
+/**
+ * A packed moment has this many times the people of a quiet one (owner 2026-12-20: "like a Ryder Cup"). The number set
+ * on an area or a walkway is its QUIET crowd; the Crowd slider runs from that (quiet) up to this many times it (packed).
+ */
+export const PACKED_TIMES = 10;
+/** The Crowd slider's share (0 to 1) as a share of the packed crowd: 0 = nobody, 0.1 = quiet, 1 = packed. */
+export const CROWD_QUIET_SHARE = 1 / PACKED_TIMES;
 export const CROWD_DEFAULTS = { areaPeople: 40, walkwayPeople: 30, widthM: 4 * YARD } as const;
 export const isCrowdKind = (kind: string): kind is "crowd_area" | "walkway" => kind === "crowd_area" || kind === "walkway";
 /** Fewest points that make the thing: a shape needs three, a line two. */

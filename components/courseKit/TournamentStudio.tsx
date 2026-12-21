@@ -12,7 +12,7 @@ import {
   type LookAt, type SetupInput, type SetupPiece, type SetupTheme, type StandView, type TournamentSetup,
 } from "@/lib/courseKit/tournamentSetup";
 import type { OfficialModel } from "@/lib/courseKit/officialModel";
-import { CROWD_DEFAULTS, CROWD_LIMITS, isCrowdKind, minPoints, pathMiddle, perHundredYards } from "@/lib/courseKit/crowd";
+import { CROWD_DEFAULTS, CROWD_LIMITS, isCrowdKind, minPoints, PACKED_TIMES, pathMiddle, perHundredYards } from "@/lib/courseKit/crowd";
 import { VIDEO_BOARD_LIMITS, videoBoardSpec, type VideoBoardSpec } from "@/lib/courseKit/videoBoard";
 import { SHAPE_LEGEND } from "@/lib/courseKit/drawnShapes";
 import type { StageTools } from "@/components/dev/scenery/scene";
@@ -169,8 +169,8 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
     else setNote((now) => now?.text === BOUNDARY_NOTE ? null : now);
   }
   // ---- Walking people: drawing a crowd area or a walkway, one click on the ground per point.
-  // The Crowd slider: how much of the crowd is shown, to see a quiet moment or a big one. Never saved.
-  const [crowd, setCrowd] = useState(100);
+  // The Crowd slider: how much of the packed crowd is shown, to see a quiet moment (a tenth of it) or a big one. Never saved.
+  const [crowd, setCrowd] = useState(10);
   useEffect(() => { engine?.tournamentEdit.crowdLevel(crowd / 100); }, [engine, crowd]);
   const [drawing, setDrawing] = useState<{ kind: "crowd_area" | "walkway"; id: string; path: Position[]; from?: SetupPiece } | null>(null);
   const drawingRef = useRef(drawing);
@@ -405,7 +405,7 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
       <button aria-pressed={building} onClick={() => build(!building)}>{building ? "Done building" : "Build"}</button>
       {shown && <label className={s.crowdLevel}>Crowd
         <input type="range" aria-label="Crowd level" min={0} max={100} step={5} value={crowd} onChange={(e) => setCrowd(Number(e.target.value))} />
-        <b>{crowd <= 20 ? "Quiet" : crowd <= 50 ? "Steady" : crowd <= 85 ? "Busy" : "Packed"}</b>
+        <b>{crowd === 0 ? "Empty" : crowd <= 15 ? "Quiet" : crowd <= 45 ? "Steady" : crowd <= 80 ? "Busy" : "Packed"}</b>
       </label>}
       {building && <button className={s.barSave} disabled={!dirty || busy} onClick={() => void saveNow()}>{busy ? "Saving" : dirty ? "Save layout" : "Saved"}</button>}
       {building && picked && <button className={s.barDelete} disabled={busy} onClick={remove}>Delete this piece</button>}
@@ -453,13 +453,13 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
             {picked && <>
               {isCrowdKind(picked.kind) && <>
                 {picked.kind === "walkway"
-                  ? <Slider label="How busy" value={picked.people ?? 0} min={0} max={CROWD_LIMITS.people} step={5} show={`${perHundredYards(picked.people ?? 0)} people per 100 yards`} set={(v) => change({ people: v })} />
-                  : <Slider label="People" value={picked.people ?? 0} min={0} max={CROWD_LIMITS.people} step={5} show={String(picked.people ?? 0)} set={(v) => change({ people: v })} />}
+                  ? <Slider label="How busy" value={picked.people ?? 0} min={0} max={CROWD_LIMITS.people} step={5} show={`${perHundredYards(picked.people ?? 0)} per 100 yards quiet, ${Math.round(perHundredYards(picked.people ?? 0) * PACKED_TIMES)} packed`} set={(v) => change({ people: v })} />
+                  : <Slider label="People" value={picked.people ?? 0} min={0} max={CROWD_LIMITS.people} step={5} show={`${picked.people ?? 0} quiet, ${(picked.people ?? 0) * PACKED_TIMES} packed`} set={(v) => change({ people: v })} />}
                 {picked.kind === "walkway" && <Slider label="Width each side" value={picked.widthM ?? CROWD_DEFAULTS.widthM} min={CROWD_LIMITS.widthM[0]} max={CROWD_LIMITS.widthM[1]} step={.05} show={`${((picked.widthM ?? CROWD_DEFAULTS.widthM) / .9144).toFixed(1)} yards`} set={(v) => change({ widthM: v })} />}
                 {picked.kind === "walkway"
                   ? <div className={s.turn}><button onClick={() => resumeDrawing(true)}>Extend from the start</button><button onClick={() => resumeDrawing(false)}>Extend from the end</button></div>
                   : <div className={s.turn}><button onClick={() => resumeDrawing(false)}>Add more points</button></div>}
-                <p>{picked.path?.length ?? 0} points. People stay inside the gold outline.{picked.kind === "walkway" ? " The two big dots are its ends: extend from one and click on another walkway to join them. A walkway can run the whole property; on a hole, only the people near that hole are drawn." : ""} The course shows {CROWD_LIMITS.budget} people on the ground at most.</p>
+                <p>{picked.path?.length ?? 0} points. People stay inside the gold outline.{picked.kind === "walkway" ? " The two big dots are its ends: extend from one and click on another walkway to join them. A walkway can run the whole property; on a hole, only the people near that hole are drawn." : ""} At most {CROWD_LIMITS.budget.toLocaleString("en-US")} people on the ground are drawn at once.</p>
               </>}
               {!isCrowdKind(picked.kind) && <>
               <Slider label="Turn" value={Math.round(picked.rotationDeg)} min={0} max={359} step={1} show={`${Math.round(picked.rotationDeg)} degrees`} set={(v) => change({ rotationDeg: v })} />

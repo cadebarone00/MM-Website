@@ -6,7 +6,7 @@ import {createRopeLine,createTournamentPart,loadTournamentFont,type TournamentPa
 import {placeGrandstand} from "./grandstands";
 import {createVideoBoard,loadBoardFont} from "./videoBoard";
 import {createCrowdPart,createWalkerCrowd} from "./crowd";
-import {CROWD_DEFAULTS,CROWD_LIMITS,distanceToLine,FOCUS_REACH_M,isCrowdKind,seedOf,tidyPeople,tidyWidth,type XZ} from "@/lib/courseKit/crowd";
+import {CROWD_DEFAULTS,CROWD_LIMITS,distanceToLine,FOCUS_REACH_M,isCrowdKind,PACKED_TIMES,seedOf,tidyPeople,tidyWidth,type XZ} from "@/lib/courseKit/crowd";
 import {SAMPLE_BOARD_PAGES,VIDEO_BOARD,videoBoardSpec,wantsBigType} from "@/lib/courseKit/videoBoard";
 
 type Ground=(x:number,z:number)=>number;
@@ -34,9 +34,9 @@ export async function createTournament(view:CourseView,options:TournamentOptions
   let crowdShare=1,focusLine:XZ[]|null=null,booting=true;
   function refreshWalkers(){
     if(booting)return;
-    let standing=0;const walkways:{points:XZ[];widthM:number;people:number}[]=[];
-    entries.forEach(e=>{standing+=e.part.people??0;if(e.structure.type==="walkway")walkways.push({points:(e.structure.path??[]).map(q=>project(q)),widthM:tidyWidth(e.structure.widthM),people:tidyPeople(e.structure.people,CROWD_DEFAULTS.walkwayPeople)});});
-    walkers.rebuild(walkways,CROWD_LIMITS.budget-standing);walkers.level(crowdShare);walkers.focus(focusLine);
+    const walkways:{points:XZ[];widthM:number;people:number}[]=[];
+    entries.forEach(e=>{if(e.structure.type==="walkway")walkways.push({points:(e.structure.path??[]).map(q=>project(q)),widthM:tidyWidth(e.structure.widthM),people:tidyPeople(e.structure.people,CROWD_DEFAULTS.walkwayPeople)*PACKED_TIMES});});
+    walkers.rebuild(walkways,CROWD_LIMITS.budget);walkers.level(crowdShare);walkers.focus(focusLine);
   }
   /** One piece's share of the crowd, and whether it is near enough to the hole being looked at to be drawn (crowd areas only). */
   function dress(e:Entry){
@@ -52,11 +52,12 @@ export async function createTournament(view:CourseView,options:TournamentOptions
       return createRopeLine(path,theme,heightAt);
     }
     if(isCrowdKind(s.type)){
-      // Walking people: standers in an area, strollers on a walkway. The whole course shares one people budget.
-      let used=0;entries.forEach(e=>{used+=e.part.people??0;});
+      // Walking people: standers in an area, strollers on a walkway. An area far from the hole being looked at is not
+      // drawn (dress), so each area simply holds its own packed crowd; the walkers share the course's budget.
       // A walkway's part is only its outline: its walkers belong to the course's one walker crowd (refreshWalkers).
-      const asked=s.type==="walkway"?0:tidyPeople(s.people,CROWD_DEFAULTS.areaPeople);
-      return createCrowdPart(s.type,(s.path??[]).map(q=>project(q)),{widthM:tidyWidth(s.widthM),people:Math.max(0,Math.min(asked,CROWD_LIMITS.budget-used)),seed:seedOf(s.id??"crowd"),outline:s.outline},heightAt);
+      // Built for a packed moment (ten times the quiet number set on it); the Crowd level shows a share of that.
+      const asked=s.type==="walkway"?0:tidyPeople(s.people,CROWD_DEFAULTS.areaPeople)*PACKED_TIMES;
+      return createCrowdPart(s.type,(s.path??[]).map(q=>project(q)),{widthM:tidyWidth(s.widthM),people:asked,seed:seedOf(s.id??"crowd"),outline:s.outline},heightAt);
     }
     const p=project(s.position);
     if(s.type==="video_board"){

@@ -36,9 +36,9 @@ test("walkers stay on the walkway, inside its width, and come back in at the oth
 });
 
 test("the people budget: asked-for counts are cut in order once it runs out", () => {
-  assert.deepEqual(shareBudget([100, 150, 400, 50]), [100, 150, 350, 0]);
+  assert.deepEqual(shareBudget([100, 150, 400, 50], 600), [100, 150, 350, 0]);
   assert.deepEqual(shareBudget([10, 20], 600), [10, 20]);
-  assert.equal(shareBudget([999, 999]).reduce((a, b) => a + b, 0), CROWD_LIMITS.budget);
+  assert.equal(shareBudget([9999, 9999]).reduce((a, b) => a + b, 0), CROWD_LIMITS.budget);
 });
 
 test("numbers are tidied, and the smallest shapes are known", () => {
