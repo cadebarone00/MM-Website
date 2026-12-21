@@ -69,7 +69,7 @@ export function tripCardFromSaved(input: SavedTripPredictInput): { setup: TripSe
   const format = (r: number) => formats[slots[r]?.key ?? ""]?.format ?? null;
   const matches = setup.rounds.flatMap((round, r) => round.matches.map((m, i) => ({
     round: r + 1, course: course(r), format: format(r), left: m.left.map((id) => name.get(id) ?? id), right: m.right.map((id) => name.get(id) ?? id),
-    chances: odds.matches[r][i].chances, done: odds.matches[r][i].done, leftPoints: odds.matches[r][i].leftPoints, worth: odds.matches[r][i].worth,
+    chances: odds.matches[r][i].chances.map(clamp01) as Chances, done: odds.matches[r][i].done, leftPoints: odds.matches[r][i].leftPoints, worth: odds.matches[r][i].worth,
   })));
   const teams: Record<string, 0 | 1> = {};
   const names: Record<string, string> = {};
@@ -105,12 +105,15 @@ export function cardForViewer(card: SavedTripCard, profileId: string): TripCardO
 }
 
 /** A saved card read back from the database: well-formed, "off" (Predict switched off) or null. */
+/** A chance kept inside 0–1: a decided match's sum can land a hair over 1 (1.0000000000000002, owner 2026-12-21). */
+const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 export function parseSavedCard(value: unknown): SavedTripCard | "off" | null {
   if (!value || typeof value !== "object") return null;
   if ((value as { off?: unknown }).off === true) return "off";
   const c = value as Partial<SavedTripCard>;
-  const chances = (x: unknown) => Array.isArray(x) && x.length === 3 && x.every((n) => typeof n === "number" && n >= 0 && n <= 1);
+  // A rounding hair outside 0–1 is still a chance (it threw the whole card away: "Teams not picked yet", owner 2026-12-21).
+  const chances = (x: unknown) => Array.isArray(x) && x.length === 3 && x.every((n) => typeof n === "number" && n >= -1e-9 && n <= 1 + 1e-9);
   if (c.v !== 1 || !Array.isArray(c.teamNames) || c.teamNames.length !== 2 || !chances(c.team) || !c.teams || !c.names || !Array.isArray(c.matches)) return null;
   if (!c.matches.every((m) => m && Array.isArray(m.left) && Array.isArray(m.right) && chances(m.chances) && Number.isInteger(m.round) && typeof m.leftPoints === "number" && typeof m.worth === "number")) return null;
-  return c as SavedTripCard;
+  return { ...c, team: c.team!.map(clamp01) as Chances, matches: c.matches.map((m) => ({ ...m, chances: m.chances.map(clamp01) as Chances })) } as SavedTripCard;
 }

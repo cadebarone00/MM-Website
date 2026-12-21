@@ -6,6 +6,9 @@ import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { matchDraftRounds } from "@/lib/platform/matchDraft";
 import { applySelection, catchUpSelection, selectionResponse, selectionResults, selectionStateFromJson, type SelectionAction, type SelectionMember, type SelectionState } from "@/lib/platform/matchSelection";
 import { pushMatchesSet } from "@/lib/notifications/eventPushes";
+import { pushSelectionClocks } from "@/lib/notifications/tripPushes";
+import { newClocks, onTheClock } from "@/lib/platform/onTheClock";
+import { responseTurn } from "@/lib/platform/matchSelection";
 import { resultsAsPositions, selectionRoomTeams, selectionRoundFrom, selectionRoundWithSavedLayout, selectionSourceRounds } from "@/lib/platform/matchSelectionSetup";
 import { signalsTrip } from "@/lib/platform/tripLiveSignal";
 
@@ -61,6 +64,12 @@ async function save(loaded: Loaded, state: SelectionState | null): Promise<NextR
   return NextResponse.json({ error: ["40001", "42501", "22023"].includes(error.code ?? "") ? error.message : "Couldn't save match selection." },
     { status: error.code === "40001" ? 409 : error.code === "42501" ? 403 : error.code === "22023" ? 400 : missing(error.code) ? 503 : 500 });
 }
+// Owner 2026-12-20: whoever just went on the clock hears it.
+const clocks = (loaded: Loaded, state: SelectionState | null) => onTheClock(`round:${loaded.round.key}`, {
+  type: loaded.round.type, started: state?.startedAt ?? null, completed: !!state?.completedAt, locked: state?.locked ?? [null, null],
+  turn: state && loaded.round.type === "Response" ? responseTurn(loaded.round, state.spots) : null,
+});
+const tellClocks = (loaded: Loaded, before: SelectionState | null, after: SelectionState | null) => pushSelectionClocks(loaded.tripId, newClocks(clocks(loaded, before), clocks(loaded, after)), loaded.captains);
 const answer = (loaded: Loaded, state: SelectionState | null, now: number) => NextResponse.json(selectionResponse({ round: loaded.round, members: loaded.members, rosters: loaded.rosters,
   captains: loaded.captains, teamNames: loaded.teamNames, state, viewer: loaded.viewer, now }), { headers: { "Cache-Control": "no-store" } });
 
@@ -74,6 +83,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ trip
     if (caught.state !== state) {
       const problem = await save(loaded, caught.state);
       if (problem && problem.status !== 409) return problem; // someone else saved the same catch-up first: fine
+      if (!problem) tellClocks(loaded, state, caught.state);
       state = caught.state;
     }
   }
@@ -91,6 +101,7 @@ async function savePOST(request: Request, { params }: { params: Promise<{ tripId
   const result = applySelection(loaded.round, loaded.rosters, caught, loaded.viewer, body as unknown as SelectionAction, now, Math.random, loaded.captains);
   if (result.error) return NextResponse.json({ error: result.error }, { status: /^Only |turn/.test(result.error) ? 403 : 400 });
   const problem = await save(loaded, result.state);
+  if (!problem) tellClocks(loaded, loaded.state, result.state);
   // "Your match is set" (owner 2026-12-06): the organizer's final Confirm, for every placed player.
   if (!problem && body.action === "confirm" && result.state?.confirmedAt) pushMatchesSet(loaded.tripId, [{ key: loaded.round.key, number: loaded.round.number, spots: result.state.spots }]);
   return problem ?? answer(loaded, result.state, now);

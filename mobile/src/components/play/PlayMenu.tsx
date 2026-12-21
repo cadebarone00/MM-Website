@@ -69,7 +69,6 @@ export function PlayMenu({ visible, onClose, exit, leave, tripShortcuts }: { vis
     { label: "App Settings", icon: "settings-outline", action: () => open("app") },
     { label: "Golf Settings", icon: "golf-outline", action: () => open("golf") },
     { label: "Account & Security", icon: "shield-checkmark-outline", action: () => open("account") },
-    { label: "Notifications", icon: "notifications-outline", action: () => open("notifications") },
     { label: "Resources", icon: "book-outline", action: () => open("resources") },
     { label: "Help", icon: "help-circle-outline", action: () => open("help") },
     { label: "Feedback", icon: "chatbubble-ellipses-outline", action: () => open("feedback") },

@@ -198,7 +198,18 @@ export const toParText = (n: number) => n === 0 ? "E" : n > 0 ? `+${n}` : String
 export interface TodayMatch {
   left: string; right: string; status: string; chances: [number, number, number];
   format?: TeamScoring; margins?: SpreadLine[]; defaultMargin?: number; teams?: [MatchTeamLine, MatchTeamLine];
+  /** Ends By (owner 2026-12-20, replaces Margin on screen): per side, "wins and it's over by hole N" (line = N + .5);
+   *  `favorite` = the side shown, `defaultEnd` = its line nearest 50 / 50. Both sides are kept so every slip settles. */
+  endsBy?: [EndLine[], EndLine[]]; favorite?: 0 | 1; defaultEnd?: number;
+  /** The match is decided (closed out, or all holes played): its winner, margin and Ends By bets are settled. */
+  decided?: boolean;
+  /** Decided with every card in: margin and Ends By are final too. */
+  complete?: boolean;
+  /** Each side's team name and players (owner 2026-12-20: the match card shows who's playing and for which team). */
+  sides?: [MatchSide, MatchSide];
 }
+export interface EndLine { line: number; chance: number }
+export interface MatchSide { team: 0 | 1; teamName: string; players: string[] }
 /** A side's team score line (strokes; Stableford: points), with every .5 line on its arrows. */
 export interface MatchTeamLine { name: string; line: number; over: number; lines: { line: number; over: number }[] }
 
@@ -288,7 +299,14 @@ function evenLine(samples: number[], floor: number): number {
 }
 
 /** Where a match stands from the holes both sides have played: "Not started", "Thru 9 · Ace 2 UP", "Ace won 3&2". */
-function matchStatus(match: TripMatch, setup: TripSetup, round: number, holeCount: number, received: number[][] | null): string {
+/**
+ * A match's standing from the scores in (the same holes the card's status counts), and what's already certain.
+ * Best ball (owner 2026-12-21): a partner's blank card can only make their own side better. So a win is certain when the
+ * leader still wins with every hole a LOSING-side card is blank on counted as lost; the leader's own blank holes can only
+ * make it bigger. `result`: 0 left won, 1 halved, 2 right won, null not certain yet. `closedAt`: the hole it's over by
+ * for certain (holeCount + 1 = only at the end). `complete`: no blank cards on the holes played, so every number is final.
+ */
+function matchState(match: TripMatch, setup: TripSetup, round: number, holeCount: number, received: number[][] | null): { text: string; result: 0 | 1 | 2 | null; lead: number; closedAt: number; complete: boolean } {
   const index = (id: string) => setup.players.findIndex((p) => p.id === id);
   const side = (ids: string[]) => ids.map((id) => ({ card: setup.live?.holes?.[id]?.[round] ?? [], strokes: received?.[index(id)] ?? [] }));
   const left = side(match.left), right = side(match.right);
@@ -296,21 +314,37 @@ function matchStatus(match: TripMatch, setup: TripSetup, round: number, holeCoun
     const scores = cards.flatMap(({ card, strokes }) => card[h] == null ? [] : [(card[h] as number) - (strokes[h] ?? 0)]);
     return scores.length ? Math.min(...scores) : null;
   };
+  const blank = (cards: { card: (number | null)[] }[], h: number) => cards.some(({ card }) => card[h] == null);
+  const played: { won: number; leftBlank: boolean; rightBlank: boolean }[] = [];
   let lead = 0, thru = 0;
   for (let h = 0; h < holeCount; h++) {
     const l = best(left, h), r = best(right, h);
     if (l === null || r === null) break;
-    lead += l < r ? 1 : l > r ? -1 : 0;
+    const won = l < r ? 1 : l > r ? -1 : 0;
+    played.push({ won, leftBlank: blank(left, h), rightBlank: blank(right, h) });
+    lead += won;
     thru = h + 1;
     if (Math.abs(lead) > holeCount - thru) break;
   }
+  const complete = played.every((x) => !x.leftBlank && !x.rightBlank);
+  // The leader's worst case: a hole the other side has a blank card on counts as lost.
+  const leftLeads = lead > 0;
+  let worst = 0, closedAt = holeCount + 1;
+  played.forEach((x, h) => {
+    const otherBlank = leftLeads ? x.rightBlank : x.leftBlank;
+    worst += otherBlank ? -1 : leftLeads ? x.won : -x.won;
+    if (closedAt > holeCount && worst > holeCount - (h + 1)) closedAt = h + 1;
+  });
+  const certainWin = lead !== 0 && (closedAt <= holeCount || (thru === holeCount && worst > 0));
+  const result: 0 | 1 | 2 | null = certainWin ? (leftLeads ? 0 : 2) : thru === holeCount && lead === 0 && complete ? 1 : null;
   const name = (ids: string[]) => ids.map((id) => setup.players.find((p) => p.id === id)?.name.split(/\s+/)[0] ?? id).join(" & ");
   const leader = lead > 0 ? name(match.left) : name(match.right);
-  if (thru === 0) return "Not started";
+  const out = (text: string) => ({ text, result, lead, closedAt, complete });
+  if (thru === 0) return out("Not started");
   const left_ = holeCount - thru;
-  if (Math.abs(lead) > left_) return `${leader} won ${Math.abs(lead)}&${left_}`;
-  if (thru === holeCount) return lead === 0 ? "Halved" : `${leader} won ${Math.abs(lead)} UP`;
-  return `Thru ${thru}, ${lead === 0 ? "All square" : `${leader} ${Math.abs(lead)} UP`}`;
+  if (Math.abs(lead) > left_) return out(`${leader} won ${Math.abs(lead)}&${left_}`);
+  if (thru === holeCount) return out(lead === 0 ? "Halved" : `${leader} won ${Math.abs(lead)} UP`);
+  return out(`Thru ${thru}, ${lead === 0 ? "All square" : `${leader} ${Math.abs(lead)} UP`}`);
 }
 
 /** Prices every bet for this trip. Team bets are left out for individual-only trips. */
@@ -341,6 +375,8 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
   const roundResults = rounds.map((r) => r.matches.map(() => [0, 0, 0])); // every round's matches (owner 2026-12-07)
   // Per match, per run: holes up at the end (left side) and each side's team score for the round's format.
   const matchLeads = rounds.map((r) => r.matches.map(() => [] as number[]));
+  // …and the winner (0 left, 1 right, null halved) with the hole it was decided on.
+  const matchEnds = rounds.map((r) => r.matches.map(() => [] as { win: 0 | 1 | null; hole: number }[]));
   const teamScores = rounds.map((r) => r.matches.map(() => [[], []] as [number[], number[]]));
   let simTeam = [0, 0], simPlayer = players.map(() => 0), simLead = 0;
   // Random pairings for players without one: their own seeded numbers, so the phone and the server agree and no player's
@@ -420,19 +456,22 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
         ? simulatedPressCredits(left.map((p) => holes[p].map((x, h) => x - (match.net ? received[r][p][h] : 0))), right.map((p) => holes[p].map((x, h) => x - (match.net ? received[r][p][h] : 0))))
         : null;
       for (const [from, to, segment] of segments) {
-        let lead = 0, closed: number | null = null;
+        let lead = 0, closed: number | null = null, closedLead: number | null = null, closedAt = to;
         for (let h = from; h < to; h++) {
           if (pressCredits) { lead += pressCredits[h] ?? 0; continue; }
           const score = (p: number) => holes[p][h] - (match.net ? received[r][p][h] : 0);
           const l = Math.min(...left.map(score)), rr = Math.min(...right.map(score));
           lead += l < rr ? 1 : l > rr ? -1 : 0;
-          if (closed === null && Math.abs(lead) > to - h - 1) closed = Math.abs(lead);
+          if (closed === null && Math.abs(lead) > to - h - 1) { closed = Math.abs(lead); closedLead = lead; closedAt = h + 1; }
         }
         if (from === 0 && to === 18) { simLead = Math.max(simLead, closed ?? Math.abs(lead)); leadHere = Math.max(leadHere, closed ?? Math.abs(lead)); }
         if (from === 0 && to === 18 && at >= 0) {
           const index = at;
           roundResults[r][index][lead > 0 ? 0 : lead < 0 ? 2 : 1]++;
-          matchLeads[r][index].push(lead);
+          // The margin is what it was when the match was decided (owner 2026-12-20): a 4&3 stays 4 even if the
+          // other side wins the holes played after it.
+          matchLeads[r][index].push(closedLead ?? lead);
+          matchEnds[r][index].push({ win: lead > 0 ? 0 : lead < 0 ? 1 : null, hole: closedAt });
           const how = teamScoring(match.format, Math.max(left.length, right.length));
           [left, right].forEach((sidePlayers, which) => teamScores[r][index][which].push(teamScore(how, sidePlayers, holes, r, match.net ? received[r] : null)));
         }
@@ -668,21 +707,52 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
       // Margin: spreads for the left side (left + spread beats right), .5 lines between 3% and 97%.
       const leads = Float64Array.from(matchLeads[r][i]).sort() as unknown as number[];
       const margins: SpreadLine[] = [];
-      const top = leads.length ? Math.ceil(Math.max(Math.abs(leads[0]), Math.abs(leads[leads.length - 1]))) + 0.5 : 0.5;
+      // Decided (every run ends the same way): every line up to 10&8 stays, at 0 or 1, so slips on any line pay out
+      // (owner 2026-12-20: a line that went past 97% used to vanish, leaving its slips with nothing to settle on).
+      const decided = leads.length > 0 && leads[0] === leads[leads.length - 1];
+      const top = decided ? 10.5 : leads.length ? Math.ceil(Math.max(Math.abs(leads[0]), Math.abs(leads[leads.length - 1]))) + 0.5 : 0.5;
       for (let spread = -top; spread <= top; spread += 1) {
         const chanceA = leads.length ? countAbove(leads, -spread) / leads.length : 0.5;
-        if (chanceA >= 0.03 && chanceA <= 0.97) margins.push({ spread, chanceA });
+        if (decided || (chanceA >= 0.03 && chanceA <= 0.97)) margins.push({ spread, chanceA });
       }
+      // Ends By: each side wins and it's over by hole N (N + .5 lines from 9.5 to 17.5), 3%–97% unless decided.
+      const ends = matchEnds[r][i], holes = rounds[r].course.par.length || 18;
+      const endDecided = ends.length > 0 && ends.every((e) => e.win === ends[0].win && e.hole === ends[0].hole);
+      const endsBy = ([0, 1] as const).map((side) => {
+        const lines: EndLine[] = [];
+        for (let hole = Math.ceil(holes / 2); hole < holes; hole++) {
+          const chance = ends.length ? ends.filter((e) => e.win === side && e.hole <= hole).length / ends.length : 0;
+          if (endDecided || (chance >= 0.03 && chance <= 0.97)) lines.push({ line: hole + 0.5, chance });
+        }
+        return lines;
+      }) as [EndLine[], EndLine[]];
+      const favorite: 0 | 1 = roundResults[r][i][0] >= roundResults[r][i][2] ? 0 : 1;
+      const favLines = endsBy[favorite];
+      const defaultEnd = favLines.length ? favLines.reduce((b, l) => Math.abs(l.chance - 0.5) < Math.abs(b.chance - 0.5) ? l : b).line : undefined;
       const defaultMargin = margins.length ? margins.reduce((b, l) => Math.abs(l.chanceA - 0.5) < Math.abs(b.chanceA - 0.5) ? l : b).spread : 0.5;
       const team = (samples: number[], sideName: string): MatchTeamLine => {
         const line = nearMiddleLine(samples, 0);
         return { name: sideName, line, over: samples.filter((v) => v > line).length / (samples.length || 1), lines: lineRange(samples, 0, line) };
       };
+      const state = matchState(match, setup, r, rounds[r].course.par.length, match.net ? received[r] : null);
+      const shownMargins = margins.length ? margins : [{ spread: 0.5, chanceA: 0.5 }];
+      const sideOf = (ids: string[], fallback: 0 | 1): MatchSide => {
+        const team = players.find((p) => p.id === ids[0])?.team ?? fallback;
+        return { team, teamName: setup.teamNames[team] || `Team ${team + 1}`, players: ids.map(name) };
+      };
       return {
-        left: leftName, right: rightName,
-        status: matchStatus(match, setup, r, rounds[r].course.par.length, match.net ? received[r] : null),
-        chances: roundResults[r][i].map((c) => c / n) as [number, number, number],
-        format: how, margins: margins.length ? margins : [{ spread: 0.5, chanceA: 0.5 }], defaultMargin,
+        left: leftName, right: rightName, sides: [sideOf(match.left, 0), sideOf(match.right, 1)],
+        status: state.text,
+        // Decided (owner 2026-12-21: "a team won the match … it still shows the bet open with pretty even odds"): the
+        // result the card shows, not the model's guess at a missing partner's holes; its bets close.
+        chances: state.result !== null ? [0, 1, 2].map((o) => (o === state.result ? 1 : 0)) as [number, number, number] : roundResults[r][i].map((c) => c / n) as [number, number, number],
+        // Margin: final only once every card is in (a blank card can still change how much it was won by).
+        format: how, margins: state.result !== null && state.complete ? shownMargins.map((l) => ({ ...l, chanceA: state.lead + l.spread > 0 ? 1 : 0 })) : shownMargins, defaultMargin,
+        // Ends By: the loser's lines lose; the winner's lines from the certain closing hole on win; earlier ones stay
+        // open while a card is blank (the match may have been over sooner), else they lose.
+        endsBy: state.result === null ? endsBy : endsBy.map((lines, side) => lines.map((l) => ({ ...l,
+          chance: state.result !== (side ? 2 : 0) ? 0 : l.line >= state.closedAt ? 1 : state.complete ? 0 : l.chance }))) as [EndLine[], EndLine[]],
+        favorite, ...(defaultEnd !== undefined ? { defaultEnd } : {}), ...(state.result !== null ? { decided: true } : {}), ...(state.result !== null && state.complete ? { complete: true } : {}),
         teams: [team(teamScores[r][i][0], leftName), team(teamScores[r][i][1], rightName)],
       };
     }) });

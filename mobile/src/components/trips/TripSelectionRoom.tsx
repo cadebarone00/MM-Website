@@ -34,6 +34,9 @@ import { colors as defaultColors, maroonMastersColors, fonts, gutter, lift, minT
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { FadeLine, GoldBox } from "./GoldBox.tsx";
 import { teamPaint } from "./teamPaint.ts";
+import { SlideToSubmit } from "./SlideToSubmit.tsx";
+import { showToast } from "~/components/Toast.tsx";
+import { quietPushes } from "~/lib/push.ts";
 import { FitSelectionCourse } from "./FitSelectionCourse.tsx";
 import { newSelectionReveals, selectionSpotKey } from "~/lib/selectionReveals.ts";
 
@@ -49,7 +52,7 @@ export const roundsTitle = (numbers: number[]) => numbers.length <= 1 ? `Round $
 /**
  * The Match Selection Room in the app (website TripMatchDraftRoom with a saved trip, project_specs.md Golf Trips part
  * 2e): the countdown / day and time, the VS board (one row per match, its tee time, Team A VS Team B), the round picker,
- * Submit (Response rounds) / Lock in (Ranks rounds), the organizer's Start now / Randomize / Reset / Confirm Selections,
+ * Slide To Submit on the players card (Response: each turn; Ranks: the whole ranking), the organizer's Start now / Randomize / Reset / Confirm Selections,
  * and the Players pull-up for the box being filled. Every rule is the shared lib's; the server decides each action.
  */
 export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, teamColors, onClose, onSettings, onGoToMatches, embedded = false, mock = false }: {
@@ -348,6 +351,27 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
     ? boxData.spots.filter((s) => s.team === team).length >= boxData.rounds.reduce((sum, r) => sum + r.matches * r.perSide, 0)
     : (data?.spots.filter((s) => s.team === team).length ?? 0) >= (round ? round.matches * round.perSide : Infinity);
 
+  // Picks ready to send (owner 2026-12-20, no Submit buttons): the single / pairing on turn is filled, or a whole ranking is.
+  // They show as a slider on top of the players card; sliding it locks them.
+  const ready: { key: string; label: string; action: Record<string, unknown> } | null = (() => {
+    if (!active || !data || !viewer || !round) return null;
+    if (round.type === "Response" && data.turn && canActFor(data.turn.team)) {
+      const { match, team } = data.turn;
+      return data.spots.filter((s) => s.match === match && s.team === team).length >= round.perSide
+        ? { key: `${roundKey}:${match}:${team}`, label: round.perSide === 1 ? "Slide To Submit Pick" : "Slide To Submit Picks", action: { action: "submit" } } : null;
+    }
+    const team = round.type === "Ranks" ? ([0, 1] as const).find((t) => canActFor(t) && !data.locked[t] && teamFull(t)) : undefined;
+    return team === undefined ? null : { key: `ranks:${team}`, label: mock ? `Slide To Submit ${label(team)}` : "Slide To Submit Picks", action: { action: "lock", team } };
+  })();
+  const readyKey = ready?.key ?? null;
+  // On the clock (owner 2026-12-20): a toast here; anywhere else it's a phone notification (server: pushSelectionClocks).
+  const clockKey = mock || !active || !data || !viewer || !round ? null
+    : round.type === "Response" ? (data.turn && canActFor(data.turn.team) ? `${roundKey}:${data.turn.match}:${data.turn.team}` : null)
+    : round.type === "Ranks" ? (([0, 1] as const).some((t) => canActFor(t) && !data.locked[t]) ? "ranks" : null) : null;
+  useEffect(() => { if (clockKey) showToast("You're On The Clock"); }, [clockKey]);
+  useEffect(() => { if (mock) return; quietPushes("selectionPick"); return () => quietPushes(null); }, [mock]);
+  useEffect(() => { if (readyKey && levelRef.current === 0) snapRef.current(1); }, [readyKey]);
+
   const box = (match: number, team: Side, slot: number, key = roundKey ?? "") => {
     const spot = spotAt(match, team, slot, key);
     const who = spot?.profileId ? member(spot.profileId) : undefined;
@@ -429,15 +453,10 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
             const v = views[key], src = rounds.find((r) => r.key === key);
             const board = v?.round ?? (src ? { matches: src.matches, perSide: src.perSide ?? 1, type: src.type } : key === roundKey ? boardRound : null);
             if (!board) return null;
-            const turnGroup = v?.turn ? v.spots.filter((s) => s.match === v.turn!.match && s.team === v.turn!.team) : [];
             return <Fragment key={key}>
             {pageRounds.length > 1 && <Text style={styles.roundSection} accessibilityRole="header">Round {src?.number}</Text>}
             {Array.from({ length: board.matches }, (_, match) => <GoldBox key={match} outline="none" corner={0} style={styles.vsRow}>
             <View style={styles.vsMatchHead}><Text style={styles.vsLabel}>{rounds.find((r) => r.key === key)?.groups ? "Group" : "Match"} {match + 1}</Text><Text style={styles.matchTeeTime}>{teeFor(match, key)}</Text>
-              {!mock && activeIn(key) && v?.round.type === "Response" && v.turn?.match === match && viewer && canActFor(v.turn.team) &&
-                <Pressable accessibilityRole="button" accessibilityLabel={v.round.perSide === 1 ? "Submit single" : "Submit pairing"} disabled={live.busy || turnGroup.length < v.round.perSide}
-                  onPress={() => { setTarget(null); snapSheet(0); void live.act({ action: "submit" }); }}
-                  style={[styles.matchSubmit, v.turn.team === 0 ? styles.matchSubmitLeft : styles.matchSubmitRight, (live.busy || turnGroup.length < v.round.perSide) && styles.dim]}><Text style={styles.matchSubmitText}>Submit</Text></Pressable>}
             </View>
             <View style={styles.vsLine}>
               <View style={styles.vsSide}>{Array.from({ length: board.perSide }, (_, slot) => box(match, 0, slot, key))}</View>
@@ -450,9 +469,6 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
           {/* A finished mock has nothing to confirm: clear it and go again (owner 2026-12-20). */}
           {mock && !showSelectionMade && data?.completed && <Pressable accessibilityRole="button" onPress={() => { followed.current = null; mockLive.clear(); setTarget(null); snapSheet(0); if (pageRounds[0]) setRoundKey(pageRounds[0].key); }} style={[styles.confirm, { alignSelf: "center" }]}><Text style={styles.confirmText}>Clear Selection</Text></Pressable>}
           {!showSelectionMade && data?.completed && !data.confirmed && !viewer?.isOrganizer && <Text style={styles.status}>Waiting for Organizer</Text>}
-          {active && round?.type === "Ranks" && viewer && ([0, 1] as const).filter((team) => canActFor(team) && !data?.locked[team]).map((team) =>
-            <Pressable key={team} accessibilityRole="button" disabled={live.busy || !teamFull(team)} onPress={() => { setTarget(null); snapSheet(0); void live.act({ action: "lock", team }); }}
-              accessibilityLabel={`Submit ${label(team)} selections`} style={[styles.confirm, { alignSelf: "center" }, (live.busy || !teamFull(team)) && styles.dim]}><Text style={styles.confirmText}>Submit{viewer.isOrganizer ? ` ${label(team)}` : ""}</Text></Pressable>)}
         </ScrollView>
 
         {/* Owner 2026-12-16: players who aren't captains just watch: no Players list. */}
@@ -473,6 +489,11 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
             </View>
           </View>
           {sheetLevel > 0 && <>
+            {ready && <SlideToSubmit key={ready.key} label={ready.label} disabled={live.busy} onSubmit={async () => {
+              const saved = await live.act(ready.action);
+              if (saved) { setTarget(null); snapSheet(0); }
+              return !!saved;
+            }} />}
             <View style={styles.teamTabs} accessibilityRole="tablist">{([0, 1] as const).map(team => <Pressable key={team} accessibilityRole="tab" accessibilityLabel={`${label(team)} available players`} accessibilityState={{ selected: playerTeam === team }}
               onPress={() => setPlayerTeam(team)} style={[styles.teamTab, playerTeam === team && { borderColor: paint[team].glow, backgroundColor: "rgba(255,255,255,0.08)" }]}><Text style={styles.columnTitle} numberOfLines={1}>{label(team)}</Text></Pressable>)}</View>
             {target?.team === playerTeam && spotAt(target.match, target.team, target.slot)?.profileId && <Pressable accessibilityRole="button" disabled={live.busy} onPress={() => void live.act({ action: "remove", round: roundKey, ...target })}><Text style={styles.link}>Clear this spot</Text></Pressable>}
@@ -894,10 +915,6 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   matchList: { flexGrow: 1, justifyContent: "space-between", marginTop: 6, gap: 12 },
   vsRow: { marginHorizontal: -gutter, paddingHorizontal: gutter, paddingVertical: 10, gap: 6 },
   vsMatchHead: { alignItems: "center" },
-  matchSubmit: { position: "absolute", top: 0, width: "50%", minHeight: 36, alignItems: "center", justifyContent: "center" },
-  matchSubmitLeft: { left: 0 },
-  matchSubmitRight: { right: 0 },
-  matchSubmitText: { overflow: "hidden", paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.pill, backgroundColor: colors.goldBright, fontFamily: fonts.bold, fontSize: 12, color: colors.maroon900 },
   vsLabel: { fontFamily: fonts.bold, fontSize: 13, color: colors.boardGold },
   matchTeeTime: { fontFamily: fonts.regular, fontSize: 12, color: "#ffffff" },
   vsLine: { flexDirection: "row", alignItems: "center", gap: 8 },

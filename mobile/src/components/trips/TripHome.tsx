@@ -47,17 +47,19 @@ import type { TripStatsView } from "./TripStats.tsx";
 import { TeamEditSheet, type TeamEdit } from "./TeamEditSheet.tsx";
 import { TeamGrip, type DropTeam } from "./TeamDrag.tsx";
 import { FadeLine, GoldBox } from "./GoldBox.tsx";
+import { teamsAreSaved } from "@/lib/platform/teamsSaved";
 import { teamPaint, type TeamPaint } from "./teamPaint.ts";
 
 /**
  * Trip Home (project_specs.md Golf Trips part 2c), drawn from the shared lib/platform/tripHome.ts view: the maroon head
  * (Your trip to … + dates, the Big Board), Balata Live, Players / Teams with the invite link, Competition.
  */
-export function TripHome({ view, invite, setup, basis, playerStats = false, tripStats, onOpenItinerary, onOpenFlights, onSettings, onMatchSettings, onRoom, onOpenLive, startRound = null, startRoundReady = false, onStartRound, scoringRound = null, onOpenScoring, onCompetitionLayout, profileIdOf, roleActionsFor, onPlace, onEditTeam, suspended = null, liveSettings = null }: {
+export function TripHome({ view, invite, setup, basis, playerStats = false, tripStats, onOpenItinerary, onOpenFlights, onSettings, onMatchSettings, onRoom, onOpenLive, startRound = null, startRoundReady = false, onStartRound, scoringRound = null, onOpenScoring, onCompetitionLayout, profileIdOf, roleActionsFor, onPlace, onEditTeam, onLockTeams, suspended = null, liveSettings = null }: {
   view: TripHomeView;
   /** Press-and-hold → Assign / Remove Captain, Co-captain, Co-Organizer (organizer + captains only; lib/useTripRoleMenu.ts). */
   roleActionsFor?: (name: string) => HoldAction[];
   /** Organizer: drag a player to a team, or off their team (null). True when it saved. */ onPlace?: (name: string, team: DropTeam) => Promise<boolean>;
+  /** Organizer: lock / unlock the teams. True when it saved. */ onLockTeams?: (lock: boolean) => Promise<boolean>;
   /** Organizer: a team's name and color. True when it saved. */ onEditTeam?: (team: 0 | 1, edit: TeamEdit) => Promise<boolean>;
   /** A trip member's account id by name (press-and-hold → Message). */ profileIdOf?: (name: string) => string | null;
   /** The trip's Player Stats setting: the player card shows their trip and game numbers when it's on. */
@@ -71,7 +73,7 @@ export function TripHome({ view, invite, setup, basis, playerStats = false, trip
   /** My Day taps (owner 2026-12-14): straight to Start round / my live scoring, each only for the round it is for (else the Golf tab / my card). */
   startRound?: number | null; startRoundReady?: boolean; onStartRound?: () => void; scoringRound?: number | null; onOpenScoring?: () => void;
   /** Round Moments Step 5a: "Rain delay" etc. while play is suspended (golf box note line). */ suspended?: string | null;
-  /** The organizer's Live Round settings box, under the golf box (null for everyone else). */ liveSettings?: React.ReactNode;
+  /** The organizer's Live Round settings gear, in the golf box (null for everyone else). */ liveSettings?: React.ReactNode;
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -110,13 +112,14 @@ export function TripHome({ view, invite, setup, basis, playerStats = false, trip
       <BigBoard beforeLive={/* My Performance (owner 2026-12-14 from the Golf tab; 2026-12-16 above Balata Live). */
         <TripMyPerformance match={view.match} schedule={view.draft} structure={view.structure} viewerName={view.viewerName} setup={setup} basis={basis} tripStats={tripStats} showStats={playerStats} />}
         golf={<View style={{ gap: 10 }}><TripGolfBox box={view.golf} paint={teamPaint(setup)} startRound={startRound} startReady={startRoundReady} onStartRound={onStartRound}
-        scoringRound={scoringRound} onOpenScoring={onOpenScoring} onOpenMatch={(round, matchIndex) => setMatchOpen({ round, matchIndex })} suspended={suspended} />{liveSettings}</View>} score={null} mine={mine} onOpenMine={openMine} highlights={view.highlights} mom={view.mom} slides={view.slides} paint={teamPaint(setup)} startRound={startRoundReady ? startRound : null} onStartRound={onStartRound}
+        scoringRound={scoringRound} onOpenScoring={onOpenScoring} onOpenMatch={(round, matchIndex) => setMatchOpen({ round, matchIndex })} suspended={suspended} gear={liveSettings} /></View>} score={null} mine={mine} onOpenMine={openMine} highlights={view.highlights} mom={view.mom} slides={view.slides} paint={teamPaint(setup)} startRound={startRoundReady ? startRound : null} onStartRound={onStartRound}
         onOpen={(slide) => slide.opens === "flights" ? onOpenFlights() : onOpenItinerary()} live={{ path: view.livePath, tripName: view.tripName, onView: onOpenLive, tripId: invite.tripId }} />
       {view.drafts && <TripHomeDrafts drafts={view.drafts} hasTeams={!!view.roster.teams} isOrganizer={view.runsTrip} onSettings={onSettings} onMatchSettings={onMatchSettings} onRoom={onRoom}
         onGroup={invite.tripId ? () => setGrouping(true) : undefined} />}
       {grouping && invite.tripId && view.drafts?.match && <MatchGroupsSheet tripId={invite.tripId} onClose={() => setGrouping(false)}
         rounds={view.drafts.match.rounds.map((r) => ({ key: r.key, number: r.number, course: r.course, date: r.date, box: r.box, locked: !!(r.played || r.locked || r.live), format: r.format }))} />}
       <Roster players={view.roster.players} teams={view.roster.slots} unassigned={view.roster.unassigned} allotted={view.roster.allotted} onPick={setPicked} onPlace={view.runsTrip && view.roster.slots?.length === 2 ? onPlace : undefined} onEditTeam={view.runsTrip && view.roster.slots?.length === 2 ? onEditTeam : undefined} paint={teamPaint(setup)}
+        onLock={view.runsTrip && view.roster.slots?.length === 2 && (!setup?.teamSelection || setup.teamSelection === "Manual") ? onLockTeams : undefined} locked={teamsAreSaved(setup)}
         invite={!view.roster.showInvite ? null : invite.state.status === "hidden" ? (invite.tripId ? <InviteFriends kind="trip" id={invite.tripId} /> : null)
           : <InviteBox state={invite.state} fresh={invite.fresh} tripName={view.tripName} tripId={invite.tripId} />} />
       {picked && <HomePlayerCard key={picked} match={view.match} name={picked} showStats={playerStats} tripStats={tripStats} onClose={() => setPicked(null)} />}
@@ -592,7 +595,7 @@ function OpenRow({ index, half = false }: { index: number; half?: boolean }) {
   );
 }
 
-function Roster({ players, teams: savedTeams, unassigned: savedUnassigned, allotted, invite, onPick, onPlace, onEditTeam, paint }: { onPlace?: (name: string, team: DropTeam) => Promise<boolean>; onEditTeam?: (team: 0 | 1, edit: TeamEdit) => Promise<boolean>; paint: [TeamPaint, TeamPaint]; players: HomeRosterPlayer[]; teams: HomeTeamSlots[] | null; unassigned: HomeRosterPlayer[]; allotted: number | null; invite: React.ReactNode; onPick: (name: string) => void }) {
+function Roster({ players, teams: savedTeams, unassigned: savedUnassigned, allotted, invite, onPick, onPlace, onEditTeam, onLock, locked, paint }: { onLock?: (lock: boolean) => Promise<boolean>; locked: boolean; onPlace?: (name: string, team: DropTeam) => Promise<boolean>; onEditTeam?: (team: 0 | 1, edit: TeamEdit) => Promise<boolean>; paint: [TeamPaint, TeamPaint]; players: HomeRosterPlayer[]; teams: HomeTeamSlots[] | null; unassigned: HomeRosterPlayer[]; allotted: number | null; invite: React.ReactNode; onPick: (name: string) => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   // Just dragged: shown in the new place straight away, until the saved trip says the same (or the save fails).
@@ -602,6 +605,7 @@ function Roster({ players, teams: savedTeams, unassigned: savedUnassigned, allot
     const spots = JSON.parse(savedSpots) as Record<string, DropTeam>;
     setMoved((m) => Object.fromEntries(Object.entries(m).filter(([name, team]) => name in spots && spots[name] !== team)));
   }, [savedSpots]);
+  const [locking, setLocking] = useState(false);
   const movers = [...savedUnassigned, ...(savedTeams ?? []).flatMap((team) => team.players)].filter((p) => moved[p.name] !== undefined).map((p) => ({ ...p, captain: false, coCaptain: false }));
   const unassigned = [...savedUnassigned.filter((p) => moved[p.name] === undefined), ...movers.filter((p) => moved[p.name] === null)];
   const teams = savedTeams?.map((team, t) => {
@@ -631,6 +635,12 @@ function Roster({ players, teams: savedTeams, unassigned: savedUnassigned, allot
           {Array.from({ length: team.open }, (_, n) => <OpenRow key={`open-${n}`} index={team.players.length + n} half />)}
         </View>)}
         </View>
+        {/* Organizer / co-organizers, once everyone is on a team (owner 2026-12-20). Locked: nobody can be dragged until Unlock. */}
+        {onLock && (locked || (!unassigned.length && teams.every((team) => team.players.length > 0))) && <Pressable accessibilityRole="button" disabled={locking || Object.keys(moved).length > 0}
+          onPress={() => { setLocking(true); void onLock(!locked).finally(() => setLocking(false)); }} style={({ pressed }) => [styles.lockTeams, (pressed || locking) && { opacity: 0.6 }]}>
+          <SymbolView name={locked ? "lock.open" : "lock"} size={15} tintColor={colors.goldBright} />
+          <Text style={styles.lockTeamsText}>{locked ? "Unlock Teams" : "Lock Teams"}</Text>
+        </Pressable>}
       </Section>
     );
   }
@@ -812,6 +822,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   // Teams side by side (owner 2026-12-20); a trip with more than two wraps, two to a line.
   teamColumns: { marginTop: 12, flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 16 },
   teamColumn: { width: "48%" },
+  lockTeams: { marginTop: 16, minHeight: minTap, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: radius.control, borderWidth: 1, borderColor: colors.goldBright },
+  lockTeamsText: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   playerHalf: { gap: 8 },
   teamNameRow: { flexDirection: "row", alignItems: "center", gap: 7, alignSelf: "flex-start", maxWidth: "100%" },
   teamLabel: { fontFamily: fonts.bold, fontSize: 14, color: colors.avatarGold },

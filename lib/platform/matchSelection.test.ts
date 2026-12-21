@@ -71,8 +71,8 @@ test("a pending pick is seen by whoever placed it and that team's other captain 
 test("both teams need their own captain to start, and an organizer selects only as captain", () => {
   const r = round("Response");
   const start = { action: "start" } as const;
-  assert.match(applySelection(r, rosters, null, org, start, T0, Math.random, ["a1", null]).error!, /captain on each team/);
-  assert.match(applySelection(r, rosters, null, org, start, T0, Math.random, ["b1", "b1"]).error!, /captain on each team/);
+  assert.match(applySelection(r, rosters, null, org, start, T0, Math.random, ["a1", null]).error!, /needs a captain/);
+  assert.match(applySelection(r, rosters, null, org, start, T0, Math.random, ["b1", "b1"]).error!, /needs a captain/);
   const s = ok(applySelection(r, rosters, null, org, start, T0, Math.random, ["a1", "b1"]));
   const pick = { action: "place", match: 0, team: 0, slot: 0, player: "a3" } as const;
   assert.match(applySelection(r, rosters, s, org, pick, T0).error!, /captain/);
@@ -91,7 +91,9 @@ test("Response timers: an expired turn is filled at random from that team (keepi
   assert.ok(state.spots.every(spot => spot.submitted));
   assert.ok(group(1).every(spot => spot.profileId.startsWith("b")), "only Team B's players fill Team B");
   assert.equal(events.length, 2);
-  assert.deepEqual(responseTurn(r, state.spots), { match: 1, team: 1, opening: true });
+  // Match 2: each team has exactly its last pair left, so it fills itself (owner 2026-12-20).
+  assert.equal(responseTurn(r, state.spots), null);
+  assert.deepEqual(state.spots.filter(spot => spot.match === 1).map(spot => spot.profileId).sort(), ["a1", "a2", "a3", "a4", "b1", "b2", "b3", "b4"].filter(id => !state.spots.some(spot => spot.match === 0 && spot.profileId === id)).sort());
 });
 
 test("Ranks: hidden from the other team until both lock in (or time runs out); a locked team can't change", () => {

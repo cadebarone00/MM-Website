@@ -5,14 +5,15 @@ import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { matchDraftRounds } from "@/lib/platform/matchDraft";
 import type { SelectionMember } from "@/lib/platform/matchSelection";
-import { boxStateFromJson, type BoxState } from "@/lib/platform/matchSelectionBox";
+import { boxStateFromJson, boxTurn, sessionWithLayouts, type BoxState } from "@/lib/platform/matchSelectionBox";
 import { boxSessionFrom, runBoxRequest, storedBoxType } from "@/lib/platform/matchSelectionBoxRun";
 import { loadPlayedTripRound } from "@/lib/platform/tripScoringServer";
 import { standingsOrder } from "@/lib/platform/tripStandingsOrder";
 import { selectionRoomTeams, selectionSourceRounds } from "@/lib/platform/matchSelectionSetup";
 import { startedBoxes } from "@/lib/platform/matchSelectionBoxes";
 import { pushMatchesSet } from "@/lib/notifications/eventPushes";
-import { pushMatchDraftLive } from "@/lib/notifications/tripPushes";
+import { pushMatchDraftLive, pushSelectionClocks } from "@/lib/notifications/tripPushes";
+import { newClocks, onTheClock } from "@/lib/platform/onTheClock";
 import { signalsTrip } from "@/lib/platform/tripLiveSignal";
 import { refreshPredictOddsAfter } from "@/lib/platform/predictOddsServer";
 import { refreshTripCardOddsAfter } from "@/lib/platform/tripCardOddsServer";
@@ -64,6 +65,11 @@ async function standingsFor(loaded: Loaded): Promise<string[]> {
   return standingsOrder(played.flatMap(load => load?.status === "ok" ? [load.scoring] : []), loaded.memberIds);
 }
 
+const boxClocks = (loaded: Loaded, state: BoxState | null) => onTheClock(`box:${loaded.session.id}`, {
+  type: loaded.session.type, started: state?.startedAt ?? null, completed: !!state?.completedAt, locked: state?.locked ?? [null, null],
+  turn: state && loaded.session.type === "Response" ? boxTurn(sessionWithLayouts(loaded.session, state), state.spots) : null,
+});
+
 async function handle(loaded: Loaded, action: Record<string, unknown> | null) {
   const standings = loaded.session.type === "Standings" && action?.action === "start" ? await standingsFor(loaded) : undefined;
   const out = runBoxRequest({ ...loaded, action: action as never, now: Date.now(), standings });
@@ -76,6 +82,8 @@ async function handle(loaded: Loaded, action: Record<string, unknown> | null) {
       { status: error.code === "40001" ? 409 : error.code === "42501" ? 403 : error.code === "22023" ? 400 : missing(error.code) ? 503 : 500 });
     // "Your match(es) are set" (owner 2026-12-06): the organizer's final Confirm (Manual or a finished selection).
     const confirmed = out.state as BoxState | null;
+    // Owner 2026-12-20: whoever just went on the clock (a start, a submit, a lock, a timer) hears it.
+    if (!error) pushSelectionClocks(loaded.tripId, newClocks(boxClocks(loaded, loaded.state), boxClocks(loaded, confirmed)), loaded.captains);
     // Owner 2026-12-16: the organizer's Start (or Randomize) tells everyone on the trip.
     if (!error && (action?.action === "start" || action?.action === "randomize")) pushMatchDraftLive(loaded.tripId, loaded.memberIds, loaded.viewer.profileId);
     // Owner 2026-12-17: new matchups → Predict works out their odds and match bets straight away (not at the next score).

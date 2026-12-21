@@ -469,6 +469,12 @@ export const NOTIFICATION_CATALOG = [
     { title: "Your turn to pick", body: "Make your pick in the {Trip} draft." },
     { title: "Pick time", body: "The {Trip} draft is waiting on you." },
   ] },
+  // Owner 2026-12-20: a captain on the clock in Match Selection hears it anywhere but the room (the room shows a toast).
+  { kind: "selectionPick", name: "On the clock in Match Selection", switch: "yourPick", icon: "timer", audience: "The captain and co-captains of the team on the clock", trigger: "My team goes on the clock in Match Selection", link: `${TRIP}#draft`, surfaces: ALL, approved: true, wording: [
+    { title: "You're on the clock ⏱️", body: "{Trip} match selection" },
+    { title: "Your pick", body: "{Trip} match selection" },
+    { title: "On the clock", body: "{Trip} match selection" },
+  ] },
   // ---------- Predict (owner 2026-12-08) ----------
   { kind: "predictWhale", name: "Whale bet on you", switch: "predict", icon: "flame", audience: "The player a big bet is about", trigger: "Someone puts 200+ coins on one bet about me (not my own bet)", link: `${TRIP}/predict/{Bet}/{Outcome}`, surfaces: ["phone", "banner"], approved: true, wording: [
     { title: "🐋 Whale alert", body: "Someone put {Coins} coins {Pick}." },
@@ -570,7 +576,7 @@ export const NOTIFICATION_LEVELS: { id: NotificationLevel; label: string }[] = [
 const IMPORTANT = new Set(["teeTime", "startRound", "cardReminder", "opponentSubmitted", "cardMismatch", "leagueTeeTime", "matchSet", "matchesSet", "teamsSet", "teamRole", "organizerOffer", "teamTrade", "teamMove", "teamsChanged",
   "tripJoined", "tripInviteAccepted", "tripMemberRemoved", "friendRequestAccepted",
   "invited", "pastTripInvited", "roundAppealed", "roundAppealAnswered", "tourneyInvited", "leagueInvited", "roundInvite", "playTeeReminder", "playInviteReminder", "joinRequest", "requestAccepted", "requestDeclined", "linkRequest",
-  "planInvite", "planAssigned", "planChanged", "planCancelled", "travel", "draftStarting", "draftLive", "matchDraftLive", "matchesNotSet", "yourPick", "friendRequest", "directMessage"]);
+  "planInvite", "planAssigned", "planChanged", "planCancelled", "travel", "draftStarting", "draftLive", "matchDraftLive", "matchesNotSet", "yourPick", "selectionPick", "friendRequest", "directMessage"]);
 const BIG = new Set(["roundFinal", "tourneyResults", "leagueResults", "highlight", "predictWhale", "predictChallenge"]);
 /** Which group a type is in. */
 export const levelOf = (kind: string): "important" | "big" | "all" | "always" => kind === "announcement" ? "always" : IMPORTANT.has(kind) ? "important" : BIG.has(kind) ? "big" : "all";

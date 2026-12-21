@@ -107,7 +107,11 @@ export function RoundsTab({ profile, mine = false, onChanged, openLatest, onOpen
   const pairs = useMemo(() => nineHolePairs(rounds), [rounds]);
   const options = useMemo(() => roundFilterOptions(rounds), [rounds]);
   const shown = useMemo(() => filteredProfileRounds(rounds, { period, course, category }), [rounds, period, course, category]);
-  const todaysRounds = rounds.filter(r => r.datePlayed.slice(0, 10) === today && !(liveRound && (r.id === liveRound.sourceId || r.personalRoundId === liveRound.sourceId || r.tripRoundId === liveRound.sourceId || r.editionRoundId === liveRound.sourceId)));
+  // The round just finished shows once (owner 2026-12-20: Pete's round showed twice): a Play round's saved copy is keyed
+  // "personal:<player>:<live round id>", so it's the live card's round even though no id field equals it.
+  const isLiveRound = (r: ProfileHistoryRound) => !!liveRound && (r.id === liveRound.sourceId || r.personalRoundId === liveRound.sourceId || r.tripRoundId === liveRound.sourceId || r.editionRoundId === liveRound.sourceId
+    || (liveRound.kind === "play" && r.id.endsWith(`:${liveRound.sourceId}`)));
+  const todaysRounds = rounds.filter(r => r.datePlayed.slice(0, 10) === today && !isLiveRound(r));
   const history = shown.filter(r => r.datePlayed.slice(0, 10) !== today);
   if (profile.rounds.status === "unavailable") return <GoldBox outline="none" style={styles.darkSection}><Text style={styles.muted}>Rounds can&apos;t be loaded right now.</Text></GoldBox>;
   return (

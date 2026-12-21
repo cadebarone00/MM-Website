@@ -1,7 +1,7 @@
 import * as Crypto from "expo-crypto";
 import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
 import { acceptedMembers } from "@/lib/platform/golfTripMembers";
-import { moveToTeamPatch, teamOf } from "@/lib/platform/teamsSaved";
+import { lockTeamsPatch, moveToTeamPatch, teamOf } from "@/lib/platform/teamsSaved";
 import { apiRaw } from "./api.ts";
 
 /** Trip Home's team changes (owner 2026-12-20). Each reads the latest settings, changes only its part and saves with that revision. Null = saved, else why not. */
@@ -44,3 +44,7 @@ export const editTeam = (tripId: string, team: 0 | 1, edit: { name?: string; col
     ...(edit.color ? { teamColors: [0, 1].map((t) => t === team ? edit.color : typeof colors[t] === "string" ? colors[t] : null) } : {}),
   };
 });
+
+/** Locks or unlocks the teams. Locking tells each player their team (the server sends it). */
+export const lockTeams = (trip: SavedGolfTrip, lock: boolean): Promise<string | null> => saveTeams(trip.trip.id, async (latest) =>
+  lockTeamsPatch(latest, acceptedMembers(trip.members), lock) ?? "The teams changed on another device. Try again.");

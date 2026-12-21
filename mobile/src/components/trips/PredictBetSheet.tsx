@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
-import { Pressable, ScrollView as NativeScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView as NativeScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { noKey, yesNoPool, type Pool } from "@/lib/platform/predictPools";
 import { STAT_LABELS, type StatKey } from "@/lib/platform/predictStats";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { EmptyMoneyBag } from "~/components/trips/EmptyMoneyBag.tsx";
-import { apiGet, apiRaw } from "~/lib/api.ts";
+import { apiRaw } from "~/lib/api.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
@@ -115,11 +115,19 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
   const [log, setLog] = useState<{ name: string; key: string; outcome: number; coins: number; at: number }[] | null>(null);
   const logKeys = pool ? (pool.outcomes.length === 2 ? [pool.key] : [pool.key, ...pool.outcomes.map((_, i) => noKey(pool.key, i))]) : [];
   const totalCoins = logKeys.reduce((sum, key) => sum + (volume[key] ?? []).reduce((a, v) => a + v, 0), 0);
+  const [logLoading, setLogLoading] = useState(false);
   const openLog = () => {
     setLog([]);
     if (sample) return;
-    void apiGet<{ entries?: { name: string; key: string; outcome: number; coins: number; at: number }[] }>(`/api/golf-trips/${tripId}/predict-log?${logKeys.map((k) => `key=${encodeURIComponent(k)}`).join("&")}`)
-      .then((reply) => { if (reply.ok && reply.data.entries) setLog(reply.data.entries); });
+    setLogLoading(true);
+    // apiRaw, not apiGet (owner 2026-12-20: the volume list sat on Loading… forever): the route answers { entries } without
+    // the { ok, data } wrapper apiGet expects, same as predict-candles above.
+    void apiRaw<{ entries?: { name: string; key: string; outcome: number; coins: number; at: number }[]; error?: string }>(`/api/golf-trips/${tripId}/predict-log?${logKeys.map((k) => `key=${encodeURIComponent(k)}`).join("&")}`)
+      .then(({ status, body }) => {
+        setLogLoading(false);
+        if (status === 200 && Array.isArray(body?.entries)) setLog(body.entries);
+        else { setLog(null); Alert.alert("Couldn't load the bets", status === 0 ? "Check your connection." : body?.error || "Try again."); }
+      });
   };
   const sideOf = (e: { key: string; outcome: number }) => {
     if (!pool) return "";
@@ -349,7 +357,7 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
           <View style={styles.logBox}>
             <Text style={styles.title} numberOfLines={1}>{title}</Text>
             {Math.round(totalCoins) === 0 ? <EmptyMoneyBag /> : <NativeScrollView style={{ flex: 1 }}>
-              {log && !log.length && <Text style={styles.tip}>Loading…</Text>}
+              {logLoading && <Text style={styles.tip}>Loading…</Text>}
               {(log ?? []).map((e, i) => <View key={i} style={[styles.logRow, i > 0 && styles.logRule]}>
                 <View style={{ flex: 1, minWidth: 0 }}><Text style={styles.logName} numberOfLines={1}>{e.name}</Text><Text style={styles.tip}>{stamp(e.at)}</Text></View>
                 <Text style={styles.logSide} numberOfLines={1}>{sideOf(e)}</Text>
