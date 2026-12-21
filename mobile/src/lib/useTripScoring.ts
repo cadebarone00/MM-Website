@@ -42,6 +42,9 @@ export function useTripScoring(tripId: string, profileId: string, initial: TripR
     const send = tripScoringTransport(tripId, profileId, apiRaw);
     const engine = tripScoringEngine({ scope: { tripId, profileId, roundNumber: initial.roundNumber }, storage: tripScoringStorage(AsyncStorage), newId: Crypto.randomUUID, now: () => new Date().toISOString(), send,
       onChange: () => { if (mounted.current) setOps([...engine.ops()]); },
+      // The server's card comes back with each send: show it straight away, in the same moment the sent scores leave
+      // the queue. Waiting for a separate re-read showed the old numbers for about a second (owner 2026-12-20).
+      onScoring: (value) => { if (value.roundNumber === initial.roundNumber) apply(value, gate.current.begin()); },
     });
     engineRef.current = engine;
     const sync = async () => { try { await engine.sync(); if (mounted.current) await refresh(); } catch { if (mounted.current) setProblem("Couldn't save scores on this phone. Try again."); } };
@@ -68,8 +71,10 @@ export function useTripScoring(tripId: string, profileId: string, initial: TripR
     setConnected(false);
     try {
       await engine.edit({ tripId, profileId, roundNumber: current.roundNumber, groupId: view.seat.groupId, scoredProfileId, kind, entry, ...(correctionRequestId ? { correctionRequestId } : {}) }, version);
-      await engine.sync(); await refresh();
-    } catch { if (mounted.current) setProblem("Couldn't save scores on this phone. Try again."); }
+    } catch { if (mounted.current) setProblem("Couldn't save scores on this phone. Try again."); return; }
+    // Saved on the phone (it shows straight away); sending runs behind, one at a time, so the card never waits on it
+    // (owner 2026-12-20: no 2-second lock after each tap).
+    void syncRef.current?.();
   }, [tripId, profileId, refresh]);
   const resolve = useCallback(async (key: string, choice: "mine" | "saved") => {
     const engine = engineRef.current; if (!engine) return;
