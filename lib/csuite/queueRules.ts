@@ -29,3 +29,9 @@ export function applyQueueAction(
     }
   }
 }
+
+/** Final review #3: refuse a decision on an item that changed (edit, claim) since the person loaded it. */
+export function staleReason(currentUpdatedAt: string, seenUpdatedAt: string | undefined): string | null {
+  if (!seenUpdatedAt || new Date(currentUpdatedAt).getTime() !== new Date(seenUpdatedAt).getTime()) return "This item changed since you opened it. Refresh to see the latest words.";
+  return null;
+}

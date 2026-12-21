@@ -6,7 +6,7 @@ import { actOnQueueItem, loadBoard, setChecklistItem, setReleaseConfirmed } from
  * HQ → Approvals (docs/superpowers/specs/2026-12-21-ai-csuite-design.md sections 7 and 9). Cade and Cam only:
  * other admins get 404 so the page doesn't exist for them.
  *   GET   today's agents, the waiting queue, history, QC checklist, latest release lines
- *   POST  { op: "queue", id, action: { type, note?, body? } }
+ *   POST  { op: "queue", id, seenUpdatedAt, action: { type, note?, body? } }
  *         { op: "check", slug, done, note? }
  *         { op: "confirm_release", releaseId, sha, confirmed }
  */
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     const action = (body.action ?? {}) as Record<string, unknown>;
     const type = str(action.type);
     if (!["claim", "approve", "send_back", "edit"].includes(type)) return NextResponse.json({ ok: false, error: "Unknown action." }, { status: 400, headers });
-    const result = await actOnQueueItem(str(body.id), { type: type as "claim", actor: who.userId, note: str(action.note) || undefined, body: typeof action.body === "string" ? action.body : undefined });
+    const result = await actOnQueueItem(str(body.id), { type: type as "claim", actor: who.userId, note: str(action.note) || undefined, body: typeof action.body === "string" ? action.body : undefined }, str(body.seenUpdatedAt) || undefined);
     return result.ok ? NextResponse.json({ ok: true }, { headers }) : NextResponse.json({ ok: false, error: result.reason }, { status: 409, headers });
   }
   if (body.op === "check") {

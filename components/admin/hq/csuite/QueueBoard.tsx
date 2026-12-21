@@ -84,7 +84,7 @@ function QueueCard({ item, act }: { item: BoardItem; act: (body: unknown) => Pro
   const [mode, setMode] = useState<"view" | "edit" | "back">("view");
   const [text, setText] = useState(item.body);
   const [note, setNote] = useState("");
-  const send = (action: Record<string, unknown>) => act({ op: "queue", id: item.id, action });
+  const send = (action: Record<string, unknown>) => act({ op: "queue", id: item.id, seenUpdatedAt: item.updatedAt, action });
   return <article style={{ border: "1px solid var(--hq-line)", borderRadius: 6, padding: 14, background: "white", minWidth: 0 }}>
     <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
       <Badge tone="gold">{AGENT_NAMES[item.agent] ?? item.agent}</Badge><small className={s.fine}>{item.kind}</small>

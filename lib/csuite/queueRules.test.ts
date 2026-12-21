@@ -36,3 +36,11 @@ test("editing needs words and keeps the draft waiting with the new words", () =>
   assert.equal(r.ok && r.next.body, "New words.");
   assert.equal(r.ok && r.event.action, "edited");
 });
+
+// Final review #3: approving or editing what you saw. If the item changed since you opened it, you're told to refresh.
+test("an item that changed since you loaded it is refused with a refresh message", async () => {
+  const { staleReason } = await import("./queueRules.ts");
+  assert.equal(staleReason("2026-12-22T13:00:00.000Z", "2026-12-22T13:00:00.000Z"), null);
+  assert.match(staleReason("2026-12-22T13:05:00.000Z", "2026-12-22T13:00:00.000Z") ?? "", /Refresh/);
+  assert.match(staleReason("2026-12-22T13:05:00.000Z", undefined) ?? "", /Refresh/);
+});
