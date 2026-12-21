@@ -14,7 +14,17 @@ export type Pool = { key: string; title: string; outcomes: string[]; chances: nu
 export function poolsFor(market: Market): Pool[] {
   const pools = rawPools(market);
   if (market.kind === "headToHead") return pools.map((p) => (p.key.includes(":today:") ? market.done : p.key.includes(":day:") ? market.dayDone : market.tripDone) ? { ...p, done: true } : p);
-  return market.done ? pools.map((p) => ({ ...p, done: true })) : pools;
+  if (market.done) return pools.map((p) => ({ ...p, done: true }));
+  // A decided match settles on its own (owner 2026-12-21): its winner, margin and Ends By pools, not its team-score lines.
+  if (market.kind === "matches") return pools.map((p) => {
+    // The winner pool once it's certain; a margin / Ends By line once its answer is certain (a blank partner card can
+    // leave how much, or how soon, still open).
+    const m = market.matches[Number(p.key.split(":")[2])];
+    if (!m?.decided || /:t[01]:/.test(p.key)) return p;
+    const line = p.key.split(":").length > 3; // bet:round:match is the winner pool; :m… / :e… are lines
+    return !line || m.complete || p.chances[0] === 0 || p.chances[0] === 1 ? { ...p, done: true } : p;
+  });
+  return pools;
 }
 /** "Day 2" / "Round 3" (owner 2026-12-17: back to Round, as the rest of the app says), or "Trip". */
 export const periodOf = (market: Pick<Market, "span"> & { round?: number | null }) =>

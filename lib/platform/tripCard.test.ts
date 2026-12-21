@@ -53,3 +53,10 @@ test("points and record come from finished matches only, from my side; format fo
   assert.deepEqual(di.record, { won: 0, lost: 1, halved: 0 });
   assert.equal(di.format, "Singles");
 });
+
+test("a decided match a rounding hair over 100% still reads back (owner 2026-12-21: the card said Teams not picked yet)", () => {
+  const hair = { ...card, matches: card.matches.map((m, i) => (i === 0 ? { ...m, chances: [1.0000000000000002, 0, 0] as [number, number, number], done: true } : m)) };
+  const back = parseSavedCard(JSON.parse(JSON.stringify(hair)));
+  assert.ok(back && back !== "off");
+  assert.deepEqual(back.matches[0].chances, [1, 0, 0]);
+});

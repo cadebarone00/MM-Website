@@ -1,3 +1,5 @@
+- 2026-12-21 Predict blank-card rule (best ball): a match settles only when the leader still wins with every hole a LOSING-side card is blank on counted as lost; margin / Ends By lines settle once their answer is certain, the rest once every card is in.
+- 2026-12-21 Trip card fix: a decided match saved at 1.0000000000000002 made the whole card unreadable ("Teams not picked yet", grey odds). Chances are clamped to 0–1 when saved and read.
 - 2026-12-21 Predict: a match decided by the scores in (the status the card shows, even with a partner's card blank) settles right away: winner 100%, margin and Ends By settled, team-score lines wait for every card.
 - 2026-12-21 Predict: a decided bet lights up its winning box ("Won"), dims the rest of the card and can't be bet; finished rounds and days can be opened again from the drop-downs.
 - 2026-12-21 Predict match card Moneyline: team and player names sit above; the bet box under them holds only the price.

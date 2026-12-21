@@ -519,8 +519,8 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
   const openRounds = roundsHere.filter((r) => sessionState(r) !== "done");
   const nextRound = openRounds.find((r) => sessionState(r) === "live") ?? openRounds[0] ?? roundsHere[roundsHere.length - 1] ?? 0;
   const openDays = daysHere.filter((d) => dayState(d) !== "done");
-  const day = pickedDay !== null && openDays.includes(pickedDay) ? pickedDay : openDays.find((d) => dayState(d) === "live") ?? openDays[0] ?? dayOf(nextRound);
-  const round = pickedRound !== null && openRounds.includes(pickedRound) ? pickedRound : nextRound;
+  const day = pickedDay !== null && daysHere.includes(pickedDay) ? pickedDay : openDays.find((d) => dayState(d) === "live") ?? openDays[0] ?? dayOf(nextRound);
+  const round = pickedRound !== null && roundsHere.includes(pickedRound) ? pickedRound : nextRound;
   const periodDone = scope === "day" ? dayState(day) === "done" : scope === "round" ? sessionState(round) === "done" : false;
   // Only the next one on deck says UPCOMING (owner 2026-12-08); later ones have no tag.
   const deckRound = roundsHere.find((r) => sessionState(r) === "upcoming"), deckDay = daysHere.find((d) => dayState(d) === "upcoming");
@@ -533,12 +533,12 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
   // A day with two sessions: its combined Day bets; a one-session day: that session's bets.
   const dayRounds = roundsHere.filter((r) => dayOf(r) === day);
   // A finished day / session shows nothing (it's over: no more betting on it).
-  const blocks = periodDone ? [] : [{ heading: null as string | null, sections: sectionsOf(scope === "trip" ? tripCards : scope === "round" ? sessionCards(round) : dayRounds.length > 1 ? dayCards(day) : sessionCards(dayRounds[0] ?? -1)) }];
+  const blocks = [{ heading: null as string | null, sections: sectionsOf(scope === "trip" ? tripCards : scope === "round" ? sessionCards(round) : dayRounds.length > 1 ? dayCards(day) : sessionCards(dayRounds[0] ?? -1)) }];
   // Team tab with match bets (owner 2026-12-17): two tabs, Matches (the match bets) and Overall (every other Team bet).
   // Owner 2026-12-17: the tabs show even before matches are set; Matches then says when its odds will come.
   const hasMatches = group === "Team" && blocks.some((b) => b.sections.some((x) => x.title === "Matches"));
   // Only on Team with a Day or Session picked (owner 2026-12-17): match bets never live under Trip.
-  const pane = group === "Team" && scope !== "trip" && !periodDone ? teamPane : null;
+  const pane = group === "Team" && scope !== "trip" ? teamPane : null;
   const shownBlocks = pane ? blocks.map((b) => ({ ...b, sections: b.sections.filter((x) => (x.title === "Matches") === (pane === "Matches")) })) : blocks;
   const inTab = blocks.flatMap((b) => b.sections.flatMap((x) => x.cards));
   // Biggest Movers for this tab: the hour's biggest price moves among this tab's bets (the Round tab: its round).
@@ -717,15 +717,14 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
       {menu && <View style={[styles.h2hMenu, glass && styles.glassClear, { marginHorizontal: gutter }]} accessibilityRole="menu">
         <GlassBacking radius={MENU_RADIUS} />
         {(menu === "day" ? daysHere : roundsHere).map((n, i) => {
-          const on = menu === "day" ? n === day : n === round, state = tagOf(menu, n), over = state === "done";
-          return <Pressable key={n} accessibilityRole="menuitem" accessibilityState={{ selected: on, disabled: over }} disabled={over} onPress={() => { if (menu === "day") setPickedDay(n); else setPickedRound(n); setMenu(null); }}
-            style={({ pressed }) => [styles.h2hOption, i > 0 && styles.h2hOptionLine, pressed && styles.h2hOptionPressed, over && { opacity: 0.35 }]}>
+          const on = menu === "day" ? n === day : n === round, state = tagOf(menu, n);
+          return <Pressable key={n} accessibilityRole="menuitem" accessibilityState={{ selected: on }} onPress={() => { if (menu === "day") setPickedDay(n); else setPickedRound(n); setMenu(null); }}
+            style={({ pressed }) => [styles.h2hOption, i > 0 && styles.h2hOptionLine, pressed && styles.h2hOptionPressed]}>
             <Text style={[styles.h2hOptionText, on && styles.h2hOptionOn]}>{menu === "day" ? `Day ${n}` : `Round ${n + 1}`}{state && <Text style={state === "live" ? styles.liveTag : styles.stateTag}>  {state.toUpperCase()}</Text>}</Text>
             {on && <Text style={styles.h2hCheck}>✓</Text>}
           </Pressable>;
         })}
       </View>}
-      {periodDone && <Text style={styles.empty}>Finished</Text>}
 
       {pane && <View style={styles.paneRow} accessibilityRole="tablist">
         {(["Overall", "Matches"] as const).map((p) => <Pressable key={p} accessibilityRole="tab" accessibilityState={{ selected: pane === p }} onPress={() => setTeamPane(p)}
@@ -815,7 +814,11 @@ function ScoringCard({ market: best, alt: bestAlt, worst, worstAlt, ...rest }: {
 /** One bet's card (same layout rules as the website: a moneyline's spread sits under it; long player lists show the top 3). */
 /** `locked`: a side you can't buy (betting on yourself to do worse, owner 2026-12-08): shows 🔒 and can't be tapped. */
 function MarketCard({ market, spread, matchAt, teamColors, pools, onPick, toggle, net = false, player, onOpen, locked, title }: { title?: string; market: Market; /** A match bet: only this match, as its own card. */ matchAt?: number; teamColors?: [string, string]; spread?: Market; pools: Map<string, Pool>; onPick: (pool: Pool, outcome: number) => void; toggle?: ReactNode; net?: boolean; player?: PlayerTap; onOpen?: OpenBet; locked?: (pool: Pool, outcome: number) => boolean }) {
-  const isLocked = (pool: Pool, outcome: number) => !!locked?.(pool, outcome);
+  const isLocked = (pool: Pool, outcome: number) => !!pool.done || !!locked?.(pool, outcome);
+  // A decided bet (owner 2026-12-21): the winning box lit up, everything else dimmed; no more betting on it.
+  const won = (pool: Pool, outcome: number) => !!pool.done && pool.chances[outcome] > 1 - 1e-9;
+  const settled = (pool: Pool, outcome: number) => pool.done ? (won(pool, outcome) ? styles.wonBox : styles.offLimits) : null;
+  const shownPrice = (pool: Pool, outcome: number) => pool.done ? (won(pool, outcome) ? "Won" : "–") : locked?.(pool, outcome) ? "🔒" : pct(pool.chances[outcome]);
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const glass = useGlass();
@@ -848,17 +851,17 @@ function MarketCard({ market, spread, matchAt, teamColors, pools, onPick, toggle
   const row = (pool: Pool, outcome: number, label: string, key: string | number) => {
     const price = pool.chances[outcome];
     const lock = isLocked(pool, outcome);
-    return <Pressable key={key} accessibilityRole="button" accessibilityLabel={`${label} ${lock ? "locked" : pct(price)}`} disabled={lock} onPress={() => onPick(pool, outcome)} style={styles.outcome}>
+    return <Pressable key={key} accessibilityRole="button" accessibilityLabel={`${label} ${lock ? "locked" : pct(price)}`} disabled={lock} onPress={() => onPick(pool, outcome)} style={[styles.outcome, settled(pool, outcome)]}>
       <View style={styles.nameSlot}>{nameText(label)}</View>
       <View style={styles.bar}><View style={[styles.barFill, { width: `${Math.round(price * 100)}%` }]} /></View>
-      <Text style={styles.price}>{lock ? "🔒" : pct(price)}</Text>
+      <Text style={styles.price}>{shownPrice(pool, outcome)}</Text>
     </Pressable>;
   };
   // Yes (green) / No (red) side by side, label then price (website .pair .yes / .no).
   const pair = (pool: Pool, labels: [string, string]) => <View style={styles.pair}>
-    {[0, 1].map((i) => <Pressable key={i} accessibilityRole="button" accessibilityLabel={`${labels[i]} ${isLocked(pool, i) ? "locked" : pct(pool.chances[i])}`} disabled={isLocked(pool, i)} onPress={() => onPick(pool, i)} style={[styles.pairButton, i === 1 ? styles.no : styles.yes]}>
+    {[0, 1].map((i) => <Pressable key={i} accessibilityRole="button" accessibilityLabel={`${labels[i]} ${isLocked(pool, i) ? "locked" : pct(pool.chances[i])}`} disabled={isLocked(pool, i)} onPress={() => onPick(pool, i)} style={[styles.pairButton, i === 1 ? styles.no : styles.yes, settled(pool, i)]}>
       <Text style={[styles.pairLabel, { color: i === 1 ? "#ffd0d0" : "#bff0cd" }]} numberOfLines={1}>{labels[i]}</Text>
-      <Text style={[styles.pairPrice, { color: i === 1 ? "#ffd0d0" : "#bff0cd" }]}>{isLocked(pool, i) ? "🔒" : pct(pool.chances[i])}</Text>
+      <Text style={[styles.pairPrice, { color: i === 1 ? "#ffd0d0" : "#bff0cd" }]}>{shownPrice(pool, i)}</Text>
     </Pressable>)}
   </View>;
   // Player over / unders (owner 2026-12-03: small, sleek, obvious): one slim row per player under a single header —
@@ -880,8 +883,8 @@ function MarketCard({ market, spread, matchAt, teamColors, pools, onPick, toggle
     const soFar = par !== undefined && r.parSoFar !== undefined ? toParText(r.count - r.parSoFar) : String(r.count);
     const move = (step: number) => { const next = lines[index + step]; if (next) setRowLine((m) => ({ ...m, [id]: next.line })); };
     const price = (o: 0 | 1) => <Pressable accessibilityRole="button" accessibilityLabel={`${r.name} ${o ? "under" : "over"} ${shown}, ${isLocked(pool, o) ? "locked" : pct(pool.chances[o])}`} disabled={isLocked(pool, o)} onPress={() => onPick(pool, o)}
-      style={[styles.priceCell, styles.priceChip, o ? styles.no : styles.yes]}>
-      <Text style={[styles.priceText, { color: o ? "#ffd0d0" : "#bff0cd" }]}>{isLocked(pool, o) ? "🔒" : pct(pool.chances[o])}</Text>
+      style={[styles.priceCell, styles.priceChip, o ? styles.no : styles.yes, settled(pool, o)]}>
+      <Text style={[styles.priceText, { color: o ? "#ffd0d0" : "#bff0cd" }]}>{shownPrice(pool, o)}</Text>
     </Pressable>;
     return <View key={r.id} style={styles.lineRow}>
       {/* "N so far" sits beside the name, not under it, so the name stays centered in the row (owner 2026-12-07). */}
@@ -974,23 +977,26 @@ function MarketCard({ market, spread, matchAt, teamColors, pools, onPick, toggle
       // after More Bets.
       if (matchAt !== undefined) {
         const sides = m.sides ?? [{ team: 0 as const, teamName: "Team 1", players: [m.left] }, { team: 1 as const, teamName: "Team 2", players: [m.right] }];
-        const sideRow = (o: 0 | 1 | 2) => {
-          const s = o === 1 ? null : sides[o ? 1 : 0], tint = s ? teamColors?.[s.team] ?? TAN : TAN, price = pool.chances[o], lock = isLocked(pool, o);
-          return <Pressable key={o} accessibilityRole="button" accessibilityLabel={`${s ? `${s.teamName}: ${s.players.join(" and ")}` : "Halved"}, ${lock ? "locked" : pct(price)}`}
-            disabled={lock} onPress={() => onPick(pool, o)} style={[styles.outcome, s && styles.sideRow]}>
-            <View style={styles.nameSlot}>
+        // Moneyline across (owner 2026-12-21: horizontal, smaller): Team | Halved | Team. The names sit above; only the price
+        // is in the bet box under them (owner 2026-12-21: "don't include the names in the betting box").
+        const sideCell = (o: 0 | 1 | 2) => {
+          const s = o === 1 ? null : sides[o ? 1 : 0], tint = s ? teamColors?.[s.team] ?? TAN : white(0.25), price = pool.chances[o], lock = isLocked(pool, o);
+          return <View key={o} style={[styles.moneyCol, !s && styles.moneyHalved]}>
+            <View style={[styles.moneyNames, pool.done && !won(pool, o) && styles.offLimits]}>
               {s ? <>
                 <Text style={[styles.sideTeam, { color: tint }]} numberOfLines={1}>{s.teamName}</Text>
                 {s.players.map((n) => <Text key={n} style={styles.sidePlayer} numberOfLines={1}>{n}</Text>)}
-              </> : <Text style={styles.outcomeName}>Halved</Text>}
+              </> : <Text style={styles.sideTeam}>Halved</Text>}
             </View>
-            <View style={styles.bar}><View style={[styles.barFill, { width: `${Math.round(price * 100)}%`, backgroundColor: tint }]} /></View>
-            <Text style={styles.price}>{lock ? "🔒" : pct(price)}</Text>
-          </Pressable>;
+            <Pressable accessibilityRole="button" accessibilityLabel={`${s ? `${s.teamName}: ${s.players.join(" and ")}` : "Halved"}, ${lock ? "locked" : pct(price)}`}
+              disabled={lock} onPress={() => onPick(pool, o)} style={({ pressed }) => [styles.moneyBox, { borderColor: tint }, settled(pool, o), pressed && { opacity: 0.7 }]}>
+              <Text style={styles.moneyPrice}>{shownPrice(pool, o)}</Text>
+            </Pressable>
+          </View>;
         };
         return <View key={i} style={styles.matchOwn}>
           <Text style={styles.subhead}>Moneyline</Text>
-          {sideRow(0)}{sideRow(2)}{sideRow(1)}
+          <View style={styles.moneyRow}>{sideCell(0)}{sideCell(1)}{sideCell(2)}</View>
           {endsBlock && <><Text style={styles.subhead}>Ends By</Text>{endsBlock}</>}
           {teamRows.length > 0 && <Pressable accessibilityRole="button" onPress={() => setMoreBets((x) => !x)} style={styles.moreBets}>
             <Text style={styles.moreBetsText}>{moreBets ? "Fewer Bets" : "More Bets"}</Text>
@@ -1007,8 +1013,8 @@ function MarketCard({ market, spread, matchAt, teamColors, pools, onPick, toggle
           <Text style={styles.small}>{m.status}</Text>
         </View>}
         <View style={styles.pair}>
-          {[m.left, "Halved", m.right].map((label, o) => <Pressable key={o} accessibilityRole="button" accessibilityLabel={`${label} ${isLocked(pool, o) ? "locked" : pct(pool.chances[o])}`} disabled={isLocked(pool, o)} onPress={() => onPick(pool, o)} style={[styles.pairButton, o === 1 && styles.pairNo]}>
-            <Text style={styles.pairLabel} numberOfLines={2}>{label}</Text><Text style={styles.price}>{isLocked(pool, o) ? "🔒" : pct(pool.chances[o])}</Text>
+          {[m.left, "Halved", m.right].map((label, o) => <Pressable key={o} accessibilityRole="button" accessibilityLabel={`${label} ${isLocked(pool, o) ? "locked" : pct(pool.chances[o])}`} disabled={isLocked(pool, o)} onPress={() => onPick(pool, o)} style={[styles.pairButton, o === 1 && styles.pairNo, settled(pool, o)]}>
+            <Text style={styles.pairLabel} numberOfLines={2}>{label}</Text><Text style={styles.price}>{shownPrice(pool, o)}</Text>
           </Pressable>)}
         </View>
         {/* Ends By: the same swipe wheel as Head To Head's spread (owner 2026-12-20, in place of Margin). */}
@@ -1031,8 +1037,8 @@ function MarketCard({ market, spread, matchAt, teamColors, pools, onPick, toggle
       return <View key={r.id} style={styles.lineRow}>
         <View style={styles.lineName}>{nameText(r.name)}</View>
         {[0, 1].map((o) => <Pressable key={o} accessibilityRole="button" accessibilityLabel={`${r.name} ${o ? "no" : "yes"}, ${isLocked(pool, o) ? "locked" : pct(pool.chances[o])}`} disabled={isLocked(pool, o)} onPress={() => onPick(pool, o)}
-          style={[styles.priceCell, styles.priceChip, o ? styles.no : styles.yes]}>
-          <Text style={[styles.priceText, { color: o ? "#ffd0d0" : "#bff0cd" }]}>{isLocked(pool, o) ? "🔒" : pct(pool.chances[o])}</Text>
+          style={[styles.priceCell, styles.priceChip, o ? styles.no : styles.yes, settled(pool, o)]}>
+          <Text style={[styles.priceText, { color: o ? "#ffd0d0" : "#bff0cd" }]}>{shownPrice(pool, o)}</Text>
         </Pressable>)}
       </View>;
     }))}
@@ -1089,6 +1095,7 @@ function MarketCard({ market, spread, matchAt, teamColors, pools, onPick, toggle
   // takes the touch back, so only a tap on the card itself (title, blurb, gaps) opens it. No button inside a button
   // (that crashed Expo, owner 2026-12-02).
   const canOpen = !!onOpen && chartItems.length > 0;
+  const allDecided = chartItems.length > 0 && chartItems.every((x) => x.pool.done);
   const tapStart = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   return <GoldBox style={styles.card} accessibilityLabel={def.title}>
     <View style={styles.cardInner} onStartShouldSetResponder={() => canOpen} onResponderTerminationRequest={() => true}
@@ -1101,10 +1108,10 @@ function MarketCard({ market, spread, matchAt, teamColors, pools, onPick, toggle
       accessible={false}>
       <View style={styles.titleRow} accessible accessibilityRole="button" accessibilityLabel={`${cardTitle}: open chart`}
         onAccessibilityTap={() => { if (canOpen) onOpen!(cardTitle, chartItems); }}>
-        <Text style={[styles.cardTitle, { flex: 1 }]}>{cardTitle}</Text>
+        <Text style={[styles.cardTitle, { flex: 1 }, allDecided && styles.offLimits]}>{cardTitle}</Text>
         {one && <Text style={styles.small}>{one.status}</Text>}
       </View>
-      <Text style={styles.small} numberOfLines={1}>{one ? `${one.format ? TEAM_SCORING_LABEL[one.format] : def.title}${net ? ", after handicaps" : ""}` : `${def.blurb}${net ? " After handicaps." : ""}`}</Text>
+      <Text style={[styles.small, allDecided && styles.offLimits]} numberOfLines={1}>{one ? `${one.format ? TEAM_SCORING_LABEL[one.format] : def.title}${net ? ", after handicaps" : ""}` : `${def.blurb}${net ? " After handicaps." : ""}`}</Text>
       {toggle}
       <View style={{ gap: 8, marginTop: 6 }}>{body}</View>
     </View>
@@ -1283,9 +1290,16 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   link: { fontFamily: fonts.semibold, fontSize: 13, color: colors.boardLink },
   matchBox: { gap: 8, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: white(0.12) },
   matchOwn: { gap: 8 },
-  sideRow: { paddingVertical: 8 },
-  sideTeam: { fontFamily: fonts.capsBold, fontSize: 11, lineHeight: 15, letterSpacing: 0.6, textTransform: "uppercase" },
-  sidePlayer: { fontFamily: fonts.capsBold, fontSize: 13, lineHeight: 18, color: colors.white },
+  wonBox: { borderColor: TAN, borderWidth: 2, backgroundColor: "rgba(237,227,173,0.18)" },
+  offLimits: { opacity: 0.3 },
+  moneyRow: { flexDirection: "row", gap: 6, alignItems: "stretch" },
+  moneyCol: { flex: 1, alignItems: "center", gap: 6 },
+  moneyNames: { flex: 1, alignSelf: "stretch", alignItems: "center", justifyContent: "flex-end", gap: 1 },
+  moneyBox: { alignSelf: "stretch", height: 30, alignItems: "center", justifyContent: "center", borderRadius: 8, borderWidth: 1 },
+  moneyHalved: { flex: 0.7 },
+  sideTeam: { fontFamily: fonts.capsBold, fontSize: 9, lineHeight: 12, letterSpacing: 0.5, textTransform: "uppercase", color: white(0.6) },
+  sidePlayer: { fontFamily: fonts.semibold, fontSize: 11, lineHeight: 14, color: colors.white },
+  moneyPrice: { fontFamily: fonts.capsBold, fontSize: 13, lineHeight: 17, color: colors.white, fontVariant: ["tabular-nums"] },
   moreBets: { alignSelf: "center", paddingVertical: 6, paddingHorizontal: 12 },
   moreBetsText: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 0.6, color: "rgba(220,196,149,0.85)" },
   matchHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },

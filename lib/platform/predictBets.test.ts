@@ -399,3 +399,41 @@ test("Ends By (owner 2026-12-20): the favourite wins and it's over by hole N; de
   assert.ok(lines.length > 1 && lines.every((l, k) => k === 0 || l.chance >= lines[k - 1].chance));
   assert.ok(fresh.defaultEnd !== undefined);
 });
+
+test("a match decided with a partner's card still blank settles (owner 2026-12-21: not left open at even odds)", async () => {
+  const { poolsFor } = await import("./predictPools");
+  const holes = (over: number, n: number) => PAR.map((p, h) => (h < n ? p + over : null));
+  // Round 2's match: A & B vs C & D. A birdies 10 straight, C and D bogey them, B hasn't put a score in: 10&8.
+  const live = { holes: { a: [[], holes(-1, 10)], b: [[], []], c: [[], holes(1, 10)], d: [[], holes(1, 10)] } };
+  const markets = priceTrip({ ...teamTrip, live, currentRound: 1 } as TripSetup, 400, 1);
+  const r1 = markets.find((m) => m.bet === "todayMatches" && "round" in m && m.round === 1) as Extract<Market, { kind: "matches" }>;
+  const m = r1.matches[0];
+  assert.match(m.status, /won 10&8/);
+  assert.ok(m.decided);
+  assert.deepEqual(m.chances, [1, 0, 0], "the left side won");
+  assert.ok((m.endsBy?.[0] ?? []).filter((l) => l.line > 10).every((l) => l.chance === 1), "over by hole 10: every later Ends By line won");
+  assert.ok((m.endsBy?.[1] ?? []).every((l) => l.chance === 0));
+  assert.ok(!m.complete, "B's card is blank");
+  const pools = poolsFor(r1);
+  assert.ok(pools.find((p) => p.key === "todayMatches:1:0")!.done, "who won is settled");
+  assert.ok(pools.filter((p) => p.key.startsWith("todayMatches:1:0:e1:")).every((p) => p.done), "the losing side's Ends By lines are settled");
+  // A won all 10 holes alone: B's card can't change how much either, so the margin lines are certain and settle too.
+  assert.ok(pools.filter((p) => p.key.startsWith("todayMatches:1:0:m")).every((p) => p.done && (p.chances[0] === 0 || p.chances[0] === 1)));
+  assert.ok(pools.filter((p) => /:t[01]:/.test(p.key)).every((p) => !p.done), "team score lines wait for every card");
+  const other = markets.find((x) => x.bet === "todayMatches" && "round" in x && x.round === 0) as Extract<Market, { kind: "matches" }>;
+  assert.ok(other.matches.every((x) => !x.decided), "round 1's matches haven't started");
+});
+
+test("a blank card on the LOSING side keeps a match open until it's out of reach (best ball: they could still win holes)", async () => {
+  const holes = (over: number, n: number) => PAR.map((p, h) => (h < n ? p + over : null));
+  // A & B birdie 10 straight; C bogeys them, D hasn't put a score in. D could have won every one: not over yet.
+  const open = { holes: { a: [[], holes(-1, 10)], b: [[], holes(-1, 10)], c: [[], holes(1, 10)], d: [[], []] } };
+  const m1 = (priceTrip({ ...teamTrip, live: open, currentRound: 1 } as TripSetup, 400, 1).find((m) => m.bet === "todayMatches" && "round" in m && m.round === 1) as Extract<Market, { kind: "matches" }>).matches[0];
+  assert.match(m1.status, /won 10&8/, "the card's status counts the scores in");
+  assert.ok(!m1.decided, "but D's blank holes could still turn it");
+  // Everyone in: decided and complete.
+  const all = { holes: { a: [[], holes(-1, 10)], b: [[], holes(-1, 10)], c: [[], holes(1, 10)], d: [[], holes(1, 10)] } };
+  const m2 = (priceTrip({ ...teamTrip, live: all, currentRound: 1 } as TripSetup, 400, 1).find((m) => m.bet === "todayMatches" && "round" in m && m.round === 1) as Extract<Market, { kind: "matches" }>).matches[0];
+  assert.ok(m2.decided && m2.complete);
+  assert.deepEqual(m2.chances, [1, 0, 0]);
+});
