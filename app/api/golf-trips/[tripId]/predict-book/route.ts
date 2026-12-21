@@ -60,8 +60,15 @@ export async function PUT(request: Request, { params }: Params) {
     const picks = trade.kind === "buy" ? [{ key: trade.key, outcome: trade.outcome }] : trade.kind === "parlay" ? trade.legs.map((l) => ({ key: l.key, outcome: l.outcome })) : [];
     if (await selfBetRefused(who.tripId, who.name, picks)) return NextResponse.json({ error: "Can't bet against yourself." }, { status: 400, headers: noStore });
     const traded = await tradeWallet(who.tripId, who.profileId, version as number, trade, who.players, who.due);
-    // Its notifications (whale / challenge / tail), after the reply; parlays send none.
-    if (traded.result.ok && trade.kind === "buy") pushPredictBet({ trip: who.trip, bettorId: who.profileId, key: trade.key, outcome: trade.outcome, spend: trade.spend });
+    // Its notifications (predictPushes.ts), after the reply; parlays send none. The new pick is the last position: its
+    // price (paid / shares), what it would pay (shares) and the coins right before it.
+    if (traded.result.ok && trade.kind === "buy") {
+      const { book } = traded.result.wallet, bought = book.positions[book.positions.length - 1];
+      if (bought && bought.key === trade.key && bought.shares > 0) {
+        pushPredictBet({ trip: who.trip, bettorId: who.profileId, key: trade.key, outcome: trade.outcome, spend: bought.paid,
+          price: bought.paid / bought.shares, payout: bought.shares, coinsBefore: book.balance + bought.paid });
+      }
+    }
     result = traded.result;
     market = { ...(await tripMarket(who.tripId)), liquidity: traded.liquidity };
   }
