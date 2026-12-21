@@ -14048,7 +14048,7 @@ Owner's order: (1) electronic leaderboards, (2) the Dinah Shore 18 set, (3) the 
 - **What has to happen before it can be tried:** (1) the owner runs `supabase/gps_sim_rounds.sql`; (2) the work is pushed (the phone talks to the live site); (3) the phone runs an app with this change (the Expo dev app straight away, or a new TestFlight build).
 - **Checked:** the server logic (4 tests); the app's own type check and its 443 tests; in a browser with a pretend phone answering the route: nothing sent → "Waiting for a hole from your phone"; hole 1 sent → it appeared within the next look and started playing; hole 2 sent → it followed to hole 2; back to Sample round fine; no errors. Not checked: the switch on a real phone; the real route end to end (needs the SQL).
 
-## Greens up close — BUILT 2026-12-21 (owner OK 2026-12-20: "I think we build it"; on local main, not pushed)
+## Greens up close — DRAFT 2026-12-20 (waiting for owner OK)
 
 **Side:** Website (the enhanced 3D stage used by HQ's 3D tab and the Graphics showroom)
 
@@ -14063,8 +14063,6 @@ Owner's order: (1) electronic leaderboards, (2) the Dinah Shore 18 set, (3) the 
   4. **The real cup and flag:** the true-size white cup and the flagstick with the flag stand at the pin (the phone's pin on a phone round, the preset one otherwise, else the middle of the green), replacing the plain disc.
   5. **The ball on the green** is drawn near its real size once the view is that close.
 - **Limits:** only courses that have the 1 meter survey file (Pete Dye today); other greens stay as they are. The survey is about 1 meter, so very small breaks are still not there.
-- **Built and checked 2026-12-21:** `components/courseKit/closeGreens.ts`, wired in `sceneryWorld.ts`. Every green takes its real shape from the survey (ball, tracers, cup and people all ask the same ground); the watched hole's green is drawn fine with drawn grass; **Slopes** switch in Play a Round and the Green Dispersion Graph; the set pin is the real cup and flag (a hole with no preset gets the round's own); free roam in the graphs zooms to 1.5 m; the ball rests on the grass and is near real size on putts. Browser check on hole 1: 32 to 59 frames a second in free roam, cup, flag and grid seen in pictures.
-- **Next (not built, needs its own OK):** a green-shaping tool in HQ (raise, lower, flatten, smooth an area of a green, saved per course) to correct what the survey got wrong.
 - **Done means:** on Pete Dye in Play a Round, the green view and the player's putting view show a sharp green with visible slopes, the white cup and the flag at the pin, and putts rolling to it; the Slopes switch shows the grid; the course is as smooth as before (same frames-per-second check); a green on a course without the survey looks as it does today.
 
 ## App Settings: Live Activities switch (owner 2026-12-21)
