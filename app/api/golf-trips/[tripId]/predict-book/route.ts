@@ -66,7 +66,10 @@ export async function PUT(request: Request, { params }: Params) {
       const { book } = traded.result.wallet, bought = book.positions[book.positions.length - 1];
       if (bought && bought.key === trade.key && bought.shares > 0) {
         pushPredictBet({ trip: who.trip, bettorId: who.profileId, key: trade.key, outcome: trade.outcome, spend: bought.paid,
-          price: bought.paid / bought.shares, payout: bought.shares, coinsBefore: book.balance + bought.paid });
+          price: bought.paid / bought.shares, payout: bought.shares, coinsBefore: book.balance + bought.paid,
+          // The pool as it stands after the trade (Cash Out prices everyone else's bets on it). Only with the whole pool's
+          // chances from the phone: an older phone's one chance can't price the other outcomes.
+          chances: trade.chances && trade.chances.length > trade.outcome ? trade.chances : null, market: { sold: traded.flow[trade.key] ?? [], b: traded.liquidity } });
       }
     }
     result = traded.result;

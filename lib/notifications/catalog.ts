@@ -517,6 +517,42 @@ export const NOTIFICATION_CATALOG = [
     { title: "{Title}", body: "{Body}" },
     { title: "{Title}", body: "{Body}" },
   ], note: "Title and body come from againstSummary (lib/platform/predictBetPushes.ts)." },
+  // Part 2 (owner 2026-12-21): set off by a price move (lib/platform/predictMomentum.ts).
+  { kind: "predictHeatingUp", name: "Heating up", switch: "predict", icon: "flame", audience: "Everyone on the trip", trigger: "A pick rises 15+ points within an hour with 3+ people betting it", link: `${TRIP}/predict/{Bet}/{Outcome}`, surfaces: ["phone", "banner"], approved: true, wording: [
+    { title: "📈 {Pick} is heating up", body: "{From} → {To} this hour" },
+    { title: "📈 {Pick} is on the move", body: "Up from {From} to {To} in the last hour" },
+    { title: "📈 Everyone's on {Pick}", body: "{From} → {To} this hour. Tap to see it." },
+  ] },
+  { kind: "predictPileOn", name: "Crowd pile-on", switch: "predict", icon: "users", audience: "Everyone on the trip but the people piling on", trigger: "5+ bets on one side from 3+ people within 20 minutes", link: `${TRIP}/predict/{Bet}/{Outcome}`, surfaces: ["phone", "banner"], approved: true, wording: [
+    { title: "{Count} bets on {Pick} in 20 min", body: "The crowd is piling on." },
+    { title: "The crowd likes {Pick}", body: "{Count} bets in the last 20 minutes." },
+    { title: "{Pick} is busy", body: "{Count} bets in 20 minutes. Join them?" },
+  ] },
+  { kind: "predictFading", name: "Fading fast", switch: "predict", icon: "trophy", audience: "Everyone on the trip", trigger: "A 40%+ pick falls 15+ points within an hour after a score", link: `${TRIP}/predict/{Bet}/{Outcome}`, surfaces: ["phone", "banner"], approved: true, wording: [
+    { title: "📉 {Pick} is fading", body: "{From} → {To}" },
+    { title: "📉 {Pick} is slipping", body: "Down from {From} to {To} this hour" },
+    { title: "📉 Trouble for {Pick}", body: "{From} → {To}. Tap to see it." },
+  ] },
+  { kind: "predictYourPrice", name: "Your price moved", switch: "predict", icon: "trophy", audience: "The player the odds are about", trigger: "My odds to win the trip or shoot the low round move 20+ points from the day's first price (max 2 a day)", link: `${TRIP}/predict/{Bet}/{Outcome}`, surfaces: ["phone", "banner"], approved: true, wording: [
+    { title: "Your odds {What}", body: "{From} → {To}" },
+    { title: "Your odds {What} moved", body: "{From} → {To} today" },
+    { title: "Your odds {What} changed", body: "Now {To}, from {From} this morning" },
+  ] },
+  { kind: "predictSwing", name: "Swing alert", switch: "predict", icon: "trophy", audience: "The person holding the bet", trigger: "My bet's price moves 30+ points from what I bought at", link: `${TRIP}/predict/{Bet}/{Outcome}`, surfaces: ["phone", "banner"], approved: true, wording: [
+    { title: "Your bet swung", body: "{Pick}: {From} → {To}" },
+    { title: "Big swing on your bet", body: "{Pick} went {From} → {To}" },
+    { title: "Your bet moved", body: "{Pick}: bought at {From}, now {To}" },
+  ] },
+  { kind: "predictCashOut", name: "Cash out window", switch: "predict", icon: "trophy", audience: "The person holding the bet", trigger: "Selling my bet now pays 1.5× what I paid and 50+ coins profit", link: `${TRIP}/predict/{Bet}/{Outcome}`, surfaces: ["phone", "banner"], approved: true, wording: [
+    { title: "Up {Profit} coins on {Pick}", body: "Sell now for {Value}?" },
+    { title: "Your pick is up {Profit} coins", body: "{Pick} sells for {Value} right now." },
+    { title: "Cash out? +{Profit} coins", body: "{Pick} sells for {Value} now. Tap to see it." },
+  ] },
+  { kind: "predictUpset", name: "Upset watch", switch: "predict", icon: "flame", audience: "Everyone on the trip", trigger: "A match side that was 20% or less before the round is now the favourite (50%+)", link: `${TRIP}/predict/{Bet}/{Outcome}`, surfaces: ["phone", "banner"], approved: true, wording: [
+    { title: "Upset watch 👀", body: "{Pick} was {From} before the round, now {To}" },
+    { title: "👀 Upset brewing", body: "{Pick}: {From} before the round, {To} now" },
+    { title: "👀 Don't look now", body: "{Pick} went from {From} to {To}" },
+  ] },
   // ---------- Chat ----------
   { kind: "chat", name: "Chat message", switch: "chat", icon: "messageCircle", audience: "Everyone in the chat except the sender", trigger: "A new message in a trip chat", link: `${TRIP}#chat`, surfaces: ["phone", "banner"], approved: true, wording: [
     { title: "{Player} · {Trip}", body: "{Message}" },
@@ -566,6 +602,7 @@ export const CATALOG_SAMPLE_VALUES: Record<string, string> = {
   Name: "Collin Ross", What: "pin", Plan: "Dinner at Ruth's Chris", Change: "moved it to Fri, Apr 23 · 7:30 PM",
   Coins: "250", Pick: "on you to shoot over 71.5", Line: "Collin -1.5 in Round 2", Against: "Ty Fox", Bet: "cm91bmRTY29yZTox", Outcome: "0",
   Payout: "3,750", Chance: "12%", Title: "Collin Ross bet against you", Body: "150 coins on you to shoot over 78.5",
+  From: "38%", To: "55%", Profit: "120", Value: "270",
 };
 /** Worst cases (long names) for the push length check. */
 export const CATALOG_LONG_VALUES: Record<string, string> = {
@@ -578,6 +615,7 @@ export const CATALOG_LONG_VALUES: Record<string, string> = {
   Payout: "1,000,000", Title: "Christopher Montgomery-Wellington bet against you",
   Body: "to finish in the top 3 of the trip on Day 2, to shoot over 79.5 on the front 9 in Round 3, to have over 3.5 threeputts +47 more",
   Moves: "Christopher Montgomery-Wellington → The Thursday Night Sandbaggers, Alexander Fitzgerald-Hamilton → The Saturday Morning Grinders + 5 more", Role: "co-captain",
+  What: "to shoot the low round", Profit: "1,000,000", Value: "1,000,000",
 };
 
 /**

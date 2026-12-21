@@ -19,6 +19,7 @@ import { MODEL_KEY } from "@/lib/platform/predictMovers";
 import { forgetHistory } from "@/lib/platform/tripCardOddsServer";
 import { oddsUpToDateRule, waitBeforeRun, WAIT_BUDGET_MS, type RefreshRow } from "@/lib/platform/predictRefreshRules";
 import { notifyPredictChanged } from "@/lib/platform/tripLiveSignal";
+import { pushPredictMoves } from "@/lib/notifications/predictMovesServer";
 
 /**
  * The server's own Predict odds (owner 2026-12-07: "the odds need to change after every round is entered … Biggest Movers
@@ -149,6 +150,9 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
   for (let i = 0; i < before.length; i += 400) { const e = await recordCandles(tripId, before.slice(i, i + 400)); if (e) errors.push(`before: ${e}`); }
   const after = changed.map((r) => ({ ...r, volume: REAL_MOVE }));
   for (let i = 0; i < after.length; i += 400) { const e = await recordCandles(tripId, after.slice(i, i + 400)); if (e) errors.push(`after: ${e}`); }
+  // The notifications a price move sets off (Predict notifications Part 2, owner 2026-12-21), after the reply; only when
+  // something changed. Not on a model update above (a one-time shift, not a move). `round` = the live round, if any.
+  if (changed.length) pushPredictMoves({ trip: view.trip, pools: markets.flatMap(poolsFor), flow, b, changed, round: live?.roundNumber ?? null });
   // One log line with everything needed to see what happened (owner 2026-12-07: charts / movers not showing).
   return `${reuse ? "odds unchanged" : "odds worked out"}; recorded ${changed.length} changed prices (${fresh.length} prices, ${last.size} saved before, ${before.length} befores, midnight ${morningSaved}${morningNote})${errors.length ? ` ERRORS: ${errors.slice(0, 3).join(" | ")}` : ""}`;
 }
