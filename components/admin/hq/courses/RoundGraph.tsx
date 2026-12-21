@@ -115,19 +115,22 @@ export function RoundGraph({ view, pageHole, folder, saved, sponsors }: { view: 
   const holedNow = !!info?.holed && (progress?.phase === "rest" || progress?.phase === "done");
   const toPar = toParThrough(round, pars, holeIndex, holedNow);
 
-  // The saved layout around the round. A phone round on a course with no layout still gets an (empty) one, so the
-  // phone's own tee markers and flagsticks have somewhere to stand.
-  const tournament = useMemo<TournamentOptions | undefined>(
+  // The saved layout around the round. A course with no layout still gets an (empty) one, so the round's own tee
+  // markers and flagsticks have somewhere to stand.
+  const tournament = useMemo<TournamentOptions>(
     () => saved && saved.pieces.length > 0 ? { theme: saved.theme, structures: saved.pieces.map((p) => pieceStructure(p, saved.theme)), sponsors }
-      : source === "sim" ? { theme: saved?.theme ?? "maroonMasters", structures: [], sponsors } : undefined,
-    [saved, sponsors, source]);
+      : { theme: saved?.theme ?? "maroonMasters", structures: [], sponsors },
+    [saved, sponsors]);
   // A phone round brings its own tee and pin for every hole it has (owner 2026-12-20): on those holes the tee markers
   // and the flagstick stand where the PHONE set them, not where the layout preset them. Back on the sample round (or on
   // a hole the phone has not played) the layout's own are shown again.
+  // The sample round plays to the layout's presets; where a hole has no preset, its own tee and pin are stood up, so
+  // there is always a cup and a flag to putt at.
   useEffect(() => {
-    if (!engine || source !== "sim" || round.length === 0) return;
+    if (!engine || round.length === 0) return;
     const theme = saved?.theme ?? "maroonMasters", edit = engine.tournamentEdit;
-    const preset = (saved?.pieces ?? []).filter((p) => (p.kind === "tee_spot" || p.kind === "pin_spot") && round.some((h) => h.hole === p.hole));
+    const spots = (saved?.pieces ?? []).filter((p) => (p.kind === "tee_spot" || p.kind === "pin_spot") && round.some((h) => h.hole === p.hole));
+    const preset = source === "sim" ? spots : [];
     preset.forEach((p) => edit.remove(p.id));
     const mine: string[] = [];
     for (const h of round) {
@@ -135,6 +138,7 @@ export function RoundGraph({ view, pageHole, folder, saved, sponsors }: { view: 
       // The tee's two markers stand square to the way the hole plays: its front faces the pin.
       const turn = ((Math.atan2((h.pin.lng - h.tee.lng) * east, -(h.pin.lat - h.tee.lat) * meters) * 180) / Math.PI + 360) % 360;
       for (const [type, at, rotationDeg] of [["tee_spot", h.tee, turn], ["pin_spot", h.pin, 0]] as const) {
+        if (source !== "sim" && spots.some((p) => p.kind === type && p.hole === h.hole)) continue;
         const id = `phone-${type}-${h.hole}`;
         mine.push(id);
         void edit.commit({ id, type, hole: h.hole, position: [at.lng, at.lat], rotationDeg, lift: 0, placed: true }).catch((error) => console.error("Phone tee or pin could not be drawn", error));
