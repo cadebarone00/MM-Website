@@ -4,9 +4,11 @@ import type { Position } from "@/lib/platform/golfGps/courseMap/features";
 import { polygonsOf } from "@/lib/platform/golfGps/shots/lie";
 import { pinSpot } from "@/lib/courseKit/pins";
 import { courseLook } from "@/lib/courseKit/surfaces";
+import { loadTerrain } from "@/lib/courseKit/terrain";
 import { suggestView, viewTargets, type HoleEnds } from "@/lib/courseKit/tournamentSetup";
 import { startScenery, type StageTools } from "@/components/dev/scenery/scene";
 import type { WholeCourseFile } from "@/components/dev/scenery/wholeCourse";
+import type { CloseGreens } from "./closeGreens";
 import { createPins } from "./pins";
 import { onLateArt } from "./sponsorArt";
 import { createStageTools, type CourseStage, type StageWorld, type XZ } from "./stageTools";
@@ -56,23 +58,33 @@ export function sceneryFacing(ends: HoleEnds[], lngLat: Position): number | null
  * Building it is slow (many seconds of CPU for a whole course), so call it after the page has shown its loading line.
  */
 export function createSceneryStage(host: HTMLElement, file: WholeCourseFile, view: CourseView, onReady: () => void, onFailed: () => void): CourseStage & { overview(): void; tools: StageTools } {
-  const scenery = startScenery(host, file.scenery, file.shapes, undefined, { photo: file.photo, pictures: file.pictures, ready: onReady, failed: onFailed });
+  // Ready = the photo is on the ground AND the greens have their real shape (or the course has no survey): everything
+  // that is then laid on the ground (a round's shots, the cups, the people) is laid on the same ground.
+  let photoUp = false, surveyDone = false, told = false;
+  const ready = () => { if (photoUp && surveyDone && !told) { told = true; onReady(); } };
+  const scenery = startScenery(host, file.scenery, file.shapes, undefined, { photo: file.photo, pictures: file.pictures, ready: () => { photoUp = true; ready(); }, failed: onFailed });
   const tools = scenery.stageTools;
   if (!tools) { scenery.dispose(); throw new Error("The scene did not hand out its stage tools"); }
   // Anything that fails after the scene is up (odd view data) must not leave its canvas and graphics context behind.
-  try { return stageOn(host, view, scenery, tools); } catch (error) { scenery.dispose(); throw error; }
+  try { return stageOn(host, view, scenery, tools, () => { surveyDone = true; ready(); }); } catch (error) { scenery.dispose(); throw error; }
 }
 
 /** The stage's own parts on a scene that is already up. */
-function stageOn(host: HTMLElement, view: CourseView, scenery: ReturnType<typeof startScenery>, tools: StageTools): CourseStage & { overview(): void; tools: StageTools } {
+function stageOn(host: HTMLElement, view: CourseView, scenery: ReturnType<typeof startScenery>, tools: StageTools, onSurvey: () => void): CourseStage & { overview(): void; tools: StageTools } {
   const { scene, camera, controls, canvas } = tools;
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // Cam's helpers take (x, north); the course kit's tools take (x, z) with z = minus north.
   const project = (p: Position): XZ => { const [x, north] = tools.local(p); return { x, z: -north }; };
   const unproject = (p: XZ): Position => tools.lngLat([p.x, -p.z]);
-  const heightAt = (x: number, z: number) => tools.groundAt(x, -z) + SURFACE_LIFT;
-  const greenSurface = (x: number, z: number) => tools.groundAt(x, -z) + GREEN_LIFT;
+  // Greens up close (owner 2026-12-20, closeGreens.ts): on a green the ground is the 1 m laser survey's real shape, and
+  // EVERYONE is told the same ground: the scene's own tools (a round's ball and tracers ask them), the pieces and people
+  // (heightAt), and the cups (greenSurface). Off a green nothing changes.
+  const coarse = tools.groundAt.bind(tools);
+  let greens: CloseGreens | null = null, focusedHole: number | null = null, slopesOn = false, gone = false;
+  tools.groundAt = (x, north) => greens?.groundAt(x, north) ?? coarse(x, north);
+  const heightAt = (x: number, z: number) => { const fine = greens?.groundAt(x, -z); return fine != null ? fine + 0.012 : coarse(x, -z) + SURFACE_LIFT; };
+  const greenSurface = (x: number, z: number) => { const fine = greens?.groundAt(x, -z); return fine != null ? fine + 0.014 : coarse(x, -z) + GREEN_LIFT; };
   const ends = viewTargets(view);
   // The ground mesh's own extent in x and z (it never moves): pieces and drops stay on it, no margin past its edge.
   const groundBox = new T.Box3().setFromObject(tools.ground);
@@ -82,6 +94,15 @@ function stageOn(host: HTMLElement, view: CourseView, scenery: ReturnType<typeof
   const pins = createPins(pinSpots, greenSurface, courseLook(view.id).flag);
   pins.group.visible = false;
   scene.add(pins.group);
+  void loadTerrain(view.id).then(async (tile) => {
+    if (gone || !tile) return;
+    const { createCloseGreens } = await import("./closeGreens");
+    if (gone) return;
+    greens = createCloseGreens(tools, view, tile, coarse);
+    greens.setSlopes(slopesOn);
+    pins.setGround(greenSurface);          // the putt test's cups go onto the real surface too
+    if (focusedHole !== null) greens.show(focusedHole);
+  }).catch((error) => console.error("The greens' survey could not be loaded; they keep their coarse shape", error)).finally(onSurvey);
 
   // The world's own camera move (the putt's "settle behind the ball"), 1.1 s like the course kit's.
   let move: { from: T.Vector3; to: T.Vector3; lookFrom: T.Vector3; lookTo: T.Vector3; start: number } | null = null;
@@ -137,7 +158,9 @@ function stageOn(host: HTMLElement, view: CourseView, scenery: ReturnType<typeof
     async commit(structure) { const done = await edit.commit(structure); tools.redraw(); return done; },
     remove(id) { edit.remove(id); tools.redraw(); },
     crowdLevel(share) { edit.crowdLevel(share); tools.redraw(); },
-    focusHole(hole) { edit.focusHole(hole); tools.redraw(); },
+    // The hole being watched also gets its green drawn fine and sharp.
+    focusHole(hole) { focusedHole = hole; edit.focusHole(hole); greens?.show(hole); tools.redraw(); },
+    greenSlopes(on) { slopesOn = on; greens?.setSlopes(on); tools.redraw(); },
     inPlay(holes) { edit.inPlay(holes); tools.redraw(); },
     seeThrough(spot) { edit.seeThrough(spot); tools.redraw(); },
     boardShows(page) { edit.boardShows(page); tools.redraw(); },
@@ -150,7 +173,7 @@ function stageOn(host: HTMLElement, view: CourseView, scenery: ReturnType<typeof
     setTournament: (options) => stage.setTournament(options),
     // The first hole it is told about flies down from the whole course, so the view always matches the picked hole (owner 2026-12-20).
     // Only the people near the picked hole are drawn, so walkways never have to be made hole by hole.
-    setHole(n) { scenery.selectHole(n); edit.focusHole(n); },
+    setHole(n) { scenery.selectHole(n); tournamentEdit.focusHole(n); },
     overview() { tools.overview(); },
     // The flagsticks cast shadows and this scene redraws shadows only when told: showing or hiding them must redraw
     // the shadows too, or they would be missing while shown and left behind on the ground once hidden.
@@ -158,7 +181,8 @@ function stageOn(host: HTMLElement, view: CourseView, scenery: ReturnType<typeof
     replayPutt() { stage.replayPutt(); tools.redraw(); },
     dispose() {
       if (disposed) return;
-      disposed = true;
+      disposed = true; gone = true;
+      greens?.dispose(); greens = null; tools.groundAt = coarse;
       stopFrames();
       stopLateArt();
       controls.removeEventListener("start", grabbed);

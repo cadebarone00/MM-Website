@@ -13957,3 +13957,20 @@ Owner's order: (1) electronic leaderboards, (2) the Dinah Shore 18 set, (3) the 
 - **One exception to the scaling rules, on purpose:** while Phone simulator is picked, that HQ page asks the server every 5 seconds (the rule is 60). It is one admin's test page, only while it is open and in front, and it stops by itself after 20 minutes with nothing new. The live site will use "look again" signals, not this.
 - **What has to happen before it can be tried:** (1) the owner runs `supabase/gps_sim_rounds.sql`; (2) the work is pushed (the phone talks to the live site); (3) the phone runs an app with this change (the Expo dev app straight away, or a new TestFlight build).
 - **Checked:** the server logic (4 tests); the app's own type check and its 443 tests; in a browser with a pretend phone answering the route: nothing sent → "Waiting for a hole from your phone"; hole 1 sent → it appeared within the next look and started playing; hole 2 sent → it followed to hole 2; back to Sample round fine; no errors. Not checked: the switch on a real phone; the real route end to end (needs the SQL).
+
+## Greens up close — DRAFT 2026-12-20 (waiting for owner OK)
+
+**Side:** Website (the enhanced 3D stage used by HQ's 3D tab and the Graphics showroom)
+
+**The problem (measured):** up close a green is blurry and flat-looking. The whole-course 3D drapes one aerial photo at about 2.3 pixels a meter (a 4 inch cup is far smaller than one pixel), over ground heights on a 4 meter grid (a break smaller than about 4 m is smoothed away). The pin drawn for a round is a plain dark disc.
+
+**What we already have and are not using there:** the laser-survey ground for Pete Dye at about 1 meter (`public/course-terrain/<course>.bin`, 1960 x 1302 points, what the course kit and the putt test use), the true-size cup you can look down into, painted white inside, with the Maroon Masters flag (`components/courseKit/pins.ts`), and each green's outline as drawn in HQ.
+
+- **A close-up green for the hole being watched** (one green at a time, built when the view goes to that hole, so the course stays smooth):
+  1. **Real slopes:** the green and a collar around it are rebuilt as a fine surface (about a foot between points) from the 1 meter laser survey, blended into the surrounding ground at its edge so there is no step.
+  2. **Sharp grass:** that surface is covered with drawn grass (mowing lines, fine grain) instead of the stretched photo, so it stays sharp at any zoom; the collar and fringe are a slightly longer cut; the edge fades into the photo.
+  3. **Seeing the slopes:** light and shadow from the real shape, plus a **Slopes** switch that lays a faint grid on the green that bends with the ground (the TV putting-grid look). Off by default.
+  4. **The real cup and flag:** the true-size white cup and the flagstick with the flag stand at the pin (the phone's pin on a phone round, the preset one otherwise, else the middle of the green), replacing the plain disc.
+  5. **The ball on the green** is drawn near its real size once the view is that close.
+- **Limits:** only courses that have the 1 meter survey file (Pete Dye today); other greens stay as they are. The survey is about 1 meter, so very small breaks are still not there.
+- **Done means:** on Pete Dye in Play a Round, the green view and the player's putting view show a sharp green with visible slopes, the white cup and the flag at the pin, and putts rolling to it; the Slopes switch shows the grid; the course is as smooth as before (same frames-per-second check); a green on a course without the survey looks as it does today.

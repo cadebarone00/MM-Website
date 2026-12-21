@@ -67,6 +67,9 @@ export function RoundGraph({ view, pageHole, folder, saved, sponsors }: { view: 
   const [tools, setTools] = useState<StageTools | null>(null);
   const [engine, setEngine] = useState<CourseStage | null>(null);
   const [progress, setProgress] = useState<RoundProgress | null>(null);
+  // Slopes: the grid on the green being watched that bends with the ground.
+  const [slopes, setSlopes] = useState(false);
+  useEffect(() => { engine?.tournamentEdit.greenSlopes(slopes); }, [engine, slopes]);
   const [mode, setMode] = useState<TeeBallView>("traditional"), [standIndex, setStandIndex] = useState(0), [speed, setSpeed] = useState<number>(1);
 
   // Each hole is played from the tee, and to the pin, set for it in the layout (else the ends of its drawn line).
@@ -211,6 +214,7 @@ export function RoundGraph({ view, pageHole, folder, saved, sponsors }: { view: 
       <span className={g.speeds} role="group" aria-label="Speed">
         {SPEEDS.map((times) => <button key={times} type="button" className={g.quiet} aria-pressed={speed === times} onClick={() => { setSpeed(times); stage.current?.setSpeed(times); }}>{times}x</button>)}
       </span>
+      <button type="button" className={g.quiet} aria-pressed={slopes} onClick={() => setSlopes((on) => !on)}>Slopes {slopes ? "on" : "off"}</button>
       <span className={g.sample}>{source === "sample" ? "Sample data" : "Phone simulator"}</span>
     </div>
     <div className={g.views} role="group" aria-label="Round">

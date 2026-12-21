@@ -6,6 +6,7 @@ import {createRopeLine,createTournamentPart,loadTournamentFont,type BoardShows,t
 import {placeGrandstand} from "./grandstands";
 import {createVideoBoard,loadBoardFont} from "./videoBoard";
 import {createCrowdPart,createWalkerCrowd} from "./crowd";
+import {createPins} from "./pins";
 import {CROWD_DEFAULTS,CROWD_LIMITS,distanceToLine,FOCUS_REACH_M,isCrowdKind,PACKED_TIMES,seedOf,tidyPeople,tidyWidth,type XZ} from "@/lib/courseKit/crowd";
 import {SAMPLE_BOARD_PAGES,VIDEO_BOARD,videoBoardSpec,wantsBigType,type BoardPage} from "@/lib/courseKit/videoBoard";
 
@@ -64,15 +65,20 @@ export async function createTournament(view:CourseView,options:TournamentOptions
       return createCrowdPart(s.type,(s.path??[]).map(q=>project(q)),{widthM:tidyWidth(s.widthM),people:asked,seed:seedOf(s.id??"crowd"),outline:s.outline,crossings:s.crossings},heightAt);
     }
     const p=project(s.position);
-    if(s.type==="pin_spot"||s.type==="tee_spot"){
-      // A set pin: a flagstick with a flag in the look's color and a dark cup. A set tee: two markers, square to the way the hole plays.
+    if(s.type==="pin_spot"){
+      // A set pin is the real thing (pins.ts): the true-size cup you can look down into, painted white inside, with the
+      // flagstick and the course's flag. Built around its own middle so it can be dragged like any piece; the flag
+      // moves a dozen times a second at most.
+      const pins=createPins([{x:0,z:0}],()=>0,theme.wordmark.includes("Maroon")?"maroonMasters":"plain");let last=-1;
+      pins.group.position.set(p.x,heightAt(p.x,p.z)+lift,p.z);
+      return {group:pins.group,tick(seconds){if(seconds-last<1/12)return false;last=seconds;pins.tick(seconds);return true;},
+        dispose(){pins.group.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose();});pins.materials.forEach(m=>m.dispose());pins.textures.forEach(t=>t.dispose());pins.group.clear();}};
+    }
+    if(s.type==="tee_spot"){
+      // A set tee: two markers, square to the way the hole plays.
       const mark=new T.Group(),geometries:T.BufferGeometry[]=[],materials:T.Material[]=[];
       const add=(geometry:T.BufferGeometry,color:string,x:number,y:number,z:number)=>{const material=new T.MeshStandardMaterial({color,roughness:.7,side:T.DoubleSide});geometries.push(geometry);materials.push(material);const mesh=new T.Mesh(geometry,material);mesh.position.set(x,y,z);mesh.castShadow=true;mark.add(mesh);return mesh;};
-      if(s.type==="pin_spot"){
-        add(new T.CylinderGeometry(.03,.03,2.3,8),"#f6f3ea",0,1.15,0);
-        add(new T.PlaneGeometry(.75,.48),theme.primary,.4,2.04,0);
-        add(new T.CylinderGeometry(.16,.16,.02,16),"#141414",0,.012,0);
-      }else for(const x of [-2.3,2.3]){add(new T.BoxGeometry(.34,.2,.34),theme.primary,x,.1,0);add(new T.BoxGeometry(.36,.05,.36),theme.accent,x,.215,0);}
+      for(const x of [-2.3,2.3]){add(new T.BoxGeometry(.34,.2,.34),theme.primary,x,.1,0);add(new T.BoxGeometry(.36,.05,.36),theme.accent,x,.215,0);}
       mark.position.set(p.x,heightAt(p.x,p.z)+lift,p.z);mark.rotation.y=yaw;
       return {group:mark,dispose(){geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());mark.clear();}};
     }

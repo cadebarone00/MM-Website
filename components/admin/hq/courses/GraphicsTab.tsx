@@ -83,6 +83,9 @@ function TeeBallGraph({ kind, view, hole, folder, saved, sponsors }: { kind: "te
   const [tools, setTools] = useState<StageTools | null>(null);
   const [engine, setEngine] = useState<CourseStage | null>(null);
   const [state, setState] = useState<TeeBallState | null>(null);
+  // Slopes (the Green Dispersion Graph): the grid on the green that bends with the ground.
+  const [slopes, setSlopes] = useState(false);
+  useEffect(() => { engine?.tournamentEdit.greenSlopes(slopes); }, [engine, slopes]);
   // While the tee shots are in the air, shots are being hit on this hole: people wait at its crossings.
   useEffect(() => { engine?.tournamentEdit.inPlay(kind === "tee" && state === "playing" ? [hole.number] : []); }, [engine, kind, state, hole.number]);
   const [mode, setMode] = useState<TeeBallView>("traditional"), [standIndex, setStandIndex] = useState(0);
@@ -165,6 +168,7 @@ function TeeBallGraph({ kind, view, hole, folder, saved, sponsors }: { kind: "te
     <div className={g.bar}>
       <h3>{title}, Hole {hole.number}</h3>
       <button type="button" disabled={state === null || state === "playing" || (mode === "stand" && !seat)} onClick={() => stage.current?.play()}>{state === "done" ? "Replay" : "Play"}</button>
+      {kind === "green" && <button type="button" className={g.quiet} aria-pressed={slopes} onClick={() => setSlopes((on) => !on)}>Slopes {slopes ? "on" : "off"}</button>}
       <span className={g.sample}>Sample data</span>
     </div>
     {kind === "tee" && <div className={g.views} role="group" aria-label="View">

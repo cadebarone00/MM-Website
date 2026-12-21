@@ -49,6 +49,8 @@ export type TournamentEdit={
   seeThrough:(spot:Position|null)=>void;
   /** What every electronic leaderboard shows: a page (a player's moment), or null for their made-up leaders. Kept when the tournament is rebuilt. */
   boardShows:(page:import("@/lib/courseKit/videoBoard").BoardPage|null)=>void;
+  /** Enhanced 3D only: the grid on the green being watched that bends with its slopes (the TV putting-grid look). */
+  greenSlopes:(on:boolean)=>void;
 };
 export type CourseRenderer={setHole:(hole:number)=>void;camera:(mode:CameraMode)=>void;setTournament:(options?:TournamentOptions)=>Promise<void>;tournamentEdit:TournamentEdit;
   /** Putt test: while on, a click on a green rolls a ball from there into the cup. */

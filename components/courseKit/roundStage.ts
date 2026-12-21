@@ -139,8 +139,10 @@ export function startRoundStage(opts: {
     const w = host.clientWidth || 1, h = host.clientHeight || 1, key = `${w}x${h}`;
     if (key !== sizedFor) { sizedFor = key; bright.resolution.set(w, h); faint.resolution.set(w, h); }
     // The ball: one steady size from far away, a little smaller in the world the closer the view gets.
-    const perPx = (2 * Math.tan((camera.fov * Math.PI) / 360)) / h, d = camera.position.distanceTo(ball.position), turn = BALL_RADIUS_M / (BALL_MIN_PX * perPx);
-    ball.scale.setScalar(d >= turn ? BALL_MIN_PX * perPx * d : Math.max(BALL_RADIUS_M * 0.3, BALL_RADIUS_M * Math.sqrt(d / turn)));
+    // On a green (a putt) it comes down to nearly a real ball once the view is right there.
+    const putt = !!steps[cursor]?.roll, real = putt ? 0.12 : BALL_RADIUS_M, least = putt ? 0.026 : BALL_RADIUS_M * 0.3;
+    const perPx = (2 * Math.tan((camera.fov * Math.PI) / 360)) / h, d = camera.position.distanceTo(ball.position), turn = real / (BALL_MIN_PX * perPx);
+    ball.scale.setScalar(d >= turn ? BALL_MIN_PX * perPx * d : Math.max(least, real * Math.sqrt(d / turn)));
     const gone = lastFrame === null ? 0 : Math.min(0.1, (now - lastFrame) / 1000);
     lastFrame = now;
     if (!playing || phase === "done") return false;

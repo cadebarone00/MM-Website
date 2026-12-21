@@ -277,6 +277,7 @@ export function createStageTools(world: StageWorld): {
     inPlay(holes) { playLines = holes.map(holeLine).filter((l) => l.length >= 2); tournament?.inPlay(playLines); },
     seeThrough(spot) { throughSpot = spot ? world.project(spot) : null; tournament?.seeThrough(throughSpot); world.changed(); },
     boardShows(page) { boardPage = page; tournament?.boardShows(page); world.changed(); },
+    greenSlopes() { /* the enhanced 3D's own (sceneryWorld.ts); the course kit has no fine greens */ },
   };
 
   return {
