@@ -112,9 +112,36 @@ export function RoundGraph({ view, pageHole, folder, saved, sponsors }: { view: 
   const holedNow = !!info?.holed && (progress?.phase === "rest" || progress?.phase === "done");
   const toPar = toParThrough(round, pars, holeIndex, holedNow);
 
+  // The saved layout around the round. A phone round on a course with no layout still gets an (empty) one, so the
+  // phone's own tee markers and flagsticks have somewhere to stand.
   const tournament = useMemo<TournamentOptions | undefined>(
-    () => saved && saved.pieces.length > 0 ? { theme: saved.theme, structures: saved.pieces.map((p) => pieceStructure(p, saved.theme)), sponsors } : undefined,
-    [saved, sponsors]);
+    () => saved && saved.pieces.length > 0 ? { theme: saved.theme, structures: saved.pieces.map((p) => pieceStructure(p, saved.theme)), sponsors }
+      : source === "sim" ? { theme: saved?.theme ?? "maroonMasters", structures: [], sponsors } : undefined,
+    [saved, sponsors, source]);
+  // A phone round brings its own tee and pin for every hole it has (owner 2026-12-20): on those holes the tee markers
+  // and the flagstick stand where the PHONE set them, not where the layout preset them. Back on the sample round (or on
+  // a hole the phone has not played) the layout's own are shown again.
+  useEffect(() => {
+    if (!engine || source !== "sim" || round.length === 0) return;
+    const theme = saved?.theme ?? "maroonMasters", edit = engine.tournamentEdit;
+    const preset = (saved?.pieces ?? []).filter((p) => (p.kind === "tee_spot" || p.kind === "pin_spot") && round.some((h) => h.hole === p.hole));
+    preset.forEach((p) => edit.remove(p.id));
+    const mine: string[] = [];
+    for (const h of round) {
+      const meters = (Math.PI * 6371008.8) / 180, east = meters * Math.cos((h.tee.lat * Math.PI) / 180);
+      // The tee's two markers stand square to the way the hole plays: its front faces the pin.
+      const turn = ((Math.atan2((h.pin.lng - h.tee.lng) * east, -(h.pin.lat - h.tee.lat) * meters) * 180) / Math.PI + 360) % 360;
+      for (const [type, at, rotationDeg] of [["tee_spot", h.tee, turn], ["pin_spot", h.pin, 0]] as const) {
+        const id = `phone-${type}-${h.hole}`;
+        mine.push(id);
+        void edit.commit({ id, type, hole: h.hole, position: [at.lng, at.lat], rotationDeg, lift: 0, placed: true }).catch((error) => console.error("Phone tee or pin could not be drawn", error));
+      }
+    }
+    return () => {
+      mine.forEach((id) => edit.remove(id));
+      preset.forEach((p) => void edit.commit(pieceStructure(p, theme)).catch(() => {}));
+    };
+  }, [engine, source, round, saved]);
   const stands = useMemo(() => hole ? standsWatching(saved, hole.number, hole.line) : [], [saved, hole]);
   const standAt = stands.length ? ((standIndex % stands.length) + stands.length) % stands.length : 0;
   const seat = useMemo(() => tools && hole && stands[standAt] ? seatIn(tools, stands[standAt], hole.number, hole.line) : null, [tools, hole, stands, standAt]);
