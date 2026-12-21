@@ -178,6 +178,14 @@ export function simScoringCourse(base: ScoringCourse, gps: GpsScoringCourse): Sc
 }
 
 /** The GPS Scoring simulator's pretend course and round (markers = the ones already saved). */
+/**
+ * SIM → Send to the 3D course (owner 2026-12-20): told every hole the pretend server saves, so the simulator can also
+ * send it to the real server's simulator round (never a real round). Null = off. It outlives stopMockScoring: the
+ * simulator screen sets it and takes it away.
+ */
+let holeForward: ((hole: HoleShots) => void) | null = null;
+export function setMockGpsForward(forward: ((hole: HoleShots) => void) | null): void { holeForward = forward; }
+
 export function startMockGps(roundId: string, course: GpsScoringCourse, me: string, markers: HoleMarker[] = []): void {
   gps = { roundId, course: structuredClone(course), me, signal: true, courseReady: true, markers: structuredClone(markers), holes: [] };
 }
@@ -202,6 +210,7 @@ function gpsReply(g: SimGps, route: string, method: string, body: unknown): Repl
     const hole = parseHoleShots((body as { hole?: unknown } | null)?.hole ?? null);
     if (!hole) return json(400, { ok: false, error: "Those shots don't look right." });
     g.holes = [...g.holes.filter((h) => h.hole !== hole.hole), hole].sort((a, b) => a.hole - b.hole);
+    try { holeForward?.(hole); } catch { /* sending a copy on must never break the pretend save */ }
     return json(200, { ok: true });
   }
   if (route === `${base}/markers`) {

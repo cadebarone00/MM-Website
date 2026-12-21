@@ -12,7 +12,7 @@ import { apiRaw } from "~/lib/api.ts";
 import { useAuth } from "~/lib/auth.tsx";
 import { saveDrafts, saveRoundShots, withDraft } from "~/lib/gpsScoringStore.ts";
 import {
-  downloadedGpsCourse, sampleGpsCourse, sampleGpsDraft, sampleGpsMarkers, setMockGpsCourseReady, setMockGpsSignal, simScoringCourse, startMockGps,
+  downloadedGpsCourse, sampleGpsCourse, sampleGpsDraft, sampleGpsMarkers, setMockGpsCourseReady, setMockGpsForward, setMockGpsSignal, simScoringCourse, startMockGps,
   startMockScoring, startMockSharedRound, stopMockScoring, type SampleGpsDraft,
 } from "~/lib/mockScoringServer.ts";
 import { SAMPLE_SCORING_COURSE } from "~/lib/scoringSamples.ts";
@@ -88,6 +88,10 @@ export default function GpsScoringSimulator() {
   const [courseReady, setCourseReady] = useState(true);
   const [locationDenied, setLocationDenied] = useState(false);
   const [flatMap, setFlatMap] = useState(false); // Map → Flat: the flat map even on a course with 3D holes
+  // 3D course → Send (owner 2026-12-20): every hole submitted here is also sent to the real server as "my simulator
+  // round", which HQ's Play a Round can watch. Never a real round. Only on a real course (the sample hole is nowhere real).
+  const [sendTo3d, setSendTo3d] = useState(false);
+  const [sendNote, setSendNote] = useState<string | null>(null);
   // Bumped to reopen the round screen (its GPS loads again from the pretend server and the phone).
   const [seed, setSeed] = useState(0);
   const reopen = () => setSeed((n) => (n > 0 ? n + 1 : n)); // while preparing, the prepare opens it
@@ -162,6 +166,22 @@ export default function GpsScoringSimulator() {
     });
   };
 
+  useEffect(() => {
+    if (!sendTo3d) { setMockGpsForward(null); return; }
+    setMockGpsForward((hole) => {
+      const courseRef = simCourse.current.gps.ref;
+      if (simCourse.current.gps === SAMPLE_GPS) { setSendNote("Pick Pete Dye Challenge first: the sample hole is not a real place."); return; }
+      void apiRaw<{ ok?: boolean }>("/api/app/gps-sim", { method: "PUT", body: { courseRef, hole } }).then((reply) => {
+        setSendNote(reply.status === 200 ? `Hole ${hole.hole} sent to the 3D course.` : reply.status === 503 ? "The server isn't set up for this yet (gps_sim_rounds.sql)." : reply.status === 401 ? "Sign in to send holes to the 3D course." : `Hole ${hole.hole} could not be sent. Submit it again.`);
+      }).catch(() => setSendNote(`Hole ${hole.hole} could not be sent. Check your connection and submit it again.`));
+    });
+    return () => setMockGpsForward(null);
+  }, [sendTo3d]);
+  const clearSimRound = () => {
+    void apiRaw<{ ok?: boolean }>("/api/app/gps-sim", { method: "DELETE" }).then((reply) => setSendNote(reply.status === 200 ? "Simulator round cleared on the 3D course." : "Could not clear the simulator round."))
+      .catch(() => setSendNote("Could not clear the simulator round."));
+  };
+
   const pickHole = (state: HoleState) => { setHoleState(state); void prepare(state); };
   const pickSignal = (on: boolean) => {
     setSignal(on);
@@ -202,6 +222,9 @@ export default function GpsScoringSimulator() {
         <SimRow label="Ready" items={[[true, "GPS-ready"], [false, "Course not ready"]]} value={courseReady} onChange={pickReady} />
         <SimRow label="Location" items={[[false, "Allowed"], [true, "Location denied"]]} value={locationDenied} onChange={pickLocation} />
         <SimRow label="Map" items={[[false, "3D"], [true, "Flat"]]} value={flatMap} onChange={pickMap} />
+        <SimRow label="3D course" items={[[false, "Off"], [true, "Send to the 3D course"]]} value={sendTo3d} onChange={(on: boolean) => { setSendTo3d(on); setSendNote(on && !onReal ? "Pick Pete Dye Challenge above, then submit a hole." : on ? "On: every hole you submit is sent. Watch it in HQ, Graphics, Play a Round, Phone simulator." : null); }} />
+        {sendTo3d && <SimButton label="Clear simulator round" onPress={clearSimRound} />}
+        {sendNote && <Text style={styles.problem}>{sendNote}</Text>}
         <SimButton label="New round" onPress={() => void prepare(holeState)} />
         <Text style={styles.hint}>{hint}</Text>
       </>

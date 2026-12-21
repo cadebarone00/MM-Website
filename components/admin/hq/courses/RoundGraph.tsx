@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CourseView, HoleView } from "@/lib/platform/golfGps/courseMap/courseView";
-import { shotStart } from "@/lib/platform/golfGps/shots/model";
+import { shotStart, type HoleShots } from "@/lib/platform/golfGps/shots/model";
+import { parseHoleShots } from "@/lib/platform/golfGps/shots/parse";
 import { distanceMeters } from "@/lib/platform/golfGps/distance";
 import { partLengths } from "@/lib/courseKit/crowd";
 import { standSeat } from "@/lib/courseKit/grandstands";
@@ -23,6 +24,11 @@ type Stand = SetupPiece & { stand: NonNullable<SetupPiece["stand"]> };
 const STAND_KINDS = { bleacher: "Bleacher", pavilion: "Pavilion", suite: "Suite", marquee: "Marquee stand", twoDeck: "Two-deck hospitality" } as const;
 const SPEEDS = [1, 2, 4] as const;
 /** The view picker's words here: the Tee Ball Graph's "Traditional" is the player's view. */
+/** Where the round being watched comes from: the made-up one, or the holes sent from the app's GPS Scoring simulator. */
+type Source = "sample" | "sim";
+/** How often the page looks for new simulator holes, and for how long without one before it stops looking by itself. */
+const SIM_LOOK_MS = 5000, SIM_GIVE_UP_MS = 20 * 60 * 1000;
+const sameCourse = (ref: string, id: string) => ref.replace(/^maroon:/, "") === id.replace(/^maroon:/, "");
 const VIEW_LABELS: Record<TeeBallView, string> = { traditional: "Player", green: "Green view", side: "Side view", free: "Free roam", stand: "Grandstands" };
 
 const lineOf = (hole: HoleView): [number, number][] => {
@@ -64,8 +70,43 @@ export function RoundGraph({ view, pageHole, folder, saved, sponsors }: { view: 
   const [mode, setMode] = useState<TeeBallView>("traditional"), [standIndex, setStandIndex] = useState(0), [speed, setSpeed] = useState<number>(1);
 
   // Each hole is played from the tee, and to the pin, set for it in the layout (else the ends of its drawn line).
-  const holes = useMemo<RoundHole[]>(() => view.holes.map((h) => ({ number: h.number, par: h.par, line: markedLine(lineOf(h), holeMarks(saved?.pieces, h.number)) })).filter((h) => h.line.length >= 2), [view, saved]);
-  const round = useMemo(() => sampleRound(holes), [holes]), pars = useMemo(() => holes.map((h) => h.par), [holes]);
+  const courseHoles = useMemo<RoundHole[]>(() => view.holes.map((h) => ({ number: h.number, par: h.par, line: markedLine(lineOf(h), holeMarks(saved?.pieces, h.number)) })).filter((h) => h.line.length >= 2), [view, saved]);
+
+  // ---- Which round: the sample, or the one coming from the phone simulator (looked for every few seconds while picked).
+  const [source, setSource] = useState<Source>("sample"), [follow, setFollow] = useState(true);
+  const [sim, setSim] = useState<{ holes: HoleShots[]; key: string; note: string | null; looking: boolean }>({ holes: [], key: "", note: null, looking: false });
+  const [lookAgain, setLookAgain] = useState(0);
+  useEffect(() => {
+    if (source !== "sim") return;
+    let stopped = false, lastChange = Date.now(), lastKey = "";
+    const look = async () => {
+      if (stopped || document.visibilityState !== "visible") return;
+      if (Date.now() - lastChange > SIM_GIVE_UP_MS) { stopped = true; setSim((now) => ({ ...now, looking: false, note: "Stopped looking after 20 minutes with nothing new. Press Look again." })); return; }
+      try {
+        const reply = await fetch("/api/app/gps-sim", { cache: "no-store" }), body = await reply.json().catch(() => null) as { ok?: boolean; error?: string; round?: { courseRef?: unknown; holes?: unknown } | null } | null;
+        if (stopped) return;
+        if (!reply.ok || !body?.ok) { setSim((now) => ({ ...now, looking: true, note: body?.error ?? (reply.status === 401 ? "Sign in to see your simulator round." : "Could not read the simulator round.") })); return; }
+        const from = body.round, here = from && typeof from.courseRef === "string" && sameCourse(from.courseRef, view.id);
+        const holes = here && Array.isArray(from.holes) ? from.holes.flatMap((h) => { const hole = parseHoleShots(h); return hole && hole.shots.some((shot) => shot.end) ? [hole] : []; }) : [];
+        const key = JSON.stringify(holes);
+        if (key !== lastKey) { lastKey = key; lastChange = Date.now(); }
+        setSim((now) => now.key === key && now.looking && now.note === null ? now : {
+          holes: now.key === key ? now.holes : holes, key, looking: true,
+          note: from && !here ? "Your simulator round is on another course. On the phone, pick this course and submit a hole." : null,
+        });
+      } catch { if (!stopped) setSim((now) => ({ ...now, looking: true, note: "Could not reach the server." })); }
+    };
+    void look();
+    const timer = setInterval(() => void look(), SIM_LOOK_MS);
+    return () => { stopped = true; clearInterval(timer); };
+  }, [source, view.id, lookAgain]);
+
+  // The round and its holes, side by side: the same index in both is the same hole.
+  const sample = useMemo(() => sampleRound(courseHoles), [courseHoles]);
+  const round = useMemo(() => source === "sample" ? sample : sim.holes.filter((h) => courseHoles.some((c) => c.number === h.hole)), [source, sample, sim.holes, courseHoles]);
+  const holes = useMemo(() => source === "sample" ? courseHoles : round.map((h) => courseHoles.find((c) => c.number === h.hole)!), [source, courseHoles, round]);
+  const pars = useMemo(() => holes.map((h) => h.par), [holes]);
+  const player = source === "sample" ? SAMPLE_ROUND_PLAYER : "You";
   const holeIndex = progress?.holeIndex ?? 0, hole = holes[holeIndex], played = round[holeIndex];
   const info = played && progress ? shotInfo(played, progress.shotIndex) : null;
   const holedNow = !!info?.holed && (progress?.phase === "rest" || progress?.phase === "done");
@@ -78,6 +119,8 @@ export function RoundGraph({ view, pageHole, folder, saved, sponsors }: { view: 
   const standAt = stands.length ? ((standIndex % stands.length) + stands.length) % stands.length : 0;
   const seat = useMemo(() => tools && hole && stands[standAt] ? seatIn(tools, stands[standAt], hole.number, hole.line) : null, [tools, hole, stands, standAt]);
 
+  const following = useRef(false);
+  useEffect(() => { following.current = source === "sim" && follow; }, [source, follow]);
   // The stage is built once the course is up; what view it starts in is read then.
   const wanted = useRef<{ mode: TeeBallView; seat: TeeBallSeat | null }>({ mode, seat });
   useEffect(() => { wanted.current = { mode, seat }; }, [mode, seat]);
@@ -89,6 +132,8 @@ export function RoundGraph({ view, pageHole, folder, saved, sponsors }: { view: 
       if (cancelled) return;
       made = startRoundStage({ tools, host, round, view: wanted.current.mode, seat: wanted.current.seat, onProgress: (next) => { if (!cancelled) setProgress(next); } });
       stage.current = made;
+      // The phone simulator with Follow on: straight to the newest hole, playing.
+      if (following.current) { made.goToHole(round.length - 1); made.play(); }
     }).catch((error) => console.error("Play a Round failed to start", error));
     return () => { cancelled = true; made?.dispose(); if (stage.current === made) stage.current = null; setProgress(null); };
   }, [tools, round]);
@@ -110,8 +155,8 @@ export function RoundGraph({ view, pageHole, folder, saved, sponsors }: { view: 
   useEffect(() => {
     if (!engine || !played || !hole) return;
     const done = phase === "rest" || phase === "done";
-    engine.tournamentEdit.boardShows({ kind: "player", name: SAMPLE_ROUND_PLAYER, today: toPar, total: toPar, position: "T4", moment: roundMoment(played, hole.par, shotIndex, done ? "after" : "before") });
-  }, [engine, played, hole, shotIndex, phase, toPar]);
+    engine.tournamentEdit.boardShows({ kind: "player", name: player, today: toPar, total: toPar, position: "T4", moment: roundMoment(played, hole.par, shotIndex, done ? "after" : "before") });
+  }, [engine, played, hole, shotIndex, phase, toPar, player]);
   useEffect(() => () => engine?.tournamentEdit.boardShows(null), [engine]);
 
   // A new seat (another stand, or the round moved to another hole) while sitting in the grandstands.
@@ -120,7 +165,7 @@ export function RoundGraph({ view, pageHole, folder, saved, sponsors }: { view: 
   const firstHole = useRef(true);
   useEffect(() => {
     if (firstHole.current) { firstHole.current = false; return; }
-    const index = holes.findIndex((h) => h.number === pageHole.number);
+    const index = holes.findIndex((h) => h?.number === pageHole.number);
     if (index >= 0) stage.current?.goToHole(index);
   }, [pageHole.number, holes]);
 
@@ -129,7 +174,7 @@ export function RoundGraph({ view, pageHole, folder, saved, sponsors }: { view: 
     if (next !== "stand") stage.current?.setView(next, null);
   };
   const ready = progress !== null, playing = !!progress?.playing, piece = stands[standAt];
-  if (holes.length === 0) return <section className={c.editor} aria-label="Play a Round"><p className={c.note}>No hole on this course has a hole line yet, so there is nowhere to play the shots. Draw them on the Map tab.</p></section>;
+  if (courseHoles.length === 0) return <section className={c.editor} aria-label="Play a Round"><p className={c.note}>No hole on this course has a hole line yet, so there is nowhere to play the shots. Draw them on the Map tab.</p></section>;
   return <section className={c.editor} aria-label="Play a Round">
     <div className={g.bar}>
       <h3>Play a Round</h3>
@@ -139,8 +184,19 @@ export function RoundGraph({ view, pageHole, folder, saved, sponsors }: { view: 
       <span className={g.speeds} role="group" aria-label="Speed">
         {SPEEDS.map((times) => <button key={times} type="button" className={g.quiet} aria-pressed={speed === times} onClick={() => { setSpeed(times); stage.current?.setSpeed(times); }}>{times}x</button>)}
       </span>
-      <span className={g.sample}>Sample data</span>
+      <span className={g.sample}>{source === "sample" ? "Sample data" : "Phone simulator"}</span>
     </div>
+    <div className={g.views} role="group" aria-label="Round">
+      <b className={g.rowName}>Round</b>
+      <button type="button" aria-pressed={source === "sample"} onClick={() => setSource("sample")}>Sample round</button>
+      <button type="button" aria-pressed={source === "sim"} onClick={() => setSource("sim")}>Phone simulator</button>
+      {source === "sim" && <>
+        <button type="button" aria-pressed={follow} onClick={() => setFollow((on) => !on)}>Follow {follow ? "on" : "off"}</button>
+        {!sim.looking && sim.note && <button type="button" onClick={() => { setSim((now) => ({ ...now, note: null })); setLookAgain((n) => n + 1); }}>Look again</button>}
+        <span className={g.simNote} role="status">{sim.note ?? (round.length === 0 ? "Waiting for a hole from your phone." : `${round.length === 1 ? "1 hole" : `${round.length} holes`} received.`)}</span>
+      </>}
+    </div>
+    {source === "sim" && round.length === 0 && <p className={c.note}>Nothing from the phone yet. In the app: Building blocks, Simulators, GPS Scoring simulator. Set Course to {view.name}, turn on <b>Send to the 3D course</b>, then set a tee and a pin, drop the shots and press Submit Hole. It shows up here within a few seconds.</p>}
     <div className={g.views} role="group" aria-label="View">
       {TEE_BALL_VIEWS.map((v) => <button key={v.key} type="button" aria-pressed={mode === v.key} disabled={!ready} onClick={() => pick(v.key)}>{VIEW_LABELS[v.key]}</button>)}
       {mode === "stand" && stands.length > 0 && <span className={g.standPick}>
@@ -151,7 +207,7 @@ export function RoundGraph({ view, pageHole, folder, saved, sponsors }: { view: 
     </div>
     {mode === "stand" && stands.length === 0 && <p className={c.note}>No grandstand is saved near hole {hole?.number} yet, so this hole is shown from where the view already is. Place stands in the 3D tab (Build) and set what they watch.</p>}
     <div className={g.stageBox} ref={box}>
-      <SceneryStage folder={folder} view={view} hole={holes[0].number} tournament={tournament} onStage={setEngine} onTools={setTools} />
+      <SceneryStage folder={folder} view={view} hole={courseHoles[0].number} tournament={tournament} onStage={setEngine} onTools={setTools} />
       {hole && info && (() => {
         // The player card (owner 2026-12-20, from a TV broadcast card): hole box, name with a pip for every shot of the
         // hole, position and score; then the shot, club and distance; then what the shot is for and how far through the round.
@@ -161,7 +217,7 @@ export function RoundGraph({ view, pageHole, folder, saved, sponsors }: { view: 
           <div className={g.cardTop}>
             <div className={g.cardHole}><b>{hole.number}</b><span>P{hole.par} {yards}</span></div>
             <div className={g.cardName}>
-              <strong>{SAMPLE_ROUND_PLAYER.split(" ").slice(-1)[0]}</strong>
+              <strong>{player.split(" ").slice(-1)[0]}</strong>
               <ol aria-label={`Shot ${info.shot} of ${played.shots.length}`}>{played.shots.map((_, i) => <li key={i} data-now={i === info.shot - 1} data-done={i < info.shot - 1 || holedNow}>{i + 1}</li>)}</ol>
             </div>
             <div className={g.cardScore}><span>T4</span><b>{golfScore(toPar)}</b></div>
