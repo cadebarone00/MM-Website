@@ -52,8 +52,7 @@ export function buildMorningEmail(input: { date: string; writeup: Writeup | null
   blocks.push({ kind: "p", text: writeup?.writerMinutes ? `Balata HQ. Today's write-up took about ${writeup.writerMinutes} minutes.` : "Balata HQ" });
 
   const text = blocks.map((b) => {
-    if (b.kind === "ol") return b.items.map((x, i) => `${i + 1}. ${x}`).join("\n");
-    if (b.kind === "ul") return b.items.map((x) => `  • ${x}`).join("\n");
+    if ("items" in b) return b.kind === "ol" ? b.items.map((x, i) => `${i + 1}. ${x}`).join("\n") : b.items.map((x) => `  • ${x}`).join("\n");
     if (b.kind === "link") return `${b.text}: ${b.href}`;
     return b.text;
   }).join("\n\n");
@@ -61,7 +60,7 @@ export function buildMorningEmail(input: { date: string; writeup: Writeup | null
   const style = { p: "margin:0 0 14px;font:16px/1.5 Georgia,serif;color:#2B2B2B", h: "margin:22px 0 8px;font:bold 18px Georgia,serif;color:#5A1F2B" };
   const html = `<div style="background:#F7F3EA;padding:24px 16px"><div style="max-width:600px;margin:0 auto">${blocks.map((b) => {
     if (b.kind === "h") return `<h2 style="${style.h}">${escape(b.text)}</h2>`;
-    if (b.kind === "ol" || b.kind === "ul") return `<${b.kind} style="${style.p};padding-left:22px">${b.items.map((x) => `<li style="margin-bottom:8px">${escape(x)}</li>`).join("")}</${b.kind}>`;
+    if ("items" in b) return `<${b.kind} style="${style.p};padding-left:22px">${b.items.map((x) => `<li style="margin-bottom:8px">${escape(x)}</li>`).join("")}</${b.kind}>`;
     if (b.kind === "link") return `<p style="${style.p}"><a href="${escape(b.href)}" style="display:inline-block;background:#5A1F2B;color:#F7F3EA;padding:10px 18px;border-radius:8px;text-decoration:none">${escape(b.text)}</a></p>`;
     return `<p style="${style.p}">${escape(b.text)}</p>`;
   }).join("")}</div></div>`;
