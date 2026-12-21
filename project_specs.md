@@ -13858,3 +13858,29 @@ Owner's order: (1) electronic leaderboards, (2) the Dinah Shore 18 set, (3) the 
 - Picking a view jumps to where it starts, so it can be seen before Play.
 - Checked in a browser on the dev pages (hole 18, a layout saved in that browser): green, side and grandstand views played with no errors; pictures looked right. Not checked: other holes, HQ itself with the real saved layout.
 - Not built: the leaderboard's live pages.
+
+## Walking people and momentum — part 1 BUILT 2026-12-20 (owner approved; on local main, not pushed); part 2 not started
+
+**Side:** Website (HQ admin tool: Tournament Builder + Graphics showroom). The app comes later, like every Pete Dye showpiece.
+
+**The idea (owner):** the little people are the picture of the round's momentum. They sit in the grandstands and suites and walk the course, only where they are allowed to be, and where they gather follows how the matches and players are doing.
+
+### Part 1: where people may be, and people on it (build first, owner approves the look)
+- **Crowd area** (new, drawn in the Build panel): a shape on the ground. People stand around inside it.
+- **Walkway** (new, drawn in the Build panel): a line. People stroll along it, spread 3 to 5 yards to either side (a width setting per walkway, 3 to 5 yards each side), in both directions.
+- Nobody ever stands or walks outside an area or a walkway.
+- Drawing: click points on the ground, double-click (or a Finish button) to end; a drawn shape or line can be picked, its points dragged, and deleted like any piece. Saved in the same layout as the grandstands (Save layout).
+- Walkways do not have to connect. One long walkway down the property is fine. Where walkways are apart (on Pete Dye, holes 1 and 18 sit away from the rest), people fade out at the end of one and fade in on another instead of crossing open ground.
+- **The people:** the same little body-and-head people as the grandstands, so they are cheap to draw. Walkers move at a slow walking pace with a small bob; standers shift a little so the crowd does not look frozen.
+- **Staying smooth:** a people budget for the whole course (start: 600 on the ground), far-away people drawn even simpler, and a people-moving course only redraws at a gentle rate. Measured with the same frames-per-second check as the 3D tab before and after; not done unless the course stays as smooth as it is now.
+- Part 1 has no brains: areas hold an even share of standers, walkways an even stream. A "Crowd" slider sets how many.
+- **Done means (part 1):** on Pete Dye 18, draw an area behind the green and a walkway down the hole, press Save layout, reload: people stand in the area and stroll the walkway inside its width, none outside; the Tee Ball Graph shows them too; the frames-per-second check holds.
+
+### Part 2: momentum (own plan and approval after part 1)
+- How many people are on a hole, and what they do, follows the golf: a player or match playing better than the rest draws more people; a big moment (a birdie putt to take the lead) makes a lot of people stand very still and watch; a dull one (a putt for double bogey) stops nobody; as the action moves, people leave along the walkways toward the next hot hole.
+- **Grandstands and suites follow momentum too,** except on the always-full holes: **1, 16, 17 and 18** by default (a setting on the layout, so another course can choose its own). A stand belongs to the holes in its Watches; a stand that watches any always-full hole stays full. People on the ground follow momentum on every hole, the always-full ones included.
+- First shown on hole 18 with the sample players (a crowd builds and freezes for a putt), then on real match data.
+- **Part 1 as built:** Build panel → **People**: "Draw a crowd area" / "Draw a walkway"; click the ground for each point; **Finish**, **Undo last point**, **Cancel**. A finished one is in "Pieces on this course" (pick it there; people are not clickable): **People** slider (0 to 150), walkway **Width each side** (3 to 5 yards), **Add more points**, Delete. The picked one shows a gold outline. Saved with Save layout as pieces of kind `crowd_area` / `walkway` (no new SQL). Files: `lib/courseKit/crowd.ts` (+test), `components/courseKit/crowd.ts`.
+- **Different from the draft:** points cannot be dragged yet (use Undo last point while drawing, Add more points after, or delete and redraw); far-away people are not drawn simpler (each person is already only 24 triangles; 600 people is about 14,000); when a walker reaches an end it comes back in at the other end of the SAME walkway, shrinking out and growing in over 3 m.
+- **Cost, measured:** with no people an untouched course draws nothing; with people on it the course redraws about 17 times a second all the time (that is what moving people costs). Frames a second while turning could not be compared cleanly (the readings jumped between 4 and 10 with and without people on a busy machine); people did not make it slower in that run.
+- **Checked in a browser (dev builder, hole 18):** drew an area and a walkway, people stood in the area and walked the line, saved, reloaded, both came back; no errors. Not checked: HQ itself, the Graphics tab with people, a very long walkway.
