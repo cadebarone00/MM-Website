@@ -10,6 +10,7 @@ import { buildMorningEmail } from "./morningEmail";
 import { buildFactSheet, type AgentReport, type FactSheet } from "./factSheet";
 import type { AgentKey } from "./limits";
 import type { Writeup } from "./writeup";
+import { applyQueueAction, type QueueAction } from "./queueRules";
 
 // The C-suite morning (docs/superpowers/specs/2026-12-21-ai-csuite-design.md section 4): the 5-minute HQ timer calls
 // runCsuiteIfDue; facts at 6:30 and the email at 7:00 Central each happen once per Central date (a csuite_runs row).
@@ -138,4 +139,93 @@ export async function runCsuiteIfDue(now = new Date()): Promise<{ steps: Step[];
   } catch {
     return { steps: [], error: "failed" };
   }
+}
+
+/** Saves Claude's checked write-up and puts its drafts in the approval queue. One write-up per Central date. */
+export async function storeWriteup(writeup: Writeup): Promise<{ status: "stored"; emailAlreadySent: boolean } | { status: "already_received" } | { status: "not_installed" } | { status: "failed" }> {
+  const db = createSupabaseServiceRoleClient();
+  const saved = await db.from("csuite_writeups").insert({ run_date: writeup.date, writeup });
+  if (saved.error) {
+    if (saved.error.code === "23505") return { status: "already_received" };
+    return missingTable(saved.error.code) ? { status: "not_installed" } : { status: "failed" };
+  }
+  for (const draft of writeup.drafts) {
+    const item = await db.from("csuite_queue").insert({ agent: draft.agent, kind: draft.kind, title: draft.title, body: draft.body }).select("id").single();
+    if (item.data) await db.from("csuite_queue_events").insert({ item_id: item.data.id, action: "created", note: "Drafted by Claude's morning write-up" });
+  }
+  const email = await db.from("csuite_runs").select("step").eq("run_date", writeup.date).eq("step", "email").maybeSingle();
+  return { status: "stored", emailAlreadySent: Boolean(email.data) };
+}
+
+// ---------- Owner screens (HQ Approvals page) ----------
+
+export type BoardItem = { id: string; agent: AgentKey; kind: string; title: string; body: string; status: string; claimedBy: string | null; createdAt: string };
+export type BoardEvent = { itemId: string; title: string; action: string; actor: string | null; note: string | null; at: string };
+export type BoardChecklist = { slug: string; grp: "apple" | "launch"; label: string; dueDate: string | null; doneAt: string | null; note: string | null };
+export type BoardRelease = { id: string; version: string | null; buildNumber: string | null; lines: { sha: string; subject: string; confirmed: boolean }[] } | null;
+export type Board = {
+  setUp: boolean;
+  today: { date: string; reports: AgentReport[]; factsDone: boolean; emailSent: boolean; writeupReceived: boolean };
+  waiting: BoardItem[]; history: BoardEvent[]; checklist: BoardChecklist[]; release: BoardRelease;
+};
+
+export async function loadBoard(now = new Date()): Promise<Board> {
+  const db = createSupabaseServiceRoleClient();
+  const { date } = chicagoNow(now);
+  const runs = await db.from("csuite_runs").select("step").eq("run_date", date);
+  const empty: Board = { setUp: false, today: { date, reports: [], factsDone: false, emailSent: false, writeupReceived: false }, waiting: [], history: [], checklist: [], release: null };
+  if (runs.error) return empty;
+  const steps = new Set((runs.data ?? []).map((r) => r.step as string));
+  const [writeup, waiting, history, checklist, release] = await Promise.all([
+    db.from("csuite_writeups").select("run_date").eq("run_date", date).maybeSingle(),
+    db.from("csuite_queue").select("id, agent, kind, title, body, status, claimed_by, created_at").eq("status", "waiting").order("created_at").limit(100),
+    db.from("csuite_queue_events").select("item_id, action, actor, note, at, csuite_queue!inner(title)").order("at", { ascending: false }).limit(200),
+    db.from("csuite_checklist").select("slug, grp, label, due_date, done_at, note").order("sort"),
+    db.from("app_releases").select("id, version, build_number, changes").eq("status", "finished").order("finished_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  let boardRelease: BoardRelease = null;
+  if (!release.error && release.data) {
+    const confirmed = await db.from("csuite_release_confirmations").select("sha").eq("release_id", release.data.id);
+    const done = new Set((confirmed.data ?? []).map((c) => c.sha as string));
+    const changes = Array.isArray(release.data.changes) ? (release.data.changes as { sha: string; subject: string; player: boolean }[]) : [];
+    boardRelease = { id: release.data.id, version: release.data.version, buildNumber: release.data.build_number, lines: changes.filter((c) => c.player).map((c) => ({ sha: c.sha, subject: c.subject, confirmed: done.has(c.sha) })) };
+  }
+  type EventRow = { item_id: string; action: string; actor: string | null; note: string | null; at: string; csuite_queue: { title: string } };
+  return {
+    setUp: true,
+    today: { date, reports: await loadReports(db, date), factsDone: steps.has("facts"), emailSent: steps.has("email"), writeupReceived: Boolean(writeup.data) },
+    waiting: (waiting.data ?? []).map((r) => ({ id: r.id, agent: r.agent, kind: r.kind, title: r.title, body: r.body, status: r.status, claimedBy: r.claimed_by, createdAt: r.created_at })),
+    history: ((history.data ?? []) as unknown as EventRow[]).map((e) => ({ itemId: e.item_id, title: e.csuite_queue.title, action: e.action, actor: e.actor, note: e.note, at: e.at })),
+    checklist: (checklist.data ?? []).map((c) => ({ slug: c.slug, grp: c.grp, label: c.label, dueDate: c.due_date, doneAt: c.done_at, note: c.note })),
+    release: boardRelease,
+  };
+}
+
+export async function actOnQueueItem(id: string, action: QueueAction): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const db = createSupabaseServiceRoleClient();
+  const found = await db.from("csuite_queue").select("status, claimed_by").eq("id", id).maybeSingle();
+  if (found.error || !found.data) return { ok: false, reason: "That item wasn't found." };
+  const result = applyQueueAction({ status: found.data.status, claimedBy: found.data.claimed_by }, action);
+  if (!result.ok) return result;
+  const update: Record<string, unknown> = { status: result.next.status, claimed_by: result.next.claimedBy, updated_at: new Date().toISOString() };
+  if (result.next.body !== undefined) update.body = result.next.body;
+  // Only change it if nobody else decided it in the meantime.
+  const saved = await db.from("csuite_queue").update(update).eq("id", id).eq("status", "waiting").select("id");
+  if (saved.error || !saved.data?.length) return { ok: false, reason: "Someone else just decided this item. Refresh to see it." };
+  await db.from("csuite_queue_events").insert({ item_id: id, action: result.event.action, actor: action.actor, note: result.event.note });
+  return { ok: true };
+}
+
+export async function setChecklistItem(slug: string, done: boolean, note: string | null, actor: string): Promise<boolean> {
+  const db = createSupabaseServiceRoleClient();
+  const saved = await db.from("csuite_checklist").update({ done_at: done ? new Date().toISOString() : null, done_by: done ? actor : null, note }).eq("slug", slug).select("slug");
+  return !saved.error && Boolean(saved.data?.length);
+}
+
+export async function setReleaseConfirmed(releaseId: string, sha: string, confirmed: boolean, actor: string): Promise<boolean> {
+  const db = createSupabaseServiceRoleClient();
+  const result = confirmed
+    ? await db.from("csuite_release_confirmations").upsert({ release_id: releaseId, sha, confirmed_by: actor })
+    : await db.from("csuite_release_confirmations").delete().eq("release_id", releaseId).eq("sha", sha);
+  return !result.error;
 }
