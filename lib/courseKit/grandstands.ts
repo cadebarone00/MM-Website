@@ -184,9 +184,11 @@ export function swingOnKnuckle(spec: GrandstandSpec, rotationDeg: number, byDeg:
 
 /**
  * Where a spectator's eyes are in a stand, at its placed size: meters above the ground the stand sits on, and meters
- * forward of its middle (toward its front). Upper balcony of a two-deck building, about two thirds up the rows otherwise.
+ * forward of its middle (toward its front). Always at the front rail (the upper balcony's on a two-deck building).
  */
 export function standSeat(spec: GrandstandSpec) {
-  const d = standDims(spec), floor = spec.type === "twoDeck" ? d.wallH + d.level : spec.type === "suite" ? d.wallH : d.wallH + d.rows * STAND_RISE * .65;
-  return { up: (floor + 1.25) * spec.scale, forward: (d.frontZ - d.walk - (spec.type === "suite" || spec.type === "twoDeck" ? -d.walk * .5 : d.rows * STAND_TREAD * .65)) * spec.scale };
+  // Always the front (owner 2026-12-21): at the front rail of the stand (of the upper deck on a two-deck building),
+  // standing eye height, so nothing of the stand and nobody in it is between you and the golf.
+  const d = standDims(spec), floor = spec.type === "twoDeck" ? d.wallH + d.level : d.wallH;
+  return { up: (floor + 1.6) * spec.scale, forward: (d.frontZ - .45) * spec.scale };
 }
