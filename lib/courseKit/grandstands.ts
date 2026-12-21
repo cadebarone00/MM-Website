@@ -150,6 +150,17 @@ export function groundFit(heights: number[], lift = 0) {
   return { floor: Math.max(0, ...real) + .1 + (Number.isFinite(lift) ? lift : 0), bottom: Math.min(0, ...real) - .5 };
 }
 
+/**
+ * How far a placed stand's level floor is above the ground at its middle, in meters at its placed size. A stand is
+ * levelled on the highest ground under it (groundFit), so on a slope its floor is well above its middle; a seat in it
+ * must be counted from here. "yaw" and "heightAt" are the same as placeGrandstand's (components/courseKit/grandstands.ts).
+ */
+export function standFloorUp(spec: GrandstandSpec, at: { x: number; z: number }, yaw: number, heightAt: (x: number, z: number) => number, lift = 0) {
+  const cos = Math.cos(yaw), sin = Math.sin(yaw), here = heightAt(at.x, at.z), s = spec.scale;
+  const heights = [...standOutline(spec), { x: 0, z: 0 }].map((p) => (heightAt(at.x + (p.x * cos + p.z * sin) * s, at.z + (-p.x * sin + p.z * cos) * s) - here) / s);
+  return groundFit(heights, lift / s).floor * s;
+}
+
 /** Where the stair aisles cut through the seat rows: none on a short stand, then about one every 14 m. */
 export function standAisles(width: number) {
   if (width < 12) return [];

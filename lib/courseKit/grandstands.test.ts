@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { attachOffset, knuckleReach, standSeat, swingOnKnuckle, GRANDSTAND_PRESETS, grandstandSpec, groundFit, standAisles, standBend, standDims, standOutline, standRadius, standRandom, STAND_CREAM, STAND_MAROON } from "./grandstands";
+import { attachOffset, knuckleReach, standFloorUp, standSeat, swingOnKnuckle, GRANDSTAND_PRESETS, grandstandSpec, groundFit, standAisles, standBend, standDims, standOutline, standRadius, standRandom, STAND_CREAM, STAND_MAROON } from "./grandstands";
 
 const near = (a: number, b: number, by = 1e-6) => assert.ok(Math.abs(a - b) <= by, `${a} is not ${b}`);
 
@@ -116,6 +116,15 @@ test("joining two-deck buildings: the new one's knuckle lands on the first one's
   near(swing.east, -reach); near(swing.north, reach); assert.equal(swing.rotationDeg, 90);
   const back = swingOnKnuckle(next, 90, -90);
   near(swing.east + back.east, 0); near(swing.north + back.north, 0);
+});
+
+test("a stand's floor is the highest ground under it, plus its lift", () => {
+  const spec = grandstandSpec({ type: "bleacher" });
+  near(standFloorUp(spec, { x: 0, z: 0 }, 0, () => 5), 0.1);
+  near(standFloorUp(spec, { x: 0, z: 0 }, 0, () => 5, 2), 2.1);
+  // Ground that climbs 1 m every 10 m to the east: the floor is level with the stand's high end.
+  const d = standDims(spec), up = standFloorUp(spec, { x: 0, z: 0 }, 0, (x) => x / 10);
+  assert.ok(up > d.width / 20 && up < d.width / 20 + 1, String(up));
 });
 
 test("a seat in a stand is above its wall, inside its footprint, and higher in a two-deck building", () => {

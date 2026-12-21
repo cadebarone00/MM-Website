@@ -6,7 +6,7 @@ import { shotStart, type HoleShots } from "@/lib/platform/golfGps/shots/model";
 import { parseHoleShots } from "@/lib/platform/golfGps/shots/parse";
 import { distanceMeters } from "@/lib/platform/golfGps/distance";
 import { partLengths } from "@/lib/courseKit/crowd";
-import { standSeat } from "@/lib/courseKit/grandstands";
+import { grandstandSpec, standFloorUp, standSeat } from "@/lib/courseKit/grandstands";
 import { roundMoment, SAMPLE_ROUND_PLAYER, sampleRound, shotInfo, toParThrough, type RoundHole } from "@/lib/courseKit/playRound";
 import type { SponsorArt } from "@/lib/courseKit/sponsors";
 import { TEE_BALL_VIEWS, type TeeBallView } from "@/lib/courseKit/teeBallGraph";
@@ -48,7 +48,7 @@ function seatIn(tools: StageTools, piece: Stand, hole: number, line: [number, nu
   const [x, north] = tools.local(piece.position), turn = (piece.rotationDeg * Math.PI) / 180, where = standSeat(piece.stand);
   // A piece's front (its own +Z) points along (sin turn, cos turn) in the scene's x and z (z runs south).
   const ex = x + Math.sin(turn) * where.forward, ez = -north + Math.cos(turn) * where.forward;
-  const eye = { x: ex, y: tools.groundAt(x, north) + piece.lift + where.up, z: ez };
+  const eye = { x: ex, y: tools.groundAt(x, north) + standFloorUp(grandstandSpec(piece.stand), { x, z: -north }, turn, (sx, sz) => tools.groundAt(sx, -sz), piece.lift) + where.up, z: ez };
   const watches = piece.views?.find((v) => v.hole === hole)?.lookAt;
   const point = watches === "tee" ? line[0] : watches === "green" ? line[line.length - 1] : watches === "fairway" ? line[Math.floor((line.length - 1) / 2)] : null;
   if (!point) return { eye, lookAt: { x: ex + Math.sin(turn) * 100, y: eye.y - 12, z: ez + Math.cos(turn) * 100 } };
