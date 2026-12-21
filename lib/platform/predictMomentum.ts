@@ -1,5 +1,6 @@
 import type { CandleRow } from "./predictMovers";
-import type { Position } from "./predictBook";
+import { SELL_HOLD_MS, type Position } from "./predictBook";
+import { sellValue } from "./predictMarket";
 
 /**
  * Predict notifications, round 2, Part 2 (owner 2026-12-21, project_specs.md "Predict notifications, round 2"): the rules
@@ -63,6 +64,17 @@ export const upsetDue = (start: number | null, now: number, outcomeLabel: string
 
 /** The bets that can still swing or be sold: single (no parlay legs), not settled or sold, with a time. */
 export const openSingles = (positions: Position[]): Position[] => positions.filter((p) => !p.legs && !p.settled && typeof p.at === "number");
+
+/**
+ * Cash Out Window (#9): one wallet's open bets on pool `key` that would sell now for 1.5× what was paid and 50+ coins
+ * profit, with that value. Only bets old enough to sell (SELL_HOLD_MS) and on an outcome `chances` covers.
+ */
+export function cashOutsIn(book: { positions: Position[] }, key: string, chances: number[], market: { sold: number[]; b: number }, now: number): { outcome: number; at: number; paid: number; value: number }[] {
+  return openSingles(book.positions).filter((p) => p.key === key && p.outcome < chances.length && now - p.at! >= SELL_HOLD_MS).flatMap((p) => {
+    const value = sellValue(chances, market.sold, market.b, p.outcome, p.shares);
+    return cashOutDue(p.paid, value) ? [{ outcome: p.outcome, at: p.at!, paid: p.paid, value }] : [];
+  });
+}
 
 /** A price as a whole percent: 0.384 → "38%". */
 export const pct = (p: number) => `${Math.round(p * 100)}%`;

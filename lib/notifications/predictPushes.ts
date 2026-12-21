@@ -6,7 +6,9 @@ import { poolByKey, poolsFor, splitNoKey, type Pool } from "@/lib/platform/predi
 import { worseForMe } from "@/lib/platform/predictSelf";
 import { betAbout, COPYCAT_PEOPLE, copycatOf, plannedBetPushes } from "@/lib/platform/predictBetPushes";
 import { encodeBetKey } from "@/lib/platform/predictBetLink";
-import { tripBetLog } from "@/lib/platform/predictBookServer";
+import { recentCandles, tripWallets, type BetLogEntry } from "@/lib/platform/predictBookServer";
+import type { Book } from "@/lib/platform/predictBook";
+import { cashOutsIn, heatingUp, HOUR, moveSince, pct, pileOn, PILE_MS } from "@/lib/platform/predictMomentum";
 import { sendPush } from "./pushServer.ts";
 import { inBackground } from "./background.ts";
 import { underCap } from "./predictCap.ts";
@@ -21,7 +23,7 @@ async function tripPools(tripId: string): Promise<Map<string, Pool> | null> {
   const snapshot = await loadOddsSnapshot(tripId).catch(() => null);
   return snapshot ? new Map(snapshot.markets.flatMap(poolsFor).map((p) => [p.key, p])) : null;
 }
-const labels = (pools: Map<string, Pool> | null, key: string) => {
+export const labels = (pools: Map<string, Pool> | null, key: string) => {
   const no = splitNoKey(key);
   return { outcomes: pools ? poolByKey(pools, key)?.outcomes : undefined, baseOutcomes: no && pools ? pools.get(no.base)?.outcomes : undefined };
 };
@@ -40,12 +42,19 @@ export async function claim(key: string): Promise<boolean> {
 }
 
 /** The pick in words with the player's name ("Pete to shoot under 75.5", "Ace to beat Bo"), else the outcome's label. */
-function pickWords(key: string, outcome: number, l: { outcomes?: string[]; baseOutcomes?: string[] }): string {
+export function pickWords(key: string, outcome: number, l: { outcomes?: string[]; baseOutcomes?: string[] }): string {
   const about = betAbout(key, outcome, l.outcomes, l.baseOutcomes);
   if (about) return `${about.player} ${about.pick.replace(/^on you /, "")}`;
   const parts = key.split(":");
   if (parts[0].startsWith("headToHead") && parts.length >= 5) return outcome === 0 ? `${parts[2]} to beat ${parts[3]}` : `${parts[3]} to beat ${parts[2]}`;
   return l.outcomes?.[outcome] ?? "a pick";
+}
+
+const fmt = (coins: number) => Math.round(coins).toLocaleString("en-US");
+/** One pool's bets from the trip's wallets, newest first (same as tripBetLog, without a second wallet read). */
+function betLogOf(wallets: { profileId: string; book: Book }[], key: string): BetLogEntry[] {
+  return wallets.flatMap((w) => w.book.positions.filter((p) => p.key === key && !p.legs && typeof p.at === "number")
+    .map((p) => ({ profileId: w.profileId, key: p.key, outcome: p.outcome, coins: Math.round(p.paid), at: p.at! }))).sort((a, b) => b.at - a.at);
 }
 
 type NotificationKind = Parameters<typeof sendPush>[0]["kind"];
@@ -68,7 +77,11 @@ export async function sendPredict(input: { trip: SavedGolfTrip; to: (string | nu
  * Every send goes through the 3-an-hour cap (predictCap.ts); Bets Against You waits in a 15-minute window and the
  * reminders timer sends it (predictAgainstServer.ts).
  */
-export function pushPredictBet(input: { trip: SavedGolfTrip; bettorId: string; key: string; outcome: number; spend: number; price: number; payout: number; coinsBefore: number }) {
+export function pushPredictBet(input: {
+  trip: SavedGolfTrip; bettorId: string; key: string; outcome: number; spend: number; price: number; payout: number; coinsBefore: number;
+  /** The pool's model chances the phone sent (null = can't price a sale: no Cash Out); `market` = the pool after the trade. */
+  chances: number[] | null; market: { sold: number[]; b: number };
+}) {
   inBackground(async () => {
     const { trip, bettorId, key, outcome, spend, price, payout, coinsBefore } = input;
     const tripId = trip.trip.id;
@@ -103,11 +116,40 @@ export function pushPredictBet(input: { trip: SavedGolfTrip; bettorId: string; k
         if (error && !["PGRST202", "42883", "42P01", "PGRST205"].includes(error.code ?? "")) console.error("predict against window failed:", error.message);
       }
     }
+    // The trip's wallets, read once (Part 2): Copycat's, Heating Up's and Pile-On's bet log, and Cash Out's holders.
+    const wallets = await tripWallets(tripId);
+    const log = wallets ? betLogOf(wallets, key) : null;
+    const now = Date.now(), day = new Date(now).toISOString().slice(0, 10);
+    const side = (log ?? []).filter((b) => b.outcome === outcome);
     // Copycat: the first on this side hears once 3 others followed within the hour.
-    const log = await tripBetLog(tripId, [key]);
-    const first = log ? copycatOf(log.filter((b) => b.outcome === outcome), Date.now()) : null;
+    const first = log ? copycatOf(side, now) : null;
     if (first && first.profileId !== bettorId && await claim(`predict-copycat:${tripId}:${key}:${outcome}:${first.at}`)) {
       await send([first.profileId], "predictCopycat", { Count: COPYCAT_PEOPLE, Pick: pick });
+    }
+    // Heating Up (#1): this side up 15+ points this hour with 3+ people on it this hour.
+    const bettorsLastHour = new Set(side.filter((b) => now - b.at <= HOUR).map((b) => b.profileId)).size;
+    if (bettorsLastHour >= 3) {
+      const move = moveSince(await recentCandles(tripId, [key], now - HOUR), key, outcome, now - HOUR);
+      if (move && heatingUp(move, bettorsLastHour) && await claim(`predict-heat:${tripId}:${key}:${outcome}:${day}`)) {
+        await send(members.map((m) => m.profileId), "predictHeatingUp", { Pick: pick, From: pct(move.from), To: pct(move.to) });
+      }
+    }
+    // Crowd Pile-On (#2): 5+ bets on this side from 3+ people in 20 minutes, to everyone but them.
+    const piled = pileOn(side, now);
+    if (piled && await claim(`predict-pile:${tripId}:${key}:${outcome}:${day}`)) {
+      const count = side.filter((b) => b.at <= now && now - b.at <= PILE_MS).length;
+      await sendPredict({ trip, to: members.map((m) => m.profileId), kind: "predictPileOn", values: { ...base, Count: count, Pick: pick }, except: piled });
+    }
+    // Cash Out Window (#9): everyone else's open bets on this pool, priced as they'd sell right now.
+    if (input.chances && wallets) {
+      for (const w of wallets) {
+        if (w.profileId === bettorId) continue;
+        for (const p of cashOutsIn(w.book, key, input.chances, input.market, now)) {
+          if (await claim(`predict-cashout:${tripId}:${w.profileId}:${key}:${p.outcome}:${p.at}`)) {
+            await send([w.profileId], "predictCashOut", { Outcome: p.outcome, Pick: pickWords(key, p.outcome, l), Profit: fmt(p.value - p.paid), Value: fmt(p.value) });
+          }
+        }
+      }
     }
   });
 }
