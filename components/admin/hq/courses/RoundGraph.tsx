@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CourseView, HoleView } from "@/lib/platform/golfGps/courseMap/courseView";
 import { shotStart } from "@/lib/platform/golfGps/shots/model";
+import { distanceMeters } from "@/lib/platform/golfGps/distance";
+import { partLengths } from "@/lib/courseKit/crowd";
 import { standSeat } from "@/lib/courseKit/grandstands";
 import { roundMoment, SAMPLE_ROUND_PLAYER, sampleRound, shotInfo, toParThrough, type RoundHole } from "@/lib/courseKit/playRound";
 import type { SponsorArt } from "@/lib/courseKit/sponsors";
@@ -150,11 +152,32 @@ export function RoundGraph({ view, pageHole, folder, saved, sponsors }: { view: 
     {mode === "stand" && stands.length === 0 && <p className={c.note}>No grandstand is saved near hole {hole?.number} yet, so this hole is shown from where the view already is. Place stands in the 3D tab (Build) and set what they watch.</p>}
     <div className={g.stageBox} ref={box}>
       <SceneryStage folder={folder} view={view} hole={holes[0].number} tournament={tournament} onStage={setEngine} onTools={setTools} />
-      {hole && info && <div className={g.hud} role="status" aria-live="off">
-        <strong>Hole {hole.number}<span>Par {hole.par}</span></strong>
-        <span>{info.shot === 1 && !info.putt ? "Tee shot" : `Shot ${info.shot}`} of {played.shots.length}<i>{info.club}</i><i>{info.distance} {info.unit === "ft" ? (info.distance === 1 ? "foot" : "feet") : "yards"}</i></span>
-        <span>{SAMPLE_ROUND_PLAYER}<i>{golfScore(toPar)}</i><i>{holeIndex + (holedNow ? 1 : 0) === 0 ? "Starting" : `Thru ${holeIndex + (holedNow ? 1 : 0)}`}</i></span>
-      </div>}
+      {hole && info && (() => {
+        // The player card (owner 2026-12-20, from a TV broadcast card): hole box, name with a pip for every shot of the
+        // hole, position and score; then the shot, club and distance; then what the shot is for and how far through the round.
+        const thru = holeIndex + (holedNow ? 1 : 0), yards = Math.round(partLengths(hole.line).reduce((a, b) => a + b, 0) / .9144);
+        const moment = roundMoment(played, hole.par, progress?.shotIndex ?? 0, holedNow ? "after" : "before");
+        return <div className={g.card} data-look={saved?.theme === "maroonMasters" ? "maroon" : "balata"} role="status" aria-live="off">
+          <div className={g.cardTop}>
+            <div className={g.cardHole}><b>{hole.number}</b><span>P{hole.par} {yards}</span></div>
+            <div className={g.cardName}>
+              <strong>{SAMPLE_ROUND_PLAYER.split(" ").slice(-1)[0]}</strong>
+              <ol aria-label={`Shot ${info.shot} of ${played.shots.length}`}>{played.shots.map((_, i) => <li key={i} data-now={i === info.shot - 1} data-done={i < info.shot - 1 || holedNow}>{i + 1}</li>)}</ol>
+            </div>
+            <div className={g.cardScore}><span>T4</span><b>{golfScore(toPar)}</b></div>
+          </div>
+          <div className={g.cardShot}>
+            <span>{info.shot === 1 && !info.putt ? "Tee shot" : `Shot ${info.shot}`}</span>
+            <span>{info.club}</span>
+            <span>{info.distance} {info.unit === "ft" ? (info.distance === 1 ? "foot" : "feet") : "yards"}</span>
+          </div>
+          <div className={g.cardFoot}>
+            <span>{info.putt || holedNow ? `${moment[0]}${holedNow ? `, ${moment[1].toLowerCase()}` : ""}` : `${Math.round(distanceMeters(shotStart(played, progress?.shotIndex ?? 0).point, played.pin) / .9144)} yards to the pin`}</span>
+            <span>{thru === 0 ? "Starting" : `Thru ${thru}`}</span>
+            <i style={{ width: `${(thru / Math.max(1, holes.length)) * 100}%` }} />
+          </div>
+        </div>;
+      })()}
     </div>
     <p className={c.hint}>One player&apos;s round, shot by shot: a white tracer for each shot, putts that roll in, then on to the next tee. Pick a hole above to jump to its tee shot. The video leaderboards on the course show the player&apos;s moment, and people wait at a hole&apos;s crossings while a shot is in the air. Paused, drag to look around and scroll to move in.</p>
   </section>;

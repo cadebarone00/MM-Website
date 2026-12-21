@@ -52,3 +52,26 @@
 .hud strong span{font-size:14px;font-weight:500;color:#e8c66a}
 .hud > span{display:flex;flex-wrap:wrap;gap:4px 12px}
 .hud i{font-style:normal;color:#e8c66a}
+
+/* Play a Round: the player card, top left of the picture (owner 2026-12-20, after a TV broadcast card, in Balata's
+   green, cream and gold; a Maroon Masters layout turns it maroon). Fixed width so nothing shifts as the words change. */
+.card{--deep:#0e2a20;--band:#17402f;--gold:#d9b96a;--cream:#fbf8f1;position:absolute;top:12px;left:12px;z-index:5;width:min(390px,calc(100% - 24px));border-radius:10px;overflow:hidden;background:var(--deep);color:var(--cream);font-family:var(--font-spectral),Georgia,serif;box-shadow:0 6px 22px rgba(0,0,0,.35),inset 0 0 0 1.5px rgba(217,185,106,.55);pointer-events:none}
+.card[data-look="maroon"]{--deep:#3a0001;--band:#560a0b}
+.cardTop{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:stretch}
+.cardHole{display:grid;align-content:center;justify-items:center;gap:1px;min-width:66px;padding:6px 10px;background:var(--gold);color:var(--deep)}
+.cardHole b{font-size:34px;font-weight:700;line-height:.95}
+.cardHole span{font-size:11px;font-weight:600;letter-spacing:.04em;white-space:nowrap}
+.cardName{display:grid;align-content:center;gap:3px;min-width:0;padding:7px 12px}
+.cardName strong{font-size:27px;font-weight:700;line-height:1;letter-spacing:.02em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cardName ol{display:flex;gap:9px;margin:0;padding:0;list-style:none;font-size:13px;font-weight:600;line-height:1;color:rgba(251,248,241,.38)}
+.cardName li[data-done="true"]{color:rgba(251,248,241,.75)}
+.cardName li[data-now="true"]{color:var(--gold)}
+.cardScore{display:grid;align-content:center;justify-items:end;padding:6px 14px 6px 8px}
+.cardScore span{font-size:12px;font-weight:600;color:var(--gold);line-height:1}
+.cardScore b{font-size:32px;font-weight:700;line-height:1}
+.cardShot{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:6px 12px;background:var(--band);font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.cardShot span:nth-child(2){text-align:center;color:var(--gold)}
+.cardShot span:nth-child(3){text-align:right}
+.cardFoot{position:relative;display:flex;justify-content:space-between;gap:12px;padding:6px 12px 9px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.cardFoot::before{content:"";position:absolute;left:12px;right:12px;bottom:4px;height:2px;border-radius:1px;background:rgba(251,248,241,.2)}
+.cardFoot i{position:absolute;left:12px;bottom:4px;height:2px;max-width:calc(100% - 24px);border-radius:1px;background:var(--gold)}
