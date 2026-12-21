@@ -13905,3 +13905,29 @@ Owner's order: (1) electronic leaderboards, (2) the Dinah Shore 18 set, (3) the 
 - **Player's view never blocked:** in the Tee Ball Graph's Traditional view, any piece the camera is standing in, or that sits between the camera and the tee, is not drawn (a grandstand behind the tee), and is drawn again in every other view.
 - **Ball size:** from far away a ball keeps one steady size on screen (the size the owner likes); moving in, the ball itself gets smaller the closer the view gets, so it grows only gently; balls at the green are a bit smaller than the fairway ones.
 - Checked in a browser (dev pages, hole 18): the dispersion graph played with 12 balls and one pointer, no errors; with a 30 m bleacher placed right behind the 18th tee the player's view was clear and the side view showed the stand. Not checked: other holes; the new ball size by eye.
+
+## Play a Round (graphic 3) — step 1 BUILT 2026-12-20 (owner approved; on local main, not pushed); steps 2 to 4 not started
+
+**Side:** Website (HQ admin tool, Graphics showroom) for step 1. The goal behind it is Server + Website + App: see "Where this is going".
+
+**The idea (owner):** watch someone's round happen in the 3D course: every shot, all 18 holes, from the same views as the other graphics. One player at a time (a group is the same thing several times over, later).
+
+### Step 1: one player's 18 holes in the showroom (build first)
+- A third card in the Graphics showroom: **Play a Round**. One made-up player's full round on Pete Dye ("Sample data"), on the enhanced 3D with the saved tournament layout and the walking people around it.
+- **Each shot:** a white tracer from where the ball lay to where it finished, shaped by the club and ball flight; the ball stays where it finished. A putt rolls along the green (no height). The last one drops in the hole.
+- **Pace:** shot, a short pause, next shot. After the hole is finished the camera flies to the next tee. A whole round is about 6 to 8 minutes at normal speed.
+- **Controls:** Play / Pause, Previous shot, Next shot, the hole picker (jumps to that hole's tee shot), Speed (1x, 2x, 4x).
+- **Views** (the same picker as the Tee Ball Graph): **Player** (behind the ball for every shot, looking where it is going; a piece in the way is not drawn), **Green view**, **Side view**, **Free roam**, **Grandstands** (the stands that watch the hole being played; arrows jump stand to stand).
+- **On screen:** hole number, par, shot number, the club, and the running score to par (E for even). The video leaderboards on the course show that player's moment ("For birdie, 12 feet"), the first use of their live page.
+- **Crossings and crowd:** while a shot is in the air the hole's crossings are closed, as in the Tee Ball Graph. The Crowd slider is still by hand (momentum is its own plan).
+- **Sample round:** 18 holes of realistic shots made from each hole's line, tee and green (drives, approaches, a chip or two, putts), a score of a few over par with a birdie and a double in it. It has the same shape as a real GPS-scored round (`HoleShots`, lib/platform/golfGps/shots/model.ts), so a real round plugs straight in.
+- **Done means:** on Pete Dye, Graphics → Play a Round → Play: hole 1's tee shot flies, every shot follows, putts roll in, the camera moves to hole 2's tee, and it runs through hole 18 without stopping; Pause, Next shot, Previous shot, the hole picker and Speed all work; every view works; the leaderboards show the player's moment; no errors; still smooth.
+
+### Where this is going (each its own plan and approval)
+2. **Real rounds:** pick a real round that was scored with GPS on the phone and watch it the same way.
+3. **Live, as part of Balata Live / The Maroon Live:** when a trip or tournament has GPS scoring turned on, the live site shows not only the scores updating but the shots that were made, a little behind real time (players have to enter them). One player at a time first, then a group together. The leaderboards and the crowd (momentum) follow what is really happening.
+4. **A home in the trip dashboard:** a place on a trip's page to open the 3D course and watch.
+5. Only courses with the enhanced 3D (Pete Dye today) can show any of this.
+- **Step 1 as built:** third card in the showroom. Files: `lib/courseKit/playRound.ts` (+test: the sample round, the words on screen), `components/courseKit/roundStage.ts` (tracers, ball, camera, controls), `components/admin/hq/courses/RoundGraph.tsx` (the screen). The video leaderboards take a page through `tournamentEdit.boardShows`. The sample player is "Cole Brennan", five over par with two birdies and a double.
+- **Checked in a browser (dev page):** it played hole 1 to hole 18 without stopping and finished "+5, Thru 18" (about 100 seconds at 4x from hole 2); Pause held; Next shot and Previous shot moved one shot; the green and side views were switched to mid-round; no errors. Pictures looked right for a drive from the player's view, a putt, and an approach from the green view.
+- **Not checked:** the Grandstands view during a round; the leaderboards showing the player's moment and the crossings closing (the test layout had no boards or crossings); the hole picker jumping; real HQ.
