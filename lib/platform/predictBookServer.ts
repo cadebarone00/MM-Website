@@ -203,6 +203,17 @@ export async function lastRealPrices(tripId: string): Promise<Map<string, number
   return last;
 }
 
+/**
+ * These pools' candles since `sinceMs`, oldest first (Predict notifications Part 2, owner 2026-12-21: price moves). One
+ * query, at most 5 pages. Empty when nothing is asked for or it can't be read.
+ */
+export async function recentCandles(tripId: string, keys: string[], sinceMs: number): Promise<CandleRow[]> {
+  if (!keys.length) return [];
+  return allRows<CandleRow>((from, to) => createSupabaseServiceRoleClient().from("golf_trip_predict_candles")
+    .select("bet_key, outcome, bucket, open, close, volume").eq("golf_trip_id", tripId).in("bet_key", [...new Set(keys)])
+    .gte("bucket", new Date(sinceMs).toISOString()).order("bucket", { ascending: true }).range(from, to), 5).catch(() => []);
+}
+
 export async function loadMovers(tripId: string, limit = 400): Promise<Mover[]> { // every tab's movers (the phone shows its tab's top 5)
   const since = new Date(Date.now() - MOVER_WINDOW_MS - 60 * 60_000).toISOString(); // an hour more, for the price just before
   const rows = await allRows<CandleRow>((from, to) => createSupabaseServiceRoleClient().from("golf_trip_predict_candles")

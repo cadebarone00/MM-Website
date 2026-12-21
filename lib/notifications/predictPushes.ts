@@ -48,6 +48,20 @@ function pickWords(key: string, outcome: number, l: { outcomes?: string[]; baseO
   return l.outcomes?.[outcome] ?? "a pick";
 }
 
+type NotificationKind = Parameters<typeof sendPush>[0]["kind"];
+/** A trip's members who can get Predict notifications: a profile, and accepted or the organizer. */
+export const predictMembers = (trip: SavedGolfTrip) => trip.members.filter((m) => m.profileId && (m.invitationStatus === "accepted" || m.role === "organizer"));
+/**
+ * One Predict notification (round 2, Part 2 shares it): to trip members only, never to `except`, through the 3-an-hour
+ * cap (predictCap.ts). The trip's id and name go in the values; grouped by trip.
+ */
+export async function sendPredict(input: { trip: SavedGolfTrip; to: (string | null)[]; kind: NotificationKind; values: Record<string, string | number>; except?: string[] }): Promise<void> {
+  const { trip, to, kind, values, except = [] } = input;
+  const tripId = trip.trip.id, skip = new Set(except), members = new Set(predictMembers(trip).map((m) => m.profileId));
+  const people = await underCap(to.filter((id): id is string => !!id && members.has(id) && !skip.has(id)), claim);
+  if (people.length) await sendPush({ to: people, kind, values: { "Trip ID": tripId, Trip: trip.trip.name, ...values }, groupId: tripId });
+}
+
 /**
  * After a single bet (not a parlay): its notifications, after the reply. Never to the bettor. `price` = the price bought
  * at, `payout` = coins it would pay, `coinsBefore` = the bettor's free coins right before it (round 2, owner 2026-12-21).
@@ -58,7 +72,7 @@ export function pushPredictBet(input: { trip: SavedGolfTrip; bettorId: string; k
   inBackground(async () => {
     const { trip, bettorId, key, outcome, spend, price, payout, coinsBefore } = input;
     const tripId = trip.trip.id;
-    const members = trip.members.filter((m) => m.profileId && (m.invitationStatus === "accepted" || m.role === "organizer"));
+    const members = predictMembers(trip);
     const bettor = members.find((m) => m.profileId === bettorId)?.displayName;
     if (!bettor) return;
     const idOf = (name: string) => members.find((m) => m.displayName === name)?.profileId ?? null;
@@ -66,10 +80,8 @@ export function pushPredictBet(input: { trip: SavedGolfTrip; bettorId: string; k
     const plan = plannedBetPushes({ key, outcome, spend, bettor, ...l, price, payout, coinsBefore });
     const pick = pickWords(key, outcome, l);
     const base = { "Trip ID": tripId, Trip: trip.trip.name, Bet: encodeBetKey(key), Outcome: outcome, Coins: Math.round(spend).toLocaleString("en-US"), Player: bettor };
-    const send = async (to: (string | null)[], kind: Parameters<typeof sendPush>[0]["kind"], values: Record<string, string | number>) => {
-      const people = await underCap(to.filter((id): id is string => !!id && id !== bettorId), claim);
-      if (people.length) await sendPush({ to: people, kind, values: { ...base, ...values }, groupId: tripId });
-    };
+    const send = (to: (string | null)[], kind: NotificationKind, values: Record<string, string | number>) =>
+      sendPredict({ trip, to, kind, values: { ...base, ...values }, except: [bettorId] });
     const everyoneBut = (skip: string[]) => { const out = new Set([bettor, ...skip]); return members.filter((m) => !out.has(m.displayName)).map((m) => m.profileId); };
     if (plan.whale) await send([idOf(plan.whale.to)], "predictWhale", { Pick: plan.whale.pick });
     if (plan.challenge) {
