@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  cashOutDue, dayStart, DAY_WINDOW, fadingFast, heatingUp, HOUR, moveSince, movesWorthChecking, openSingles, pct, pileOn,
-  swingClaimKey, swingDue, upsetDue, yourPriceStep,
+  cashOutDue, cashOutsIn, dayStart, DAY_WINDOW, fadingFast, heatingUp, HOUR, moveSince, movesWorthChecking, openSingles, pct, pileOn,
+  isMatchWinnerKey, swingClaimKey, swingDue, upsetDue, yourPriceStep, yourPriceWhat,
 } from "./predictMomentum.ts";
 import type { Position } from "./predictBook.ts";
 
@@ -73,6 +73,22 @@ test("openSingles drops parlays, settled and undated bets", () => {
   assert.deepEqual(openSingles(positions), [open]);
 });
 
+test("cashOutsIn: open, sellable bets on this pool worth 1.5× and 50+ profit; never parlays, settled, too new or other pools", () => {
+  const now = 10_000_000, old = now - 11 * 60_000;
+  const book = { positions: [
+    { key: "k", outcome: 0, shares: 1000, paid: 300, at: old }, // the winner
+    { key: "k", outcome: 0, shares: 1000, paid: 300, at: now - 60_000 }, // can't be sold yet
+    { key: "k", outcome: 1, shares: 1000, paid: 300, at: old }, // losing
+    { key: "k", outcome: 0, shares: 1000, paid: 300, at: old, settled: { pays: 1000, at: now - 1, sold: true as const } },
+    { key: "k", outcome: 5, shares: 1000, paid: 300, at: old }, // an outcome the chances don't cover
+    { key: "other", outcome: 0, shares: 1000, paid: 300, at: old },
+  ] };
+  const out = cashOutsIn(book, "k", [0.8, 0.2], { sold: [], b: 320 }, now);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].at, old);
+  assert.ok(out[0].value >= 450 && out[0].value - out[0].paid >= 50, String(out[0].value));
+});
+
 test("pct rounds to a whole percent", () => {
   assert.equal(pct(0.384), "38%"); assert.equal(pct(0.555), "56%"); assert.equal(pct(0), "0%");
 });
@@ -80,6 +96,22 @@ test("pct rounds to a whole percent", () => {
 test("movesWorthChecking: the distinct changed keys; nothing changed → nothing to read", () => {
   assert.deepEqual(movesWorthChecking([]), []);
   assert.deepEqual(movesWorthChecking([{ key: "a", outcome: 0, price: 0.4 }, { key: "a", outcome: 1, price: 0.6 }, { key: "b", outcome: 0, price: 0.1 }]), ["a", "b"]);
+});
+
+test("yourPriceWhat: only the trip winner (gross / net) and a round's low round, never a No pool or a Day version", () => {
+  assert.equal(yourPriceWhat("individualWinner"), "to win the trip");
+  assert.equal(yourPriceWhat("individualWinner@gross"), "to win the trip");
+  assert.equal(yourPriceWhat("lowRoundToday:r2"), "to shoot the low round");
+  assert.equal(yourPriceWhat("individualWinner|no:2"), null);
+  assert.equal(yourPriceWhat("individualWinner:d2"), null);
+  assert.equal(yourPriceWhat("lowTotal"), null);
+});
+
+test("isMatchWinnerKey: the match winner pool only, not its margin / Ends By / team-score lines", () => {
+  assert.equal(isMatchWinnerKey("todayMatches:1:0"), true);
+  assert.equal(isMatchWinnerKey("todayMatches:1:0:m2"), false);
+  assert.equal(isMatchWinnerKey("todayMatches:1:0:t0:150"), false);
+  assert.equal(isMatchWinnerKey("matchMargin:1:0"), false);
 });
 
 test("swingClaimKey: once per bet per round; the UTC day when the round can't be told", () => {

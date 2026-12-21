@@ -83,6 +83,19 @@ export const pct = (p: number) => `${Math.round(p * 100)}%`;
 export const movesWorthChecking = (changed: { key: string; outcome: number; price: number }[]): string[] => [...new Set(changed.map((r) => r.key))];
 
 /**
+ * #5 Your Price Moved is only about a player's "win the trip" (gross or net) and a round's "low round" prices (owner call
+ * 2026-12-21): the words for the pool, else null. Not the No pools, and not the Day / Session versions (their words differ).
+ */
+export function yourPriceWhat(key: string): string | null {
+  if (/^individualWinner(@(net|gross))?$/.test(key)) return "to win the trip";
+  if (/^lowRoundToday(@(net|gross))?:r\d+$/.test(key)) return "to shoot the low round";
+  return null;
+}
+
+/** #14 Upset Watch reads the match winner pool only ("todayMatches:<round>:<match>", outcomes [left, Halved, right]). */
+export const isMatchWinnerKey = (key: string) => /^todayMatches:\d+:\d+$/.test(key);
+
+/**
  * Swing Alert's claim key: once per bet per round (owner 2026-12-21: a trip can have more than one round a day). `round`
  * = the round being scored; when it can't be told, the UTC day.
  */
