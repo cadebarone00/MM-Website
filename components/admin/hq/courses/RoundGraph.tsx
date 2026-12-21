@@ -1,0 +1,160 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { CourseView, HoleView } from "@/lib/platform/golfGps/courseMap/courseView";
+import { shotStart } from "@/lib/platform/golfGps/shots/model";
+import { standSeat } from "@/lib/courseKit/grandstands";
+import { roundMoment, SAMPLE_ROUND_PLAYER, sampleRound, shotInfo, toParThrough, type RoundHole } from "@/lib/courseKit/playRound";
+import type { SponsorArt } from "@/lib/courseKit/sponsors";
+import { TEE_BALL_VIEWS, type TeeBallView } from "@/lib/courseKit/teeBallGraph";
+import { golfScore, type TournamentOptions } from "@/lib/courseKit/tournament";
+import { pieceStructure, type SetupPiece, type TournamentSetup } from "@/lib/courseKit/tournamentSetup";
+import type { StageTools } from "@/components/dev/scenery/scene";
+import { SceneryStage } from "@/components/courseKit/SceneryStage";
+import type { RoundProgress, RoundStage } from "@/components/courseKit/roundStage";
+import type { CourseStage } from "@/components/courseKit/stageTools";
+import type { TeeBallSeat } from "@/components/courseKit/teeBallStage";
+import c from "./coursePage.module.css";
+import g from "./graphics.module.css";
+
+type Stand = SetupPiece & { stand: NonNullable<SetupPiece["stand"]> };
+const STAND_KINDS = { bleacher: "Bleacher", pavilion: "Pavilion", suite: "Suite", marquee: "Marquee stand", twoDeck: "Two-deck hospitality" } as const;
+const SPEEDS = [1, 2, 4] as const;
+/** The view picker's words here: the Tee Ball Graph's "Traditional" is the player's view. */
+const VIEW_LABELS: Record<TeeBallView, string> = { traditional: "Player", green: "Green view", side: "Side view", free: "Free roam", stand: "Grandstands" };
+
+const lineOf = (hole: HoleView): [number, number][] => {
+  const feature = hole.features.find((f) => f.kind === "hole_line" && f.geometry.type === "LineString");
+  return feature?.geometry.type === "LineString" ? (feature.geometry.coordinates as [number, number][]) : [];
+};
+/** The grandstands to watch a hole from: the ones set to watch it, or, when none is, every stand within 450 m of its green. */
+function standsWatching(saved: TournamentSetup | null, hole: number, line: [number, number][]): Stand[] {
+  const all = (saved?.pieces ?? []).filter((p): p is Stand => p.kind === "grandstand" && !!p.stand);
+  const watching = all.filter((p) => p.views?.some((v) => v.hole === hole));
+  if (watching.length > 0 || line.length < 2) return watching;
+  const [glng, glat] = line[line.length - 1], meters = (Math.PI * 6371008.8) / 180, east = meters * Math.cos((glat * Math.PI) / 180);
+  return all.filter((p) => Math.hypot((p.position[0] - glng) * east, (p.position[1] - glat) * meters) <= 450);
+}
+/** A seat in a stand: eyes in the stand, looking at what it watches on this hole (or straight out its front). */
+function seatIn(tools: StageTools, piece: Stand, hole: number, line: [number, number][]): TeeBallSeat {
+  const [x, north] = tools.local(piece.position), turn = (piece.rotationDeg * Math.PI) / 180, where = standSeat(piece.stand);
+  // A piece's front (its own +Z) points along (sin turn, cos turn) in the scene's x and z (z runs south).
+  const ex = x + Math.sin(turn) * where.forward, ez = -north + Math.cos(turn) * where.forward;
+  const eye = { x: ex, y: tools.groundAt(x, north) + piece.lift + where.up, z: ez };
+  const watches = piece.views?.find((v) => v.hole === hole)?.lookAt;
+  const point = watches === "tee" ? line[0] : watches === "green" ? line[line.length - 1] : watches === "fairway" ? line[Math.floor((line.length - 1) / 2)] : null;
+  if (!point) return { eye, lookAt: { x: ex + Math.sin(turn) * 100, y: eye.y - 12, z: ez + Math.cos(turn) * 100 } };
+  const [tx, tn] = tools.local(point);
+  return { eye, lookAt: { x: tx, y: tools.groundAt(tx, tn) + 1, z: -tn } };
+}
+
+/**
+ * Play a Round (graphic 3, owner 2026-12-20; rules in project_specs.md): one player's round shot by shot on the
+ * enhanced 3D, with the saved tournament layout around it. The round here is made up ("Sample data") but has the same
+ * shape the phone saves for a GPS-scored round, so a real one plugs straight in. `pageHole` is the hole picked on the
+ * page's own strip: picking one jumps the round to that hole's tee shot.
+ */
+export function RoundGraph({ view, pageHole, folder, saved, sponsors }: { view: CourseView; pageHole: HoleView; folder: string; saved: TournamentSetup | null; sponsors: readonly SponsorArt[] }) {
+  const box = useRef<HTMLDivElement>(null), stage = useRef<RoundStage | null>(null);
+  const [tools, setTools] = useState<StageTools | null>(null);
+  const [engine, setEngine] = useState<CourseStage | null>(null);
+  const [progress, setProgress] = useState<RoundProgress | null>(null);
+  const [mode, setMode] = useState<TeeBallView>("traditional"), [standIndex, setStandIndex] = useState(0), [speed, setSpeed] = useState<number>(1);
+
+  const holes = useMemo<RoundHole[]>(() => view.holes.map((h) => ({ number: h.number, par: h.par, line: lineOf(h) })).filter((h) => h.line.length >= 2), [view]);
+  const round = useMemo(() => sampleRound(holes), [holes]), pars = useMemo(() => holes.map((h) => h.par), [holes]);
+  const holeIndex = progress?.holeIndex ?? 0, hole = holes[holeIndex], played = round[holeIndex];
+  const info = played && progress ? shotInfo(played, progress.shotIndex) : null;
+  const holedNow = !!info?.holed && (progress?.phase === "rest" || progress?.phase === "done");
+  const toPar = toParThrough(round, pars, holeIndex, holedNow);
+
+  const tournament = useMemo<TournamentOptions | undefined>(
+    () => saved && saved.pieces.length > 0 ? { theme: saved.theme, structures: saved.pieces.map((p) => pieceStructure(p, saved.theme)), sponsors } : undefined,
+    [saved, sponsors]);
+  const stands = useMemo(() => hole ? standsWatching(saved, hole.number, hole.line) : [], [saved, hole]);
+  const standAt = stands.length ? ((standIndex % stands.length) + stands.length) % stands.length : 0;
+  const seat = useMemo(() => tools && hole && stands[standAt] ? seatIn(tools, stands[standAt], hole.number, hole.line) : null, [tools, hole, stands, standAt]);
+
+  // The stage is built once the course is up; what view it starts in is read then.
+  const wanted = useRef<{ mode: TeeBallView; seat: TeeBallSeat | null }>({ mode, seat });
+  useEffect(() => { wanted.current = { mode, seat }; }, [mode, seat]);
+  useEffect(() => {
+    if (!tools || !box.current || round.length === 0) return;
+    let cancelled = false, made: RoundStage | null = null;
+    const host = box.current;
+    void import("@/components/courseKit/roundStage").then(({ startRoundStage }) => {
+      if (cancelled) return;
+      made = startRoundStage({ tools, host, round, view: wanted.current.mode, seat: wanted.current.seat, onProgress: (next) => { if (!cancelled) setProgress(next); } });
+      stage.current = made;
+    }).catch((error) => console.error("Play a Round failed to start", error));
+    return () => { cancelled = true; made?.dispose(); if (stage.current === made) stage.current = null; setProgress(null); };
+  }, [tools, round]);
+
+  // The course follows the round: people near the hole being played, its crossings closed while a shot is in the air,
+  // nothing in the way of the player's view, and the player's moment on every video leaderboard.
+  const holeNumber = hole?.number ?? null, phase = progress?.phase ?? null, shotIndex = progress?.shotIndex ?? 0;
+  useEffect(() => { if (holeNumber !== null) engine?.tournamentEdit.focusHole(holeNumber); }, [engine, holeNumber]);
+  const inTheAir = phase === "fly" && !!info && !info.putt;
+  useEffect(() => {
+    engine?.tournamentEdit.inPlay(holeNumber !== null && inTheAir ? [holeNumber] : []);
+    return () => engine?.tournamentEdit.inPlay([]);
+  }, [engine, holeNumber, inTheAir]);
+  useEffect(() => {
+    const from = played && mode === "traditional" ? shotStart(played, shotIndex).point : null;
+    engine?.tournamentEdit.seeThrough(from ? [from.lng, from.lat] : null);
+    return () => engine?.tournamentEdit.seeThrough(null);
+  }, [engine, played, shotIndex, mode]);
+  useEffect(() => {
+    if (!engine || !played || !hole) return;
+    const done = phase === "rest" || phase === "done";
+    engine.tournamentEdit.boardShows({ kind: "player", name: SAMPLE_ROUND_PLAYER, today: toPar, total: toPar, position: "T4", moment: roundMoment(played, hole.par, shotIndex, done ? "after" : "before") });
+  }, [engine, played, hole, shotIndex, phase, toPar]);
+  useEffect(() => () => engine?.tournamentEdit.boardShows(null), [engine]);
+
+  // A new seat (another stand, or the round moved to another hole) while sitting in the grandstands.
+  useEffect(() => { if (mode === "stand" && seat) stage.current?.setView("stand", seat); }, [mode, seat]);
+  // Picking a hole on the page's own strip jumps the round there (not on the first render).
+  const firstHole = useRef(true);
+  useEffect(() => {
+    if (firstHole.current) { firstHole.current = false; return; }
+    const index = holes.findIndex((h) => h.number === pageHole.number);
+    if (index >= 0) stage.current?.goToHole(index);
+  }, [pageHole.number, holes]);
+
+  const pick = (next: TeeBallView, index = standAt) => {
+    setMode(next); setStandIndex(index);
+    if (next !== "stand") stage.current?.setView(next, null);
+  };
+  const ready = progress !== null, playing = !!progress?.playing, piece = stands[standAt];
+  if (holes.length === 0) return <section className={c.editor} aria-label="Play a Round"><p className={c.note}>No hole on this course has a hole line yet, so there is nowhere to play the shots. Draw them on the Map tab.</p></section>;
+  return <section className={c.editor} aria-label="Play a Round">
+    <div className={g.bar}>
+      <h3>Play a Round</h3>
+      <button type="button" disabled={!ready} onClick={() => playing ? stage.current?.pause() : stage.current?.play()}>{playing ? "Pause" : progress?.phase === "done" ? "Play again" : "Play"}</button>
+      <button type="button" className={g.quiet} disabled={!ready} onClick={() => stage.current?.previous()}>Previous shot</button>
+      <button type="button" className={g.quiet} disabled={!ready} onClick={() => stage.current?.next()}>Next shot</button>
+      <span className={g.speeds} role="group" aria-label="Speed">
+        {SPEEDS.map((times) => <button key={times} type="button" className={g.quiet} aria-pressed={speed === times} onClick={() => { setSpeed(times); stage.current?.setSpeed(times); }}>{times}x</button>)}
+      </span>
+      <span className={g.sample}>Sample data</span>
+    </div>
+    <div className={g.views} role="group" aria-label="View">
+      {TEE_BALL_VIEWS.map((v) => <button key={v.key} type="button" aria-pressed={mode === v.key} disabled={!ready} onClick={() => pick(v.key)}>{VIEW_LABELS[v.key]}</button>)}
+      {mode === "stand" && stands.length > 0 && <span className={g.standPick}>
+        <button type="button" aria-label="Previous grandstand" disabled={stands.length < 2} onClick={() => pick("stand", standAt - 1)}>←</button>
+        <b>Stand {standAt + 1} of {stands.length}, {piece ? STAND_KINDS[piece.stand.type] : ""}</b>
+        <button type="button" aria-label="Next grandstand" disabled={stands.length < 2} onClick={() => pick("stand", standAt + 1)}>→</button>
+      </span>}
+    </div>
+    {mode === "stand" && stands.length === 0 && <p className={c.note}>No grandstand is saved near hole {hole?.number} yet, so this hole is shown from where the view already is. Place stands in the 3D tab (Build) and set what they watch.</p>}
+    <div className={g.stageBox} ref={box}>
+      <SceneryStage folder={folder} view={view} hole={holes[0].number} tournament={tournament} onStage={setEngine} onTools={setTools} />
+      {hole && info && <div className={g.hud} role="status" aria-live="off">
+        <strong>Hole {hole.number}<span>Par {hole.par}</span></strong>
+        <span>{info.shot === 1 && !info.putt ? "Tee shot" : `Shot ${info.shot}`} of {played.shots.length}<i>{info.club}</i><i>{info.distance} {info.unit === "ft" ? (info.distance === 1 ? "foot" : "feet") : "yards"}</i></span>
+        <span>{SAMPLE_ROUND_PLAYER}<i>{golfScore(toPar)}</i><i>{holeIndex + (holedNow ? 1 : 0) === 0 ? "Starting" : `Thru ${holeIndex + (holedNow ? 1 : 0)}`}</i></span>
+      </div>}
+    </div>
+    <p className={c.hint}>One player&apos;s round, shot by shot: a white tracer for each shot, putts that roll in, then on to the next tee. Pick a hole above to jump to its tee shot. The video leaderboards on the course show the player&apos;s moment, and people wait at a hole&apos;s crossings while a shot is in the air. Paused, drag to look around and scroll to move in.</p>
+  </section>;
+}

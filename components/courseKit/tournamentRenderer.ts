@@ -2,15 +2,15 @@ import * as T from "three";
 import type {CourseView} from "@/lib/platform/golfGps/courseMap/courseView";
 import {groundHeightAt,isTournamentStructureClear,structureDimensions,TOURNAMENT_THEMES,type Structure,type TournamentOptions} from "@/lib/courseKit/tournament";
 import {grandstandSpec,standRadius} from "@/lib/courseKit/grandstands";
-import {createRopeLine,createTournamentPart,loadTournamentFont,type TournamentPart} from "./tournamentParts";
+import {createRopeLine,createTournamentPart,loadTournamentFont,type BoardShows,type TournamentPart} from "./tournamentParts";
 import {placeGrandstand} from "./grandstands";
 import {createVideoBoard,loadBoardFont} from "./videoBoard";
 import {createCrowdPart,createWalkerCrowd} from "./crowd";
 import {CROWD_DEFAULTS,CROWD_LIMITS,distanceToLine,FOCUS_REACH_M,isCrowdKind,PACKED_TIMES,seedOf,tidyPeople,tidyWidth,type XZ} from "@/lib/courseKit/crowd";
-import {SAMPLE_BOARD_PAGES,VIDEO_BOARD,videoBoardSpec,wantsBigType} from "@/lib/courseKit/videoBoard";
+import {SAMPLE_BOARD_PAGES,VIDEO_BOARD,videoBoardSpec,wantsBigType,type BoardPage} from "@/lib/courseKit/videoBoard";
 
 type Ground=(x:number,z:number)=>number;
-type Entry={part:TournamentPart&{people?:number;radius?:number;level?:(share:number)=>void};structure:Structure;x:number;z:number;y:number;ground:number};
+type Entry={part:TournamentPart&{people?:number;radius?:number;level?:(share:number)=>void;shows?:BoardShows};structure:Structure;x:number;z:number;y:number;ground:number};
 
 /** How far a piece reaches from its middle, for the ring drawn around the picked one. */
 function reach(s:Structure){
@@ -34,6 +34,8 @@ export async function createTournament(view:CourseView,options:TournamentOptions
   let crowdShare=1,focusLine:XZ[]|null=null,playing:XZ[][]=[],booting=true;
   // The spot the camera is watching from close by (a tee): pieces in the way of it are not drawn (see seeThrough).
   let through:XZ|null=null;const eyeAt=new T.Vector3();
+  // What the electronic leaderboards show: a page handed in (a player's moment), or null for their made-up leaders.
+  let boardPage:BoardPage|null=null;
   function refreshWalkers(){
     if(booting)return;
     const walkways:{points:XZ[];widthM:number;people:number;crossings?:number[]}[]=[];
@@ -66,15 +68,15 @@ export async function createTournament(view:CourseView,options:TournamentOptions
       // The electronic leaderboard. It shows the leaders (made-up names until the live pages are wired in) and switches
       // to its big type when it is small on the screen.
       const spec=videoBoardSpec(s.board),board=createVideoBoard(spec,theme,sponsors),faceM=(VIDEO_BOARD.titleH+VIDEO_BOARD.screenH+VIDEO_BOARD.stripH)*spec.scale;
-      let big=false;const at=new T.Vector3(),eye=new T.Vector3();
-      board.paint(SAMPLE_BOARD_PAGES[0],null,1,big);
+      let big=false,page:BoardPage=boardPage??SAMPLE_BOARD_PAGES[0];const at=new T.Vector3(),eye=new T.Vector3();
+      board.paint(page,null,1,big);
       board.group.position.set(p.x,heightAt(p.x,p.z)+lift,p.z);board.group.rotation.y=yaw;
-      return {group:board.group,dispose:board.dispose,look(camera,viewHeightPx){
+      return {group:board.group,dispose:board.dispose,shows(next){page=next??SAMPLE_BOARD_PAGES[0];board.paint(page,null,1,big);},look(camera,viewHeightPx){
         if(!(camera instanceof T.PerspectiveCamera))return false;
         board.group.getWorldPosition(at);at.y+=4*spec.scale;camera.getWorldPosition(eye);
         const facePx=faceM/(2*Math.max(1,eye.distanceTo(at))*Math.tan(camera.fov*Math.PI/360))*viewHeightPx,next=wantsBigType(facePx,big);
         if(next===big)return false;
-        big=next;board.paint(SAMPLE_BOARD_PAGES[0],null,1,big);return true;
+        big=next;board.paint(page,null,1,big);return true;
       }};
     }
     if(s.type==="grandstand"){
@@ -130,6 +132,8 @@ export async function createTournament(view:CourseView,options:TournamentOptions
     crowdLevel(share:number){crowdShare=Math.max(0,Math.min(1,share));entries.forEach(dress);walkers.level(crowdShare);},
     /** Only the people near this line (the hole being looked at) are drawn; null = everyone. */
     focus(line:XZ[]|null){focusLine=line&&line.length>=2?line:null;entries.forEach(dress);walkers.focus(focusLine);},
+    /** Hands every electronic leaderboard the page to show (null = back to the made-up leaders). */
+    boardShows(page:BoardPage|null){boardPage=page;entries.forEach(e=>e.part.shows?.(page));},
     /** The lines of the holes where shots are being hit: people do not step onto those holes' crossings. */
     inPlay(lines:XZ[][]){playing=lines;walkers.inPlay(lines);},
     /** Lets pieces that change with their size on screen repaint. True when one did, so the view must draw. */

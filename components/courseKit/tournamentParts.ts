@@ -14,7 +14,9 @@ export function loadTournamentFont(){
  * `tick` may return false to say "nothing changed this time" (walking people move about 20 times a second, not every frame);
  * anything else, nothing included, means it moved.
  */
-export type TournamentPart={group:T.Group;tick?:(seconds:number)=>void|boolean;look?:(camera:T.Camera,viewHeightPx:number)=>boolean;dispose:()=>void};
+export type TournamentPart={group:T.Group;tick?:(seconds:number)=>void|boolean;look?:(camera:T.Camera,viewHeightPx:number)=>boolean;shows?:BoardShows;dispose:()=>void};
+/** An electronic leaderboard can be handed the page to show (null = its made-up leaders). */
+export type BoardShows=(page:import("@/lib/courseKit/videoBoard").BoardPage|null)=>void;
 
 /** How tall a sponsored leaderboard's header is, on its 1024-wide board picture. The rows of names start below it. */
 const BOARD_HEADER=150;

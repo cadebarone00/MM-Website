@@ -140,6 +140,7 @@ function stageOn(host: HTMLElement, view: CourseView, scenery: ReturnType<typeof
     focusHole(hole) { edit.focusHole(hole); tools.redraw(); },
     inPlay(holes) { edit.inPlay(holes); tools.redraw(); },
     seeThrough(spot) { edit.seeThrough(spot); tools.redraw(); },
+    boardShows(page) { edit.boardShows(page); tools.redraw(); },
   };
 
   let disposed = false;

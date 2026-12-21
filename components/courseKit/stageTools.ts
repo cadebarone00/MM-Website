@@ -79,6 +79,7 @@ export function createStageTools(world: StageWorld): {
   }
   // Walking people: how much of the crowd is shown, and the hole whose people are drawn (both outlive a rebuild).
   let crowdShare = 1, focusLine: XZ[] | null = null, playLines: XZ[][] = [], throughSpot: XZ | null = null;
+  let boardPage: Parameters<TournamentEdit["boardShows"]>[0] = null;
   const holeLine = (hole: number): XZ[] => {
     const feature = world.view.holes.find((h) => h.number === hole)?.features.find((f) => f.kind === "hole_line" && f.geometry.type === "LineString");
     return feature?.geometry.type === "LineString" ? feature.geometry.coordinates.map((p) => world.project(p)) : [];
@@ -93,7 +94,7 @@ export function createStageTools(world: StageWorld): {
     const built = await createTournament(world.view, options, world.project, heightAt);
     if (disposed || request !== tournamentRequest) { built.dispose(); return; }
     tournament = built;
-    built.crowdLevel(crowdShare); built.focus(focusLine); built.inPlay(playLines); built.seeThrough(throughSpot);
+    built.crowdLevel(crowdShare); built.focus(focusLine); built.inPlay(playLines); built.seeThrough(throughSpot); built.boardShows(boardPage);
     scene.add(built.group);
     world.changed();
     host.dataset.tournament = String(built.count);
@@ -275,6 +276,7 @@ export function createStageTools(world: StageWorld): {
     },
     inPlay(holes) { playLines = holes.map(holeLine).filter((l) => l.length >= 2); tournament?.inPlay(playLines); },
     seeThrough(spot) { throughSpot = spot ? world.project(spot) : null; tournament?.seeThrough(throughSpot); world.changed(); },
+    boardShows(page) { boardPage = page; tournament?.boardShows(page); world.changed(); },
   };
 
   return {

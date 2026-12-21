@@ -12,6 +12,7 @@ import type { StageTools } from "@/components/dev/scenery/scene";
 import { SceneryStage } from "@/components/courseKit/SceneryStage";
 import type { TeeBallSeat, TeeBallStage, TeeBallState } from "@/components/courseKit/teeBallStage";
 import type { CourseStage } from "@/components/courseKit/stageTools";
+import { RoundGraph } from "./RoundGraph";
 import hq from "../hq.module.css";
 import c from "./coursePage.module.css";
 import g from "./graphics.module.css";
@@ -29,6 +30,12 @@ const GRAPHICS = [
     name: "Green Dispersion Graph",
     shows: "Where every player's approach shot finished, on and around the green, seen from the green view. Balls only, each colored by the score that player made on the hole.",
     madeFrom: "Made from: where each player's approach shot finished, and their score on the hole.",
+  },
+  {
+    key: "play-round",
+    name: "Play a Round",
+    shows: "One player's whole round, shot by shot, in the 3D course: every tracer, every putt, tee to green to the next tee, from the player's view, the green, the side, free roam or a seat in the grandstands.",
+    madeFrom: "Made from: every shot the player plotted in the round (where it started and finished), the club and ball flight, and the hole scores.",
   },
 ] as const;
 type GraphicKey = (typeof GRAPHICS)[number]["key"];
@@ -63,7 +70,8 @@ export function GraphicsTab({ view, hole, saved = null, sponsors = NO_SPONSORS }
         <button type="button" aria-pressed={open === graphic.key} onClick={() => setOpen(open === graphic.key ? null : graphic.key)}>{open === graphic.key ? "Close" : "Open"}</button>
       </article>)}
     </div>
-    {open && <TeeBallGraph key={open} kind={open === "green-dispersion" ? "green" : "tee"} view={view} hole={hole} folder={model.folder} saved={saved} sponsors={sponsors} />}
+    {open === "play-round" && <RoundGraph view={view} pageHole={hole} folder={model.folder} saved={saved} sponsors={sponsors} />}
+    {open && open !== "play-round" && <TeeBallGraph key={open} kind={open === "green-dispersion" ? "green" : "tee"} view={view} hole={hole} folder={model.folder} saved={saved} sponsors={sponsors} />}
   </div>;
 }
 const NO_SPONSORS: readonly SponsorArt[] = [];

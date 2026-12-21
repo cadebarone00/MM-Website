@@ -42,3 +42,13 @@
 .views button:disabled{opacity:.5}
 .standPick{display:inline-flex;align-items:center;gap:6px;margin-left:8px}
 .standPick b{font:600 14px/1.2 var(--font-spectral),Georgia,serif;color:var(--hq-green)}
+
+/* Play a Round: the quieter buttons beside Play, the speed picker, and the card over the picture. */
+.bar .quiet{background:#fff;color:var(--hq-green)}
+.bar .quiet[aria-pressed="true"]{background:var(--hq-green);color:#fff}
+.speeds{display:inline-flex;gap:4px;margin-left:4px}
+.hud{position:absolute;top:12px;left:12px;z-index:5;display:grid;gap:4px;padding:10px 14px;border-radius:8px;background:rgba(13,26,20,.78);color:#fbf8f1;font:500 14px/1.25 var(--font-spectral),Georgia,serif;pointer-events:none}
+.hud strong{display:flex;align-items:baseline;gap:10px;font-size:20px;font-weight:600}
+.hud strong span{font-size:14px;font-weight:500;color:#e8c66a}
+.hud > span{display:flex;flex-wrap:wrap;gap:4px 12px}
+.hud i{font-style:normal;color:#e8c66a}
