@@ -11,6 +11,7 @@ import type { Book } from "@/lib/platform/predictBook";
 import { cashOutsIn, heatingUp, HOUR, moveSince, pct, pileOn, PILE_MS } from "@/lib/platform/predictMomentum";
 import { sendPush } from "./pushServer.ts";
 import { inBackground } from "./background.ts";
+import { tripToday } from "@/lib/platform/tripScoringServer";
 import { underCap } from "./predictCap.ts";
 
 /**
@@ -99,7 +100,7 @@ export function pushPredictBet(input: {
     if (plan.whale) await send([idOf(plan.whale.to)], "predictWhale", { Pick: plan.whale.pick });
     if (plan.challenge) {
       const to = idOf(plan.challenge.to);
-      const once = `predict-challenge:${tripId}:${plan.challenge.scope}:${[...plan.challenge.pair].sort().join("|")}:${new Date().toISOString().slice(0, 10)}`;
+      const once = `predict-challenge:${tripId}:${plan.challenge.scope}:${[...plan.challenge.pair].sort().join("|")}:${await tripToday(tripId).catch(() => new Date().toISOString().slice(0, 10))}`;
       if (to && to !== bettorId && await claim(once)) await send([to], "predictChallenge", { Line: plan.challenge.line });
     }
     // The tap opens that bet on the same side (Join Pick).
@@ -119,7 +120,8 @@ export function pushPredictBet(input: {
     // The trip's wallets, read once (Part 2): Copycat's, Heating Up's and Pile-On's bet log, and Cash Out's holders.
     const wallets = await tripWallets(tripId);
     const log = wallets ? betLogOf(wallets, key) : null;
-    const now = Date.now(), day = new Date(now).toISOString().slice(0, 10);
+    // "Once a day" = the trip's own day (owner 2026-12-21), not UTC: an evening round in the US is still the same day.
+    const now = Date.now(), day = await tripToday(tripId).catch(() => new Date(now).toISOString().slice(0, 10));
     const side = (log ?? []).filter((b) => b.outcome === outcome);
     // Copycat: the first on this side hears once 3 others followed within the hour.
     const first = log ? copycatOf(side, now) : null;

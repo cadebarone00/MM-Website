@@ -97,10 +97,10 @@ export const isMatchWinnerKey = (key: string) => /^todayMatches:\d+:\d+$/.test(k
 
 /**
  * Swing Alert's claim key: once per bet per round (owner 2026-12-21: a trip can have more than one round a day). `round`
- * = the round being scored; when it can't be told, the UTC day.
+ * = the round being scored; when it can't be told, the trip's day.
  */
-export function swingClaimKey(input: { trip: string; profile: string; key: string; outcome: number; at: number; round: number | null; now: number }): string {
-  const { trip, profile, key, outcome, at, round, now } = input;
-  const when = round === null ? new Date(now).toISOString().slice(0, 10) : `r${round}`;
+export function swingClaimKey(input: { trip: string; profile: string; key: string; outcome: number; at: number; round: number | null; day: string }): string {
+  const { trip, profile, key, outcome, at, round, day } = input;
+  const when = round === null ? day : `r${round}`;
   return `predict-swing:${trip}:${profile}:${key}:${outcome}:${at}:${when}`;
 }

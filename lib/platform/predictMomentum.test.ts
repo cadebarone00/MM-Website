@@ -114,9 +114,8 @@ test("isMatchWinnerKey: the match winner pool only, not its margin / Ends By / t
   assert.equal(isMatchWinnerKey("matchMargin:1:0"), false);
 });
 
-test("swingClaimKey: once per bet per round; the UTC day when the round can't be told", () => {
-  const now = Date.parse("2026-12-21T15:00:00Z");
-  assert.equal(swingClaimKey({ trip: "t", profile: "p", key: "k", outcome: 1, at: 99, round: 2, now }), "predict-swing:t:p:k:1:99:r2");
-  assert.equal(swingClaimKey({ trip: "t", profile: "p", key: "k", outcome: 1, at: 99, round: 0, now }), "predict-swing:t:p:k:1:99:r0");
-  assert.equal(swingClaimKey({ trip: "t", profile: "p", key: "k", outcome: 1, at: 99, round: null, now }), "predict-swing:t:p:k:1:99:2026-12-21");
+test("swingClaimKey: once per bet per round; the trip's day when the round can't be told", () => {
+  assert.equal(swingClaimKey({ trip: "t", profile: "p", key: "k", outcome: 1, at: 99, round: 2, day: "2026-12-21" }), "predict-swing:t:p:k:1:99:r2");
+  assert.equal(swingClaimKey({ trip: "t", profile: "p", key: "k", outcome: 1, at: 99, round: 0, day: "2026-12-21" }), "predict-swing:t:p:k:1:99:r0");
+  assert.equal(swingClaimKey({ trip: "t", profile: "p", key: "k", outcome: 1, at: 99, round: null, day: "2026-12-21" }), "predict-swing:t:p:k:1:99:2026-12-21");
 });

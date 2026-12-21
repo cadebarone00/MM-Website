@@ -1,4 +1,5 @@
 import "server-only";
+import { tripToday } from "@/lib/platform/tripScoringServer";
 import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
 import type { Pool } from "@/lib/platform/predictPools";
 import { encodeBetKey } from "@/lib/platform/predictBetLink";
@@ -25,7 +26,9 @@ export function pushPredictMoves(input: { trip: SavedGolfTrip; pools: Pool[]; fl
   if (!keys.length) return;
   inBackground(async () => {
     const { trip, flow, b, changed, round } = input;
-    const tripId = trip.trip.id, now = Date.now(), day = new Date(now).toISOString().slice(0, 10);
+    const tripId = trip.trip.id, now = Date.now();
+    // "Once a day" = the trip's own day (owner 2026-12-21), not UTC.
+    const day = await tripToday(tripId).catch(() => new Date(now).toISOString().slice(0, 10));
     const pools = new Map(input.pools.map((p) => [p.key, p]));
     const members = predictMembers(trip), everyone = members.map((m) => m.profileId);
     // Candles oldest first, so a read cut short (5 pages) keeps the earliest prices, the ones these rules start from; the
@@ -74,7 +77,7 @@ export function pushPredictMoves(input: { trip: SavedGolfTrip; pools: Pool[]; fl
         const price = priceOf.get(`${p.key}#${p.outcome}`);
         if (price === undefined || !(p.shares > 0)) continue;
         const bought = p.paid / p.shares;
-        if (swingDue(bought, price) && await claim(swingClaimKey({ trip: tripId, profile: w.profileId, key: p.key, outcome: p.outcome, at: p.at!, round, now }))) {
+        if (swingDue(bought, price) && await claim(swingClaimKey({ trip: tripId, profile: w.profileId, key: p.key, outcome: p.outcome, at: p.at!, round, day }))) {
           await sendPredict({ trip, to: [w.profileId], kind: "predictSwing", values: { ...link(p.key, p.outcome), Pick: pickOf(p.key, p.outcome), From: pct(bought), To: pct(price) } });
         }
       }
