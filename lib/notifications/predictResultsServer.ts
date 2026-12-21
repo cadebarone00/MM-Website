@@ -9,7 +9,7 @@ import type { Book } from "@/lib/platform/predictBook";
 import type { CandleRow } from "@/lib/platform/predictMovers";
 import { walletPnl } from "@/lib/platform/predictLeaderboard";
 import { DAY_WINDOW, pct } from "@/lib/platform/predictMomentum";
-import { badBeat, calledIt, decidedFor, hotHandLevel, newlyDecided, passes, settledMessage, winStreak, type DecidedItem } from "@/lib/platform/predictResults";
+import { badBeat, calledIt, decidedFor, decidedId, hotHandLevel, newlyDecided, passes, settledMessage, winStreak, type DecidedItem } from "@/lib/platform/predictResults";
 import { claim, labels, pickWords, predictMembers, sendPredict } from "./predictPushes.ts";
 import { inBackground } from "./background.ts";
 
@@ -55,9 +55,13 @@ function highOf(rows: CandleRow[], key: string, outcome: number): number | null 
  * Called It, #18 Hot Hand — then #13 Leaderboard Change (the Predict board on the old odds vs the new). Payouts are not
  * changed: the phone still pays out. Runs after the reply, never throws.
  */
-export function pushPredictResults(input: { trip: SavedGolfTrip; oldPools: Pool[] | null; pools: Pool[]; flow: Record<string, number[]>; b: number }): void {
+export function pushPredictResults(input: {
+  trip: SavedGolfTrip; oldPools: Pool[] | null; pools: Pool[]; flow: Record<string, number[]>; b: number;
+  /** The trip's Head To Head market: its "today" / "day" pools keep their keys round after round (predictResults decidedId). */
+  h2h?: { round: number; scoreRound?: number; day?: number } | null;
+}): void {
   inBackground(async () => {
-    const { trip, oldPools, pools, flow, b } = input;
+    const { trip, oldPools, pools, flow, b, h2h } = input;
     const tripId = trip.trip.id, now = Date.now();
     const poolMap = new Map(pools.map((p) => [p.key, p]));
     const members = predictMembers(trip).flatMap((m) => (m.profileId ? [{ profileId: m.profileId, displayName: m.displayName }] : []));
@@ -71,8 +75,8 @@ export function pushPredictResults(input: { trip: SavedGolfTrip; oldPools: Pool[
     const won = new Set<string>();
     if (pools.some((p) => p.done)) {
       const known = await knownDecided(tripId);
-      const fresh = known ? newlyDecided(pools, known) : [];
-      const claimed = await Promise.all(fresh.map((key) => claim(`${decidedPrefix(tripId)}${key}`)));
+      const fresh = known ? newlyDecided(pools, known, (key) => decidedId(key, h2h)) : [];
+      const claimed = await Promise.all(fresh.map((key) => claim(`${decidedPrefix(tripId)}${decidedId(key, h2h)}`)));
       fresh.forEach((key, i) => { if (claimed[i]) won.add(key); });
     }
 

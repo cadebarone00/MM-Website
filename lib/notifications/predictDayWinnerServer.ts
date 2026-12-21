@@ -3,7 +3,7 @@ import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { loadOddsSnapshot } from "@/lib/platform/predictOddsServer";
 import { tripWallets } from "@/lib/platform/predictBookServer";
 import { poolsFor } from "@/lib/platform/predictPools";
-import { dayWinner, decidedFor } from "@/lib/platform/predictResults";
+import { dayWinner, decidedFor, decidedPoolKey } from "@/lib/platform/predictResults";
 import { DEFAULT_TRIP_TIME_ZONE, isTimeZone, localNow } from "./reminders.ts";
 import { sendPush } from "./pushServer.ts";
 import { underCap } from "./predictCap.ts";
@@ -31,7 +31,7 @@ export async function sendDayWinners(now: Date): Promise<number> {
     for (const { key } of data as { key: string }[]) {
       const rest = key.slice(PREFIX.length), trip = rest.slice(0, UUID), pool = rest.slice(UUID + 1);
       if (rest[UUID] !== ":" || !pool) continue;
-      decided.set(trip, (decided.get(trip) ?? new Set()).add(pool));
+      decided.set(trip, (decided.get(trip) ?? new Set()).add(decidedPoolKey(pool)));
     }
     if (!decided.size) return 0;
     const trips = await db.from("golf_trips").select("id, name, time_zone").in("id", [...decided.keys()]);
@@ -46,14 +46,16 @@ export async function sendDayWinners(now: Date): Promise<number> {
       const pools = new Map(snapshot.markets.flatMap(poolsFor).map((p) => [p.key, p]));
       const keys = decided.get(trip.id)!;
       // A bet the phone paid out before today isn't today's (its pool was first claimed today only because Part 3 shipped).
-      const rows = wallets.map((w) => ({ profileId: w.profileId, profit: decidedFor(w.book, keys, pools)
-        .filter((i) => !i.position.settled || i.position.settled.at >= since).reduce((s, i) => s + i.profit, 0) }));
-      const winner = dayWinner(rows);
-      if (!winner) continue;
       const members = await db.from("golf_trip_members").select("profile_id, display_name, invitation_status, role").eq("golf_trip_id", trip.id);
       if (members.error) continue;
       const joined = ((members.data ?? []) as { profile_id: string | null; display_name: string; invitation_status: string | null; role: string | null }[])
         .filter((m) => m.profile_id && (m.invitation_status === "accepted" || m.role === "organizer"));
+      // Only people still on the trip can win the day (someone who left would leave the day with no message at all).
+      const onTrip = new Set(joined.map((m) => m.profile_id));
+      const rows = wallets.filter((w) => onTrip.has(w.profileId)).map((w) => ({ profileId: w.profileId, profit: decidedFor(w.book, keys, pools)
+        .filter((i) => !i.position.settled || i.position.settled.at >= since).reduce((s, i) => s + i.profit, 0) }));
+      const winner = dayWinner(rows);
+      if (!winner) continue;
       const name = joined.find((m) => m.profile_id === winner.profileId)?.display_name;
       if (!name) continue;
       const to = await underCap(joined.map((m) => m.profile_id!), claim, now);

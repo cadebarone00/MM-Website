@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  badBeat, calledIt, dayWinner, decidedFor, hotHandLevel, newlyDecided, passes, resultOf, settledMessage, winStreak,
+  badBeat, calledIt, dayWinner, decidedFor, decidedId, decidedPoolKey, hotHandLevel, newlyDecided, passes, resultOf, settledMessage, winStreak,
 } from "./predictResults";
 import type { Book } from "./predictBook";
 import type { Pool } from "./predictPools";
@@ -21,6 +21,32 @@ test("newlyDecided skips known and open pools", () => {
   assert.deepEqual(newlyDecided([pool("a", [1, 0]), pool("b", [1, 0]), pool("c", [0.5, 0.5], false)], new Set(["a"])), ["b"]);
   // Review Focus 2: a pool that flipped back and is decided again is still known.
   assert.deepEqual(newlyDecided([pool("a", [0, 1])], new Set(["a"])), []);
+});
+
+test("a Head To Head today / day pool is decided once per round / day, not once per trip", () => {
+  const h2h = { round: 2, day: 1 };
+  assert.equal(decidedId("headToHead:today:A:B:0", h2h), "headToHead:today:A:B:0@r2");
+  assert.equal(decidedId("headToHead:today:A:B:0", { round: 3, scoreRound: 2 }), "headToHead:today:A:B:0@r2");
+  assert.equal(decidedId("headToHead:day:A:B:0", h2h), "headToHead:day:A:B:0@d1");
+  assert.equal(decidedId("headToHead:trip:A:B:0", h2h), "headToHead:trip:A:B:0");
+  assert.equal(decidedId("individualWinner@net", h2h), "individualWinner@net");
+  // Round 1's claim doesn't hide Round 2's result on the same pair and spread.
+  const id = (k: string) => decidedId(k, h2h);
+  assert.deepEqual(newlyDecided([pool("headToHead:today:A:B:0", [1, 0])], new Set(["headToHead:today:A:B:0@r1"]), id), ["headToHead:today:A:B:0"]);
+  assert.deepEqual(newlyDecided([pool("headToHead:today:A:B:0", [1, 0])], new Set(["headToHead:today:A:B:0@r2"]), id), []);
+  assert.equal(decidedPoolKey("headToHead:today:A:B:0@r2"), "headToHead:today:A:B:0");
+  assert.equal(decidedPoolKey("headToHead:day:A:B:0@d3"), "headToHead:day:A:B:0");
+  assert.equal(decidedPoolKey("individualWinner@net"), "individualWinner@net");
+});
+
+test("decidedFor: a bet the phone already paid keeps the result it was paid, not the pool's today", () => {
+  const pools = new Map([["h", pool("h", [0, 1])]]); // today's round: outcome 0 lost
+  const book: Book = { balance: 0, positions: [
+    { key: "h", outcome: 0, shares: 200, paid: 100, at: 1, settled: { pays: 200, at: 2 } }, // paid as a win last round
+    { key: "h", outcome: 0, shares: 200, paid: 100, at: 3, settled: { pays: 100, at: 4 } }, // a push
+    { key: "h", outcome: 0, shares: 200, paid: 100, at: 5 }, // not paid yet: today's pool
+  ] };
+  assert.deepEqual(decidedFor(book, new Set(["h"]), pools).map((i) => [i.result, i.profit]), [["won", 100], ["push", 0], ["lost", -100]]);
 });
 
 test("decidedFor: open singles on decided pools, with profit and price; parlays and sold bets left out", () => {

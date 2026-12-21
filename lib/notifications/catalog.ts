@@ -574,7 +574,7 @@ export const NOTIFICATION_CATALOG = [
     { title: "🔥 {Player} is on a heater", body: "{Count} winning bets in a row on {Trip}" },
     { title: "🔥 {Count} straight for {Player}", body: "{Trip}. Tap to see the board." },
   ] },
-  { kind: "predictPassed", name: "Leaderboard change", switch: "predict", icon: "trophy", audience: "The person passed", trigger: "Someone passes me on the Predict board when a bet is decided (top 3 only, max 2 a day)", link: TRIP, surfaces: ["phone", "banner"], approved: true, wording: [
+  { kind: "predictPassed", name: "Leaderboard change", switch: "predict", icon: "trophy", audience: "The person passed", trigger: "Someone passes me on the Predict board when the odds change after a score (top 3 only, max 2 a day)", link: TRIP, surfaces: ["phone", "banner"], approved: true, wording: [
     { title: "{Player} passed you", body: "You're #{Rank} on the Predict board." },
     { title: "{Player} just passed you", body: "You're #{Rank} on the Predict board now." },
     { title: "You've been passed", body: "{Player} moved ahead. You're #{Rank} on the Predict board." },

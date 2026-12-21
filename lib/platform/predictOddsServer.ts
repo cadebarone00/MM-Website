@@ -155,7 +155,10 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
   // something changed. Not on a model update above (a one-time shift, not a move). `round` = the live round, if any.
   if (changed.length) pushPredictMoves({ trip: view.trip, pools: markets.flatMap(poolsFor), flow, b, changed, round: live?.roundNumber ?? null });
   // How picks turned out (Part 3, owner 2026-12-21): whenever the odds were worked out again, changed prices or not.
-  if (!reuse) pushPredictResults({ trip: view.trip, oldPools: kept ? kept.markets.flatMap(poolsFor) : null, pools: markets.flatMap(poolsFor), flow, b });
+  if (!reuse) {
+    const h2h = markets.find((m) => m.kind === "headToHead");
+    pushPredictResults({ trip: view.trip, oldPools: kept ? kept.markets.flatMap(poolsFor) : null, pools: markets.flatMap(poolsFor), flow, b, h2h: h2h?.kind === "headToHead" ? h2h : null });
+  }
   // One log line with everything needed to see what happened (owner 2026-12-07: charts / movers not showing).
   return `${reuse ? "odds unchanged" : "odds worked out"}; recorded ${changed.length} changed prices (${fresh.length} prices, ${last.size} saved before, ${before.length} befores, midnight ${morningSaved}${morningNote})${errors.length ? ` ERRORS: ${errors.slice(0, 3).join(" | ")}` : ""}`;
 }

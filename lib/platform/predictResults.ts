@@ -21,8 +21,22 @@ export function resultOf(pools: Map<string, Pool>, key: string, outcome: number)
   return chance > 1 - EPS ? "won" : chance < EPS ? "lost" : "push";
 }
 
+/**
+ * What a decided pool is claimed as. A Head To Head "today" / "day" pool keeps the same key every round / day (the pair
+ * and spread only), so its claim carries the round (`@r<n>`) / day (`@d<n>`) it was decided for; every other key is
+ * already unique. `h2h` = the trip's Head To Head market (null = none).
+ */
+export function decidedId(key: string, h2h: { round: number; scoreRound?: number; day?: number } | null | undefined): string {
+  if (h2h && key.startsWith("headToHead:today:")) return `${key}@r${h2h.scoreRound ?? h2h.round}`;
+  if (h2h && key.startsWith("headToHead:day:") && h2h.day !== undefined) return `${key}@d${h2h.day}`;
+  return key;
+}
+/** The pool key back from a decided claim (drops a Head To Head round / day). */
+export const decidedPoolKey = (id: string) => (id.startsWith("headToHead:") ? id.replace(/@[rd]\d+$/, "") : id);
+
 /** The keys of decided pools not seen decided before (`known` = already claimed, so a pool that flips back stays known). */
-export const newlyDecided = (pools: Pool[], known: Set<string>): string[] => pools.filter((p) => p.done && !known.has(p.key)).map((p) => p.key);
+export const newlyDecided = (pools: Pool[], known: Set<string>, idOf: (key: string) => string = (key) => key): string[] =>
+  pools.filter((p) => p.done && !known.has(idOf(p.key))).map((p) => p.key);
 
 export type DecidedItem = { position: Position; result: Result; profit: number; price: number };
 /**
@@ -35,7 +49,11 @@ export function decidedFor(book: Book, decided: Set<string>, pools: Map<string, 
     if (position.legs || position.settled?.sold || !(position.shares > 0)) return [];
     const no = splitNoKey(position.key);
     if (!decided.has(position.key) && !(no && decided.has(no.base))) return [];
-    const result = resultOf(pools, position.key, position.outcome);
+    // Already paid by the phone: the result it was paid (a key reused round after round reads today's pool otherwise).
+    const paidOut = position.settled ? position.settled.pays : null;
+    const result: Result | null = paidOut !== null
+      ? paidOut >= position.shares - 1e-6 ? "won" : paidOut <= 1e-9 ? "lost" : "push"
+      : resultOf(pools, position.key, position.outcome);
     if (!result) return [];
     const profit = result === "won" ? position.shares - position.paid : result === "lost" ? -position.paid : 0;
     return [{ position, result, profit, price: position.paid / position.shares }];
