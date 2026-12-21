@@ -157,7 +157,7 @@ export function RoundGraph({ view, pageHole, folder, saved, sponsors }: { view: 
         // hole, position and score; then the shot, club and distance; then what the shot is for and how far through the round.
         const thru = holeIndex + (holedNow ? 1 : 0), yards = Math.round(partLengths(hole.line).reduce((a, b) => a + b, 0) / .9144);
         const moment = roundMoment(played, hole.par, progress?.shotIndex ?? 0, holedNow ? "after" : "before");
-        return <div className={g.card} data-look={saved?.theme === "maroonMasters" ? "maroon" : "balata"} role="status" aria-live="off">
+        return <div className={g.playerCard} data-look={saved?.theme === "maroonMasters" ? "maroon" : "balata"} role="status" aria-live="off">
           <div className={g.cardTop}>
             <div className={g.cardHole}><b>{hole.number}</b><span>P{hole.par} {yards}</span></div>
             <div className={g.cardName}>
