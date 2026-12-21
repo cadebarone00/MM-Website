@@ -20,7 +20,7 @@ import { ScoringLiveProfile } from "~/components/friends/ScoringLiveProfile.tsx"
 import { ScoreMark } from "~/components/round/Leaderboard.tsx";
 import { ScorecardSummary } from "./ScorecardSummary.tsx";
 import { TuckSheet } from "./TuckSheet.tsx";
-import { allScoresEntered, defaultParEntries, inconsistentPuttHoles } from "~/lib/scoringCompleteness.ts";
+import { allScoresEntered, inconsistentPuttHoles } from "~/lib/scoringCompleteness.ts";
 import type { MyStats } from "~/lib/useRoundScoring.ts";
 import { colors, maroonMastersColors, fonts, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
@@ -42,13 +42,13 @@ const myLabel = (name?: string) => {
 /**
  * The scorekeeper's scoring sheet, tucked into the bottom of the round screen (website GolfTripScoring as Play uses it).
  * Scoring view: Thru · Hole + Par · To Par, hole chips, one row per player (label, − number +), Putts
- * 0–4+, FWY / GIR dials with PEN, the hole's game taps, and fixed Submit Score / Finish Round actions. Card view: live profile or summary.
+ * 0–4+, FWY / GIR dials with PEN, the hole's game taps, and a fixed Finish Round (scores save as they're tapped). Card view: live profile or summary.
  * Only the stats the round tracks show (round setup's Stats switches); a round started on 10 plays 10→18, then 1→9.
  * The Scoring page IS a full page (owner 2026-12-06): Play / Trips / Tourneys / Leagues pull it up to the full screen
  * and tuck it away (TuckSheet); `page` shows the same page plainly, no tuck (Import Round: you're "in a round").
  */
 export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, stats, myStats, onMyStats, onStrokes, onFinish, holeAlert,
-  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole, mustScore, myName, parDefault = true, cardPeople, gamePeople, wolves, holeExtra, photoOf, page, initialView = "scoring", yardage, liveProfile, simulatedLiveProfile, fieldPosition, statsEdit = false, gps }: {
+  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole, mustScore, myName, parDefault = true, cardPeople, gamePeople, wolves, holeExtra, photoOf, page, initialView = "scoring", yardage, liveProfile, simulatedLiveProfile, fieldPosition, statsEdit = false, gps, finishOnLastHole = false }: {
   open: boolean; onOpenChange: (open: boolean) => void; people: Person[]; meKey: string; par: number[]; range: [number, number]; stats: boolean | TrackedStats;
   myStats: MyStats; onMyStats: (next: MyStats) => void; onStrokes: (key: string, hole: number, strokes: number) => void;
   onFinish: (hole: number) => void; holeAlert: (hole: number) => boolean; game: GameConfig | null; gameFits: boolean; sideGames: SideGames | undefined;
@@ -65,7 +65,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   gamePeople?: { key: string; name: string }[];
   /** My full name, shown on my score as "CAM L." (owner 2026-11-30); "MY SCORE" when not known. */
   myName?: string;
-  /** Empty scores show par and Submit Score records it. */
+  /** Empty scores show par, faded; tapping the number records it. */
   parDefault?: boolean;
   /** Who the Card shows (owner 2026-11-30): the whole group, even people scoring themselves. Default: `people`. */
   cardPeople?: Person[];
@@ -84,6 +84,8 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   statsEdit?: boolean;
   /** GPS scoring (Play rounds on GPS-ready courses): one button on the hole's score entry that opens the hole map. Holes are 0-based. */
   gps?: { available(hole: number): boolean; scored(hole: number): boolean; onOpen(hole: number): void };
+  /** Trip rounds (owner 2026-12-20): Finish Round shows only on the last hole of play (18, or 9 off a 10th-tee start). */
+  finishOnLastHole?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const tripColors = useTripColors();
@@ -295,25 +297,20 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
         </ScrollView>
       );
 
-  const completeHole = () => {
-    tap();
-    if (statsEdit) { const next = step(hole, 1); if (next !== undefined) setHole(next); return; }
-    if (parDefault) defaultParEntries(people, hole, holePar).forEach((entry) => onStrokes(entry.key, hole, entry.strokes));
-    onFinish(hole);
-    const next = step(hole, 1);
-    if (next !== undefined) setHole(next);
-  };
-  const scoreDisabled = statsEdit ? view === "card" || step(hole, 1) === undefined : locked || view === "card";
+  // No Submit Score (owner 2026-12-20): every tap saves straight away; holes change with the hole chips. Edit Stats keeps Next Hole.
+  const nextHole = () => { tap(); const next = step(hole, 1); if (next !== undefined) setHole(next); };
+  const scoreDisabled = view === "card" || step(hole, 1) === undefined;
+  const showFinish = statsEdit || !finishOnLastHole || hole === order[order.length - 1];
   const finishDisabled = statsEdit ? submitting || inconsistent.length > 0 : !canSubmit || submitting || locked;
-  const actions = <View style={[styles.actions, view === "card" && { paddingBottom: Math.max(12, insets.bottom) }]}>
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled: scoreDisabled }} disabled={scoreDisabled} onPress={completeHole}
+  const actions = !statsEdit && !showFinish ? null : <View style={[styles.actions, view === "card" && { paddingBottom: Math.max(12, insets.bottom) }]}>
+    {statsEdit && <Pressable accessibilityRole="button" accessibilityState={{ disabled: scoreDisabled }} disabled={scoreDisabled} onPress={nextHole}
       style={({ pressed }) => [styles.next, scoreDisabled && styles.finishDisabled, pressed && styles.pressed]}>
-      <Text style={styles.nextText}>{statsEdit ? "Next Hole" : "Submit Score"}</Text>
-    </Pressable>
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled: finishDisabled }} disabled={finishDisabled} onPress={statsEdit ? () => onSubmit() : finish}
+      <Text style={styles.nextText}>Next Hole</Text>
+    </Pressable>}
+    {showFinish && <Pressable accessibilityRole="button" accessibilityState={{ disabled: finishDisabled }} disabled={finishDisabled} onPress={statsEdit ? () => onSubmit() : finish}
       style={({ pressed }) => [styles.next, finishDisabled && styles.finishDisabled, pressed && styles.pressed]}>
       <Text style={styles.nextText}>{statsEdit ? (submitting ? "Saving..." : "Save Stats") : submitting ? "Submitting..." : "Finish Round"}</Text>
-    </Pressable>
+    </Pressable>}
   </View>;
   const screen = <View style={styles.page} onTouchStartCapture={() => { touchedCompass.current = false; }} onTouchEndCapture={() => { if (!touchedCompass.current) closeStatChoices(); }}>{content}{actions}</View>;
   const liveSheet = liveOpen && hasLive ? (
@@ -358,7 +355,7 @@ export function Stat({ label: text, value }: { label: string; value: string }) {
   return <View style={styles.stat}><Text style={styles.statLabel}>{text}</Text><Text style={styles.statValue}>{value}</Text></View>;
 }
 
-/** Untouched holes display par; Submit Score records that value. */
+/** Untouched holes show par, faded (not saved); tap the number to record par. */
 export function ScoreCard({ label: text, strokes, par, step, setPar, disabled, solo = false, parDefault = false }: { label: string; strokes: number | null; par: number; step: (delta: number) => void; setPar: () => void; disabled: boolean; referencePar: boolean; solo?: boolean; parDefault?: boolean }) {
   const styles = useScoringStyles();
   return (
@@ -370,7 +367,7 @@ export function ScoreCard({ label: text, strokes, par, step, setPar, disabled, s
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={`Set par ${par} for ${text}`} disabled={disabled} onPress={() => { tap(); setPar(); }}><View style={styles.strokesBox} accessibilityLiveRegion="polite" accessibilityLabel={`${strokes ?? (parDefault ? par : "no score")}`}>{strokes != null
           ? <ScoreMark value={strokes} par={par} size={30} fontSize={24} lift={-0.7} color={styles.strokes.color as string} />
-          : <Text style={styles.strokes}>{parDefault ? par : "-"}</Text>}</View></Pressable>
+          : <Text style={[styles.strokes, parDefault && { opacity: 0.35 }]}>{parDefault ? par : "-"}</Text>}</View></Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={`One more stroke for ${text}`} hitSlop={2} disabled={disabled} onPress={() => { tap(); step(1); }} style={[styles.stepButton, disabled && styles.off]}>
           <Text style={styles.stepText}>+</Text>
         </Pressable>
