@@ -28,8 +28,8 @@ export type PlannedBetPushes = {
   challenge?: { to: string; line: string; pair: [string, string]; scope: string };
   /** A big pick (anonymous) to everyone but the bettor and `skip` (the player(s) it's about, who get their own). */
   bigPick?: { skip: string[] };
-  /** A long-shot pick (bettor named) to everyone but the bettor; `payout` = coins it would pay. */
-  boldPick?: { payout: number };
+  /** A long-shot pick (bettor named) to everyone but the bettor and `skip` (the player it's against); `payout` = coins it would pay. */
+  boldPick?: { payout: number; skip: string[] };
   /** A pick on a player's worse side: added to that player's 15-minute window (`words` for the summary). */
   against?: { to: string; words: string };
   /** A pick on a player at a long price (anonymous): that player. */
@@ -112,7 +112,8 @@ export function plannedBetPushes(input: { key: string; outcome: number; spend: n
     }
   }
   // Big and Bold on one pick: only Bold.
-  if (spend >= BOLD_COINS && price <= BOLD_PRICE) plan.boldPick = { payout };
+  // Not to the player it's against: they can't join a pick on themselves doing worse (owner 2026-12-21).
+  if (spend >= BOLD_COINS && price <= BOLD_PRICE) plan.boldPick = { payout, skip: plan.against ? [plan.against.to] : [] };
   else if (spend >= BIG_SHARE * STARTING_COINS && spend >= BIG_SHARE * coinsBefore) plan.bigPick = { skip };
   return plan;
 }

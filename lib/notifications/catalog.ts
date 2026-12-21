@@ -512,7 +512,7 @@ export const NOTIFICATION_CATALOG = [
     { title: "🦜 You started something", body: "{Count} people followed your pick: {Pick}" },
     { title: "🦜 Copycats", body: "{Count} people took your side: {Pick}" },
   ] },
-  { kind: "predictAgainst", name: "Bets against you", switch: "predict", icon: "users", audience: "The player picks are against", trigger: "50+ coins against me; every pick in 15 minutes goes in one message", link: `${TRIP}/predict`, surfaces: ["phone", "banner"], approved: true, wording: [
+  { kind: "predictAgainst", name: "Bets against you", switch: "predict", icon: "users", audience: "The player picks are against", trigger: "50+ coins against me; every pick in 15 minutes goes in one message; the tap opens the newest one", link: `${TRIP}/predict/{Bet}/{Outcome}`, surfaces: ["phone", "banner"], approved: true, wording: [
     { title: "{Title}", body: "{Body}" },
     { title: "{Title}", body: "{Body}" },
     { title: "{Title}", body: "{Body}" },

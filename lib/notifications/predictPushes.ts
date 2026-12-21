@@ -78,14 +78,14 @@ export function pushPredictBet(input: { trip: SavedGolfTrip; bettorId: string; k
       if (to && to !== bettorId && await claim(once)) await send([to], "predictChallenge", { Line: plan.challenge.line });
     }
     // The tap opens that bet on the same side (Join Pick).
-    if (plan.boldPick) await send(everyoneBut([]), "predictBoldPick", { Payout: Math.round(plan.boldPick.payout).toLocaleString("en-US"), Pick: pick });
+    if (plan.boldPick) await send(everyoneBut(plan.boldPick.skip), "predictBoldPick", { Payout: Math.round(plan.boldPick.payout).toLocaleString("en-US"), Pick: pick });
     if (plan.bigPick) await send(everyoneBut(plan.bigPick.skip), "predictBigPick", { Pick: pick });
     if (plan.underdog) await send([idOf(plan.underdog.to)], "predictUnderdog", { Chance: `${Math.round(price * 100)}%`, Pick: plan.underdog.pick });
     if (plan.against) {
       const to = idOf(plan.against.to);
       if (to && to !== bettorId) {
         const { error } = await createSupabaseServiceRoleClient().rpc("add_predict_against_pick", {
-          p_trip: tripId, p_profile: to, p_trip_name: trip.trip.name, p_pick: { bettor, words: plan.against.words, coins: Math.round(spend), at: Date.now() },
+          p_trip: tripId, p_profile: to, p_trip_name: trip.trip.name, p_pick: { bettor, words: plan.against.words, coins: Math.round(spend), at: Date.now(), bet: encodeBetKey(key), outcome },
         });
         // Before supabase/golf_trip_predict_against_windows.sql is run the function isn't there: nothing is sent.
         if (error && !["PGRST202", "42883", "42P01", "PGRST205"].includes(error.code ?? "")) console.error("predict against window failed:", error.message);

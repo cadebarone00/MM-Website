@@ -34,7 +34,8 @@ test("Big Pick: 25% of starting coins AND 25% of the bettor's coins before the p
 });
 test("Bold Pick: 50+ at 15% or less, beats Big", () => {
   const p = plannedBetPushes({ ...base, spend: 300, price: 0.08, payout: 3750, coinsBefore: 1000 });
-  assert.deepEqual(p.boldPick, { payout: 3750 }); assert.equal(p.bigPick, undefined);
+  assert.deepEqual(p.boldPick, { payout: 3750, skip: ["Pete"] }, "not to the player it's against (he can't join it)"); assert.equal(p.bigPick, undefined);
+  assert.deepEqual(plannedBetPushes({ ...base, outcome: 1, spend: 300, price: 0.08, payout: 3750, coinsBefore: 1000 }).boldPick, { payout: 3750, skip: [] }, "a pick on him: he can join");
   assert.equal(plannedBetPushes({ ...base, spend: 49, price: 0.08, payout: 612, coinsBefore: 1000 }).boldPick, undefined);
   assert.equal(plannedBetPushes({ ...base, spend: 100, price: 0.16, payout: 625, coinsBefore: 1000 }).boldPick, undefined);
 });

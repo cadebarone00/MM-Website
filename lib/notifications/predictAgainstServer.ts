@@ -12,11 +12,12 @@ import { claim } from "./predictPushes.ts";
  * Never throws; 0 when the table isn't there yet.
  */
 type WindowRow = { golf_trip_id: string; profile_id: string; trip_name: string; picks: unknown };
-type Pick = { bettor: string; words: string; coins: number };
+type Pick = { bettor: string; words: string; coins: number; bet?: string; outcome?: number };
 
 const asPicks = (raw: unknown): Pick[] => (Array.isArray(raw) ? raw : []).flatMap((p) => {
   const r = p as Record<string, unknown> | null;
-  return r && typeof r.bettor === "string" && typeof r.words === "string" && Number.isFinite(Number(r.coins)) ? [{ bettor: r.bettor, words: r.words, coins: Number(r.coins) }] : [];
+  if (!r || typeof r.bettor !== "string" || typeof r.words !== "string" || !Number.isFinite(Number(r.coins))) return [];
+  return [{ bettor: r.bettor, words: r.words, coins: Number(r.coins), ...(typeof r.bet === "string" && Number.isInteger(r.outcome) ? { bet: r.bet, outcome: r.outcome as number } : {}) }];
 });
 
 export async function sendAgainstSummaries(now: Date): Promise<number> {
@@ -33,7 +34,12 @@ export async function sendAgainstSummaries(now: Date): Promise<number> {
       const to = await underCap([row.profile_id], claim, now);
       if (!to.length) continue;
       const { title, body } = againstSummary(picks);
-      const result = await sendPush({ to, kind: "predictAgainst", values: { Title: title, Body: body, Trip: row.trip_name, "Trip ID": row.golf_trip_id }, groupId: row.golf_trip_id });
+      // The tap opens the newest pick against them in Predict (owner 2026-12-21); a window from before picks carried their
+      // bet opens the trip.
+      const newest = [...picks].reverse().find((p) => p.bet);
+      const result = await sendPush({ to, kind: "predictAgainst", groupId: row.golf_trip_id,
+        values: { Title: title, Body: body, Trip: row.trip_name, "Trip ID": row.golf_trip_id, ...(newest ? { Bet: newest.bet!, Outcome: newest.outcome! } : {}) },
+        ...(newest ? {} : { link: `/golf-trips/${row.golf_trip_id}` }) });
       if (result.status === "ok") sent += 1;
     }
     return sent;
