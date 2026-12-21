@@ -5,7 +5,7 @@ import type { CourseView, HoleView } from "@/lib/platform/golfGps/courseMap/cour
 import { standSeat } from "@/lib/courseKit/grandstands";
 import { loadOfficialModel, type OfficialModel } from "@/lib/courseKit/officialModel";
 import type { SponsorArt } from "@/lib/courseKit/sponsors";
-import { sampleTeeShots, SCORE_BANDS, TEE_BALL_VIEWS, type TeeBallView } from "@/lib/courseKit/teeBallGraph";
+import { sampleApproachShots, sampleTeeShots, SCORE_BANDS, TEE_BALL_VIEWS, type TeeBallView } from "@/lib/courseKit/teeBallGraph";
 import type { TournamentOptions } from "@/lib/courseKit/tournament";
 import { pieceStructure, type SetupPiece, type TournamentSetup } from "@/lib/courseKit/tournamentSetup";
 import type { StageTools } from "@/components/dev/scenery/scene";
@@ -23,6 +23,12 @@ const GRAPHICS = [
     name: "Tee Ball Graph",
     shows: "Every player's tee shot on one hole, all at once. Each ball lands where it was plotted, colored by the score that player made on the hole.",
     madeFrom: "Made from: each player's plotted tee shot, club and ball flight, and their score on the hole.",
+  },
+  {
+    key: "green-dispersion",
+    name: "Green Dispersion Graph",
+    shows: "Where every player's approach shot finished, on and around the green, seen from the green view. Balls only, each colored by the score that player made on the hole.",
+    madeFrom: "Made from: where each player's approach shot finished, and their score on the hole.",
   },
 ] as const;
 type GraphicKey = (typeof GRAPHICS)[number]["key"];
@@ -57,24 +63,26 @@ export function GraphicsTab({ view, hole, saved = null, sponsors = NO_SPONSORS }
         <button type="button" aria-pressed={open === graphic.key} onClick={() => setOpen(open === graphic.key ? null : graphic.key)}>{open === graphic.key ? "Close" : "Open"}</button>
       </article>)}
     </div>
-    {open === "tee-ball" && <TeeBallGraph view={view} hole={hole} folder={model.folder} saved={saved} sponsors={sponsors} />}
+    {open && <TeeBallGraph key={open} kind={open === "green-dispersion" ? "green" : "tee"} view={view} hole={hole} folder={model.folder} saved={saved} sponsors={sponsors} />}
   </div>;
 }
 const NO_SPONSORS: readonly SponsorArt[] = [];
 
-function TeeBallGraph({ view, hole, folder, saved, sponsors }: { view: CourseView; hole: HoleView; folder: string; saved: TournamentSetup | null; sponsors: readonly SponsorArt[] }) {
+/** One graphic playing on the hole: the Tee Ball Graph ("tee"), or the Green Dispersion Graph ("green": balls only, one view). */
+function TeeBallGraph({ kind, view, hole, folder, saved, sponsors }: { kind: "tee" | "green"; view: CourseView; hole: HoleView; folder: string; saved: TournamentSetup | null; sponsors: readonly SponsorArt[] }) {
+  const title = kind === "green" ? "Green Dispersion Graph" : "Tee Ball Graph";
   const box = useRef<HTMLDivElement>(null), overlay = useRef<HTMLDivElement>(null), stage = useRef<TeeBallStage | null>(null);
   const [tools, setTools] = useState<StageTools | null>(null);
   const [engine, setEngine] = useState<CourseStage | null>(null);
   const [state, setState] = useState<TeeBallState | null>(null);
   // While the tee shots are in the air, shots are being hit on this hole: people wait at its crossings.
-  useEffect(() => { engine?.tournamentEdit.inPlay(state === "playing" ? [hole.number] : []); }, [engine, state, hole.number]);
+  useEffect(() => { engine?.tournamentEdit.inPlay(kind === "tee" && state === "playing" ? [hole.number] : []); }, [engine, kind, state, hole.number]);
   const [mode, setMode] = useState<TeeBallView>("traditional"), [standIndex, setStandIndex] = useState(0);
   const line = useMemo(() => {
     const feature = hole.features.find((f) => f.kind === "hole_line" && f.geometry.type === "LineString");
     return feature?.geometry.type === "LineString" ? (feature.geometry.coordinates as [number, number][]) : [];
   }, [hole]);
-  const shots = useMemo(() => sampleTeeShots(line, hole.par, hole.number), [line, hole.par, hole.number]);
+  const shots = useMemo(() => (kind === "green" ? sampleApproachShots : sampleTeeShots)(line, hole.par, hole.number), [kind, line, hole.par, hole.number]);
 
   // The saved tournament layout, drawn around the graphic.
   const tournament = useMemo<TournamentOptions | undefined>(
@@ -119,13 +127,14 @@ function TeeBallGraph({ view, hole, folder, saved, sponsors }: { view: CourseVie
       made = startTeeBallStage({
         tools, host, overlay: over, tee: line[0], green: line[line.length - 1], par: hole.par, shots,
         classes: { mark: g.mark, tag: g.tag, name: g.name, arrow: g.arrow },
+        graphic: kind,
         view: wanted.current.mode, seat: wanted.current.seat,
         onState: (next) => { if (!cancelled) setState(next); },
       });
       stage.current = made;
-    }).catch((error) => console.error("Tee Ball Graph failed to start", error));
+    }).catch((error) => console.error("Graphic failed to start", error));
     return () => { cancelled = true; made?.dispose(); if (stage.current === made) stage.current = null; };
-  }, [tools, line, hole.par, shots]);
+  }, [tools, kind, line, hole.par, shots]);
   // Picking a view (or another stand) jumps to where that view starts.
   const pick = (next: TeeBallView, index = standAt) => {
     setMode(next); setStandIndex(index);
@@ -136,21 +145,21 @@ function TeeBallGraph({ view, hole, folder, saved, sponsors }: { view: CourseVie
   useEffect(() => { if (mode === "stand" && seat) stage.current?.setView("stand", seat); }, [mode, seat]);
 
   const piece = stands[standAt];
-  return <section className={c.editor} aria-label="Tee Ball Graph">
+  return <section className={c.editor} aria-label={title}>
     <div className={g.bar}>
-      <h3>Tee Ball Graph, Hole {hole.number}</h3>
+      <h3>{title}, Hole {hole.number}</h3>
       <button type="button" disabled={state === null || state === "playing" || (mode === "stand" && !seat)} onClick={() => stage.current?.play()}>{state === "done" ? "Replay" : "Play"}</button>
       <span className={g.sample}>Sample data</span>
     </div>
-    <div className={g.views} role="group" aria-label="View">
+    {kind === "tee" && <div className={g.views} role="group" aria-label="View">
       {TEE_BALL_VIEWS.map((v) => <button key={v.key} type="button" aria-pressed={mode === v.key} disabled={state === null || state === "playing"} onClick={() => pick(v.key)}>{v.label}</button>)}
       {mode === "stand" && stands.length > 0 && <span className={g.standPick}>
         <button type="button" aria-label="Previous grandstand" disabled={stands.length < 2 || state === "playing"} onClick={() => pick("stand", standAt - 1)}>←</button>
         <b>Stand {standAt + 1} of {stands.length}, {piece ? STAND_KINDS[piece.stand.type] : ""}</b>
         <button type="button" aria-label="Next grandstand" disabled={stands.length < 2 || state === "playing"} onClick={() => pick("stand", standAt + 1)}>→</button>
       </span>}
-    </div>
-    {mode === "stand" && stands.length === 0 && <p className={c.note}>No grandstand is saved near this hole yet. Place some in the 3D tab (Build), set what they watch, and press Save layout.</p>}
+    </div>}
+    {kind === "tee" && mode === "stand" && stands.length === 0 && <p className={c.note}>No grandstand is saved near this hole yet. Place some in the 3D tab (Build), set what they watch, and press Save layout.</p>}
     {line.length < 2 ? <p className={c.note}>This hole has no hole line yet, so there is nowhere to fly the shots. Draw one on the Map tab.</p>
       : <div className={g.stageBox} ref={box}>
         <SceneryStage folder={folder} view={view} hole={hole.number} tournament={tournament} onStage={setEngine} onTools={setTools} />
@@ -159,7 +168,8 @@ function TeeBallGraph({ view, hole, folder, saved, sponsors }: { view: CourseVie
           {SCORE_BANDS.map((band) => <li key={band.band}><i style={{ background: band.color }} />{band.label}</li>)}
         </ul>
       </div>}
-    <p className={c.hint}>All {shots.length} tee shots fly together in white. Each ball lands where it was plotted and takes the color of that player&apos;s score on the hole. Hover over a ball (or press it on a phone) for the player&apos;s name. A ball out of view gets a pointer on the edge of the picture. In a grandstand you can only look around; in every other view, drag to look and scroll to move in once it settles.</p>
+    {kind === "green" ? <p className={c.hint}>All {shots.length} approach shots, one ball each, where they finished on and around the green. Each ball takes the color of that player&apos;s score on the hole. Hover over a ball (or press it on a phone) for the player&apos;s name. A ball far from the green gets a pointer on the edge of the picture. When it settles, drag to look and scroll to move in.</p>
+    : <p className={c.hint}>All {shots.length} tee shots fly together in white. Each ball lands where it was plotted and takes the color of that player&apos;s score on the hole. Hover over a ball (or press it on a phone) for the player&apos;s name. A ball out of view gets a pointer on the edge of the picture. In a grandstand you can only look around; in every other view, drag to look and scroll to move in once it settles.</p>}
   </section>;
 }
 

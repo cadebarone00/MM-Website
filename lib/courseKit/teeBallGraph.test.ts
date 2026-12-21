@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { edgePointer, greenViews, initials, mainGroup, onScreen, riseView, sideViews, sampleTeeShots, scoreBand, SCORE_BANDS, settleView, teeView } from "./teeBallGraph";
+import { dispersionViews, edgePointer, greenViews, sampleApproachShots, initials, mainGroup, onScreen, riseView, sideViews, sampleTeeShots, scoreBand, SCORE_BANDS, settleView, teeView } from "./teeBallGraph";
 
 const flatGround = () => 0;
 const METERS = (Math.PI * 6371008.8) / 180;
@@ -115,4 +115,27 @@ test("side view: on the player's right, with the tee, the top of the shots and t
       assert.ok(s.front && Math.abs(s.x) < 0.95 && Math.abs(s.y) < 0.95, `in view at aspect ${aspect}`);
     }
   }
+});
+
+test("approach shots: twelve, the same every time, most within a green's reach of its middle, same players as the tee shots", () => {
+  const line: [number, number][] = [[-116.4, 33.8], [-116.4, 33.8 + 400 / METERS]];
+  const shots = sampleApproachShots(line, 4, 18), tee = sampleTeeShots(line, 4, 18);
+  assert.equal(shots.length, 12); assert.deepEqual(shots, sampleApproachShots(line, 4, 18));
+  assert.deepEqual(shots.map((s) => [s.name, s.score]), tee.map((s) => [s.name, s.score]));
+  const east = METERS * Math.cos((33.8 * Math.PI) / 180), away = shots.map((s) => Math.hypot((s.end[0] + 116.4) * east, (s.end[1] - 33.8) * METERS - 400));
+  assert.ok(away.filter((m) => m < 16).length >= 8 && away.some((m) => m > 25), "mostly on the green, with a couple of misses");
+  assert.deepEqual(sampleApproachShots([[-116.4, 33.8]], 4, 18), []);
+});
+
+test("dispersion view: beyond the green looking back and down, every ball and the green's middle in the picture, easing in", () => {
+  const tee = { x: 0, z: 0 }, green = { x: 0, z: -400 }, balls = [{ x: -8, z: -396 }, { x: 6, z: -404 }, { x: 2, z: -383 }, { x: 14, z: -410 }];
+  for (const aspect of [1.8, 1.0]) {
+    const v = dispersionViews(balls, tee, green, flatGround, 42, aspect);
+    assert.ok(v.end.eye.z < green.z && v.end.eye.y > 15, "past the green and well above it");
+    assert.ok(v.start.eye.y > v.end.eye.y, "it starts higher and eases in");
+    for (const p of [green, ...balls]) { const s = onScreen(v.end.eye, v.end.target, { x: p.x, y: 0, z: p.z }, 42, aspect); assert.ok(s.front && Math.abs(s.x) < 0.9 && Math.abs(s.y) < 0.9); }
+  }
+  // Around a green a ball 30 m off is a stray; down a fairway it would not be.
+  const tight = [...Array.from({ length: 8 }, (_, i) => ({ x: (i % 4) * 4 - 6, z: -400 + Math.floor(i / 4) * 6 })), { x: 34, z: -400 }];
+  assert.equal(mainGroup(tight, 22)[8], false); assert.equal(mainGroup(tight)[8], true);
 });

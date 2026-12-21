@@ -11,7 +11,7 @@ import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import type { StageTools } from "@/components/dev/scenery/scene";
 import { shotSeconds, worldPath } from "@/components/website/replay/replayPath";
 import { flightPath } from "@/lib/platform/golfGps/shots/flight";
-import { bandColor, edgePointer, greenViews, initials, mainGroup, riseView, scoreBand, settleView, sideViews, teeView, type Flat, type TeeBallView, type TeeShot, type World } from "@/lib/courseKit/teeBallGraph";
+import { bandColor, dispersionViews, edgePointer, greenViews, initials, mainGroup, riseView, scoreBand, settleView, sideViews, teeView, type Flat, type TeeBallView, type TeeShot, type World } from "@/lib/courseKit/teeBallGraph";
 
 export type TeeBallState = "ready" | "playing" | "done";
 /** A seat in a grandstand: where the eyes are and what they look at first, in the 3D scene's own coordinates. */
@@ -54,6 +54,11 @@ export function startTeeBallStage(opts: {
   shots: TeeShot[];
   /** CSS class names for the HTML marks (a CSS module's). */
   classes: { mark: string; tag: string; name: string; arrow: string };
+  /**
+   * "green" = the Green Dispersion Graph: no tracers, the balls simply appear one after another where they finished
+   * (smaller balls, a green is a small place), always seen from above and behind the green. Left out = the Tee Ball Graph.
+   */
+  graphic?: "tee" | "green";
   /** The view to start in (and its seat, for "stand"). The camera goes there when Play is pressed. */
   view?: TeeBallView; seat?: TeeBallSeat | null;
   onState(state: TeeBallState): void;
@@ -62,14 +67,15 @@ export function startTeeBallStage(opts: {
   const { scene, camera, controls } = tools;
   const flat = (p: number[]): Flat => { const [x, north] = tools.local(p); return { x, z: -north }; };
   const heightAt = (x: number, z: number) => tools.groundAt(x, -z);
-  const tee = flat(opts.tee), green = flat(opts.green);
+  const tee = flat(opts.tee), green = flat(opts.green), dispersion = opts.graphic === "green";
+  const ballRadius = dispersion ? 0.42 : BALL_RADIUS_M, ballMinPx = dispersion ? 4.5 : BALL_MIN_PX;
   const group = new T.Group();
   scene.add(group);
 
   const tracerLook = new LineMaterial({ color: "#ffffff", linewidth: TRACER_PX, transparent: true, opacity: TRACER_OPACITY, depthTest: false });
   const headMap = dotTexture("#ffffff"), ballShape = new T.SphereGeometry(1, 28, 20);
   const textures: T.Texture[] = [headMap], materials: T.Material[] = [tracerLook];
-  const plan = opts.shots.map((shot) => {
+  const plan = opts.shots.map((shot, order) => {
     const end = flat(shot.end), length = Math.hypot(end.x - tee.x, end.z - tee.z);
     const points = worldPath(tee, end, flightPath({ lengthMeters: length, apexFeet: shot.apexFeet, curve: shot.curve, roll: false }), heightAt, false);
     const geometry = new LineGeometry();
@@ -96,10 +102,11 @@ export function startTeeBallStage(opts: {
     mark.append(arrow, tag, name);
     mark.addEventListener("click", () => { if (mark.dataset.open) delete mark.dataset.open; else mark.dataset.open = "true"; });
     overlay.append(mark);
-    return { end, points, seconds: shotSeconds(length, false), line, geometry, head, ball, rest, mark, landed: false };
+    // The dispersion graph has no flight: each ball appears a third of a second after the one before.
+    return { end, points, seconds: dispersion ? 0.6 + order * 0.33 : shotSeconds(length, false), line, geometry, head, ball, rest, mark, landed: false, landedAt: 0 };
   });
   const longest = Math.max(0, ...plan.map((p) => p.seconds));
-  const main = mainGroup(plan.map((p) => p.end));
+  const main = mainGroup(plan.map((p) => p.end), dispersion ? 22 : 70);
 
   // ---- Sizes that follow the box.
   let sizedFor = "";
@@ -116,7 +123,9 @@ export function startTeeBallStage(opts: {
     const perPx = (2 * Math.tan((camera.fov * Math.PI) / 360)) / (host.clientHeight || 1);
     for (const p of plan) {
       if (!p.ball.visible) continue;
-      const r = Math.max(BALL_RADIUS_M, BALL_MIN_PX * perPx * camera.position.distanceTo(p.rest));
+      // A ball grows in over half a second when it appears: nothing pops.
+      const grown = Math.min(1, (performance.now() - p.landedAt) / 500), eased = grown * grown * (3 - 2 * grown);
+      const r = Math.max(ballRadius, ballMinPx * perPx * camera.position.distanceTo(p.rest)) * Math.max(0.001, eased);
       p.ball.scale.setScalar(r);
       p.ball.position.set(p.rest.x, p.rest.y + r * 0.9, p.rest.z);
     }
@@ -167,6 +176,7 @@ export function startTeeBallStage(opts: {
   function cameraPath(): Path | null {
     const aspect = (host.clientWidth || 1) / (host.clientHeight || 1), teeGround = heightAt(tee.x, tee.z);
     const apex = Math.max(0, ...plan.flatMap((p) => p.points.map((q) => q.y - teeGround))), ends = plan.filter((_, i) => main[i]).map((p) => p.end);
+    if (dispersion) { const v = dispersionViews(ends, tee, green, heightAt, camera.fov, aspect); return { start: v.start, rise: mix3(v.start, v.end, 0.5), end: v.end }; }
     if (mode === "traditional") { const start = teeView(tee, green, heightAt); return { start, rise: riseView(start, tee, green, apex, heightAt), end: settleView(ends, tee, green, heightAt, camera.fov, aspect) }; }
     if (mode === "green") { const v = greenViews(ends, tee, green, apex, heightAt); return { start: v.start, rise: mix3(v.start, v.end, 0.5), end: v.end }; }
     if (mode === "side") { const v = sideViews(ends, tee, green, apex, heightAt, camera.fov, aspect); return { start: v.start, rise: mix3(v.start, v.end, 0.5), end: v.end }; }
@@ -191,12 +201,12 @@ export function startTeeBallStage(opts: {
     tracerLook.opacity = TRACER_OPACITY;
   };
   const land = (p: (typeof plan)[number]) => {
-    p.landed = true; p.head.visible = false; p.ball.visible = true; sizeBalls(); p.line.geometry.instanceCount = Infinity; p.mark.hidden = false;
+    p.landed = true; p.landedAt = performance.now(); p.head.visible = false; p.ball.visible = true; sizeBalls(); p.line.geometry.instanceCount = Infinity; p.mark.hidden = false;
   };
   const stopFrames = tools.onFrame((now) => {
     if (disposed) return false;
     sizeUp(); sizeBalls();
-    if (startedAt === null) { placeMarks(); return false; }
+    if (startedAt === null) { placeMarks(); return plan.some((p) => p.landed && performance.now() - p.landedAt < 600); }
     const t = (now - startedAt) / 1000 - LEAD_IN_SECONDS;
     // Camera (owner 2026-12-20, "soothing"): ease to where the view starts, then ONE slow, unbroken move for the whole
     // graphic, with no stops along the way. Traditional rises gently first (so the tops of the tracers stay in the
@@ -215,6 +225,7 @@ export function startTeeBallStage(opts: {
       if (p.landed) continue;
       const part = Math.min(1, t / p.seconds), segments = p.points.length - 1;
       if (part >= 1) { land(p); placeMarks(true); continue; }
+      if (dispersion) continue;   // no flight to draw
       const along = part * segments, i = Math.min(segments - 1, Math.floor(along)), f = along - i, a = p.points[i], b = p.points[i + 1];
       p.line.visible = true; p.line.geometry.instanceCount = Math.max(1, Math.ceil(along));
       p.head.visible = true; p.head.position.set(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f);

@@ -57,12 +57,13 @@ const median = (values: number[]) => {
  * Which balls are the main group (true) and which are strays the camera should not chase (false): a topped shot, a
  * shank. A ball is a stray when it is far from the middle of the group, measured against how spread out the group is:
  * further than 70 m AND further than 3.5 times the usual distance. Three balls or fewer are always all "main".
+ * `floorM` is that 70: around a green, where everything is closer together, a smaller one is used.
  */
-export function mainGroup(balls: Flat[]): boolean[] {
+export function mainGroup(balls: Flat[], floorM = 70): boolean[] {
   if (balls.length <= 3) return balls.map(() => true);
   const mid = { x: median(balls.map((b) => b.x)), z: median(balls.map((b) => b.z)) };
   const away = balls.map((b) => Math.hypot(b.x - mid.x, b.z - mid.z));
-  const limit = Math.max(70, 3.5 * median(away));
+  const limit = Math.max(floorM, 3.5 * median(away));
   return away.map((d) => d <= limit);
 }
 
@@ -273,5 +274,51 @@ export function sampleTeeShots(line: [number, number][], par: number, hole: numb
       end: [lng0 + x / east, lat0 + y / METERS_PER_DEGREE],
       score: Math.max(1, par + diff),
     };
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Green Dispersion Graph (graphic 2, owner 2026-12-20): where every player's approach shot finished on and around the
+// green. Balls only, no tracers, seen from the green view.
+
+/**
+ * The view for the Green Dispersion Graph: behind the green and well above it, looking down at it and back up the
+ * hole, just far enough away that the green's middle and every main ball fit. It starts a little higher and further
+ * out and eases in, so the picture is never still.
+ */
+export function dispersionViews(balls: Flat[], tee: Flat, green: Flat, heightAt: (x: number, z: number) => number, fovDegrees: number, aspect: number): { start: { eye: World; target: World }; end: { eye: World; target: World } } {
+  const d = heading(tee, green), group = balls.length ? balls : [green];
+  const xs = [green.x, ...group.map((b) => b.x)], zs = [green.z, ...group.map((b) => b.z)];
+  const mid = { x: (Math.min(...xs) + Math.max(...xs)) / 2, z: (Math.min(...zs) + Math.max(...zs)) / 2 }, target: World = { x: mid.x, y: heightAt(mid.x, mid.z), z: mid.z };
+  const mustSee = [green, ...group].map((p): World => ({ x: p.x, y: heightAt(p.x, p.z), z: p.z }));
+  const pitch = (50 * Math.PI) / 180, at = (back: number): World => ({ x: mid.x + d.dx * Math.cos(pitch) * back, y: target.y + Math.sin(pitch) * back, z: mid.z + d.dz * Math.cos(pitch) * back });
+  let back = 25;
+  for (; back <= 600; back *= 1.08) {
+    const eye = at(back);
+    if (mustSee.every((p) => { const s = onScreen(eye, target, p, fovDegrees, aspect); return s.front && Math.abs(s.x) <= 0.78 && Math.abs(s.y) <= 0.72; })) break;
+  }
+  return { start: { eye: at(back * 1.35), target }, end: { eye: at(back), target } };
+}
+
+/** Where the sample players' approach shots finish, in meters from the middle of the green: `long` = past it (the way the hole plays), `right` = to the player's right. */
+const SAMPLE_APPROACHES: { long: number; right: number; club: Club }[] = [
+  { long: -2, right: 3, club: "8 Iron" }, { long: 4, right: -5, club: "7 Iron" }, { long: 1, right: 1, club: "9 Iron" }, { long: -6, right: -3, club: "8 Iron" },
+  { long: 9, right: 6, club: "6 Iron" }, { long: -4, right: 7, club: "PW" }, { long: -17, right: -8, club: "7 Iron" }, { long: 14, right: -12, club: "5 Iron" },
+  { long: 3, right: -1, club: "9 Iron" }, { long: -8, right: 4, club: "8 Iron" }, { long: -31, right: 6, club: "7 Iron" }, { long: 6, right: 34, club: "6 Iron" },
+];
+
+/**
+ * Twelve made-up players' approach shots on one hole (the same players and scores as the tee shots), the same every
+ * time for the same hole: most on the green, a few short, long or wide, one well short and one well right.
+ */
+export function sampleApproachShots(line: [number, number][], par: number, hole: number): TeeShot[] {
+  if (line.length < 2) return [];
+  const [glng, glat] = line[line.length - 1], [plng, plat] = line[line.length - 2], east = METERS_PER_DEGREE * Math.cos((glat * Math.PI) / 180);
+  const dx = (glng - plng) * east, dy = (glat - plat) * METERS_PER_DEGREE, length = Math.hypot(dx, dy) || 1, ux = dx / length, uy = dy / length;
+  const wobble = (i: number, salt: number) => { const n = Math.sin((hole * 97 + i * 29 + salt) * 12.9898) * 43758.5453; return n - Math.floor(n) - 0.5; };
+  return SAMPLE_PLAYERS.map((p, i): TeeShot => {
+    const a = SAMPLE_APPROACHES[i], long = a.long + wobble(i, 3) * 4, right = a.right + wobble(i, 4) * 4;
+    const x = ux * long + uy * right, y = uy * long - ux * right; // right of (ux, uy) is (uy, -ux)
+    return { id: `sample-${i + 1}`, name: p.name, club: a.club, apexFeet: null, curve: null, end: [glng + x / east, glat + y / METERS_PER_DEGREE], score: Math.max(1, par + (par <= 3 && p.diff < -1 ? -1 : p.diff)) };
   });
 }
