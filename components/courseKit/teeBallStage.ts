@@ -68,6 +68,7 @@ export function startTeeBallStage(opts: {
   const flat = (p: number[]): Flat => { const [x, north] = tools.local(p); return { x, z: -north }; };
   const heightAt = (x: number, z: number) => tools.groundAt(x, -z);
   const tee = flat(opts.tee), green = flat(opts.green), dispersion = opts.graphic === "green";
+  // Around a green everything is closer together, so its balls are a bit smaller; the fairway ones are larger.
   const ballRadius = dispersion ? 0.42 : BALL_RADIUS_M, ballMinPx = dispersion ? 4.5 : BALL_MIN_PX;
   const group = new T.Group();
   scene.add(group);
@@ -125,7 +126,11 @@ export function startTeeBallStage(opts: {
       if (!p.ball.visible) continue;
       // A ball grows in over half a second when it appears: nothing pops.
       const grown = Math.min(1, (performance.now() - p.landedAt) / 500), eased = grown * grown * (3 - 2 * grown);
-      const r = Math.max(ballRadius, ballMinPx * perPx * camera.position.distanceTo(p.rest)) * Math.max(0.001, eased);
+      // Size (owner 2026-12-20): from far away a ball keeps one steady size on the screen (the size the owner likes).
+      // Moving in past the point where that equals its real size, the ball itself gets smaller as the view gets closer
+      // (down to 30% of its real size), so it grows on the screen only gently instead of ballooning.
+      const d = camera.position.distanceTo(p.rest), steady = ballMinPx * perPx * d, turn = ballRadius / (ballMinPx * perPx);
+      const r = (d >= turn ? steady : Math.max(ballRadius * 0.3, ballRadius * Math.sqrt(d / turn))) * Math.max(0.001, eased);
       p.ball.scale.setScalar(r);
       p.ball.position.set(p.rest.x, p.rest.y + r * 0.9, p.rest.z);
     }
