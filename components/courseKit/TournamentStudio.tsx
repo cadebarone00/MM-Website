@@ -179,6 +179,10 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
     if (!picked) return;
     add({ ...picked, ...(picked.stand && { stand: { ...picked.stand, seed: picked.stand.seed + 1 } }), id: crypto.randomUUID(), position: shifted(picked.position, 6, -6) });
   }
+  /** An electronic leaderboard's own settings (size, panels, their sponsors, base). */
+  function setBoard(patch: Partial<VideoBoardSpec>) {
+    if (picked?.board) change({ board: videoBoardSpec({ ...picked.board, ...patch }) });
+  }
   /** Two-deck buildings: joins another one to the picked one's right end, through a knuckle the new one can turn on. */
   function attach() {
     if (!picked?.stand || picked.stand.type !== "twoDeck") return;
@@ -351,7 +355,7 @@ export function TournamentStudio({ view, hole, model, showShapes = false, onOver
               {sponsorChoices.length > 0 && <label className={s.row}><span>Sponsor</span><select aria-label="Sponsor" value={sponsorNow} onChange={(e) => change({ sponsor: e.target.value as SponsorChoice })}>
                 {sponsorChoices.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>}
               {picked.board && (() => {
-                const board = picked.board, panelSponsors = sponsorOptions("leaderboard", sponsors), set = (patch: Partial<VideoBoardSpec>) => change({ board: videoBoardSpec({ ...board, ...patch }) });
+                const board = picked.board, panelSponsors = sponsorOptions("leaderboard", sponsors), set = setBoard;
                 return <>
                   <Slider label="Whole size" value={board.scale} min={VIDEO_BOARD_LIMITS.scale.min} max={VIDEO_BOARD_LIMITS.scale.max} step={.05} show={`${Math.round(board.scale * 100)}%`} set={(v) => set({ scale: v })} />
                   <div className={s.checks}>

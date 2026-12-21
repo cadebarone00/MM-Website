@@ -151,7 +151,8 @@ function heading(a: Flat, b: Flat) {
  * (same units, pulled in by `margin`) and the angle to turn an up-pointing arrow, clockwise in degrees.
  */
 export function edgePointer(spot: { x: number; y: number; front: boolean }, margin = 0.1): { x: number; y: number; angle: number } | null {
-  let { x, y } = spot;
+  const x = spot.x;
+  let y = spot.y;
   if (spot.front && Math.abs(x) <= 1 && Math.abs(y) <= 1) return null;
   if (!spot.front) y = -1.5; // behind the camera: it is back toward the bottom of the screen, on its own side
   const limit = 1 - margin, scale = Math.max(Math.abs(x) / limit, Math.abs(y) / limit, 1e-6);
