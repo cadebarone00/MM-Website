@@ -437,3 +437,11 @@ test("a blank card on the LOSING side keeps a match open until it's out of reach
   assert.ok(m2.decided && m2.complete);
   assert.deepEqual(m2.chances, [1, 0, 0]);
 });
+
+test("Team Winner carries each team's average final points (the team box's PROJECTED)", () => {
+  const team = priceTrip(teamTrip, 2000, 7).find((m) => m.bet === "teamWinner" && !m.span) as Extract<Market, { kind: "outcomes" }>;
+  assert.ok(team.expected, "points trip: expected is there");
+  const [a, b] = team.expected!;
+  assert.ok(Math.abs(a + b - 4) < 1e-6, `every point is won by someone: ${a} + ${b} = 4`);
+  assert.ok(a > b, "the stronger team is projected ahead");
+});

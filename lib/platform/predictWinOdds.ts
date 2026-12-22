@@ -19,3 +19,14 @@ export function winOddsLabel(chance: number): string {
   if (!(chance > 0)) return "";
   return chance < 0.005 ? "<1% to win" : `${Math.round(chance * 100)}% to win`;
 }
+
+/**
+ * The team box's PROJECTED (owner 2026-12-21): each team's points when the whole competition is over, on average over the
+ * server's simulated trips (Team Winner's `expected`, whole trip only), rounded to the nearest half point. Null without it
+ * (Predict off, a strokes trip, or odds saved before model 9).
+ */
+export function teamProjected(markets: Market[]): [number, number] | null {
+  const team = markets.find((m) => m.bet === "teamWinner" && !m.span && m.kind === "outcomes");
+  const expected = team && team.kind === "outcomes" ? team.expected : undefined;
+  return expected ? [Math.round(expected[0] * 2) / 2, Math.round(expected[1] * 2) / 2] : null;
+}

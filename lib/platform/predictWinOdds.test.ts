@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Market } from "./predictBets";
-import { winOddsByName, winOddsLabel } from "./predictWinOdds";
+import { teamProjected, winOddsByName, winOddsLabel } from "./predictWinOdds";
 
 const winner = (chances: number[], extra: Partial<Market> = {}) => ({ bet: "individualWinner", kind: "outcomes",
   outcomes: ["Cade", "Cam", "Ty"].map((label, i) => ({ label, chance: chances[i] })), ...extra }) as Market;
@@ -24,4 +24,12 @@ test("winOddsLabel", () => {
   assert.equal(winOddsLabel(0.243), "24% to win");
   assert.equal(winOddsLabel(0.003), "<1% to win");
   assert.equal(winOddsLabel(0), "");
+});
+
+test("teamProjected: the whole trip's Team Winner average, to the half point", () => {
+  const team = (expected?: [number, number], extra: Partial<Market> = {}) => ({ bet: "teamWinner", kind: "outcomes", outcomes: [], ...(expected ? { expected } : {}), ...extra }) as Market;
+  assert.deepEqual(teamProjected([team([12.37, 9.63])]), [12.5, 9.5]);
+  assert.deepEqual(teamProjected([team([3, 1], { span: { kind: "day", n: 1 } } as Partial<Market>), team([10.1, 11.9])]), [10, 12], "not the Day version");
+  assert.equal(teamProjected([team()]), null, "odds from before model 9");
+  assert.equal(teamProjected([]), null);
 });

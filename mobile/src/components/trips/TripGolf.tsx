@@ -28,7 +28,7 @@ import { standingsFormat as describeStandingsFormat } from "@/lib/platform/histo
 import { withHoleStandings } from "@/lib/platform/matchCenter";
 import { shownUsername } from "@/lib/platform/playerUsername";
 import { dayTeamPoints, teamPoints } from "@/lib/platform/teamPoints";
-import { engineTeamStrokes, liveProjected, teamStrokesLabel, type TeamStrokesShown } from "@/lib/platform/tripResults/preview";
+import { engineTeamStrokes, teamStrokesLabel, type TeamStrokesShown } from "@/lib/platform/tripResults/preview";
 import { sitOutCounts, sitOutLine } from "@/lib/platform/tripResults/sitOuts";
 import { skinsCount } from "@/lib/platform/tripSkins";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
@@ -53,7 +53,7 @@ import { TripStats, type TripStatsView } from "./TripStats.tsx";
 import { CountingScoresCard, useTeamStrokes, useCountingRounds, type CountingRoundView } from "./CountingScoresCard.tsx";
 import { pairName, pairsModeOf, type PairRow, type PairsMode } from "@/lib/platform/pairsStandings";
 import { apiRaw } from "~/lib/api.ts";
-import { winOddsByName, winOddsLabel } from "@/lib/platform/predictWinOdds";
+import { teamProjected, winOddsByName, winOddsLabel } from "@/lib/platform/predictWinOdds";
 import { countOf, isCountingScores, type RoundCompSettings } from "@/lib/platform/roundCompetition";
 import { useTripScroll } from "~/lib/tripScroll.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
@@ -101,8 +101,11 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const predictOn = predict.on && !spectator && !!games;
-  // Win % under each name (owner 2026-12-21): the server's saved odds, only with Predict on and Individual Winner not off.
-  const winMarkets = useWinMarkets(predictOn && !sample && !predict.off.includes("individualWinner") ? games!.tripId : null);
+  // The server's saved Predict odds (owner 2026-12-21), only with Predict on: the Indi board's win % (unless Individual
+  // Winner is switched off) and the team box's PROJECTED (each team's average final points).
+  const oddsMarkets = useWinMarkets(predictOn && !sample ? games!.tripId : null);
+  const winMarkets = predict.off.includes("individualWinner") ? null : oddsMarkets;
+  const projectedFinal = useMemo(() => oddsMarkets ? teamProjected(oddsMarkets) : null, [oddsMarkets]);
   const paint = useMemo(() => teamPaint(setup), [setup]);
   const glass = useGlass();
   const tripScroll = useTripScroll(); // tucks the trip header away while scrolling down
@@ -202,7 +205,7 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
           ...(sections.some((x) => x.id === "Stats") ? [{ id: "Stats" as const, text: "Stats" }] : [])]} />}
 
       {active === "Competition" && isPairs && <PairsLeaderboard standings={pairs} avatarOf={(name) => source.leaderboard.find((e) => e.golfer.name === name)?.golfer.avatarUrl ?? null} />}
-      {active === "Competition" && structure.team && !isPairs && <TeamSummary match={match} all={source} teams={teams} predictOn={predictOn} showStats={statsHere} paint={paint} extra={hasCounting && !source.teamResult ? countingPoints : undefined} strokes={strokesWin ? engineStrokes ?? teamStrokes ?? { win: strokesWin, total: [null, null] } : undefined} todayRounds={todayRounds} />}
+      {active === "Competition" && structure.team && !isPairs && <TeamSummary match={match} all={source} teams={teams} predictOn={predictOn} showStats={statsHere} paint={paint} extra={hasCounting && !source.teamResult ? countingPoints : undefined} strokes={strokesWin ? engineStrokes ?? teamStrokes ?? { win: strokesWin, total: [null, null] } : undefined} todayRounds={todayRounds} projectedFinal={projectedFinal} />}
       {/* Pairs (owner 2026-12-16): the leaderboard on top, then Matches: the same round slider, course and format as 2 Teams. */}
       {active === "Competition" && isPairs && rounds.length > 0 && <Text style={styles.pairsMatchesTitle} accessibilityRole="header">{pairsByScore ? "Groups" : "Matches"}</Text>}
       {active === "Competition" && rounds.length > 0 && <View style={styles.rounds}>
@@ -468,8 +471,9 @@ function TeeSheet({ match }: { match: GolfMatchPreview }) {
 /** The two teams, their points (from the organizer's round settings) and TO WIN between them. */
 /** `extra`: points won outside matches (Counting Scores rounds, owner 2026-12-08), added to each team. */
 /** `strokes` (owner 2026-12-10): the team comp is won on strokes — each team's total to par, lower leads, no points. */
-export function TeamSummary({ match, all = match, teams = null, predictOn, showStats, paint, extra, strokes, todayRounds }: { match: GolfMatchPreview; /** The whole trip's data (the Projected line follows every round's live matches, not just the shown round's). */ all?: GolfMatchPreview; teams?: TeamRoster[] | null; predictOn: boolean; showStats: boolean; paint: [TeamPaint, TeamPaint]; extra?: [number, number];
-  strokes?: TeamStrokesShown; /** The rounds on the same day as the round being played (Today's points, owner 2026-12-21). */ todayRounds?: number[] }) {
+export function TeamSummary({ match, all = match, teams = null, predictOn, showStats, paint, extra, strokes, todayRounds, projectedFinal = null }: { match: GolfMatchPreview; /** The whole trip's data (the Projected line follows every round's live matches, not just the shown round's). */ all?: GolfMatchPreview; teams?: TeamRoster[] | null; predictOn: boolean; showStats: boolean; paint: [TeamPaint, TeamPaint]; extra?: [number, number];
+  strokes?: TeamStrokesShown; /** The rounds on the same day as the round being played (Today's points, owner 2026-12-21). */ todayRounds?: number[];
+  /** PROJECTED (owner 2026-12-21): each team's points when the whole competition is over, from Predict (null = Predict off). */ projectedFinal?: [number, number] | null }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [left, right] = match.sides;
@@ -487,7 +491,8 @@ export function TeamSummary({ match, all = match, teams = null, predictOn, showS
     return [["PPG", allPoints ? pointsPerGame(allPoints.points[i], finished) : "—"], ["FWY", side.fairwayPct || "—"], ["GIR", side.greenPct || "—"]];
   };
   const score = (i: 0 | 1) => strokes ? toParLabel(strokes.total[i]) : team ? halves(team.points[i] + (extra?.[i] ?? 0)) : match.sides[i].score || "—";
-  const live = liveProjected(all);
+  // PROJECTED (owner 2026-12-21): Predict's average final points for the whole competition (not "if live matches end now").
+  const live = strokes ? null : projectedFinal;
   // Today's points (owner 2026-12-21): every round on today's day, in the space between the big numbers.
   const today = !strokes && team && todayRounds ? dayTeamPoints(all, todayRounds) : null;
   const projected = live ? `${halves(live[0])}–${halves(live[1])}` : "";
@@ -513,7 +518,8 @@ export function TeamSummary({ match, all = match, teams = null, predictOn, showS
         </View>}
       </View>
       {/* "3½ TODAY 2½" (owner 2026-12-21): today's points, each team's number beside the word on its side. */}
-      {/* "12 PROJECTED 10" while a match is live, the same way, right over the win %; the row is always here so the box never changes size. */}
+      {/* "12 PROJECTED 10": each team's points when the competition is over (Predict's average), right over the win %; the
+          row is always here so the box never changes size. */}
       {!strokes && <View style={[styles.sideRow, styles.sideRowLast]} accessibilityLabel={live ? `Projected ${projected}` : undefined} accessibilityElementsHidden={!live}>
         {!!live && <><Text style={[styles.projectedValue, styles.teamSide]}>{halves(live[0])}</Text>
           <View style={styles.sideRowMid}><Text style={styles.projectedLabel}>PROJECTED</Text></View>

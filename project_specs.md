@@ -14075,7 +14075,9 @@ Owner's order: (1) electronic leaderboards, (2) the Dinah Shore 18 set, (3) the 
 **Side:** App (shows in the next TestFlight build)
 - Golf tab → Board → Team box. In the center between the two big point numbers (the empty space under TO WIN): "TODAY", a short line, then each team's points today, small and close together (left team's on the left, right team's on the right).
 - Today = every round on the same day as the round being played now (Maroon Masters Rounds 1 and 2 = Day 1), counted the same way as the big numbers (finished matches only). Before anything finishes that day: 0 and 0.
-- PROJECTED stays where it is: centered, under the Today numbers, right above the win % bar. The tap pop-up doesn't change.
+- Look (owner 2026-12-21, final): "3½ TODAY 2½" sits in the middle of the big-numbers row, vertically centered; TODAY in the TO WIN label's font, the numbers half the big numbers' size (16), right beside the word.
+- PROJECTED (owner 2026-12-21, option A): "12½ PROJECTED 9½" right over the win %, = each team's points when the WHOLE competition is over, on average over Predict's simulated trips (Team Winner `expected`, MODEL_VERSION 9). Shows before and during the trip; empty on trips with Predict off and strokes trips. (Was: the engine's "if live matches end now".) Side: Server (odds save it) + App.
+- The tap pop-up doesn't change.
 - Not on strokes trips (no points), and not on the Trip Home box.
 
 ## Indi leaderboard: win % under each name (owner 2026-12-21) — APPROVED

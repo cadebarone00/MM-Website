@@ -159,7 +159,8 @@ export function roundsDone(setup: TripSetup): boolean[] {
     setup.live?.roundTotals?.[p.id]?.[r] != null || round.course.par.every((_, h) => setup.live?.holes?.[p.id]?.[r]?.[h] != null)));
 }
 type MarketBody =
-  | { bet: BetId; kind: "outcomes"; outcomes: Outcome[]; /** A round's bet (e.g. Low Round): which round. */ round?: number }
+  | { bet: BetId; kind: "outcomes"; outcomes: Outcome[]; /** A round's bet (e.g. Low Round): which round. */ round?: number;
+      /** Team Winner on a points trip (owner 2026-12-21, the team box's PROJECTED): each team's average final points over every simulated trip. */ expected?: [number, number] }
   | { bet: BetId; kind: "twoSided"; most: Outcome[]; least: Outcome[]; round?: number }
   | { bet: BetId; kind: "ladder"; lines: LadderLine[] }
   | { bet: BetId; kind: "spread"; teams: [string, string]; lines: { spread: number; chanceA: number }[]; defaultSpread: number }
@@ -516,7 +517,8 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
     for (const m of margins) { if (m > 0) a++; else if (m < 0) b++; else tie++; }
     markets.push({ bet: "teamWinner", kind: "outcomes", outcomes: [
       { id: "team0", label: setup.teamNames[0], chance: a / n }, { id: "team1", label: setup.teamNames[1], chance: b / n },
-      ...(tie ? [{ id: "tie", label: "Tie", chance: tie / n }] : [])] });
+      ...(tie ? [{ id: "tie", label: "Tie", chance: tie / n }] : [])],
+      ...(setup.teamStrokes ? {} : { expected: [0, 1].map((t) => Math.round(teamPoints.reduce((sum, run) => sum + (run[t] ?? 0), 0) / Math.max(1, teamPoints.length) * 100) / 100) as [number, number] }) });
     // Spreads in half points (no pushes): Team A -1.5 = A wins by 2 or more.
     const maxPts = Math.max(1, ...margins.map(Math.abs));
     const lines = [];
