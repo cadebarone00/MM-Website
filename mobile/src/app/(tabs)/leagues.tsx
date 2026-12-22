@@ -9,6 +9,7 @@ import { leagueSection, type MyLeague } from "@/lib/platform/leagues";
 import { JoinCodeCard } from "~/components/play/JoinCodeCard.tsx";
 import { ActionBox } from "~/components/ActionBox.tsx";
 import { TabTopBar } from "~/components/TabTopBar.tsx";
+import { LivingLight } from "~/components/LivingLight.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
 import { EventCard, type TripPhase } from "~/components/trips/TripCard.tsx";
 import { apiJson } from "~/lib/api.ts";
@@ -47,7 +48,9 @@ export default function Leagues() {
 
   return (
     <View style={styles.page} {...menuSwipe}>
-      <TabTopBar menuOpen={menuOpen} onMenuChange={setMenuOpen} />
+      {/* Living light behind the top (owner 2026-12-21, docs/superpowers/specs/2026-12-21-living-light-design.md). */}
+      <LivingLight>
+      <TabTopBar clear menuOpen={menuOpen} onMenuChange={setMenuOpen} />
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.goldBright} />}>
         <View style={styles.actions}>
           <ActionBox icon="plus" label="Create" onPress={() => router.push("/leagues/new")} />
@@ -70,6 +73,7 @@ export default function Leagues() {
           </View>
         )}
       </ScrollView>
+      </LivingLight>
 
       <Modal visible={joining} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setJoining(false)}>
         <View style={styles.sheet}>

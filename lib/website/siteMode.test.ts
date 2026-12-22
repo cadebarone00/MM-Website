@@ -81,8 +81,8 @@ test("a refused spelling is never allowed, for anyone", () => {
 test("classification names only exact, approved routes", () => {
   const k = (p: string, m = "GET") => classifyRoute(p, m).kind;
   // Public editorial pages are exact paths; /about and /privacy render approved frameworks/content only when provided.
-  for (const p of ["/", "/balata-press", "/about"]) assert.equal(k(p), "marketing", p);
-  for (const p of ["/privacy", "/contact"]) assert.equal(k(p), "protected", p);
+  for (const p of ["/", "/balata-press", "/about", "/privacy", "/terms", "/guidelines"]) assert.equal(k(p), "marketing", p);
+  for (const p of ["/contact", "/privacy/x", "/terms/x", "/guidelines/x", "/termsx", "/Privacy"]) assert.equal(k(p), "protected", p);
   // everything else is behind the wall, including the old marketing site, the games library and every look-alike
   for (const p of [
     "/website", "/website/features", "/website/games", "/website/games/best-ball", "/website/help", "/website/open", "/website/tutorials", "/websitex",
@@ -342,6 +342,9 @@ const EXPECTED_STRANGER_PRELAUNCH: readonly string[] = [
   
   "GET /balata-press",
   "GET /about",
+  "GET /privacy",
+  "GET /terms",
+  "GET /guidelines",
   "GET /email/unsubscribe",
   "POST /api/email/unsubscribe",
   

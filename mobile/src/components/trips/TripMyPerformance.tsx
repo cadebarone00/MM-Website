@@ -15,6 +15,7 @@ import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import { tripSchedule } from "@/lib/platform/tripScheduleView";
 import { roundFormatLine } from "@/lib/platform/tripTeeSheet";
 import { Avatar } from "~/components/Avatar.tsx";
+import { EdgeGlow } from "~/components/LivingLight.tsx";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { TripPlayerCard } from "./TripPlayerCard.tsx";
@@ -71,6 +72,9 @@ export function TripMyPerformance({ match, schedule, structure, viewerName, setu
           and the fade ends in curved bottom corners that run off into the sides of the phone. */}
       <View style={styles.fade}>
       <LinearGradient pointerEvents="none" colors={["rgba(201,168,110,0)", "rgba(201,168,110,0.16)"]} style={StyleSheet.absoluteFill} />
+      {/* Living light along the curved bottom (owner 2026-12-21, choice A): small gold + ivory lights drift side to side,
+          glowing up from the edge behind the dots. The fade clips it to the curve. Gold is the same in Balata and Maroon Masters. */}
+      <EdgeGlow gold="#c9a86e" ivory={colors.cream} />
       {(viewerName || summary) && <View style={styles.profile}>
         {viewerName && <Pressable accessibilityRole="button" accessibilityLabel="Open your trip profile" onPress={() => setProfileOpen(true)} style={styles.identity}>
           <Avatar name={viewerName} photoUrl={me?.avatarUrl} size={36} />

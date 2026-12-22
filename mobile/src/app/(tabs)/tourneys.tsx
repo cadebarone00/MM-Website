@@ -8,6 +8,7 @@ import type { MyCodeTournament } from "@/lib/platform/codeTournaments";
 import { tournamentPathFromLink, type PastTournament } from "@/lib/platform/pastTournaments";
 import { TournamentHistory } from "~/components/tourneys/TournamentHistory.tsx";
 import { TabTopBar } from "~/components/TabTopBar.tsx";
+import { LivingLight } from "~/components/LivingLight.tsx";
 import { CreateTournament } from "~/components/tourneys/CreateTournament.tsx";
 import { ActionBox } from "~/components/ActionBox.tsx";
 import { PublicTournaments } from "~/components/tourneys/PublicTournaments.tsx";
@@ -92,7 +93,9 @@ export default function Tourneys() {
     : !load.data.past.ok || (playing?.signedIn && !playing.ok) ? "Some tournaments couldn't load. Pull down to try again." : null;
 
   return <View style={styles.page} {...menuSwipe}>
-    <TabTopBar menuOpen={menuOpen} onMenuChange={setMenuOpen} />
+    {/* Living light behind the top (owner 2026-12-21, docs/superpowers/specs/2026-12-21-living-light-design.md). */}
+    <LivingLight>
+    <TabTopBar clear menuOpen={menuOpen} onMenuChange={setMenuOpen} />
     <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.goldBright} />}>
       <View style={styles.actions}>
         <ActionBox icon="plus" label="Create" onPress={() => setCreating(true)} />
@@ -116,6 +119,7 @@ export default function Tourneys() {
         </View>
       )}
     </ScrollView>
+    </LivingLight>
     {linkOpen ? (
       <SlideUp onClose={() => { setLinkOpen(false); setLinkError(""); }}>
         <View style={styles.sheetBody}>

@@ -1,4 +1,4 @@
-import { Activity, BarChart3, BriefcaseBusiness, ChartNoAxesCombined, CircleDollarSign, FileText, Flag, Gauge, Goal, MapPinned, Megaphone, Settings2, SquareCheckBig, Workflow } from "lucide-react";
+import { Activity, BarChart3, BriefcaseBusiness, ChartNoAxesCombined, CircleDollarSign, FileText, Flag, Gauge, Goal, MapPinned, Megaphone, Rocket, Settings2, SquareCheckBig, Workflow } from "lucide-react";
 
 export const HQ_MODULES = [
   { slug: "overview", label: "Overview", href: "/admin/hq", icon: Gauge, planned: "Executive summary of verified operating measures." },
@@ -12,6 +12,7 @@ export const HQ_MODULES = [
   { slug: "automations", label: "Automations", href: "/admin/hq/automations", icon: Workflow, planned: "Scheduled operational workflows and notifications with monitoring and recipient controls." },
   { slug: "courses", label: "Courses", href: "/admin/hq/courses", icon: MapPinned, planned: "Course library: scorecards, mapped shapes and Wrapped pictures." },
   { slug: "sponsors", label: "Sponsors", href: "/admin/hq/sponsors", icon: Flag, planned: "Sponsor names and artwork for the 3D course kit's grandstands, tents, leaderboards and signs." },
+  { slug: "releases", label: "Releases", href: "/admin/hq/releases", icon: Rocket, planned: "Every app build with its release notes, saved automatically; pick what players see." },
   { slug: "reports", label: "Reports", href: "/admin/hq/reports", icon: BarChart3, planned: "Aggregate business reports and later scheduled summaries." },
   { slug: "documents", label: "Documents", href: "/admin/hq/documents", icon: FileText, planned: "Private business documents and templates with access and retention controls." },
   { slug: "settings", label: "Settings", href: "/admin/hq/settings", icon: Settings2, planned: "HQ configuration and future permission controls. Existing platform-admin permissions are unchanged." },

@@ -10,8 +10,8 @@ import s from "./hq.module.css";
 
 const groups = [
   { title: "Business", modules: HQ_MODULES.slice(0, 6) },
-  { title: "Operations", modules: HQ_MODULES.slice(6, 11) },
-  { title: "Workspace", modules: HQ_MODULES.slice(11) },
+  { title: "Operations", modules: HQ_MODULES.slice(6, 12) },
+  { title: "Workspace", modules: HQ_MODULES.slice(12) },
 ];
 export function HqShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();

@@ -41,6 +41,8 @@ test("the draft is done when nobody is left (2 Teams) or every team is full (Pai
 test("equal teams only: the wrong number of players can't be drafted (owner rule)", async () => {
   const { teamCountError } = await import("./teamDraft.ts");
   assert.equal(teamCountError("2 Teams", 8), null);
+  assert.equal(teamCountError("2 Teams", 2), null, "2 Teams works one a side");
+  assert.match(teamCountError("2 Teams", 0)!, /at least 2 players/);
   assert.match(teamCountError("2 Teams", 7)!, /even number of players \(you have 7\)/);
   assert.equal(teamCountError("Pairs", 8), null);
   assert.match(teamCountError("Pairs", 7)!, /multiples of 2/);

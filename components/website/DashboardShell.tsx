@@ -18,7 +18,7 @@ export type DashboardArea = "overview" | "stats" | "history" | "trips" | "tourna
 type Item = { area?: DashboardArea; label: string; icon: LucideIcon; href: string };
 // Menu order (owner 2026-11-30): Overview | Stats + History | Golf trips, Tournaments, Leagues | (bottom) Back to website.
 const GROUPS = (q: string): Item[][] => [
-  [{ area: "overview", label: "Overview", icon: LayoutDashboard, href: `/dashboard${q}` }],
+  [{ area: "overview", label: "My Clubhouse", icon: LayoutDashboard, href: `/dashboard${q}` }],
   [
     { area: "stats", label: "Stats", icon: BarChart3, href: `/dashboard/stats${q}` },
     { area: "history", label: "History", icon: Flag, href: `/dashboard/history${q}` },
@@ -80,7 +80,7 @@ export function DashboardShell({ active, displayName, sampleQuery = "", children
       <button type="button" className={styles.menuButton} aria-label="Open menu" aria-expanded={drawer} aria-controls="dashboard-menu" onClick={() => setDrawer(true)}><Menu size={20} aria-hidden /></button>
       <Link href="/" className={styles.logo} aria-label="Balata website home"><span className={styles.logoMark} role="img" aria-label="Balata" /></Link>
       <span className={styles.topDivider} aria-hidden>/</span>
-      <span className={styles.topTitle}>Player Dashboard</span>
+      <span className={styles.topTitle}>My Clubhouse</span>
       <span className={styles.topEnd}>
         <Link className={styles.getApp} href="/#download"><Smartphone size={15} aria-hidden /> Get the app</Link>
         {displayName && <span className={styles.profile} ref={profileRef}>

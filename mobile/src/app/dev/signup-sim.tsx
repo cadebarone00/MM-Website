@@ -10,11 +10,11 @@ import { NAME_MAX, suggestUsername, usernameProblem } from "@/lib/profile/profil
 import { AuthField, AuthFrame, AuthLink, AuthMessage, AuthSmall } from "~/components/auth/AuthFrame.tsx";
 import { BalataLogo } from "~/components/BalataLogo.tsx";
 import { Button } from "~/components/Button.tsx";
-import { LaunchBackdrop } from "~/components/LaunchBackdrop.tsx";
+import { WelcomeView } from "~/components/auth/WelcomeView.tsx";
 import { PillToggle } from "~/components/PillToggle.tsx";
 import { LegalDocSheet, type LegalDoc } from "~/components/dev/LegalDocSheet.tsx";
 import { SimButton, SimRow, SimulatorShell } from "~/components/dev/SimulatorShell.tsx";
-import { CODE_LENGTH, cleanCode, isEmail, passwordCheck, statusWords } from "~/lib/onboardingFlow.ts";
+import { CODE_LENGTH, cleanCode, isEmail, passwordCheck } from "~/lib/onboardingFlow.ts";
 import {
   SIM_CODE, SIM_PASSWORD, SIM_PEOPLE, SIM_PROBLEMS, SIM_SCREENS, simBack, simBirthday, simCode, simLogIn, simPassword, simProgress, simSave, simSignUp,
   simStartBirthday, type SimPerson, type SimProblem, type SimScreen,
@@ -120,25 +120,8 @@ function useCall() {
 
 function Welcome({ sim }: Props) {
   useLightStatusBar();
-  const ineligible = sim.notice === "ineligible" ? statusWords("ineligible") : null;
-  return (
-    <View style={styles.welcome}>
-      <View pointerEvents="none" style={StyleSheet.absoluteFill}><LaunchBackdrop /></View>
-      <SafeAreaView style={styles.welcomePage} edges={["top", "bottom"]}>
-        <View style={styles.mark}><BalataLogo light /></View>
-        {ineligible && (
-          <View style={styles.notice} accessibilityRole="alert">
-            <Text style={styles.noticeTitle}>{ineligible.title}</Text>
-            <Text style={styles.noticeBody}>{ineligible.body}</Text>
-          </View>
-        )}
-        <View style={styles.buttons}>
-          <Button label="Sign up" onPress={() => sim.go("sign-up")} />
-          <Button label="Log in" variant="secondaryOnDark" onPress={() => sim.go("log-in")} />
-        </View>
-      </SafeAreaView>
-    </View>
-  );
+  // The real Welcome screen (owner 2026-12-21: the sim shows exactly what the app shows).
+  return <WelcomeView ineligibleNotice={sim.notice === "ineligible"} onLogIn={() => sim.go("log-in")} onSignUp={() => sim.go("sign-up")} />;
 }
 
 function SignUp({ sim, setEmail }: Props) {
@@ -410,13 +393,6 @@ function Forgot({ sim, setEmail }: Props) {
 }
 
 const styles = StyleSheet.create({
-  welcome: { flex: 1, backgroundColor: colors.maroon900 },
-  welcomePage: { flex: 1, paddingHorizontal: gutter },
-  mark: { flex: 1, alignItems: "center", justifyContent: "center" },
-  notice: { gap: 4, marginBottom: 20 },
-  noticeTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream, textAlign: "center" },
-  noticeBody: { fontFamily: fonts.regular, fontSize: 15, color: colors.wizardMuted, textAlign: "center" },
-  buttons: { gap: 12, paddingBottom: 24 },
   legal: { fontFamily: fonts.semibold, color: colors.goldBright, textDecorationLine: "underline" },
   boxes: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
   box: { flex: 1, aspectRatio: 0.82, maxHeight: 64, alignItems: "center", justifyContent: "center", borderRadius: radius.control, borderWidth: 1, borderColor: colors.wizardLine, backgroundColor: colors.inputOnMaroon },

@@ -1,0 +1,16 @@
+﻿# My Clubhouse feature review
+**Side:** Website + Server
+
+2026-12-21. Status: review_required. Implemented locally only; deployment and production authorization tests are not verified.
+
+Scope: replace the authenticated website overview using existing owner history/insights, membership-authorized trips/leagues and existing friend identities. Add a generated fictional golf background, custom SVG icon, client-side graph filters and links to existing organizer tools. No scoring, payment, subscriptions, advertisements, sponsored ranking, new database, tracking SDK, public share or new user content submission.
+
+Privacy/personal data/security: derive identity from the signed-in server session, never query-selected profile IDs; retain existing profile/membership loaders. Minimize payloads to display fields. Development sample must remain NODE_ENV-gated. Verify signed-out rejection and no cross-account data access before release. Owner: engineering; due before release; open.
+
+UGC/media/IP: names and photos inherit existing visibility and moderation; background is generated fictional artwork, no copied reference screenshot or real course claim. Retain prompt/provenance in docs/clubhouse-handoff.md. Asset and design rights review remains review_required. Owner: product/legal; before release; open.
+
+Retention/account deletion: no new persisted personal data or local storage. Existing records and caches retain upstream deletion rules; verify revocation/deletion propagation in authenticated integration. Owner: engineering; before release; open.
+
+Provider/platform/minors/organizer responsibility: existing server data providers and account restrictions apply. No new invitations, external messaging or public participant exposure. Provider terms, audience, organizer responsibilities and policy adequacy remain review_required. Owner: product/legal; before release; open.
+
+Business ownership, contractor ownership, open-source licenses, third-party golf data, audit expectations and professional legal review remain review_required under the project framework. No claim of legal compliance. Payments, subscriptions, taxes, advertising, sponsorship, affiliates and course reviews have no new implementation in this scope; reassess if scope expands.

@@ -1,0 +1,12 @@
+/* The legal pages (LegalPage.tsx): lists, quotes and tables inside the /about reading column (PublicTeaser.module.css). */
+.legal a{color:var(--wine);text-decoration:underline;text-decoration-color:var(--gold);text-underline-offset:3px;overflow-wrap:anywhere}
+.legal p{overflow-wrap:break-word}
+.legal .item{display:flex;gap:10px;margin:0 0 8px}
+.legal .marker{flex:0 0 auto;min-width:14px;color:var(--wine);font-weight:600}
+.legal .quote{margin:6px 0 14px;padding:10px 14px;border-left:3px solid var(--gold);background:#efe6d8;font-size:14.5px;line-height:1.6}
+/* Tables become stacked cards: one card per row, each column labelled, so nothing scrolls sideways on a phone. */
+.legal .table{margin:6px 0 14px;border-top:1px solid #e6ddd0}
+.legal .tableRow{padding:10px 0;border-bottom:1px solid #e6ddd0}
+.legal .tableRow p{margin:0 0 4px;font-size:14px;line-height:1.5}
+.legal .tableRow .cellFirst{font-weight:600;color:var(--wine)}
+.legal .cellLabel{display:block;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:#5f6b64;font-weight:600}

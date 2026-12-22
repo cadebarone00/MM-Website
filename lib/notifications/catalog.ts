@@ -119,6 +119,11 @@ export const NOTIFICATION_CATALOG = [
     { title: "Quiet out there", body: "Nobody has entered a Round {Round} score in 30 minutes. Start a delay?" },
     { title: "Is Round {Round} on hold?", body: "No scores for 30 minutes. Add a delay if play stopped." },
   ] },
+  { kind: "setupCheck", name: "Round not set up", switch: "scoresPosted", icon: "alertTriangle", audience: "The organizer and co-organizers", trigger: "The night before a round (6–8 PM) and about an hour before its first tee time, if the course, tee times, groups or teams are still missing (owner 2026-12-21)", link: `${TRIP}/settings`, surfaces: ["phone", "bell"], approved: true, wording: [
+    { title: "Round {Round} isn't set up yet", body: "{Missing}. Tap to finish it in Trip Settings." },
+    { title: "Before Round {Round}: {Count} to fix", body: "{Missing}." },
+    { title: "Round {Round} needs a few things", body: "{Missing}. Fix it before the first tee time." },
+  ] },
   { kind: "groupQuiet", name: "Don't forget your scores", switch: "scoresPosted", icon: "timer", audience: "A group with no new score in 30 minutes while other groups keep scoring", trigger: "My group quiet 30 minutes, others scoring", link: `${TRIP}#golf`, surfaces: ["phone"], approved: true, wording: [
     { title: "Don't forget your scores", body: "Your group hasn't entered a Round {Round} score in a while." },
     { title: "Scorecard check ✍️", body: "Catch up on your Round {Round} holes when you get a sec." },
@@ -628,7 +633,7 @@ export function blanksIn(text: string): string[] {
 /** Typical values for previews and length checks. */
 export const CATALOG_SAMPLE_VALUES: Record<string, string> = {
   Year: "2024", "New Score": "75", Answer: "accepted", When: "tomorrow",
-  Player: "Collin Ross", Trip: "Desert Classic", Delay: "Rain delay", "Old Time": "8:10", "Trip ID": "00000000-0000-4000-8000-000000000001", Round: "2", Course: "PGA West Stadium",
+  Missing: "Tee times missing, 2 players aren't in a group and teams not set", Player: "Collin Ross", Trip: "Desert Classic", Delay: "Rain delay", "Old Time": "8:10", "Trip ID": "00000000-0000-4000-8000-000000000001", Round: "2", Course: "PGA West Stadium",
   Time: "2:10 PM", Minutes: "30", Hole: "14", Count: "2", "Profile ID": "00000000-0000-4000-8000-000000000002", Tourney: "Member-Guest", League: "Tuesday Night League", Message: "Who's driving to dinner tonight? I can take four.", Score: "77", "A Score": "a 77", ToPar: "+5", "Tourney ID": "00000000-0000-4000-8000-000000000003", "League ID": "00000000-0000-4000-8000-000000000004", "Round ID": "00000000-0000-4000-8000-000000000005", Username: "collinross", Matchup: "you vs Ty Fox", Activity: "12 reactions and 4 comments", Rounds: "1–3", Team: "Team Maroon", "Team 2": "Team Gold", "Player 2": "Ty Fox", Moves: "Ty Fox → Team Gold, Sam Lee → Team Maroon, Cam Ross → Team Gold + 1 more", Role: "captain", Place: "3rd",
   Name: "Collin Ross", What: "pin", Plan: "Dinner at Ruth's Chris", Change: "moved it to Fri, Apr 23 · 7:30 PM",
   Coins: "250", Pick: "on you to shoot over 71.5", Line: "Collin -1.5 in Round 2", Against: "Ty Fox", Bet: "cm91bmRTY29yZTox", Outcome: "0",

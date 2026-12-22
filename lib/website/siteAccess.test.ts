@@ -133,7 +133,9 @@ test("the old marketing site, the games library, features and open-app pages are
     assert.equal((await ask(world(), p)).decision.action, "redirect", p);
     assert.equal((await ask(world({ cookie: CAM }), p)).decision.action, "allow", p);
   }
-  for (const p of ["/contact", "/privacy"]) assert.equal((await ask(world(), p)).decision.action, "redirect", p);
+  assert.equal((await ask(world(), "/contact")).decision.action, "redirect", "/contact");
+  // The legal pages are public (owner 2026-12-21, App Store blocker A1).
+  for (const p of ["/privacy", "/terms", "/guidelines"]) assert.equal((await ask(world(), p)).decision.action, "allow", p);
 });
 
 test("adding a file extension to a private page does not open it (the matcher gap is closed by routing every path through the engine)", async () => {

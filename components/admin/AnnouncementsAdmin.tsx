@@ -71,10 +71,10 @@ export function AnnouncementsAdmin() {
       <fieldset className="space-y-2 text-sm"><legend className="font-semibold">Buttons (up to 3; the first is the big one)</legend>
         {form.buttons.map((b, i) => <div key={i} className="grid gap-2 sm:grid-cols-[1fr_150px_1fr_auto]">
           <input className={field} maxLength={LIMITS.button} value={b.label} placeholder="Button words" onChange={(e) => setButton(i, { label: e.target.value })} />
-          <select className={field} value={b.action} onChange={(e) => setButton(i, { action: e.target.value as AnnouncementButton["action"], target: e.target.value === "close" ? null : b.target ?? "" })}>
-            <option value="close">Close</option><option value="link">Open a link</option><option value="screen">Open an app page</option>
+          <select className={field} value={b.action} onChange={(e) => setButton(i, { action: e.target.value as AnnouncementButton["action"], target: e.target.value === "close" || e.target.value === "notifications" ? null : b.target ?? "" })}>
+            <option value="close">Close</option><option value="link">Open a link</option><option value="screen">Open an app page</option><option value="notifications">Turn on notifications</option>
           </select>
-          <input className={field} disabled={b.action === "close"} value={b.target ?? ""} placeholder={b.action === "link" ? "https://…" : b.action === "screen" ? "/golf-trips" : ""} onChange={(e) => setButton(i, { target: e.target.value })} />
+          <input className={field} disabled={b.action === "close" || b.action === "notifications"} value={b.target ?? ""} placeholder={b.action === "link" ? "https://…" : b.action === "screen" ? "/golf-trips" : ""} onChange={(e) => setButton(i, { target: e.target.value })} />
           <button type="button" className="text-sm underline" onClick={() => set({ buttons: form.buttons.filter((_, j) => j !== i) })}>Remove</button>
         </div>)}
         {form.buttons.length < 3 && <button type="button" className="text-sm underline" onClick={() => set({ buttons: [...form.buttons, { label: "", action: "close", target: null }] })}>Add a button</button>}

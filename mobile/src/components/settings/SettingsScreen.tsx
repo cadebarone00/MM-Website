@@ -167,8 +167,9 @@ export default function Settings({ onBack, area = "all", onLeave }: { onBack?: (
 
         {(area === "all" || area === "help") && <SettingsSection title="Help & legal">
           <SettingsRow label="Contact us" onPress={() => openSite("/contact")} />
-          <SettingsRow label="Terms of Service" detail="Coming soon" />
-          <SettingsRow label="Privacy Policy" detail="Coming soon" />
+          <SettingsRow label="Terms of Service" onPress={() => openSite("/terms")} />
+          <SettingsRow label="Privacy Policy" onPress={() => openSite("/privacy")} />
+          <SettingsRow label="Community Guidelines" onPress={() => openSite("/guidelines")} />
           <SettingsRow label="App version" detail={Constants.expoConfig?.version ?? "—"} last />
         </SettingsSection>}
 

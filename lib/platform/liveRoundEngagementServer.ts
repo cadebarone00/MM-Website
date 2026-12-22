@@ -10,6 +10,8 @@ import {
   type Engagement, type EngagementSetting, type LiveComment, type Reaction,
 } from "./liveRoundEngagement.ts";
 import { commentMoment, type CommentPhase } from "./roundCommentMoments.ts";
+import { blockedWordsProblem } from "../moderation/wordFilter.ts";
+import { alertNewReport, postingBanProblem } from "../moderation/moderationServer.ts";
 import type { LiveRound } from "./liveRounds.ts";
 
 /**
@@ -163,6 +165,10 @@ export async function comment(viewerId: string, playerId: string, key: string, b
   const text = typeof body === "string" ? body.trim() : "";
   if (!text) return refused("Write something first.");
   if (text.length > COMMENT_MAX) return refused(`Comments are ${COMMENT_MAX} characters or less.`);
+  const words = blockedWordsProblem(text);
+  if (words) return refused(words);
+  const banned = await postingBanProblem(viewerId);
+  if (banned) return refused(banned);
   const discussion = await discussionKeys(playerId, key);
   const ok = await checkWrite(viewerId, playerId, discussion.canonical);
   if (!ok.ok) return ok;
@@ -196,7 +202,11 @@ export async function reportComment(viewerId: string, playerId: string, id: unkn
   const access = await engagementAccess(viewerId, playerId, discussion.canonical);
   if (!access.allowed) return refused("You can't see that comment.");
   const { error } = await db().from("live_round_comment_reports").upsert({ comment_id: id, reporter: viewerId }, { onConflict: "comment_id,reporter" });
-  return error ? failed(error) : { ok: true, value: null };
+  if (error) return failed(error);
+  // Email the team (owner 2026-12-21; Apple: act on reports within 24 hours).
+  const said = await db().from("live_round_comments").select("body").eq("id", id).maybeSingle();
+  await alertNewReport("comment", (said.data as { body?: string } | null)?.body ?? "");
+  return { ok: true, value: null };
 }
 
 /**

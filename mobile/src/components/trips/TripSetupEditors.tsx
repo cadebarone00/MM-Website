@@ -257,7 +257,8 @@ export function Competition({ values, write, saveWith, basis, trip, readOnly, sc
             const by = teamWinOf(values).by;
             if (value === "points" ? by !== "points" : by === "points") setWinBy(value);
           }} />
-        {teamWinOf(values).by !== "points" && <PickList boxes title="Scores that count" disabled={readOnly || locked} value={teamWinOf(values).by}
+        {/* Pairs: a pair's score is already its best ball (or one team ball), so there's nothing to drop. */}
+        {teamWinOf(values).by !== "points" && current !== "Pairs" && <PickList boxes title="Scores that count" disabled={readOnly || locked} value={teamWinOf(values).by}
           items={[["strokes", "Everyone counts"], ["counting", "Drop each round"], ["players", "Drop for the trip"]]}
           onPick={setWinBy}>
           {(teamWinOf(values).by === "counting" || teamWinOf(values).by === "players") && <View style={styles.pickStepper}><Stepper small

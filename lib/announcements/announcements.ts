@@ -4,7 +4,8 @@
  * The server is lib/announcements/announcementsServer.ts; the app shows them with FullScreenMoment.
  */
 
-export type AnnouncementAction = "close" | "link" | "screen";
+/** "notifications" = turn on phone notifications (asks, or opens iPhone Settings if they were turned off; owner 2026-12-21). */
+export type AnnouncementAction = "close" | "link" | "screen" | "notifications";
 export type AnnouncementButton = { label: string; action: AnnouncementAction; target: string | null };
 export interface Announcement {
   id: string; eyebrow: string; title: string; body: string; icon: string | null; imageUrl: string | null;
@@ -46,11 +47,11 @@ export function announcementFromBody(body: unknown): { ok: true; value: Announce
     const label = text(b.label, LIMITS.button);
     if (!label) return { ok: false, error: "Every button needs words." };
     if (label.length > LIMITS.button) return { ok: false, error: `Button words can be ${LIMITS.button} characters at most.` };
-    const action = b.action === "link" || b.action === "screen" ? b.action : "close";
+    const action: AnnouncementAction = b.action === "link" || b.action === "screen" || b.action === "notifications" ? b.action : "close";
     const target = typeof b.target === "string" ? b.target.trim() : "";
     if (action === "link" && !/^https:\/\/\S+$/.test(target)) return { ok: false, error: `"${label}" needs an https:// link.` };
     if (action === "screen" && !SCREEN.test(target)) return { ok: false, error: `"${label}" needs an app page like /golf-trips.` };
-    buttons.push({ label, action, target: action === "close" ? null : target });
+    buttons.push({ label, action, target: action === "close" || action === "notifications" ? null : target });
   }
   if (!buttons.length) buttons.push({ label: "Got it", action: "close", target: null });
   const repeatDays = r.repeatDays === null || r.repeatDays === undefined || r.repeatDays === "" ? null : Number(r.repeatDays);

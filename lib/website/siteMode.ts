@@ -84,11 +84,11 @@ type Rule = { exact?: readonly string[]; test?: RegExp; methods?: readonly strin
 
 /**
  * The ONLY public pages, EXACT paths (owner 2026-12-15: "the only thing visitors will see for now is the Balata Press page").
- * The home page and the guide are built. `/privacy` becomes a real page once the owner approves its wording; until a page exists the path just 404s.
- * Later additions (`/about` for the founder letter, `/contact`) are added here, one line each, when they are real and approved.
+ * The home page and the guide are built. The legal pages /privacy, /terms and /guidelines are public (owner 2026-12-21, App Store blocker A1).
+ * Later additions (`/contact`) are added here, one line each, when they are real and approved.
  * Everything else is behind the wall: the old marketing site at /website, the games library, /website/features, /website/open...
  */
-const MARKETING_PAGES = ["/", "/balata-press", "/about"] as const; // /about = the "learn more" page (owner 2026-12-16)
+const MARKETING_PAGES = ["/", "/balata-press", "/about", "/privacy", "/terms", "/guidelines"] as const; // /about = the "learn more" page (owner 2026-12-16)
 
 /** Balata Live / watch codes: "W" + 5 letters or digits (the pages also accept dashes). The page and API validate the code itself. */
 const WATCH_CODE = "[Ww][A-Za-z0-9-]{5,10}";

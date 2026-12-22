@@ -40,8 +40,9 @@ const savedToken = async () => { try { return await AsyncStorage.getItem(TOKEN_K
 export async function pushState(): Promise<PushState> {
   if (unsupported()) return "unsupported";
   if (!projectId()) return "not_set_up";
-  const { status } = await Notifications.getPermissionsAsync();
-  if (status === "denied") return "denied";
+  const { status, canAskAgain } = await Notifications.getPermissionsAsync();
+  // Turned off before (the phone won't ask again): only iPhone Settings can turn them back on.
+  if (status === "denied" || (status !== "granted" && !canAskAgain)) return "denied";
   return status === "granted" && (await savedToken()) ? "on" : "off";
 }
 
@@ -52,8 +53,10 @@ export async function turnOnPush(ask = true): Promise<PushAnswer> {
     const id = projectId();
     if (!id) return { state: "not_set_up", message: "Phone notifications aren't set up for this app build yet." };
     if (Platform.OS === "android") await Notifications.setNotificationChannelAsync("default", { name: "Balata", importance: Notifications.AndroidImportance.HIGH });
-    let { status } = await Notifications.getPermissionsAsync();
-    if (status !== "granted" && ask) ({ status } = await Notifications.requestPermissionsAsync());
+    let { status, canAskAgain } = await Notifications.getPermissionsAsync();
+    // The phone asks only while it still may (turned off before → it won't, and only iPhone Settings can fix it).
+    if (status !== "granted" && canAskAgain && ask) ({ status, canAskAgain } = await Notifications.requestPermissionsAsync());
+    if (status !== "granted" && !canAskAgain) status = Notifications.PermissionStatus.DENIED;
     if (status !== "granted") return { state: status === "denied" ? "denied" : "off", message: status === "denied" ? "Notifications are off for Balata in your phone's Settings." : undefined };
     const token = (await Notifications.getExpoPushTokenAsync({ projectId: id })).data;
     const r = await apiJson("/api/app/push-devices", { method: "POST", body: { token, platform: Platform.OS === "ios" ? "ios" : "android" } });

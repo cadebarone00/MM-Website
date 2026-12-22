@@ -53,6 +53,7 @@ export function teamDraftSize(teamType: string | null | undefined): number | nul
 /**
  * Owner rule (2026-11-12): everyone is on a team and every team is the same size. So the players must be: 2 Teams → an
  * even number; Pairs → a multiple of 2; 3-Ball → a multiple of 3; 4-Ball → a multiple of 4 — and at least two teams.
+ * 2 Teams works from 2 players (one a side, owner 2026-12-21).
  * Returns what's wrong in plain words, or null when the count works.
  */
 export function teamCountError(teamType: string | null | undefined, players: number): string | null {
@@ -62,7 +63,8 @@ export function teamCountError(teamType: string | null | undefined, players: num
   if (players % step !== 0) return size
     ? `${type} needs players in multiples of ${size} (you have ${players}). Add or remove a player first.`
     : `2 Teams needs an even number of players (you have ${players}). Add or remove a player first.`;
-  if (players < step * 2) return `${type} needs at least ${step * 2} players (you have ${players}).`;
+  const min = size ? size * 2 : 2;
+  if (players < min) return `${type} needs at least ${min} players (you have ${players}).`;
   return null;
 }
 

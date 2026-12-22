@@ -261,7 +261,7 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
       </View>
       {teeDetails?.tee && <Text style={styles.courseDetailText}>{teeDetails.tee}</Text>}
       {teeDetails?.yards != null && <Text style={styles.courseDetailText}>{teeDetails.yards.toLocaleString()} yds</Text>}
-      {teeDetails?.slope != null && teeDetails?.rating != null && <Text style={styles.courseDetailText}>Slope / Rating · {teeDetails.slope} / {teeDetails.rating.toFixed(1)}</Text>}
+      {teeDetails?.slope != null && teeDetails?.rating != null && <Text style={styles.courseDetailText}>{teeDetails.slope}/{teeDetails.rating.toFixed(1)}</Text>}
     </View>}
     {atmosphericStats && formats && <View style={styles.competitionStackLive} accessibilityLabel="Round competition formats">
       {formats.out ? <Text style={styles.formatOut}>Not in the competition</Text> : <>
@@ -276,7 +276,7 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
       {atmosphericStats ? <View style={styles.profileRowLive}>
         <View style={styles.photoSnapshotLive}>
           <View style={styles.photoLive}><Avatar name={name} photoUrl={avatarUrl} size={120} /></View>
-          {roundSnapshot}
+          <View style={styles.snapshotSpaceLive}>{roundSnapshot}</View>
         </View>
         {identity}
       </View> : <>
@@ -412,9 +412,19 @@ function Scorecard({ par, holes, stats }: { par: number[]; holes: (number | null
       {stats && ([ ["FWY", "fairway"], ["GIR", "green"], ["PUT", "putts"] ] as const).map(([label, key]) => <View key={key} style={styles.scRow}>
         <Text style={styles.scHead}>{label}</Text>
         {columns.map((column, i) => {
-          const value = column.total ? null : stats.find(h => h.hole === n * 9 + i + 1)?.[key];
+          if (!column.total && key === "fairway" && column.par === 3) {
+            return <View key={i} style={styles.scCell}><Text style={[styles.scText, { color: colors.white }]} accessibilityLabel="Fairway not applicable">–</Text></View>;
+          }
+          if (column.total && key !== "putts") {
+            const attempts = stats.filter(h => h.hole > n * 9 && h.hole <= (n + 1) * 9 && h[key] != null && (key !== "fairway" || h.par >= 4));
+            const hits = attempts.filter(h => h[key] === "center").length;
+            return <View key={i} style={[styles.scCell, styles.scTotal]} accessible accessibilityLabel={`${label}: ${hits} hits out of ${attempts.length} recorded opportunities`}><View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}><Text style={[styles.scText, { fontSize: 13, fontFamily: fonts.bold, transform: [{ translateY: -3 }] }]}>{hits}</Text><Text style={[styles.scText, { fontSize: 13, transform: [{ translateY: -1 }] }]}>/</Text><Text style={[styles.scText, { fontSize: 13, fontFamily: fonts.bold, transform: [{ translateY: 1 }] }]}>{attempts.length}</Text></View></View>;
+          }
+          const value = column.total
+            ? sum(stats.filter(h => h.hole > n * 9 && h.hole <= (n + 1) * 9).map(h => h.putts))
+            : stats.find(h => h.hole === n * 9 + i + 1)?.[key];
           const text = value == null ? "" : typeof value === "number" ? String(value) : ({ center: "\u2713", left: "\u2190", right: "\u2192", up: "\u2191", down: "\u2193" } as const)[value];
-          return <View key={i} style={[styles.scCell, column.total && styles.scTotal]}><Text style={styles.scText}>{text}</Text></View>;
+          return <View key={i} style={[styles.scCell, column.total && styles.scTotal]}><Text style={[styles.scText, typeof value === "string" && { color: value === "center" ? "#4ADE80" : "#F87171" }]}>{text}</Text></View>;
         })}
       </View>)}
     </View>)}
@@ -552,12 +562,13 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   slimStatus: { flexShrink: 0, textAlign: "right", fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   slimName: { flex: 1, minWidth: 0, fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
   header: { flexDirection: "row", alignItems: "center", gap: 44, paddingHorizontal: gutter, paddingVertical: 24 },
-  headerLive: { flexDirection: "row", alignItems: "flex-start", gap: 0, paddingHorizontal: 6, paddingTop: 6, paddingBottom: 16 },
-  profileRowLive: { flexDirection: "row", alignItems: "flex-start" },
+  headerLive: { flexDirection: "row", alignItems: "flex-start", gap: 0, paddingHorizontal: 6, paddingTop: 6, paddingBottom: 0 },
+  profileRowLive: { flexDirection: "row", alignItems: "stretch" },
   photoSnapshotLive: { width: "32%", minWidth: 120, flexShrink: 0, marginLeft: 12, marginTop: 8, alignItems: "stretch" },
+  snapshotSpaceLive: { flexGrow: 1, justifyContent: "center", paddingVertical: 12 },
   photoLive: { width: "100%", flexShrink: 0 },
   headerIdentity: { flexShrink: 1, minWidth: 0, alignItems: "center" },
-  headerIdentityLive: { flex: 1, marginLeft: 24, marginTop: 32, alignSelf: "flex-start", alignItems: "flex-start", justifyContent: "flex-start", gap: 0, minWidth: 0 },
+  headerIdentityLive: { flex: 1, marginLeft: 24, marginTop: 32, marginBottom: 16, alignSelf: "flex-start", alignItems: "flex-start", justifyContent: "flex-start", gap: 0, minWidth: 0 },
   liveName: { alignSelf: "stretch", textAlign: "left", fontSize: 22, lineHeight: 26 },
   courseWrap: { paddingHorizontal: gutter, paddingBottom: 16 },
   competitionStackLive: { width: "100%", flexDirection: "row", justifyContent: "flex-start", gap: 24, marginTop: 16 },
@@ -609,7 +620,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   teamValue: { flexShrink: 1, textAlign: "right", fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   teamResult: { fontFamily: fonts.bold, fontSize: 16, color: colors.avatarGold },
   snapshot: { flexDirection: "row", gap: 10, marginHorizontal: gutter, marginTop: 4, marginBottom: 8 },
-  snapshotLive: { flexDirection: "column", alignSelf: "stretch", marginHorizontal: 0, marginTop: 8, marginBottom: 0, gap: 3 },
+  snapshotLive: { flexDirection: "column", alignSelf: "stretch", marginHorizontal: 0, marginTop: 0, marginBottom: 0, gap: 3 },
   snapshotColumnCompact: { width: "100%", flex: 0 },
   snapDivider: { width: 1, marginTop: 28, marginBottom: 8, backgroundColor: cream(0.18) },
   snapTitle: { marginBottom: 6, fontFamily: fonts.capsBold, fontSize: 12, color: colors.avatarGold },

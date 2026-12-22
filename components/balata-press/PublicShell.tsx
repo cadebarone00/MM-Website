@@ -33,6 +33,9 @@ export function PublicShell({ children, tagline }: { children: ReactNode; taglin
         <p className={styles.legal}>
           <span>&copy; {new Date().getFullYear()} Balata</span>
           <a href="/about">Learn more about Balata</a>
+          <a href="/terms">Terms</a>
+          <a href="/privacy">Privacy</a>
+          <a href="/guidelines">Community Guidelines</a>
           <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
         </p>
       </div>

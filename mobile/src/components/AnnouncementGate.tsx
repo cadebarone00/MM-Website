@@ -4,6 +4,7 @@ import { Linking } from "react-native";
 import type { AppAnnouncement } from "@/lib/announcements/announcements";
 import { FullScreenMoment } from "~/components/FullScreenMoment.tsx";
 import { apiJson } from "~/lib/api.ts";
+import { turnOnPush } from "~/lib/push.ts";
 import { releaseFullScreen, takeFullScreen } from "~/lib/fullScreenTurn.ts";
 import { pushRoute } from "~/lib/pushRoutes.ts";
 
@@ -50,6 +51,8 @@ export function AnnouncementGate({ active, preview, onClose }: { active: boolean
           next();
           if (b.action === "link" && b.target) void Linking.openURL(b.target);
           if (b.action === "screen" && b.target) router.push(pushRoute(b.target));
+          // Turn on notifications: the phone asks the first time; if they were turned off before, open iPhone Settings.
+          if (b.action === "notifications") void turnOnPush(true).then((answer) => { if (answer.state === "denied") void Linking.openSettings(); });
         },
       }))} />
   );

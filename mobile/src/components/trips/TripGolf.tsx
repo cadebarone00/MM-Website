@@ -51,7 +51,7 @@ import { glowOf, teamPaint, type TeamPaint } from "./teamPaint.ts";
 import { TripPredict } from "./TripPredict.tsx";
 import { TripStats, type TripStatsView } from "./TripStats.tsx";
 import { CountingScoresCard, useTeamStrokes, useCountingRounds, type CountingRoundView } from "./CountingScoresCard.tsx";
-import { pairName, type PairRow, type PairsMode } from "@/lib/platform/pairsStandings";
+import { pairName, pairsModeOf, type PairRow, type PairsMode } from "@/lib/platform/pairsStandings";
 import { apiRaw } from "~/lib/api.ts";
 import { countOf, isCountingScores, type RoundCompSettings } from "@/lib/platform/roundCompetition";
 import { useTripScroll } from "~/lib/tripScroll.ts";
@@ -156,7 +156,8 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
   const hasCounting = !!countingRounds?.length || rounds.some((r) => countingSettings(r.number));
   const countingPoints: [number, number] = [counting.reduce((a, r) => a + r.result.points[0], 0), counting.reduce((a, r) => a + r.result.points[1], 0)];
   // Team wins by strokes (owner 2026-12-10): the team box shows each team's strokes to par instead of points.
-  const strokesWin = setup && byStrokes(teamWinOf(setup)) ? teamWinOf(setup) : null;
+  // Pairs by Total strokes uses the pairs leaderboard (below), not the 2-team strokes box.
+  const strokesWin = setup && byStrokes(teamWinOf(setup)) && (setup.localCompetitionType as { team?: string | null } | undefined)?.team !== "Pairs" ? teamWinOf(setup) : null;
   // The engine's team totals when the board has them (every screen the same numbers); else the server's /team-strokes.
   const engineStrokes = strokesWin ? engineTeamStrokes(source, strokesWin) : null;
   const teamStrokes = useTeamStrokes(strokesWin && !engineStrokes && !sample && games ? games.tripId : null);
@@ -165,7 +166,7 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
   const pairs = usePairsStandings(isPairs && !sample && games ? games.tripId : null);
   // Pairs Matches (owner 2026-12-16): pairs aren't teams, so both sides of a match box are our neutral gold.
   const pairsPaint = useMemo((): [TeamPaint, TeamPaint] => { const gold = teamPaint(undefined)[0]; return [gold, gold]; }, []);
-  const pairsByScore = isPairs && (pairs?.mode ?? setup?.pairsMode) === "score";
+  const pairsByScore = isPairs && (pairs?.mode ?? pairsModeOf(setup)) === "score";
   // Stats on / off per round (owner 2026-12-09): the shown round's putts / fairways / greens only when it has stats.
   const statsHere = playerStats && roundStatsOn(setup, match.round);
   const countingHere = countingSettings(match.round) ?? (countingRounds?.some((r) => r.round === match.round) ? { count: countingRounds.find((r) => r.round === match.round)!.count } : null);

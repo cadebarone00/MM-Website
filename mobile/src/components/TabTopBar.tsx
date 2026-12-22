@@ -17,11 +17,13 @@ export function useTabTopInset() {
  * spot on Play, Golf Trips, Tourneys and Leagues. It never scrolls. `floating` (Play): it sits over the page's live sky
  * with no fill, and `fill` (0–1) fades a dark fill in behind it once the page scrolls under it.
  */
-export function TabTopBar({ menuOpen, onMenuChange, floating = false, fill }: { menuOpen: boolean; onMenuChange: (open: boolean) => void; floating?: boolean; fill?: Animated.Value | Animated.AnimatedInterpolation<number> }) {
+export function TabTopBar({ menuOpen, onMenuChange, floating = false, fill, clear = false }: { menuOpen: boolean; onMenuChange: (open: boolean) => void; floating?: boolean; fill?: Animated.Value | Animated.AnimatedInterpolation<number>;
+  /** No fill, so the page's living light shows behind it (Golf Trips, Tourneys, Leagues; owner 2026-12-21). */
+  clear?: boolean }) {
   const top = useTabTopInset();
   const friendsBadge = useFriendsActivityBadge();
   return (
-    <View pointerEvents="box-none" style={[floating ? styles.floating : styles.inline, { paddingTop: top }]}>
+    <View pointerEvents="box-none" style={[floating ? styles.floating : clear ? null : styles.inline, { paddingTop: top }]}>
       {floating && fill && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.fill, { opacity: fill }]} />}
       <AppHeader onBox showFriends friendsBadge={friendsBadge} menuOpen={menuOpen} onMenuChange={onMenuChange} />
     </View>

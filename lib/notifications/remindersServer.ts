@@ -3,7 +3,7 @@ import { refreshPlayIslands } from "./playIslandPushServer.ts";
 import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { validSetup } from "@/lib/platform/savedTripSetup";
-import { DEFAULT_TRIP_TIME_ZONE, dueDraft, dueGroupWaiting, dueQuiet, dueTripDayReminder, roundTeeGroups, teeChangeDue, type QuietRound, dueMatchReminders, dueNightBefore, dueStartPrompts, dueTeeTimes, isTimeZone, localNow, myTripRounds, tripPlaceIds } from "./reminders.ts";
+import { DEFAULT_TRIP_TIME_ZONE, dueDraft, dueGroupWaiting, dueQuiet, dueTripDayReminder, roundTeeGroups, teeChangeDue, type QuietRound, dueMatchReminders, dueNightBefore, dueSetupChecks, setupGapsText, dueStartPrompts, dueTeeTimes, isTimeZone, localNow, myTripRounds, tripPlaceIds } from "./reminders.ts";
 import { catalogEntry } from "./catalog.ts";
 import { sendPush } from "./pushServer.ts";
 import { selectionRoomTeams } from "@/lib/platform/matchSelectionSetup";
@@ -218,6 +218,20 @@ export async function runReminders(now = new Date()): Promise<ReminderRun> {
           const result = await sendPush({ to: players, kind: "teeTimeChanged", values: { Round: row.round_number, Time: clock(row.new_time!), "Old Time": clock(row.old_time!), Course: course, Trip: trip.name, "Trip ID": trip.id }, groupId: trip.id });
           if (result.status === "ok") sent += result.sent;
         }
+      }
+    }
+    // Not set up right (owner 2026-12-21): the night before and ~1 hour before the first tee time, organizers + co-organizers.
+    const setupDue = catalogEntry("setupCheck").approved ? dueSetupChecks(trip.id, values, setup.basis as never, placeIds, nowLocal) : [];
+    if (setupDue.length) {
+      const coOrganizers = await db().from("golf_trip_co_organizers").select("member_id").eq("golf_trip_id", trip.id);
+      const coIds = new Set(((coOrganizers.data ?? []) as { member_id: string }[]).map((c) => c.member_id));
+      const memberRows = await db().from("golf_trip_members").select("id, profile_id, role").eq("golf_trip_id", trip.id);
+      const leads = ((memberRows.data ?? []) as { id: string; profile_id: string | null; role: string }[])
+        .filter((m) => m.profile_id && (m.role === "organizer" || coIds.has(m.id))).map((m) => m.profile_id as string);
+      for (const check of setupDue) {
+        if (!leads.length || !await claim(check.key)) continue;
+        const result = await sendPush({ to: leads, kind: "setupCheck", values: { Round: check.round, Missing: setupGapsText(check.gaps), Count: check.gaps.length, Trip: trip.name, "Trip ID": trip.id }, groupId: trip.id });
+        if (result.status === "ok") sent += result.sent;
       }
     }
     // Open spots (E8, organizer) and invites not joined yet (E7): 9 AM the day before the first round and each round day.

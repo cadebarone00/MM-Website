@@ -5,7 +5,7 @@ import { tripSchedule } from "./tripScheduleView";
 import { memberPlaceIds } from "./predictFromSaved";
 import { tripRoundMatches } from "./tripRoundMatches";
 import { defaultRoundComp, type RoundCompSettings } from "./roundCompetition";
-import { pairsStandings, type PairRow, type PairsMode, type PairsRoundInput } from "./pairsStandings";
+import { pairsModeOf, pairsStandings, type PairRow, type PairsMode, type PairsRoundInput } from "./pairsStandings";
 
 /**
  * A Pairs trip's standings from its saved settings and round scores (pure). Shared by the real server
@@ -32,7 +32,7 @@ export function pairsTripRounds(input: PairsTripInput): { mode: PairsMode; pairs
   const placeIds = memberPlaceIds(trip.members);
   const pairIds = tripPairs(values, placeIds);
   if (pairIds.length < 2) return null;
-  const mode: PairsMode = values.pairsMode === "score" ? "score" : "match";
+  const mode: PairsMode = pairsModeOf(values);
   const nameOf = new Map(trip.members.flatMap((m) => m.profileId ? [[m.profileId, m.displayName] as const] : []));
   const formats = (values.compFormats ?? {}) as Record<string, RoundCompSettings>;
   const included = (values.compRounds ?? {}) as Record<string, boolean>;

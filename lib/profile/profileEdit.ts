@@ -3,6 +3,7 @@
  * database (supabase/profile_v1.sql) has the final say on usernames (uniqueness, reserved names) and lengths.
  * Only display name, username and bio are ever read from a request — nothing else about a profile is editable here.
  */
+import { blockedWordsProblem, usernameWordsProblem } from "../moderation/wordFilter.ts";
 
 export const USERNAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.]{2,29}$/;
 export const USERNAME_RULE = "3–30 letters, numbers, _ or . — starting with a letter or number.";
@@ -43,7 +44,7 @@ export function limitBio(text: string): string {
 }
 export function bioProblem(bio: string): string | null {
   if (bio.length > BIO_MAX || bioLineCount(bio) > BIO_MAX_LINES) return `Bios are ${BIO_MAX_LINES} lines of ${BIO_LINE_CHARS} characters at most.`;
-  return null;
+  return blockedWordsProblem(bio);
 }
 
 /** Gender (supabase/profile_edit_v2.sql): private, only ever shown on your own Edit profile. "" = not set. */
@@ -60,11 +61,11 @@ const record = (body: unknown): Record<string, unknown> | null => body && typeof
 
 /** A username the person is choosing now (a new one, or a change). Null = looks fine; the database still checks it's free. */
 export function usernameProblem(username: string): string | null {
-  return USERNAME_PATTERN.test(username) ? null : `Usernames are ${USERNAME_RULE}`;
+  return USERNAME_PATTERN.test(username) ? usernameWordsProblem(username) : `Usernames are ${USERNAME_RULE}`;
 }
 
 export function nameProblem(name: string): string | null {
-  return name.trim().length >= 1 && name.trim().length <= NAME_MAX ? null : `Your name needs 1–${NAME_MAX} characters.`;
+  return name.trim().length >= 1 && name.trim().length <= NAME_MAX ? blockedWordsProblem(name) : `Your name needs 1–${NAME_MAX} characters.`;
 }
 
 export function profileSetupFromBody(body: unknown): { ok: true; input: ProfileSetupInput } | Problem {

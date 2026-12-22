@@ -14071,7 +14071,7 @@ Owner's order: (1) electronic leaderboards, (2) the Dinah Shore 18 set, (3) the 
 - Off: the round leaves the lock screen and Dynamic Island, none start, and the server forgets this phone's Live Activity addresses so it can't push one. On: addresses sent again, shows as before.
 - If Live Activities are off in iPhone Settings, the row says Off and opens iPhone Settings instead. Hidden in Expo Go.
 
-## Predict notifications, round 2 (owner 2026-12-21: "all of them except #7") — PLAN, waiting for approval
+## Predict notifications, round 2 (owner 2026-12-21: "all of them except #7"; #4 grouped, #20, #21 added) — APPROVED 2026-12-21. Part 1 (#4, #6, #17, #20, #21 + 3-an-hour cap; Tail retired) BUILT + merged to main 2026-12-21 (44b6b4fe), not pushed, supabase/golf_trip_predict_against_windows.sql NOT run. Bold Pick skips the player it's against; Bets Against You opens the newest pick. Part 2 (#1, #2, #3, #5, #8, #9, #14) BUILT + pushed 2026-12-21 (e2d502cb), no SQL; calls in docs/superpowers/plans/2026-12-21-predict-notifications-part-2.md (Upset Watch by price, not the scorecard; Swing once per bet per round; once-a-day = the trip's own day). Not yet: "No" picks get no Swing/Cash Out after a score; Your Price Moved not on Day/Session bets. Rest (results #10–13, #18, #19; timed #15, #16) not built
 **Side:** Server (sends), App (settings and links only)
 
 What it does: 18 more betting notifications on trips, all under the existing **Predict** switch (☰ → App Settings → Notifications). Each one opens the bet it's about (or Predict). Coins only, no money.
@@ -14087,7 +14087,7 @@ What it does: 18 more betting notifications on trips, all under the existing **P
 | 1 | Heating Up | "📈 Cam 2 UP: 38% → 55% this hour" | Everyone on the trip | A price rises 15+ points within an hour, from 3+ different bettors. Once per bet per day |
 | 2 | Crowd Pile-On | "6 bets on Team A in 20 min" | Everyone | 5+ bets on the same side from 3+ people in 20 minutes. Once per bet per day |
 | 3 | Fading Fast | "📉 Cade to win: 60% → 35%" | Everyone | A price falls 15+ points within an hour. Once per bet per day |
-| 4 | Bet Against You | "Cade bet 150 against you" | The player | 50+ coins against them (200+ is already "big bet on you") |
+| 4 | Bets Against You (grouped, owner 2026-12-21 option A) | One pick: "Cade took you over 78.5 (150)". Several: "3 picks against you: under 3 birdies, over 78.5, losing your match" (up to 3 listed, then "+2 more") | The player | 50+ coins against them. The first one starts a 15-minute window; nothing is sent right away. When the window closes, the 5-minute timer sends ONE message covering every pick against them in it (so it lands 15 to 20 minutes after the first). The next pick after that starts a new window. 200+ picks still also send "big bet on you" right away |
 | 5 | Your Price Moved | "Your odds to win today: 20% → 45%" | The player | Their main bet (win the round / trip) moves 20+ points since their last one of these. Max 2 a day |
 | 6 | Underdog Love | "Someone bet 100 on you at 12%" | The player | 50+ coins on them at 20% or less |
 | 8 | Swing Alert | "Your bet: 30% → 70%" | Each holder | A bet they hold moves 30+ points after a score. Max 1 per bet per round |
@@ -14102,15 +14102,17 @@ What it does: 18 more betting notifications on trips, all under the existing **P
 | 17 | Copycat | "3 people copied your bet" | The first bettor | 3 others bet the same side after them within the hour. Once per bet |
 | 18 | Hot Hand | "Cam has won 5 bets in a row 🔥" | Everyone | 5 settled wins in a row, then at 10 |
 | 19 | Called It | "Cade hit the 8% upset: +1,100" | Everyone | A bet bought at 10% or less wins 300+ coins |
+| 20 | Big Pick (owner 2026-12-21) | "🐋 Someone put 300 on Pete under 75.5" | Everyone except the bettor and the player it's about (they already get "big bet on you") | Any single pick that is BOTH at least 25% of the trip's starting coins (1,000 → 250+) AND at least 25% of the bettor's free coins right before the pick (so a player with 4,000 needs 1,000+; winners don't set it off on every bet). Round bonuses don't change the starting number. Any bet type. Bettor stays anonymous. Replaces Tail (which only covered head-to-head) |
+| 21 | Bold Pick / Join Pick (owner 2026-12-21, merged) | "Cade just took 200 → 2,400" / "Pete over 79.5. Tap to see the pick." | Everyone except the bettor | A single pick of 50+ coins at 15% or less chance when bought (e.g. Pete's line is 73.5 and someone takes over 79.5). Bettor is named; shows coins in → coins it would pay. Tap opens that bet with the same side ready to take ("Join Cade"). If a pick is both Big and Bold, only Bold is sent |
 
 **Rules for all of them**
 - Never about your own bet to yourself, except your own results (#8–11, #13).
 - Test players and archived trips: none.
-- Max 3 betting notifications per person per hour (Bet Settled and Bad Beat don't count); extras are dropped, not queued.
+- Max 3 betting notifications per person per hour (Bet Settled and Bad Beat don't count); extras are dropped, not queued. A grouped "Bets Against You" counts as 1.
 - Each one goes out once (push_reminders_sent), so two servers can't both send it.
 - In-app toasts are not part of this. Opening the app doesn't repeat them.
 
-**Data:** nothing new to store. Prices come from golf_trip_predict_candles (every 10 minutes), bets from the trade log and wallets (golf_trip_predict_books), "sent already" from push_reminders_sent. #11, #14 and #19 use the price at tee time / at purchase (already in the candles and positions).
+**Data:** one new thing for #4: per player per trip, where their current 15-minute window started (small table, or a claim key in push_reminders_sent; builder's choice). The 5-minute timer only looks at trips with a pick in the last 30 minutes, so it stays cheap on server time. Everything else: nothing new. Prices come from golf_trip_predict_candles (every 10 minutes), bets from the trade log and wallets (golf_trip_predict_books), "sent already" from push_reminders_sent. #11, #14 and #19 use the price at tee time / at purchase (already in the candles and positions).
 
 **Done means**
 - Each notification has a catalog entry, a rule in a tested shared file (lib/platform/predictBetPushes.ts and a new predictMomentum.ts), and a test for when it fires and when it mustn't.
@@ -14133,3 +14135,68 @@ What it does: 18 more betting notifications on trips, all under the existing **P
 - Before the start: Rain / Frost / Other Delay (or Resume Play). End Round Early and Restart Round appear once the round has started.
 - A delay before the start: the Round card and Live Activity show it, and the Start Round screen doesn't pop up until play resumes.
 - Needs supabase/golf_trip_round_delays_before_start.sql run (lifts "Turn the round on first"); until then a delay before the start says that.
+
+## Moderation for the App Store: word filter, bans, report alerts (owner 2026-12-21) — APPROVED (choice A) + BUILT 2026-12-21 (uncommitted)
+**Side:** Server + Website (HQ). App unchanged (it already shows the server's error words).
+- Why: Apple Guideline 1.2 — apps where people post need a filter, report, block, removal of bad users, and action on reports within 24 hours.
+- Word filter `lib/moderation/wordFilter.ts` (choice A: swearing + trash talk allowed; slurs/hate, threats/self-harm baiting, sexual content blocked; stretched letters, look-alike numbers, spelled-out letters). Runs on: sending a DM, round comments, display name, username (also anywhere inside it), bio.
+- Bans `lib/moderation/bans.ts` + `moderationServer.ts` + `supabase/account_bans.sql` (owner runs): 1 / 7 / 30 days or for good; no posting at once, signed out everywhere, Supabase auth ban blocks logging in; Lift ban undoes it. Admins can't be banned.
+- Reports: /admin/message-reports (now "Reports") lists reported messages AND round comments, each with hours left of the 24; Mark resolved / Remove comment / Ban sender or author; Bans list. Every new report emails `REPORT_ALERT_EMAILS` (Vercel, comma-separated; default balatagolfapp@gmail.com).
+- Done = tests pass (wordFilter, bans, profileEdit, engagement, messages), website + app type checks clean; owner runs the SQL, sets the Vercel setting, deploys, tries a ban on a test account.
+
+## Releases: every build's release notes, saved automatically (owner 2026-12-21) — APPROVED (option A) + BUILT 2026-12-21 (uncommitted)
+**Side:** Server + Website (HQ) + App.
+- Why: owner wants release notes for every build without remembering anything, kept in the dashboard to look back through; players see a short What's new once after updating.
+- Flow: Expo finishes a build → POST /api/internal/eas-build (signed, `expo-signature` HMAC-SHA1 with EAS_WEBHOOK_SECRET) → saved in `app_releases` with the changes since the last finished build of that phone type, read from GitHub (GITHUB_RELEASES_TOKEN; each change marked player-facing by the files it touched). HQ → Releases (/admin/hq/releases) lists every build; open one to read its notes (players-only or everything) and pick up to 5 lines + a title for players. The app (WhatsNewGate, by build number via expo-application) asks /api/app/whats-new on the first open of a new build and shows the picked lines once; new installs skip it. The earlier manual `npm run release-notes` script was removed.
+- Owner setup (once): (1) run `supabase/app_releases.sql`; (2) Vercel: `EAS_WEBHOOK_SECRET` (any long random text, 16+ characters) and `GITHUB_RELEASES_TOKEN` (GitHub → Settings → Developer settings → Fine-grained token, repo MM-Website, Contents: Read-only), deploy; (3) in `mobile/`: `npx eas-cli webhook:create --event BUILD --url https://www.balatagolfapp.com/api/internal/eas-build --secret <same secret>`.
+- Done = tests (releases, expoSignature, whatsNew, accessPolicy rule) pass, website + app type checks clean; owner's first real build shows up in HQ → Releases.
+
+## Legal pages: Privacy, Terms, Community Guidelines (owner 2026-12-21, launch checklist A1) — BUILT 2026-12-21 (uncommitted)
+**Side:** Website + App. Apple blocker: published legal pages, "zero tolerance for objectionable content", and links in Settings.
+- Words: `docs/legal/privacy-policy.md`, `terms-and-conditions.md`, NEW `community-guidelines.md` (trash talk welcome; slurs, threats, sexual content, harassment, cheating not; reports reviewed within 24 hours; 1 / 7 / 30-day or permanent bans). Updated for what the app does now: word filter, bans, report emails, Resend email list + welcome series, Vercel Web Analytics on the site, GPS shot spots, public Balata Live pages, email-only sign-up at launch. Entity Barone Latto LLC; Collin County, Texas.
+- Still blank: mailing address and the "Last Updated" date (owner: the day it deploys). `lib/legal/legalDocs.test.ts` lists them as a to-do until filled.
+- One copy: `node scripts/sync-legal-docs.mjs` → `lib/legal/legalDocs.ts`, read by the website and the app. Reader `lib/legal/legalMarkdown.ts` (shared; the website keeps links).
+- Website: `/privacy`, `/terms`, `/guidelines` (components/legal/LegalPage.tsx, /about look). Public in BOTH locks (`publicSite.ts` LEGAL_PAGES, `siteMode.ts` MARKETING_PAGES). Footer links in PublicShell.
+- App: Settings → Help & legal: Terms of Service, Privacy Policy, Community Guidelines open the website pages.
+- Then the owner runs the "open sign-up" SQL (sets legal_document_versions, activation_enabled = true, registration mode 'open'). A lawyer should review the text before launch.
+- Done = legal, site-lock and app tests pass; types clean; pages load at phone width with no sideways scroll.
+
+## Feature: Balata AI C-suite (CMO, CFO, QC, Support & Community, Sales & Partnerships) — APPROVED by owner 2026-12-21; PART 1 (core) BUILT + committed on local main 2026-12-21 (not pushed); owner setup in docs/csuite/setup.md not done yet
+
+**Side:** Website + Server (HQ, Financials, timers, email), plus one small App piece (admin-only phone pings, ships with the next TestFlight build).
+
+Full design: `docs/superpowers/specs/2026-12-21-ai-csuite-design.md`. Sponsorship plan it works from: `docs/business/sponsorship-plan.md`.
+
+- Five agents. Our code gathers the facts and works out every score at 6:30 AM Central. One Claude Code scheduled task on Cade's existing plan writes the words at 6:45 (no API key, usage capped). The morning email goes to Cade, Cam and Balatagolfapp@gmail.com at 7:00, with a template fallback if the write-up doesn't arrive.
+- Nothing posts, sends or spends without approval, except approve-once automatic email types. Every guide and every approval downloads as a PDF record.
+- Financials tab: Barone Latto LLC (Balata), cash basis, books start Jan 1 2026 at $0, owner draws, Profit First buckets, tax tracker with step-by-step filing guides. Only Cade and Cam can see it.
+- Build order: (1) core + queue + email + QC, (2) Financials, (3) CMO/Support/Sales + writing task, (4) phone pings.
+- Done = each part's tests pass, the owner checks it in HQ, and the first real morning email arrives.
+
+## "Round not set up" warning (owner 2026-12-21, launch checklist A4) — BUILT 2026-12-21 (uncommitted); no SQL; website deploy only
+**Side:** Server.
+- Organizer + co-organizers get one push the night before a round (6–8 PM trip time) and again ~1 hour before its first tee time (7–9 AM that day with no tee time) if anything is missing: no course picked, tee times missing, players not in a group, teams not set (team comp, round included). Nothing when all set. Matches not picked, open spots and unanswered invites already have their own reminders, so they're left out.
+- Code: `roundSetupGaps` / `dueSetupChecks` / `setupGapsText` in lib/notifications/reminders.ts (+ tests); catalog kind `setupCheck` (3 wordings, Settings switch "scores posted"); sent by the 5-minute timer (remindersServer.ts), each key once.
+
+## Living light on Trips, Tourneys, Leagues (owner 2026-12-21) — APPROVED + BUILT 2026-12-21 (uncommitted), not yet seen on a phone
+**Side:** App. Owner: the app "feels a little flat", wants the Kalshi alive glow with the Rolex green/gold/ivory feel.
+- Top of Golf Trips, Tourneys and Leagues: soft gold, ivory and green light drifts slowly behind the top bar and Create / Join, fading into the page green.
+- Create / Join get a thin gold edge that brightens where the light passes. Cards, layout, colors unchanged; cards don't catch the light.
+- Reduce Motion = still light; no new packages (Animated native driver + react-native-svg). Owner 2026-12-21 later: light must flow continuously across the 3 tabs, so it keeps running off-tab (native side only) and every page starts at the clock-time spot in the loop (`loopPhase`).
+- Design: `docs/superpowers/specs/2026-12-21-living-light-design.md`. Done = types + app tests pass, checked in simulator, owner checks on phone.
+
+## Friends + Profile glass pill in the top bar (owner 2026-12-21) — BUILT 2026-12-21 (uncommitted)
+**Side:** App. The top-right Friends circle is now one glass pill: Friends (person.2.fill, keeps its badge) on the left and Profile (SF Symbol `figure.golf`, the little golfer) on the right, with a faint divider. Each half is its own tap: Friends → /profile/friends, Profile → /profile. On every main tab (AppHeader via TabTopBar). Done = types + tests pass; owner checks on phone.
+
+## My Performance edge glow (owner 2026-12-21, choice A) — BUILT 2026-12-21 (uncommitted)
+**Side:** App. Quiet-luxury living light on Trip Home → My Performance: two small lights (gold #c9a86e at 0.75, ivory/cream at 0.45) drift side to side in a 56pt band along the curved bottom edge, glowing up from the edge behind the day dots and gone before the tee times. Clipped to the fade's curved corners. Same 84 s clock as the Golf Trips light (`useLoopClock`, in step, Reduce Motion = still). Maroon Masters gets it too (same gold, its cream). Code: `EdgeGlow` in mobile/src/components/LivingLight.tsx, `EDGE_GLOWS`/`edgeGlowX` in mobile/src/lib/livingLight.ts (+ test), used in TripMyPerformance.tsx. Done = types + tests pass; owner checks on phone.
+
+## My Clubhouse — website overview (owner approved 2026-12-21)
+**Side:** Website + Server
+
+Approved in conversation: rename the player dashboard My Clubhouse, custom clubhouse navigation mark, brighter atmospheric coastal golf backdrop and smoky glass panels. Career and current event stay visible together; the event takes visual priority during play. Include player stats, career trends, event summary/standings, recent rounds, friends, advanced stats, milestones and trip planning. Preserve app-first scoring. Owner authorized implementation and website trip planning; this does not authorize deployment or database changes.
+
+First implementation: authenticated existing dashboard route, existing insight calculations, owner-only friend/league reads, shared event boards when available, interactive career metric/range controls, responsive layout and explicit unavailable/empty data states. Trip planning links to existing organizer schedule tools. Full creation wizard, cross-event graph history, friend performance comparisons and saved dashboard customization remain follow-up work. No fake live scores or inferred competitive status from trip dates. Compliance: docs/clubhouse-review.md.
+
+## Welcome screen: quiet luxury sign-in (owner 2026-12-21) — BUILT 2026-12-21 (uncommitted)
+**Side:** App. `mobile/src/app/start.tsx`: Codex's coastal links picture (copied to mobile/assets/images/coastal-morning.webp from public/images/clubhouse/) fills the top two-thirds and melts into the page green; "Welcome to Balata" (no extra words, no slider dots); long fully rounded Liquid Glass pills 16pt from each edge: Log in, Sign up with Email. Apple / Google pills left out until that sign-in works in the app (owner: set it up for release). Replaces the Christmas landing on this screen now (owner choice); the Log in / Sign up pages themselves are unchanged. Under-13 notice kept. Done = types + tests pass; owner checks on phone.

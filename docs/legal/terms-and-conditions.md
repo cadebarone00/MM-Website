@@ -2,13 +2,13 @@
 
 **Last Updated:** [MONTH DAY, YEAR]
 
-Welcome to Balata. These Terms & Conditions (the "**Terms**") are a legal agreement between you and [LEGAL ENTITY NAME] ("**Balata**," "**we**," "**us**," or "**our**") covering your use of the Balata Golf App mobile application and the website at balatagolfapp.com (together, the "**Service**").
+Welcome to Balata. These Terms & Conditions (the "**Terms**") are a legal agreement between you and Barone Latto LLC ("**Balata**," "**we**," "**us**," or "**our**") covering your use of the Balata Golf App mobile application and the website at balatagolfapp.com (together, the "**Service**").
 
 **Please read these Terms carefully. By creating an account or using the Service, you agree to them. If you do not agree, do not use the Service.**
 
 > **IMPORTANT:** Section 15 contains a **binding arbitration agreement and class-action waiver**. It affects how disputes between you and Balata are resolved. You can opt out within 30 days, as explained in Section 15.6.
 
-Our [Privacy Policy](/privacy) explains how we collect and use your information and is part of these Terms.
+Our [Privacy Policy](/privacy) explains how we collect and use your information, and our [Community Guidelines](/guidelines) explain what is and isn't allowed on Balata. Both are part of these Terms.
 
 ---
 
@@ -17,14 +17,14 @@ Our [Privacy Policy](/privacy) explains how we collect and use your information 
 - You must be **at least 13 years old** to use the Service.
 - If you are **under 18**, you may only use the Service with the permission of a parent or legal guardian, who agrees to these Terms on your behalf.
 - You must live in the **United States** and be allowed to use the Service under applicable law.
-- You may not use the Service if we have previously banned your account.
+- You may not use the Service if we have banned your account, while the ban lasts.
 
 ## 2. Your Account & Security
 
 - Give us accurate information when you sign up, including your real date of birth, and keep it up to date.
 - You are responsible for **keeping your password and login secure** and for all activity on your account. Don't share your login with anyone.
 - One person, one account. Don't create accounts for other people or impersonate anyone.
-- Tell us right away at **[balatagolfapp@gmail.com]** if you think someone has accessed your account without permission.
+- Tell us right away at **balatagolfapp@gmail.com** if you think someone has accessed your account without permission.
 - We are not responsible for losses caused by someone else using your account if you did not keep your login secure.
 
 ## 3. The Service
@@ -49,6 +49,8 @@ Balata lets you keep score, track your rounds, stats, and handicap, use course i
 
 ## 5. Community Rules
 
+**Balata has zero tolerance for objectionable content and abusive users.** Our [Community Guidelines](/guidelines) are part of these Terms and explain what that means. Trash talk is welcome; slurs, threats, sexual content, harassment, and cheating are not.
+
 You agree **not** to:
 
 1. Enter **fake, fraudulent, or manipulated scores or stats**, or misreport another player's score — including to gain an advantage in a leaderboard, competition, or side game.
@@ -61,7 +63,13 @@ You agree **not** to:
 8. Hack, scrape, overload, reverse engineer, or interfere with the Service, or access it with bots or automated tools without our written permission.
 9. Get around a block, ban, or any safety feature.
 
-You can **block or report** any user or content in the app. We may review, remove, or restrict any content or account that breaks these rules — with or without notice — but we are not required to monitor everything on the Service.
+**How we enforce these rules:**
+
+- **Automatic filter.** Messages, round comments, names, usernames, and bios are checked automatically before they post, and content with slurs, threats, or sexual material is blocked.
+- **Block and report.** You can block any user, and report any direct message or round comment in the app. We review reports **within 24 hours** and remove content that breaks these rules.
+- **Bans.** If you break these rules, we may remove your content and ban your account for **1 day, 7 days, 30 days, or permanently**, depending on how serious it is and whether it has happened before. A banned account cannot post or log in. Serious violations can lead to a permanent ban the first time. Don't create a new account to get around a ban.
+
+We may review, remove, or restrict any content or account that breaks these rules — with or without notice — but we are not required to monitor everything on the Service.
 
 ## 6. Events, Organizers & Other Users
 
@@ -110,7 +118,7 @@ The Service is currently **free**. If we offer paid features in the future (such
 
 ## 11. Copyright Complaints
 
-If you believe content on the Service infringes your copyright, email **[balatagolfapp@gmail.com]** with: your contact information; a description of the copyrighted work; where the content appears in the Service; a statement that you believe in good faith the use is not authorized; a statement, under penalty of perjury, that your notice is accurate and that you are the owner or authorized to act for the owner; and your physical or electronic signature. We will remove infringing content and may terminate the accounts of repeat infringers.
+If you believe content on the Service infringes your copyright, email **balatagolfapp@gmail.com** with: your contact information; a description of the copyrighted work; where the content appears in the Service; a statement that you believe in good faith the use is not authorized; a statement, under penalty of perjury, that your notice is accurate and that you are the owner or authorized to act for the owner; and your physical or electronic signature. We will remove infringing content and may terminate the accounts of repeat infringers.
 
 ## 12. Third-Party Services
 
@@ -119,7 +127,7 @@ The Service uses and links to third-party services (such as Apple, Google, maps,
 ## 13. Ending Your Account
 
 - You can stop using the Service and **delete your account at any time** in **Settings → Delete account**, or by emailing us (see our Privacy Policy).
-- We may suspend or end your account, or remove content, if you break these Terms, create risk or legal exposure for us or others, or if we stop offering the Service. Where reasonable, we will tell you why.
+- We may suspend or end your account (including the bans described in Section 5), or remove content, if you break these Terms or our Community Guidelines, create risk or legal exposure for us or others, or if we stop offering the Service. Where reasonable, we will tell you why.
 - Sections that by their nature should continue after your account ends (including Sections 4.2, 7, 8, 10, 14, 15, and 16) will continue.
 
 ## 14. Disclaimers & Limitation of Liability
@@ -136,7 +144,7 @@ The Service uses and links to third-party services (such as Apple, Google, maps,
 
 ## 15. Dispute Resolution — Binding Arbitration & Class-Action Waiver
 
-**15.1 Talk to us first.** Before filing any claim, you agree to email **[balatagolfapp@gmail.com]** with a description of the problem and try to resolve it informally for at least **60 days**.
+**15.1 Talk to us first.** Before filing any claim, you agree to email **balatagolfapp@gmail.com** with a description of the problem and try to resolve it informally for at least **60 days**.
 
 **15.2 Binding arbitration.** If we can't resolve it, **you and Balata agree to resolve any dispute related to these Terms or the Service through final, binding, individual arbitration**, instead of in court — except as described in 15.4. The arbitration will be run by the **American Arbitration Association ("AAA")** under its Consumer Arbitration Rules, before one arbitrator. It may take place by video, by phone, based on written submissions, or in the county where you live. Payment of filing and arbitrator fees will follow the AAA Consumer Rules.
 
@@ -146,11 +154,11 @@ The Service uses and links to third-party services (such as Apple, Google, maps,
 
 **15.5 Jury trial waiver.** If a dispute goes to court instead of arbitration for any reason, **you and Balata both waive the right to a jury trial**, to the extent allowed by law.
 
-**15.6 Your right to opt out.** You can opt out of this arbitration agreement by emailing **[balatagolfapp@gmail.com]** within **30 days** of first accepting these Terms, with the subject "Arbitration Opt-Out" and your name, username, and the email on your account. Opting out does not affect any other part of these Terms.
+**15.6 Your right to opt out.** You can opt out of this arbitration agreement by emailing **balatagolfapp@gmail.com** within **30 days** of first accepting these Terms, with the subject "Arbitration Opt-Out" and your name, username, and the email on your account. Opting out does not affect any other part of these Terms.
 
 ## 16. Governing Law
 
-These Terms are governed by the laws of the **State of [TEXAS]** and applicable U.S. federal law (including the Federal Arbitration Act), without regard to conflict-of-law rules. For any dispute not subject to arbitration, you and Balata agree to the exclusive jurisdiction of the state and federal courts located in **[DALLAS COUNTY, TEXAS]**.
+These Terms are governed by the laws of the **State of Texas** and applicable U.S. federal law (including the Federal Arbitration Act), without regard to conflict-of-law rules. For any dispute not subject to arbitration, you and Balata agree to the exclusive jurisdiction of the state and federal courts located in **Collin County, Texas**.
 
 ## 17. Apple and Google
 
@@ -166,15 +174,15 @@ If you downloaded the app from the Apple App Store or Google Play:
 ## 18. Other Terms
 
 - **Changes to these Terms:** We may update these Terms. We will change the "Last Updated" date and, for significant changes, notify you **in the app or by email** before they take effect. If you keep using the Service after that, you accept the new Terms.
-- **Entire agreement:** These Terms and our Privacy Policy are the entire agreement between you and Balata about the Service.
+- **Entire agreement:** These Terms, our Privacy Policy, and our Community Guidelines are the entire agreement between you and Balata about the Service.
 - **Severability:** If any part of these Terms is found unenforceable, the rest stays in effect.
 - **No waiver:** If we don't enforce a part of these Terms, that doesn't mean we give up the right to do so later.
 - **Assignment:** You may not transfer your rights under these Terms. We may transfer ours as part of a merger, acquisition, or sale of assets.
 
 ## 19. Contact Us
 
-**[LEGAL ENTITY NAME]**
-Email: **[balatagolfapp@gmail.com]**
+**Barone Latto LLC**
+Email: **balatagolfapp@gmail.com**
 Mailing address: **[STREET ADDRESS, CITY, STATE ZIP]**
 Website: balatagolfapp.com
 
@@ -184,18 +192,18 @@ Website: balatagolfapp.com
 
 **Fill in or confirm (search both files for `[`):**
 
-- [ ] **[LEGAL ENTITY NAME]** — your LLC's exact registered name (e.g., "Balata Golf LLC"), or your full legal name if you haven't formed a company yet.
-- [ ] **[MONTH DAY, YEAR]** — the "Last Updated" date on both documents (use the day you publish).
-- [ ] **[balatagolfapp@gmail.com]** — confirm this is the inbox you'll check for legal, privacy, and deletion requests. Remove the brackets.
+- [x] **Legal entity** — Barone Latto LLC, exactly as on the Texas Secretary of State filing of July 26, 2024 (owner 2026-12-21).
+- [ ] **[MONTH DAY, YEAR]** — the "Last Updated" date on all three documents (owner: the day it deploys).
+- [x] **balatagolfapp@gmail.com** — the inbox for legal, privacy, deletion, and ban-appeal requests.
 - [ ] **[STREET ADDRESS, CITY, STATE ZIP]** — a mailing address (a P.O. box or registered-agent address works).
-- [ ] **[TEXAS] / [DALLAS COUNTY, TEXAS]** — your governing state and county.
-- [ ] **[30] days** (Privacy Policy, Sections 7 and 8) — confirm deletion and backup timelines match what the app and Supabase really do.
-- [ ] **Links** `/privacy` and `/terms` — update if your website uses different paths.
+- [x] **Texas / Collin County, Texas** (owner 2026-12-21).
+- [ ] **30 days** (Privacy Policy, Sections 8 and 9) — brackets removed; still confirm deletion and backup timelines match what the app and Supabase really do.
+- [x] **Links** `/privacy`, `/terms`, `/guidelines` — live website pages.
 
 **Double-check that these still match the app before publishing:**
 
 - [ ] Location is still "While Using" only (no background location). If you turn on background GPS for shot tracking, update Privacy Policy Section 1.2.
-- [ ] Still **no** analytics, crash reporting, or ad SDKs (e.g., Sentry, PostHog, Firebase Analytics). If you add one, add it to the Privacy Policy Section 4 table.
+- [ ] Still **no** analytics, crash reporting, or ad SDKs in the app (e.g., Sentry, PostHog, Firebase Analytics). If you add one, add it to the Privacy Policy Section 4 table. The website uses Vercel Web Analytics (disclosed in Section 1.3); confirm in the Vercel dashboard that it sets no cookies.
 - [ ] Still **no** real-money wallet, payments, or escrow. **If you ever launch the real-money wallet/escrow idea, Terms Section 8 and Privacy Section 5 must be fully rewritten by a gaming lawyer before launch.**
 - [ ] Still no paid features. When you add subscriptions, confirm Terms Section 9 matches your actual prices, trial length, and provider (e.g., RevenueCat would need adding to the Privacy Policy table).
 - [ ] Handicap wording — if you ever become an official USGA/WHS-licensed handicap provider, update Terms Section 3.

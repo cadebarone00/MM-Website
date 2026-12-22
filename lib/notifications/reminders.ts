@@ -278,3 +278,57 @@ export function dueTripDayReminder(kind: "open" | "invite", tripId: string, valu
   const dayBefore = (() => { const d = new Date(`${dates[0]}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })();
   return today === dayBefore || dates.includes(today) ? { key: `${kind}:${tripId}:${today}` } : null;
 }
+
+/**
+ * "Not set up right" (owner 2026-12-21): what's still missing for one round, in plain words (empty = all set).
+ * Matches, open spots and unanswered invites already have their own reminders, so they're not repeated here.
+ */
+export function roundSetupGaps(values: Record<string, unknown>, basis: SetupBasis, memberIds: (string | null)[], roundNumber: number): string[] {
+  const slot = tripSchedule(values, basis).slots.find((s) => s.number === roundNumber);
+  if (!slot) return [];
+  const gaps: string[] = [];
+  if (slot.course === "Course TBD") gaps.push("no course picked");
+  const times = slot.teeTimes.filter(Boolean);
+  if (!times.length) gaps.push("tee times missing");
+  const playing = memberIds.filter((id): id is string => !!id);
+  const placed = new Set(roundTeeGroups(values, basis, memberIds, roundNumber).flatMap((g) => g.players));
+  const notPlaced = playing.filter((id) => !placed.has(id)).length;
+  if (playing.length > 1 && notPlaced === playing.length) gaps.push("no one is in a group yet");
+  else if (notPlaced) gaps.push(`${notPlaced} ${notPlaced === 1 ? "player isn't" : "players aren't"} in a group`);
+  const team = (values.localCompetitionType as { team?: unknown } | undefined)?.team;
+  const included = (values.compRounds as Record<string, boolean> | undefined)?.[slot.key] !== false;
+  const teams = Array.isArray(values.submittedTeams) ? (values.submittedTeams as unknown[]).filter((t) => Array.isArray(t) && t.length) : [];
+  if (team && included && teams.length < 2) gaps.push("teams not set");
+  return gaps;
+}
+
+export type SetupCheck = { key: string; round: number; course: string; gaps: string[]; when: "tomorrow" | "soon" };
+/** The hour before the first tee time (the 5-minute timer finds it 45–65 minutes out); 7:00 AM that day with no tee time. */
+export const SETUP_CHECK_WINDOW: [number, number] = [45, 65];
+
+/**
+ * When the organizers hear about a round's gaps: with the night-before reminder (6–8 PM trip time the evening before),
+ * and again about an hour before the first tee time (7:00–9:00 AM that day when there's no tee time). Only rounds with
+ * something missing; the job sends each key once.
+ */
+export function dueSetupChecks(tripId: string, values: Record<string, unknown>, basis: SetupBasis, memberIds: (string | null)[], nowLocal: string): SetupCheck[] {
+  const hour = Number(nowLocal.slice(11, 13));
+  const out: SetupCheck[] = [];
+  for (const slot of tripSchedule(values, basis).slots) {
+    if (!slot.date) continue;
+    const first = slot.teeTimes.filter((t): t is string => !!t).sort()[0];
+    let when: SetupCheck["when"] | null = null;
+    if (nowLocal.slice(0, 10) === dayBefore(slot.date) && hour >= 18 && hour < 20) when = "tomorrow";
+    else if (first ? inWindow(`${slot.date}T${first}`, nowLocal, SETUP_CHECK_WINDOW) : nowLocal.slice(0, 10) === slot.date && hour >= 7 && hour < 9) when = "soon";
+    if (!when) continue;
+    const gaps = roundSetupGaps(values, basis, memberIds, slot.number);
+    if (gaps.length) out.push({ key: `setup:${tripId}:${slot.key}:${when}`, round: slot.number, course: slot.course, gaps, when });
+  }
+  return out;
+}
+
+/** "Tee times missing, 2 players aren't in a group and teams not set" (capital first letter). */
+export function setupGapsText(gaps: string[]): string {
+  const list = gaps.length > 1 ? `${gaps.slice(0, -1).join(", ")} and ${gaps[gaps.length - 1]}` : gaps[0] ?? "";
+  return list.charAt(0).toUpperCase() + list.slice(1);
+}

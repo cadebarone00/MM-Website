@@ -24,6 +24,7 @@ test("what an admin typed is checked", () => {
   assert.match(bad({ buttons: [{ label: "Trips", action: "screen", target: "https://evil.example" }] })!, /app page/);
   assert.match(bad({ buttons: [1, 2, 3, 4].map(() => ({ label: "x" })) })!, /Up to 3/);
   assert.match(bad({ repeatDays: 0 })!, /1–365/);
+  assert.equal(bad({ buttons: [{ label: "Turn on", action: "notifications", target: "ignored" }] }), null);
   assert.equal(bad({ buttons: [{ label: "Start a trip", action: "screen", target: "/golf-trips" }, { label: "Shop", action: "link", target: "https://shop.example.com" }] }), null);
 });
 

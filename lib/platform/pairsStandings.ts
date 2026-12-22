@@ -8,6 +8,15 @@
  */
 
 export type PairsMode = "match" | "score";
+
+/**
+ * How a Pairs trip competes (owner 2026-12-21: Settings → Competition → Scoring is the one switch): "Points per match"
+ * → match play, "Total strokes" → score. Trips saved before that switch existed keep their old `pairsMode`.
+ */
+export function pairsModeOf(values: Record<string, unknown> | null | undefined): PairsMode {
+  if (values && values.teamWinBy !== undefined && values.teamWinBy !== null) return values.teamWinBy === "points" ? "match" : "score";
+  return values?.pairsMode === "score" ? "score" : "match";
+}
 export interface PairsRoundInput {
   number: number; par: number[];
   /** Each player's strokes per hole (null = not played), by name. */

@@ -13,9 +13,22 @@ const PUBLIC_PREFIXES = [
   "/.well-known", // iPhone / Android links that open the app
 ];
 
-/** True only for the public marketing pages (/, /balata-press, /about), search-engine files, authentication plumbing, and app-link files. */
-export function isPublicSitePath(pathname: string): boolean {
+/**
+ * Balata Live spectator pages for one watch code (read only; /api/watch is never locked here). Open to everyone only when
+ * Vercel SPECTATORS_PUBLIC=on, the same switch the newer site engine uses (siteAccess.ts) — needed for the Maroon Masters,
+ * Jan 5 2027 (owner 2026-12-21). The pages and the database still hide Private events.
+ */
+const SPECTATOR_PAGE = /^\/(?:(?:balata-live|tap-in)\/[Ww][A-Za-z0-9-]{5,10}(?:\/tv)?|watch\/[Ww][A-Za-z0-9-]{5,10})$/;
+export const spectatorsPublic = (env: Record<string, string | undefined> = process.env) => env.SPECTATORS_PUBLIC?.trim().toLowerCase() === "on";
+
+/** The legal pages (owner 2026-12-21, App Store blocker A1): Apple, strangers and the app's Settings links must open them. */
+export const LEGAL_PAGES = ["/privacy", "/terms", "/guidelines"] as const;
+
+/** True only for the public marketing pages (/, /balata-press, /about), the legal pages, search-engine files, authentication plumbing, and app-link files. */
+export function isPublicSitePath(pathname: string, env: Record<string, string | undefined> = process.env): boolean {
   if (pathname === "/" || pathname === "" || pathname === "/balata-press" || pathname === "/about") return true;
+  if ((LEGAL_PAGES as readonly string[]).includes(pathname)) return true;
+  if (spectatorsPublic(env) && SPECTATOR_PAGE.test(pathname)) return true;
   // Search-engine files (owner 2026-12-16: SEO for Balata Press). Without these Google is bounced to the home page.
   if (pathname === "/robots.txt" || pathname === "/sitemap.xml") return true;
   // Legacy sign-in and recovery pages redirect here when V2 onboarding is enabled.

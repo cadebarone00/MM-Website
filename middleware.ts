@@ -30,7 +30,7 @@ async function handle(request: NextRequest) {
     ? requestedSection : catalogScopeForPath(request.nextUrl.pathname));
   // This header is replaced (never trusted from the visitor) and tells the root layout when it can skip
   // the app-only season catalog for the public editorial pages.
-  request.headers.set("x-balata-public-editorial", ["/", "/balata-press", "/about", "/contact", "/privacy"].includes(request.nextUrl.pathname) ? "1" : "0");
+  request.headers.set("x-balata-public-editorial", ["/", "/balata-press", "/about", "/contact", "/privacy", "/terms", "/guidelines"].includes(request.nextUrl.pathname) ? "1" : "0");
 
   // The site access engine (lib/website/siteMode.ts, siteAccess.ts). SITE_ACCESS_ENGINE: off (default) = nothing below changes;
   // shadow = only log what the engine would do; on = the engine decides who may open what (admins only for now).

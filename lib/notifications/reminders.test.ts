@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dueDraft, dueGroupWaiting, dueMatchReminders, dueNightBefore, dueQuiet, dueTeeTimes, isTimeZone, localNow, nightBeforeMinute } from "./reminders.ts";
+import { dueDraft, dueSetupChecks, roundSetupGaps, setupGapsText, dueGroupWaiting, dueMatchReminders, dueNightBefore, dueQuiet, dueTeeTimes, isTimeZone, localNow, nightBeforeMinute } from "./reminders.ts";
 
 const basis = { startDate: "2027-04-22", endDate: "2027-04-24", rounds: [
   { roundNumber: 1, dayNumber: 1, playDate: "2027-04-22", courseName: "Pinehurst No. 2" },
@@ -135,4 +135,37 @@ test("tee time changes: today / tomorrow only; bundled 5 min; round day needs 10
   assert.deepEqual(dueTripDayReminder("open", "t1", { dayCount: 3 }, basis, "2027-04-21T09:05"), { key: "open:t1:2027-04-21" });
   assert.deepEqual(dueTripDayReminder("invite", "t1", { dayCount: 3 }, basis, "2027-04-22T15:00"), { key: "invite:t1:2027-04-22" });
   assert.equal(dueTripDayReminder("open", "t1", { dayCount: 3 }, basis, "2027-04-20T10:00"), null, "two days before");
+});
+
+// "Not set up right" (owner 2026-12-21).
+test("setup gaps: course, tee times, players not in a group, teams", () => {
+  const ready = { dayCount: 3, teeTimes: { "0-0": ["08:30", "08:40"] }, teePlayers: { "0-0": { 0: [0, 1], 1: [3, 4] } } };
+  assert.deepEqual(roundSetupGaps(ready, basis, members, 1), []);
+  assert.deepEqual(roundSetupGaps({ ...ready, teePlayers: { "0-0": { 0: [0, 1] } } }, basis, members, 1), ["2 players aren't in a group"]);
+  assert.deepEqual(roundSetupGaps({ dayCount: 3 }, basis, members, 1), ["tee times missing", "no one is in a group yet"]);
+  assert.deepEqual(roundSetupGaps({ ...ready, localCompetitionType: { team: "2 Teams" } }, basis, members, 1), ["teams not set"]);
+  assert.deepEqual(roundSetupGaps({ ...ready, localCompetitionType: { team: "2 Teams" }, submittedTeams: [[0, 1], [3, 4]] }, basis, members, 1), []);
+  assert.deepEqual(roundSetupGaps({ ...ready, localCompetitionType: { team: "2 Teams" }, compRounds: { "0-0": false } }, basis, members, 1), [], "round not in the comp");
+  const noCourse = { startDate: "2027-04-22", endDate: "2027-04-24", rounds: [{ roundNumber: 1, dayNumber: 1, playDate: "2027-04-22", courseName: "" }] } as never;
+  assert.ok(roundSetupGaps(ready, noCourse, members, 1).includes("no course picked"));
+  assert.deepEqual(roundSetupGaps(ready, basis, members, 9), [], "not on the schedule");
+});
+
+test("setup checks: the night before (6-8 pm) and about an hour before the first tee time, only with gaps", () => {
+  const gappy = { dayCount: 3, teeTimes: { "0-0": ["08:30"] } };
+  const at = (local: string, values: Record<string, unknown> = gappy) => dueSetupChecks("t1", values, basis, members, local);
+  assert.deepEqual(at("2027-04-21T17:55"), []);
+  assert.deepEqual(at("2027-04-21T18:00").map((c) => [c.key, c.when, c.gaps]), [["setup:t1:0-0:tomorrow", "tomorrow", ["no one is in a group yet"]]]);
+  assert.deepEqual(at("2027-04-21T20:00"), []);
+  assert.deepEqual(at("2027-04-22T07:20"), [], "70 minutes out");
+  assert.equal(at("2027-04-22T07:30")[0].key, "setup:t1:0-0:soon");
+  assert.deepEqual(at("2027-04-22T07:50"), [], "40 minutes out: past the window");
+  const ready = { ...gappy, teePlayers: { "0-0": { 0: [0, 1, 3, 4] } } };
+  assert.deepEqual(at("2027-04-22T07:30", ready), [], "all set: nothing");
+  assert.equal(at("2027-04-22T07:05", { dayCount: 3 })[0].when, "soon", "no tee time: 7 AM that day");
+});
+
+test("setup gaps read as one sentence", () => {
+  assert.equal(setupGapsText(["tee times missing"]), "Tee times missing");
+  assert.equal(setupGapsText(["tee times missing", "2 players aren't in a group", "teams not set"]), "Tee times missing, 2 players aren't in a group and teams not set");
 });

@@ -38,7 +38,8 @@ function Screens() {
       <TripCurtainProvider>
       <Stack screenOptions={{ headerShown: false, gestureEnabled: true, fullScreenGestureEnabled: true, contentStyle: { backgroundColor: colors.cream } }}>
         <Stack.Protected guard={playing}>
-          <Stack.Screen name="(tabs)" />
+          {/* The tabs are the bottom of the stack: no swipe back here, so a left-edge swipe opens the menu (owner 2026-12-21). */}
+          <Stack.Screen name="(tabs)" options={{ gestureEnabled: false }} />
           {/* Play (project_specs.md "Expo app Step 0 + Step 1", part 1a). */}
           <Stack.Screen name="play" />
           <Stack.Screen name="rounds/join" />

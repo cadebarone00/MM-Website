@@ -16,6 +16,7 @@ import type { EventInvite } from "@/lib/platform/eventInvites";
 import { JoinCodeCard } from "~/components/play/JoinCodeCard.tsx";
 import { ActionBox } from "~/components/ActionBox.tsx";
 import { TabTopBar } from "~/components/TabTopBar.tsx";
+import { LivingLight } from "~/components/LivingLight.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
 import { apiJson } from "~/lib/api.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
@@ -62,7 +63,9 @@ export default function GolfTrips() {
 
   return (
     <View style={styles.page} {...menuSwipe}>
-      <TabTopBar menuOpen={menuOpen} onMenuChange={setMenuOpen} />
+      {/* Living light behind the top (owner 2026-12-21, docs/superpowers/specs/2026-12-21-living-light-design.md). */}
+      <LivingLight>
+      <TabTopBar clear menuOpen={menuOpen} onMenuChange={setMenuOpen} />
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.goldBright} />}>
         <View style={styles.actions}>
           <ActionBox icon="plus" label="Create" onPress={() => router.push("/trips/new")} />
@@ -104,6 +107,7 @@ export default function GolfTrips() {
           </View>
         )}
       </ScrollView>
+      </LivingLight>
 
       {load.status === "ok" && (
         <TripArchive visible={archiveOpen} trips={past} infoOf={trip => load.info[trip.id] ?? infoFromOdds(load.odds[trip.id])} finalOf={trip => load.final[trip.id]} onClose={() => setArchiveOpen(false)}

@@ -36,3 +36,13 @@ test("score mode: each pair's best-ball score to par over the trip, lowest first
   const rows = pairsStandings({ pairs, rounds: [r1], mode: "score" });
   assert.deepEqual(rows.map((r) => [r.pair, r.toPar, r.thru, r.place]), [[2, -9, 9, 1], [0, 0, 18, 2], [1, 18, 18, 3]]);
 });
+
+test("how a Pairs trip competes follows Settings → Scoring; older trips keep pairsMode (owner 2026-12-21)", async () => {
+  const { pairsModeOf } = await import("./pairsStandings.ts");
+  assert.equal(pairsModeOf({ teamWinBy: "points" }), "match");
+  assert.equal(pairsModeOf({ teamWinBy: "strokes", pairsMode: "match" }), "score", "the Scoring pick wins");
+  assert.equal(pairsModeOf({ teamWinBy: "counting" }), "score");
+  assert.equal(pairsModeOf({ pairsMode: "score" }), "score", "saved before the switch");
+  assert.equal(pairsModeOf({}), "match");
+  assert.equal(pairsModeOf(null), "match");
+});

@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { Animated, PanResponder, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SheetDragContext, type SheetDrag } from "~/components/dragToClose.ts";
 import { GlassBacking, useGlass } from "~/components/Glass.tsx";
 import { colors, fonts } from "~/lib/theme.ts";
 
@@ -54,10 +55,9 @@ export function TuckSheet({ open, onOpenChange, label, tuckedScore, topRight, ch
   const pan = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => true,
     onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 4,
-    onPanResponderGrant: (_, g) => {
-      const fromTop = g.y0 - openTop;
-      const grabber = Math.abs(g.x0 - width / 2) <= 22 && fromTop <= 44;
-      mayDrag.current = !openRef.current || fromTop <= height * 0.85 * 0.02 || grabber;
+    // Owner 2026-12-21: the whole handle drags, open or tucked (it used to take only the top sliver or the grabber).
+    onPanResponderGrant: () => {
+      mayDrag.current = true;
       y.stopAnimation((value) => { at.current = value; });
     },
     onPanResponderMove: (_, g) => { if (mayDrag.current) y.setValue(Math.min(travel, Math.max(0, at.current + g.dy))); },
@@ -74,6 +74,35 @@ export function TuckSheet({ open, onOpenChange, label, tuckedScore, topRight, ch
     onPanResponderTerminate: () => snap(openRef.current),
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [travel, openTop, width, height]);
+
+  // Owner 2026-12-21: open, a clear downward drag anywhere on the card slides it down (like every other sheet,
+  // dragToClose.ts), unless a list inside is scrolled down or something is being held. Lists inside follow along too.
+  const scrolled = useRef(new Map<number, boolean>());
+  const held = useRef(false);
+  const [dragging, setDragging] = useState(false);
+  const bodyPan = useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponderCapture: (_, g) => openRef.current && !held.current && g.dy > 8 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5 && ![...scrolled.current.values()].some(Boolean),
+    onPanResponderGrant: () => { y.stopAnimation((value) => { at.current = value; }); setDragging(true); },
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderMove: (_, g) => { y.setValue(Math.min(travel, Math.max(0, at.current + g.dy))); },
+    onPanResponderRelease: (_, g) => {
+      setDragging(false);
+      const now = Math.min(travel, Math.max(0, at.current + g.dy));
+      at.current = now;
+      if (g.vy > 0.5) snap(false, g.vy);
+      else snap(now < travel / 2, g.vy);
+    },
+    onPanResponderTerminate: () => { setDragging(false); snap(openRef.current); },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [travel]);
+  const sheetDrag = useMemo<SheetDrag>(() => ({
+    report: (id, isScrolled) => { scrolled.current.set(id, isScrolled); },
+    dragging,
+    hold: (on) => { held.current = on; },
+    close: () => snap(false),
+    follow: (dy) => { if (!openRef.current) return; if (dy > 0) y.setValue(Math.min(travel, dy)); else snap(true); },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [dragging, travel]);
 
   const progress = y.interpolate({ inputRange: [0, travel], outputRange: [1, 0], extrapolate: "clamp" });
   const sideInset = 0; // edge to edge, tucked and open (owner 2026-12-09)
@@ -110,7 +139,7 @@ export function TuckSheet({ open, onOpenChange, label, tuckedScore, topRight, ch
             <View style={[styles.right, open && styles.rightOpen]}>{open ? topRight : tuckedScore ? <Text style={[styles.score, darkBackground && { color: colors.cream }]} numberOfLines={1} accessibilityLabel={`Score ${tuckedScore.score}`}>{tuckedScore.score}</Text> : null}</View>
           </View>
         </View>
-        <Animated.View style={[styles.body, { paddingBottom: cardHeaderBackground ? 0 : insets.bottom, opacity: bodyOpacity }]} pointerEvents={open ? "auto" : "none"}>{children}</Animated.View>
+        <Animated.View style={[styles.body, { paddingBottom: cardHeaderBackground ? 0 : insets.bottom, opacity: bodyOpacity }]} pointerEvents={open ? "auto" : "none"} {...bodyPan.panHandlers}><SheetDragContext.Provider value={sheetDrag}>{children}</SheetDragContext.Provider></Animated.View>
         <View pointerEvents="none" style={styles.rim} />
       </Animated.View>
     </>

@@ -138,7 +138,7 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
       <Shell>
         <Card tone="dark">
           <Text style={styles.error} accessibilityRole="alert">{state.status === "gone" ? "This round was deleted by the scorekeeper, or you're no longer in it." : state.message}</Text>
-          <Button label="Back To Play" variant="secondaryOnDark" onPress={() => router.navigate("/")} style={styles.gap} />
+          <Button label="Back To Play" variant="secondaryOnDark" onPress={() => router.dismissTo("/")} style={styles.gap} />
         </Card>
       </Shell>
     );
@@ -253,7 +253,7 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
     setActionProblem(body.action === "delete" && reply.code === "not_installed" ? "Deleting rounds isn't set up in this database yet." : reply.error || "That didn't work. Try again.");
     return false;
   }
-  const exit = (clear: boolean) => { setSettingsOpen(false); if (clear) void saveMyStats(local, null); router.navigate("/"); };
+  const exit = (clear: boolean) => { setSettingsOpen(false); if (clear) void saveMyStats(local, null); router.dismissTo("/"); };
   const changePar = setup.course.custom && !ended ? (hole: number, value: number) => {
     const next = { ...setup, course: { ...setup.course, par: setup.course.par.map((p, h) => h === hole ? value : p) } };
     void saveBuiltPars(next.course.ref, next.course.par);
@@ -365,7 +365,7 @@ export function PhoneRoundScreen({ sim }: { sim?: PhoneRoundSim } = {}) {
       <Shell>
         <Card tone="dark">
           <Text style={styles.error}>There&apos;s no round on this phone.</Text>
-          <Button label="Back To Play" variant="secondaryOnDark" onPress={() => router.navigate("/")} style={styles.gap} />
+          <Button label="Back To Play" variant="secondaryOnDark" onPress={() => router.dismissTo("/")} style={styles.gap} />
         </Card>
       </Shell>
     );
@@ -401,7 +401,7 @@ export function PhoneRoundScreen({ sim }: { sim?: PhoneRoundSim } = {}) {
           <>
             {saveError && <Text style={styles.error} accessibilityRole="alert">{saveError}</Text>}
             <Text style={styles.note}>{submitting ? "Saving Your Round…" : "Pull up Scoring to enter each hole. Submit & Save is on the Card once every hole is in."}</Text>
-            <Button label="Delete This Round" variant="secondaryOnDark" style={styles.gap} onPress={() => { if (sim) { sim.onDone(); return; } void savePhoneRound(null).then(() => router.navigate("/")).catch(() => setSaveError("Could not delete the round from this device. Try again.")); }} />
+            <Button label="Delete This Round" variant="secondaryOnDark" style={styles.gap} onPress={() => { if (sim) { sim.onDone(); return; } void savePhoneRound(null).then(() => router.dismissTo("/")).catch(() => setSaveError("Could not delete the round from this device. Try again.")); }} />
           </>
         )} />
       <ScoringSheet open={sheetOpen} onOpenChange={setSheetOpen} people={people} meKey="me" par={round.setup.course.par} yardage={holeYardsFor(round.setup, null)} range={holeRange(round.setup.holes)} stats={roundStats(round.setup)} startHole={round.setup.startHole}
@@ -458,7 +458,7 @@ function SavedPanel({ saved }: { saved: Saved }) {
       {yes.length > 0 && <Text style={styles.savedText}>Also saved to {yes.join(", ")}&apos;s {yes.length === 1 ? "profile" : "profiles"}.</Text>}
       {no.length > 0 && <Text style={styles.error}>Not saved for {no.join(", ")}: their card was incomplete or could not be saved.</Text>}
       <Button label="See My Rounds" onPress={() => router.navigate("/profile")} style={styles.gap} />
-      <Button label="Back To Play" variant="secondaryOnDark" onPress={() => router.navigate("/")} style={styles.smallGap} />
+      <Button label="Back To Play" variant="secondaryOnDark" onPress={() => router.dismissTo("/")} style={styles.smallGap} />
     </Card>
   );
 }
@@ -512,7 +512,7 @@ function FriendStats({ round, me, send }: { round: SharedRound; me: string; send
 function Shell({ children, subtitle = "Your round", onSettings }: { children: ReactNode; subtitle?: string; onSettings?: () => void }) {
   return (
     <SafeAreaView style={styles.page} edges={["top"]}>
-      <View style={styles.gutter}><PageHeader title={subtitle} back onBack={() => router.navigate("/")} onSettings={onSettings} tone="dark" /></View>
+      <View style={styles.gutter}><PageHeader title={subtitle} back onBack={() => router.dismissTo("/")} onSettings={onSettings} tone="dark" /></View>
       <View style={styles.body}>{children}</View>
     </SafeAreaView>
   );
