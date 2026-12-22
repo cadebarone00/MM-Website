@@ -589,6 +589,11 @@ export const NOTIFICATION_CATALOG = [
     { title: "🏆 Today's biggest winner: {Player}", body: "+{Profit} coins on {Trip}." },
     { title: "🏆 {Player} took the day", body: "+{Profit} coins today on {Trip}." },
   ] },
+  { kind: "predictMovesGrouped", name: "Odds moved (grouped)", switch: "predict", icon: "trophy", audience: "Anyone 2+ odds-move notifications would go to after one score", trigger: "One score sets off 2+ of Fading fast / Your price moved / Swing alert / Cash out window / Upset watch for me: one push instead", link: `${TRIP}/predict/{Bet}/{Outcome}`, surfaces: ["phone", "banner"], approved: true, wording: [
+    { title: "{Title}", body: "{Body}" },
+    { title: "{Title}", body: "{Body}" },
+    { title: "{Title}", body: "{Body}" },
+  ], note: "Title and body come from groupedMoveWords (lib/platform/predictMomentum.ts); the tap opens the biggest move." },
   // ---------- Chat ----------
   { kind: "chat", name: "Chat message", switch: "chat", icon: "messageCircle", audience: "Everyone in the chat except the sender", trigger: "A new message in a trip chat", link: `${TRIP}#chat`, surfaces: ["phone", "banner"], approved: true, wording: [
     { title: "{Player} · {Trip}", body: "{Message}" },

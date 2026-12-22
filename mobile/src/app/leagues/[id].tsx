@@ -186,9 +186,11 @@ function HeaderIcon({ icon, label, onPress }: { icon: "newspaper" | "message" | 
  * The scorer keeps the whole group's card (website GroupScoring): everyone in the group in the Play scoring sheet, the
  * group game's taps per hole, then Submit on the Card (the group's scores lock).
  */
-function LeagueDraftNotices({ league, drafts, resolveDraft }: { league: League; drafts: ScoreDraft<LeagueScoreValue>[]; resolveDraft: (key: string, choice: "saved" | "mine") => Promise<void> }) {
+/** `light`: inside the cream scoring sheet (light pills); otherwise on the green page (glass pills). */
+function LeagueDraftNotices({ league, drafts, resolveDraft, light = false }: { league: League; drafts: ScoreDraft<LeagueScoreValue>[]; resolveDraft: (key: string, choice: "saved" | "mine") => Promise<void>; light?: boolean }) {
+  const variant = light ? "glassLight" : "glass";
   return <View>
-    {drafts.filter(draft => draft.status !== "pending").map(draft => <View key={draft.key}><Text style={styles.sheetProblem}>{draft.status === "conflict" ? `${league.players.find(player => player.profileId === draft.value.player)?.name ?? "Player"}, hole ${draft.value.hole}: your score ${draft.value.strokes ?? "empty"}; saved score ${draft.serverValue?.strokes ?? "empty"}.` : `${league.players.find(player => player.profileId === draft.value.player)?.name ?? "Player"}, hole ${draft.value.hole}: this draft could not be applied.`}</Text><Button label="Use saved score" onPress={() => void resolveDraft(draft.key, "saved")} />{draft.status === "conflict" && <Button label="Keep my score" onPress={() => void resolveDraft(draft.key, "mine")} />}</View>)}
+    {drafts.filter(draft => draft.status !== "pending").map(draft => <View key={draft.key}><Text style={styles.sheetProblem}>{draft.status === "conflict" ? `${league.players.find(player => player.profileId === draft.value.player)?.name ?? "Player"}, hole ${draft.value.hole}: your score ${draft.value.strokes ?? "empty"}; saved score ${draft.serverValue?.strokes ?? "empty"}.` : `${league.players.find(player => player.profileId === draft.value.player)?.name ?? "Player"}, hole ${draft.value.hole}: this draft could not be applied.`}</Text><Button variant={variant} label="Use saved score" onPress={() => void resolveDraft(draft.key, "saved")} />{draft.status === "conflict" && <Button variant={variant} label="Keep my score" onPress={() => void resolveDraft(draft.key, "mine")} />}</View>)}
     {drafts.some(draft => draft.status === "pending") && <Text style={styles.sheetNote}>Scores saved on this device are waiting to sync.</Text>}
   </View>;
 }
@@ -225,7 +227,7 @@ function GroupScoring({ league, group, act, scoreBlocked, scoreReady, scoreProbl
       onSubmit={() => void submit()} submitting={submitting} locked={Boolean(group.submitted) || !scoreReady} canSubmit={!scoreBlocked} referencePar
       cardNotice={<View>
         {(problem || (scoreBlocked && scoreProblem)) && <Text style={styles.sheetProblem}>{problem ?? scoreProblem}</Text>}
-        <LeagueDraftNotices league={league} drafts={drafts} resolveDraft={resolveDraft} />
+        <LeagueDraftNotices light league={league} drafts={drafts} resolveDraft={resolveDraft} />
         {group.submitted && <Text style={styles.sheetNote}>Card in. The group&apos;s scores are locked.</Text>}
       </View>} />
   );

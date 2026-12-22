@@ -14133,6 +14133,26 @@ What it does: 18 more betting notifications on trips, all under the existing **P
 - Fake bets on the test trip set them off (test page Predict section).
 - Site tsc clean, Predict and notification tests pass.
 
+## Predict odds-move pushes grouped into one (owner 2026-12-21: "got 3 notifications because 3 things changed … even 2 is too many") — APPROVED + BUILT 2026-12-21 (planMoveSends + groupedMoveWords in lib/platform/predictMomentum.ts), not committed
+
+**Side:** Server
+
+**Problem.** After a score, the server re-works the odds and checks every changed price (lib/notifications/predictMovesServer.ts). Each rule (Fading Fast, Your Price Moved, Swing Alert, Cash Out Window, Upset Watch) sends its own push straight away, and each pool is its own push. So one score that moves Tristan's gross win, net win and low round odds sends 3 pushes in a row.
+
+**Fix.** One score = at most one odds push per person.
+- The rules still decide the same things (same "once" claims, so nothing re-fires later), but instead of sending, each push is put in a list per person.
+- At the end: a person with 1 push gets it exactly as today. A person with 2+ gets ONE grouped push instead. It counts as 1 toward the 3-an-hour cap.
+- Tapping it opens Predict on the biggest move in the group.
+
+**Grouped wording (new catalog kind `predictMovesGrouped`).**
+- All about one player: title "📉 Tristan's odds dropped" (all down) / "📈 Tristan's odds are up" (all up) / "Tristan's odds moved" (mixed). Body: "3 of Tristan's Predict odds just moved. Tap to see the new odds."
+- About the person themselves: "📉 Your odds dropped" / "📈 Your odds are up" / "Your odds moved". Body: "3 of your Predict odds just moved. Tap to see the new odds."
+- About 2+ players: title "Predict odds just moved". Body: "Tristan, Cade + 1 more. Tap to see the new odds."
+
+**Not in this change.** Pushes set off by a bet (Whale, Heating Up, Pile-On, etc.) stay one each; they are separate events by different people.
+
+**Done =** a test proves 3 moves for one person → 1 push with the right words, 1 move → the normal push; site tsc clean; Predict + notification tests pass.
+
 ## Live Activity: all trip long, from midnight (owner 2026-12-21) — PLAN, waiting for approval
 **Side:** Server (lib/notifications/myLiveRound.ts, islandPushServer), App (myLiveActivity.ts keys)
 - **Starts at 00:00 trip time on the first round day** (was: 60 min before my tee time): countdown to my group's first tee time that day.
@@ -14243,3 +14263,6 @@ First implementation: authenticated existing dashboard route, existing insight c
 2. `vercel.json`: add `"ignoreCommand": "bash scripts/vercel-ignore-build.sh"`.
 
 **Done when:** the script is tested locally on (a) a mobile-only commit → skip, (b) a website commit → build, (c) missing/unknown previous commit → build; then after pushing, a docs-only push shows "Ignored Build Step" / Canceled in Vercel and a website push still deploys.
+
+## Glass pill buttons everywhere (owner 2026-12-21, item 4, "do it now") — BUILT 2026-12-21 (uncommitted)
+**Side:** App. The shared `Button` (mobile/src/components/Button.tsx) is now always a 52pt fully rounded pill: `glass` (also what `primary` and `secondaryOnDark` now draw) = Liquid Glass / soft see-through cream pill with cream words on dark pages; `glassLight` (also `dark` and `secondary`) = light frosted pill with dark green words on cream/white; `danger` stays red. Audit: only League "Use saved score" / "Keep my score" sit on cream (inside the ScoringSheet card notice) → `LeagueDraftNotices light`. Tourneys' own local buttons (9 files) restyled to the same glass pill look (selected = soft gold tint). Out of scope: chips, tab pills, toggles, badges, the HoldMenu native button. Same height as before (Welcome pills 54 → 52).

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   cashOutDue, cashOutsIn, dayStart, DAY_WINDOW, fadingFast, heatingUp, HOUR, moveSince, movesWorthChecking, openSingles, pct, pileOn,
-  isMatchWinnerKey, swingClaimKey, swingDue, upsetDue, yourPriceStep, yourPriceWhat,
+  groupedMoveWords, isMatchWinnerKey, planMoveSends, swingClaimKey, swingDue, upsetDue, yourPriceStep, yourPriceWhat,
 } from "./predictMomentum.ts";
 import type { Position } from "./predictBook.ts";
 
@@ -118,4 +118,31 @@ test("swingClaimKey: once per bet per round; the trip's day when the round can't
   assert.equal(swingClaimKey({ trip: "t", profile: "p", key: "k", outcome: 1, at: 99, round: 2, day: "2026-12-21" }), "predict-swing:t:p:k:1:99:r2");
   assert.equal(swingClaimKey({ trip: "t", profile: "p", key: "k", outcome: 1, at: 99, round: 0, day: "2026-12-21" }), "predict-swing:t:p:k:1:99:r0");
   assert.equal(swingClaimKey({ trip: "t", profile: "p", key: "k", outcome: 1, at: 99, round: null, day: "2026-12-21" }), "predict-swing:t:p:k:1:99:2026-12-21");
+});
+
+test("groupedMoveWords: one player all down, all up, mixed, and you", () => {
+  const down = [{ subject: "Tristan", dir: -1 }, { subject: "Tristan", dir: -1 }, { subject: "Tristan", dir: -1 }];
+  assert.deepEqual(groupedMoveWords(down, "Cade"), { Title: "📉 Tristan's odds dropped", Body: "3 of Tristan's Predict odds just moved. Tap to see the new odds." });
+  assert.equal(groupedMoveWords([{ subject: "Tristan", dir: 1 }, { subject: "Tristan", dir: 1 }], "Cade").Title, "📈 Tristan's odds are up");
+  assert.equal(groupedMoveWords([{ subject: "Tristan", dir: 1 }, { subject: "Tristan", dir: 0 }], "Cade").Title, "Tristan's odds moved");
+  assert.deepEqual(groupedMoveWords(down, "Tristan"), { Title: "📉 Your odds dropped", Body: "3 of your Predict odds just moved. Tap to see the new odds." });
+});
+
+test("groupedMoveWords: several players, and none known", () => {
+  const many = [{ subject: "Tristan", dir: -1 }, { subject: "Cade", dir: 1 }, { subject: "Ty", dir: 1 }];
+  assert.deepEqual(groupedMoveWords(many, "Cade"), { Title: "Predict odds just moved", Body: "Tristan, You + 1 more. Tap to see the new odds." });
+  assert.equal(groupedMoveWords(many.slice(0, 2), "Bo").Body, "Tristan, Cade. Tap to see the new odds.");
+  assert.equal(groupedMoveWords([{ subject: null, dir: 0 }, { subject: null, dir: 1 }], "Bo").Body, "2 Predict odds just moved. Tap to see the new odds.");
+});
+
+test("planMoveSends: 3 moves for one person → 1 grouped push opening the biggest; 1 move → the normal push", () => {
+  const h = (kind: string, Bet: string, size: number) => ({ kind, values: { Bet, Outcome: 0, Pick: "x" }, subject: "Tristan", dir: -1, size });
+  const held = new Map([
+    ["cade", [h("predictFading", "gross", 0.16), h("predictFading", "net", 0.22), h("predictFading", "low", 0.18)]],
+    ["bo", [h("predictFading", "gross", 0.16)]],
+  ]);
+  const sends = planMoveSends(held, new Map([["cade", "Cade"], ["bo", "Bo"]]));
+  assert.equal(sends.length, 2);
+  assert.deepEqual(sends[0], { to: "cade", kind: "predictMovesGrouped", values: { Bet: "net", Outcome: 0, Title: "📉 Tristan's odds dropped", Body: "3 of Tristan's Predict odds just moved. Tap to see the new odds." } });
+  assert.deepEqual(sends[1], { to: "bo", kind: "predictFading", values: { Bet: "gross", Outcome: 0, Pick: "x" } });
 });

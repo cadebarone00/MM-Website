@@ -104,3 +104,36 @@ export function swingClaimKey(input: { trip: string; profile: string; key: strin
   const when = round === null ? day : `r${round}`;
   return `predict-swing:${trip}:${profile}:${key}:${outcome}:${at}:${when}`;
 }
+
+/**
+ * One score = at most one odds push per person (owner 2026-12-21: "got 3 notifications because 3 things changed … even 2
+ * is too many"). The words for the grouped push when 2+ odds moves are for the same person. `subject` = the player the
+ * odds are about (null = can't tell), `dir` = up (> 0), down (< 0) or either (0); `me` = the person getting it.
+ */
+export function groupedMoveWords(items: { subject: string | null; dir: number }[], me: string | null): { Title: string; Body: string } {
+  const tail = "Tap to see the new odds.";
+  const names = [...new Set(items.map((i) => i.subject).filter((s): s is string => !!s))];
+  if (names.length === 1 && items.every((i) => i.subject)) {
+    const you = names[0] === me, whose = you ? "Your" : `${names[0]}'s`;
+    const title = items.every((i) => i.dir < 0) ? `📉 ${whose} odds dropped` : items.every((i) => i.dir > 0) ? `📈 ${whose} odds are up` : `${whose} odds moved`;
+    return { Title: title, Body: `${items.length} of ${you ? "your" : whose} Predict odds just moved. ${tail}` };
+  }
+  const shown = names.map((n) => (n === me ? "You" : n));
+  const list = shown.length > 2 ? `${shown.slice(0, 2).join(", ")} + ${shown.length - 2} more` : shown.join(", ");
+  return { Title: "Predict odds just moved", Body: list ? `${list}. ${tail}` : `${items.length} Predict odds just moved. ${tail}` };
+}
+
+/** A push a price-move rule decided on, held until the end of the score (owner 2026-12-21: one push per person). */
+export type HeldPush = { kind: string; values: Record<string, string | number>; subject: string | null; dir: number; size: number };
+
+/**
+ * What each person gets after one score: 1 held push → it, as it is; 2+ → one "predictMovesGrouped" push that opens the
+ * biggest move. `nameOf` = profile id → name (to say "your" to the player the odds are about).
+ */
+export function planMoveSends(held: Map<string, HeldPush[]>, nameOf: Map<string, string | null>): { to: string; kind: string; values: Record<string, string | number> }[] {
+  return [...held].filter(([, list]) => list.length).map(([to, list]) => {
+    if (list.length === 1) return { to, kind: list[0].kind, values: list[0].values };
+    const top = [...list].sort((x, y) => y.size - x.size)[0];
+    return { to, kind: "predictMovesGrouped", values: { Bet: top.values.Bet, Outcome: top.values.Outcome, ...groupedMoveWords(list, nameOf.get(to) ?? null) } };
+  });
+}

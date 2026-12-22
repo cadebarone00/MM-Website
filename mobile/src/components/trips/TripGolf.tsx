@@ -504,18 +504,20 @@ export function TeamSummary({ match, all = match, teams = null, predictOn, showS
       </View>
       <View style={styles.teamScores}>
         <Text style={[styles.teamScore, styles.teamSide]}>{score(0)}</Text>
-        {today
-          ? <View style={styles.todayBox} accessibilityLabel={`Today ${halves(today[0])} to ${halves(today[1])}`}>
-              <Text style={styles.toWinLabel}>TODAY</Text>
-              <View style={styles.todayLine} />
-              <View style={styles.todayNums}><Text style={styles.todayNum}>{halves(today[0])}</Text><Text style={styles.todayNum}>{halves(today[1])}</Text></View>
-            </View>
-          : <View style={styles.toWinGap} />}
+        <View style={styles.toWinGap} />
         <Text style={[styles.teamScore, styles.teamSide]}>{score(1)}</Text>
+        {/* "3½ TODAY 2½" (owner 2026-12-21): today's points beside the word, in the middle of the two big numbers. Laid
+            over the row so the big numbers don't move. */}
+        {today && <View style={styles.todayMid} pointerEvents="none" accessibilityLabel={`Today ${halves(today[0])} to ${halves(today[1])}`}>
+          <Text style={styles.todayNum}>{halves(today[0])}</Text><Text style={styles.toWinLabel}>TODAY</Text><Text style={styles.todayNum}>{halves(today[1])}</Text>
+        </View>}
       </View>
-      {/* "PROJECTED 12–10" while a match is live; the row is always here so the box never changes size. */}
-      {!strokes && <View style={styles.projectedRow} accessibilityLabel={projected ? `Projected ${projected}` : undefined} accessibilityElementsHidden={!projected}>
-        {!!projected && <><Text style={styles.projectedLabel}>PROJECTED </Text><Text style={styles.projectedValue}>{projected}</Text></>}
+      {/* "3½ TODAY 2½" (owner 2026-12-21): today's points, each team's number beside the word on its side. */}
+      {/* "12 PROJECTED 10" while a match is live, the same way, right over the win %; the row is always here so the box never changes size. */}
+      {!strokes && <View style={[styles.sideRow, styles.sideRowLast]} accessibilityLabel={live ? `Projected ${projected}` : undefined} accessibilityElementsHidden={!live}>
+        {!!live && <><Text style={[styles.projectedValue, styles.teamSide]}>{halves(live[0])}</Text>
+          <View style={styles.sideRowMid}><Text style={styles.projectedLabel}>PROJECTED</Text></View>
+          <Text style={[styles.projectedValue, styles.teamSide]}>{halves(live[1])}</Text></>}
       </View>}
       {predictOn && <WinBar left={left.winPct ?? 50} right={right.winPct ?? 50} paint={paint} />}
       {showStats && <View style={styles.teamStats}>
@@ -1049,10 +1051,13 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   projectedLabel: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.8, color: colors.tripLabel },
   projectedValue: { fontFamily: fonts.semibold, fontSize: 12, color: colors.tripInk, fontVariant: ["tabular-nums"] },
   toWinGap: { width: 80 },
-  todayBox: { width: 80, alignItems: "center" },
-  todayLine: { width: 28, height: StyleSheet.hairlineWidth, backgroundColor: colors.tripLabel, marginTop: 3, marginBottom: 3 },
-  todayNums: { flexDirection: "row", gap: 10 },
-  todayNum: { fontFamily: fonts.bold, fontSize: 13, color: colors.cream, fontVariant: ["tabular-nums"] },
+  // Today / Projected rows: the same three columns as the big numbers (side · 80 · side), everything level.
+  sideRow: { height: 16, flexDirection: "row", alignItems: "center", paddingHorizontal: 14 },
+  sideRowLast: { marginBottom: 4 },
+  sideRowMid: { width: 80, alignItems: "center", justifyContent: "center" },
+  // Half the big team numbers (32 → 16), the same font; TODAY uses the TO WIN label's font (owner 2026-12-21).
+  todayNum: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream, fontVariant: ["tabular-nums"] },
+  todayMid: { position: "absolute", left: 0, right: 0, top: 0, bottom: 4, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 },
   toWinBox: { width: 80, alignItems: "center" },
   toWinLabel: { fontFamily: fonts.bold, fontSize: 9, letterSpacing: 1.1, color: colors.tripLabel },
   popup: { position: "absolute", left: gutter, right: gutter, borderRadius: 20, overflow: "hidden", padding: 16, gap: 12 },
