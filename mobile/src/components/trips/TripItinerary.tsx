@@ -28,6 +28,7 @@ import { addToCalendar, calendarBuilt, useTripTimeZone } from "~/lib/addToCalend
 import { calendarEventFor } from "~/lib/tripCalendar.ts";
 import { GoldBox } from "./GoldBox.tsx";
 import { HoldMenu, type HoldAction } from "~/components/HoldMenu.tsx";
+import { showToast } from "~/components/Toast.tsx";
 
 type Plans = ReturnType<typeof useTripPlans>;
 type Rsvp = "in" | "out";
@@ -315,7 +316,7 @@ function PlanSheet({ tripId, destination, item, zone, going, own, legs, onClose,
               : <Action icon="map" label="Open in Maps" onPress={openMaps} /> : null}
             {/* Apple's own "New Event" screen, filled in (spec "Golf Trip Home, Apple look", Phase 3). A flight covers every leg. */}
             {calendarBuilt || fakeCalendar ? <Action icon="calendar.badge.plus" label="Add to Calendar"
-              onPress={() => fakeCalendar ? setFakeEvent(calendarEvent()) : void addToCalendar(calendarEvent()).then((r) => { if (r === "unavailable") Alert.alert("Couldn't open Calendar", "Try again in a moment."); })} /> : null}
+              onPress={() => fakeCalendar ? setFakeEvent(calendarEvent()) : void addToCalendar(calendarEvent()).then((r) => { if (r === "unavailable") showToast("Couldn't open Calendar. Try again in a moment."); })} /> : null}
             {own ? <Action icon="pencil" label="Edit plan" onPress={() => onEdit(own)} /> : null}
             {own ? <Action icon="trash" label="Remove from itinerary" danger last onPress={() => Alert.alert("Remove this plan?", legs && legs.length > 1 ? `All ${legs.length} flights come off your itinerary.` : "It comes off your itinerary.", [{ text: "Keep plan", style: "cancel" }, { text: "Remove", style: "destructive", onPress: () => onDelete(own.id) }])} /> : null}
           </View>

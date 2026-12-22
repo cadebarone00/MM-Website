@@ -38,8 +38,8 @@ function button({ label, href }: BrandedLink, look: { background: string; color:
 export function brandedEmailHtml(input: BrandedEmailInput): string {
   const body = input.paragraphs.map((p) => `<p style="margin:0 0 16px;font-size:17px;line-height:1.6;color:#2b3a34;">${escapeHtml(p)}</p>`).join("\n");
   const buttons = [
-    input.button ? `<tr><td align="center" style="padding:10px 36px 0;">${button(input.button, { background: "#123c2d", color: "#e2d795", size: 18, padY: 15, padX: 30 })}</td></tr>` : "",
-    input.secondary ? `<tr><td align="center" style="padding:14px 36px 0;font-family:${SERIF};font-size:15px;color:#5f6b66;">or</td></tr>\n<tr><td align="center" style="padding:10px 36px 0;">${button(input.secondary, { background: "#e2d795", color: "#123c2d", size: 15, padY: 10, padX: 22 })}</td></tr>` : "",
+    input.button ? `<tr><td align="center" style="padding:10px 36px 0;">${button(input.button, { background: "#123c2d", color: "#c9a86e", size: 18, padY: 15, padX: 30 })}</td></tr>` : "",
+    input.secondary ? `<tr><td align="center" style="padding:14px 36px 0;font-family:${SERIF};font-size:15px;color:#5f6b66;">or</td></tr>\n<tr><td align="center" style="padding:10px 36px 0;">${button(input.secondary, { background: "#c9a86e", color: "#123c2d", size: 15, padY: 10, padX: 22 })}</td></tr>` : "",
   ].filter(Boolean).join("\n");
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(input.title)}</title></head>

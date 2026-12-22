@@ -5,6 +5,7 @@ import { SymbolView } from "expo-symbols";
 import { delayLabel, type RoundDelay } from "@/lib/platform/tripScoring";
 import { apiRaw } from "~/lib/api.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
+import { showToast } from "~/components/Toast.tsx";
 
 /**
  * Live Round settings (project_specs.md "Round Moments" -> Step 5a/5b, owner 2026-12-16/17; a gear in Home's Round box
@@ -25,7 +26,7 @@ export function LiveRoundSettings({ tripId, round, delay, onChanged, slotKey = n
     const reply = await apiRaw<{ ok?: boolean; error?: string }>(`/api/golf-trips/${encodeURIComponent(tripId)}/scoring/delay`, { method: "POST", body: { roundNumber: round, ...body } });
     setBusy(null);
     if (reply.status >= 200 && reply.status < 300 && reply.body?.ok) onChanged();
-    else Alert.alert("Couldn't save that", reply.status === 0 ? "Check your connection." : reply.body?.error || "Try again.");
+    else showToast(`Couldn't save that. ${reply.status === 0 ? "Check your connection." : reply.body?.error || "Try again."}`);
   };
   const other = () => {
     if (Platform.OS !== "ios") return void send({ kind: "other", reason: null });
@@ -40,7 +41,7 @@ export function LiveRoundSettings({ tripId, round, delay, onChanged, slotKey = n
     const reply = await apiRaw<{ ok?: boolean; error?: string }>(`/api/golf-trips/${encodeURIComponent(tripId)}/scoring/round-control`, { method: "POST", body: { roundNumber: round, action } });
     setBusy(null);
     if (reply.status >= 200 && reply.status < 300 && reply.body?.ok) return true;
-    Alert.alert("Couldn't save that", reply.status === 0 ? "Check your connection." : reply.body?.error || "Try again.");
+    showToast(`Couldn't save that. ${reply.status === 0 ? "Check your connection." : reply.body?.error || "Try again."}`);
     return false;
   };
   /** One Trip Settings record entry for this round (compRounds / endedEarly), saved on the latest settings. */
@@ -48,11 +49,11 @@ export function LiveRoundSettings({ tripId, round, delay, onChanged, slotKey = n
     if (!slotKey) return false;
     const path = `/api/golf-trips/${encodeURIComponent(tripId)}/setup`;
     const latest = await apiRaw<{ values?: Record<string, unknown>; revision?: number }>(path);
-    if (latest.status !== 200 || !latest.body?.values || !Number.isInteger(latest.body.revision)) { Alert.alert("Couldn't save that", "Try again."); return false; }
+    if (latest.status !== 200 || !latest.body?.values || !Number.isInteger(latest.body.revision)) { showToast("Couldn't save that. Try again."); return false; }
     const values = { ...latest.body.values, [field]: { ...((latest.body.values[field] as Record<string, boolean> | undefined) ?? {}), [slotKey]: on } };
     const reply = await apiRaw<{ ok?: boolean; error?: string }>(path, { method: "PUT", body: { values, revision: latest.body.revision, writeId: Crypto.randomUUID() } });
     if (reply.status === 200 && reply.body?.ok) return true;
-    Alert.alert("Couldn't save that", reply.body?.error || "Try again.");
+    showToast(`Couldn't save that. ${reply.body?.error || "Try again."}`);
     return false;
   };
   const endEarly = () => Alert.alert(`End Round ${round} early?`, "Count it as is: every card closes as it stands; whoever is ahead wins each match, level = halved.\n\nDon't count it: the round leaves the competition; scores stay for stats.", [

@@ -46,6 +46,7 @@ import { GlassBacking, glassGoldTint } from "~/components/Glass.tsx";
 import { GlassSegments } from "./GlassSegments.tsx";
 import { SearchBar } from "~/components/Search.tsx";
 import { AddDateTime, ClearDateTime } from "~/components/AddDateTime.tsx";
+import { showToast } from "~/components/Toast.tsx";
 
 type Write = (field: string, value: unknown) => Promise<boolean> | void;
 type Props = { values: Record<string, unknown>; write: Write; basis: SetupBasis; trip: SavedGolfTrip; readOnly: boolean;
@@ -147,7 +148,7 @@ export function StartGroups({ tripId, scoring, organizer, onStarted, rundownFor:
     const reply = await apiRaw<{ ok?: boolean; error?: string }>(`/api/golf-trips/${encodeURIComponent(tripId)}/scoring/start`, { method: "POST", body });
     setBusy(null);
     if (reply.status >= 200 && reply.status < 300 && reply.body?.ok) onStarted?.();
-    else Alert.alert("Couldn't start it", reply.body?.error || "Try again.");
+    else showToast(`Couldn't start it. ${reply.body?.error || "Try again."}`);
   };
   const groups = [...scoring.groups].sort((a, b) => (a.teeIndex ?? a.groupNumber) - (b.teeIndex ?? b.groupNumber));
   const anyLeft = groups.some((g) => !groupStarted(g));
@@ -221,7 +222,7 @@ export function Competition({ values, write, saveWith, basis, trip, readOnly, sc
   // Owner rule 2026-12-16: a trip that adds strokes across rounds can't have Stableford-counted rounds.
   const setWinBy = (value: string) => {
     if (stablefordMixError({ ...values, teamWinBy: value })) {
-      Alert.alert("Some rounds count Stableford", "Strokes and Stableford points can't be added together. Change those rounds to count Strokes first, then the trip can add up strokes.");
+      showToast("Some rounds count Stableford. Change them to count Strokes so the trip can add up strokes.");
       return;
     }
     void write("teamWinBy", value);
@@ -367,13 +368,13 @@ export function RoundFormat({ value, inComp, onSave, disabled, competition = tru
   const nassauControl = liquidGlassSelectors ? <View style={styles.roundGlassToggle}>
     <Text style={styles.value}>Nassau</Text>
     <Pressable accessibilityRole="button" accessibilityLabel="What is Nassau?" hitSlop={10} style={styles.info}
-      onPress={() => Alert.alert("Nassau", "The front 9, the back 9 and the overall match each pay.")}><Text style={styles.infoText}>i</Text></Pressable>
+      onPress={() => showToast("Nassau: the front 9, the back 9 and the overall match each pay.")}><Text style={styles.infoText}>i</Text></Pressable>
     <GlassSegments small role="radio" label="Nassau" items={[{ id: "Off", text: "Off" }, { id: "On", text: "On" }]} value={draft.nassau ? "On" : "Off"} disabled={disabled}
       onPress={(value) => { const nassau = value === "On"; set({ nassau, ...(nassau && !draft.nassauPoints ? { nassauPoints: nassauPointsOf(draft) } : {}) }); }} style={styles.roundGlassSwitch} />
   </View> : <View style={[styles.toggle, disabled && styles.dim]}>
     <Text style={styles.value}>Nassau</Text>
     <Pressable accessibilityRole="button" accessibilityLabel="What is Nassau?" hitSlop={10} style={styles.info}
-      onPress={() => Alert.alert("Nassau", "The front 9, the back 9 and the overall match each pay.")}><Text style={styles.infoText}>i</Text></Pressable>
+      onPress={() => showToast("Nassau: the front 9, the back 9 and the overall match each pay.")}><Text style={styles.infoText}>i</Text></Pressable>
     <View style={{ flex: 1 }} />
     <Switch value={draft.nassau} onValueChange={(nassau) => set({ nassau, ...(nassau && !draft.nassauPoints ? { nassauPoints: nassauPointsOf(draft) } : {}) })} disabled={disabled} trackColor={{ true: colors.goldBright }} accessibilityLabel="Nassau" />
   </View>;
@@ -387,7 +388,7 @@ export function RoundFormat({ value, inComp, onSave, disabled, competition = tru
     setBusy(true);
     const ok = await onSave(draft, on, times ? timeDraft : null);
     setBusy(false);
-    if (!ok) Alert.alert("Couldn't save this round", "Check your connection and try again.");
+    if (!ok) showToast("Couldn't save this round. Check your connection and try again.");
   };
   const spaced = headings ? styles.spacedLabel : null;
   return <View style={{ gap: headings ? 8 : dense ? 2 : 6 }}>
@@ -411,7 +412,7 @@ export function RoundFormat({ value, inComp, onSave, disabled, competition = tru
       {!hideHeadings && <Text style={[styles.label, dense && styles.denseLabel]}>Count by</Text>}
       <GlassSegments role="radio" label="Count by" items={[{ id: "strokes", text: "Strokes" }, { id: "stableford", text: "Stableford" }]} value={countByOf(draft)} disabled={disabled}
         onPress={(by) => {
-          if (by === "stableford" && stablefordBlocked) { Alert.alert("Can't count Stableford here", stablefordBlocked); return; }
+          if (by === "stableford" && stablefordBlocked) { showToast(`Can't count Stableford here. ${stablefordBlocked}`); return; }
           if (by === "stableford") set({ countBy: "stableford" });
           else { const { countBy: _countBy, ...rest } = draft; setDraft(rest); }
         }} style={styles.roundGlassSegments} />

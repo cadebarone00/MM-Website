@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { sideHoles, type SideKind } from "@/lib/platform/tripSideGames";
 import { useSideDistances } from "~/lib/useSideDistances.ts";
 import { SideDistanceBox } from "./TripSideGames.tsx";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { cardDone } from "@/lib/platform/roundScoring";
 import { holeEditable, openCorrectionHoles, type TripCorrections } from "@/lib/platform/tripCorrections";
 import { delayLabel, tripCardCheck, type HoleEntryInput, type TripRoundScoring } from "@/lib/platform/tripScoring";
@@ -24,6 +24,7 @@ import { apiRaw } from "~/lib/api.ts";
 import { TripCorrectionsPanel } from "./TripCorrections.tsx";
 import { colors as defaultColors, maroonMastersColors, fonts, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
+import { showToast } from "~/components/Toast.tsx";
 
 const holeList = (holes: number[]) => holes.length === 1 ? `hole ${holes[0]}` : `holes ${holes.slice(0, -1).join(", ")} and ${holes.at(-1)}`;
 
@@ -99,11 +100,11 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
     if (kind === "attest" && !attestationRequired) return;
     // Only holes that may change: everything before submitting; after that, only a correction's approved holes.
     const editable = kind === "own" ? holeEditable(open.own, seat.submitted, entry.hole) : holeEditable(open.attest, attesteeSubmitted, entry.hole);
-    if (!editable) { Alert.alert("Hole locked", kind === "own" ? "Your card is submitted. Request a correction to change a hole." : "That card is submitted, so this hole can't change."); return; }
+    if (!editable) { showToast(kind === "own" ? "Hole locked. Your card is submitted. Request a correction to change a hole." : "Hole locked. That card is submitted, so this hole can't change."); return; }
     // Re-attesting a reopened golfer: only an entry made now, for their approved correction, carries its id.
     const madeFor = kind === "attest" && open.attestRequestId && open.attest?.includes(entry.hole) ? open.attestRequestId : undefined;
     setMessage(null);
-    try { await score.edit(kind, entry, madeFor); } catch { Alert.alert("Couldn't save", "Try again when your phone can save scores."); }
+    try { await score.edit(kind, entry, madeFor); } catch { showToast("Couldn't save. Try again when your phone can save scores."); }
   };
   const statsChanged = (next: MyStats) => {
     const index = next.putts.findIndex((_, i) => next.putts[i] !== myStats.putts[i] || next.fairways[i] !== myStats.fairways[i] || next.greens[i] !== myStats.greens[i] || JSON.stringify(next.penalties[i]) !== JSON.stringify(myStats.penalties[i]));
@@ -115,7 +116,7 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
     await corr.refresh();
     setSubmitting(false);
     setMessage(result.message);
-    if (!result.ok) Alert.alert("Not submitted", result.message);
+    if (!result.ok) showToast(`Couldn't submit. ${result.message}`);
     else { setSheetOpen(false); onSubmitted?.(score.scoring.roundId); }
   };
 

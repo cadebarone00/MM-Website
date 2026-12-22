@@ -17,6 +17,7 @@ import { checkEveryMs, tourneyChannel } from "@/lib/platform/liveSignals";
 import { useAuth } from "~/lib/auth.tsx";
 import { shownJoinCode, typedJoinCode } from "~/lib/play.ts";
 import { colors, fonts, gutter, spectralCapCenter, withAlpha, radius } from "~/lib/theme.ts";
+import { showToast } from "~/components/Toast.tsx";
 
 type Screen = { kind: "code" } | { kind: "detail"; tournament: CodeTournament };
 /** `joinCode` (a scanned tourney QR, spec "QR Invites" 2026-12-08) opens straight at the lookup for that code. */
@@ -85,7 +86,7 @@ export function TournamentSheet({ visible, onClose, selectedId, joinCode = null 
       { text: "Leave", style: "destructive", onPress: () => void (async () => {
         const reply = await apiJson(`/api/app/code-tournaments/${encodeURIComponent(id)}/leave`, { method: "POST" }).catch(() => ({ ok: false as const, error: "Could not reach the server." }));
         if (reply.ok) close();
-        else Alert.alert("Couldn't leave the tournament", reply.error || "Try again.");
+        else showToast(`Couldn't leave the tournament. ${reply.error || "Try again."}`);
       })() }]);
   }
   const leaveOption = screen.kind === "detail" && session?.user.id !== screen.tournament.organizer ? { label: "Leave Tournament", onPress: () => leave(screen.tournament.id) } : undefined;

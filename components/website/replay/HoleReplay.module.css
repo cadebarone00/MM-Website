@@ -46,5 +46,5 @@
 }
 
 /* My Clubhouse framing while the replay canvas retains its own visual language. */
-.page{--ink:#f7f8ef;--muted:#c3cec5;--gold:#e4d4a8;--line:#ffffff30;padding:24px;border-radius:22px;background:#1d352beb;backdrop-filter:blur(24px)}
-.list{background:#263f33;border-color:#ffffff2b}.button{background:#263f33;color:#f7f8ef;border-color:#ffffff35}.button[aria-pressed=true]{background:#e4d4a8;color:#20352b;border-color:#e4d4a8}.number{background:#405e49;color:#f7f8ef}.shot:hover:not(:disabled){background:#ffffff10}.shot[aria-current=true]{background:#ffffff1a}
+.page{--ink:#f7f8ef;--muted:#c3cec5;--gold:#dcc495;--line:#ffffff30;padding:24px;border-radius:22px;background:#1d352beb;backdrop-filter:blur(24px)}
+.list{background:#263f33;border-color:#ffffff2b}.button{background:#263f33;color:#f7f8ef;border-color:#ffffff35}.button[aria-pressed=true]{background:#dcc495;color:#20352b;border-color:#dcc495}.number{background:#405e49;color:#f7f8ef}.shot:hover:not(:disabled){background:#ffffff10}.shot[aria-current=true]{background:#ffffff1a}

@@ -8,7 +8,7 @@ import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { useTripCurtain, useTripCurtainPhase } from "~/components/TripCurtain.tsx";
 import { isRepeatTripVisit } from "~/lib/tripCurtain.ts";
 import { useMenuEdgeSwipe } from "~/lib/menuEdgeSwipe.ts";
-import { Alert, Animated, Linking, Platform, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { Animated, Linking, Platform, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { GlassBacking, useGlass } from "~/components/Glass.tsx";
 import { mapsUrl } from "~/lib/mapsUrl.ts";
@@ -75,6 +75,7 @@ import { editTeam, lockTeams, placeOnTeam } from "~/lib/placeOnTeam.ts";
 import { canPlaceOnTeam } from "@/lib/platform/teamsSaved";
 import { useTripRoleMenu } from "~/lib/useTripRoleMenu.ts";
 import { sideGamesOn } from "@/lib/platform/tripSideGames";
+import { showToast } from "~/components/Toast.tsx";
 
 type Tab = (typeof GOLF_TRIP_TABS)[number];
 // Apple-style header (spec "Golf Trip Home, Apple look", Phase 2, 2026-12-13): one 44pt glass bar that always stays:
@@ -263,7 +264,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
   // Round Moments Step 5c: press and hold a player → Withdraw (WD) / Undo WD (organizer + co-organizers).
   /** A team change from Home: says why it didn't save, else re-reads the trip. */
   const teamSaved = (error: string | null): boolean => {
-    if (error) { Alert.alert("Couldn't change teams", error); return false; }
+    if (error) { showToast(`Couldn't change teams. ${error}`); return false; }
     void reload(true);
     return true;
   };

@@ -2,7 +2,7 @@ import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useEffect, useState } from "react";
 import { PREDICT_DISCLAIMER } from "@/lib/platform/predictBets";
-import { Alert, KeyboardAvoidingView, Modal as NativeModal, Platform, Pressable, StyleSheet, Switch, Text, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { shareLink, SHARE_ICON } from "~/lib/shareLink.ts";
@@ -49,6 +49,7 @@ import { useTripColors } from "~/lib/tripModContext.ts";
 import { TripSettingsDetailContext } from "~/lib/tripSettingsDetail.ts";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
 import * as Haptics from "expo-haptics";
+import { showToast } from "~/components/Toast.tsx";
 
 type Member = SavedGolfTrip["members"][number];
 const APP_SECTIONS = ["General", "Competition", "Scorecards"] as const;
@@ -112,7 +113,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
   const editorProps = { values: setup.values, write: setup.write, writeMany: setup.writeMany, saveWith: setup.saveWith, basis, trip, readOnly: !organizer, scoring, onReload: onChanged, onDraftSwitchConfirmed: setDraftSwitchConfirmed };
 
   const openCard = (name: string) => {
-      if (name === "Trip Tutorials") { clearSeen(TIPS_SEEN_KEY, viewer.profileId, tipsStore); Alert.alert("Tips are back", "They'll show the next time you open the trip page."); return; }
+      if (name === "Trip Tutorials") { clearSeen(TIPS_SEEN_KEY, viewer.profileId, tipsStore); showToast("Tips are back. They'll show the next time you open the trip page."); return; }
       if (["Players", "Balata Live", "Notifications", "Scorecard View", "Player Scoring", "Predict", "Delete Trip", "History", "Golf Schedule", ...EDITORS].includes(name)) setPage(name as Page);
       else setPage({ later: name });
   };
@@ -210,7 +211,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
               <Text accessibilityRole="header" numberOfLines={2} style={styles.tripName}>{details.name}</Text><Text numberOfLines={1} style={styles.tripLocation}>{details.destination || "Location not set"}</Text><Text style={styles.tripDates}>{tripDates}</Text>
             </View>
             {/* Organizer only: a pop-up in the middle of the screen to edit the name, location and dates. Still saved by Save. */}
-            {organizer && editingDetails && <NativeModal visible transparent animationType="fade" onRequestClose={() => setEditingDetails(false)}>
+            {organizer && editingDetails && <Modal visible transparent animationType="fade" onRequestClose={() => setEditingDetails(false)}>
               <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.detailsPopupBackdrop}>
                 <View style={styles.detailsPopup} accessibilityViewIsModal>
                   <Text accessibilityRole="header" style={styles.detailsPopupTitle}>Edit trip</Text>
@@ -220,7 +221,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
                   </Pressable>
                 </View>
               </KeyboardAvoidingView>
-            </NativeModal>}
+            </Modal>}
             {/* Organizer (owner 2026-12-16): the share box sits as far above the section slider (16) as the slider sits above what's under it; the slider doesn't move. */}
             <View style={organizer && styles.tripShareLowered}><TripShareBoxes trip={trip} invite={invite} canInvite={organizer || invitePermission === true} /></View>
             {organizer ? <GlassSegments items={APP_SECTIONS.map((name) => ({ id: name, text: name }))} value={section}
@@ -564,7 +565,7 @@ function PlayerScoring({ tripId, profileId, values, write }: { tripId: string; p
   useEffect(() => { void load(); }, [tripId]); // eslint-disable-line react-hooks/exhaustive-deps -- loads once
   const decide = async (requestId: string, approve: boolean, note: string | null) => {
     const r = await apiRaw<{ ok?: boolean; error?: string }>(`/api/golf-trips/${tripId}/scoring/corrections`, { method: "POST", body: { action: "decide", requestId, approve, note, expectedProfileId: profileId } });
-    if (!(r.status === 200 && r.body?.ok)) Alert.alert("Not saved", r.body?.error ?? "Couldn't save that. Try again.");
+    if (!(r.status === 200 && r.body?.ok)) showToast(`Couldn't save that. ${r.body?.error ?? "Try again."}`);
     await load();
   };
   return <>

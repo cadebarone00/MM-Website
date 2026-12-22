@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Animated, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SheetGrabber } from "~/components/SheetGrabber.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";

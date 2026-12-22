@@ -19,7 +19,7 @@ export default async function TourneyJoinPage({ searchParams }: { searchParams: 
     <main style={{ minHeight: "100vh", background: "#123c2d", color: "#f4efe6", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 16, fontFamily: "Spectral, Georgia, serif", textAlign: "center" }}>
       {name ? (
         <>
-          <p style={{ margin: 0, letterSpacing: 2, fontSize: 12, color: "#e2d795" }}>TOURNEY INVITE</p>
+          <p style={{ margin: 0, letterSpacing: 2, fontSize: 12, color: "#c9a86e" }}>TOURNEY INVITE</p>
           <h1 style={{ margin: "8px 0 4px", fontSize: 28 }}>{name}</h1>
           <p style={{ margin: 0, opacity: 0.8 }}>Code {code}{data?.status === "ended" ? " · this tourney has ended" : ""}</p>
         </>

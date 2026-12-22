@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { appealHeading, type AppealInfo } from "@/lib/platform/roundAppeals";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { Button } from "~/components/Button.tsx";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { apiGet, apiJson } from "~/lib/api.ts";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
+import { showToast } from "~/components/Toast.tsx";
 
 /**
  * Appeal an imported score (owner 2026-12-14, supabase/imported_round_appeals.sql): on my own round from an imported trip,
@@ -58,8 +59,8 @@ function AppealForm({ info, roundId, onDone }: { info: AppealInfo; roundId: stri
     const reply = await apiJson<{ data: { applied: boolean } }>(`/api/app/rounds/${encodeURIComponent(roundId)}/appeal`, { method: "POST", body: byHole ? { holes: numbers } : { total: newTotal } });
     setBusy(false);
     if (!reply.ok) { setProblem(reply.error); return; }
-    if (reply.body.data.applied) Alert.alert("Score Updated", `Round ${info.roundNumber} now counts as ${newTotal}.`);
-    else Alert.alert("Appeal Sent", "The trip's importer can accept or decline it.");
+    if (reply.body.data.applied) showToast(`Score updated. Round ${info.roundNumber} now counts as ${newTotal}.`);
+    else showToast("Appeal sent. The trip's importer can accept or decline it.");
     onDone();
   }
 

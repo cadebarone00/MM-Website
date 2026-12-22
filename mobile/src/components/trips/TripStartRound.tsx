@@ -1,7 +1,8 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { Avatar } from "~/components/Avatar.tsx";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { StartRoundView } from "@/lib/platform/startRoundView";

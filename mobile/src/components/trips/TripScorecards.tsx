@@ -1,7 +1,7 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { AppleStepper } from "~/components/AppleStepper.tsx";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Modal as NativeModal, Pressable, StyleSheet, Switch, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { roundDay } from "@/lib/platform/golfTab";
@@ -187,7 +187,7 @@ function HoleEditor({ tripId, groupId, profileId, hole, entry, par, onClose, onS
     <View style={styles.chips}>{SPOTS.map(([id, text]) => <Pressable key={text} accessibilityRole="radio" accessibilityState={{ checked: value === id }} onPress={() => set(id)}
       style={[styles.chip, value === id && styles.chipOn]}><Text style={[styles.chipText, value === id && styles.chipTextOn]}>{text}</Text></Pressable>)}</View>
   </View>;
-  return <NativeModal visible transparent animationType="slide" onRequestClose={onClose}>
+  return <Modal visible transparent animationType="slide" onRequestClose={onClose}>
     <View style={styles.overlay}>
       <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={StyleSheet.absoluteFill} />
       <View style={styles.editSheet}>
@@ -209,7 +209,7 @@ function HoleEditor({ tripId, groupId, profileId, hole, entry, par, onClose, onS
         </ScrollView>
       </View>
     </View>
-  </NativeModal>;
+  </Modal>;
 }
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({

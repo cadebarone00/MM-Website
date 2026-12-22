@@ -1,11 +1,12 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { correctionView, type TripCorrections } from "@/lib/platform/tripCorrections";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
+import { showToast } from "~/components/Toast.tsx";
 
 type Act = (body: Record<string, unknown>) => Promise<{ ok: boolean; message: string }>;
 const holeList = (holes: number[]) => holes.length === 1 ? `Hole ${holes[0]}` : `Holes ${holes.join(", ")}`;
@@ -64,11 +65,11 @@ export function TripCorrectionsPanel({ corrections, profileId, groupId, submitte
 
     {asking && <RequestSheet onClose={() => setAsking(false)} onSend={async (holes, reason) => {
       const result = await act({ action: "request", groupId, golferProfileId: profileId, holes, reason });
-      if (result.ok) setAsking(false); else Alert.alert("Not sent", result.message);
+      if (result.ok) setAsking(false); else showToast(`Couldn't send it. ${result.message}`);
     }} />}
     {deciding && <DecideSheet {...deciding} onClose={() => setDeciding(null)} onSend={async (note) => {
       const result = await act({ action: "decide", requestId: deciding.id, approve: deciding.approve, note });
-      if (result.ok) setDeciding(null); else Alert.alert("Not saved", result.message);
+      if (result.ok) setDeciding(null); else showToast(`Couldn't save it. ${result.message}`);
     }} />}
   </View>;
 }

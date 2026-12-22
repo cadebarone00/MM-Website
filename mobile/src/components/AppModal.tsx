@@ -1,4 +1,5 @@
 import { Animated, Modal as NativeModal, Pressable, StyleSheet, useWindowDimensions, View, type ModalProps } from "react-native";
+import { ToastHost } from "~/components/Toast.tsx";
 import { SheetDragContext, useDragToClose } from "~/components/dragToClose.ts";
 import { GRABBER_SPACE, SheetGrabber } from "~/components/SheetGrabber.tsx";
 import { useReduceMotion } from "~/lib/motion.ts";
@@ -21,7 +22,7 @@ export function AppModal({ presentationStyle, children, onRequestClose, heightRa
   const tall = heightRatio === 0.85;
   // Reduce Motion: a plain fade instead of the slide.
   const reduceMotion = useReduceMotion();
-  if (presentationStyle !== "pageSheet") return <NativeModal {...props} presentationStyle={presentationStyle} onRequestClose={onRequestClose}>{children}</NativeModal>;
+  if (presentationStyle !== "pageSheet") return <NativeModal {...props} presentationStyle={presentationStyle} onRequestClose={onRequestClose}>{children}<ToastHost /></NativeModal>;
   return <NativeModal {...props} {...(reduceMotion ? { animationType: "fade" as const } : null)} transparent presentationStyle="overFullScreen" onRequestClose={onRequestClose}>
     <View style={styles.overlay}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: drag.fade }]} />
@@ -32,6 +33,7 @@ export function AppModal({ presentationStyle, children, onRequestClose, heightRa
         <View style={styles.body}><SheetDragContext.Provider value={drag.sheet}>{children}</SheetDragContext.Provider></View>
         <SheetGrabber drag={drag} />
       </Animated.View>
+      <ToastHost />
     </View>
   </NativeModal>;
 }

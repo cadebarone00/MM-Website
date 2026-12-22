@@ -1,3 +1,4 @@
+- 2026-12-22 Friends list: two headers only, Live and Friends. Live = anyone golfing today (playing now first, then tee times, then finished rounds showing F and the final score); the red "Played" header is gone (owner, App).
 - 2026-12-21 Predict blank-card rule (best ball): a match settles only when the leader still wins with every hole a LOSING-side card is blank on counted as lost; margin / Ends By lines settle once their answer is certain, the rest once every card is in.
 - 2026-12-21 Trip card fix: a decided match saved at 1.0000000000000002 made the whole card unreadable ("Teams not picked yet", grey odds). Chances are clamped to 0–1 when saved and read.
 - 2026-12-21 Predict: a match decided by the scores in (the status the card shows, even with a partner's card blank) settles right away: winner 100%, margin and Ends By settled, team-score lines wait for every card.

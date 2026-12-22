@@ -281,9 +281,9 @@ function PhoneScreen({ s, tap }: { s: State; tap: (id: string) => ReactNode }) {
           <circle cx="52" cy="18" r="11" fill="#5fae7d" />
           <ellipse cx="70" cy="40" rx="6" ry="4" fill="#d8c98f" />
           <line x1="52" y1="18" x2="52" y2="6" stroke="#fbf8f1" strokeWidth="1" />
-          <path d="M52 6 L60 9 L52 12 Z" fill="#e2d795" />
+          <path d="M52 6 L60 9 L52 12 Z" fill="#c9a86e" />
           <circle cx="47" cy="128" r="2.6" fill="#fbf8f1" />
-          <path d="M47 128 L52 18" stroke="#e2d795" strokeWidth=".8" strokeDasharray="3 2" />
+          <path d="M47 128 L52 18" stroke="#c9a86e" strokeWidth=".8" strokeDasharray="3 2" />
         </svg>
         <div className={styles.yards}><span><small>FRONT</small>{p.hole === 7 ? 141 : 401}</span><span><small>MIDDLE</small><b>{p.hole === 7 ? 152 : 412}</b></span><span><small>BACK</small>{p.hole === 7 ? 163 : 425}</span></div>
       </>;

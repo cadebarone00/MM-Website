@@ -21,10 +21,10 @@ export default async function FriendQrPage({ params }: { params: Promise<{ token
       {golfer ? (
         <>
           {golfer.photoUrl
-            ? <img src={golfer.photoUrl} alt="" width={96} height={96} style={{ borderRadius: "50%", border: "2px solid #ede3ad", objectFit: "cover" }} />
-            : <div style={{ width: 96, height: 96, borderRadius: "50%", border: "2px solid rgba(237,227,173,0.5)", background: "rgba(237,227,173,0.12)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 34, color: "#ede3ad" }}>{golfer.name.slice(0, 1).toUpperCase()}</div>}
+            ? <img src={golfer.photoUrl} alt="" width={96} height={96} style={{ borderRadius: "50%", border: "2px solid #dcc495", objectFit: "cover" }} />
+            : <div style={{ width: 96, height: 96, borderRadius: "50%", border: "2px solid rgba(220,196,149,0.5)", background: "rgba(220,196,149,0.12)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 34, color: "#dcc495" }}>{golfer.name.slice(0, 1).toUpperCase()}</div>}
           <h1 style={{ margin: "14px 0 4px", fontSize: 28 }}>{golfer.name}</h1>
-          {golfer.username && <p style={{ margin: 0, color: "#e2d795" }}>@{golfer.username}</p>}
+          {golfer.username && <p style={{ margin: 0, color: "#c9a86e" }}>@{golfer.username}</p>}
           <GetBalataButton note={`Get Balata, then scan ${golfer.name}'s code again to be friends.`} />
         </>
       ) : (

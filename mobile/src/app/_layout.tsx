@@ -148,7 +148,7 @@ function Screens() {
         </Stack.Protected>
       </Stack>
       {/* Toasts at the top of every screen (components/Toast.tsx, e.g. "This round is private"). */}
-      <ToastHost />
+      <ToastHost base />
       </TripCurtainProvider>
     </PlayDataProvider>
   );

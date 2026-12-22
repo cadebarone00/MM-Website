@@ -26,7 +26,7 @@ export const THANKS = {
   signoff: ["See you on the course,", "Cade Barone and Cam Latto", "Co-Founders, Balata"],
 } as const;
 
-const GREEN = "#123c2d", INK = "#27342d", GOLD = "#e2d795";
+const GREEN = "#123c2d", INK = "#27342d", GOLD = "#c9a86e";
 const FONT = "Georgia,'Times New Roman',serif";
 
 const picture = (file: string, alt: string, height: number) =>

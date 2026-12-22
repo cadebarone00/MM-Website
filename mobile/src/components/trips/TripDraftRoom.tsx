@@ -1,6 +1,7 @@
 import { TripAreaHeader } from "./TripAreaHeader.tsx";
 import { useMemo, useRef, useState } from "react";
-import { Alert, Animated, Modal, PanResponder, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { Alert, Animated, PanResponder, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { teamDraftSize, teamLetter } from "@/lib/platform/teamDraft";
 import { teamDraftRoomState } from "@/lib/platform/teamDraftPicks";

@@ -8,7 +8,7 @@ import { AddDateTime } from "~/components/AddDateTime.tsx";
 import { useEffect, useRef, useState } from "react";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { SymbolView } from "expo-symbols";
-import { Alert, Animated, Easing, Modal as NativeModal, Pressable, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { Alert, Animated, Easing, Pressable, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -36,6 +36,7 @@ import { COURSE_DEBOUNCE_MS, courseLine, coursePlace, courseSearchError, isRecen
 import { useRecents } from "~/lib/useRecents.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius, withAlpha } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
+import { showToast } from "~/components/Toast.tsx";
 
 /**
  * Golf Schedule → ＋ Add Round, or tap a round's box (project_specs.md "Golf Schedule — Add Round + a round screen",
@@ -372,10 +373,10 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
         <SafeAreaView edges={["bottom"]} />
       </>}
 
-      {previewOpen && <NativeModal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setPreviewOpen(false)}>
-        <StartRoundPage data={preview} onBack={() => setPreviewOpen(false)} onStart={() => Alert.alert("Preview", "This is what players see. They start the round from here on the day.")} />
+      {previewOpen && <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setPreviewOpen(false)}>
+        <StartRoundPage data={preview} onBack={() => setPreviewOpen(false)} onStart={() => showToast("Preview only. Players start the round from here on the day.")} />
         <View pointerEvents="none" style={styles.previewTag}><Text style={styles.previewTagText}>PREVIEW</Text></View>
-      </NativeModal>}
+      </Modal>}
       {sheet === "date" && <PickSheet title="Date" onClose={() => setSheet(null)}
         options={days.map((d) => ({ key: String(d.index), label: roundDay(d.date), on: day === d.index }))}
         empty="Every golf day already has 2 rounds. Add golf days in Trip Settings first." onPick={(k) => { setDay(Number(k)); setSheet(null); }} />}
@@ -492,7 +493,7 @@ function ScorecardSheet({ course, tee, pars, yards, confirmed, editing, canEdit,
       {cells(pars, from, "Par", sum(pars, from, from + 9), editing)}
     </View>
   </ScrollView>;
-  return <NativeModal visible transparent animationType="slide" onRequestClose={onClose}>
+  return <Modal visible transparent animationType="slide" onRequestClose={onClose}>
     <View style={styles.overlay}>
       <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={StyleSheet.absoluteFill} />
       <Animated.View onLayout={(event) => setScorecardHeight(event.nativeEvent.layout.height)} style={[styles.shortSheet, { minHeight: height * 0.3, maxHeight: height * (editing ? 0.6 : 0.45), transform: [{ translateY: drag.y }] }]}>
@@ -513,7 +514,7 @@ function ScorecardSheet({ course, tee, pars, yards, confirmed, editing, canEdit,
         <SheetGrabber drag={drag} />
       </Animated.View>
     </View>
-  </NativeModal>;
+  </Modal>;
 }
 
 /** An 85% slide-up with one choice per row (date, tees). */

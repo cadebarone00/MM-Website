@@ -96,7 +96,7 @@ export const listUnsubscribeHeaders = (token: string) => ({
 // The email itself (same look as the waitlist thank-you, lib/website/waitlistThanks.ts)
 // ---------------------------------------------------------------------------------------------------------------------
 
-const GREEN = "#123c2d", INK = "#27342d", GOLD = "#e2d795", GRAY = "#5f6b66";
+const GREEN = "#123c2d", INK = "#27342d", GOLD = "#c9a86e", GRAY = "#5f6b66";
 const FONT = "Georgia,'Times New Roman',serif";
 const picture = (file: string, alt: string, height: number) =>
   `<tr><td style="padding:0;line-height:0;font-size:0;"><img src="${IMG}/${file}" width="600" height="${height}" alt="${alt}" style="display:block;width:100%;max-width:600px;height:auto;border:0;outline:none;text-decoration:none;"></td></tr>`;

@@ -1,5 +1,6 @@
 ﻿import { useEffect, useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { coachStops } from "@/lib/platform/coachMarks";
 import { hasSeen, markSeen, TIPS_SEEN_KEY } from "@/lib/platform/tripTour";
 import { loadSeenStore, seenStore } from "~/lib/tripDraft.ts";

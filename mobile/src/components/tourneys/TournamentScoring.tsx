@@ -1,7 +1,8 @@
 ﻿import { useState } from "react";
 import { RoundRecapFor } from "~/components/RoundRecap.tsx";
 import { recapIds } from "~/lib/roundRecap.ts";
-import { Alert, Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { ScoringLiveProfile } from "~/components/friends/ScoringLiveProfile.tsx";

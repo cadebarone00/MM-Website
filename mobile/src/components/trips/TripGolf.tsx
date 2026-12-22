@@ -1,6 +1,7 @@
 import { pointsPerGame } from "@/lib/platform/teamCardStats";
 import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
-import { AppState, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { AppState, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { useTripLive } from "~/lib/tripLive.ts";
 import { checkEveryMs } from "@/lib/platform/liveSignals";

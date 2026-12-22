@@ -7,6 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { gameDef, type GameId } from "@/lib/platform/roundGames";
 import { GAME_GROUPS, playersLabel } from "@/lib/platform/roundSetupForm";
 import { colors, fonts, gutter, minTap, radius, withAlpha } from "~/lib/theme.ts";
+import { showToast } from "~/components/Toast.tsx";
 
 /** "Choose a game" + the game list in a native sheet, grouped as on the website (Points · Match & stroke · Team formats). */
 export function GamePicker({ gameId, onPick, playerCount, startOpen = false, emptyLabel = "Choose A Game", inline = false, hide = [], includeBalataPress = false }: {
@@ -38,7 +39,7 @@ export function GamePicker({ gameId, onPick, playerCount, startOpen = false, emp
               const game = gameDef(id), on = gameId === id, fits = fitsCount(id);
               return (
                 <Pressable key={id} accessibilityRole="button" accessibilityLabel={`${game.name}, ${playersLabel(game.players)}`} accessibilityState={{ selected: on, disabled: !fits }}
-                  onPress={() => (fits ? onPick(on ? "" : id) : Alert.alert(game.name, `${playerRange(game.players)}.`))}
+                  onPress={() => (fits ? onPick(on ? "" : id) : showToast(`${game.name}: ${playerRange(game.players)}.`))}
                   onLongPress={() => Alert.alert(game.name, game.blurb)} style={[styles.box, on && styles.boxOn, !fits && styles.gameOff]}>
                   <Text style={[styles.boxName, on && styles.boxTextOn]} numberOfLines={1}>{game.name}</Text>
                   <Text style={[styles.boxNote, on && styles.boxTextOn]} numberOfLines={1}>{playersLabel(game.players)}</Text>
@@ -77,7 +78,7 @@ export function GamePicker({ gameId, onPick, playerCount, startOpen = false, emp
                   const fits = playerCount === undefined || game.players.includes(playerCount);
                   const pickIt = () => {
                     if (fits) { onPick(id); setOpen(false); return; }
-                    Alert.alert(game.name, playerCount! < Math.min(...game.players) ? "You don't have enough players to play this game." : "You have too many players to play this game.");
+                    showToast(`Can't pick ${game.name}. ${playerCount! < Math.min(...game.players) ? "You don't have enough players." : "You have too many players."}`);
                   };
                   return (
                     <Pressable key={id} accessibilityRole="button" accessibilityState={{ selected: gameId === id, disabled: !fits }} onPress={pickIt}

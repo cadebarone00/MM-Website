@@ -1,6 +1,6 @@
 import { useFocusEffect } from "expo-router";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Alert, AppState, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
+import { AppState, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import { worseForMe } from "@/lib/platform/predictSelf";
 import { PredictTicker, TICKER_HEIGHT, type TickerItem } from "./PredictTicker.tsx";
 import { PredictLeaderboardSheet } from "./PredictLeaderboardSheet.tsx";
@@ -38,6 +38,7 @@ import { PredictParlayBar, useParlayBarHeight } from "./PredictParlayBar.tsx";
 import { PredictPlayerSheet } from "./PredictPlayerSheet.tsx";
 import { PredictIntro } from "./PredictIntro.tsx";
 import { usePredictMoney } from "~/lib/predictMoney.ts";
+import { showToast } from "~/components/Toast.tsx";
 
 /**
  * Golf → Predict in the app (website GolfTripPredict, project_specs.md Golf Trips part 2d slice 2 + "Predict follows the
@@ -612,7 +613,7 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
   // No betting on yourself to do worse (owner 2026-12-08): those sides show 🔒; any other way in is stopped here.
   const locked = (pool: Pool, outcome: number) => worseForMe(pool.key, outcome, me, pool.outcomes, splitNoKey(pool.key) ? pools.get(splitNoKey(pool.key)!.base)?.outcomes : undefined);
   const pick = (pool: Pool, outcome: number) => {
-    if (locked(pool, outcome)) { Alert.alert("Can't bet against yourself"); return; }
+    if (locked(pool, outcome)) { showToast("Can't bet against yourself"); return; }
     if (!parlay.length) { setTrade({ pool, outcome }); return; }
     const on = parlay.findIndex((l) => l.key === pool.key && l.outcome === outcome);
     if (on >= 0) { setParlay(parlay.filter((_, i) => i !== on)); return; }
@@ -637,7 +638,7 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
   const openSlipsOf = async (id: string, name: string, stats?: PnlRow) => {
     const r = await apiRaw<{ positions?: Position[] }>(`/api/golf-trips/${tripId}/predict-leaderboard?member=${encodeURIComponent(id)}`);
     if (r.status === 200 && Array.isArray(r.body?.positions)) setViewing({ name, positions: r.body!.positions, stats });
-    else Alert.alert("Couldn't load their slips");
+    else showToast("Couldn't load their slips. Try again.");
   };
   const sell = (index: number) => {
     const p = book.positions[index], held = open.find((o) => o.index === index);
@@ -789,7 +790,7 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
       {player && <PredictPlayerSheet name={player} username={usernames.get(player)!} onClose={() => setPlayer(null)} />}
       {bet && <PredictBetSheet tripId={tripId} sample={sample} title={bet.title} category={bet.category} when={bet.when} h2h={bet.h2h} poolOf={(key) => pools.get(key)} volume={wallet.volume} focus={bet.focus} money={money} teamColors={teamColors} modelOf={(key) => poolByKey(models, key)?.chances}
         items={bet.items.map((it) => ({ ...it, pool: pools.get(it.pool.key) ?? it.pool }))}
-        onClose={() => setBet(null)} onBuy={(pool, outcome) => { if (locked(pool, outcome)) { Alert.alert("Can't bet against yourself"); return; } setBet(null); if (parlay.length) pick(pool, outcome); else setTimeout(() => setTrade({ pool, outcome }), 450); }} />}
+        onClose={() => setBet(null)} onBuy={(pool, outcome) => { if (locked(pool, outcome)) { showToast("Can't bet against yourself"); return; } setBet(null); if (parlay.length) pick(pool, outcome); else setTimeout(() => setTrade({ pool, outcome }), 450); }} />}
     </View>
     </PriceFormat.Provider>
   );

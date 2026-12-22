@@ -1,4 +1,5 @@
 import { type ReactNode } from "react";
+import { ToastHost } from "~/components/Toast.tsx";
 import { Animated, Modal, StyleSheet, useWindowDimensions, View } from "react-native";
 import { SheetDragContext, useDragToClose } from "~/components/dragToClose.ts";
 import { GRABBER_SPACE, SheetGrabber } from "~/components/SheetGrabber.tsx";
@@ -44,6 +45,7 @@ export function SlideUp({ children, onClose, flushTop = false, glass: wantGlass 
         <View style={styles.body}><SheetDragContext.Provider value={drag.sheet}>{children}</SheetDragContext.Provider></View>
         <SheetGrabber drag={drag} />
       </Animated.View>
+      <ToastHost />
     </View>
   </Modal>;
 }

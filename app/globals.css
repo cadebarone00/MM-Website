@@ -158,9 +158,9 @@
   --balata-white: #ffffff;      /* Card White */
   --balata-line: #e6ddd0;       /* Linen Line: card borders on cream */
   --balata-muted: #596a60;      /* Moss Muted: secondary text on light */
-  --balata-gold: #e2d795;       /* Champagne Gold: the main accent */
-  --balata-gold-bright: #f1e7a8; /* Champagne Bright: links and actions on dark */
-  --balata-gold-pale: #ede3ad;  /* Pale Gold: avatar rings, soft gold */
+  --balata-gold: #c9a86e;       /* Brass Gold: the one gold, shared with the app (owner 2026-12-22) */
+  --balata-gold-bright: #e3c27f; /* Bright Brass: links and actions on dark */
+  --balata-gold-pale: #dcc495;  /* Pale Gold: avatar rings, soft gold */
   --balata-live: #d32f2f;       /* Live Red */
   --balata-error: #a3261c;      /* Error Red */
   /* One focus ring site wide: outline: 2px solid var(--balata-focus); outline-offset: var(--balata-focus-offset).

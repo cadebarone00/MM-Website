@@ -35,7 +35,7 @@ test("owner's wording: no golf course picture, the new body, the (c) footer, and
   assert.ok(text.includes("© 2026 Balata"));
   assert.ok(html.indexOf("Reply with your review") < html.indexOf(">or<") && html.indexOf(">or<") < html.indexOf(">Open Balata<"));
   assert.ok(html.includes('href="https://www.balatagolfapp.com/website/open"'));
-  assert.ok(html.includes("background:#e2d795"));
+  assert.ok(html.includes("background:#c9a86e"));
 });
 
 test("buttons never wrap onto a second line", () => {

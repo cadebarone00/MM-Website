@@ -159,17 +159,22 @@ export default function FriendsPage({ simulation, invite }: { simulation?: Frien
   const chosen = new Map((friends ?? []).map((f) => [f.id, chooseFriendActivity(allRounds.get(f.id), allDrills.get(f.id), f.lastPlayed === localDate(new Date()))]));
   const cardsByPlayer = new Map([...allRounds].filter(([id]) => chosen.get(id) === "round"));
   const drillsByPlayer = new Map([...allDrills].filter(([id]) => chosen.get(id) === "drill"));
-  const groupOf = (friend: FriendListItem) => {
+  // Two headers only (owner 2026-12-22): Live = anyone golfing today (playing now, teeing off later, or finished: the card
+  // shows F and the final score), Friends = everyone else. No separate "Played" header.
+  const todayOrder = (friend: FriendListItem) => {
     const round = cardsByPlayer.get(friend.id);
     const drill = drillsByPlayer.get(friend.id);
-    if ((round?.status === "live" && !round.teeTime) || drill?.status === "live") return "Live";
-    if (round || drill || friend.lastPlayed === localDate(new Date())) return "Played";
-    return "Friends";
+    if ((round?.status === "live" && !round.teeTime) || drill?.status === "live") return 0;
+    if (round?.teeTime) return 1;
+    if (round || drill || friend.lastPlayed === localDate(new Date())) return 2;
+    return null;
   };
+  const groupOf = (friend: FriendListItem) => todayOrder(friend) === null ? "Friends" : "Live";
   const shownFriends = friends?.filter((f) => matchesFriend(f, words) && (!invite || !invite.taken.includes(f.id))) ?? null;
-  const groups = (["Live", "Played", "Friends"] as const).map((title) => ({
+  const groups = (["Live", "Friends"] as const).map((title) => ({
     title, people: (shownFriends ?? []).filter((f) => groupOf(f) === title).sort((a, b) =>
-      (sort === "activity" ? (b.lastPlayed ?? "").localeCompare(a.lastPlayed ?? "") : 0) || a.name.localeCompare(b.name)),
+      (title === "Live" ? (todayOrder(a) ?? 3) - (todayOrder(b) ?? 3) : 0)
+      || (sort === "activity" ? (b.lastPlayed ?? "").localeCompare(a.lastPlayed ?? "") : 0) || a.name.localeCompare(b.name)),
   })).filter((group) => group.people.length > 0);
 
   if (invite && inviteSearch) return <InvitePicker searchOnly taken={invite.taken} onClose={() => setInviteSearch(false)} onInvite={invite.onInvite} onGuest={invite.onGuest} />;

@@ -10,6 +10,7 @@ import { useTripColors } from "~/lib/tripModContext.ts";
 import { Field, WhenField } from "./TripTravelForm.tsx";
 import { GoldBox } from "./GoldBox.tsx";
 import { FlightNumber } from "./FlightNumber.tsx";
+import { showToast } from "~/components/Toast.tsx";
 
 type Load = { status: "loading" } | { status: "off" } | { status: "error"; message: string } | { status: "ok" };
 
@@ -38,7 +39,7 @@ export function TripFlights({ tripId, onClose }: { tripId: string; onClose: () =
     { text: "Delete", style: "destructive", onPress: async () => {
       const r = await apiRaw<{ ok?: boolean; error?: string }>(`/api/golf-trips/${encodeURIComponent(tripId)}/flights/${flight.id}`, { method: "DELETE" });
       if (r.status === 200 && r.body?.ok) setFlights((list) => list.filter((f) => f.id !== flight.id));
-      else Alert.alert("Not deleted", r.status === 0 ? "We couldn't reach the server. Check your connection and try again." : r.body?.error ?? "We couldn't delete this flight. Try again.");
+      else showToast(`Couldn't delete the flight. ${r.status === 0 ? "Check your connection and try again." : r.body?.error ?? "Try again."}`);
     } }]);
 
   return (

@@ -220,14 +220,14 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
   async function invitePlayer(player: RoundPlayer): Promise<boolean> {
     if (sim) return true;
     if (!player.profileId) return false;
-    if (!lobbyLoaded.current) { Alert.alert("Could Not Load Your Setups", "Check your connection and try again."); return false; }
-    if (params.lobbyId && !lobbyId) { Alert.alert("Could Not Load Round", "Return to Play and try opening this round again."); return false; }
-    if (savedTeeAt && (form.scheduledAt ?? null) !== savedTeeAt) { Alert.alert("Save Your Changes", "Save the updated tee time before inviting another player."); return false; }
+    if (!lobbyLoaded.current) { showToast("Couldn't load your setups. Check your connection and try again."); return false; }
+    if (params.lobbyId && !lobbyId) { showToast("Couldn't load the round. Return to Play and try opening it again."); return false; }
+    if (savedTeeAt && (form.scheduledAt ?? null) !== savedTeeAt) { showToast("Save the updated tee time before inviting another player."); return false; }
     const saved = await saveLobby(form);
-    if (!saved.ok) { Alert.alert("Could Not Send Invite", saved.error); return false; }
+    if (!saved.ok) { showToast(`Couldn't send the invite. ${saved.error}`); return false; }
     setLobbyId(saved.body.id);
     const sent = await apiJson("/api/app/play-lobby", { method: "POST", body: { action: "invite", id: saved.body.id, profileId: player.profileId } });
-    if (!sent.ok) { Alert.alert("Could Not Send Invite", sent.error); return false; }
+    if (!sent.ok) { showToast(`Couldn't send the invite. ${sent.error}`); return false; }
     setLobbyPlayers(current => [...current.filter(p => p.profileId !== player.profileId), { profileId: player.profileId!, name: player.name, status: "invited", photo: null }]);
     return true;
   }
@@ -323,7 +323,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
         const reply = await apiJson(`/api/rounds/shared/${encodeURIComponent(live.id)}`, { method: "POST", body: { action } });
         if (reply.ok) await findLive();
         setEnding(false);
-        if (!reply.ok) Alert.alert("That Didn't Work", reply.error || "Try again.");
+        if (!reply.ok) showToast(`Couldn't ${action} the round. ${reply.error || "Try again."}`);
       } },
     ]);
   }
@@ -338,7 +338,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
   }
 
   async function start() {
-    if (params.lobbyId && !lobbyId) { Alert.alert("Could Not Load Round", "Return to Play and try opening this round again."); return; }
+    if (params.lobbyId && !lobbyId) { showToast("Couldn't load the round. Return to Play and try opening it again."); return; }
     const setup = finalSetup();
     if (!setup) return;
     setStarting(true);
@@ -394,7 +394,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
         <WizardNote>{courseDisplayName(unfinished.setup.course.name)} · started {new Date(unfinished.startedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</WizardNote>
         <Pressable accessibilityRole="button" style={styles.textButton} onPress={() => Alert.alert("Start a new round?", "The unfinished round will be deleted.", [
           { text: "Cancel", style: "cancel" },
-          { text: "Start New", style: "destructive", onPress: () => { void savePhoneRound(null).then(() => setUnfinished(null)).catch(() => Alert.alert("Could Not Delete The Round", "Check device storage and try again.")); } },
+          { text: "Start New", style: "destructive", onPress: () => { void savePhoneRound(null).then(() => setUnfinished(null)).catch(() => showToast("Couldn't delete the round. Check device storage and try again.")); } },
         ])}>
           <Text style={styles.textButtonText}>Start A New Round</Text>
         </Pressable>
@@ -483,7 +483,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
         <LiftedBox outline="none" style={styles.lobby} contentStyle={styles.lobbyContent}>
           <Text style={styles.playerCount} accessibilityLabel={`${size} of 5 players`}>{size}/5</Text>
 
-          <PlayersEditor tees={course && !course.custom && course.tees.length ? course.tees : undefined} myTee={form.tee} onMyTee={(t) => set({ tee: t })} myName={myName} myPhoto={myPhoto} hostNote={form.scoring === "keeper" ? "Scorekeeper" : "Host"} players={form.players} guests={form.guests} invitePlayer={invitePlayer} invitationStatus={Object.fromEntries(lobbyPlayers.map(p => [p.profileId, { status: p.status, photo: p.photo }]))} onPlayers={(players) => { const removed = form.players.filter(p => p.profileId && !players.some(next => next.profileId === p.profileId)); if (lobbyId && removed.length) { void (async () => { for (const player of removed) { const result = await apiJson("/api/app/play-lobby", { method: "POST", body: { action: "remove", id: lobbyId, profileId: player.profileId } }); if (!result.ok) { Alert.alert("Could Not Remove Player", result.error); return; } } set({ players, teams: [] }); })(); } else set({ players, teams: [] }); }} onGuests={(guests) => set({ guests, teams: [] })}
+          <PlayersEditor tees={course && !course.custom && course.tees.length ? course.tees : undefined} myTee={form.tee} onMyTee={(t) => set({ tee: t })} myName={myName} myPhoto={myPhoto} hostNote={form.scoring === "keeper" ? "Scorekeeper" : "Host"} players={form.players} guests={form.guests} invitePlayer={invitePlayer} invitationStatus={Object.fromEntries(lobbyPlayers.map(p => [p.profileId, { status: p.status, photo: p.photo }]))} onPlayers={(players) => { const removed = form.players.filter(p => p.profileId && !players.some(next => next.profileId === p.profileId)); if (lobbyId && removed.length) { void (async () => { for (const player of removed) { const result = await apiJson("/api/app/play-lobby", { method: "POST", body: { action: "remove", id: lobbyId, profileId: player.profileId } }); if (!result.ok) { showToast(`Couldn't remove the player. ${result.error}`); return; } } set({ players, teams: [] }); })(); } else set({ players, teams: [] }); }} onGuests={(guests) => set({ guests, teams: [] })}
             beforePlayer={attesting ? attestSwitch : undefined} {...(def ? { max: Math.max(...def.players), maxNote: `${def.name}: up to ${Math.max(...def.players)} players` } : {})} />
           <View style={styles.settingsTabs} accessibilityRole="tablist">{([['course', 'Course'], ['scoring', 'Scoring'], ['comp', 'Comp']] as const).map(([key, label]) => <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: settingsTab === key }} onPress={() => { if (settingsTab !== key) { tap(); setSettingsTab(key); } }} style={({ pressed }) => [styles.settingsTab, settingsTab === key && styles.settingsTabActive, pressed && styles.settingsTabPressed]}>{settingsTab === key && HAS_LIQUID_GLASS && <GlassView pointerEvents="none" glassEffectStyle="regular" colorScheme="dark" style={styles.settingsTabGlass} />}<Text style={[styles.settingsTabText, settingsTab === key && styles.settingsTabTextActive]}>{label}</Text>{settingsTab === key && <Svg pointerEvents="none" style={styles.settingsTabGlow} viewBox="0 0 100 20" preserveAspectRatio="none"><Defs><RadialGradient id="tabGlow" cx="50%" cy="100%" rx="50%" ry="100%"><Stop offset="0" stopColor={colors.goldBright} stopOpacity={0.4} /><Stop offset="1" stopColor={colors.goldBright} stopOpacity={0} /></RadialGradient></Defs><Ellipse cx="50" cy="20" rx="50" ry="20" fill="url(#tabGlow)" /></Svg>}</Pressable>)}</View>
         </LiftedBox>
@@ -499,7 +499,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
                 const chosen = form.scheduledAt ? new Date(form.scheduledAt) : new Date(Date.now() + 60 * 60_000);
                 const clock = `${String(chosen.getHours()).padStart(2, "0")}:${String(chosen.getMinutes()).padStart(2, "0")}`;
                 const scheduledAt = scheduledPlayInstant(day, clock);
-                if (!scheduledAt) { Alert.alert("Choose Another Time", "That local time does not exist on this date."); return; }
+                if (!scheduledAt) { showToast("Choose another time. That local time doesn't exist on this date."); return; }
                 set({ datePlayed: day, scheduledAt, scheduleTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
               } else set({ datePlayed: day });
             }} right={<Pressable accessibilityRole="button" accessibilityLabel={form.scheduledAt ? "Change tee time" : "Choose tee time, currently Now"} onPress={event => { event.stopPropagation(); setTimeOpen(true); }} style={styles.teeTimeButton}><Text style={styles.teeTimeText}>{form.scheduledAt ? new Date(form.scheduledAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : "Now"}</Text></Pressable>} />
@@ -507,7 +507,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
               <WizardNote>{`Changes use this device's time zone (${Intl.DateTimeFormat().resolvedOptions().timeZone}).`}</WizardNote>
               <Pressable accessibilityRole="button" onPress={() => { set({ datePlayed: dayText(new Date()), scheduledAt: null, scheduleTimeZone: null }); setTimeOpen(false); }} style={styles.teeNow}><Text style={styles.teeTimeText}>Now</Text></Pressable>
               <DateTimePicker value={form.scheduledAt ? new Date(form.scheduledAt) : new Date(Date.now() + 60 * 60_000)} mode="time" display={Platform.OS === "ios" ? "spinner" : "default"} themeVariant="dark" onChange={(event, value) => {
-                if (value && event.type !== "dismissed") { const clock = `${String(value.getHours()).padStart(2, "0")}:${String(value.getMinutes()).padStart(2, "0")}`; const scheduledAt = scheduledPlayInstant(form.datePlayed, clock); if (!scheduledAt) { Alert.alert("Choose Another Time", "That local time does not exist on this date."); return; } set({ scheduledAt, scheduleTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }); }
+                if (value && event.type !== "dismissed") { const clock = `${String(value.getHours()).padStart(2, "0")}:${String(value.getMinutes()).padStart(2, "0")}`; const scheduledAt = scheduledPlayInstant(form.datePlayed, clock); if (!scheduledAt) { showToast("Choose another time. That local time doesn't exist on this date."); return; } set({ scheduledAt, scheduleTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }); }
                 if (Platform.OS !== "ios") setTimeOpen(false);
               }} />
             </SetupSheet>}

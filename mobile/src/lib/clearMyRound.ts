@@ -1,6 +1,7 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { Alert } from "react-native";
 import { apiJson } from "~/lib/api.ts";
+import { showToast } from "~/components/Toast.tsx";
 
 /** The server's "one open round at a time" refusal (supabase/shared_round_one_live.sql). */
 export const ALREADY_IN_ROUND = /already in a round/i;
@@ -31,6 +32,6 @@ export async function clearMyRoundToJoin(): Promise<boolean> {
     { text: "Delete Round", style: "destructive", value: true },
   ]))) return false;
   const reply = await apiJson(`/api/rounds/shared/${encodeURIComponent(id)}`, { method: "POST", body: { action: host ? "delete" : "leave" } });
-  if (!reply.ok) { Alert.alert(`Couldn't ${host ? "Delete" : "Leave"}`, reply.error || "Try again."); return false; }
+  if (!reply.ok) { showToast(`Couldn't ${host ? "delete" : "leave"} the round. ${reply.error || "Try again."}`); return false; }
   return true;
 }

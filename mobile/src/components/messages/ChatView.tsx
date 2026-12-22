@@ -5,6 +5,7 @@ import { DM_MAX_LENGTH, type DmMessage, type DmThread } from "@/lib/platform/dir
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { apiJson } from "~/lib/api.ts";
 import { colors, fonts, gutter, minTap, withAlpha } from "~/lib/theme.ts";
+import { showToast } from "~/components/Toast.tsx";
 
 /**
  * One chat (project_specs.md "Feature: Messages", 2026-12-01): my bubbles on the right (gold), theirs on the left,
@@ -59,7 +60,7 @@ export function ChatView({ thread, send, loadOlder, act, onGone, renderInvite }:
     { text: "Cancel", style: "cancel" },
     { text: "Report", style: "destructive", onPress: async () => {
       const reply = await apiJson("/api/app/messages/report", { method: "POST", body: { messageId: message.id } });
-      Alert.alert(reply.ok ? "Thanks. We'll take a look." : reply.error || "Couldn't report. Try again.");
+      showToast(reply.ok ? "Thanks. We'll take a look." : reply.error || "Couldn't report. Try again.");
     } },
   ]);
 

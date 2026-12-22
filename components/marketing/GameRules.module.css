@@ -44,7 +44,7 @@
 
 /* Library groups + jump links (owner 2026-12-13) */
 .jump{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
-.jump a{border:1px solid #e2d79570;border-radius:99px;padding:6px 14px;font-size:14px;color:var(--paper)!important}
+.jump a{border:1px solid #c9a86e70;border-radius:99px;padding:6px 14px;font-size:14px;color:var(--paper)!important}
 .group{margin-top:8px;scroll-margin-top:16px}
 .group+.group{margin-top:40px}
 .group h2{font-size:clamp(26px,6vw,34px)!important;margin:0 0 4px!important}

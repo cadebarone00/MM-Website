@@ -1,5 +1,5 @@
 /* HQ keeps its light page; its colors point at the shared Balata tokens. The focus ring uses the darker HQ gold here because champagne gold is too faint on the light page; the dark sidebar uses champagne gold. Maroon Masters mod below stays maroon. */
-.shell,.look{--balata-focus:#9b782d;--hq-green:var(--balata-ink);--hq-ivory:var(--balata-ivory);--hq-gold:#c4a465;--hq-ink:#20352b;--hq-muted:#637068;--hq-line:#e1e5de;--hq-surface:#fff;background:#f7f8f4;color:var(--hq-ink);font:400 14px/1.5 var(--font-barlow),Arial,sans-serif;isolation:isolate}
+.shell,.look{--balata-focus:#9b782d;--hq-green:var(--balata-ink);--hq-ivory:var(--balata-ivory);--hq-gold:#c9a86e;--hq-ink:#20352b;--hq-muted:#637068;--hq-line:#e1e5de;--hq-surface:#fff;background:#f7f8f4;color:var(--hq-ink);font:400 14px/1.5 var(--font-barlow),Arial,sans-serif;isolation:isolate}
 .shell{display:flex;min-height:100dvh}
 .sidebar,.mobileNav{--balata-focus:var(--balata-gold)}
 .look[data-mod="maroon-masters"]{--hq-green:#500001}

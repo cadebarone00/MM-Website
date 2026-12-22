@@ -181,7 +181,7 @@ export function opponentLabel(names: string[]): string {
  */
 export type LiveLook = "balata" | "maroonMasters";
 export const LIVE_LOOKS: Record<LiveLook, { card: string; gold: string; text: string; badgeFill: string; badgeText: string }> = {
-  balata: { card: "#123c2d", gold: "#e2d795", text: "#fbf8f1", badgeFill: "#fbf8f1", badgeText: "#123c2d" },
+  balata: { card: "#123c2d", gold: "#c9a86e", text: "#fbf8f1", badgeFill: "#fbf8f1", badgeText: "#123c2d" },
   maroonMasters: { card: "#3a0b11", gold: "#dcc495", text: "#ffffff", badgeFill: "#fbf8f1", badgeText: "#4a0f1c" },
 };
 

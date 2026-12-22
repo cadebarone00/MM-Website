@@ -7,6 +7,7 @@ import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
 import { withdrawalRound } from "@/lib/platform/roundMoments";
 import type { TripRoundScoring } from "@/lib/platform/tripScoring";
 import { apiRaw } from "./api.ts";
+import { showToast } from "~/components/Toast.tsx";
 
 /**
  * Withdrawn (WD), Round Moments Step 5c (project_specs.md "Step 5 plan", owner 2026-12-16/17): the organizer's steps,
@@ -56,7 +57,7 @@ export function askWithdraw({ tripId, name, profileId, info, remove = false, onD
       else onDone(true);
       return;
     }
-    Alert.alert("Couldn't save that", reply.status === 0 ? "Check your connection." : reply.body?.error || "Try again.");
+    showToast(`Couldn't save that. ${reply.status === 0 ? "Check your connection." : reply.body?.error || "Try again."}`);
     onDone(false);
   };
   const matchChoice = () => info.inMatch
@@ -83,7 +84,7 @@ export function askWithdraw({ tripId, name, profileId, info, remove = false, onD
 export async function undoWithdraw(tripId: string, profileId: string): Promise<boolean> {
   const reply = await apiRaw<{ ok?: boolean; error?: string }>(`/api/golf-trips/${encodeURIComponent(tripId)}/withdrawals`, { method: "POST", body: { profileId, undo: true } });
   if (reply.status >= 200 && reply.status < 300 && reply.body?.ok) return true;
-  Alert.alert("Couldn't undo it", reply.body?.error || "Try again.");
+  showToast(`Couldn't undo it. ${reply.body?.error || "Try again."}`);
   return false;
 }
 
@@ -108,8 +109,8 @@ function offerCountOneLess(tripId: string, profileId: string, fromRound: number,
       if (latest.status === 200 && latest.body?.values && Number.isInteger(latest.body.revision)) {
         const values = { ...latest.body.values, ...withCounts(latest.body.values, plan) };
         const reply = await apiRaw<{ ok?: boolean; error?: string }>(path, { method: "PUT", body: { values, revision: latest.body.revision, writeId: Crypto.randomUUID() } });
-        if (!(reply.status === 200 && reply.body?.ok)) Alert.alert("Couldn't change the count", reply.body?.error || "Change it in the round's settings.");
-      } else Alert.alert("Couldn't change the count", "Change it in the round's settings.");
+        if (!(reply.status === 200 && reply.body?.ok)) showToast(`Couldn't change the count. ${reply.body?.error || "Change it in the round's settings."}`);
+      } else showToast("Couldn't change the count. Change it in the round's settings.");
       done();
     })() },
   ]);

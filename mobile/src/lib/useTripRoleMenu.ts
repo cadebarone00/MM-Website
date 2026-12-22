@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Alert } from "react-native";
 import * as Crypto from "expo-crypto";
 import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
 import { acceptedMembers } from "@/lib/platform/golfTripMembers";
@@ -7,6 +6,7 @@ import { draftBoardFor, type TeamDraftResponse } from "@/lib/platform/teamDraftP
 import { teamsAreSaved } from "@/lib/platform/teamsSaved";
 import { teamDraftTeamCount } from "@/lib/platform/teamDraft";
 import type { HoldAction } from "~/components/HoldMenu.tsx";
+import { showToast } from "~/components/Toast.tsx";
 import { apiRaw } from "./api.ts";
 import { captainPatch, tripRoleOptions, type RoleAction } from "./tripRoleOptions.ts";
 
@@ -62,7 +62,7 @@ export function useTripRoleMenu({ trip, values, viewer, coCaptains, onChanged }:
         if (!(r.status >= 200 && r.status < 300 && r.body?.ok)) error = r.status === 0 ? "You're offline. Try again." : r.body?.error ?? `Could not update ${action.kind === "coCaptain" ? "co-captain" : "co-organizer"}.`;
       }
     } finally { setBusy(false); }
-    if (error) { Alert.alert("Couldn't change that", error); return; }
+    if (error) { showToast(`Couldn't change that. ${error}`); return; }
     if (action.kind === "coOrganizer") loadCoOrganizers();
     onChanged();
   };

@@ -24,6 +24,7 @@ import { allScoresEntered, inconsistentPuttHoles } from "~/lib/scoringCompletene
 import type { MyStats } from "~/lib/useRoundScoring.ts";
 import { colors, maroonMastersColors, fonts, radius, withAlpha } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
+import { showToast } from "~/components/Toast.tsx";
 
 type Person = { key: string; name: string; strokes: (number | null)[] };
 const tap = () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); };
@@ -142,7 +143,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
     if (game?.id === "balata_press" && gameFits) {
       const group = (gamePeople ?? people).map(p => (cardPeople ?? people).find(q => q.key === p.key));
       const teams = group.length === 2 ? [0, 1] : (game.teams ?? [0, 0, 1, 1]);
-      if (group.some(p => !p) || ![2, 4].includes(group.length) || teams.filter(t => t === 0).length !== group.length / 2 || teams.filter(t => t === 1).length !== group.length / 2) { Alert.alert("Check teams", "Balata Press needs two equal sides."); return; }
+      if (group.some(p => !p) || ![2, 4].includes(group.length) || teams.filter(t => t === 0).length !== group.length / 2 || teams.filter(t => t === 1).length !== group.length / 2) { showToast("Check teams. Balata Press needs two equal sides."); return; }
       const result = scorePressRound({ holes: order, scores: group.map(p => p!.strokes), teams, decisions: inputs.map(i => i?.balataPress) });
       if (result.awaiting) { Alert.alert(result.awaiting === "decision" ? "Choose bank or press" : "Missing scores", `Complete hole ${result.nextHole! + 1} before finishing.`, [{ text: "Go Back", onPress: () => backTo(result.nextHole!) }]); return; }
     }

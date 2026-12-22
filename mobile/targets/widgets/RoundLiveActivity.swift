@@ -209,7 +209,7 @@ struct Look {
   let badgeFill: Color
   let badgeText: Color
 
-  static let balata = Look(card: Color(hex: "#123c2d"), gold: Color(hex: "#e2d795"), text: Color(hex: "#fbf8f1"),
+  static let balata = Look(card: Color(hex: "#123c2d"), gold: Color(hex: "#c9a86e"), text: Color(hex: "#fbf8f1"),
                            badgeFill: Color(hex: "#fbf8f1"), badgeText: Color(hex: "#123c2d"))
   static let maroonMasters = Look(card: Color(hex: "#3a0b11"), gold: Color(hex: "#dcc495"), text: Color.white,
                                   badgeFill: Color(hex: "#fbf8f1"), badgeText: Color(hex: "#4a0f1c"))

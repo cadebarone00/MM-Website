@@ -1,6 +1,6 @@
 import React, { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
-import { Alert, Animated, PanResponder, Pressable, ScrollView as NativeScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, PanResponder, Pressable, ScrollView as NativeScrollView, StyleSheet, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { SheetDragContext } from "~/components/dragToClose.ts";
 import { labelTops, lengthOf, pointAt, stepPath, stepPoints, type Pt } from "~/lib/predictChart.ts";
@@ -19,6 +19,7 @@ import { EmptyMoneyBag } from "~/components/trips/EmptyMoneyBag.tsx";
 import { apiRaw } from "~/lib/api.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, withAlpha, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
+import { showToast } from "~/components/Toast.tsx";
 
 type Candle = { outcome: number; t: string; o: number; h: number; l: number; c: number; v: number };
 type Bar = { t: number; o: number; h: number; l: number; c: number; v: number };
@@ -152,7 +153,7 @@ export function PredictBetSheet({ tripId, title, category, when: startsAt, h2h, 
       .then(({ status, body }) => {
         setLogLoading(false);
         if (status === 200 && Array.isArray(body?.entries)) setLog(body.entries);
-        else { setLog(null); Alert.alert("Couldn't load the bets", status === 0 ? "Check your connection." : body?.error || "Try again."); }
+        else { setLog(null); showToast(`Couldn't load the bets. ${status === 0 ? "Check your connection." : body?.error || "Try again."}`); }
       });
   };
   const sideOf = (e: { key: string; outcome: number }) => {
