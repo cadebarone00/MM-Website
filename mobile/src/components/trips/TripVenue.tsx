@@ -170,11 +170,11 @@ export function VenuePlaceCard({ place: p, origin, saved, added, likers = null, 
         Shadows only draw outside views that don't clip, so the two shadow views wrap the clipping picture. */}
     <View style={[styles.pictureShell, styles.pictureShadow]}><View style={[styles.pictureShell, lift.tightShadow]}>
     <View style={styles.picture}>
-      <LinearGradient pointerEvents="none" colors={["#7a2a3e", "#4a1525", "#2b0a14"]} locations={[0, 0.6, 1]} start={{ x: 0.3, y: 0 }} end={{ x: 0.7, y: 1 }} style={StyleSheet.absoluteFill} />
+      <LinearGradient pointerEvents="none" colors={colors === defaultColors ? [colors.control, colors.tripTileTop, colors.tripTileLow] : ["#7a2a3e", "#4a1525", "#2b0a14"]} locations={[0, 0.6, 1]} start={{ x: 0.3, y: 0 }} end={{ x: 0.7, y: 1 }} style={StyleSheet.absoluteFill} />
       <SymbolView name={ICONS[p.category]} size={40} tintColor="rgba(251,248,241,0.55)" />
       <Text style={styles.distance}>{distanceLabel(distanceMiles(origin, p))}</Text>
       <Pressable accessibilityRole="button" accessibilityState={{ selected: saved }} accessibilityLabel={saved ? `Unsave ${p.name}` : `Save ${p.name}`} onPress={onSave} hitSlop={4} style={styles.heart}>
-        <SymbolView name={saved ? "heart.fill" : "heart"} size={18} tintColor="#7a2a3e" />
+        <SymbolView name={saved ? "heart.fill" : "heart"} size={18} tintColor={colors === defaultColors ? colors.control : "#7a2a3e"} />
       </Pressable>
       {likers && likers.length > 0 && <LikedBy likers={likers} />}
     </View>
@@ -322,7 +322,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   // The picture runs edge to edge and starts each card, so it separates one place from the next (no divider lines).
   card: { paddingBottom: 30 },
   picture: { height: 90, borderRadius: radius.card, overflow: "hidden", alignItems: "center", justifyContent: "center" },
-  pictureShell: { borderRadius: radius.card, backgroundColor: "#2b0a14" },
+  pictureShell: { borderRadius: radius.card, backgroundColor: colors === defaultColors ? colors.tripTileLow : "#2b0a14" },
   pictureShadow: { shadowColor: colors.black, shadowOpacity: 0.35, shadowRadius: 8, shadowOffset: { width: 0, height: 5 }, elevation: 6 },
   distance: { position: "absolute", left: gutter, bottom: 10, paddingVertical: 5, paddingHorizontal: 10, borderRadius: radius.pill, overflow: "hidden", backgroundColor: withAlpha(colors.cream, 0.92), fontFamily: fonts.bold, fontSize: 12, color: colors.page },
   heart: { position: "absolute", right: gutter, top: 10, width: 36, height: 36, borderRadius: 18, backgroundColor: withAlpha(colors.cream, 0.92), alignItems: "center", justifyContent: "center" },
@@ -363,7 +363,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   rating: { alignItems: "flex-end", gap: 3, paddingTop: 2 },
   // Under the heart (heart: top 10, 36 tall). Each avatar sits in a thin ring of the picture's maroon so the overlaps read.
   likers: { position: "absolute", right: gutter, top: 52, flexDirection: "row" },
-  likerRing: { borderRadius: (LIKER + 3) / 2, borderWidth: 1.5, borderColor: "#4a1525" },
+  likerRing: { borderRadius: (LIKER + 3) / 2, borderWidth: 1.5, borderColor: colors === defaultColors ? colors.tripTileTop : "#4a1525" },
   likerOverlap: { marginLeft: -9 },
   likerMore: { width: LIKER + 3, height: LIKER + 3, alignItems: "center", justifyContent: "center", backgroundColor: withAlpha(colors.cream, 0.92) },
   likerMoreText: { fontFamily: fonts.bold, fontSize: 11, color: colors.page },

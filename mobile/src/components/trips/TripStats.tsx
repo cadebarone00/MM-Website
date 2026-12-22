@@ -180,15 +180,15 @@ function BestWorst({ name, shown, edge }: { name: string; shown: string; edge: s
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   // TestFlight look (website GolfTripStats.module.css, compact pass): all Spectral (owner 2026-12-22: Barlow retired).
-  box: { marginHorizontal: gutter, padding: 16, gap: 10, borderRadius: 20, borderWidth: 1, borderColor: withAlpha(colors.gold, 0.3), backgroundColor: "#2d0a0c" },
+  box: { marginHorizontal: gutter, padding: 16, gap: 10, borderRadius: 20, borderWidth: 1, borderColor: withAlpha(colors.gold, 0.3), backgroundColor: colors === defaultColors ? colors.boardBottom : "#2d0a0c" },
   title: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
   muted: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.boardInk },
   heading: { marginTop: 14, marginBottom: 6, fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.8, color: ink(0.6), textTransform: "uppercase" },
   switch: { flexDirection: "row", gap: 4, borderRadius: radius.control, padding: 3, backgroundColor: withAlpha(colors.white, 0.06) },
   switchItem: { flex: 1, minHeight: 30, alignItems: "center", justifyContent: "center", borderRadius: 9 },
   switchText: { fontFamily: fonts.bold, fontSize: 12, color: ink(0.75) },
-  on: { backgroundColor: "#dcc495" },
-  onText: { color: "#2a0d16" },
+  on: { backgroundColor: colors.avatarGold },
+  onText: { color: colors === defaultColors ? colors.ink : "#2a0d16" },
   ranked: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 28, paddingHorizontal: 6, borderRadius: radius.chip },
   stripe: { backgroundColor: withAlpha(colors.white, 0.04) },
   rank: { width: 20, textAlign: "right", fontFamily: fonts.semibold, fontSize: 13, color: ink(0.5) },

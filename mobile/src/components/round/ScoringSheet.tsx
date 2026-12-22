@@ -516,7 +516,8 @@ const makeScoringStyles = (theme: typeof colors) => {
   next: { alignSelf: "center", width: "74%", height: 46, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: colors.control },
   nextText: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
   off: { opacity: 0.4 },
-  finishDisabled: { backgroundColor: "#a9a9a9", opacity: 0.6 },
+  // Disabled = the same button at half strength (DESIGN.md: disabled 0.5), not a grey.
+  finishDisabled: { opacity: 0.5 },
   pressed: { opacity: 0.85 },
   card: { borderRadius: radius.control, borderWidth: 1, borderColor: colors.sheetLineSoft, backgroundColor: colors.sheetGlass },
   cardRow: { flexDirection: "row", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.sheetLineSoft },

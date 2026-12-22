@@ -24,11 +24,12 @@
 
 - Website gold: fixed 2026-12-22. One brass gold on the site, emails, notifications and the lock-screen widget, same as the app.
 
-**Still open:**
-- 13: fixed 2026-12-22. maroon900/950 → `page`, maroon700 → `raised`, maroon500 → `control` (433 uses). This is ready for team palettes.
-- 14 (unused cream sheet tokens).
-- 15 (`GoldBox` and the unused `HangingPanel`; deleting a saved style needs an owner OK).
-- A few colours with no exact token: the disabled Finish grey `#a9a9a9`, the TripVenue picture maroons, the TripStats box maroons.
+**Closed 2026-12-22 (second pass):**
+- 14: the cream sheet tokens are in use now (ScoringSheet's Balata Press panel).
+- 15: `GoldBox` stays on purpose. It does real work (splits outer spacing from inner layout, 48 files) and isn't a duplicate. `HangingPanel` stays saved (owner).
+- The disabled Finish button is no longer grey; it's the same button at half strength, like every disabled button.
+- The TripVenue picture tiles and the TripStats box are green in the app and keep their exact maroon on Maroon Masters.
+- TripStats' scoring-mix chart colours (eagle / birdie / bogey / double) are a deliberate data palette and stay.
 
 ---
 
