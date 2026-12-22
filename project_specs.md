@@ -14207,3 +14207,10 @@ First implementation: authenticated existing dashboard route, existing insight c
 
 ## Welcome screen: quiet luxury sign-in (owner 2026-12-21) — BUILT 2026-12-21 (uncommitted)
 **Side:** App. `mobile/src/app/start.tsx`: Codex's coastal links picture (copied to mobile/assets/images/coastal-morning.webp from public/images/clubhouse/) fills the top two-thirds and melts into the page green; "Welcome to Balata" (no extra words, no slider dots); long fully rounded Liquid Glass pills 16pt from each edge: Log in, Sign up with Email. Apple / Google pills left out until that sign-in works in the app (owner: set it up for release). Replaces the Christmas landing on this screen now (owner choice); the Log in / Sign up pages themselves are unchanged. Under-13 notice kept. One shared `WelcomeView` (mobile/src/components/auth/WelcomeView.tsx) used by start.tsx AND the sign-up simulator (/dev/signup-sim), so the sim shows the real screen. Done = types + tests pass; owner checks on phone.
+
+## Log in, Sign up + sign-up steps: quiet luxury (owner 2026-12-21, items 1 + 2) — BUILT 2026-12-21 (uncommitted)
+**Side:** App. Same look as the new Welcome, Christmas removed from these screens (the app is released after Christmas; the Christmas icon / loading screen stay).
+- `AuthFrame` (every /start/* and /onboarding/* page, and the sign-up simulator): green page, a slim coastal-links photo strip under the clock (green wash so the wordmark reads, melting into the green), hairline progress line, Spectral semibold title; fields = soft see-through boxes, rounded 16, hairline cream edge, gold edge while typing. Code boxes, birthday box + wheel and the photo circle match.
+- `Button variant="glass"`: the long Liquid Glass pill (54pt, fully rounded, cream words; soft cream pill without Liquid Glass). Used on Welcome, every Log in / Sign up / sign-up step page, account status page and the simulator.
+- Profile Created!: one shared `CreatedView` (app + simulator) with the living light drifting behind it and a glass Let's go.
+- Done = types + tests pass; owner checks in the sign-up simulator and on the phone.
