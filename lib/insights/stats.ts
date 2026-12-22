@@ -23,6 +23,7 @@ const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 const avg = (values: number[]) => values.length ? sum(values) / values.length : null;
 const pct = (part: number, whole: number) => whole ? (part / whole) * 100 : null;
 const round1 = (n: number | null) => n === null ? null : Math.round(n * 10) / 10;
+const round2 = (n: number | null) => n === null ? null : Math.round(n * 100) / 100;
 const kindOf = (h: Hole): ScoreKind => { const d = h.strokes - h.par; return d <= -2 ? "eagle" : d === -1 ? "birdie" : d === 0 ? "par" : d === 1 ? "bogey" : d === 2 ? "double" : "triple"; };
 const toPar = (r: Round) => sum(r.holes.map((h) => h.strokes - h.par));
 const hasPar = (h: Hole) => typeof h.par === "number" && Number.isFinite(h.par) && h.par > 0;
@@ -75,7 +76,7 @@ export function insights(all: Round[], f: InsightsFilter) {
 
   // Scoring
   const mix = Object.fromEntries(SCORE_KINDS.map((k) => [k, parHoles.filter((h) => kindOf(h) === k).length])) as Record<ScoreKind, number>;
-  const byPar = ([3, 4, 5] as const).map((par) => { const on = holes.filter((h) => h.par === par); return { par, holes: on.length, averageToPar: round1(avg(on.map((h) => h.strokes - h.par))) }; });
+  const byPar = ([3, 4, 5] as const).map((par) => { const on = holes.filter((h) => h.par === par && Number.isFinite(h.strokes) && h.strokes > 0); return { par, holes: on.length, averageToPar: round2(avg(on.map((h) => h.strokes - h.par))) }; });
   const front = parHoles.filter((h) => h.number <= 9), back = parHoles.filter((h) => h.number > 9);
   const byHole = Array.from({ length: 18 }, (_, i) => { const on = parHoles.filter((h) => h.number === i + 1); return { hole: i + 1, played: on.length, averageToPar: round1(avg(on.map((h) => h.strokes - h.par))) }; });
   let bounceChances = 0, bounceBacks = 0;

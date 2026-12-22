@@ -39,12 +39,22 @@ test("scoring: averages, score mix, par 3/4/5, front and back, bounce-backs", ()
   assert.deepEqual([s.scoring.mix.birdie, s.scoring.mix.bogey, s.scoring.mix.par], [2, 1, 33]);
   assert.equal(s.scoring.bounceBackPct, 100);
   assert.equal(s.scoring.bogeyFreeRounds, 1);
-  assert.equal(s.scoring.byPar.find((p) => p.par === 3)!.averageToPar, round1(-1 / 8));
+  assert.equal(s.scoring.byPar.find((p) => p.par === 3)!.averageToPar, Math.round(-1 / 8 * 100) / 100);
   assert.equal(s.scoring.frontNine, -0.5, "front: -1 over two rounds = -0.5 per nine");
   assert.equal(s.scoring.backNine, 0);
   assert.equal(s.overview.lowestNine, 35);
 });
 const round1 = (n: number) => Math.round(n * 10) / 10;
+
+test("par averages distinguish under, over, even and unrecorded scores", () => {
+  const s = insights([round("a", "2026-01-01", [hole(1, 3, 2), hole(2, 3, 3), hole(3, 4, 5), hole(4, 4, 0), hole(5, 5, 5)])], ALL);
+  assert.deepEqual(s.scoring.byPar, [
+    { par: 3, holes: 2, averageToPar: -0.5 },
+    { par: 4, holes: 1, averageToPar: 1 },
+    { par: 5, holes: 1, averageToPar: 0 },
+  ]);
+  assert.equal(insights([round("b", "2026-01-01", [])], ALL).scoring.byPar[0].averageToPar, null);
+});
 
 test("off the tee, approach, putting: only tracked holes count; misses by direction; scrambling", () => {
   const tracked = evenPar("t", "2026-02-01", (h) => ({

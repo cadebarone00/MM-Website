@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { ProfileHistoryRound } from "./playerRoundsRows";
-import { marginOutcomes, ACE_CHANCE_PER_PAR3, UPSET_SHARE, BETS, betAllowed, holeInOneChance, priceTrip, type Market, type TripSetup } from "./predictBets";
+import { marginOutcomes, ACE_CHANCE_PER_PAR3, UPSET_SHARE, BETS, betAllowed, fixedPointsTotal, holeInOneChance, priceTrip, type Market, type TripSetup } from "./predictBets";
 
 const PAR = [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5];
 const course = { par: PAR, rating: 72, slope: 113 };
@@ -444,4 +444,15 @@ test("Team Winner carries each team's average final points (the team box's PROJE
   const [a, b] = team.expected!;
   assert.ok(Math.abs(a + b - 4) < 1e-6, `every point is won by someone: ${a} + ${b} = 4`);
   assert.ok(a > b, "the stronger team is projected ahead");
+});
+
+test("Team Winner carries the points both teams share, when it never changes (Team Head To Head's Points box)", () => {
+  const all = priceTrip(teamTrip, 2000, 7);
+  const team = all.find((m) => m.bet === "teamWinner" && !m.span) as Extract<Market, { kind: "outcomes" }>;
+  assert.equal(team.pointsTotal, 4, "the whole trip's points");
+  const day = all.find((m) => m.bet === "teamWinner" && m.span?.kind === "session") as Extract<Market, { kind: "outcomes" }> | undefined;
+  if (day) assert.ok(day.pointsTotal === undefined || day.pointsTotal > 0, "a round's own share of the points");
+  assert.equal(fixedPointsTotal([[2.5, 1.5], [4, 0], [0.5, 3.5]]), 4);
+  assert.equal(fixedPointsTotal([[2, 1], [4, 0]]), undefined, "a total that changes: no Points box");
+  assert.equal(fixedPointsTotal([]), undefined);
 });

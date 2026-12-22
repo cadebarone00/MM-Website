@@ -158,9 +158,19 @@ export function roundsDone(setup: TripSetup): boolean[] {
   return setup.rounds.map((round, r) => setup.players.length > 0 && setup.players.every((p) =>
     setup.live?.roundTotals?.[p.id]?.[r] != null || round.course.par.every((_, h) => setup.live?.holes?.[p.id]?.[r]?.[h] != null)));
 }
+/** The team points both teams share, when every simulated run hands out the same total (to the half point); else undefined. */
+export function fixedPointsTotal(runs: readonly (readonly (number | undefined)[])[]): number | undefined {
+  if (!runs.length) return undefined;
+  const totals = new Set(runs.map((run) => Math.round(((run[0] ?? 0) + (run[1] ?? 0)) * 2) / 2));
+  return totals.size === 1 ? [...totals][0] : undefined;
+}
+
 type MarketBody =
   | { bet: BetId; kind: "outcomes"; outcomes: Outcome[]; /** A round's bet (e.g. Low Round): which round. */ round?: number;
-      /** Team Winner on a points trip (owner 2026-12-21, the team box's PROJECTED): each team's average final points over every simulated trip. */ expected?: [number, number] }
+      /** Team Winner on a points trip (owner 2026-12-21, the team box's PROJECTED): each team's average final points over every simulated trip. */ expected?: [number, number];
+      /** Team Winner on a points trip: the points both teams share, when every simulated trip hands out the same total (owner
+       *  2026-12-22: Team Head To Head's Points box reads each spread line as a team's points; unset = no Points box). */
+      pointsTotal?: number }
   | { bet: BetId; kind: "twoSided"; most: Outcome[]; least: Outcome[]; round?: number }
   | { bet: BetId; kind: "ladder"; lines: LadderLine[] }
   | { bet: BetId; kind: "spread"; teams: [string, string]; lines: { spread: number; chanceA: number }[]; defaultSpread: number }
@@ -518,7 +528,7 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
     markets.push({ bet: "teamWinner", kind: "outcomes", outcomes: [
       { id: "team0", label: setup.teamNames[0], chance: a / n }, { id: "team1", label: setup.teamNames[1], chance: b / n },
       ...(tie ? [{ id: "tie", label: "Tie", chance: tie / n }] : [])],
-      ...(setup.teamStrokes ? {} : { expected: [0, 1].map((t) => Math.round(teamPoints.reduce((sum, run) => sum + (run[t] ?? 0), 0) / Math.max(1, teamPoints.length) * 100) / 100) as [number, number] }) });
+      ...(setup.teamStrokes ? {} : { expected: [0, 1].map((t) => Math.round(teamPoints.reduce((sum, run) => sum + (run[t] ?? 0), 0) / Math.max(1, teamPoints.length) * 100) / 100) as [number, number], pointsTotal: fixedPointsTotal(teamPoints) }) });
     // Spreads in half points (no pushes): Team A -1.5 = A wins by 2 or more.
     const maxPts = Math.max(1, ...margins.map(Math.abs));
     const lines = [];
@@ -779,9 +789,10 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
         : rs.reduce((a, r) => a + (roundTeam[r][s]?.[0] ?? 0) - (roundTeam[r][s]?.[1] ?? 0), 0));
       let a = 0, b = 0, tie = 0;
       for (const m of margins) { if (m > 0) a++; else if (m < 0) b++; else tie++; }
+      const pointsTotal = strokesHere ? undefined : fixedPointsTotal(Array.from({ length: n }, (_, s) => [0, 1].map((t) => rs.reduce((x, r) => x + (roundTeam[r][s]?.[t] ?? 0), 0))));
       markets.push({ bet: "teamWinner", kind: "outcomes", span, outcomes: [
         { id: "team0", label: setup.teamNames[0], chance: a / n }, { id: "team1", label: setup.teamNames[1], chance: b / n },
-        ...(tie ? [{ id: "tie", label: "Tie", chance: tie / n }] : [])] });
+        ...(tie ? [{ id: "tie", label: "Tie", chance: tie / n }] : [])], ...(pointsTotal !== undefined ? { pointsTotal } : {}) });
       const maxPts = Math.max(1, ...margins.map(Math.abs)), lines = [];
       for (let sp = -Math.ceil(maxPts) - 0.5; sp <= Math.ceil(maxPts) + 0.5; sp += 1) lines.push({ spread: sp, chanceA: margins.filter((m) => m + sp > 0).length / n });
       const useful = lines.filter((l) => l.chanceA > 0.02 && l.chanceA < 0.98), shownLines = useful.length ? useful : lines;

@@ -12,6 +12,68 @@
 - 2026-12-20 Trip scoring sheet shows each hole's yards (from the round's course and tee) on the hole header and the Scorecard tab.
 - **Home round card: smaller course and tee time (owner 2026-12-20, App):** 24 to 19 points.
 
+## Design clean-up: make the app match DESIGN.md — PROPOSED 2026-12-22 (waiting for the owner)
+**Side:** App + Website (no Server, no SQL)
+**What it does / who uses it:** players see one consistent Balata look. The fixes come from `docs/design-inconsistencies.md` (owner 2026-12-22: "just start fixing it all"). The look is not redesigned: `DESIGN.md` is the target, and the match-box leader glow stays exactly as it is.
+**Rules:** no business logic, API or database changes. Only colors, fonts, corners, shared pieces. Each phase ships on its own, gets tested, and is shown before the next starts.
+
+### Phase 1: what players see every round (App)
+1. **Score colors:**
+   - Add `score.under`, `score.even`, `score.over` and `live` colors to `mobile/src/lib/theme.ts`.
+   - Every leaderboard, card and friend card uses them (today it's 4 reds for under par, 5 reds for LIVE).
+2. **One score mark:**
+   - The thin-outline `ScoreMark` becomes a shared piece.
+   - The card view, match detail, profile tabs and Daily board mini strip all use it.
+3. **Minus sign:** every to-par uses `formatToPar` ("−2", never "-2"; "E" for even).
+4. **Maroon leaks in the green app:**
+   - The hard-coded `#c9a86e` gold, the maroon sheet backdrop, the `#2d0a09` match card, the BackButton maroon tint and the Predict maroon glow switch to green-app colors.
+   - The Maroon Masters trip keeps its maroon through `useMaroonMastersMod()`.
+5. **Maroon Masters mod everywhere:** Leaderboard, BoardPages and ScorecardSummary read the trip colors, so the Maroon trip is maroon all the way through.
+
+### Phase 2: one way to build each piece (App)
+6. One leaderboard row (the Round leaderboard style). The Daily board keeps its LED look on purpose.
+7. Sheets:
+   - Every 85% sheet uses SlideUp or AppModal and has no X.
+   - Shorter sheets keep the X.
+   - Raw RN `Modal` is swapped where it's an 85% sheet.
+8. Radius scale: add `sheet 24`, `glassSheet 34`, `matchGlass 22` and `chip 8` to `radius`. Raw corner numbers point at the scale. Sign-in fields go to `control` 12.
+9. Ionicons → SF Symbols in the 8 files that still use them (side menu first).
+10. `GoldBox` folds into `LiftedBox`. The unused `HangingPanel` is deleted (owner OK needed: it's a saved style).
+
+### Phase 3: under the hood (App)
+11. Colors:
+    - Name the repeated colors in `theme.ts` (the ivory see-through fills, LED board colors, scoring sheet creams).
+    - Swap the ~500 hard-coded colors file by file, worst files first.
+12. Type scale:
+    - Add named sizes (8 steps) to `theme.ts` and move screens onto them.
+    - Drop `fontFamily: "System"`.
+    - Every weight gets a Spectral family.
+13. Reduce Motion: sheets, toast, side menu and the loading shimmer respect it. One shared `useReduceMotion`.
+14. One animation set: the standard spring and 3 durations in `theme.ts`.
+15. Errors: in-screen problems use StateSlot or Toast. `Alert.alert` stays only for "are you sure?" questions.
+
+### Phase 4: website (Website)
+16. One Balata token set in `app/globals.css` (the app's green, ivory and gold), replacing the old maroon defaults. `colorSchemes.ts` defaults to green.
+17. The Stats, History and account pages (`Insights.module.css`, 20× `#500001`), `HoleReplay` and `WebsitePlayerDashboard` change from maroon to green.
+18. Marketing, dashboard and HQ use the shared tokens:
+    - One gold focus ring.
+    - 16px mobile gutter everywhere.
+    - Marketing CSS override layers merged.
+    - Labels ≥ 11px.
+
+**Not in scope:** new looks, layout changes, the glass-everywhere idea, Barlow → Spectral beyond what the font rule already says (ask first).
+**Timing:**
+- Phase 1 is small and safe before the Dec 27 freeze.
+- Phases 2–4 touch ~100 files and are safer after the App Store submission (Dec 28), so they don't risk the launch build.
+- Other sessions are editing `TripGolf.tsx`, `TripPredict.tsx`, `PredictBetSheet.tsx` and the website Clubhouse/Insights files right now. Those files wait until that work is committed.
+
+**Done looks like (each phase):**
+- `npx tsc` and the mobile tests pass.
+- The app runs in Expo with no errors.
+- Before/after screenshots of each changed screen.
+- `docs/design-inconsistencies.md` items ticked off.
+- The Design Book page updated.
+
 ## Moving a trip that has started: warn, then reset that round — PROPOSED 2026-12-20 (waiting for the owner)
 **Side:** App + Server + SQL (one new file the owner runs in Supabase)
 **Today:** once any round's day has come, Arrival / Departure can't be changed at all (the app hides the pickers; the database refuses any date change once scoring groups exist).
@@ -14303,4 +14365,4 @@ Owner requested that accepted imported rounds count wherever their recorded tota
 ## My Clubhouse Discover — first research workspace (2026-12-22)
 **Side:** Website + Server
 
-Owner approved: independent trip research, no trip creation or onboarding required, with private individual planning and a later path to create a trip. First slice: signed-in desktop course and location search, course detail and scorecards from existing providers, shortlist and optional multi-day notes kept on this browser under the signed-in profile, editable and clearable. Location results are limited to the existing course library; search by course name uses the existing provider. No invented prices, rankings, reviews, availability or bookings. Account-synced drafts, in-product map, broader destination/place discovery, drag-and-drop, and automatic handoff to app trip creation remain follow-up work. No claims of cross-device or private-encrypted storage. Review: docs/discover-review.md.
+Owner approved: independent trip research, no trip creation or onboarding required, with private individual planning and a later path to create a trip. First slice: signed-in desktop course and location search, course detail and scorecards from existing providers, shortlist and optional multi-day notes kept on this browser under the signed-in profile, editable and clearable. Location results are limited to the existing course library; search by course name uses the existing provider. No invented prices, rankings, reviews, availability or bookings. The optional OpenStreetMap-based map plots library results with recorded coordinates; manual non-course plans and clipboard copying are supported. Account-synced drafts, broader map coverage and destination/place discovery, drag-and-drop, and automatic handoff to app trip creation remain follow-up work. No claims of cross-device or private-encrypted storage. Review: docs/discover-review.md.

@@ -89,8 +89,8 @@ export function WebsiteStats({ golf, filter, tab, sampleQuery }: { golf: Website
         <ul className={styles.legend}>{(Object.keys(SCORE_KIND_LABEL) as ScoreKind[]).map((k) => <li key={k}><i data-kind={k} />{SCORE_KIND_LABEL[k]} <b>{percent(s.scoring.mixPct[k])}</b> <small>({s.scoring.mix[k]})</small></li>)}</ul>
         <Tiles items={[["Birdies per round", num(s.scoring.birdiesPerRound)], ["Bogey-free rounds", String(s.scoring.bogeyFreeRounds)], ["Bounce-back", percent(s.scoring.bounceBackPct), "birdie right after a bogey+"],
           ...s.scoring.byPar.map((p): Tile => [`Par ${p.par}s`, signed(p.averageToPar, 2), `average to par · ${p.holes} holes`]), ["Front 9", signed(s.scoring.frontNine), "average to par"], ["Back 9", signed(s.scoring.backNine), "average to par"]]} />
-        <h3 className={styles.subhead}>Average to par on each hole</h3>
-        <div className={styles.holeBars}>{s.scoring.byHole.map((h) => <div key={h.hole} title={`Hole ${h.hole}: ${signed(h.averageToPar, 2)}`}><span style={{ height: `${Math.min(100, Math.max(4, ((h.averageToPar ?? 0) + 0.5) * 60))}%` }} data-good={(h.averageToPar ?? 0) <= 0 || undefined} /><small>{h.hole}</small></div>)}</div>
+        <h3 className={styles.subhead}>Average to par by hole type</h3>
+        <ParAverageChart values={s.scoring.byPar} />
       </Section>}
       {tab === "tee" && <Section label="03 · OFF THE TEE" title="Driving" note={statsNote(s.offTheTee.rounds)}>
         {s.offTheTee.drives > 0 && <div className={styles.split}><span style={{ flexGrow: s.offTheTee.missLeftPct ?? 0 }}>Left {percent(s.offTheTee.missLeftPct)}</span><span data-hit style={{ flexGrow: s.offTheTee.fairwaysPct ?? 0 }}>Fairway {percent(s.offTheTee.fairwaysPct)}</span><span style={{ flexGrow: s.offTheTee.missRightPct ?? 0 }}>Right {percent(s.offTheTee.missRightPct)}</span></div>}
@@ -120,14 +120,35 @@ export function WebsiteStats({ golf, filter, tab, sampleQuery }: { golf: Website
       {tab === "types" && <Section label="08 · BY TYPE OF ROUND" title="Play, trips, tournaments, leagues">
         <Table head={["Type", "Rounds", "Average", "Best"]} rows={s.sources.map((c) => [c.name, String(c.rounds), num(c.average), c.best === null ? "–" : String(c.best)])} />
       </Section>}
-      {tab === "records" && <Section label="09 · RECORDS" title="Your best moments">
-        <Tiles items={[["Best round", s.records.best ? String(s.records.best.total) : "–", s.records.best ? `${s.records.best.course.name} · ${day(s.records.best.datePlayed)}` : undefined],
+      {tab === "records" && <RecordBoxes items={[["Best round", s.records.best ? String(s.records.best.total) : "–", s.records.best ? `${s.records.best.course.name} · ${day(s.records.best.datePlayed)}` : undefined],
           ["Most birdies in a round", s.records.mostBirdies ? String(s.records.mostBirdies.birdies) : "–", s.records.mostBirdies ? `${s.records.mostBirdies.round.course.name} · ${day(s.records.mostBirdies.round.datePlayed)}` : undefined],
           ["Longest run of pars or better", `${s.records.longestParStreak} holes`], ["Eagles", String(s.records.eagles.length), s.records.eagles[0] ? `Latest: hole ${s.records.eagles.at(-1)!.hole}, ${s.records.eagles.at(-1)!.course}` : undefined],
-          ["Holes-in-one", String(s.records.holesInOne.length), s.records.holesInOne[0] ? `Hole ${s.records.holesInOne[0].hole}, ${s.records.holesInOne[0].course} · ${day(s.records.holesInOne[0].date)}` : undefined]]} />
-      </Section>}
+          ["Holes-in-one", String(s.records.holesInOne.length), s.records.holesInOne[0] ? `Hole ${s.records.holesInOne[0].hole}, ${s.records.holesInOne[0].course} · ${day(s.records.holesInOne[0].date)}` : undefined]]} />}
     </>}
   </DashboardShell>;
+}
+
+function ParAverageChart({ values }: { values: ReturnType<typeof insights>["scoring"]["byPar"] }) {
+  const scale = Math.max(0.1, ...values.map(item => Math.abs(item.averageToPar ?? 0)));
+  const description = values.map(item => `Par ${item.par}: ${item.averageToPar == null ? "no recorded holes" : `${signed(item.averageToPar, 2)} strokes to par, ${item.holes} holes`}`).join("; ");
+  return <figure className={styles.parChart}>
+    <svg viewBox="0 0 600 230" role="img" aria-label={`Average strokes to par per hole. ${description}`}>
+      <line x1="35" x2="565" y1="108" y2="108" className={styles.parZero} />
+      <text x="20" y="112" textAnchor="middle" className={styles.parAxis}>0</text>
+      {values.map((item, i) => {
+        const x = 120 + i * 180;
+        const value = item.averageToPar;
+        const height = value == null ? 0 : Math.abs(value) / scale * 72;
+        return <g key={item.par}>
+          <text x={x} y="20" textAnchor="middle" className={styles.parValue}>{signed(value, 2)}</text>
+          {value != null && value !== 0 && <rect x={x - 25} y={value > 0 ? 108 - height : 108} width="50" height={height} rx="5" className={value > 0 ? styles.parOver : styles.parUnder} />}
+          {value === 0 && <circle cx={x} cy="108" r="4" className={styles.parEven} />}
+          <text x={x} y="210" textAnchor="middle" className={styles.parLabel}>Par {item.par}</text>
+        </g>;
+      })}
+    </svg>
+    <figcaption>Average strokes over or under par per hole</figcaption>
+  </figure>;
 }
 
 /** Round history: every saved round, newest first (open one for the card). */
@@ -152,6 +173,13 @@ export function WebsiteUnfinished({ active }: { active: DashboardArea }) {
 type Tile = [string, string, string?];
 function Tiles({ items }: { items: Tile[] }) {
   return <div className={styles.tiles}>{items.map(([label, value, note]) => <div key={label} className={styles.tile}><p>{label}</p><b>{value}</b>{note && <small>{note}</small>}</div>)}</div>;
+}
+/** Records (owner 2026-12-22): each record in its own glass box, the Clubhouse snapshot look; sizes get mixed later. */
+function RecordBoxes({ items }: { items: Tile[] }) {
+  return <section className={styles.recordsPart} aria-labelledby="records-title">
+    <div className={styles.recordsHead}><p>RECORDS</p><h2 id="records-title">Your best moments</h2></div>
+    <div className={styles.recordBoxes}>{items.map(([label, value, note]) => <article key={label} className={styles.recordBox}><p>{label}</p><strong>{value}</strong><span>{note}</span></article>)}</div>
+  </section>;
 }
 function Section({ label, title, note, children }: { label: string; title: string; note?: string; children: ReactNode }) {
   return <section className={styles.statSection}><div className={site.sectionHeading}><p className={site.eyebrow}>{label}</p><h2>{title}</h2>{note && <p>{note}</p>}</div>{children}</section>;

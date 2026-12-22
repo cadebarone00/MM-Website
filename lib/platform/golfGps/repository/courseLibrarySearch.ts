@@ -2,8 +2,9 @@ import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { libraryIdFromRef, librarySearchWords, libraryRef, type CourseHit } from "../courseRefs";
 import { getCourseLibrary } from "./courseLibrary";
+import { discoverLocation } from "@/lib/website/discoverLocation";
 
-type Row = { id: string; name: string; address: { city?: string; state?: string } | null;
+type Row = { id: string; name: string; address: { city?: string; state?: string } | null; latitude?: number | null; longitude?: number | null;
   golf_course_external_ids: { provider: string; external_id: string }[] | null; golf_holes: { par: number }[] | null };
 
 /**
@@ -29,13 +30,15 @@ export async function searchCourseLibrary(text: string, limit: number): Promise<
 
 /** Search the library's recorded city or state; this is not a radius or provider-wide search. */
 export async function searchCourseLibraryLocation(text: string, limit: number): Promise<CourseHit[]> {
-  const location = text.trim().replace(/[%_,()\\]/g, " ").replace(/\s+/g, " ").slice(0, 80);
+  const { city: location, state } = discoverLocation(text);
   if (location.length < 2) return [];
   const db = createSupabaseServiceRoleClient();
-  const select = "id, name, address, golf_course_external_ids(provider, external_id), golf_holes(par)";
+  const select = "id, name, address, latitude, longitude, golf_course_external_ids(provider, external_id), golf_holes(par)";
+  let cityQuery = db.from("golf_courses").select(select).ilike("address->>city", `%${location}%`);
+  if (state) cityQuery = cityQuery.ilike("address->>state", state);
   const [cities, states] = await Promise.all([
-    db.from("golf_courses").select(select).ilike("address->>city", `%${location}%`).order("name").limit(limit),
-    db.from("golf_courses").select(select).ilike("address->>state", location).order("name").limit(limit),
+    cityQuery.order("name").limit(limit),
+    state ? Promise.resolve({ data: [] as Row[], error: null }) : db.from("golf_courses").select(select).ilike("address->>state", location).order("name").limit(limit),
   ]);
   if (cities.error || states.error) throw new Error("Course location search failed");
   const seen = new Set<string>();
@@ -44,7 +47,7 @@ export async function searchCourseLibraryLocation(text: string, limit: number): 
     seen.add(row.id); return true;
   }).slice(0, limit).map(row => ({
     ref: row.golf_course_external_ids?.find(e => e.provider === "golf_course_api")?.external_id ?? libraryRef(row.id),
-    name: row.name, city: row.address?.city ?? null, state: row.address?.state ?? null,
+    name: row.name, city: row.address?.city ?? null, state: row.address?.state ?? null, latitude: row.latitude ?? null, longitude: row.longitude ?? null,
     par: row.golf_holes?.length === 18 ? row.golf_holes.reduce((sum, hole) => sum + hole.par, 0) : null,
   }));
 }

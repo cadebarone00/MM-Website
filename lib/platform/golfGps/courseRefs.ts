@@ -5,7 +5,7 @@
  *   - "maroon:<library id>"  a course entered into The Maroon's library by us (provider "maroon");
  *   - "custom:<name>"        a course added by hand in Play (no scorecard on file; built while playing).
  */
-export interface CourseHit { ref: string; name: string; city: string | null; state: string | null; par: number | null }
+export interface CourseHit { ref: string; name: string; city: string | null; state: string | null; par: number | null; latitude?: number | null; longitude?: number | null }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
