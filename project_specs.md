@@ -14071,6 +14071,13 @@ Owner's order: (1) electronic leaderboards, (2) the Dinah Shore 18 set, (3) the 
 - Off: the round leaves the lock screen and Dynamic Island, none start, and the server forgets this phone's Live Activity addresses so it can't push one. On: addresses sent again, shows as before.
 - If Live Activities are off in iPhone Settings, the row says Off and opens iPhone Settings instead. Hidden in Expo Go.
 
+## Team box: Today's points (owner 2026-12-21) — APPROVED
+**Side:** App (shows in the next TestFlight build)
+- Golf tab → Board → Team box. In the center between the two big point numbers (the empty space under TO WIN): "TODAY", a short line, then each team's points today, small and close together (left team's on the left, right team's on the right).
+- Today = every round on the same day as the round being played now (Maroon Masters Rounds 1 and 2 = Day 1), counted the same way as the big numbers (finished matches only). Before anything finishes that day: 0 and 0.
+- PROJECTED stays where it is: centered, under the Today numbers, right above the win % bar. The tap pop-up doesn't change.
+- Not on strokes trips (no points), and not on the Trip Home box.
+
 ## Indi leaderboard: win % under each name (owner 2026-12-21) — APPROVED
 **Side:** App (shows in the next TestFlight build)
 - Golf tab → Indi leaderboard: under each player's name, "24% to win" (their chance to win the trip's individual prize).
@@ -14214,3 +14221,25 @@ First implementation: authenticated existing dashboard route, existing insight c
 - `Button variant="glass"`: the long Liquid Glass pill (54pt, fully rounded, cream words; soft cream pill without Liquid Glass). Used on Welcome, every Log in / Sign up / sign-up step page, account status page and the simulator.
 - Profile Created!: one shared `CreatedView` (app + simulator) with the living light drifting behind it and a glass Let's go.
 - Done = types + tests pass; owner checks in the sign-up simulator and on the phone.
+
+## Vercel: skip website builds when only app/docs/SQL changed (owner 2026-12-21) — WAITING FOR APPROVAL
+**Side:** Server (Vercel build settings only)
+
+**What it does:** Vercel's "Ignored Build Step" runs a tiny check before every build. If the push only changed files the website never uses, Vercel skips the build (no charge). Otherwise it builds exactly like today.
+
+**Why:** ~1 in 8 of the last 100 builds only touched app/docs/SQL files, and every build costs Build CPU Minutes (biggest item on the $20/month Vercel bill).
+
+**Files that do NOT trigger a build:** `mobile/`, `docs/`, `supabase/`, `android/`, `ios/`, and `.md` files in the repo's top folder.
+
+**Safety rules (we never lose anything):**
+- Anything else changed, even one file → build.
+- If the check can't tell (first build, missing history, any error) → build.
+- A skipped change is still in GitHub; the next website build includes everything up to that point.
+- Phone app (Expo/TestFlight), SQL (run by hand in Supabase), and release notes (GitHub compare API) never depended on Vercel builds, so nothing there changes.
+- Applies to `main` and to preview branches (e.g. Cam's) the same way.
+
+**Changes:**
+1. New `scripts/vercel-ignore-build.sh`: compares this push with the last deployed commit (`VERCEL_GIT_PREVIOUS_SHA`); exits 0 = skip, 1 = build.
+2. `vercel.json`: add `"ignoreCommand": "bash scripts/vercel-ignore-build.sh"`.
+
+**Done when:** the script is tested locally on (a) a mobile-only commit → skip, (b) a website commit → build, (c) missing/unknown previous commit → build; then after pushing, a docs-only push shows "Ignored Build Step" / Canceled in Vercel and a website push still deploys.

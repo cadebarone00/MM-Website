@@ -75,3 +75,15 @@ export function teamPoints(source: GolfMatchPreview): TeamPoints | null {
     + roundsWithMatches.filter((r) => !forRound(r)).reduce((sum, r) => sum + match.matches.filter((p) => (p.round ?? match.round) === r).length, 0);
   return { points, available };
 }
+
+/**
+ * Today's points (owner 2026-12-21, project_specs.md "Team box: Today's points"): the team totals from just the rounds
+ * played on one day (Maroon Masters Rounds 1 and 2 = Day 1), counted the same way as the trip totals (finished matches
+ * only). `rounds` = that day's round numbers. Null when there's nothing to count.
+ */
+export function dayTeamPoints(source: GolfMatchPreview, rounds: number[]): [number, number] | null {
+  if (!rounds.length) return null;
+  const day = new Set(rounds);
+  const only = { ...source, teamResult: undefined, matches: source.matches.filter((m) => day.has(m.round ?? source.round)) };
+  return teamPoints(only)?.points ?? null;
+}

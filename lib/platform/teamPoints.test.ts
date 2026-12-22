@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { GolfMatchPreview } from "./golfTripPreviewFixture";
 import { defaultRoundComp } from "./roundCompetition";
-import { roundScoringFrom, teamPoints } from "./teamPoints";
+import { dayTeamPoints, roundScoringFrom, teamPoints } from "./teamPoints";
 
 const PAR = [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5];
 const golfer = (name: string, thru = "") => ({ name, hcp: 0, thru, score: "", teeTime: "", course: "" });
@@ -49,4 +49,14 @@ test("teamPoints returns the engine's won / available / projected when teamResul
   assert.deepEqual(teamPoints(trip(PAR, PAR, undefined, { teamResult })), { points: [2, 1], available: 8, projected: [3, 1.5] });
   const strokes = { by: "strokes" as const, won: null, projected: null, available: null, strokes: [1, 2] as [number, number], counted: 4 };
   assert.deepEqual(teamPoints(trip(PAR, PAR, undefined, { teamResult: strokes })), teamPoints(trip(PAR, PAR)), "a strokes trip keeps the old behaviour");
+});
+
+test("dayTeamPoints: only that day's rounds (Rounds 1 + 2 = Day 1), finished matches only", () => {
+  const settings = [1, 2, 3].map((round) => ({ round, matchPlay: true, pointsPerMatch: 1, nassau: false, pointsAvailable: 2 }));
+  const won = (round: number, leader: "left" | "right" | null, result?: string) => ({ round, left: golfer(`L${round}`), right: golfer(`R${round}`),
+    gross: { leader, up: leader ? 2 : 0 }, net: null, ...(result ? { result } : {}) }) as GolfMatchPreview["matches"][number];
+  const t = trip(PAR, PAR, settings, { round: 3, roundCount: 3, matches: [won(1, "left", "2&1"), won(2, null, "AS"), won(2, "right"), won(3, "right", "3&2")] });
+  assert.deepEqual(dayTeamPoints(t, [1, 2]), [1.5, 0.5], "Day 1: a win and a halve; round 2's unfinished match doesn't count");
+  assert.deepEqual(dayTeamPoints(t, [3]), [0, 1]);
+  assert.equal(dayTeamPoints(t, []), null);
 });

@@ -27,7 +27,7 @@ import { roundTeamNames } from "@/lib/platform/matchTeamNames";
 import { standingsFormat as describeStandingsFormat } from "@/lib/platform/historicalTripStandings";
 import { withHoleStandings } from "@/lib/platform/matchCenter";
 import { shownUsername } from "@/lib/platform/playerUsername";
-import { teamPoints } from "@/lib/platform/teamPoints";
+import { dayTeamPoints, teamPoints } from "@/lib/platform/teamPoints";
 import { engineTeamStrokes, liveProjected, teamStrokesLabel, type TeamStrokesShown } from "@/lib/platform/tripResults/preview";
 import { sitOutCounts, sitOutLine } from "@/lib/platform/tripResults/sitOuts";
 import { skinsCount } from "@/lib/platform/tripSkins";
@@ -128,6 +128,11 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
 
   // Rounds: a pill per round; an earlier round shows its own saved standings and matches.
   const rounds = useMemo(() => plannedRounds(schedule), [schedule]);
+  // Today's points (owner 2026-12-21): the rounds on the same day as the round being played now.
+  const todayRounds = useMemo(() => {
+    const day = rounds.find((r) => r.number === source.round)?.dayNumber;
+    return day === undefined ? undefined : rounds.filter((r) => r.dayNumber === day).map((r) => r.number);
+  }, [rounds, source.round]);
   // Team's line under the course = the team format set for that round in Trip Settings → Team Competition (owner 2026-12-01).
   const slotKeys = useMemo(() => setup && basis ? new Map(tripSchedule(setup, basis).slots.map((slot) => [slot.number, slot.key])) : null, [setup, basis]);
   const teamFormatOf = (round: number) => {
@@ -197,7 +202,7 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
           ...(sections.some((x) => x.id === "Stats") ? [{ id: "Stats" as const, text: "Stats" }] : [])]} />}
 
       {active === "Competition" && isPairs && <PairsLeaderboard standings={pairs} avatarOf={(name) => source.leaderboard.find((e) => e.golfer.name === name)?.golfer.avatarUrl ?? null} />}
-      {active === "Competition" && structure.team && !isPairs && <TeamSummary match={match} all={source} teams={teams} predictOn={predictOn} showStats={statsHere} paint={paint} extra={hasCounting && !source.teamResult ? countingPoints : undefined} strokes={strokesWin ? engineStrokes ?? teamStrokes ?? { win: strokesWin, total: [null, null] } : undefined} />}
+      {active === "Competition" && structure.team && !isPairs && <TeamSummary match={match} all={source} teams={teams} predictOn={predictOn} showStats={statsHere} paint={paint} extra={hasCounting && !source.teamResult ? countingPoints : undefined} strokes={strokesWin ? engineStrokes ?? teamStrokes ?? { win: strokesWin, total: [null, null] } : undefined} todayRounds={todayRounds} />}
       {/* Pairs (owner 2026-12-16): the leaderboard on top, then Matches: the same round slider, course and format as 2 Teams. */}
       {active === "Competition" && isPairs && rounds.length > 0 && <Text style={styles.pairsMatchesTitle} accessibilityRole="header">{pairsByScore ? "Groups" : "Matches"}</Text>}
       {active === "Competition" && rounds.length > 0 && <View style={styles.rounds}>
@@ -463,8 +468,8 @@ function TeeSheet({ match }: { match: GolfMatchPreview }) {
 /** The two teams, their points (from the organizer's round settings) and TO WIN between them. */
 /** `extra`: points won outside matches (Counting Scores rounds, owner 2026-12-08), added to each team. */
 /** `strokes` (owner 2026-12-10): the team comp is won on strokes — each team's total to par, lower leads, no points. */
-export function TeamSummary({ match, all = match, teams = null, predictOn, showStats, paint, extra, strokes }: { match: GolfMatchPreview; /** The whole trip's data (the Projected line follows every round's live matches, not just the shown round's). */ all?: GolfMatchPreview; teams?: TeamRoster[] | null; predictOn: boolean; showStats: boolean; paint: [TeamPaint, TeamPaint]; extra?: [number, number];
-  strokes?: TeamStrokesShown }) {
+export function TeamSummary({ match, all = match, teams = null, predictOn, showStats, paint, extra, strokes, todayRounds }: { match: GolfMatchPreview; /** The whole trip's data (the Projected line follows every round's live matches, not just the shown round's). */ all?: GolfMatchPreview; teams?: TeamRoster[] | null; predictOn: boolean; showStats: boolean; paint: [TeamPaint, TeamPaint]; extra?: [number, number];
+  strokes?: TeamStrokesShown; /** The rounds on the same day as the round being played (Today's points, owner 2026-12-21). */ todayRounds?: number[] }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [left, right] = match.sides;
@@ -483,6 +488,8 @@ export function TeamSummary({ match, all = match, teams = null, predictOn, showS
   };
   const score = (i: 0 | 1) => strokes ? toParLabel(strokes.total[i]) : team ? halves(team.points[i] + (extra?.[i] ?? 0)) : match.sides[i].score || "—";
   const live = liveProjected(all);
+  // Today's points (owner 2026-12-21): every round on today's day, in the space between the big numbers.
+  const today = !strokes && team && todayRounds ? dayTeamPoints(all, todayRounds) : null;
   const projected = live ? `${halves(live[0])}–${halves(live[1])}` : "";
   return (
     <Pressable ref={box} onPress={() => { if (!strokes) show(); }} accessibilityRole="button" accessibilityState={{ expanded: !!open }} accessibilityLabel={strokes ? "Team strokes" : "Points by player"}>
@@ -497,7 +504,13 @@ export function TeamSummary({ match, all = match, teams = null, predictOn, showS
       </View>
       <View style={styles.teamScores}>
         <Text style={[styles.teamScore, styles.teamSide]}>{score(0)}</Text>
-        <View style={styles.toWinGap} />
+        {today
+          ? <View style={styles.todayBox} accessibilityLabel={`Today ${halves(today[0])} to ${halves(today[1])}`}>
+              <Text style={styles.toWinLabel}>TODAY</Text>
+              <View style={styles.todayLine} />
+              <View style={styles.todayNums}><Text style={styles.todayNum}>{halves(today[0])}</Text><Text style={styles.todayNum}>{halves(today[1])}</Text></View>
+            </View>
+          : <View style={styles.toWinGap} />}
         <Text style={[styles.teamScore, styles.teamSide]}>{score(1)}</Text>
       </View>
       {/* "PROJECTED 12–10" while a match is live; the row is always here so the box never changes size. */}
@@ -1036,6 +1049,10 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   projectedLabel: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.8, color: colors.tripLabel },
   projectedValue: { fontFamily: fonts.semibold, fontSize: 12, color: colors.tripInk, fontVariant: ["tabular-nums"] },
   toWinGap: { width: 80 },
+  todayBox: { width: 80, alignItems: "center" },
+  todayLine: { width: 28, height: StyleSheet.hairlineWidth, backgroundColor: colors.tripLabel, marginTop: 3, marginBottom: 3 },
+  todayNums: { flexDirection: "row", gap: 10 },
+  todayNum: { fontFamily: fonts.bold, fontSize: 13, color: colors.cream, fontVariant: ["tabular-nums"] },
   toWinBox: { width: 80, alignItems: "center" },
   toWinLabel: { fontFamily: fonts.bold, fontSize: 9, letterSpacing: 1.1, color: colors.tripLabel },
   popup: { position: "absolute", left: gutter, right: gutter, borderRadius: 20, overflow: "hidden", padding: 16, gap: 12 },
