@@ -35,7 +35,7 @@ test("one change at a time; the rest keep their values; the app reads the result
   assert.deepEqual(prefs.notifications.tripInvites, { push: true, email: true }, "untouched types keep the defaults");
   assert.deepEqual([prefs.distance, prefs.usualTees, prefs.scoreEntry], ["meters", "Blue", "full"]);
   assert.equal((await change(db, me, { usualTees: "" }) as { usualTees: string }).usualTees, "", "tees can be cleared");
-  assert.equal(prefs.colorScheme, "maroon", "colour scheme starts as The Maroon");
+  assert.equal(prefs.colorScheme, "balata", "colour scheme starts as Balata");
   const recoloured = preferencesFromRow(await change(db, me, { colorScheme: "green" }));
   assert.deepEqual([recoloured.colorScheme, recoloured.distance], ["green", "meters"], "colour scheme saves without touching the rest");
   await assert.rejects(change(db, me, { colorScheme: "pink" }), /colour schemes/);
@@ -76,4 +76,31 @@ test("golf presets: run twice, save as one object, keep the other settings, and 
   const after = preferencesFromRow(await change(db, me, { usualTees: "Blue" }));
   assert.equal(after.golf.gameId, "skins", "another change keeps the presets");
   for (const golf of ["18", 5, [1, 2], null]) await assert.rejects(change(db, me, { golf }), /golf settings/, JSON.stringify(golf));
+});
+
+// --- Database: supabase/color_scheme_balata_default.sql (Balata green is the default, 2026-12-22) -------------------
+
+test("Balata default: an older database learns 'balata', new rows start on it, saved Maroon rows stay, safe to run twice", async () => {
+  // The database as it was before: colour list without 'balata', default 'maroon', and the newest save function.
+  const before = (file: string) => sqlFile(file).replaceAll("('balata', 'maroon', 'green'", "('maroon', 'green'").replace("color_scheme text not null default 'balata'", "color_scheme text not null default 'maroon'");
+  const db = await database();
+  for (const file of ["golf_trips.sql", "golf_trip_invitations.sql", "profile_v1.sql"]) await db.exec(sqlFile(file));
+  await db.exec(before("profile_preferences.sql"));
+  await db.exec(before("golf_presets.sql"));
+  const old = await golfer(db, "olduser");
+  await change(db, old, { distance: "meters" });
+  const chose = await golfer(db, "chosemaroon");
+  await change(db, chose, { colorScheme: "maroon" });
+  await assert.rejects(change(db, old, { colorScheme: "balata" }), /colour schemes/, "before: balata is refused");
+
+  for (let run = 0; run < 2; run++) await db.exec(sqlFile("color_scheme_balata_default.sql"));
+  const scheme = async (id: string) => (await db.query<{ s: string }>("select color_scheme s from profile_preferences where profile_id = $1", [id])).rows[0].s;
+  assert.deepEqual([await scheme(old), await scheme(chose)], ["maroon", "maroon"], "saved rows are not changed");
+  const fresh = await golfer(db, "newuser");
+  assert.equal(preferencesFromRow(await change(db, fresh, { distance: "yards" })).colorScheme, "balata", "a new row starts on Balata");
+  const picked = await change(db, old, { colorScheme: "balata" }) as { colorScheme: string; golf: unknown };
+  assert.equal(picked.colorScheme, "balata");
+  assert.ok("golf" in picked, "the newest save function (golf presets) is kept, only its colour list changed");
+  await assert.rejects(change(db, old, { colorScheme: "pink" }), /colour schemes/);
+  await assert.rejects(db.query("update profile_preferences set color_scheme = 'pink' where profile_id = $1", [old]), /check/);
 });

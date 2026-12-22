@@ -7,7 +7,7 @@
 --     distance_unit            yards / meters
 --     usual_tees               Black / Blue / White / Gold / Red / Green, or empty
 --     score_entry              simple / full
---     color_scheme             Settings → Appearance colour scheme (lib/theme/colorSchemes.ts); maroon = The Maroon
+--     color_scheme             Settings → Appearance colour scheme (lib/theme/colorSchemes.ts); balata = Balata (the default), maroon = The Maroon
 --   set_my_preference(profile, change)  saves ONE change: { notification, channel, on } | { distance } | { usualTees } | { scoreEntry } | { colorScheme }
 --   closed accounts            a trigger removes the row when an account is closed (profiles.deleted_at is set)
 --
@@ -25,8 +25,8 @@ create table if not exists public.profile_preferences (
   updated_at timestamptz not null default now()
 );
 -- Added 2026-11-23 (colour schemes): safe on a table made before it.
-alter table public.profile_preferences add column if not exists color_scheme text not null default 'maroon'
-  check (color_scheme in ('maroon', 'green', 'navy', 'desert', 'rivalry', 'midnight', 'stone'));
+alter table public.profile_preferences add column if not exists color_scheme text not null default 'balata'
+  check (color_scheme in ('balata', 'maroon', 'green', 'navy', 'desert', 'rivalry', 'midnight', 'stone'));
 alter table public.profile_preferences enable row level security;
 -- No policies on purpose: browsers can't read or write it.
 revoke all on table public.profile_preferences from public, anon, authenticated;
@@ -63,7 +63,7 @@ begin
     if coalesce(p_change->>'scoreEntry', '') not in ('simple', 'full') then raise exception 'Choose Simple or Full.' using errcode = '22023'; end if;
     v_row.score_entry := p_change->>'scoreEntry';
   elsif p_change ? 'colorScheme' then
-    if coalesce(p_change->>'colorScheme', '') not in ('maroon', 'green', 'navy', 'desert', 'rivalry', 'midnight', 'stone') then raise exception 'Choose one of the colour schemes.' using errcode = '22023'; end if;
+    if coalesce(p_change->>'colorScheme', '') not in ('balata', 'maroon', 'green', 'navy', 'desert', 'rivalry', 'midnight', 'stone') then raise exception 'Choose one of the colour schemes.' using errcode = '22023'; end if;
     v_row.color_scheme := p_change->>'colorScheme';
   else
     raise exception 'Nothing to save.' using errcode = '22023';

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { LiveTvPage } from "@/components/tap-in/LiveTvPage";
 import { isTvShow } from "@/lib/platform/liveTv";
 import { tapInPath } from "@/lib/platform/tapIn";
+import { KeepMaroon } from "@/components/KeepMaroon";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "TV mode | The Maroon Live", robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -17,5 +18,6 @@ export default async function TapInTvPage({ params, searchParams }: { params: Pr
   const path = tapInPath((await params).code);
   if (!path) notFound();
   const { show } = await searchParams;
-  return <LiveTvPage code={path.slice(path.lastIndexOf("/") + 1)} show={isTvShow(show) ? show : "both"} withStats />;
+  // The Maroon Live look, kept now that Balata green is the site default (owner 2026-12-22), like LiveEventPage's maroon theme.
+  return <KeepMaroon><LiveTvPage code={path.slice(path.lastIndexOf("/") + 1)} show={isTvShow(show) ? show : "both"} withStats /></KeepMaroon>;
 }

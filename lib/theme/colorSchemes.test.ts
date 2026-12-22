@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildSchemeCss, COLOR_SCHEMES, colorFamily, colorScheme, hexToOklch, oklchToHex, schemeAttribute, schemeColor } from "./colorSchemes.ts";
+import { buildSchemeCss, COLOR_SCHEMES, colorFamily, colorScheme, DEFAULT_COLOR_SCHEME, hexToOklch, MAROON, oklchToHex, schemeAttribute, schemeColor } from "./colorSchemes.ts";
 import { contrastRatio } from "./tournamentTheme.ts";
 import { preferenceChangeFromBody, preferencesFromRow } from "../profile/preferences.ts";
 
@@ -13,20 +13,39 @@ test("app/color-schemes.css is up to date (run `npm run build:schemes` after cha
   assert.equal(lf(readFileSync("app/color-schemes.css", "utf8")), buildSchemeCss(lf(globals)));
 });
 
-test("The Maroon is the default and needs no attribute; unknown values fall back to it", () => {
-  assert.equal(colorScheme(undefined), "maroon");
-  assert.equal(colorScheme("purple"), "maroon");
-  assert.equal(schemeAttribute("maroon"), undefined);
+test("Balata is the default and needs no attribute; unknown values fall back to it; The Maroon is its own scheme", () => {
+  assert.equal(DEFAULT_COLOR_SCHEME, "balata");
+  assert.equal(COLOR_SCHEMES[0].name, "Balata", "Balata is first in the Settings picker");
+  assert.deepEqual([COLOR_SCHEMES[0].deep, COLOR_SCHEMES[0].accent, COLOR_SCHEMES[0].paper], ["#123c2d", "#c9a86e", "#fbf8f1"]);
+  assert.equal(colorScheme(undefined), "balata");
+  assert.equal(colorScheme("purple"), "balata");
+  assert.equal(colorScheme("maroon"), "maroon", "golfers who chose The Maroon keep it");
+  assert.equal(schemeAttribute("balata"), undefined);
+  assert.equal(schemeAttribute("maroon"), "maroon");
   assert.equal(schemeAttribute("green"), "green");
-  assert.doesNotMatch(buildSchemeCss(globals), /data-scheme="maroon"/);
+  const css = buildSchemeCss(globals);
+  assert.ok(css.includes("\nhtml:not([data-scheme]){--color-maroon-900:"), "no attribute = Balata green");
+  assert.ok(!css.includes('html[data-scheme="maroon"]'), "<html data-scheme=maroon> is globals.css as written");
+  assert.doesNotMatch(css, /data-scheme="balata"/);
+});
+
+test("KeepMaroon: inside data-scheme=maroon the maroon colors come back, later and at least as specific as every scheme", () => {
+  const css = buildSchemeCss(globals);
+  const start = css.indexOf("/* The Maroon: kept");
+  assert.ok(start > 0 && css.lastIndexOf("/* ") === start, "written after every scheme");
+  const kept = css.slice(start);
+  assert.ok(kept.includes('\nhtml [data-scheme="maroon"]{--color-maroon-900:#240001;'), "globals.css's own maroon");
+  assert.ok(kept.includes('\nhtml[data-mode="light"] [data-scheme="maroon"], html [data-scheme="maroon"] .profile-body{'));
+  assert.ok(kept.includes('\nhtml[data-mode="light"] [data-scheme="maroon"] .profile-root{'));
+  assert.doesNotMatch(kept, /--color-(score|ink|fairway)-/);
 });
 
 test("color maths round-trips; each scheme's reference colors land on its own", () => {
   for (const hex of ["#500001", "#fbf8f1", "#b8945a", "#240001", "#ffffff", "#000000"]) assert.equal(oklchToHex(hexToOklch(hex)), hex);
   for (const scheme of COLOR_SCHEMES) for (const family of ["deep", "accent", "paper"] as const) {
     const lightness = (hex: string) => hexToOklch(hex).l;
-    const mapped = schemeColor(COLOR_SCHEMES[0][family], family, scheme);
-    assert.ok(Math.abs(lightness(mapped) - lightness(COLOR_SCHEMES[0][family])) < 0.01, `${scheme.name} ${family} keeps lightness`);
+    const mapped = schemeColor(MAROON[family], family, scheme);
+    assert.ok(Math.abs(lightness(mapped) - lightness(MAROON[family])) < 0.01, `${scheme.name} ${family} keeps lightness`);
   }
 });
 
@@ -57,8 +76,10 @@ test("each scheme twin is one step more specific, and light mode still beats dar
   assert.ok(css.indexOf('html[data-scheme="green"]{--lm-bg-') < css.indexOf('html[data-scheme="green"][data-mode="light"], '));
 });
 
-test("color scheme is a saved preference: read back with The Maroon as default, odd values refused", () => {
-  assert.equal(preferencesFromRow({}).colorScheme, "maroon");
+test("color scheme is a saved preference: read back with Balata as default, odd values refused", () => {
+  assert.equal(preferencesFromRow({}).colorScheme, "balata");
+  assert.equal(preferencesFromRow({ color_scheme: "maroon" }).colorScheme, "maroon");
+  assert.deepEqual(preferenceChangeFromBody({ colorScheme: "balata" }), { ok: true, change: { colorScheme: "balata" } });
   assert.equal(preferencesFromRow({ color_scheme: "navy" }).colorScheme, "navy");
   assert.deepEqual(preferenceChangeFromBody({ colorScheme: "desert" }), { ok: true, change: { colorScheme: "desert" } });
   assert.equal(preferenceChangeFromBody({ colorScheme: "pink" }).ok, false);

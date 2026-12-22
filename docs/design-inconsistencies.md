@@ -20,7 +20,7 @@
 - 8 (errors): fixed 2026-12-22. The banner (toast) now shows on top of open sheets: every SlideUp and AppModal has its own host, and only the top one draws. 20 raw Modals now go through AppModal. About 75 error pop-ups are banners now. Pop-ups stay only for choices, long lists, an OK that does something, and text longer than 2 lines.
 - 10 (type scale): `textSize` exists for new work. The owner-tuned in-between sizes stay.
 - 11 (Barlow): fixed 2026-12-22. The owner chose Spectral everywhere; Barlow is retired in the app and no longer loaded.
-- 18 (website default scheme): still "maroon". Flipping it would recolour the Maroon Masters and legacy pages. It needs a generated maroon rule and a data decision first.
+- 18 (website default scheme): fixed 2026-12-22. A new "Balata" scheme is the default; "The Maroon" is now an explicit scheme. /broadcast, the Maroon Balata Live pages and /tap-in keep maroon through KeepMaroon. The owner still runs supabase/color_scheme_balata_default.sql; existing saved rows stay as they are.
 
 - Website gold: fixed 2026-12-22. One brass gold on the site, emails, notifications and the lock-screen widget, same as the app.
 

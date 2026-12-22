@@ -43,7 +43,7 @@ begin
     end if;
     v_row.golf_presets := p_change->'golf';
   elsif p_change ? 'colorScheme' then
-    if coalesce(p_change->>'colorScheme', '') not in ('maroon', 'green', 'navy', 'desert', 'rivalry', 'midnight', 'stone') then raise exception 'Choose one of the colour schemes.' using errcode = '22023'; end if;
+    if coalesce(p_change->>'colorScheme', '') not in ('balata', 'maroon', 'green', 'navy', 'desert', 'rivalry', 'midnight', 'stone') then raise exception 'Choose one of the colour schemes.' using errcode = '22023'; end if;
     v_row.color_scheme := p_change->>'colorScheme';
   else
     raise exception 'Nothing to save.' using errcode = '22023';

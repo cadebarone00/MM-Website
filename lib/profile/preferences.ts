@@ -4,7 +4,7 @@
  */
 
 import { NOTIFICATION_LEVELS, NOTIFICATION_SWITCHES, type NotificationLevel } from "../notifications/catalog.ts";
-import { colorScheme, isColorSchemeId, type ColorSchemeId } from "../theme/colorSchemes.ts";
+import { colorScheme, DEFAULT_COLOR_SCHEME, isColorSchemeId, type ColorSchemeId } from "../theme/colorSchemes.ts";
 import { ALL_STATS, STAT_TYPES, type HolesChoice, type TrackedStats } from "../platform/personalRound.ts";
 import { GAMES, type GameId } from "../platform/roundGames.ts";
 
@@ -62,7 +62,7 @@ export interface Preferences { notificationLevel: NotificationLevel | null; noti
 export const DEFAULT_PREFERENCES: Preferences = {
   notificationLevel: null,
   notifications: Object.fromEntries(NOTIFICATION_TYPES.map(({ id, email }) => [id, { push: true, email }])) as NotificationSettings,
-  distance: "yards", usualTees: "", scoreEntry: "simple", colorScheme: "maroon", golf: DEFAULT_GOLF_PRESETS,
+  distance: "yards", usualTees: "", scoreEntry: "simple", colorScheme: DEFAULT_COLOR_SCHEME, golf: DEFAULT_GOLF_PRESETS,
 };
 
 const record = (v: unknown): Record<string, unknown> | null => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : null;

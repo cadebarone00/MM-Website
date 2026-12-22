@@ -5,6 +5,7 @@ import { LiveTvPage } from "./LiveTvPage";
 import { LiveHeader } from "./LiveHeader";
 import { FollowButton } from "./FollowButton";
 import { WatchPage } from "@/components/platform/WatchPage";
+import { KeepMaroon } from "@/components/KeepMaroon";
 import type { WatchView } from "@/lib/platform/watchView";
 import type { LiveTheme } from "@/lib/platform/liveTheme";
 import styles from "./LiveEventPage.module.css";
@@ -46,7 +47,7 @@ export function LiveEventPage({ code, sample, wide, start, theme = "maroon" }: {
       </div>
       <div ref={setStatsSlot} className={styles.statsSlot} data-open={open ? "" : undefined} />
     </div>;
-    return theme === "green" ? <div className={styles.green}>{shell}</div> : shell;
+    return theme === "green" ? <div className={styles.green}>{shell}</div> : <KeepMaroon>{shell}</KeepMaroon>;
   }
   // A phone (owner 2026-12-16): Follow under the Board | TV mode pills.
   const follow = sample ? null : <div className={styles.followBar}><FollowButton code={code} /></div>;
@@ -54,7 +55,8 @@ export function LiveEventPage({ code, sample, wide, start, theme = "maroon" }: {
     : isWide ? <LiveTvPage code={code} show="both" interactive sample={sample} controls={pills} withStats start={start} />
     : <LiveTvPage code={code} show="both" sample={sample} layout="phone" controls={<div className={styles.pillBar}>{pills}</div>} withStats start={start} />;
   // Green: one wrapper swaps the maroon colors for Balata greens on everything inside (LiveEventPage.module.css).
-  return theme === "green" ? <div className={styles.green}>{page}</div> : page;
+  // Maroon: KeepMaroon holds The Maroon's colors even though Balata green is the site default (owner 2026-12-22).
+  return theme === "green" ? <div className={styles.green}>{page}</div> : <KeepMaroon>{page}</KeepMaroon>;
 }
 
 /** Board | TV mode. */

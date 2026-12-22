@@ -12,7 +12,7 @@ export async function getMyPreferences(profileId: ProfileId): Promise<Preference
   let { data, error } = await read("notifications, distance_unit, usual_tees, score_entry, color_scheme, golf_presets");
   // golf_presets (supabase/golf_presets.sql, 2026-11-28) not added yet: Golf Settings uses the defaults.
   if (error?.code === "42703") ({ data, error } = await read("notifications, distance_unit, usual_tees, score_entry, color_scheme"));
-  // color_scheme (2026-11-23) not added yet: everything else still works, the scheme is The Maroon.
+  // color_scheme (2026-11-23) not added yet: everything else still works, the scheme is Balata (the default).
   if (error?.code === "42703") ({ data, error } = await read("notifications, distance_unit, usual_tees, score_entry"));
   if (error) return null;
   return data ? preferencesFromRow(data) : DEFAULT_PREFERENCES;
