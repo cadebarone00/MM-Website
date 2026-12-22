@@ -9,11 +9,11 @@ export function glowColor(mod: boolean): string {
 }
 
 /**
- * The chart's gold line: Balata gold in the green app (colors.gold), the maroon gold on Maroon Masters
- * (maroonMastersColors.gold). Same values as lib/theme.ts, typed here so the node tests don't load expo.
+ * The chart's gold line: the one shared brass gold (colors.gold, owner 2026-12-22: same gold in Balata and Maroon Masters).
+ * Typed here so the node tests don't load expo. `mod` stays so callers don't change.
  */
-export function goldLine(mod: boolean): string {
-  return mod ? "#c9a86e" : "#e2d795";
+export function goldLine(_mod: boolean): string {
+  return "#c9a86e";
 }
 
 /** The Maroon Masters gold line (kept for older callers; use goldLine(mod)). */

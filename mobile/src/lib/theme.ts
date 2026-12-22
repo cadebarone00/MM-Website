@@ -181,23 +181,19 @@ export const colors = {
   ...maroonMastersColors,
   darkBackground: "#123c2d", maroon900: "#123c2d", maroon950: "#123c2d",
   maroon700: "#174d39", maroon500: "#33745a", ink: "#102a20", inkMuted: "#596a60",
-  gold: "#e2d795", goldBright: "#f1e7a8", avatarGold: "#ede3ad",
-  avatarRing: "rgba(237,227,173,0.5)", avatarFill: "rgba(237,227,173,0.12)",
-  closeFill: "rgba(51,116,90,0.45)", closeRing: "rgba(237,227,173,0.22)",
-  boardBorder: "#c9c18c", boardBorderSoft: "rgba(201,193,140,0.53)",
-  boardGold: "#e7dd9e", boardLink: "#f3eab6", boardTop: "#194b38", boardBottom: "#0d3023",
+  // Gold and ivory are SHARED with the Maroon Masters mod (owner 2026-12-22: one brass gold #c9a86e everywhere); a palette
+  // only swaps its base colors (greens here, maroons in the mod). Future team palettes work the same way.
+  closeFill: "rgba(51,116,90,0.45)",
+  boardTop: "#194b38", boardBottom: "#0d3023",
   paperInk: "#16372a", paperInkSoft: "#254c39", inviteFill: "#102d22",
-  tripGold: "#f1e7ad", tripBorder: "rgba(226,215,149,0.6)", tripGlow: "rgba(226,215,149,0.3)",
-  tripLineFaint: "rgba(226,215,149,0.45)", tripPillLine: "rgba(237,227,173,0.6)", tripPillFill: "rgba(237,227,173,0.1)",
   tripTileTop: "#205841", tripTileMid: "#174631", tripTileLow: "#103526",
-  wizardLine: "rgba(226,215,149,0.35)", sheetInk: "#102a20", sheetMuted: "rgba(16,42,32,0.7)",
+  sheetInk: "#102a20", sheetMuted: "rgba(16,42,32,0.7)",
   sheetLine: "rgba(16,42,32,0.3)", sheetLineSoft: "rgba(16,42,32,0.22)",
   // Was a maroon-black in the green app (owner 2026-12-22: maroon only inside Maroon Masters).
   sheetBackdrop: "rgba(3,16,11,0.55)",
-  scoreEven: "#ede3ad",
 } as const;
 
-export const lift = { ...maroonMastersLift, page: colors.darkBackground, shineTop: "#205440", shineBottom: "#174330", goldLine: "rgba(237,227,173,0.7)" } as const;
+export const lift = { ...maroonMastersLift, page: colors.darkBackground, shineTop: "#205440", shineBottom: "#174330" } as const;
 
 /**
  * Rounded corners used everywhere (DESIGN.md "Shapes"). Corners that follow a size (a circle = size / 2) stay computed.

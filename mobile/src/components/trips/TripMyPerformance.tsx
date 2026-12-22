@@ -73,7 +73,7 @@ export function TripMyPerformance({ match, schedule, structure, viewerName, setu
       <View style={styles.fade}>
       <LinearGradient pointerEvents="none" colors={[withAlpha(colors.gold, 0), withAlpha(colors.gold, 0.16)]} style={StyleSheet.absoluteFill} />
       {/* Living light along the curved bottom (owner 2026-12-21, choice A): small gold + ivory lights drift side to side,
-          glowing up from the edge behind the dots. The fade clips it to the curve. Balata gold in the green app, maroon gold on Maroon Masters. */}
+          glowing up from the edge behind the dots. The fade clips it to the curve. Gold is the same in Balata and Maroon Masters. */}
       <EdgeGlow gold={colors.gold} ivory={colors.cream} />
       {(viewerName || summary) && <View style={styles.profile}>
         {viewerName && <Pressable accessibilityRole="button" accessibilityLabel="Open your trip profile" onPress={() => setProfileOpen(true)} style={styles.identity}>

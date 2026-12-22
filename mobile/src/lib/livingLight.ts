@@ -24,7 +24,7 @@ export type LightSpec = {
 
 // Gold = colors.gold, ivory = colors.cream (typed here so this file stays plain math with no app imports).
 export const LIGHTS: LightSpec[] = [
-  { key: "gold", color: "#e2d795", opacity: 0.55, w: 260, h: 200, cx: 150, cy: 90, ax: 150, ay: 70, px: 14, py: 21, phase: 0 },
+  { key: "gold", color: "#c9a86e", opacity: 0.55, w: 260, h: 200, cx: 150, cy: 90, ax: 150, ay: 70, px: 14, py: 21, phase: 0 },
   { key: "ivory", color: "#fbf8f1", opacity: 0.35, w: 240, h: 180, cx: 190, cy: 120, ax: 150, ay: 80, px: 12, py: 28, phase: 2.1 },
   { key: "green", color: "#2f7a57", opacity: 0.6, w: 220, h: 200, cx: 160, cy: 160, ax: 90, ay: 60, px: 21, py: 12, phase: 4 },
 ];

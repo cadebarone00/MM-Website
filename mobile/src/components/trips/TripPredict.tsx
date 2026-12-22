@@ -47,7 +47,7 @@ import { usePredictMoney } from "~/lib/predictMoney.ts";
  */
 
 /** Website GolfTripPredict colors: tan accent, green "up" / yes, red "down" / no. */
-const TAN = "#ede3ad", UP = defaultColors.gainOnDark, DOWN = defaultColors.lossOnDark;
+const TAN = defaultColors.avatarGold, UP = defaultColors.gainOnDark, DOWN = defaultColors.lossOnDark;
 const white = (alpha: number) => `rgba(255,255,255,${alpha})`;
 // Never "0%" / "100%" for something that can still happen (owner 2026-12-03): tiny chances read "<1%".
 const pct = (p: number) => p > 0 && p < 0.005 ? "<1%" : p < 1 && p > 0.995 ? ">99%" : `${Math.round(p * 100)}%`;
@@ -1255,7 +1255,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   link: { fontFamily: fonts.semibold, fontSize: 13, color: colors.boardLink },
   matchBox: { gap: 8, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: white(0.12) },
   matchOwn: { gap: 8 },
-  wonBox: { borderColor: TAN, borderWidth: 2, backgroundColor: "rgba(237,227,173,0.18)" },
+  wonBox: { borderColor: TAN, borderWidth: 2, backgroundColor: "rgba(220,196,149,0.18)" },
   offLimits: { opacity: 0.3 },
   moneyRow: { flexDirection: "row", gap: 6, alignItems: "stretch" },
   moneyCol: { flex: 1, alignItems: "center", gap: 6 },

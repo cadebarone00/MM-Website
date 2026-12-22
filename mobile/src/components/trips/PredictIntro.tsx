@@ -15,7 +15,7 @@ import { useAuth } from "~/lib/auth.tsx";
  */
 const seenKey = (userId: string, tripId: string) => `predict-intro-seen:${userId}:${tripId}`;
 /** The wallet's coin colour (TripPredict TAN). */
-const COIN = "#ede3ad";
+const COIN = "#dcc495"; // colors.avatarGold (shared pale gold)
 const ROWS: { icon: SymbolViewProps["name"] | "coin"; text: string }[] = [
   { icon: "coin", text: `${STARTING_COINS.toLocaleString()} Balata Coins to start` },
   { icon: "plus.circle.fill", text: `+${ROUND_BONUS} every round` },

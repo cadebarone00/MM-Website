@@ -34,18 +34,18 @@
           "#eef2ef"
         ]
       },
-      "champagne-gold": {
+      "brass-gold": {
         "role": "secondary",
-        "displayName": "Champagne Gold",
-        "canonical": "#e2d795",
+        "displayName": "Brass Gold",
+        "canonical": "#c9a86e",
         "tonalRamp": [
           "#3d3716",
           "#6b6127",
           "#9a8c3c",
           "#c9c18c",
-          "#e2d795",
-          "#ede3ad",
-          "#f1e7a8",
+          "#c9a86e",
+          "#dcc495",
+          "#e3c27f",
           "#faf6e0"
         ]
       },
@@ -209,7 +209,7 @@
       "refersTo": "button-glass",
       "description": "The standard 52pt pill on dark screens.",
       "html": "<div class=\"ds-dark\"><button class=\"ds-btn-glass\">Start Round</button></div>",
-      "css": ".ds-dark { background: #123c2d; padding: 16px; } .ds-btn-glass { height: 52px; width: 100%; border-radius: 26px; padding: 0 16px; background: rgba(251,248,241,0.12); border: 0.5px solid rgba(251,248,241,0.35); color: #fbf8f1; font: 600 17px Spectral, Georgia, serif; cursor: pointer; transition: opacity .15s, transform .15s; } .ds-btn-glass:hover { background: rgba(251,248,241,0.16); } .ds-btn-glass:focus-visible { outline: 2px solid #e2d795; outline-offset: 2px; } .ds-btn-glass:active { opacity: .85; transform: scale(.98); }"
+      "css": ".ds-dark { background: #123c2d; padding: 16px; } .ds-btn-glass { height: 52px; width: 100%; border-radius: 26px; padding: 0 16px; background: rgba(251,248,241,0.12); border: 0.5px solid rgba(251,248,241,0.35); color: #fbf8f1; font: 600 17px Spectral, Georgia, serif; cursor: pointer; transition: opacity .15s, transform .15s; } .ds-btn-glass:hover { background: rgba(251,248,241,0.16); } .ds-btn-glass:focus-visible { outline: 2px solid #c9a86e; outline-offset: 2px; } .ds-btn-glass:active { opacity: .85; transform: scale(.98); }"
     },
     {
       "name": "Glass Light Button",
@@ -233,7 +233,7 @@
       "refersTo": "lifted-box",
       "description": "The standard dark surface: lit face, fine gold edge, two shadows.",
       "html": "<div class=\"ds-dark\"><div class=\"ds-lifted\"><div class=\"ds-lifted-label\">ROUND 2</div><div class=\"ds-lifted-title\">Pinehurst No. 2</div><div class=\"ds-lifted-sub\">Tee time 8:10 AM</div></div></div>",
-      "css": ".ds-dark { background: #123c2d; padding: 16px; } .ds-lifted { border-radius: 16px; padding: 16px; background: linear-gradient(#205440, #174330); border: 0.5px solid rgba(237,227,173,0.7); box-shadow: 0 2px 2.5px rgba(0,0,0,0.5), 0 10px 14px rgba(0,0,0,0.4); color: #fbf8f1; font-family: Spectral, Georgia, serif; } .ds-lifted-label { font: 600 11px Spectral, Georgia, serif; letter-spacing: .8px; color: #ede3ad; } .ds-lifted-title { font: 700 22px Spectral, Georgia, serif; margin-top: 4px; } .ds-lifted-sub { font-size: 14px; color: rgba(251,248,241,0.7); margin-top: 2px; }"
+      "css": ".ds-dark { background: #123c2d; padding: 16px; } .ds-lifted { border-radius: 16px; padding: 16px; background: linear-gradient(#205440, #174330); border: 0.5px solid rgba(220,196,149,0.7); box-shadow: 0 2px 2.5px rgba(0,0,0,0.5), 0 10px 14px rgba(0,0,0,0.4); color: #fbf8f1; font-family: Spectral, Georgia, serif; } .ds-lifted-label { font: 600 11px Spectral, Georgia, serif; letter-spacing: .8px; color: #dcc495; } .ds-lifted-title { font: 700 22px Spectral, Georgia, serif; margin-top: 4px; } .ds-lifted-sub { font-size: 14px; color: rgba(251,248,241,0.7); margin-top: 2px; }"
     },
     {
       "name": "Select Field",
@@ -241,7 +241,7 @@
       "refersTo": "select-field-dark",
       "description": "56pt picker field on dark setup screens.",
       "html": "<div class=\"ds-dark\"><button class=\"ds-field\"><span class=\"ds-field-label\">Format</span><span class=\"ds-field-value\">Best Ball</span></button></div>",
-      "css": ".ds-dark { background: #123c2d; padding: 16px; } .ds-field { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; width: 100%; min-height: 56px; border-radius: 12px; padding: 8px 14px; background: rgba(251,248,241,0.08); border: 1px solid rgba(226,215,149,0.35); color: #fbf8f1; font-family: Spectral, Georgia, serif; text-align: left; cursor: pointer; } .ds-field:hover { background: rgba(251,248,241,0.12); } .ds-field:focus-visible { outline: 2px solid #e2d795; outline-offset: 2px; } .ds-field:active { opacity: .85; } .ds-field-label { font-size: 13px; color: #e1cec4; } .ds-field-value { font-size: 17px; font-weight: 600; }"
+      "css": ".ds-dark { background: #123c2d; padding: 16px; } .ds-field { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; width: 100%; min-height: 56px; border-radius: 12px; padding: 8px 14px; background: rgba(251,248,241,0.08); border: 1px solid rgba(201,168,110,0.35); color: #fbf8f1; font-family: Spectral, Georgia, serif; text-align: left; cursor: pointer; } .ds-field:hover { background: rgba(251,248,241,0.12); } .ds-field:focus-visible { outline: 2px solid #c9a86e; outline-offset: 2px; } .ds-field:active { opacity: .85; } .ds-field-label { font-size: 13px; color: #e1cec4; } .ds-field-value { font-size: 17px; font-weight: 600; }"
     },
     {
       "name": "Search Field",
@@ -249,7 +249,7 @@
       "refersTo": "search-field",
       "description": "The standard search on a green page.",
       "html": "<div class=\"ds-dark\"><label class=\"ds-search\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"rgba(244,239,230,0.6)\" stroke-width=\"2.4\"><circle cx=\"10.5\" cy=\"10.5\" r=\"6.5\"/><path d=\"M15.5 15.5L21 21\"/></svg><input class=\"ds-search-input\" placeholder=\"Search friends\"></label></div>",
-      "css": ".ds-dark { background: #123c2d; padding: 16px; } .ds-search { display: flex; align-items: center; gap: 8px; min-height: 40px; border-radius: 12px; padding: 0 12px; background: rgba(244,239,230,0.1); } .ds-search:focus-within { outline: 2px solid #e2d795; outline-offset: 1px; } .ds-search-input { flex: 1; background: transparent; border: none; outline: none; color: #f4efe6; font: 400 16px Spectral, Georgia, serif; } .ds-search-input::placeholder { color: rgba(244,239,230,0.5); }"
+      "css": ".ds-dark { background: #123c2d; padding: 16px; } .ds-search { display: flex; align-items: center; gap: 8px; min-height: 40px; border-radius: 12px; padding: 0 12px; background: rgba(244,239,230,0.1); } .ds-search:focus-within { outline: 2px solid #c9a86e; outline-offset: 1px; } .ds-search-input { flex: 1; background: transparent; border: none; outline: none; color: #f4efe6; font: 400 16px Spectral, Georgia, serif; } .ds-search-input::placeholder { color: rgba(244,239,230,0.5); }"
     },
     {
       "name": "Leaderboard Row",
@@ -257,7 +257,7 @@
       "refersTo": "rank-chip",
       "description": "Round leaderboard row: ivory rank chip, name, to-par.",
       "html": "<div class=\"ds-board\"><div class=\"ds-row\"><span class=\"ds-rank\">1</span><span class=\"ds-name\">Cade</span><span class=\"ds-under\">−3</span></div><div class=\"ds-row\"><span class=\"ds-rank\">2</span><span class=\"ds-name\">Cam</span><span class=\"ds-even\">E</span></div><div class=\"ds-row\"><span class=\"ds-rank\">3</span><span class=\"ds-name\">Pete</span><span class=\"ds-over\">+2</span></div></div>",
-      "css": ".ds-board { background: linear-gradient(#194b38, #0d3023); border-radius: 16px; padding: 4px 16px; font-family: Spectral, Georgia, serif; } .ds-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid rgba(255,255,255,0.08); } .ds-row:first-child { border-top: none; } .ds-rank { width: 30px; height: 30px; border-radius: 8px; background: #fbf8f1; color: #123c2d; display: grid; place-items: center; font-weight: 700; font-size: 13px; } .ds-name { flex: 1; color: #fff; font-weight: 600; font-size: 15px; } .ds-under, .ds-even, .ds-over { font-weight: 600; font-size: 15px; font-variant-numeric: tabular-nums; } .ds-under { color: #ef4444; } .ds-even { color: #ede3ad; } .ds-over { color: #fff; }"
+      "css": ".ds-board { background: linear-gradient(#194b38, #0d3023); border-radius: 16px; padding: 4px 16px; font-family: Spectral, Georgia, serif; } .ds-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid rgba(255,255,255,0.08); } .ds-row:first-child { border-top: none; } .ds-rank { width: 30px; height: 30px; border-radius: 8px; background: #fbf8f1; color: #123c2d; display: grid; place-items: center; font-weight: 700; font-size: 13px; } .ds-name { flex: 1; color: #fff; font-weight: 600; font-size: 15px; } .ds-under, .ds-even, .ds-over { font-weight: 600; font-size: 15px; font-variant-numeric: tabular-nums; } .ds-under { color: #ef4444; } .ds-even { color: #dcc495; } .ds-over { color: #fff; }"
     },
     {
       "name": "Live Badge",
@@ -265,14 +265,14 @@
       "refersTo": "live-red",
       "description": "Someone is playing right now.",
       "html": "<div class=\"ds-dark\"><span class=\"ds-live\">LIVE</span> <span class=\"ds-final\">FINAL</span></div>",
-      "css": ".ds-dark { background: #123c2d; padding: 16px; display: flex; gap: 8px; } .ds-live, .ds-final { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 7px; font: 700 13px Spectral, Georgia, serif; } .ds-live { background: #d32f2f; color: #fbf8f1; } .ds-final { background: #f1e7a8; color: #123c2d; }"
+      "css": ".ds-dark { background: #123c2d; padding: 16px; display: flex; gap: 8px; } .ds-live, .ds-final { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 7px; font: 700 13px Spectral, Georgia, serif; } .ds-live { background: #d32f2f; color: #fbf8f1; } .ds-final { background: #e3c27f; color: #123c2d; }"
     }
   ],
   "narrative": {
     "northStar": "The Private Clubhouse",
     "overview": "Balata should feel like walking into a members' club at dusk: deep green walls, ivory linen, brass and gold catching the light. The luxury is quiet. Nothing shouts, and nothing is cheap. Depth comes from boxes that sit just off the page with a fine gold edge, like brass inlay on a dark wood bar. A few chosen spots get real Apple Liquid Glass or a slow drifting light. Everything is set in one serif, Spectral, which reads like an engraved member's card rather than an app.\n\nWhen play is live, the clubhouse becomes the tournament room. LIVE turns red, the leading team's corner glows in its colour, scores tick in big tabular numbers. That energy stays inside the room's palette: the gold and green never change, the glow is soft, and red is kept for \"live right now\" and \"under par\".\n\nBalata rejects three looks outright. It is not a **generic sports app** (bright blues, neon greens, busy stat walls like 18Birdies or Golfshot). It is not **flat and plain** (the look before the quiet luxury pass). It is not a **casino or betting app**, even though Predict shows odds: no flashy money colours, no loud odds boards. Seasonal looks (Christmas only) are allowed but must feel expensive and tasteful, never novelty.",
     "keyCharacteristics": [
-      "Deep clubhouse green page, ivory text, champagne gold accents.",
+      "Deep clubhouse green page, ivory text, brass gold accents.",
       "Spectral for nearly everything; Barlow only for tiny all-caps labels.",
       "Lifted gold-edged boxes as the standard surface; Liquid Glass and glow only in a few hero spots.",
       "Long, fully rounded 52pt pill buttons.",
@@ -283,6 +283,11 @@
       {
         "name": "The Brass Inlay Rule",
         "body": "Gold is an edge and an accent, never a background. It outlines boxes, marks what's selected and highlights the one number that matters. If gold fills more than a chip, it's too much.",
+        "section": "colors"
+      },
+      {
+        "name": "The Shared Brass Rule",
+        "body": "Gold and ivory are the same in every palette. A palette (the green app, the Maroon Masters mod, future team palettes) only swaps its base colours. Gold that changes with the palette is a bug.",
         "section": "colors"
       },
       {
@@ -342,6 +347,6 @@
   "designMdFingerprint": {
     "algorithm": "sha256",
     "normalization": "lf-v1",
-    "digest": "a527ea37b58cd28c9d3ee955265744ac5c010a216cacb7acd45972fd9f850b30"
+    "digest": "85f37f38e0611f6c2c0dcc17d78b3e8526acad491d16d38e068acd3f533225e8"
   }
 }

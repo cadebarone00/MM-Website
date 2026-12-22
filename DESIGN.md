@@ -15,16 +15,15 @@ colors:
   linen: "#f4efe6"
   card-white: "#ffffff"
   linen-line: "#e6ddd0"
-  champagne-gold: "#e2d795"
-  champagne-bright: "#f1e7a8"
-  pale-gold: "#ede3ad"
+  brass-gold: "#c9a86e"
+  brass-bright: "#e3c27f"
+  pale-gold: "#dcc495"
   error-red: "#a3261c"
   error-on-green: "#f2a9a0"
   live-red: "#d32f2f"
   live-text: "#ff5a5a"
   score-under: "#ef4444"
   mod-maroon: "#3a0b11"
-  mod-gold: "#c9a86e"
 typography:
   display:
     fontFamily: "Spectral, Georgia, serif"
@@ -152,7 +151,7 @@ When play is live, the clubhouse becomes the tournament room. LIVE turns red, th
 Balata rejects three looks outright. It is not a **generic sports app** (bright blues, neon greens, busy stat walls like 18Birdies or Golfshot). It is not **flat and plain** (the look before the quiet luxury pass). It is not a **casino or betting app**, even though Predict shows odds: no flashy money colours, no loud odds boards. Seasonal looks (Christmas only) are allowed but must feel expensive and tasteful, never novelty.
 
 **Key Characteristics:**
-- Deep clubhouse green page, ivory text, champagne gold accents.
+- Deep clubhouse green page, ivory text, brass gold accents.
 - Spectral for nearly everything; Barlow only for tiny all-caps labels.
 - Lifted gold-edged boxes as the standard surface; Liquid Glass and glow only in a few hero spots.
 - Long, fully rounded 52pt pill buttons.
@@ -161,7 +160,7 @@ Balata rejects three looks outright. It is not a **generic sports app** (bright 
 
 ## Colors
 
-A three-part palette: deep greens, warm ivories and champagne golds, with red held back for live play and errors.
+A three-part palette: deep greens, warm ivories and brass golds, with red held back for live play and errors.
 
 ### Primary
 - **Clubhouse Green** (#123c2d): the page. Every dark screen, sheet and tab top bar sits on it. (Token name in code: `darkBackground` / `maroon900`.)
@@ -172,9 +171,9 @@ A three-part palette: deep greens, warm ivories and champagne golds, with red he
 - **Evergreen Ink** (#102a20): text on ivory and white, and the website's footer and HQ sidebar.
 
 ### Secondary
-- **Champagne Gold** (#e2d795): the main accent. Gold box edges (at 70% as `rgba(237,227,173,0.7)`), selected states, filled hole chips, toggles that are on.
-- **Champagne Bright** (#f1e7a8): FINAL badges, links and actions on dark (AddDateTime, checkmarks, notices), the Daily Leaderboard score column.
-- **Pale Gold** (#ede3ad): avatar initials and rings (ring at 50%, fill at 12%), even-par scores on the round leaderboard, the sheet close ring.
+- **Brass Gold** (#c9a86e): the main accent. Gold box edges (at 70% as `rgba(220,196,149,0.7)`), selected states, filled hole chips, toggles that are on.
+- **Bright Brass** (#e3c27f): FINAL badges, links and actions on dark (AddDateTime, checkmarks, notices), the Daily Leaderboard score column.
+- **Pale Gold** (#dcc495): avatar initials and rings (ring at 50%, fill at 12%), even-par scores on the round leaderboard, the sheet close ring.
 
 ### Neutral
 - **Ivory** (#fbf8f1): text on green, the cream page on light screens, see-through fills (`rgba(251,248,241,…)` at 0.05 to 0.35).
@@ -189,10 +188,12 @@ A three-part palette: deep greens, warm ivories and champagne golds, with red he
 - **Error Red** (#a3261c) and **Error on Green** (#f2a9a0): danger buttons; error text on dark screens.
 
 ### The Maroon Masters mod
-- **Mod Maroon** (#3a0b11) and **Mod Gold** (#c9a86e) replace the greens and golds **only** inside the Maroon Masters trip (`maroonMastersColors` / `maroonMastersLift`, switched by `useMaroonMastersMod()`). Same layout, different colours.
+- **Mod Maroon** (#3a0b11) replaces the greens **only** inside the Maroon Masters trip (`maroonMastersColors` / `maroonMastersLift`, switched by `useMaroonMastersMod()`). Same layout, same gold and ivory.
 
 ### Named Rules
 **The Brass Inlay Rule.** Gold is an edge and an accent, never a background. It outlines boxes, marks what's selected and highlights the one number that matters. If gold fills more than a chip, it's too much.
+
+**The Shared Brass Rule.** Gold and ivory are the same in every palette. A palette (the green app, the Maroon Masters mod, future team palettes) only swaps its base colours. Gold that changes with the palette is a bug.
 
 **The Maroon Is a Mod Rule.** Maroon appears only inside the Maroon Masters trip. Any maroon on a default Balata screen is a bug.
 
@@ -272,9 +273,9 @@ Balata is **lifted**. Boxes sit a few points off the page with two shadows and a
 - **Predict card** (`PredictGlow`): `rgba(0,0,0,0.28)`, 18pt corners, hairline `rgba(255,255,255,0.14)`; a green glow (#2f7a57) rises from the bottom.
 
 ### Inputs
-- **SelectField / DateField:** 56pt box, 12pt corners, 14pt side padding. On light screens it's white with a 1pt Linen Line edge. On dark screens it's `rgba(251,248,241,0.08)` with a 35% gold edge (`wizardFill` / `wizardLine`). Both have a label 13, value Spectral 600 17, `chevron.up.chevron.down`. SelectField opens a page sheet of 52pt options with a Champagne Bright check. Dates use the native iOS compact picker.
+- **SelectField / DateField:** 56pt box, 12pt corners, 14pt side padding. On light screens it's white with a 1pt Linen Line edge. On dark screens it's `rgba(251,248,241,0.08)` with a 35% gold edge (`wizardFill` / `wizardLine`). Both have a label 13, value Spectral 600 17, `chevron.up.chevron.down`. SelectField opens a page sheet of 52pt options with a Bright Brass check. Dates use the native iOS compact picker.
 - **Search:** a 40pt field, 12pt corners, `rgba(244,239,230,0.1)` fill, magnifying glass 16. Result rows are 64pt (56 compact) with 48pt avatars. The Cancel button turns into a gold-tinted pill on glass.
-- **Toggle** (`PillToggle`): a 48×28 track with a 22pt knob, Champagne Gold when on; selection haptic.
+- **Toggle** (`PillToggle`): a 48×28 track with a 22pt knob, Brass Gold when on; selection haptic.
 - **Stepper** (`AppleStepper`): a 94×32 iOS-style stepper.
 - **Sign-in fields** (`AuthFrame`): 54pt, 16pt corners, a hairline ivory edge over a coastal photo strip.
 
@@ -301,9 +302,9 @@ Balata is **lifted**. Boxes sit a few points off the page with two shadows and a
 - **Score marks** (`ScoreMark`): thin 0.75pt outlines around the number. Birdie is a circle, eagle two circles, albatross or better a filled circle. Bogey is a square, double two squares, triple or worse a filled square.
 - **Round leaderboard:** rows with 12pt top and bottom padding and 8% white dividers. Rank sits in a 30pt ivory chip with 8pt corners; names are Spectral 600 15.
 - **Trip Golf leaderboard:** 14pt row padding with no dividers, a gold rank number and Spectral 700 16 names.
-- **Team box:** team name 700 18, the team score in Score type, "TO WIN" in Champagne Gold and a 5pt win bar. Team colours come from `lib/platform/teamPaint.ts`.
+- **Team box:** team name 700 18, the team score in Score type, "TO WIN" in Brass Gold and a 5pt win bar. Team colours come from `lib/platform/teamPaint.ts`.
 - **Match boxes:** LiftedBox glass with 22pt corners. The leader's corner glows in its team colour.
-- **Play board:** an LED-style video board. LIVE is a 6pt pulsing red dot (700ms) with red Barlow caps; FINAL is in Champagne Bright.
+- **Play board:** an LED-style video board. LIVE is a 6pt pulsing red dot (700ms) with red Barlow caps; FINAL is in Bright Brass.
 - **Profile LIVE badge:** a Live Red pill, 24pt tall, with a 3pt Live Red ring around the photo.
 
 ### Icons and motion
@@ -316,13 +317,13 @@ Balata is **lifted**. Boxes sit a few points off the page with two shadows and a
 
 ### Loading, empty and error states
 - **Launch / loading:** `LoadingScreen` shows a green gradient (#205440 → Clubhouse Green → #0e3023) with the logo (280×94) shimmering on a 2.2s ease-in-out loop. The Christmas variant appears when the build's theme is `christmas-1`.
-- **In-box states** (`StateSlot`): a fixed-height slot. Loading is a spinner (Champagne Bright on dark); empty and error are Spectral 16 centred text, with a "Try again" link in 600 16.
+- **In-box states** (`StateSlot`): a fixed-height slot. Loading is a spinner (Bright Brass on dark); empty and error are Spectral 16 centred text, with a "Try again" link in 600 16.
 - **Toast:** drops in from the top (inset + 6pt) with a spring, Raised Green, 14pt corners and a gold hairline; it hides after 3s.
 - **Coming soon:** an ivory page with a 700 28 title and 17pt body.
 
 ### Website
 - **Marketing / coming-soon** (`components/marketing/MarketingWebsite.module.css`):
-  - Fixed green / ivory / gold: `#123c2d`, `#fbf8f1`, `#e2d795`.
+  - Fixed green / ivory / gold: `#123c2d`, `#fbf8f1`, `#c9a86e`.
   - Spectral body 16/1.65 with Barlow Condensed eyebrows. The hero h1 is `clamp(46px,5vw,76px)`.
   - Square-cornered buttons (gold fill or gold outline) with a 3pt gold focus ring.
 - **Player dashboard / Clubhouse:**

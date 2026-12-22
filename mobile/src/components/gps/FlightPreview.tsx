@@ -6,7 +6,7 @@ import { colors, radius } from "~/lib/theme.ts";
 
 const SKY = "rgba(255,255,255,0.04)";
 const GROUND = "rgba(46,107,79,0.35)";
-const GUIDE = "rgba(226,215,149,0.22)";
+const GUIDE = "rgba(201,168,110,0.22)"; // colors.gold at 22% (shared brass gold)
 
 /** The tracer's line: thick near the viewer, thin far away. */
 const strokeFor = (depth: number) => Math.max(1, Math.min(4.5, 9 / Math.sqrt(depth)));
