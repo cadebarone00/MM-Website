@@ -1,4 +1,5 @@
 import type { TripSetup } from "./predictBets";
+import { roundProjection } from "./predictWinOdds";
 import { tripSetupFromSaved, type SavedTripPredictInput } from "./predictFromSaved";
 import { predictSettingsFrom } from "./tripHome";
 import { tripSchedule } from "./tripScheduleView";
@@ -52,6 +53,8 @@ export interface TripCardOddsView {
   record: { won: number; lost: number; halved: number };
   /** The format to show on the card: my next match's, else the first match's. */
   format: string | null;
+  /** PROJECTED (owner 2026-12-21): each team's points when the competition is over, Predict's average, mine first. */
+  projected?: [number, number] | null;
 }
 
 /** The trip's Predict setup + saved card, or null when the card shows no odds (Predict off, no teams / matches yet). */
@@ -78,7 +81,8 @@ export function tripCardFromSaved(input: SavedTripPredictInput): { setup: TripSe
 }
 
 /** One viewer's side of a saved card. */
-export function cardForViewer(card: SavedTripCard, profileId: string): TripCardOddsView {
+/** `expected` = Predict's average final points [team 0, team 1] (null / undefined = none). */
+export function cardForViewer(card: SavedTripCard, profileId: string, expected?: [number, number] | null): TripCardOddsView {
   const me = card.names[profileId] ?? null;
   const myTeam = me !== null && me in card.teams ? card.teams[me] : null;
   const flip = myTeam === 1;
@@ -101,7 +105,8 @@ export function cardForViewer(card: SavedTripCard, profileId: string): TripCardO
     const [w, h, l] = mineNext.chances;
     return { round: mineNext.round, course: mineNext.course, format: mineNext.format ?? null, mine: left ? mineNext.left : mineNext.right, theirs: left ? mineNext.right : mineNext.left, chances: (left ? [w, h, l] : [l, h, w]) as Chances };
   })();
-  return { teamNames: flip ? [card.teamNames[1], card.teamNames[0]] : card.teamNames, myTeam, team, next, points, record, format: next?.format ?? card.matches[0]?.format ?? null };
+  const projected = expected ? roundProjection(flip ? [expected[1], expected[0]] : expected) : null;
+  return { teamNames: flip ? [card.teamNames[1], card.teamNames[0]] : card.teamNames, myTeam, team, next, points, record, format: next?.format ?? card.matches[0]?.format ?? null, ...(projected ? { projected } : {}) };
 }
 
 /** A saved card read back from the database: well-formed, "off" (Predict switched off) or null. */

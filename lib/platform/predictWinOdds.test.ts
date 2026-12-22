@@ -29,6 +29,8 @@ test("winOddsLabel", () => {
 test("teamProjected: the whole trip's Team Winner average, to the half point", () => {
   const team = (expected?: [number, number], extra: Partial<Market> = {}) => ({ bet: "teamWinner", kind: "outcomes", outcomes: [], ...(expected ? { expected } : {}), ...extra }) as Market;
   assert.deepEqual(teamProjected([team([12.37, 9.63])]), [12.5, 9.5]);
+  assert.deepEqual(teamProjected([team([19.2, 14.3])], 34), [19.5, 14.5], "always adds up to the total points");
+  assert.deepEqual(teamProjected([team([19.24, 14.26])]), [19, 14.5], "no total: still adds up (33.5)");
   assert.deepEqual(teamProjected([team([3, 1], { span: { kind: "day", n: 1 } } as Partial<Market>), team([10.1, 11.9])]), [10, 12], "not the Day version");
   assert.equal(teamProjected([team()]), null, "odds from before model 9");
   assert.equal(teamProjected([]), null);

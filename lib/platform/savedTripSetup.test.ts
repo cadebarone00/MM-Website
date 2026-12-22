@@ -64,3 +64,12 @@ test("validSetup accepts lockedTeams (profile id → team number) and refuses ju
   assert.equal(validSetup({ lockedTeams: { nope: 1 } }), false);
   assert.equal(validSetup({ lockedTeams: { "00000000-0000-4000-8000-000000000001": "1" } }), false);
 });
+
+test("tie breaker (owner 2026-12-21): playoff or scorecard, team and individual", () => {
+  assert.equal(validSetup({ teamTieBreaker: "playoff", indiTieBreaker: "scorecard" }), true);
+  assert.equal(validSetup({ teamTieBreaker: "coin flip" }), false);
+  assert.equal(validSetup({ indiTieBreaker: 1 }), false);
+  assert.equal(validSetup({ teamTieBreaker: "retain", indiTieBreaker: "tied" }), true);
+  assert.equal(validSetup({ teamTieBreaker: "tied" }), true);
+  assert.equal(validSetup({ indiTieBreaker: "retain" }), false, "Retain is teams only");
+});

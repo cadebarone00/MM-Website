@@ -21,7 +21,8 @@ export interface TripCardInfo {
   /** Individual / Both: my place (null = no scores yet) out of `of`, the leader, my chance to win the trip. */
   individual: { place: number | null; of: number; leader: { name: string; score: string } | null; chance: number | null } | null;
   /** 2 Teams, mine first (team 1 first when I'm not on a team): names as typed, points banked, finished-match record. */
-  twoTeams: { names: [string, string]; points: [number, number]; record: { won: number; lost: number; halved: number }; chance: number | null; rightChance?: number | null } | null;
+  twoTeams: { names: [string, string]; points: [number, number]; record: { won: number; lost: number; halved: number }; chance: number | null; rightChance?: number | null;
+    /** PROJECTED (owner 2026-12-21): each team's points when it's over, Predict's average (Predict on only). */ projected?: [number, number] | null } | null;
   /** Pairs / 3-Ball / 4-Ball: my team (teammates' last names), its place out of `of`, its points. */
   group: { names: string; place: number | null; of: number; points: number | null; chance: number | null } | null;
   /** My next match (or round): the label ("Next Match · R2 · Dunes Club · Fourball"), both sides, my chance. */
@@ -55,7 +56,8 @@ const text = (value: unknown) => (typeof value === "string" && value.trim() ? va
  * - no saved odds yet but Predict prices Team Winner (`predictTeam`, [team 0, tie, team 1]) → that % instead of grey.
  * Predict off → the same names / points, never a %.
  */
-export function cardInfoFor(settings: Record<string, unknown> | null, odds: TripCardOdds | undefined, predictTeam: [number, number, number] | null = null): TripCardInfo | undefined {
+/** `predictProjected` = Predict's rounded average final points [team 0, team 1], for a trip with no saved card yet. */
+export function cardInfoFor(settings: Record<string, unknown> | null, odds: TripCardOdds | undefined, predictTeam: [number, number, number] | null = null, predictProjected: [number, number] | null = null): TripCardInfo | undefined {
   if (!settings) return infoFromOdds(odds);
   const types = (settings.localCompetitionType ?? {}) as { individual?: unknown; team?: unknown };
   const individual = !!text(types.individual);
@@ -73,11 +75,11 @@ export function cardInfoFor(settings: Record<string, unknown> | null, odds: Trip
   let next: TripCardInfo["next"] = null;
   if (teamFormat === "2 Teams") {
     if (view) {
-      twoTeams = { names: view.teamNames, points: view.points, record: view.record, chance: predict ? view.team[0] : null, rightChance: predict ? view.team[2] : null };
+      twoTeams = { names: view.teamNames, points: view.points, record: view.record, chance: predict ? view.team[0] : null, rightChance: predict ? view.team[2] : null, ...(predict && view.projected ? { projected: view.projected } : {}) };
       next = view.next ? { label: ["Next Match", `R${view.next.round}`, view.next.course, view.next.format].filter(Boolean).join(" · "),
         mine: view.next.mine, theirs: view.next.theirs, chance: predict ? view.next.chances[0] : null, rightChance: predict ? view.next.chances[2] : null } : null;
     } else if (typed[0] && typed[1]) {
-      twoTeams = { names: [typed[0], typed[1]], points: [0, 0], record: { won: 0, lost: 0, halved: 0 }, chance: predict && predictTeam ? predictTeam[0] : null, rightChance: predict && predictTeam ? predictTeam[2] : null };
+      twoTeams = { names: [typed[0], typed[1]], points: [0, 0], record: { won: 0, lost: 0, halved: 0 }, chance: predict && predictTeam ? predictTeam[0] : null, rightChance: predict && predictTeam ? predictTeam[2] : null, ...(predict && predictProjected ? { projected: predictProjected } : {}) };
     }
   }
   return {

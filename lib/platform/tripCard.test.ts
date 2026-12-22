@@ -60,3 +60,9 @@ test("a decided match a rounding hair over 100% still reads back (owner 2026-12-
   assert.ok(back && back !== "off");
   assert.deepEqual(back.matches[0].chances, [1, 0, 0]);
 });
+
+test("projected (owner 2026-12-21): Predict's average final points, mine first, to the half point, adding up", () => {
+  assert.deepEqual(cardForViewer(card, "pA", [19.2, 14.3]).projected, [19, 14.5]);
+  assert.deepEqual(cardForViewer(card, "pC", [19.2, 14.3]).projected, [14.5, 19], "the other team: flipped");
+  assert.equal(cardForViewer(card, "pA").projected, undefined, "none saved yet");
+});

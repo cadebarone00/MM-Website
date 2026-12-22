@@ -14071,6 +14071,14 @@ Owner's order: (1) electronic leaderboards, (2) the Dinah Shore 18 set, (3) the 
 - Off: the round leaves the lock screen and Dynamic Island, none start, and the server forgets this phone's Live Activity addresses so it can't push one. On: addresses sent again, shows as before.
 - If Live Activities are off in iPhone Settings, the row says Off and opens iPhone Settings instead. Hidden in Expo Go.
 
+## Tie breaker setting (owner 2026-12-21) — Step 1 BUILT
+**Side:** App (settings) + Server (accepts the setting)
+- Trip Settings → Competition → Team Settings: "Tie breaker" under Scoring. Indi Settings: "Tie breaker" under Format. Two choices each: Playoff (settled with extra golf) or Scorecard (decided by the scores on the card for certain holes). Never picked = Playoff.
+- Team also has **Retain** (owner 2026-12-21): a tie (Maroon Masters 16½–16½) goes to the team that won the year before — they keep it. Both have **Finish tied**: it stays a tie.
+- Saved as setup `teamTieBreaker` = "playoff" | "scorecard" | "retain" | "tied", `indiTieBreaker` = "playoff" | "scorecard" | "tied" (lib/platform/savedTripSetup.ts allow list).
+- Next (owner): the Scorecard options (which holes, in what order) and what each choice does to the results. Nothing uses the setting yet.
+- Note: the old website-only `teamTie` (Retain / Teams Tie / Playoff) is separate and not in the app.
+
 ## Team box: Today's points (owner 2026-12-21) — APPROVED
 **Side:** App (shows in the next TestFlight build)
 - Golf tab → Board → Team box. In the center between the two big point numbers (the empty space under TO WIN): "TODAY", a short line, then each team's points today, small and close together (left team's on the left, right team's on the right).
@@ -14078,6 +14086,7 @@ Owner's order: (1) electronic leaderboards, (2) the Dinah Shore 18 set, (3) the 
 - Look (owner 2026-12-21, final): "3½ TODAY 2½" sits in the middle of the big-numbers row, vertically centered; TODAY in the TO WIN label's font, the numbers half the big numbers' size (16), right beside the word.
 - PROJECTED (owner 2026-12-21, option A): "12½ PROJECTED 9½" right over the win %, = each team's points when the WHOLE competition is over, on average over Predict's simulated trips (Team Winner `expected`, MODEL_VERSION 9). Shows before and during the trip; empty on trips with Predict off and strokes trips. (Was: the engine's "if live matches end now".) Side: Server (odds save it) + App.
 - The tap pop-up doesn't change.
+- My Trips cards (owner 2026-12-21): "Proj 17.5", smaller and gold, beside each team's points (mine first), same Predict average (saved with the Team Winner odds as `team.expected`). Predict-on 2-team trips only.
 - Not on strokes trips (no points), and not on the Trip Home box.
 
 ## Indi leaderboard: win % under each name (owner 2026-12-21) — APPROVED

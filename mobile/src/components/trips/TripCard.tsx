@@ -118,9 +118,9 @@ function Line({ line, first, paint }: { line: CardLine; first: boolean; paint: [
       const grey = line.chance === null;
       const tall = Array.isArray(line.left) || Array.isArray(line.right);
       return <View style={[styles.oddsRow, line.twoSided && styles.barRow, tall && styles.tallRow, first && styles.firstLine]}>
-        <Side names={line.left} big={line.big} grey={grey} />
+        <Side names={line.left} big={line.big} grey={grey} proj={line.proj?.[0]} />
         {line.twoSided ? <TeamWinBar chance={line.chance} rightChance={line.rightChance} paint={paint} /> : <OddsLine chance={line.chance} label={line.label} />}
-        <Side names={line.right} big={line.big} grey={grey} right />
+        <Side names={line.right} big={line.big} grey={grey} right proj={line.proj?.[1]} />
       </View>;
     }
     case "versus": {
@@ -139,8 +139,13 @@ function Line({ line, first, paint }: { line: CardLine; first: boolean; paint: [
 }
 
 /** One side of an odds / versus line: a score, a name, or a pair's names one on top of the other (owner 2026-11-30). */
-function Side({ names, big, grey, right, wide }: { names: string | string[]; big?: boolean; grey?: boolean; right?: boolean; wide?: boolean }) {
+/** `proj` (owner 2026-12-21): "Proj 17½", smaller and gold, beside the team's points (outside it, toward the bar). */
+function Side({ names, big, grey, right, wide, proj }: { names: string | string[]; big?: boolean; grey?: boolean; right?: boolean; wide?: boolean; proj?: string }) {
   const list = Array.isArray(names) ? names : [names];
+  if (proj && !Array.isArray(names)) return <View style={[styles.projSide, right && styles.projSideRight]}>
+    <Text style={[styles.points, grey && styles.greyText]} numberOfLines={1}>{names}</Text>
+    <Text style={styles.proj} numberOfLines={1}>{proj}</Text>
+  </View>;
   return <View style={[big ? styles.pointsBox : styles.sideBox, wide && styles.wideBox]}>
     {list.map((name, i) => <Text key={i} style={[big ? styles.points : styles.side, right && styles.right, grey && styles.greyText]} numberOfLines={1}>{name}</Text>)}
   </View>;
@@ -209,6 +214,10 @@ const styles = StyleSheet.create({
   finalScore: { fontFamily: fonts.bold, fontSize: 20, fontVariant: ["tabular-nums"] },
   finalLost: { opacity: 0.55 },
   pointsBox: { width: 34, justifyContent: "center" },
+  projSide: { flexDirection: "row", alignItems: "baseline", gap: 5 },
+  projSideRight: { flexDirection: "row-reverse" },
+  // Gold and a little smaller than the points (owner 2026-12-21: 17 → 14).
+  proj: { fontFamily: fonts.semibold, fontSize: 14, color: colors.tripGold, fontVariant: ["tabular-nums"] },
   sideBox: { width: 78, justifyContent: "center" },
   wideBox: { flex: 1, width: undefined },
   points: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },

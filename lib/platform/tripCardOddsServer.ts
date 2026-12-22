@@ -9,7 +9,8 @@ import { loadSavedTripSetup } from "./savedTripSetupServer";
 import { cardForViewer, parseSavedCard, PREDICT_OFF, tripCardFromSaved, type TripCardOdds } from "./tripCard";
 import { cardInfoFor, type TripCardInfo } from "./tripCardInfo";
 import { predictSettingsFrom } from "./tripHome";
-import { predictTeamChances } from "./predictTeamOddsServer";
+import { predictTeamSaved } from "./predictTeamOddsServer";
+import { roundProjection } from "./predictWinOdds";
 import { loadPlayedTripRound } from "./tripScoringServer";
 import type { TripRoundScoring } from "./tripScoring";
 
@@ -117,11 +118,12 @@ export async function readTripCardInfo(tripIds: string[], odds: Record<string, T
     // the card should too): that chance for the card's team bar.
     const bare = tripIds.filter((id) => !odds[id]);
     const places = await memberPlaces(bare);
-    const predictTeam = new Map(await Promise.all(bare.map(async (id) => [id, await predictTeamChances(id, places.get(id) ?? 2).catch(() => null)] as const)));
+    const predictTeam = new Map(await Promise.all(bare.map(async (id) => [id, await predictTeamSaved(id, places.get(id) ?? 2).catch(() => null)] as const)));
     const out: Record<string, TripCardInfo> = {};
     for (const id of tripIds) {
       const value = settings.get(id);
-      const info = cardInfoFor(value && typeof value === "object" ? value as Record<string, unknown> : null, odds[id], predictTeam.get(id) ?? null);
+      const saved = predictTeam.get(id) ?? null;
+      const info = cardInfoFor(value && typeof value === "object" ? value as Record<string, unknown> : null, odds[id], saved?.chances ?? null, saved?.expected ? roundProjection(saved.expected) : null);
       if (info) out[id] = info;
     }
     return out;
@@ -138,8 +140,8 @@ async function readCardRows(profileId: string, tripIds: string[]): Promise<Recor
     if (card === "off") { out[row.golf_trip_id] = { off: true }; continue; }
     if (!card) continue;
     // The team bar = Predict's Team Winner odds (owner 2026-12-08: the model moved by everyone's bets), when there are some.
-    const team = await predictTeamChances(row.golf_trip_id, places.get(row.golf_trip_id) ?? 2).catch(() => null);
-    out[row.golf_trip_id] = cardForViewer(team ? { ...card, team } : card, profileId);
+    const saved = await predictTeamSaved(row.golf_trip_id, places.get(row.golf_trip_id) ?? 2).catch(() => null);
+    out[row.golf_trip_id] = cardForViewer(saved ? { ...card, team: saved.chances } : card, profileId, saved?.expected ?? null);
   }
   return out;
 }

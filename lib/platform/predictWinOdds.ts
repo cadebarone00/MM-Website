@@ -25,8 +25,18 @@ export function winOddsLabel(chance: number): string {
  * server's simulated trips (Team Winner's `expected`, whole trip only), rounded to the nearest half point. Null without it
  * (Predict off, a strokes trip, or odds saved before model 9).
  */
-export function teamProjected(markets: Market[]): [number, number] | null {
+/** `total` = the competition's total points (the box's TO WIN maths): the two numbers always add up to it (owner 2026-12-21:
+ *  "19 and 14½ can't be right"), the first rounded to the half point and the second the rest. */
+export function teamProjected(markets: Market[], total?: number | null): [number, number] | null {
   const team = markets.find((m) => m.bet === "teamWinner" && !m.span && m.kind === "outcomes");
   const expected = team && team.kind === "outcomes" ? team.expected : undefined;
-  return expected ? [Math.round(expected[0] * 2) / 2, Math.round(expected[1] * 2) / 2] : null;
+  return expected ? roundProjection(expected, total) : null;
+}
+
+/** Two average point totals shown to the half point that still add up (to `total` when given, else to their own sum). */
+export function roundProjection(expected: [number, number], total?: number | null): [number, number] {
+  const sum = expected[0] + expected[1];
+  const all = typeof total === "number" && total > 0 ? total : Math.round(sum * 2) / 2;
+  const left = Math.round((sum > 0 ? expected[0] / sum : 0.5) * all * 2) / 2;
+  return [left, all - left];
 }

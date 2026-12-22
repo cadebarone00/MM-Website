@@ -80,7 +80,7 @@ test("2 Teams trip from its settings: not picked → typed names + grey 50% → 
   // Both names typed: the names, 0 – 0, grey 50% (no record before a match), still no match.
   const named = cardInfoFor({ ...base, teamNames: ["Maroon", "White"] }, undefined)!;
   const lines = cardLines(named, "upcoming");
-  assert.deepEqual(lines[0], { kind: "pair", left: "Maroon", leftNote: undefined, right: "White", rightNote: undefined });
+  assert.deepEqual(lines[0], { kind: "pair", left: "Maroon", right: "White" });
   assert.deepEqual(lines[1], { kind: "odds", left: "0", right: "0", chance: null, rightChance: null, label: "chance my team wins the trip", twoSided: true, big: true });
   assert.deepEqual(lines[3], { kind: "note", text: "Matches not set yet" });
   // No saved card yet but Predict prices Team Winner (owner 2026-12-09): that %, team 1 first; Predict off = no bar at all.
@@ -100,4 +100,10 @@ test("2 Teams trip from its settings: not picked → typed names + grey 50% → 
   assert.ok(!cardLines(off, "live").some((l) => l.kind === "odds"));
   // No competition: just the top rows.
   assert.deepEqual(cardLines(cardInfoFor({}, undefined), "live"), []);
+});
+
+test("Proj beside each team's points when Predict has a projection (owner 2026-12-21)", () => {
+  const info = infoFromOdds({ teamNames: ["Maroon", "Gold"], myTeam: 0, team: [0.6, 0.05, 0.35], next: null, points: [5.5, 3.5], record: { won: 1, lost: 0, halved: 0 }, format: null, projected: [17.5, 16.5] });
+  const odds = cardLines(info ? { ...info, twoTeams: { ...info.twoTeams!, projected: [17.5, 16.5] } } : undefined, "live").find((l) => l.kind === "odds");
+  assert.deepEqual(odds && "proj" in odds ? odds.proj : null, ["Proj 17.5", "Proj 16.5"]);
 });

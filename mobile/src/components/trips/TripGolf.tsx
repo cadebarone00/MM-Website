@@ -105,7 +105,8 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
   // Winner is switched off) and the team box's PROJECTED (each team's average final points).
   const oddsMarkets = useWinMarkets(predictOn && !sample ? games!.tripId : null);
   const winMarkets = predict.off.includes("individualWinner") ? null : oddsMarkets;
-  const projectedFinal = useMemo(() => oddsMarkets ? teamProjected(oddsMarkets) : null, [oddsMarkets]);
+  const projectedTotal = useMemo(() => teamPoints(source)?.available ?? null, [source]);
+  const projectedFinal = useMemo(() => oddsMarkets ? teamProjected(oddsMarkets, projectedTotal) : null, [oddsMarkets, projectedTotal]);
   const paint = useMemo(() => teamPaint(setup), [setup]);
   const glass = useGlass();
   const tripScroll = useTripScroll(); // tucks the trip header away while scrolling down
@@ -205,7 +206,7 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
           ...(sections.some((x) => x.id === "Stats") ? [{ id: "Stats" as const, text: "Stats" }] : [])]} />}
 
       {active === "Competition" && isPairs && <PairsLeaderboard standings={pairs} avatarOf={(name) => source.leaderboard.find((e) => e.golfer.name === name)?.golfer.avatarUrl ?? null} />}
-      {active === "Competition" && structure.team && !isPairs && <TeamSummary match={match} all={source} teams={teams} predictOn={predictOn} showStats={statsHere} paint={paint} extra={hasCounting && !source.teamResult ? countingPoints : undefined} strokes={strokesWin ? engineStrokes ?? teamStrokes ?? { win: strokesWin, total: [null, null] } : undefined} todayRounds={todayRounds} projectedFinal={projectedFinal} />}
+      {active === "Competition" && structure.team && !isPairs && <TeamSummary match={match} all={source} teams={teams} predictOn={predictOn} showStats={statsHere} paint={paint} extra={hasCounting && !source.teamResult ? countingPoints : undefined} strokes={strokesWin ? engineStrokes ?? teamStrokes ?? { win: strokesWin, total: [null, null] } : undefined} todayRounds={todayRounds} projectedFinal={projectedFinal} retain={setup?.teamTieBreaker === "retain"} />}
       {/* Pairs (owner 2026-12-16): the leaderboard on top, then Matches: the same round slider, course and format as 2 Teams. */}
       {active === "Competition" && isPairs && rounds.length > 0 && <Text style={styles.pairsMatchesTitle} accessibilityRole="header">{pairsByScore ? "Groups" : "Matches"}</Text>}
       {active === "Competition" && rounds.length > 0 && <View style={styles.rounds}>
@@ -471,9 +472,10 @@ function TeeSheet({ match }: { match: GolfMatchPreview }) {
 /** The two teams, their points (from the organizer's round settings) and TO WIN between them. */
 /** `extra`: points won outside matches (Counting Scores rounds, owner 2026-12-08), added to each team. */
 /** `strokes` (owner 2026-12-10): the team comp is won on strokes — each team's total to par, lower leads, no points. */
-export function TeamSummary({ match, all = match, teams = null, predictOn, showStats, paint, extra, strokes, todayRounds, projectedFinal = null }: { match: GolfMatchPreview; /** The whole trip's data (the Projected line follows every round's live matches, not just the shown round's). */ all?: GolfMatchPreview; teams?: TeamRoster[] | null; predictOn: boolean; showStats: boolean; paint: [TeamPaint, TeamPaint]; extra?: [number, number];
+export function TeamSummary({ match, all = match, teams = null, predictOn, showStats, paint, extra, strokes, todayRounds, projectedFinal = null, retain = false }: { match: GolfMatchPreview; /** The whole trip's data (the Projected line follows every round's live matches, not just the shown round's). */ all?: GolfMatchPreview; teams?: TeamRoster[] | null; predictOn: boolean; showStats: boolean; paint: [TeamPaint, TeamPaint]; extra?: [number, number];
   strokes?: TeamStrokesShown; /** The rounds on the same day as the round being played (Today's points, owner 2026-12-21). */ todayRounds?: number[];
-  /** PROJECTED (owner 2026-12-21): each team's points when the whole competition is over, from Predict (null = Predict off). */ projectedFinal?: [number, number] | null }) {
+  /** PROJECTED (owner 2026-12-21): each team's points when the whole competition is over, from Predict (null = Predict off). */ projectedFinal?: [number, number] | null;
+  /** Tie breaker = Retain (owner 2026-12-21): RETAIN beside TO WIN, the points that keep it for last year's winner (a tie). */ retain?: boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [left, right] = match.sides;
@@ -493,6 +495,7 @@ export function TeamSummary({ match, all = match, teams = null, predictOn, showS
   const score = (i: 0 | 1) => strokes ? toParLabel(strokes.total[i]) : team ? halves(team.points[i] + (extra?.[i] ?? 0)) : match.sides[i].score || "—";
   // PROJECTED (owner 2026-12-21): Predict's average final points for the whole competition (not "if live matches end now").
   const live = strokes ? null : projectedFinal;
+  const showRetain = retain && !strokes && !!team;
   // Today's points (owner 2026-12-21): every round on today's day, in the space between the big numbers.
   const today = !strokes && team && todayRounds ? dayTeamPoints(all, todayRounds) : null;
   const projected = live ? `${halves(live[0])}–${halves(live[1])}` : "";
@@ -504,12 +507,16 @@ export function TeamSummary({ match, all = match, teams = null, predictOn, showS
         <Text style={[styles.teamName, styles.teamSide]} numberOfLines={2}>{left.name}</Text>
         {strokes
           ? <View style={styles.toWinBox} accessibilityLabel="Won on strokes"><Text style={styles.toWinLabel}>{teamStrokesLabel(strokes)}</Text></View>
-          : <View style={styles.toWinBox} accessibilityLabel="Points to win"><Text style={styles.toWinLabel}>TO WIN</Text><Text style={styles.toWin}>{team ? halves(team.available / 2 + 0.5) : "—"}</Text></View>}
+          : <View style={[styles.toWinBox, showRetain && styles.toWinWide]}>
+              <View style={styles.toWinPart} accessibilityLabel="Points to win"><Text style={styles.toWinLabel}>TO WIN</Text><Text style={styles.toWin}>{team ? halves(team.available / 2 + 0.5) : "—"}</Text></View>
+              {/* Retain (owner 2026-12-21): a tie keeps it for last year's winner, so half the points is enough for them. */}
+              {showRetain && <View style={styles.toWinPart} accessibilityLabel="Points to retain"><Text style={styles.toWinLabel}>RETAIN</Text><Text style={styles.toWin}>{halves(team!.available / 2)}</Text></View>}
+            </View>}
         <Text style={[styles.teamName, styles.teamSide]} numberOfLines={2}>{right.name}</Text>
       </View>
       <View style={styles.teamScores}>
         <Text style={[styles.teamScore, styles.teamSide]}>{score(0)}</Text>
-        <View style={styles.toWinGap} />
+        <View style={[styles.toWinGap, showRetain && styles.toWinWide]} />
         <Text style={[styles.teamScore, styles.teamSide]}>{score(1)}</Text>
         {/* "3½ TODAY 2½" (owner 2026-12-21): today's points beside the word, in the middle of the two big numbers. Laid
             over the row so the big numbers don't move. */}
@@ -520,12 +527,12 @@ export function TeamSummary({ match, all = match, teams = null, predictOn, showS
       {/* "3½ TODAY 2½" (owner 2026-12-21): today's points, each team's number beside the word on its side. */}
       {/* "12 PROJECTED 10": each team's points when the competition is over (Predict's average), right over the win %; the
           row is always here so the box never changes size. */}
-      {!strokes && <View style={[styles.sideRow, styles.sideRowLast]} accessibilityLabel={live ? `Projected ${projected}` : undefined} accessibilityElementsHidden={!live}>
-        {!!live && <><Text style={[styles.projectedValue, styles.teamSide]}>{halves(live[0])}</Text>
-          <View style={styles.sideRowMid}><Text style={styles.projectedLabel}>PROJECTED</Text></View>
-          <Text style={[styles.projectedValue, styles.teamSide]}>{halves(live[1])}</Text></>}
+      {/* Like "3½ TODAY 2½" (owner 2026-12-21): the TO WIN label's font, the numbers beside the word, white, Today's size. */}
+      {!strokes && <View style={styles.projectedMid} accessibilityLabel={live ? `Projected ${projected}` : undefined} accessibilityElementsHidden={!live}>
+        {/* The word dead center: each number in an even half beside it, so "12½" and "9½" don't push it off (owner 2026-12-21). */}
+        {!!live && <><View style={styles.projectedHalfLeft}><Text style={[styles.todayNum, styles.projectedNum]}>{halves(live[0])}</Text></View><Text style={[styles.toWinLabel, styles.projectedWord]}>PROJECTED</Text><View style={styles.projectedHalfRight}><Text style={[styles.todayNum, styles.projectedNum]}>{halves(live[1])}</Text></View></>}
       </View>}
-      {predictOn && <WinBar left={left.winPct ?? 50} right={right.winPct ?? 50} paint={paint} />}
+      {predictOn && <WinBar left={left.winPct ?? 50} right={right.winPct ?? 50} paint={paint} teamBox />}
       {showStats && <View style={styles.teamStats}>
         {(["left", "right"] as const).map((side) => {
           const stats = teamStats(side === "left" ? left : right);
@@ -604,14 +611,15 @@ function TeamPointsPopup({ match, teams, paint, scores, anchor, finished, onClos
  * bar). Left team from the left edge, right team from the right edge; any tie chance is the empty track between. Also on
  * the My Trips cards and the match cards.
  */
-export function WinBar({ left, right, paint, compact = false }: { left: number; right: number; paint: [TeamPaint, TeamPaint]; compact?: boolean }) {
+export function WinBar({ left, right, paint, compact = false, teamBox = false }: { left: number; right: number; paint: [TeamPaint, TeamPaint]; compact?: boolean;
+  /** The team box (owner 2026-12-21): the % in Today's number size (16), tucked right under PROJECTED. */ teamBox?: boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const fill = (pct: number) => `${Math.min(Math.max(pct, 0), 100)}%` as const;
   const leader = left > right ? "left" : right > left ? "right" : null;
   return (
-    <View style={[styles.win, compact && styles.winCompact]} accessibilityRole="image" accessibilityLabel={`Win probability ${left}% to ${right}%`}>
-      <Text style={[styles.winPct, compact && { fontSize: 11 }, leader === "left" && { color: paint[0].onDark }, leader === "right" && { color: paint[1].onDark }]}>{leader === "left" ? "‹ " : ""}{leader === "right" ? right : left}%{leader === "right" ? " ›" : ""}</Text>
+    <View style={[styles.win, compact && styles.winCompact, teamBox && styles.winTeamBox]} accessibilityRole="image" accessibilityLabel={`Win probability ${left}% to ${right}%`}>
+      <Text style={[styles.winPct, compact && { fontSize: 11 }, teamBox && { fontSize: 16 }, leader === "left" && { color: paint[0].onDark }, leader === "right" && { color: paint[1].onDark }]}>{leader === "left" ? "‹ " : ""}{leader === "right" ? right : left}%{leader === "right" ? " ›" : ""}</Text>
       <View style={[styles.winBar, compact && { height: 4 }]}>
         <View style={{ width: fill(left), height: "100%", backgroundColor: paint[0].onDark }} />
         <View style={{ flex: 1 }} />
@@ -962,7 +970,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   boardInside: { padding: 12 },
   teamSide: { flex: 1, textAlign: "center" },
   teamName: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 21, color: colors.cream, textAlign: "center", textShadowColor: "rgba(0,0,0,0.35)", textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
-  teamScore: { fontFamily: fonts.bold, fontSize: 32, color: colors.cream, fontVariant: ["tabular-nums"] },
+  // 20% bigger (owner 2026-12-21: 32 → 38) and down a hair.
+  teamScore: { fontFamily: fonts.bold, fontSize: 38, color: colors.cream, fontVariant: ["tabular-nums"], transform: [{ translateY: 3 }] },
   toWin: { marginTop: -2, fontFamily: fonts.bold, fontSize: 16, color: colors.tripGold },
   // Match box (website .matchBoardRow .boardBox): gold edge, 16 radius, maroon a touch lighter than the page.
   matchCard: { marginHorizontal: gutter, paddingTop: 5, paddingBottom: 10, borderRadius: 16, borderWidth: 1, borderColor: colors.tripBorder, backgroundColor: "#2d0a09", overflow: "hidden" },
@@ -999,6 +1008,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   matchAbove: { position: "absolute", bottom: "100%", left: -12, right: -12, marginBottom: 1, textAlign: "center" },
   matchThru: { fontFamily: fonts.capsBold, fontSize: 9, letterSpacing: 1, color: colors.white },
   matchStatus: { fontFamily: fonts.bold, fontSize: 14, color: colors.white },
+  winTeamBox: { paddingTop: 0 },
   winCompact: { paddingTop: 0, paddingBottom: 6, gap: 3, borderBottomWidth: 0 },
   matchStats: { flexDirection: "row", marginHorizontal: 14, marginTop: 1 },
   roundStats: { flex: 1, flexDirection: "row", justifyContent: "space-around" },
@@ -1057,14 +1067,21 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   projectedLabel: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.8, color: colors.tripLabel },
   projectedValue: { fontFamily: fonts.semibold, fontSize: 12, color: colors.tripInk, fontVariant: ["tabular-nums"] },
   toWinGap: { width: 80 },
-  // Today / Projected rows: the same three columns as the big numbers (side · 80 · side), everything level.
-  sideRow: { height: 16, flexDirection: "row", alignItems: "center", paddingHorizontal: 14 },
-  sideRowLast: { marginBottom: 4 },
-  sideRowMid: { width: 80, alignItems: "center", justifyContent: "center" },
   // Half the big team numbers (32 → 16), the same font; TODAY uses the TO WIN label's font (owner 2026-12-21).
   todayNum: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream, fontVariant: ["tabular-nums"] },
-  todayMid: { position: "absolute", left: 0, right: 0, top: 0, bottom: 4, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 },
-  toWinBox: { width: 80, alignItems: "center" },
+  // 8px above the % (owner 2026-12-21); every line box the same height so the numbers sit level with the word.
+  projectedMid: { height: 20, marginTop: 20, marginBottom: 8, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
+  // Nudged down a hair (owner 2026-12-21: Spectral's digits sit high next to the caps label).
+  projectedNum: { color: colors.white, lineHeight: 20, includeFontPadding: false, textAlignVertical: "center", transform: [{ translateY: 1 }] },
+  projectedHalfLeft: { flex: 1, alignItems: "flex-end" },
+  projectedHalfRight: { flex: 1, alignItems: "flex-start" },
+  projectedWord: { lineHeight: 20, includeFontPadding: false, textAlignVertical: "center" },
+  // Up close under TO WIN / RETAIN (owner 2026-12-21), laid over the big numbers' row so they don't move.
+  todayMid: { position: "absolute", left: 0, right: 0, top: -2, height: 22, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
+  toWinBox: { width: 80, flexDirection: "row", justifyContent: "center" },
+  toWinPart: { width: 80, alignItems: "center" },
+  // TO WIN + RETAIN side by side: the big numbers' gap widens with it so names and numbers stay lined up.
+  toWinWide: { width: 140 },
   toWinLabel: { fontFamily: fonts.bold, fontSize: 9, letterSpacing: 1.1, color: colors.tripLabel },
   popup: { position: "absolute", left: gutter, right: gutter, borderRadius: 20, overflow: "hidden", padding: 16, gap: 12 },
   popupGlass: { borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.22)" },

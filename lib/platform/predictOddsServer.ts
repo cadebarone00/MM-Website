@@ -187,7 +187,9 @@ async function saveOddsSnapshot(tripId: string, stamp: string, markets: Market[]
   // Team Winner (the whole trip) on its own, for the My Trips cards and the trip board (owner 2026-12-08).
   const teamMarket = markets.find((m) => m.bet === "teamWinner" && !m.span && !m.variant);
   const team = teamMarket ? poolsFor(teamMarket)[0] : null;
-  const withTeam = { ...row, team: team ? { outcomes: team.outcomes, chances: team.chances } : null };
+  // `expected` (owner 2026-12-21): each team's average final points, for PROJECTED on the team box and My Trips cards.
+  const expected = teamMarket?.kind === "outcomes" ? teamMarket.expected : undefined;
+  const withTeam = { ...row, team: team ? { outcomes: team.outcomes, chances: team.chances, ...(expected ? { expected } : {}) } : null };
   let { error } = await createSupabaseServiceRoleClient().from("golf_trip_predict_odds").upsert(withTeam);
   // The team column isn't added yet (supabase/golf_trip_predict_odds.sql): save without it.
   if (error && ["42703", "PGRST204"].includes(error.code ?? "")) ({ error } = await createSupabaseServiceRoleClient().from("golf_trip_predict_odds").upsert(row));

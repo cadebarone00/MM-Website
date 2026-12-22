@@ -15,7 +15,8 @@ export type CardLine =
    * `twoSided`: the Golf tab's team board bar (WinBar: leader's % with ‹ / ›, filling out from the middle in team
    * colors); otherwise a plain left-to-right bar (my chance against a whole field). A pairs match stacks its names.
    */
-  | { kind: "odds"; left: string | string[]; right: string | string[]; chance: number | null; rightChance?: number | null; label: string; twoSided: boolean; big?: boolean }
+  | { kind: "odds"; left: string | string[]; right: string | string[]; chance: number | null; rightChance?: number | null; label: string; twoSided: boolean; big?: boolean;
+      /** "Proj 17½" beside each team's points (owner 2026-12-21), Predict on only. */ proj?: [string, string] }
   /** Left · middle word · right, no bar (Predict off). Several names stack, like the odds line. */
   | { kind: "versus"; left: string | string[]; middle: string; right: string | string[]; big?: boolean; grey?: boolean }
   /** The next match heading ("Next Match · R2 · …"). */
@@ -28,8 +29,6 @@ const pts = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 /** One first name, or a pair's first names stacked (one on top of the other). */
 const side = (names: string[]) => (names.length > 1 ? names.map((n) => n.split(/\s+/)[0]) : names.map((n) => n.split(/\s+/)[0]).join(""));
 const underPar = (score: string) => /^[−-]/.test(score.trim());
-const record = (r: { won: number; lost: number; halved: number }, flip = false) =>
-  `(${flip ? r.lost : r.won}-${flip ? r.won : r.lost}${r.halved ? `-${r.halved}` : ""})`;
 
 /** Row 2: where · format, plus my individual place on a Both trip. */
 export function cardMeta(destination: string | null, info: TripCardInfo | undefined): string {
@@ -58,10 +57,9 @@ export function cardLines(info: TripCardInfo | undefined, phase: TripPhase): Car
       lines.push(info.predict ? { kind: "odds", left: "–", right: "–", chance: null, label: "chance my team wins the trip", twoSided: true, big: true }
         : { kind: "versus", left: "–", middle: "", right: "–", big: true, grey: true });
     } else {
-      // Records only once a match has finished (no "(0-0)" before the first one).
-      const played = t.record.won + t.record.lost + t.record.halved > 0;
-      lines.push({ kind: "pair", left: t.names[0], leftNote: played ? ` ${record(t.record)}` : undefined, right: t.names[1], rightNote: played ? ` ${record(t.record, true)}` : undefined });
-      lines.push(info.predict ? { kind: "odds", left: pts(t.points[0]), right: pts(t.points[1]), chance: t.chance, rightChance: t.rightChance ?? null, label: "chance my team wins the trip", twoSided: true, big: true }
+      // Just the team names (owner 2026-12-21: no "(3-1)" win-loss record on 2 Teams cards; points + Proj say it).
+      lines.push({ kind: "pair", left: t.names[0], right: t.names[1] });
+      lines.push(info.predict ? { kind: "odds", left: pts(t.points[0]), right: pts(t.points[1]), chance: t.chance, rightChance: t.rightChance ?? null, label: "chance my team wins the trip", twoSided: true, big: true, ...(t.projected ? { proj: [`Proj ${pts(t.projected[0])}`, `Proj ${pts(t.projected[1])}`] as [string, string] } : {}) }
         : { kind: "versus", left: pts(t.points[0]), middle: "points", right: pts(t.points[1]), big: true });
     }
   } else {

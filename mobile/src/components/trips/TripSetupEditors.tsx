@@ -257,6 +257,7 @@ export function Competition({ values, write, saveWith, basis, trip, readOnly, sc
             const by = teamWinOf(values).by;
             if (value === "points" ? by !== "points" : by === "points") setWinBy(value);
           }} />
+        <TieBreaker field="teamTieBreaker" values={values} write={write} disabled={readOnly} />
         {/* Pairs: a pair's score is already its best ball (or one team ball), so there's nothing to drop. */}
         {teamWinOf(values).by !== "points" && current !== "Pairs" && <PickList boxes title="Scores that count" disabled={readOnly || locked} value={teamWinOf(values).by}
           items={[["strokes", "Everyone counts"], ["counting", "Drop each round"], ["players", "Drop for the trip"]]}
@@ -272,8 +273,32 @@ export function Competition({ values, write, saveWith, basis, trip, readOnly, sc
       <PickList boxes title="Format" disabled={readOnly} value={current}
         items={[["Stroke Play", "Stroke Play"], ["Stableford", "Stableford"]]}
         onPick={(value) => pickType(value)} />
+      {current && <TieBreaker field="indiTieBreaker" values={values} write={write} disabled={readOnly} />}
     </View>}
   </>;
+}
+
+/**
+ * Tie breaker (owner 2026-12-21): Team Settings (under Scoring) and Indi Settings (under Format). Playoff = settled with
+ * extra golf; Scorecard = decided by the scores on the card for certain holes (which holes: next step); Retain (teams only)
+ * = last year's winning team keeps it (Maroon Masters 16½–16½); Finish tied = it stays a tie. Never picked = Playoff.
+ */
+const TIE_WORDS: Record<string, string> = {
+  playoff: "A tie is settled with extra golf.",
+  scorecard: "A tie is decided by the scores on the card for certain holes.",
+  retain: "A tie goes to the team that won last year: they keep it.",
+  tied: "A tie stays a tie: both finish tied.",
+};
+function TieBreaker({ field, values, write, disabled }: { field: "teamTieBreaker" | "indiTieBreaker"; values: Record<string, unknown>; write: Props["write"]; disabled: boolean }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const items: [string, string][] = [["playoff", "Playoff"], ["scorecard", "Scorecard"], ...(field === "teamTieBreaker" ? [["retain", "Retain"] as [string, string]] : []), ["tied", "Finish tied"]];
+  const saved = values[field];
+  const value = items.some(([id]) => id === saved) ? saved as string : "playoff";
+  return <PickList boxes title="Tie breaker" disabled={disabled} value={value} items={items}
+    onPick={(next) => { if (next !== value) void write(field, next); }}>
+    <Text style={styles.muted}>{TIE_WORDS[value]}</Text>
+  </PickList>;
 }
 
 /** Competition → Specific → Teams (owner 2026-11-30): team names + who's on each team, moved out of Team Comp. Needs a team competition. */
