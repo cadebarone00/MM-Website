@@ -33,7 +33,7 @@ export default function ResetPassword() {
       <AuthField label="Password" password value={password} onChangeText={setPassword} autoFocus autoCapitalize="none" textContentType="newPassword" />
       <AuthField label="Confirm Password" password value={confirm} onChangeText={setConfirm} autoCapitalize="none" textContentType="newPassword" onSubmitEditing={() => void save()} />
       <AuthMessage error={serverError ?? check.problem} />
-      <Button label={busy ? "Saving…" : "Save password"} onPress={() => void save()} disabled={!check.ready || busy} loading={busy} />
+      <Button variant="glass" label={busy ? "Saving…" : "Save password"} onPress={() => void save()} disabled={!check.ready || busy} loading={busy} />
     </AuthFrame>
   );
 }

@@ -31,7 +31,7 @@ export default function Name() {
       <AuthField label="Last Name" value={last} onChangeText={setLast} maxLength={NAME_MAX} autoComplete="family-name" textContentType="familyName" />
       <AuthField label="Username (@)" value={username} onChangeText={(v) => setTypedUsername(v.replace(/\s/g, ""))} maxLength={30} autoCapitalize="none" textContentType="username" onSubmitEditing={() => void save()} />
       <AuthMessage error={serverError ?? problem} />
-      <Button label={busy ? "Saving…" : "Continue"} onPress={() => void save()} disabled={!ready} loading={busy} />
+      <Button variant="glass" label={busy ? "Saving…" : "Continue"} onPress={() => void save()} disabled={!ready} loading={busy} />
     </AuthFrame>
   );
 }

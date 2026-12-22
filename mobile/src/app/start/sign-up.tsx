@@ -32,8 +32,8 @@ export default function SignUp() {
       <AuthField placeholder="Email" value={email} autoFocus keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress"
         onChangeText={(v) => { setEmail(v); setExists(false); setError(null); }} returnKeyType="next" onSubmitEditing={() => { if (exists) logIn(); else if (ready) void signUp(); }} />
       <AuthMessage error={error} />
-      {exists ? <Button label="Log in" onPress={logIn} />
-        : <Button label={busy ? "Sending code…" : "Continue"} onPress={() => void signUp()} disabled={!ready} loading={busy} />}
+      {exists ? <Button variant="glass" label="Log in" onPress={logIn} />
+        : <Button variant="glass" label={busy ? "Sending code…" : "Continue"} onPress={() => void signUp()} disabled={!ready} loading={busy} />}
       <AuthSmall>By continuing, you agree to Balata&apos;s Terms of Service and Privacy Policy.</AuthSmall>
     </AuthFrame>
   );

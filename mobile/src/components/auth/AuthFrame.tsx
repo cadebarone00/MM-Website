@@ -1,22 +1,28 @@
 import { BackButton } from "~/components/BackButton.tsx";
 import { useState, type ReactNode } from "react";
-import { ChristmasLanding } from "~/components/dev/ChristmasLanding.tsx";
+import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
 import { BalataLogo } from "~/components/BalataLogo.tsx";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
-import { appTheme, colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors, fonts, gutter, minTap } from "~/lib/theme.ts";
+
+const COASTAL_LINKS = require("../../../assets/images/coastal-morning.webp");
+/** How tall the photo strip is under the clock (owner 2026-12-21, quiet luxury). */
+const STRIP_HEIGHT = 170;
 
 /** Progress line on the sign-up screens, in the order they really come (website onboardingRoutes PROGRESS). */
 const PROGRESS = ["sign-up", "verify", "password", "name", "birthday", "photo", "settings", "created"] as const;
 export type ProgressStep = (typeof PROGRESS)[number];
 
 /**
- * Every Sign up / Log in / onboarding screen (website /start/* and /onboarding/* designs): maroon page, the M, an
- * optional progress line, the title, then the screen's boxes and button. Content sits at the top so the keyboard never
+ * Every Sign up / Log in / onboarding screen (website /start/* and /onboarding/* designs). Quiet luxury (owner 2026-12-21,
+ * same look as Welcome, no Christmas): a slim strip of the coastal links photo under the clock melting into the page
+ * green, the Balata wordmark, an optional hairline progress line, the title, then the screen's boxes and glass pill button. Content sits at the top so the keyboard never
  * covers it (owner rule 2026-11-20: question pages all-at-top).
  */
 export function AuthFrame({ title, subtitle, progress, back, onBack, children }: {
@@ -25,9 +31,15 @@ export function AuthFrame({ title, subtitle, progress, back, onBack, children }:
   onBack?: () => void; children: ReactNode;
 }) {
   useLightStatusBar();
+  const insets = useSafeAreaInsets();
   return (
     <View style={styles.page}>
-      {appTheme === "christmas-1" && <View pointerEvents="none" style={StyleSheet.absoluteFill}><ChristmasLanding loading wordmark={false} /></View>}
+      <View pointerEvents="none" style={[styles.strip, { height: insets.top + STRIP_HEIGHT }]}>
+        <Image source={COASTAL_LINKS} contentFit="cover" contentPosition="left" accessibilityIgnoresInvertColors style={StyleSheet.absoluteFill} />
+        {/* A green wash keeps the wordmark readable on the bright mist, then the strip melts into the page green. */}
+        <LinearGradient colors={[`${colors.darkBackground}8c`, `${colors.darkBackground}59`, `${colors.darkBackground}cc`, colors.darkBackground]}
+          locations={[0, 0.35, 0.75, 1]} style={StyleSheet.absoluteFill} />
+      </View>
     <SafeAreaView style={styles.fill} edges={["top", "bottom"]}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.fill}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -56,11 +68,13 @@ export function AuthFrame({ title, subtitle, progress, back, onBack, children }:
 /** A labelled box (or just a placeholder). `password` adds the eye to show / hide it. */
 export function AuthField({ label, password, ...input }: { label?: string; password?: boolean } & TextInputProps) {
   const [shown, setShown] = useState(false);
+  const [focused, setFocused] = useState(false);
   return (
     <View style={styles.field}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
-      <View style={styles.box}>
+      <View style={[styles.box, focused && styles.boxFocused]}>
         <TextInput placeholderTextColor={colors.wizardMuted} autoCorrect={false} {...input} secureTextEntry={password && !shown}
+          onFocus={(e) => { setFocused(true); input.onFocus?.(e); }} onBlur={(e) => { setFocused(false); input.onBlur?.(e); }}
           accessibilityLabel={label ?? input.placeholder} style={styles.input} />
         {password && (
           <Pressable accessibilityRole="button" accessibilityLabel={shown ? "Hide password" : "Show password"} onPress={() => setShown(!shown)} style={styles.eye}>
@@ -92,20 +106,22 @@ export function AuthLink({ label, onPress }: { label: string; onPress: () => voi
 export const AuthSmall = ({ children }: { children: ReactNode }) => <Text style={styles.small}>{children}</Text>;
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.darkBackground },
+  strip: { position: "absolute", top: 0, left: 0, right: 0 },
   fill: { flex: 1 },
   content: { flexGrow: 1, paddingHorizontal: gutter, paddingBottom: 32 },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: 8 },
   back: { width: minTap, height: minTap, alignItems: "center", justifyContent: "center" },
   logo: { width: 150, height: 50 },
-  track: { height: 4, marginTop: 14, borderRadius: 2, overflow: "hidden", backgroundColor: colors.wizardTrack },
-  fillBar: { height: "100%", borderRadius: 2, backgroundColor: colors.goldBright },
-  title: { marginTop: 28, fontFamily: fonts.bold, fontSize: 30, color: colors.cream },
+  track: { height: 2, marginTop: 14, borderRadius: 1, overflow: "hidden", backgroundColor: "rgba(251,248,241,0.15)" },
+  fillBar: { height: "100%", borderRadius: 1, backgroundColor: colors.goldBright },
+  title: { marginTop: 72, fontFamily: fonts.semibold, fontSize: 30, color: colors.cream },
   subtitle: { marginTop: 6, fontFamily: fonts.regular, fontSize: 16, lineHeight: 22, color: colors.wizardMuted },
   body: { marginTop: 24, gap: 14 },
   field: { gap: 6 },
   label: { fontFamily: fonts.semibold, fontSize: 14, color: colors.wizardMuted },
-  box: { minHeight: 52, flexDirection: "row", alignItems: "center", borderRadius: radius.control, borderWidth: 1, borderColor: colors.gold, backgroundColor: colors.inputOnMaroon },
+  box: { minHeight: 54, flexDirection: "row", alignItems: "center", borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.35)", backgroundColor: "rgba(251,248,241,0.07)" },
+  boxFocused: { borderWidth: 1, borderColor: colors.goldBright },
   input: { flex: 1, minHeight: 50, paddingHorizontal: 14, fontFamily: fonts.regular, fontSize: 17, color: colors.cream },
   eye: { width: minTap, height: minTap, alignItems: "center", justifyContent: "center" },
   message: { minHeight: 42, justifyContent: "center" },

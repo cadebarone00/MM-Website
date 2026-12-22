@@ -25,7 +25,7 @@ export default function Forgot() {
     <AuthFrame title="Forgot password" back>
       <AuthField label="Email" value={email} onChangeText={setEmail} autoFocus autoCapitalize="none" keyboardType="email-address" autoComplete="email" textContentType="emailAddress" onSubmitEditing={() => void sendCode()} />
       <AuthMessage error={error} />
-      <Button label={busy ? "Sending…" : "Send code"} onPress={() => void sendCode()} disabled={!ready} loading={busy} />
+      <Button variant="glass" label={busy ? "Sending…" : "Send code"} onPress={() => void sendCode()} disabled={!ready} loading={busy} />
     </AuthFrame>
   );
 }

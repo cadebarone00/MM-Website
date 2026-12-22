@@ -11,6 +11,7 @@ import { AuthField, AuthFrame, AuthLink, AuthMessage, AuthSmall } from "~/compon
 import { BalataLogo } from "~/components/BalataLogo.tsx";
 import { Button } from "~/components/Button.tsx";
 import { WelcomeView } from "~/components/auth/WelcomeView.tsx";
+import { CreatedView } from "~/components/auth/CreatedView.tsx";
 import { PillToggle } from "~/components/PillToggle.tsx";
 import { LegalDocSheet, type LegalDoc } from "~/components/dev/LegalDocSheet.tsx";
 import { SimButton, SimRow, SimulatorShell } from "~/components/dev/SimulatorShell.tsx";
@@ -142,8 +143,8 @@ function SignUp({ sim, setEmail }: Props) {
       <AuthField placeholder="Email" value={email} keyboardType="email-address" autoCapitalize="none" textContentType="none" autoComplete="off" importantForAutofill="no"
         onChangeText={(v) => { setTyped(v); setExists(false); call.setError(null); }} returnKeyType="next" onSubmitEditing={() => { if (exists) logIn(); else if (ready) void signUp(); }} />
       <AuthMessage error={call.error} />
-      {exists ? <Button label="Log in" onPress={logIn} />
-        : <Button label={call.busy ? "Sending code…" : "Continue"} onPress={() => void signUp()} disabled={!ready} loading={call.busy} />}
+      {exists ? <Button variant="glass" label="Log in" onPress={logIn} />
+        : <Button variant="glass" label={call.busy ? "Sending code…" : "Continue"} onPress={() => void signUp()} disabled={!ready} loading={call.busy} />}
       <AuthSmall>By continuing, you agree to Balata&apos;s <LegalLinks sim={sim} />.</AuthSmall>
     </Frame>
   );
@@ -173,7 +174,7 @@ function Code({ sim, kind }: Props & { kind: "signup" | "recovery" }) {
           onChangeText={(v) => { const next = cleanCode(v); setCode(next); if (next.length === CODE_LENGTH) void verify(next); }} style={styles.hidden} caretHidden />
       </Pressable>
       <AuthMessage error={call.error} notice={resent ? "New code sent." : null} />
-      <Button label={call.busy ? "Checking…" : "Verify"} onPress={() => void verify()} disabled={!complete} loading={call.busy} />
+      <Button variant="glass" label={call.busy ? "Checking…" : "Verify"} onPress={() => void verify()} disabled={!complete} loading={call.busy} />
       <AuthLink label={resent ? "New code sent" : "Resend code"} onPress={() => { const r = simSave(sim.problem); if (r.ok) { setCode(""); setResent(true); call.setError(null); } else call.setError(r.error); }} />
       <AuthSmall>Experiencing issues? Email our team:</AuthSmall>
       <AuthLink label="balatagolfapp@gmail.com" onPress={() => {}} />
@@ -197,7 +198,7 @@ function NewPassword({ sim, kind }: Props & { kind: "create" | "reset" }) {
       <AuthField label="Password" password value={password} onChangeText={setPassword} autoCapitalize="none" textContentType="none" autoComplete="off" importantForAutofill="no" />
       <AuthField label="Confirm Password" password value={confirm} onChangeText={setConfirm} autoCapitalize="none" textContentType="none" autoComplete="off" importantForAutofill="no" onSubmitEditing={save} />
       <AuthMessage error={call.error ?? check.problem} />
-      <Button label={call.busy ? "Saving…" : kind === "create" ? "Continue" : "Save password"} onPress={save} disabled={!check.ready || call.busy} loading={call.busy} />
+      <Button variant="glass" label={call.busy ? "Saving…" : kind === "create" ? "Continue" : "Save password"} onPress={save} disabled={!check.ready || call.busy} loading={call.busy} />
       <Text style={styles.simHint}>Simulator: the password is {SIM_PASSWORD}</Text>
     </Frame>
   );
@@ -218,7 +219,7 @@ function Name({ sim }: Props) {
       <AuthField label="Last Name" value={last} onChangeText={setLast} maxLength={NAME_MAX} textContentType="none" autoComplete="off" importantForAutofill="no" />
       <AuthField label="Username (@)" value={username} onChangeText={(v) => setTypedUsername(v.replace(/\s/g, ""))} maxLength={30} autoCapitalize="none" textContentType="none" autoComplete="off" importantForAutofill="no" onSubmitEditing={save} />
       <AuthMessage error={call.error ?? problem} />
-      <Button label={call.busy ? "Saving…" : "Continue"} onPress={save} disabled={!ready} loading={call.busy} />
+      <Button variant="glass" label={call.busy ? "Saving…" : "Continue"} onPress={save} disabled={!ready} loading={call.busy} />
     </Frame>
   );
 }
@@ -252,7 +253,7 @@ function Birthday({ sim }: Props) {
       )}
       <AuthSmall>We require your date of birth to assist us in complying with privacy laws, as well as manage and personalize your account.</AuthSmall>
       <AuthMessage error={call.error} />
-      <Button label={call.busy ? "Saving…" : "Continue"} onPress={save} disabled={!picked || call.busy} loading={call.busy} />
+      <Button variant="glass" label={call.busy ? "Saving…" : "Continue"} onPress={save} disabled={!picked || call.busy} loading={call.busy} />
     </Frame>
   );
 }
@@ -277,7 +278,7 @@ function Photo({ sim }: Props) {
           : <><SymbolView name="person.crop.circle.badge.plus" size={44} tintColor={colors.goldBright} /><Text style={styles.tap}>Tap to choose a photo</Text></>}
       </Pressable>
       <AuthMessage error={call.error} />
-      <Button label={call.busy ? "Uploading…" : photo ? "Continue" : "Skip for now"} onPress={next} disabled={call.busy} loading={call.busy} />
+      <Button variant="glass" label={call.busy ? "Uploading…" : photo ? "Continue" : "Skip for now"} onPress={next} disabled={call.busy} loading={call.busy} />
     </Frame>
   );
 }
@@ -297,43 +298,17 @@ function LastStep({ sim }: Props) {
       </View>
       <AuthSmall>We take your privacy seriously.{sim.termsNeeded ? <>{"\n"}By tapping Finish, you agree to the current <LegalLinks sim={sim} />.</> : null}</AuthSmall>
       <AuthMessage error={call.error} />
-      <Button label={call.busy ? "Finishing…" : "Finish"} onPress={finish} disabled={call.busy} loading={call.busy} />
+      <Button variant="glass" label={call.busy ? "Finishing…" : "Finish"} onPress={finish} disabled={call.busy} loading={call.busy} />
     </Frame>
   );
 }
 
 function Created({ sim }: Props) {
   useLightStatusBar();
-  const [grow] = useState(() => new Animated.Value(0));
-  const [done, setDone] = useState(false);
-  useEffect(() => {
-    const buzz = setInterval(() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); }, 300);
-    Animated.timing(grow, { toValue: 1, duration: 2400, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(() => {
-      clearInterval(buzz);
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      setDone(true);
-    });
-    return () => clearInterval(buzz);
-  }, [grow]);
-  return (
-    <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
-      <View style={styles.middle}>
-        <Animated.View style={{ opacity: grow, transform: [{ scale: grow.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }}>
-          <BalataLogo light style={styles.bigLogo} />
-        </Animated.View>
-        <View style={[styles.words, !done && styles.hiddenView]}>
-          <Text accessibilityRole="header" style={styles.title}>Profile Created!</Text>
-          <Text style={styles.subtitle}>Time to play some golf</Text>
-        </View>
-      </View>
-      <View style={[styles.bottom, !done && styles.hiddenView]}>
-        <Button label="Let's go" onPress={() => sim.go("play")} disabled={!done} />
-      </View>
-    </SafeAreaView>
-  );
+  // The real Profile Created screen (owner 2026-12-21: the sim shows exactly what the app shows).
+  return <CreatedView onGo={() => sim.go("play")} />;
 }
 
-/** Pretend end: in the real app the Play tab opens here. */
 function PlayEnd({ sim }: Props) {
   useLightStatusBar();
   return (
@@ -344,7 +319,7 @@ function PlayEnd({ sim }: Props) {
         <Text style={styles.subtitle}>In the real app, the Play tab opens here.</Text>
       </View>
       <View style={styles.bottom}>
-        <Button label="Start over" onPress={() => sim.go("welcome")} />
+        <Button variant="glass" label="Start over" onPress={() => sim.go("welcome")} />
       </View>
     </SafeAreaView>
   );
@@ -366,7 +341,7 @@ function LogIn({ sim, setEmail }: Props) {
       <AuthField placeholder="Email or username" value={email} onChangeText={setTyped} autoCapitalize="none" keyboardType="email-address" textContentType="none" autoComplete="off" importantForAutofill="no" returnKeyType="next" />
       <AuthField placeholder="Password" password value={password} onChangeText={setPassword} autoCapitalize="none" textContentType="none" autoComplete="off" importantForAutofill="no" onSubmitEditing={logIn} />
       <AuthMessage error={call.error} notice={sim.notice === "password-saved" ? "Password saved. Log in with your new password." : null} />
-      <Button label={call.busy ? "Logging in…" : "Log in"} onPress={logIn} disabled={!ready} loading={call.busy} />
+      <Button variant="glass" label={call.busy ? "Logging in…" : "Log in"} onPress={logIn} disabled={!ready} loading={call.busy} />
       <AuthLink label="Forgot password?" onPress={() => { setEmail(email.trim()); sim.go("forgot"); }} />
       <Text style={styles.simHint}>Simulator: the password is {SIM_PASSWORD}</Text>
     </Frame>
@@ -387,7 +362,7 @@ function Forgot({ sim, setEmail }: Props) {
     <Frame screen="forgot" sim={sim} title="Forgot password">
       <AuthField label="Email" value={email} onChangeText={setTyped} autoCapitalize="none" keyboardType="email-address" textContentType="none" autoComplete="off" importantForAutofill="no" onSubmitEditing={send} />
       <AuthMessage error={call.error} />
-      <Button label={call.busy ? "Sending…" : "Send code"} onPress={send} disabled={!ready} loading={call.busy} />
+      <Button variant="glass" label={call.busy ? "Sending…" : "Send code"} onPress={send} disabled={!ready} loading={call.busy} />
     </Frame>
   );
 }
@@ -395,16 +370,16 @@ function Forgot({ sim, setEmail }: Props) {
 const styles = StyleSheet.create({
   legal: { fontFamily: fonts.semibold, color: colors.goldBright, textDecorationLine: "underline" },
   boxes: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
-  box: { flex: 1, aspectRatio: 0.82, maxHeight: 64, alignItems: "center", justifyContent: "center", borderRadius: radius.control, borderWidth: 1, borderColor: colors.wizardLine, backgroundColor: colors.inputOnMaroon },
+  box: { flex: 1, aspectRatio: 0.82, maxHeight: 64, alignItems: "center", justifyContent: "center", borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.35)", backgroundColor: "rgba(251,248,241,0.07)" },
   current: { borderColor: colors.goldBright, borderWidth: 2 },
   digit: { fontFamily: fonts.bold, fontSize: 26, color: colors.cream },
   hidden: { position: "absolute", opacity: 0, width: 1, height: 1 },
   simHint: { marginTop: 8, fontFamily: fonts.capsSemibold, fontSize: 12, color: colors.avatarGold, textAlign: "center" },
-  wheel: { borderRadius: radius.card, borderWidth: 1, borderColor: colors.wizardLine, backgroundColor: colors.wizardFill, overflow: "hidden" },
-  dateBox: { minHeight: 52, justifyContent: "center", paddingHorizontal: 14, borderRadius: radius.control, borderWidth: 1, borderColor: colors.gold, backgroundColor: colors.inputOnMaroon },
+  wheel: { borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.35)", backgroundColor: "rgba(251,248,241,0.05)", overflow: "hidden" },
+  dateBox: { minHeight: 54, justifyContent: "center", paddingHorizontal: 14, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.35)", backgroundColor: "rgba(251,248,241,0.07)" },
   dateValue: { fontFamily: fonts.semibold, fontSize: 17, color: colors.cream },
   placeholder: { color: colors.wizardMuted },
-  tile: { alignSelf: "center", width: 200, height: 200, borderRadius: 100, alignItems: "center", justifyContent: "center", gap: 8, overflow: "hidden", borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.gold, backgroundColor: colors.wizardFill },
+  tile: { alignSelf: "center", width: 200, height: 200, borderRadius: 100, alignItems: "center", justifyContent: "center", gap: 8, overflow: "hidden", borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(227,194,127,0.6)", backgroundColor: "rgba(251,248,241,0.05)" },
   photo: { width: "100%", height: "100%", borderRadius: radius.pill },
   tap: { fontFamily: fonts.semibold, fontSize: 14, color: colors.wizardMuted },
   cards: { gap: 12 },

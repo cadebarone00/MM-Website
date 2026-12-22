@@ -1,8 +1,8 @@
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { GlassBacking, useGlass } from "~/components/Glass.tsx";
+import { Button } from "~/components/Button.tsx";
 import { statusWords } from "~/lib/onboardingFlow.ts";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 
@@ -16,18 +16,24 @@ const COASTAL_LINKS = require("../../../assets/images/coastal-morning.webp");
  */
 export function WelcomeView({ ineligibleNotice, onLogIn, onSignUp }: { ineligibleNotice: boolean; onLogIn: () => void; onSignUp: () => void }) {
   const ineligible = ineligibleNotice ? statusWords("ineligible") : null;
-  const { height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const photoHeight = Math.round(height * 0.66);
+  // Zoomed out (owner 2026-12-21: "more ocean"): the photo shows PHOTO_SHARE of the picture's width, from its left edge
+  // (the sea), so the box is only as tall as that keeps it: about one screen-width tall.
+  const photoHeight = Math.round(width / PHOTO_SHARE / PHOTO_ASPECT);
   return (
     <View style={styles.page}>
-      <View pointerEvents="none" style={[styles.photo, { height: photoHeight }]}>
-        <Image source={COASTAL_LINKS} contentFit="cover" accessibilityIgnoresInvertColors style={StyleSheet.absoluteFill} />
+      {/* Down a hair (owner 2026-12-21): the photo starts PHOTO_DROP below the top and melts in from the green there too. */}
+      <View pointerEvents="none" style={[styles.photo, { top: PHOTO_DROP, height: photoHeight }]}>
+        <Image source={COASTAL_LINKS} contentFit="cover" contentPosition="left" accessibilityIgnoresInvertColors style={StyleSheet.absoluteFill} />
         {/* The photo melts into the page green over its lower part, so there is no edge. */}
         <LinearGradient colors={[`${colors.darkBackground}00`, `${colors.darkBackground}00`, `${colors.darkBackground}b3`, colors.darkBackground]}
-          locations={[0, 0.45, 0.78, 1]} style={StyleSheet.absoluteFill} />
+          locations={[0, 0.55, 0.82, 1]} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={[colors.darkBackground, `${colors.darkBackground}00`]} style={styles.topFade} />
       </View>
-      <View style={[styles.bottom, { paddingBottom: insets.bottom + 24 }]}>
+      {/* "Welcome to Balata" sits just under the break from picture to green, near the middle of the screen, and the pills
+          follow right under it (owner 2026-12-21). Room below for Apple + Google when they come (four pills). */}
+      <View style={[styles.stack, { top: PHOTO_DROP + photoHeight + TITLE_GAP, paddingBottom: insets.bottom + 24 }]}>
         <Text style={styles.title} accessibilityRole="header">Welcome to Balata</Text>
         {ineligible && (
           <View style={styles.notice} accessibilityRole="alert">
@@ -36,39 +42,31 @@ export function WelcomeView({ ineligibleNotice, onLogIn, onSignUp }: { ineligibl
           </View>
         )}
         <View style={styles.pills}>
-          <GlassPill label="Log in" onPress={onLogIn} />
-          <GlassPill label="Sign up with Email" onPress={onSignUp} />
+          <Button variant="glass" label="Log in" onPress={onLogIn} />
+          <Button variant="glass" label="Sign up with Email" onPress={onSignUp} />
         </View>
       </View>
     </View>
   );
 }
 
-/** A long, fully rounded Liquid Glass pill (a soft see-through cream pill where the phone has no Liquid Glass). */
-function GlassPill({ label, onPress }: { label: string; onPress: () => void }) {
-  const glass = useGlass();
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.pill, !glass && styles.pillFallback, pressed && styles.pressed]}>
-      <GlassBacking radius={PILL_HEIGHT / 2} />
-      <Text style={styles.pillText}>{label}</Text>
-    </Pressable>
-  );
-}
-
-const PILL_HEIGHT = 54;
+/** How far below the top of the screen the photo starts. */
+const PHOTO_DROP = 28;
+/** Space between the bottom of the photo (fully green there) and "Welcome to Balata". */
+const TITLE_GAP = 4;
+/** The picture is 1920 × 1080. */
+const PHOTO_ASPECT = 1920 / 1080;
+/** How much of the picture's width shows across the phone (bigger = more zoomed out). */
+const PHOTO_SHARE = 0.58;
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.darkBackground },
-  photo: { position: "absolute", top: 0, left: 0, right: 0 },
-  bottom: { flex: 1, justifyContent: "flex-end", paddingHorizontal: gutter },
-  title: { fontFamily: fonts.semibold, fontSize: 32, color: colors.cream, textAlign: "center", marginBottom: 28 },
+  photo: { position: "absolute", left: 0, right: 0 },
+  topFade: { position: "absolute", top: 0, left: 0, right: 0, height: 36 },
+  stack: { position: "absolute", left: gutter, right: gutter },
+  title: { fontFamily: fonts.semibold, fontSize: 32, color: colors.cream, textAlign: "center", marginBottom: 24 },
   notice: { gap: 4, marginBottom: 20 },
   noticeTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream, textAlign: "center" },
   noticeBody: { fontFamily: fonts.regular, fontSize: 15, color: colors.wizardMuted, textAlign: "center" },
   pills: { gap: 12 },
-  pill: { height: PILL_HEIGHT, borderRadius: PILL_HEIGHT / 2, overflow: "hidden", alignItems: "center", justifyContent: "center",
-    borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.35)" },
-  pillFallback: { backgroundColor: "rgba(251,248,241,0.12)" },
-  pressed: { opacity: 0.7 },
-  pillText: { fontFamily: fonts.semibold, fontSize: 16, letterSpacing: 0.4, color: colors.cream },
 });

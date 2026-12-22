@@ -42,13 +42,13 @@ export default function Photo() {
           : <><SymbolView name="person.crop.circle.badge.plus" size={44} tintColor={colors.goldBright} /><Text style={styles.tap}>Tap to choose a photo</Text></>}
       </Pressable>
       <AuthMessage error={error} />
-      <Button label={busy ? "Uploading…" : photo ? "Continue" : "Skip for now"} onPress={() => void next()} disabled={busy} loading={busy} />
+      <Button variant="glass" label={busy ? "Uploading…" : photo ? "Continue" : "Skip for now"} onPress={() => void next()} disabled={busy} loading={busy} />
     </AuthFrame>
   );
 }
 
 const styles = StyleSheet.create({
-  tile: { alignSelf: "center", width: 200, height: 200, borderRadius: 100, alignItems: "center", justifyContent: "center", gap: 8, overflow: "hidden", borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.gold, backgroundColor: colors.wizardFill },
+  tile: { alignSelf: "center", width: 200, height: 200, borderRadius: 100, alignItems: "center", justifyContent: "center", gap: 8, overflow: "hidden", borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(227,194,127,0.6)", backgroundColor: "rgba(251,248,241,0.05)" },
   photo: { width: "100%", height: "100%", borderRadius: radius.pill },
   tap: { fontFamily: fonts.semibold, fontSize: 14, color: colors.wizardMuted },
 });

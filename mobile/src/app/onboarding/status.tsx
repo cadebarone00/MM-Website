@@ -34,8 +34,8 @@ export default function Status() {
         {(step === "restricted" || step === "ineligible") && <Text style={styles.body}>Questions? Email balatagolfapp@gmail.com</Text>}
       </View>
       <View style={styles.buttons}>
-        {(step === "error" || step === null) && <Button label="Try again" onPress={() => void retry()} loading={busy} disabled={busy} />}
-        <Button label="Sign out" variant="secondaryOnDark" onPress={() => { void supabase.auth.signOut({ scope: "local" }); }} />
+        {(step === "error" || step === null) && <Button variant="glass" label="Try again" onPress={() => void retry()} loading={busy} disabled={busy} />}
+        <Button label="Sign out" variant="glass" onPress={() => { void supabase.auth.signOut({ scope: "local" }); }} />
       </View>
     </SafeAreaView>
   );

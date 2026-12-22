@@ -61,7 +61,7 @@ export default function LastStep() {
       </View>
       <AuthSmall>{`We take your privacy seriously.${needsTerms ? "\nBy tapping Finish, you agree to the current Terms of Service and Privacy Policy." : ""}`}</AuthSmall>
       <AuthMessage error={error} />
-      <Button label={busy ? "Finishing…" : "Finish"} onPress={() => void finish()} disabled={busy} loading={busy} />
+      <Button variant="glass" label={busy ? "Finishing…" : "Finish"} onPress={() => void finish()} disabled={busy} loading={busy} />
     </AuthFrame>
   );
 }

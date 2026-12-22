@@ -8,7 +8,7 @@ import { apiJson } from "~/lib/api.ts";
 import { useAuth } from "~/lib/auth.tsx";
 import { birthdayValue } from "~/lib/onboardingFlow.ts";
 import { supabase } from "~/lib/supabase.ts";
-import { colors, fonts, radius } from "~/lib/theme.ts";
+import { colors, fonts } from "~/lib/theme.ts";
 
 const START = new Date(2000, 0, 1);
 const EARLIEST = new Date(1900, 0, 1);
@@ -62,14 +62,14 @@ export default function Birthday() {
       )}
       <AuthSmall>We require your date of birth to assist us in complying with privacy laws, as well as manage and personalize your account.</AuthSmall>
       <AuthMessage error={error} />
-      <Button label={busy ? "Saving…" : "Continue"} onPress={() => void save()} disabled={!picked || busy} loading={busy} />
+      <Button variant="glass" label={busy ? "Saving…" : "Continue"} onPress={() => void save()} disabled={!picked || busy} loading={busy} />
     </AuthFrame>
   );
 }
 
 const styles = StyleSheet.create({
-  wheel: { borderRadius: radius.card, borderWidth: 1, borderColor: colors.wizardLine, backgroundColor: colors.wizardFill, overflow: "hidden" },
-  box: { minHeight: 52, justifyContent: "center", paddingHorizontal: 14, borderRadius: radius.control, borderWidth: 1, borderColor: colors.gold, backgroundColor: colors.inputOnMaroon },
+  wheel: { borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.35)", backgroundColor: "rgba(251,248,241,0.05)", overflow: "hidden" },
+  box: { minHeight: 54, justifyContent: "center", paddingHorizontal: 14, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.35)", backgroundColor: "rgba(251,248,241,0.07)" },
   value: { fontFamily: fonts.semibold, fontSize: 17, color: colors.cream },
   placeholder: { color: colors.wizardMuted },
 });

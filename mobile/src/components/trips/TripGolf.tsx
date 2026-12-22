@@ -11,7 +11,7 @@ import { SymbolView } from "expo-symbols";
 import { LinearGradient } from "expo-linear-gradient";
 import { GlassBacking, useGlass } from "~/components/Glass.tsx";
 import { GlassSegments } from "./GlassSegments.tsx";
-import type { TeamStrokesSetup, TripMatch } from "@/lib/platform/predictBets";
+import type { Market, TeamStrokesSetup, TripMatch } from "@/lib/platform/predictBets";
 import { byStrokes, teamWinOf, toParLabel } from "@/lib/platform/teamWin";
 import { halves } from "@/lib/platform/bigBoard";
 import { roundStatsOn } from "@/lib/platform/tripHome";
@@ -53,6 +53,7 @@ import { TripStats, type TripStatsView } from "./TripStats.tsx";
 import { CountingScoresCard, useTeamStrokes, useCountingRounds, type CountingRoundView } from "./CountingScoresCard.tsx";
 import { pairName, pairsModeOf, type PairRow, type PairsMode } from "@/lib/platform/pairsStandings";
 import { apiRaw } from "~/lib/api.ts";
+import { winOddsByName, winOddsLabel } from "@/lib/platform/predictWinOdds";
 import { countOf, isCountingScores, type RoundCompSettings } from "@/lib/platform/roundCompetition";
 import { useTripScroll } from "~/lib/tripScroll.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
@@ -100,6 +101,8 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const predictOn = predict.on && !spectator && !!games;
+  // Win % under each name (owner 2026-12-21): the server's saved odds, only with Predict on and Individual Winner not off.
+  const winMarkets = useWinMarkets(predictOn && !sample && !predict.off.includes("individualWinner") ? games!.tripId : null);
   const paint = useMemo(() => teamPaint(setup), [setup]);
   const glass = useGlass();
   const tripScroll = useTripScroll(); // tucks the trip header away while scrolling down
@@ -213,7 +216,7 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
       </View>}
 
       {/* No competition and scores aren't kept in the app (Settings → In-app scoring off): nothing under the board (website). */}
-      {active === "Overview" && (teamOnly ? <TeeSheet match={match} /> : noComp && setup?.inAppScoring === false ? null : <Leaderboard match={leaderboardMatch} byToday={noComp} tripStats={tripStats} showStats={statsHere} sample={sample} />)}
+      {active === "Overview" && (teamOnly ? <TeeSheet match={match} /> : noComp && setup?.inAppScoring === false ? null : <Leaderboard match={leaderboardMatch} byToday={noComp} tripStats={tripStats} showStats={statsHere} sample={sample} winMarkets={winMarkets} />)}
       {active === "Competition" && !isPairs && countingHere && <CountingScoresCard view={counting.find((r) => r.round === match.round) ?? null} teamNames={[source.sides[0].name, source.sides[1].name]} count={countOf(countingHere)} />}
       {active === "Competition" && pairsByScore && <PairsGroups setup={setup} slotKey={slotKeys?.get(match.round) ?? null} round={match.round} standings={pairs} />}
       {active === "Competition" && (isPairs ? !pairsByScore : !countingHere) && <Matches pairs={isPairs} full={source} match={match} course={schedule[`round${match.round}Course`] || match.course || null} format={teamFormatOf(match.round) || schedule[`round${match.round}Format`] || match.format || null} roundStarted={roundLive && match.round === source.round} showStats={statsHere} predictOn={predictOn} paint={isPairs ? pairsPaint : paint} setup={setup} onMatchSelection={selectionRounds?.includes(match.round) ? onMatchSelection : undefined} />}
@@ -231,7 +234,7 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
 const holesThru = (thru: string) => thru.replace(/^Thru\s*/i, "");
 
 /** Individual leaderboard: POS · player · (HCP when net) · TOT / PTS · (SKINS) · THRU · TDY, best first; Gross / Net when both count. */
-function Leaderboard({ match, byToday, tripStats, showStats, sample }: { match: GolfMatchPreview; byToday: boolean; tripStats?: TripStatsView; showStats: boolean; sample: boolean }) {
+function Leaderboard({ match, byToday, tripStats, showStats, sample, winMarkets = null }: { match: GolfMatchPreview; byToday: boolean; tripStats?: TripStatsView; showStats: boolean; sample: boolean; winMarkets?: Market[] | null }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [net, setNet] = useState(false);
@@ -239,6 +242,7 @@ function Leaderboard({ match, byToday, tripStats, showStats, sample }: { match: 
   const scoring = matchScoring(match);
   const showNet = scoring === "Net" || (scoring === "Both" && net);
   const ranked = rankLeaderboard(match.leaderboard, { net: showNet, stableford, today: byToday });
+  const winOdds = useMemo(() => winOddsByName(winMarkets ?? [], showNet ? "net" : "gross"), [winMarkets, showNet]);
   // Before anyone has a score (owner 2026-12-01): everyone in the order they joined, POS 1–n, TOT E (0 points for
   // Stableford), THRU and TDY blank.
   const fresh = ranked.every((r) => r.position === "—");
@@ -273,7 +277,7 @@ function Leaderboard({ match, byToday, tripStats, showStats, sample }: { match: 
           <Text style={[styles.lbRank, styles.lbPos]}>{position}</Text>
           <Pressable style={styles.player} accessibilityRole="button" accessibilityLabel={`${golfer.name} public trip profile`} onPress={() => setPicked(golfer.name)}>
             <Avatar name={golfer.name} photoUrl={golfer.avatarUrl} size={30} />
-            <View style={{ flex: 1, minWidth: 0 }}><Text style={styles.lbName} numberOfLines={1}>{golfer.name}</Text>{shownUsername(golfer.name, golfer.username) ? <Text style={styles.lbUser} numberOfLines={1}>{shownUsername(golfer.name, golfer.username)}</Text> : null}</View>
+            <View style={{ flex: 1, minWidth: 0 }}><Text style={styles.lbName} numberOfLines={1}>{golfer.name}</Text>{shownUsername(golfer.name, golfer.username) ? <Text style={styles.lbUser} numberOfLines={1}>{shownUsername(golfer.name, golfer.username)}</Text> : null}{winOddsLabel(winOdds.get(golfer.name) ?? 0) ? <Text style={styles.lbWin} numberOfLines={1}>{winOddsLabel(winOdds.get(golfer.name) ?? 0)}</Text> : null}</View>
           </Pressable>
           {showNet && <Text style={[styles.lbValue, styles.lbHcp]} accessibilityLabel={`Handicap ${golfer.hcp}`}>{golfer.hcp}</Text>}
           <Text style={[styles.lbValue, styles.lbNum, scoreColor(stableford ? undefined : parColor(tot), colors)]} accessibilityLabel={`Total ${tot}`}>{tot}</Text>
@@ -289,6 +293,31 @@ function Leaderboard({ match, byToday, tripStats, showStats, sample }: { match: 
           roundScore: parLabel(showNet ? card.netToday : card.today), thru: card.thru }} onClose={() => setPicked(null)} />}
     </View>
   );
+}
+
+/**
+ * The server's saved Predict odds for the Indi board's win % (owner 2026-12-21): the same predict-odds download Predict
+ * uses, again whenever the server says the odds changed. Null trip = off. The phone works nothing out.
+ */
+function useWinMarkets(tripId: string | null): Market[] | null {
+  const [markets, setMarkets] = useState<Market[] | null>(null);
+  const loadRef = useRef<(() => Promise<void>) | null>(null);
+  useTripLive(tripId, "odds", () => void loadRef.current?.());
+  useEffect(() => {
+    if (!tripId) { setMarkets(null); return; }
+    let live = true, have: string | null = null;
+    const load = async () => {
+      const r = await apiRaw<{ same?: boolean; snapshot?: { markets?: unknown; computedAt?: string } | null }>(`/api/golf-trips/${tripId}/predict-odds${have ? `?have=${encodeURIComponent(have)}` : ""}`);
+      if (!live || r.status !== 200 || !r.body || r.body.same) return;
+      const snap = r.body.snapshot;
+      if (snap && Array.isArray(snap.markets)) { have = snap.computedAt ?? null; setMarkets(snap.markets as Market[]); }
+    };
+    loadRef.current = load;
+    void load();
+    const sub = AppState.addEventListener("change", (state) => { if (state === "active") void load(); });
+    return () => { live = false; loadRef.current = null; sub.remove(); };
+  }, [tripId]);
+  return markets;
 }
 
 /** A Pairs trip's standings from the server (GET pairs-standings), refreshed every 30 seconds while open. */
@@ -979,6 +1008,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   lbRank: { fontFamily: fonts.bold, fontSize: 13, color: colors.avatarGold },
   lbName: { fontFamily: fonts.bold, fontSize: 16, lineHeight: 19, color: colors.white },
   lbUser: { fontFamily: fonts.regular, fontSize: 12, color: "rgba(255,255,255,0.6)" },
+  lbWin: { fontFamily: fonts.regular, fontSize: 12, color: colors.goldBright },
   lbValue: { fontFamily: fonts.semibold, fontSize: 15, color: colors.white, fontVariant: ["tabular-nums"] },
   slider: { flexDirection: "row", width: 132, padding: 2, borderRadius: 12, borderWidth: 1, borderColor: "rgba(201,168,110,0.6)", backgroundColor: colors.maroon900 },
   sliderTab: { flex: 1, minHeight: 26, borderRadius: 9, borderWidth: 1, borderColor: "transparent", alignItems: "center", justifyContent: "center" },

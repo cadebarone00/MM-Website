@@ -43,7 +43,7 @@ export default function LogIn() {
       <AuthField placeholder="Email or username" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" textContentType="username" returnKeyType="next" />
       <AuthField placeholder="Password" password value={password} onChangeText={setPassword} autoCapitalize="none" autoComplete="current-password" textContentType="password" onSubmitEditing={() => void logIn()} />
       <AuthMessage error={error} notice={saved ? "Password saved. Log in with your new password." : null} />
-      <Button label={busy ? "Logging in…" : "Log in"} onPress={() => void logIn()} disabled={!ready} loading={busy} />
+      <Button variant="glass" label={busy ? "Logging in…" : "Log in"} onPress={() => void logIn()} disabled={!ready} loading={busy} />
       <AuthLink label="Forgot password?" onPress={() => router.push("/start/forgot")} />
     </AuthFrame>
   );

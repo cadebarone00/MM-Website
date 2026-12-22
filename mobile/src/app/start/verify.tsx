@@ -7,7 +7,7 @@ import { Button } from "~/components/Button.tsx";
 import { authSend, errorOf, holdRecovery, keepLogin } from "~/lib/authApi.ts";
 import { CODE_LENGTH, cleanCode } from "~/lib/onboardingFlow.ts";
 import { tokensFrom } from "~/lib/settingsUi.ts";
-import { colors, fonts, radius } from "~/lib/theme.ts";
+import { colors, fonts } from "~/lib/theme.ts";
 
 /**
  * Email Verification (sign-up) and Enter Code To Reset (forgot password) — website CodeScreen, POST /api/auth/verify-code
@@ -61,7 +61,7 @@ export default function Verify() {
           onChangeText={(v) => { const next = cleanCode(v); setCode(next); if (next.length === CODE_LENGTH) void verify(next); }} style={styles.hidden} caretHidden />
       </Pressable>
       <AuthMessage error={error} notice={resent ? "New code sent." : null} />
-      <Button label={busy ? "Checking…" : "Verify"} onPress={() => void verify()} disabled={!complete} loading={busy} />
+      <Button variant="glass" label={busy ? "Checking…" : "Verify"} onPress={() => void verify()} disabled={!complete} loading={busy} />
       <AuthLink label={resent ? "New code sent" : "Resend code"} onPress={() => void resend()} />
       <AuthSmall>Experiencing issues? Email our team:</AuthSmall>
       <AuthLink label="balatagolfapp@gmail.com" onPress={() => void Linking.openURL("mailto:balatagolfapp@gmail.com")} />
@@ -71,7 +71,7 @@ export default function Verify() {
 
 const styles = StyleSheet.create({
   boxes: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
-  box: { flex: 1, aspectRatio: 0.82, maxHeight: 64, alignItems: "center", justifyContent: "center", borderRadius: radius.control, borderWidth: 1, borderColor: colors.wizardLine, backgroundColor: colors.inputOnMaroon },
+  box: { flex: 1, aspectRatio: 0.82, maxHeight: 64, alignItems: "center", justifyContent: "center", borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.35)", backgroundColor: "rgba(251,248,241,0.07)" },
   current: { borderColor: colors.goldBright, borderWidth: 2 },
   digit: { fontFamily: fonts.bold, fontSize: 26, color: colors.cream },
   hidden: { position: "absolute", opacity: 0, width: 1, height: 1 },
