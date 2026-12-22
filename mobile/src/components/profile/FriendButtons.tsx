@@ -3,7 +3,7 @@ import * as Haptics from "expo-haptics";
 import { SymbolView } from "expo-symbols";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { befriend, friendLabel, unfriend, type Relation } from "~/lib/friends.ts";
-import { colors, fonts, radius } from "~/lib/theme.ts";
+import { colors, fonts, radius, withAlpha } from "~/lib/theme.ts";
 
 /** A search row's end (website ProfileSearch friendButton): ✓ Friends · Requested · Accept · Add. */
 export function RowFriendButton({ relation, busy, onAdd }: { relation: Relation; busy: boolean; onAdd: () => void }) {
@@ -60,7 +60,7 @@ const styles = StyleSheet.create({
   badgeTextLight: { fontFamily: fonts.semibold, fontSize: 13, color: colors.searchMuted },
   add: { minHeight: 32, minWidth: 64, alignItems: "center", justifyContent: "center", paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.goldBright },
   addText: { fontFamily: fonts.bold, fontSize: 13, color: colors.maroon900 },
-  toggle: { minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 10, backgroundColor: "rgba(251,248,241,0.12)" },
+  toggle: { minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 10, backgroundColor: withAlpha(colors.cream, 0.12) },
   toggleOn: { backgroundColor: colors.avatarGold },
   toggleText: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
   toggleCompact: { minHeight: 32, gap: 4, paddingHorizontal: 4 },

@@ -4,7 +4,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Polygon } from "react-native-svg";
 import { boardHeader, boardPages, type BoardData, type PageId } from "~/lib/boardPages.ts";
 import { BoardPage, pageMs } from "~/components/play/BoardPages.tsx";
-import { colors, fonts } from "~/lib/theme.ts";
+import { colors, fonts, withAlpha } from "~/lib/theme.ts";
 import { NOON_SHADOW, type Shadow } from "~/lib/sun.ts";
 
 const CENTER_W = 248;
@@ -62,7 +62,7 @@ export function GrassLeaderboard({ data, pin = null, notice = null, screen = nul
               {pages.length > 1 && <View style={styles.dots}>{pages.map(id => <View key={id} style={[styles.dot, id === current && styles.dotOn]} />)}</View>}
             </>}
             {/* Screen sheen: a faint lighter top, like a lit LED panel seen outdoors. */}
-            <LinearGradient pointerEvents="none" colors={["rgba(255,255,255,0.07)", "rgba(255,255,255,0)"]} locations={[0, 0.5]} style={StyleSheet.absoluteFill} />
+            <LinearGradient pointerEvents="none" colors={[withAlpha(colors.white, 0.07), withAlpha(colors.white, 0)]} locations={[0, 0.5]} style={StyleSheet.absoluteFill} />
             </View>
           </View>
           <Ticker items={data.ticker ?? []} onPass={onTickerPass} />
@@ -175,7 +175,7 @@ function Ticker({ items, onPass }: { items: string[]; onPass?: () => void }) {
   );
 }
 
-const FRAME = "#1b1e1d";
+const FRAME = colors.ledFrame;
 const styles = StyleSheet.create({
   stand: { alignItems: "center" },
   row: { flexDirection: "row", alignItems: "stretch", zIndex: 1 },
@@ -185,29 +185,29 @@ const styles = StyleSheet.create({
   sponsor: { flex: 1, marginHorizontal: 5, marginVertical: 5, overflow: "hidden" },
   sponsorLight: { position: "absolute", left: 5, right: 5, top: 9, bottom: 9 },
   center: { width: CENTER_W, backgroundColor: FRAME, borderWidth: 1, borderColor: "#59605b",
-    shadowColor: "#000", shadowOpacity: 0.45, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } },
+    shadowColor: colors.black, shadowOpacity: 0.45, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } },
   header: { height: 24, alignItems: "center", justifyContent: "center", paddingHorizontal: 58, borderBottomWidth: 1, borderBottomColor: "#525b54" },
   headerText: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1.5, color: "#f2f2ee" },
   status: { position: "absolute", right: 8, top: 0, bottom: 0, justifyContent: "center" },
   liveRow: { flexDirection: "row", alignItems: "center", gap: 4 },
-  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#ff3b3b" },
+  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.liveText },
   statusText: { fontFamily: fonts.capsBold, fontSize: 9, letterSpacing: 1.5 },
-  live: { color: "#ff5a5a" },
+  live: { color: colors.liveText },
   final: { color: colors.goldBright },
-  screen: { height: 128, marginHorizontal: 5, backgroundColor: "#060807" },
+  screen: { height: 128, marginHorizontal: 5, backgroundColor: colors.ledScreen },
   // The pages clip inside here, so the screen itself can glow at night (a glow needs an unclipped view).
   screenClip: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, overflow: "hidden" },
   clip: { overflow: "hidden" },
   full: { width: SCREEN_W, flex: 1 },
   notice: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 12, gap: 6 },
   dots: { position: "absolute", bottom: 4, alignSelf: "center", flexDirection: "row", gap: 4 },
-  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.22)" },
-  dotOn: { backgroundColor: "rgba(255,255,255,0.8)" },
+  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: withAlpha(colors.white, 0.22) },
+  dotOn: { backgroundColor: withAlpha(colors.white, 0.8) },
   banner: { height: 18, marginTop: 4, backgroundColor: "#0b0d0c", borderTopWidth: 1, borderTopColor: "#525b54", overflow: "hidden", justifyContent: "center" },
   track: { position: "absolute", left: 0, top: 0, bottom: 0, width: 4000, flexDirection: "row", alignItems: "center" },
-  tickerText: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 1.2, color: "#ffb547", textShadowColor: "rgba(255,181,71,0.55)", textShadowRadius: 4 },
+  tickerText: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 1.2, color: colors.ledTicker, textShadowColor: withAlpha(colors.ledTicker, 0.55), textShadowRadius: 4 },
   legs: { width: 200, height: 16, flexDirection: "row", justifyContent: "space-between" },
   leg: { width: 6, height: 16, backgroundColor: "#101310" },
   crossBar: { width: 220, height: 4, marginTop: -6, backgroundColor: "#151915" },
-  shadow: { width: 290, height: 10, marginTop: -4, borderRadius: 100, backgroundColor: "#000", zIndex: -1 },
+  shadow: { width: 290, height: 10, marginTop: -4, borderRadius: 100, backgroundColor: colors.black, zIndex: -1 },
 });

@@ -77,7 +77,10 @@ export function playStartRoundData({ setup, me, partner, host, photos }: {
 /** `scoring` (Play only, attesting off): Individual, I'm the Scorekeeper, or a friend is (I'm a player). */
 export function sampleStartRoundData(kind: StartRoundKind, round: "stroke" | "1v1" | "2v2", attesting: boolean, scoring: "everyone" | "keeper" | "keeperOther" = "everyone"): StartRoundData {
   const match = round !== "stroke", two = round === "2v2";
-  const me: StartRoundPlayer = { name: "Cade Barone", line: kind === "play" ? "Host · Blue tees" : "Maroon · Blue tees", teeTime: kind === "play" ? "Now" : "8:30", hole: "1", color: "#500001" };
+  // The sample trip is The Maroon Masters (its Maroon team keeps maroon); everything else is the green app's dark green
+  // (colors.maroon700, typed here so this sample stays free of app imports for its test).
+  const teamColor = kind === "trip" ? "#500001" : "#174d39";
+  const me: StartRoundPlayer = { name: "Cade Barone", line: kind === "play" ? "Host · Blue tees" : "Maroon · Blue tees", teeTime: kind === "play" ? "Now" : "8:30", hole: "1", color: teamColor };
   const marking: StartRoundPlayer = { name: "Cam Latto", line: kind === "play" ? "Your attest partner · Blue tees" : "White · Blue tees", teeTime: kind === "play" ? "Now" : "8:30", hole: "1" };
   const snapshot: StartRoundData["snapshot"] =
     kind === "play" ? { title: "Simulator Sample Links", subtitle: "Pretend City, TX", lines: [{ icon: "calendar", text: "Dec 7, 2026" }, { icon: "person.2.fill", text: "2 playing" }], chips: ["Stroke Play", "18 Holes", "Home"] }
@@ -86,7 +89,7 @@ export function sampleStartRoundData(kind: StartRoundKind, round: "stroke" | "1v
     : { title: "Tuesday Night League", subtitle: "Hosted by Cedar Ridge", lines: [{ icon: "mappin.and.ellipse", text: "Cedar Ridge CC" }, { icon: "calendar", text: "Week 6 · Dec 8, 2026" }], chips: ["Match Play", "12 Weeks", "2 v 2"], band: "A Flight" };
   const roundBox: StartRoundData["round"] = match
     ? { type: "match", title: kind === "league" ? "Week 6 Match" : two ? "Best Ball Match" : "Singles Match", sides: [
-      { name: kind === "trip" ? "Maroon" : "Side A", color: "#500001", players: two ? [{ name: "Cade Barone" }, { name: "Jack Morgan" }] : [{ name: "Cade Barone" }] },
+      { name: kind === "trip" ? "Maroon" : "Side A", color: teamColor, players: two ? [{ name: "Cade Barone" }, { name: "Jack Morgan" }] : [{ name: "Cade Barone" }] },
       { name: kind === "trip" ? "White" : "Side B", color: "#f5f2ea", players: two ? [{ name: "Cam Latto" }, { name: "Will Hayes" }] : [{ name: "Cam Latto" }] }] }
     : { type: "stroke", course: kind === "trip" ? "Caledonia Golf & Fish Club" : "Simulator Sample Links", place: kind === "trip" ? "Pawleys Island, SC" : "Pretend City, TX",
       tee: { name: "Blue", yards: 6557, rating: 71.8, slope: 129 }, holes: "18 Holes", roundLabel: kind === "trip" ? "Round 2" : kind === "tourney" ? "Round 1" : null };

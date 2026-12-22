@@ -1,9 +1,10 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
+import { ScoreMark } from "~/components/round/Leaderboard.tsx";
 import { useEffect, useRef } from "react";
 import { Animated, Easing, StyleSheet, Text, View } from "react-native";
-import { matchLeader, scoreMark, type BoardData, type PageId } from "~/lib/boardPages.ts";
+import { matchLeader, type BoardData, type PageId } from "~/lib/boardPages.ts";
 import { formatMatchStatus, formatMatchup, playBoxLines } from "~/lib/playBoxLook.ts";
-import { colors, fonts } from "~/lib/theme.ts";
+import { colors, fonts, withAlpha } from "~/lib/theme.ts";
 import { useReduceMotion } from "~/lib/motion.ts";
 import { DAILY_HOLD_MS, DAILY_ROW_H, DAILY_VISIBLE_ROWS, dailyScroll, type DailyRow } from "@/lib/platform/dailyBoard";
 
@@ -185,7 +186,7 @@ function DailyPage({ rows }: { rows: DailyRow[] }) {
   );
 }
 
-const LIGHT_COLORS = ["#ff4d4d", "#4fd47a", colors.goldBright, "#ffffff"];
+const LIGHT_COLORS = ["#ff4d4d", "#4fd47a", colors.goldBright, colors.white];
 
 /** A string of LED holiday lights; every other bulb twinkles (held still with Reduce Motion on). */
 function ChristmasLights({ offset = false }: { offset?: boolean }) {
@@ -218,14 +219,11 @@ function NineStrip({ nine }: { nine: NonNullable<BoardData["nine"]> }) {
   return (
     <View style={styles.nine}>
       {nine.map(h => {
-        const mark = h.strokes === null ? null : scoreMark(h.strokes, h.par);
         return (
           <View key={h.hole} style={styles.cell}>
             <Text style={styles.cellHole}>{h.hole}</Text>
-            <View style={[styles.cellScore, mark && MARKS[mark]]}>
-              {mark === "eagle" || mark === "double" ? <View style={[styles.inner, mark === "eagle" ? styles.innerCircle : styles.innerSquare]}><Text style={styles.cellText}>{h.strokes}</Text></View>
-                : <Text style={[styles.cellText, h.strokes === null && styles.cellEmpty]}>{h.strokes ?? "·"}</Text>}
-            </View>
+            {h.strokes !== null ? <ScoreMark value={h.strokes} par={h.par} size={15} fontSize={11} color={colors.white} />
+              : <View style={styles.cellScore}><Text style={[styles.cellText, styles.cellEmpty]}>·</Text></View>}
           </View>
         );
       })}
@@ -237,7 +235,7 @@ function MatchPage({ match, thru, final, holes, colors: team }: { match: NonNull
   const us = team?.us ?? colors.goldBright;
   const them = team?.them ?? "#8fb4ff";
   const leader = matchLeader(match.up);
-  const statusColor = leader === "us" ? us : leader === "them" ? them : "#ffffff";
+  const statusColor = leader === "us" ? us : leader === "them" ? them : colors.white;
   return (
     <View style={[styles.page, styles.matchPage]}>
       <View style={styles.matchTop}>
@@ -259,38 +257,38 @@ function MatchPage({ match, thru, final, holes, colors: team }: { match: NonNull
   );
 }
 
-const GLOW = { textShadowColor: "rgba(255,255,255,0.45)", textShadowRadius: 6 } as const;
+const GLOW = { textShadowColor: withAlpha(colors.white, 0.45), textShadowRadius: 6 } as const;
 const styles = StyleSheet.create({
   page: { flex: 1, alignItems: "center", justifyContent: "center", gap: 3, paddingHorizontal: 10 },
-  label: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 2, color: colors.goldBright, textShadowColor: "rgba(241,231,168,0.6)", textShadowRadius: 5 },
-  liveLabel: { color: "#ff4d4d", textShadowColor: "rgba(255,77,77,0.6)", textAlign: "center" },
+  label: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 2, color: colors.goldBright, textShadowColor: withAlpha(colors.goldBright, 0.6), textShadowRadius: 5 },
+  liveLabel: { color: colors.liveText, textShadowColor: withAlpha(colors.liveText, 0.6), textAlign: "center" },
   finalLabel: { color: colors.goldBright },
-  big: { fontFamily: fonts.bold, fontSize: 36, lineHeight: 40, color: "#ffffff", ...GLOW },
-  mid: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 27, color: "#ffffff", textAlign: "center", ...GLOW },
-  detail: { fontFamily: fonts.semibold, fontSize: 13, color: "#e8efe9", textShadowColor: "rgba(255,255,255,0.3)", textShadowRadius: 4 },
-  small: { fontFamily: fonts.semibold, fontSize: 11, color: "#c9d3cc" },
+  big: { fontFamily: fonts.bold, fontSize: 36, lineHeight: 40, color: colors.white, ...GLOW },
+  mid: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 27, color: colors.white, textAlign: "center", ...GLOW },
+  detail: { fontFamily: fonts.semibold, fontSize: 13, color: "#e8efe9", textShadowColor: withAlpha(colors.white, 0.3), textShadowRadius: 4 },
+  small: { fontFamily: fonts.semibold, fontSize: 11, color: colors.ledInk },
   done: { color: "#9be7a5", textShadowColor: "rgba(155,231,165,0.5)" },
   // Lists (leaderboard, live now)
   list: { alignItems: "stretch", gap: 5, paddingHorizontal: 12 },
   standings: { gap: 0 },
   standingsLabel: { paddingBottom: 5, borderBottomWidth: 1, borderBottomColor: "#9b8752" },
   row: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 4, borderRadius: 3 },
-  standingsRow: { minHeight: 24, borderRadius: 0, borderBottomWidth: 1, borderBottomColor: "#303a34" },
-  meRow: { backgroundColor: "rgba(241,231,168,0.14)" },
+  standingsRow: { minHeight: 24, borderRadius: 0, borderBottomWidth: 1, borderBottomColor: colors.ledLine },
+  meRow: { backgroundColor: withAlpha(colors.goldBright, 0.14) },
   meText: { color: colors.goldBright },
-  place: { width: 22, fontFamily: fonts.bold, fontSize: 13, color: "#c9d3cc" },
-  name: { flex: 1, fontFamily: fonts.bold, fontSize: 14, color: "#ffffff" },
+  place: { width: 22, fontFamily: fonts.bold, fontSize: 13, color: colors.ledInk },
+  name: { flex: 1, fontFamily: fonts.bold, fontSize: 14, color: colors.white },
   score: { width: 38, textAlign: "right", fontFamily: fonts.bold, fontSize: 14, color: colors.goldBright },
-  thru: { width: 50, textAlign: "right", fontFamily: fonts.semibold, fontSize: 12, color: "#c9d3cc" },
+  thru: { width: 50, textAlign: "right", fontFamily: fonts.semibold, fontSize: 12, color: colors.ledInk },
   chips: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", columnGap: 10 },
-  chip: { fontFamily: fonts.semibold, fontSize: 12, color: "#c9d3cc" },
+  chip: { fontFamily: fonts.semibold, fontSize: 12, color: colors.ledInk },
   // Daily Leaderboard
   daily: { gap: 0, justifyContent: "flex-start", paddingTop: 6 },
   dailyLabel: { textAlign: "center", paddingBottom: 3 },
   dailyHead: { height: 13, borderBottomWidth: 1, borderBottomColor: "#9b8752", borderRadius: 0 },
-  headText: { fontFamily: fonts.capsBold, fontSize: 8, letterSpacing: 1, color: "#c9d3cc" },
+  headText: { fontFamily: fonts.capsBold, fontSize: 8, letterSpacing: 1, color: colors.ledInk },
   dailyWindow: { height: DAILY_ROW_H * DAILY_VISIBLE_ROWS, overflow: "hidden" },
-  dailyRow: { height: DAILY_ROW_H, borderRadius: 0, borderBottomWidth: 1, borderBottomColor: "#303a34" },
+  dailyRow: { height: DAILY_ROW_H, borderRadius: 0, borderBottomWidth: 1, borderBottomColor: colors.ledLine },
   dailyPos: { width: 26 },
   dailyNum: { width: 34, flex: 0, textAlign: "right" },
   dailyText: { fontSize: 13 },
@@ -299,9 +297,9 @@ const styles = StyleSheet.create({
   cell: { width: 22, alignItems: "center", gap: 1 },
   cellHole: { fontFamily: fonts.semibold, fontSize: 8, color: "#8a958e" },
   cellScore: { width: 19, height: 19, alignItems: "center", justifyContent: "center" },
-  cellText: { fontFamily: fonts.bold, fontSize: 11, color: "#ffffff" },
+  cellText: { fontFamily: fonts.bold, fontSize: 11, color: colors.white },
   cellEmpty: { color: "#5d6862" },
-  inner: { width: 14, height: 14, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "#ffffff" },
+  inner: { width: 14, height: 14, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.white },
   innerCircle: { borderRadius: 7 },
   innerSquare: { borderRadius: 1 },
   // Christmas
@@ -311,27 +309,19 @@ const styles = StyleSheet.create({
   // Stats
   statsRow: { flexDirection: "row", alignSelf: "stretch", marginTop: 4 },
   stat: { flex: 1, alignItems: "center", gap: 2 },
-  statValue: { fontFamily: fonts.bold, fontSize: 24, color: "#ffffff", ...GLOW },
-  statName: { fontFamily: fonts.capsBold, fontSize: 9, letterSpacing: 1.5, color: "#c9d3cc" },
+  statValue: { fontFamily: fonts.bold, fontSize: 24, color: colors.white, ...GLOW },
+  statName: { fontFamily: fonts.capsBold, fontSize: 9, letterSpacing: 1.5, color: colors.ledInk },
   // Match
   matchPage: { alignItems: "stretch", gap: 8, paddingHorizontal: 12 },
   matchTop: { flexDirection: "row", alignItems: "center", gap: 8 },
   sides: { flex: 1, gap: 6 },
   side: { flexDirection: "row", alignItems: "center", gap: 6 },
   bar: { width: 4, height: 16, borderRadius: 1 },
-  sideName: { flex: 1, fontFamily: fonts.bold, fontSize: 14, color: "#ffffff" },
+  sideName: { flex: 1, fontFamily: fonts.bold, fontSize: 14, color: colors.white },
   status: { alignItems: "flex-end", minWidth: 84 },
   statusText: { fontFamily: fonts.bold, fontSize: 26, lineHeight: 30, textShadowRadius: 8 },
   holes: { flexDirection: "row", justifyContent: "space-between" },
-  hole: { width: 10, height: 10, borderRadius: 2, borderWidth: 1, borderColor: "rgba(255,255,255,0.25)" },
-  halved: { backgroundColor: "rgba(255,255,255,0.35)", borderColor: "rgba(255,255,255,0.35)" },
+  hole: { width: 10, height: 10, borderRadius: 2, borderWidth: 1, borderColor: withAlpha(colors.white, 0.25) },
+  halved: { backgroundColor: withAlpha(colors.white, 0.35), borderColor: withAlpha(colors.white, 0.35) },
 });
 
-/** Scorecard marks: circle for birdie / eagle (eagle adds an inner circle), square for bogey / double+. */
-const MARKS = StyleSheet.create({
-  eagle: { borderWidth: 1, borderColor: "#ffffff", borderRadius: 10 },
-  birdie: { borderWidth: 1, borderColor: "#ffffff", borderRadius: 10 },
-  par: {},
-  bogey: { borderWidth: 1, borderColor: "#ffffff", borderRadius: 1 },
-  double: { borderWidth: 1, borderColor: "#ffffff", borderRadius: 1 },
-});

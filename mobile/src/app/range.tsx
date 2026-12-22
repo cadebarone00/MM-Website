@@ -11,7 +11,7 @@ import { PostCard } from "~/components/range/PostCard.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
 import { assetUrl } from "~/lib/api.ts";
 import { usePlayData } from "~/lib/playData.tsx";
-import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors, fonts, gutter, minTap, radius, withAlpha } from "~/lib/theme.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 
 const ICONS: Record<RibbonTab, SymbolViewProps["name"]> = {
@@ -85,7 +85,7 @@ const styles = StyleSheet.create({
   headerTitle: { fontFamily: fonts.bold, fontSize: 26, color: colors.cream },
   sheet: { flex: 1, borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: "hidden", backgroundColor: colors.rangePage },
   filters: { flexDirection: "row", justifyContent: "space-around", gap: 8, minHeight: 76, paddingVertical: 9, paddingHorizontal: 12 },
-  filter: { flex: 1, minHeight: 60, alignItems: "center", justifyContent: "center", gap: 4, borderRadius: 16, paddingHorizontal: 4 },
+  filter: { flex: 1, minHeight: 60, alignItems: "center", justifyContent: "center", gap: 4, borderRadius: radius.card, paddingHorizontal: 4 },
   filterOn: { backgroundColor: colors.rangeFilterOn, shadowColor: colors.maroon950, shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 2 } },
   filterText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.maroon950 },
   content: { paddingHorizontal: gutter, paddingBottom: 48, gap: 14 },
@@ -93,7 +93,7 @@ const styles = StyleSheet.create({
   heading: { fontFamily: fonts.bold, fontSize: 22, color: colors.maroon950 },
   tripCard: { height: 200, borderRadius: radius.card, overflow: "hidden", backgroundColor: colors.maroon900, justifyContent: "flex-end", padding: 16 },
   pressed: { opacity: 0.9 },
-  tripCity: { fontFamily: fonts.bold, fontSize: 30, color: colors.white, textShadowColor: "rgba(0,0,0,0.45)", textShadowRadius: 8, marginBottom: 40 },
+  tripCity: { fontFamily: fonts.bold, fontSize: 30, color: colors.white, textShadowColor: withAlpha(colors.black, 0.45), textShadowRadius: 8, marginBottom: 40 },
   tripOpen: { position: "absolute", left: 16, bottom: 14, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: colors.homeCream },
   tripOpenText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.maroon950 },
   coursePanel: { gap: 8, padding: 18, borderRadius: radius.card, backgroundColor: colors.card },

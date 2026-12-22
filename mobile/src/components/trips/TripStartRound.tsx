@@ -8,7 +8,7 @@ import type { StartRoundView } from "@/lib/platform/startRoundView";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { apiRaw } from "~/lib/api.ts";
 import { nudgeMyLiveActivity } from "~/lib/liveActivityNudge.ts";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius, withAlpha } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { useTripLive } from "~/lib/tripLive.ts";
 import { checkEveryMs } from "@/lib/platform/liveSignals";
@@ -165,7 +165,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   clock: { fontFamily: fonts.bold, fontSize: 56, lineHeight: 62, color: colors.tripGold },
   title: { fontFamily: fonts.bold, fontSize: 30, color: colors.tripInk, textAlign: "center" },
   sub: { fontFamily: fonts.semibold, fontSize: 16, color: colors.tripMuted },
-  check: { width: 64, height: 64, borderRadius: 32, borderWidth: 1.5, borderColor: colors.tripGold, backgroundColor: "rgba(201,168,110,0.18)", alignItems: "center", justifyContent: "center" },
+  check: { width: 64, height: 64, borderRadius: 32, borderWidth: 1.5, borderColor: colors.tripGold, backgroundColor: withAlpha(colors.gold, 0.18), alignItems: "center", justifyContent: "center" },
   checkMark: { fontFamily: fonts.bold, fontSize: 30, color: colors.tripGold },
   card: { borderWidth: 1, borderColor: colors.tripBorder, borderRadius: radius.card, backgroundColor: colors.tripFill, padding: 16, gap: 12 },
   course: { fontFamily: fonts.semibold, fontSize: 22, color: colors.tripInk },
@@ -185,7 +185,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   avatarMe: { borderWidth: 2, borderColor: colors.tripGold },
   initials: { fontFamily: fonts.bold, fontSize: 17, color: colors.avatarGold },
   playerName: { fontFamily: fonts.regular, fontSize: 13, color: colors.tripMuted },
-  keep: { borderRadius: 14, backgroundColor: colors.boardTop, padding: 14, gap: 8 },
+  keep: { borderRadius: radius.toast, backgroundColor: colors.boardTop, padding: 14, gap: 8 },
   note: { fontFamily: fonts.regular, fontSize: 14, color: colors.tripMuted, textAlign: "center" },
   foot: { paddingHorizontal: gutter, paddingBottom: 8, gap: 10 },
   problem: { fontFamily: fonts.semibold, fontSize: 15, color: colors.errorOnMaroon, textAlign: "center" },

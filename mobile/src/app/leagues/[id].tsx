@@ -31,6 +31,7 @@ import { apiJson } from "~/lib/api.ts";
 import { postLeague, useLeague, type Act } from "~/lib/useLeague.ts";
 import { emptyStats } from "~/lib/useRoundScoring.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
+import { showToast } from "~/components/Toast.tsx";
 import { colors, fonts, gutter, minTap, spectralCapCenter } from "~/lib/theme.ts";
 
 const TABS = ["Home", "Golf"] as const;
@@ -91,7 +92,7 @@ export default function LeagueScreen() {
       { text: "Leave", style: "destructive", onPress: () => void (async () => {
         const reply = await apiJson(`/api/leagues/${encodeURIComponent(id)}/leave`, { method: "POST" });
         if (reply.ok) router.back();
-        else Alert.alert("Couldn't leave the league", reply.error || "Try again.");
+        else showToast(`Couldn't leave the league. ${reply.error || "Try again."}`);
       })() }]);
   };
   // Under both tabs: saved score drafts, and who keeps my group's card (same as before).

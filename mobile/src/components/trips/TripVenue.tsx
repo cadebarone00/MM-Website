@@ -13,7 +13,7 @@ import { apiRaw } from "~/lib/api.ts";
 import { placeCardReady, showApplePlaceCard } from "~/lib/applePlaceCard.ts";
 import { PretendPlaceCard, usePretendApple } from "~/components/PretendApple.tsx";
 import { useTripScroll } from "~/lib/tripScroll.ts";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter, lift, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, lift, minTap, radius, withAlpha } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
 type Center = { latitude: number; longitude: number };
@@ -226,7 +226,7 @@ function Stars({ rating, size }: { rating: number | null; size: number }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View style={styles.stars}>{[0, 1, 2, 3, 4].map((i) => <SymbolView key={i} name={(rating ?? 0) - i >= 0.5 ? "star.fill" : "star"} size={size}
-    tintColor={(rating ?? 0) - i >= 0.5 ? colors.avatarGold : "rgba(220,196,149,0.45)"} />)}</View>;
+    tintColor={(rating ?? 0) - i >= 0.5 ? colors.avatarGold : withAlpha(colors.avatarGold, 0.45)} />)}</View>;
 }
 
 /**
@@ -318,25 +318,25 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   category: { width: 64, alignItems: "center", gap: 5 },
   circle: { width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: colors.avatarGold, alignItems: "center", justifyContent: "center" },
   circleOn: { borderWidth: 3 },
-  categoryLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, lineHeight: 13, color: "rgba(251,248,241,0.85)", textAlign: "center" },
+  categoryLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, lineHeight: 13, color: withAlpha(colors.cream, 0.85), textAlign: "center" },
   // The picture runs edge to edge and starts each card, so it separates one place from the next (no divider lines).
   card: { paddingBottom: 30 },
   picture: { height: 90, borderRadius: radius.card, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   pictureShell: { borderRadius: radius.card, backgroundColor: "#2b0a14" },
-  pictureShadow: { shadowColor: "#000", shadowOpacity: 0.35, shadowRadius: 8, shadowOffset: { width: 0, height: 5 }, elevation: 6 },
-  distance: { position: "absolute", left: gutter, bottom: 10, paddingVertical: 5, paddingHorizontal: 10, borderRadius: radius.pill, overflow: "hidden", backgroundColor: "rgba(251,248,241,0.92)", fontFamily: fonts.capsBold, fontSize: 12, color: colors.maroon900 },
-  heart: { position: "absolute", right: gutter, top: 10, width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(251,248,241,0.92)", alignItems: "center", justifyContent: "center" },
+  pictureShadow: { shadowColor: colors.black, shadowOpacity: 0.35, shadowRadius: 8, shadowOffset: { width: 0, height: 5 }, elevation: 6 },
+  distance: { position: "absolute", left: gutter, bottom: 10, paddingVertical: 5, paddingHorizontal: 10, borderRadius: radius.pill, overflow: "hidden", backgroundColor: withAlpha(colors.cream, 0.92), fontFamily: fonts.capsBold, fontSize: 12, color: colors.maroon900 },
+  heart: { position: "absolute", right: gutter, top: 10, width: 36, height: 36, borderRadius: 18, backgroundColor: withAlpha(colors.cream, 0.92), alignItems: "center", justifyContent: "center" },
   name: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
-  line: { fontFamily: fonts.capsSemibold, fontSize: 13, lineHeight: 17, color: "rgba(251,248,241,0.7)" },
+  line: { fontFamily: fonts.capsSemibold, fontSize: 13, lineHeight: 17, color: withAlpha(colors.cream, 0.7) },
   // The place card's name, address and type / $$$ line: 2px smaller than `name` / `line`, address tucked up under the name.
   // Fixed: name 20 + address 14 (tucked up 2) + type 14 + badge 16 + gaps = 68, so every card is the same height.
   text: { flex: 1, minWidth: 0, gap: 2, height: 68, overflow: "hidden" },
   cardName: { fontFamily: fonts.bold, fontSize: 16, lineHeight: 20, color: colors.cream },
-  cardLine: { fontFamily: fonts.capsSemibold, fontSize: 11, lineHeight: 14, color: "rgba(251,248,241,0.7)" },
+  cardLine: { fontFamily: fonts.capsSemibold, fontSize: 11, lineHeight: 14, color: withAlpha(colors.cream, 0.7) },
   badge: { marginTop: 2, fontFamily: fonts.capsBold, fontSize: 11, lineHeight: 14, letterSpacing: 0.3, color: colors.avatarGold },
   stars: { flexDirection: "row", gap: 2 },
   actions: { flexDirection: "row", gap: 8, marginTop: 7, paddingHorizontal: gutter },
-  addButton: { flex: 1, minHeight: 42, flexDirection: "row", gap: 6, borderRadius: radius.control, borderWidth: 1, borderColor: "rgba(220,196,149,0.5)", backgroundColor: colors.maroon900, alignItems: "center", justifyContent: "center", paddingHorizontal: 10 },
+  addButton: { flex: 1, minHeight: 42, flexDirection: "row", gap: 6, borderRadius: radius.control, borderWidth: 1, borderColor: withAlpha(colors.avatarGold, 0.5), backgroundColor: colors.maroon900, alignItems: "center", justifyContent: "center", paddingHorizontal: 10 },
   added: { opacity: 0.75 },
   addText: { fontFamily: fonts.capsBold, fontSize: 14, color: colors.avatarGold },
   mapsButton: { flex: 1, minHeight: 42, flexDirection: "row", gap: 6, borderRadius: radius.control, borderWidth: 1, borderColor: colors.avatarGold, alignItems: "center", justifyContent: "center", paddingHorizontal: 10 },
@@ -355,7 +355,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   switchRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   switchLabel: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   footer: { flexDirection: "row", gap: 10, padding: gutter },
-  searchBar: { flex: 1, minHeight: 46, flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 14, paddingRight: 6, borderRadius: radius.pill, borderWidth: 1, borderColor: "rgba(201,168,110,0.35)", backgroundColor: colors.tripFillStrong },
+  searchBar: { flex: 1, minHeight: 46, flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 14, paddingRight: 6, borderRadius: radius.pill, borderWidth: 1, borderColor: withAlpha(colors.gold, 0.35), backgroundColor: colors.tripFillStrong },
   searchPlace: { flexDirection: "row", alignItems: "center", gap: 4, maxWidth: 120, paddingVertical: 6, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: colors.avatarGold },
   searchPlaceText: { flexShrink: 1, fontFamily: fonts.capsBold, fontSize: 12, color: colors.maroon900 },
   details: { flexDirection: "row", alignItems: "flex-start", gap: 10, paddingTop: 8, paddingHorizontal: gutter },
@@ -365,7 +365,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   likers: { position: "absolute", right: gutter, top: 52, flexDirection: "row" },
   likerRing: { borderRadius: (LIKER + 3) / 2, borderWidth: 1.5, borderColor: "#4a1525" },
   likerOverlap: { marginLeft: -9 },
-  likerMore: { width: LIKER + 3, height: LIKER + 3, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(251,248,241,0.92)" },
+  likerMore: { width: LIKER + 3, height: LIKER + 3, alignItems: "center", justifyContent: "center", backgroundColor: withAlpha(colors.cream, 0.92) },
   likerMoreText: { fontFamily: fonts.capsBold, fontSize: 11, color: colors.maroon900 },
   ratingLabel: { fontFamily: fonts.capsBold, fontSize: 11, color: colors.avatarGold },
   ratingValue: { fontFamily: fonts.capsBold, fontSize: 14, color: colors.avatarGold, fontVariant: ["tabular-nums"] },

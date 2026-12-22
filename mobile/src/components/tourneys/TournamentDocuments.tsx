@@ -6,7 +6,7 @@ import { apiJson } from "~/lib/api.ts";
 import { parseJsonReply } from "~/lib/jsonReply.ts";
 import { NETWORK_ERROR } from "~/lib/apiReply.ts";
 import { supabase } from "~/lib/supabase.ts";
-import { colors, fonts } from "~/lib/theme.ts";
+import { colors, fonts, withAlpha, radius } from "~/lib/theme.ts";
 
 export function TournamentDocuments({ tournament, reload }: { tournament: CodeTournament; reload: () => Promise<void> }) {
   const [busy, setBusy] = useState(false); const [message, setMessage] = useState("");
@@ -48,4 +48,4 @@ export function TournamentDocuments({ tournament, reload }: { tournament: CodeTo
   </View>;
 }
 function Button({ label, disabled, onPress }: { label: string; disabled: boolean; onPress: () => void }) { return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.button, disabled && { opacity: 0.4 }]}><Text style={styles.text}>{label}</Text></Pressable>; }
-const styles = StyleSheet.create({ panel: { gap: 10, paddingVertical: 10 }, heading: { fontFamily: fonts.bold, color: colors.avatarGold, fontSize: 18 }, text: { fontFamily: fonts.regular, color: colors.cream, fontSize: 15 }, row: { flexDirection: "row", flexWrap: "wrap", gap: 8 }, button: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.35)", backgroundColor: "rgba(251,248,241,0.1)" } });
+const styles = StyleSheet.create({ panel: { gap: 10, paddingVertical: 10 }, heading: { fontFamily: fonts.bold, color: colors.avatarGold, fontSize: 18 }, text: { fontFamily: fonts.regular, color: colors.cream, fontSize: 15 }, row: { flexDirection: "row", flexWrap: "wrap", gap: 8 }, button: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.cream, 0.35), backgroundColor: withAlpha(colors.cream, 0.1) } });

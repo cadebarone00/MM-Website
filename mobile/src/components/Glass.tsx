@@ -1,12 +1,13 @@
 import { createContext, useContext } from "react";
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
 import { Platform, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
+import { colors, withAlpha } from "~/lib/theme.ts";
 
 /** True on iPhones that can draw Apple's Liquid Glass (iOS 26+). Everyone else keeps the plain look. */
 export const nativeGlass = Platform.OS === "ios" && isGlassEffectAPIAvailable() && isLiquidGlassAvailable();
 
 /** Subtle gold highlight for selected Liquid Glass controls. */
-export const glassGoldTint = "rgba(201, 168, 110, 0.18)";
+export const glassGoldTint = withAlpha(colors.gold, 0.18);
 
 /** Lets a simulator switch Liquid Glass off to compare (spec "Golf Trip Home, Apple look"). On everywhere else. */
 export const GlassSwitch = createContext(true);

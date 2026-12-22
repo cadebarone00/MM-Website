@@ -20,7 +20,7 @@ import { LivingLight } from "~/components/LivingLight.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
 import { apiJson } from "~/lib/api.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
-import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
+import { colors, fonts, gutter, radius, withAlpha } from "~/lib/theme.ts";
 
 type Load = { status: "loading" } | { status: "ok"; trips: GolfTripSummary[]; odds: Record<string, TripCardOdds>; info: Record<string, TripCardInfo>; final: Record<string, TripFinal> } | { status: "signed-out" } | { status: "error" };
 
@@ -90,7 +90,7 @@ export default function GolfTrips() {
                   <SymbolView name="archivebox.fill" size={20} tintColor={colors.goldBright} />
                   <Text style={styles.archiveText}>Trip Archive</Text>
                   <Text style={styles.archiveCount}>{past.length}</Text>
-                  <SymbolView name="chevron.right" size={14} tintColor="rgba(251,248,241,0.6)" />
+                  <SymbolView name="chevron.right" size={14} tintColor={withAlpha(colors.cream, 0.6)} />
                 </Pressable>
               )}
               <Pressable accessibilityRole="button" onPress={() => router.push("/trips/import")} hitSlop={8} style={styles.importLink}>
@@ -144,23 +144,23 @@ const styles = StyleSheet.create({
   title: { marginBottom: 8, textAlign: "center", fontFamily: fonts.regular, fontSize: 36, letterSpacing: -1, color: colors.cream },
   actions: { flexDirection: "row", gap: 12 },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
-  live: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 16, paddingVertical: 21, paddingHorizontal: 20, borderWidth: 1, borderColor: "rgba(201,168,110,0.53)", borderRadius: 20, backgroundColor: colors.darkBackground },
+  live: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 16, paddingVertical: 21, paddingHorizontal: 20, borderWidth: 1, borderColor: withAlpha(colors.gold, 0.53), borderRadius: 20, backgroundColor: colors.darkBackground },
   liveText: { flex: 1, gap: 7 },
   liveTitle: { fontFamily: fonts.semibold, fontSize: 25, color: colors.avatarGold },
   liveDescription: { fontFamily: fonts.regular, fontSize: 14, color: colors.cream },
-  heading: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: "rgba(251,248,241,0.8)" },
+  heading: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: withAlpha(colors.cream, 0.8) },
   headingAction: { fontFamily: fonts.semibold, fontSize: 14, color: colors.avatarGold },
   group: { gap: 8, marginTop: 12 },
-  archive: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, marginTop: 8, paddingHorizontal: 16, borderRadius: 16, borderWidth: 1, borderColor: "rgba(201,168,110,0.4)", backgroundColor: "rgba(255,255,255,0.04)" },
+  archive: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, marginTop: 8, paddingHorizontal: 16, borderRadius: radius.card, borderWidth: 1, borderColor: withAlpha(colors.gold, 0.4), backgroundColor: withAlpha(colors.white, 0.04) },
   archiveText: { flex: 1, fontFamily: fonts.semibold, fontSize: 17, color: colors.cream },
-  archiveCount: { fontFamily: fonts.semibold, fontSize: 15, color: "rgba(251,248,241,0.7)" },
+  archiveCount: { fontFamily: fonts.semibold, fontSize: 15, color: withAlpha(colors.cream, 0.7) },
   importLink: { alignSelf: "flex-end", marginTop: 4 },
   tripRow: { minHeight: 64, justifyContent: "center", paddingVertical: 10 },
   emptyText: { color: colors.cream, fontFamily: fonts.regular, fontSize: 15 },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   row: { minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingLeft: 16, paddingRight: 14 },
   rowPressed: { backgroundColor: "#faf7f2" },
-  iconBox: { width: 34, height: 34, borderRadius: 9, borderWidth: 1.5, borderColor: "rgba(36,0,1,0.25)", alignItems: "center", justifyContent: "center" },
+  iconBox: { width: 34, height: 34, borderRadius: 9, borderWidth: 1.5, borderColor: withAlpha(colors.ink, 0.25), alignItems: "center", justifyContent: "center" },
   rowText: { flex: 1, minWidth: 0, gap: 1 },
   rowName: { fontFamily: fonts.bold, fontSize: 19, color: colors.cream },
   rowMeta: { fontFamily: fonts.regular, fontSize: 14, color: colors.wizardMuted, marginTop: 3 },

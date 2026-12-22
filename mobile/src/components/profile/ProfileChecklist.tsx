@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
+import { SymbolView } from "expo-symbols";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { ProfileModel } from "~/lib/profileTypes.ts";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
@@ -19,9 +19,9 @@ export function ProfileChecklist({ profile, friends }: { profile: ProfileModel; 
     <Text accessibilityRole="header" style={styles.title}>Get started</Text>
     <Text style={styles.subtitle}>Make the most of your profile</Text>
     {items.map((item) => <Pressable key={item.title} accessibilityRole={item.action ? "button" : "text"} accessibilityLabel={`${item.title}, ${item.done ? "completed" : item.detail}`} disabled={!item.action} onPress={item.action} style={styles.row}>
-      <View style={[styles.circle, item.done && styles.circleDone]}>{item.done && <Ionicons name="checkmark" size={16} color={colors.maroon900} />}</View>
+      <View style={[styles.circle, item.done && styles.circleDone]}>{item.done && <SymbolView name="checkmark" size={16} tintColor={colors.maroon900} />}</View>
       <View style={styles.copy}><Text style={styles.label}>{item.title}</Text><Text style={styles.detail}>{item.detail}</Text></View>
-      {item.action && <Ionicons name="chevron-forward" size={18} color={colors.wizardMuted} />}
+      {item.action && <SymbolView name="chevron.right" size={18} tintColor={colors.wizardMuted} />}
     </Pressable>)}
   </GoldBox>;
 }

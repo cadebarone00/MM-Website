@@ -44,7 +44,7 @@ import { useTripSetup } from "~/lib/useTripSetup.ts";
 import type { useInviteLink } from "~/lib/tripPage.ts";
 import { FullScreenPage } from "~/components/FullScreenPage.tsx";
 import { SaveButton } from "~/components/SaveButton.tsx";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius, spectralCapCenter } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius, spectralCapCenter, withAlpha } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { TripSettingsDetailContext } from "~/lib/tripSettingsDetail.ts";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
@@ -685,7 +685,7 @@ function Toggle({ label, note, value, onChange, disabled = false }: { label: str
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   compBoxes: { flexDirection: "row", gap: 12, paddingTop: 4, paddingBottom: 6 },
-  restoreGlass: { minHeight: 48, marginTop: 10, marginBottom: 12, borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(220,196,149,0.4)", overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  restoreGlass: { minHeight: 48, marginTop: 10, marginBottom: 12, borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.avatarGold, 0.4), overflow: "hidden", alignItems: "center", justifyContent: "center" },
   restoreGlassText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   compBox: { flex: 1 },
   compInside: { minHeight: 76, paddingTop: 7, paddingBottom: 12, paddingHorizontal: 10, alignItems: "center", justifyContent: "space-between" },
@@ -700,11 +700,11 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   status: { paddingHorizontal: gutter, fontFamily: fonts.semibold, fontSize: 13, color: colors.boardInk, textAlign: "center" },
   bad: { color: colors.errorOnMaroon },
   heading: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
-  bottomButtons: { flexDirection: "row", gap: 10, paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 28, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(220,196,149,0.25)" },
+  bottomButtons: { flexDirection: "row", gap: 10, paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 28, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.avatarGold, 0.25) },
   bottomButton: { flex: 1, minHeight: 48, borderRadius: radius.control, borderWidth: 1, borderColor: colors.avatarGold, alignItems: "center", justifyContent: "center" },
   bottomText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
-  bottomDanger: { borderColor: "#ff9b9b" },
-  bottomDangerText: { color: "#ff9b9b" },
+  bottomDanger: { borderColor: colors.errorOnMaroon },
+  bottomDangerText: { color: colors.errorOnMaroon },
   // Organizer sections use the same Liquid Glass capsule as the Golf tab's segmented selector.
   tabs: { marginTop: 2, marginBottom: 10 }, // what's under the slider sits a bit lower (owner 2026-12-16)
   tripShareLowered: { marginTop: 14 },
@@ -712,17 +712,17 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   tripName: { fontFamily: fonts.bold, fontSize: 24, lineHeight: 30, color: colors.cream, textAlign: "center", ...spectralCapCenter(24) },
   tripLocation: { marginTop: 5, fontFamily: fonts.regular, fontSize: 16, color: colors.wizardMuted, textAlign: "center" },
   tripDates: { marginTop: 3, fontFamily: fonts.regular, fontSize: 14, color: colors.wizardMuted, textAlign: "center" },
-  tripEdit: { alignSelf: "center", marginBottom: 4, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 16, backgroundColor: colors.wizardFill },
+  tripEdit: { alignSelf: "center", marginBottom: 4, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 7, borderRadius: radius.card, backgroundColor: colors.wizardFill },
   // Players have no Edit button above it, so the name still moves down a bit for them too.
   tripIdentityLower: { marginTop: 20 },
   detailsPopupBackdrop: { flex: 1, justifyContent: "center", paddingHorizontal: gutter, backgroundColor: colors.sheetBackdrop },
-  detailsPopup: { padding: 16, gap: 8, borderRadius: 24, backgroundColor: colors.maroon900, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: "rgba(251,248,241,0.14)" },
+  detailsPopup: { padding: 16, gap: 8, borderRadius: radius.sheet, backgroundColor: colors.maroon900, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: withAlpha(colors.cream, 0.14) },
   detailsPopupTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream, textAlign: "center" },
   detailsPopupDone: { minHeight: 46, borderRadius: radius.control, alignItems: "center", justifyContent: "center", backgroundColor: colors.wizardFill },
   detailsPopupDoneText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.goldBright },
   tripEditText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.goldBright },
   playerSettingsTitle: { marginTop: 16, marginBottom: 4, fontFamily: fonts.bold, fontSize: 20, color: colors.cream, ...spectralCapCenter(20) },
-  settingsGroup: { overflow: "hidden", paddingHorizontal: 16, borderRadius: 24, backgroundColor: colors.wizardFill },
+  settingsGroup: { overflow: "hidden", paddingHorizontal: 16, borderRadius: radius.sheet, backgroundColor: colors.wizardFill },
   settingsGroupRow: { minHeight: 58, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   settingsGroupLabel: { flex: 1, fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
   saveAttentionWrap: { flexDirection: "row", alignItems: "center", gap: 5 },
@@ -731,14 +731,14 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   competitionDestinations: { flexDirection: "row", gap: 16, marginBottom: 12 },
   competitionTypeTile: { flex: 1 },
   competitionFeatureCard: { minHeight: 176 },
-  competitionFeatureFlat: { overflow: "hidden", borderRadius: 24, backgroundColor: colors.wizardFill },
+  competitionFeatureFlat: { overflow: "hidden", borderRadius: radius.sheet, backgroundColor: colors.wizardFill },
   competitionFeatureContent: { flex: 1, padding: 14 },
   competitionFeaturePress: { flex: 1, minHeight: 104, justifyContent: "space-between", alignItems: "flex-start", gap: 12 },
   competitionFeatureOn: { backgroundColor: "rgba(227,194,127,0.12)" },
   extras: { gap: 8, marginTop: 16 },
   extrasHeading: { fontFamily: fonts.semibold, fontSize: 13, letterSpacing: 0.2, color: colors.boardInk, opacity: 0.7, marginLeft: 4, textTransform: "uppercase" },
   extrasGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  extraBox: { width: "48%", flexGrow: 1, minHeight: 92, padding: 12, justifyContent: "space-between", borderRadius: 18, borderWidth: 2, borderColor: "transparent", backgroundColor: "rgba(255,255,255,0.07)" },
+  extraBox: { width: "48%", flexGrow: 1, minHeight: 92, padding: 12, justifyContent: "space-between", borderRadius: radius.predict, borderWidth: 2, borderColor: "transparent", backgroundColor: withAlpha(colors.white, 0.07) },
   extraBoxOn: { borderColor: colors.goldBright, backgroundColor: "rgba(227,194,127,0.12)" },
   extraLabel: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   extraNote: { fontFamily: fonts.regular, fontSize: 11, color: colors.goldBright, marginTop: 1 },
@@ -746,7 +746,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   competitionFeatureRing: { borderRadius: 26, borderWidth: 2, borderColor: "transparent" },
   competitionFeatureRingOn: { borderColor: colors.goldBright },
   competitionFeatureTitleOff: { color: colors.wizardMuted },
-  competitionCustomize: { marginTop: 12, minHeight: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.wizardMuted },
+  competitionCustomize: { marginTop: 12, minHeight: 36, borderRadius: radius.predict, alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.wizardMuted },
   competitionCustomizeOn: { backgroundColor: colors.goldBright, borderColor: colors.goldBright },
   competitionCustomizeText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   competitionCustomizeTextOn: { color: colors.maroon900 },
@@ -773,7 +773,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   note: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colors.boardInk },
   kv: { flexDirection: "row", justifyContent: "space-between", gap: 10, paddingVertical: 4 },
   kvValue: { flexShrink: 1, textAlign: "right", fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
-  option: { padding: 10, gap: 2, borderRadius: radius.control, borderWidth: 1, borderColor: "rgba(255,255,255,0.08)" },
+  option: { padding: 10, gap: 2, borderRadius: radius.control, borderWidth: 1, borderColor: withAlpha(colors.white, 0.08) },
   optionOn: { borderColor: colors.goldBright },
   optionTitle: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   toggle: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: minTap, paddingVertical: 4 },
@@ -800,7 +800,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   memberUsername: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 14, color: colors.boardInk },
   removePill: { minHeight: 24, paddingHorizontal: 8, borderRadius: radius.pill, borderWidth: 1, justifyContent: "center" },
   removePillText: { fontFamily: fonts.semibold, fontSize: 9 },
-  dropdown: { alignSelf: "flex-start", borderRadius: 6, borderWidth: 1, borderColor: colors.boardBorder, backgroundColor: "rgba(0,0,0,0.18)", overflow: "hidden" },
+  dropdown: { alignSelf: "flex-start", borderRadius: 6, borderWidth: 1, borderColor: colors.boardBorder, backgroundColor: withAlpha(colors.black, 0.18), overflow: "hidden" },
   dropdownRow: { paddingVertical: 8, paddingHorizontal: 12 },
   dropdownDivider: { borderTopWidth: 1, borderTopColor: colors.boardBorder },
   dropdownText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },

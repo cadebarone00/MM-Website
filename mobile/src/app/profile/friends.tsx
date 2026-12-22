@@ -26,7 +26,7 @@ import { GuestBar, SearchBar, SearchNote, SearchProblem, SearchRow } from "~/com
 import { apiGet, apiJson } from "~/lib/api.ts";
 import { answerRequest, befriend, matchesFriend, type FriendListItem, type FriendRequest, type GolferResult, type Relation } from "~/lib/friends.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
-import { colors, fonts, gutter, lift, minTap, radius } from "~/lib/theme.ts";
+import { colors, fonts, gutter, lift, minTap, motion, radius } from "~/lib/theme.ts";
 import { formatHandicapIndex } from "@/lib/handicap/format";
 import type { ProfileModel } from "~/lib/profileTypes.ts";
 import { friendRoundSummary } from "@/lib/profile/friendRoundSummary";
@@ -286,7 +286,7 @@ export default function FriendsPage({ simulation, invite }: { simulation?: Frien
 /** Reveal the round action beside the selected existing friend card. */
 function InviteFriendRow({ children, selected, busy, onInvite }: { children: (progress: Animated.Value) => React.ReactNode; selected: boolean; busy: boolean; onInvite: () => void }) {
   const progress = useRef(new Animated.Value(0)).current;
-  useEffect(() => { Animated.timing(progress, { toValue: selected ? 1 : 0, duration: 220, useNativeDriver: false }).start(); }, [progress, selected]);
+  useEffect(() => { Animated.timing(progress, { toValue: selected ? 1 : 0, duration: motion.base, useNativeDriver: false }).start(); }, [progress, selected]);
   return <View style={styles.inviteRow}>
     <View style={styles.inviteCard}>{children(progress)}{selected && <View pointerEvents="none" style={styles.selectedOutline} />}</View>
     <Animated.View style={[styles.inviteReveal, { width: progress.interpolate({ inputRange: [0, 1], outputRange: [0, 116] }), opacity: progress }]}>
@@ -365,7 +365,7 @@ const styles = StyleSheet.create({
   splitBars: { flexDirection: "row", gap: 8 },
   inviteRow: { flexDirection: "row", alignItems: "stretch" },
   inviteCard: { flex: 1, minWidth: 0 },
-  selectedOutline: { position: "absolute", top: 8, bottom: 0, left: -2, right: -2, borderRadius: 8, borderWidth: 1.5, borderColor: colors.goldBright },
+  selectedOutline: { position: "absolute", top: 8, bottom: 0, left: -2, right: -2, borderRadius: radius.chip, borderWidth: 1.5, borderColor: colors.goldBright },
   inviteReveal: { overflow: "hidden", justifyContent: "center", paddingTop: 8 },
   inviteAction: { width: 116, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5, minHeight: 48 },
   inviteActionText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.goldBright },
@@ -398,7 +398,7 @@ const styles = StyleSheet.create({
   friendBox: { marginTop: 8, marginHorizontal: -2 },
   friendBoxContent: { paddingHorizontal: 10 },
   playingFriend: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 8, paddingRight: 8 },
-  playingHole: { width: 54, alignSelf: "stretch", alignItems: "center", justifyContent: "center", backgroundColor: colors.maroon500, borderTopRightRadius: 8, borderBottomRightRadius: 8, paddingHorizontal: 3 },
+  playingHole: { width: 54, alignSelf: "stretch", alignItems: "center", justifyContent: "center", backgroundColor: colors.maroon500, borderTopRightRadius: radius.chip, borderBottomRightRadius: radius.chip, paddingHorizontal: 3 },
   playingHoleNumber: { alignSelf: "stretch", textAlign: "center", color: colors.cream, fontFamily: fonts.bold, fontSize: 25, lineHeight: 28 },
   teeTime: { fontSize: 14, lineHeight: 18 },
   holeNudge: { top: 4 },
@@ -414,7 +414,7 @@ const styles = StyleSheet.create({
   playingCourse: { position: "absolute", left: 62, right: 56, bottom: 2, color: colors.searchMuted, fontFamily: fonts.semibold, fontSize: 10, lineHeight: 12 },
   playingScore: { right: 6, fontFamily: fonts.bold, fontSize: 22, minWidth: 40, textAlign: "right" },
   friendStats: { flexDirection: "row", gap: 4 },
-  scoreUnder: { color: colors.liveRed },
+  scoreUnder: { color: colors.scoreUnder },
   scoreEven: { color: colors.goldBright },
   scoreOver: { color: colors.white },
   playedColumn: { width: 72 },
@@ -426,7 +426,7 @@ const styles = StyleSheet.create({
   friendStatValue: { color: colors.cream, fontFamily: fonts.bold, fontSize: 10 },
   heading: { marginTop: 18, marginBottom: 6, fontFamily: fonts.bold, fontSize: 16, color: colors.searchInk },
   answers: { flexDirection: "row", alignItems: "center", gap: 6 },
-  accept: { minHeight: 32, paddingHorizontal: 14, justifyContent: "center", borderRadius: 999, backgroundColor: colors.goldBright },
+  accept: { minHeight: 32, paddingHorizontal: 14, justifyContent: "center", borderRadius: radius.pill, backgroundColor: colors.goldBright },
   acceptText: { fontFamily: fonts.bold, fontSize: 13, color: colors.maroon900 },
   decline: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
 });

@@ -65,7 +65,7 @@ import { PlayMenu } from "~/components/play/PlayMenu.tsx";
 import { PredictCovered } from "~/components/trips/TripPredict.tsx";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { TripScrollContext, useTripCollapse } from "~/lib/tripScroll.ts";
-import { colors, maroonMastersColors, fonts, gutter, minTap, spectralCapCenter } from "~/lib/theme.ts";
+import { colors, maroonMastersColors, fonts, gutter, minTap, spectralCapCenter, withAlpha } from "~/lib/theme.ts";
 import { TripModContext, useTripColors } from "~/lib/tripModContext.ts";
 import { tripModForCode } from "@/lib/platform/tripMods";
 import { useInviteLink, useTripMomentum, useTripPage } from "~/lib/tripPage.ts";
@@ -517,7 +517,7 @@ function TitleMenu({ top, name, destination, dates, onClose }: { top: number; na
       {!!destination && <Pressable accessibilityRole="link" accessibilityLabel={`${destination}, open in Maps`} onPress={() => { onClose(); openInMaps(destination); }}
         style={({ pressed }) => [styles.titleMenuRow, pressed && { opacity: 0.6 }]}>
         <SymbolView name="mappin.and.ellipse" size={14} tintColor={trip.goldBright} /><Text style={[styles.titleMenuText, styles.titleMenuLink]}>{destination}</Text>
-        <SymbolView name="arrow.up.right" size={12} weight="semibold" tintColor="rgba(251,248,241,0.6)" />
+        <SymbolView name="arrow.up.right" size={12} weight="semibold" tintColor={withAlpha(colors.cream, 0.6)} />
       </Pressable>}
       {!!dates && <View style={styles.titleMenuRow}><SymbolView name="calendar" size={14} tintColor={trip.goldBright} /><Text style={styles.titleMenuText}>{dates}</Text></View>}
     </Pressable>
@@ -552,8 +552,8 @@ const styles = StyleSheet.create({
   titleButton: { flex: 1, minWidth: 0, minHeight: minTap, marginLeft: 4, marginRight: 8, flexDirection: "row", alignItems: "center", gap: 6 },
   titleScrim: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, zIndex: 20 },
   titleMenu: { position: "absolute", zIndex: 21, left: gutter, right: gutter, borderRadius: 20, overflow: "hidden", padding: 16, gap: 8 },
-  titleMenuGlass: { borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.22)" },
-  titleMenuSolid: { backgroundColor: colors.maroon900, borderWidth: 1, borderColor: "rgba(251,248,241,0.18)" },
+  titleMenuGlass: { borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.cream, 0.22) },
+  titleMenuSolid: { backgroundColor: colors.maroon900, borderWidth: 1, borderColor: withAlpha(colors.cream, 0.18) },
   titleMenuName: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 27, color: colors.white },
   titleMenuRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   titleMenuLink: { textDecorationLine: "underline" },
@@ -564,7 +564,7 @@ const styles = StyleSheet.create({
   capsule: { height: 40, borderRadius: 20, overflow: "hidden", flexDirection: "row", alignItems: "center", paddingHorizontal: 4 },
   capsuleIcon: { width: 38, height: 40, alignItems: "center", justifyContent: "center" },
   // Phones without Liquid Glass: the same see-through circle as the Back button.
-  glassFallback: { backgroundColor: "rgba(251,248,241,0.12)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.2)" },
+  glassFallback: { backgroundColor: withAlpha(colors.cream, 0.12), borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.cream, 0.2) },
   menuLine: { width: 17, height: 2, borderRadius: 1, backgroundColor: colors.white },
   laterHeading: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream, marginBottom: 6 },
   laterBody: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.boardInk },

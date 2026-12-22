@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { cloudSpeed } from "~/lib/weatherScene.ts";
+import { colors, withAlpha } from "~/lib/theme.ts";
 
 /**
  * The moving parts of the live sky (project_specs.md "Live sky + real weather on the Play box", part A, owner 2026-12-08):
@@ -144,7 +145,7 @@ export function ShootingStar({ width, horizonY }: { width: number; horizonY: num
   return (
     <Animated.View style={[styles.shooting, { left: path.x, top: path.y, opacity: run.interpolate({ inputRange: [0, 0.15, 0.7, 1], outputRange: [0, 1, 0.8, 0] }),
       transform: [{ translateX: run.interpolate({ inputRange: [0, 1], outputRange: [0, -90] }) }, { translateY: run.interpolate({ inputRange: [0, 1], outputRange: [0, 34] }) }, { rotate: "-20deg" }] }]}>
-      <LinearGradient colors={["#ffffff", "rgba(255,255,255,0)"]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={[colors.white, withAlpha(colors.white, 0)]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
     </Animated.View>
   );
 }
@@ -154,6 +155,6 @@ const styles = StyleSheet.create({
   cloud: { position: "absolute", left: 0 },
   // Soft edges: each puff's own glow in its color blurs its outline.
   puff: { position: "absolute", overflow: "visible", shadowOpacity: 0.85, shadowRadius: 7, shadowOffset: { width: 0, height: 0 } },
-  star: { position: "absolute", backgroundColor: "#ffffff", shadowColor: "#ffffff", shadowOpacity: 0.9, shadowRadius: 2, shadowOffset: { width: 0, height: 0 } },
+  star: { position: "absolute", backgroundColor: colors.white, shadowColor: colors.white, shadowOpacity: 0.9, shadowRadius: 2, shadowOffset: { width: 0, height: 0 } },
   shooting: { position: "absolute", width: 60, height: 1.5, overflow: "hidden" },
 });

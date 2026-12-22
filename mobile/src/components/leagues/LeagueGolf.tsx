@@ -4,7 +4,7 @@ import type { GameConfig } from "@/lib/platform/roundGames";
 import type { League } from "@/lib/platform/leagues";
 import { GroupGameView, LeaderboardView, PairsView, SkinsView, TeeTimesView } from "./LeagueViews.tsx";
 import type { LeagueSection } from "./LeagueHome.tsx";
-import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
+import { colors, fonts, gutter, radius, withAlpha } from "~/lib/theme.ts";
 
 /** Which Golf views this league has: Skins and Pairs only when they're on, Group only when I'm in one. */
 export function leagueSections(league: League, meId: string): LeagueSection[] {
@@ -47,8 +47,8 @@ export function LeagueGolf({ league, meId, isOrganizer, section, onSection, onCa
 const styles = StyleSheet.create({
   pill: { flexDirection: "row", marginTop: 12, paddingHorizontal: gutter - 2 },
   pillTab: { flex: 1, height: 34, marginHorizontal: 2, paddingHorizontal: 4, borderRadius: radius.control, borderWidth: 1.5, borderColor: "transparent", alignItems: "center", justifyContent: "center" },
-  pillTabOn: { borderColor: colors.avatarGold, backgroundColor: "rgba(220,196,149,0.08)" },
-  pillText: { fontFamily: fonts.capsBold, fontSize: 15, color: "rgba(251,248,241,0.6)" },
+  pillTabOn: { borderColor: colors.avatarGold, backgroundColor: withAlpha(colors.avatarGold, 0.08) },
+  pillText: { fontFamily: fonts.capsBold, fontSize: 15, color: withAlpha(colors.cream, 0.6) },
   pillTextOn: { color: colors.avatarGold },
   body: { gap: 12, paddingHorizontal: gutter, paddingTop: 14 },
 });

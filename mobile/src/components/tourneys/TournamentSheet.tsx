@@ -16,7 +16,7 @@ import { useLiveSignal } from "~/lib/liveSignal.ts";
 import { checkEveryMs, tourneyChannel } from "@/lib/platform/liveSignals";
 import { useAuth } from "~/lib/auth.tsx";
 import { shownJoinCode, typedJoinCode } from "~/lib/play.ts";
-import { colors, fonts, gutter, spectralCapCenter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, spectralCapCenter, withAlpha, radius } from "~/lib/theme.ts";
 
 type Screen = { kind: "code" } | { kind: "detail"; tournament: CodeTournament };
 /** `joinCode` (a scanned tourney QR, spec "QR Invites" 2026-12-08) opens straight at the lookup for that code. */
@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
   content: { paddingVertical: 20, gap: 16 }, text: { fontFamily: fonts.regular, fontSize: 16, color: colors.cream },
   subheading: { fontFamily: fonts.bold, fontSize: 18, color: colors.avatarGold },
   error: { fontFamily: fonts.regular, fontSize: 15, color: colors.cream },
-  input: { backgroundColor: colors.white, borderRadius: 12, padding: 14, fontSize: 18, color: colors.maroon900 },
-  button: { alignItems: "center", justifyContent: "center", height: 52, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.35)", backgroundColor: "rgba(251,248,241,0.1)" },
+  input: { backgroundColor: colors.white, borderRadius: radius.control, padding: 14, fontSize: 18, color: colors.maroon900 },
+  button: { alignItems: "center", justifyContent: "center", height: 52, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.cream, 0.35), backgroundColor: withAlpha(colors.cream, 0.1) },
   buttonText: { fontFamily: fonts.semibold, fontSize: 17, color: colors.cream },
 });

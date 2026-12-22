@@ -9,6 +9,7 @@ import { InviteCard } from "~/components/messages/InviteCard.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
 import { apiJson } from "~/lib/api.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
+import { showToast } from "~/components/Toast.tsx";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 import { useChat } from "~/lib/useMessages.ts";
 
@@ -34,13 +35,13 @@ export default function ChatScreen() {
         { text: "Cancel", style: "cancel" },
         { text: "Report", style: "destructive", onPress: async () => {
           const reply = await apiJson("/api/app/messages/report", { method: "POST", body: { messageId: theirLast.id } });
-          Alert.alert(reply.ok ? "Thanks. We'll take a look." : reply.error || "Couldn't report. Try again.");
+          showToast(reply.ok ? "Thanks. We'll take a look." : reply.error || "Couldn't report. Try again.");
         } },
       ]);
-      if (label === "Unblock") { const e = await act("unblock"); if (e) Alert.alert(e); }
+      if (label === "Unblock") { const e = await act("unblock"); if (e) showToast(e); }
       if (label === "Block") Alert.alert(`Block ${thread.other.name}?`, "They won't be able to message or invite you. You can unblock them in Settings.", [
         { text: "Cancel", style: "cancel" },
-        { text: "Block", style: "destructive", onPress: async () => { const e = await act("block"); if (e) Alert.alert(e); else leave(); } },
+        { text: "Block", style: "destructive", onPress: async () => { const e = await act("block"); if (e) showToast(e); else leave(); } },
       ]);
     };
     if (Platform.OS === "ios") {

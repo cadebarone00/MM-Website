@@ -1,4 +1,5 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
+import { ScoreMark as SharedScoreMark } from "~/components/round/Leaderboard.tsx";
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
@@ -6,7 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import type { GolfMatchPairing, GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
 import { matchCard, winCurve } from "@/lib/platform/matchCenter";
 import { canReplay, replayFrame } from "@/lib/platform/matchReplay";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { GoldBox } from "./GoldBox.tsx";
 import type { TeamPaint } from "./teamPaint.ts";
@@ -111,17 +112,9 @@ export function TripMatchDetail({ match, pairing, net, teamNames, paint, header,
   );
 }
 
-/** Birdie = circle, eagle or better = double circle, bogey = box, double bogey or worse = double box (website scoreMark). */
+/** The one score mark (owner 2026-12-22, DESIGN.md): thin outlines from round/Leaderboard ScoreMark. */
 function ScoreMark({ strokes, toPar }: { strokes: number; toPar: number }) {
-  const colors = useTripColors();
-  const styles = colors === defaultColors ? defaultStyles : modStyles;
-  const round = toPar < 0, double = Math.abs(toPar) >= 2;
-  const inner = <Text style={styles.score}>{strokes}</Text>;
-  if (toPar === 0) return inner;
-  const ring = { borderWidth: 1, borderColor: white(0.75), borderRadius: round ? 999 : 3 };
-  return <View style={[styles.mark, double && { padding: 1.5 }, double && ring]}>
-    <View style={[styles.markInner, ring]}>{inner}</View>
-  </View>;
+  return <SharedScoreMark value={strokes} par={strokes - toPar} size={20} fontSize={13} color={defaultColors.white} ringColor={white(0.75)} />;
 }
 
 /**
@@ -198,7 +191,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   dot: { position: "absolute", backgroundColor: colors.avatarGold, borderWidth: 2, borderColor: colors.maroon900 },
   chartLabel: { position: "absolute", fontFamily: fonts.capsSemibold, fontSize: 9, color: white(0.5) },
   chances: { flexDirection: "row", gap: 8, marginTop: 10 },
-  chanceBox: { alignItems: "center", gap: 2, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 12, backgroundColor: white(0.05) },
+  chanceBox: { alignItems: "center", gap: 2, paddingVertical: 8, paddingHorizontal: 10, borderRadius: radius.control, backgroundColor: white(0.05) },
   chanceLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, color: white(0.6) },
   chance: { fontFamily: fonts.capsBold, fontSize: 18, color: colors.white },
 });

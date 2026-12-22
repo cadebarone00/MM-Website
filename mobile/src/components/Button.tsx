@@ -1,7 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
-import { colors, maroonMastersColors, fonts, minTap } from "~/lib/theme.ts";
+import { colors, maroonMastersColors, fonts, minTap, withAlpha } from "~/lib/theme.ts";
 import { GlassBacking, useGlass } from "~/components/Glass.tsx";
 
 import { useMaroonMastersMod } from "~/lib/tripModContext.ts";
@@ -54,7 +54,7 @@ const styles = StyleSheet.create({
 type Look = { box: ViewStyle; text: { color: string }; glass?: "dark" | "light" };
 
 const makeLooks = (colors: typeof import("~/lib/theme.ts").colors): Record<Variant, Look> => {
-  const glass: Look = { glass: "dark", box: { overflow: "hidden", backgroundColor: "rgba(251,248,241,0.12)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.35)" },
+  const glass: Look = { glass: "dark", box: { overflow: "hidden", backgroundColor: withAlpha(colors.cream, 0.12), borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.cream, 0.35) },
     text: { color: colors.cream } };
   const glassLight: Look = { glass: "light", box: { overflow: "hidden", backgroundColor: `${colors.darkBackground}0f`, borderWidth: StyleSheet.hairlineWidth, borderColor: `${colors.darkBackground}47` },
     text: { color: colors.darkBackground } };

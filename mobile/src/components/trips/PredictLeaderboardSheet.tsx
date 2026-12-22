@@ -7,10 +7,10 @@ import { PredictPodium } from "./PredictPodium.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { GlassTile } from "~/components/PredictGlow.tsx";
 import { apiRaw } from "~/lib/api.ts";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, withAlpha } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
-const UP = "#7fd39a", DOWN = "#ff9a9a";
+const UP = defaultColors.gainOnDark, DOWN = defaultColors.lossOnDark;
 const signed = (n: number) => `${n >= 0 ? "+" : ""}${Math.round(n).toLocaleString()}`;
 /** The number columns (owner 2026-12-08): Bets (made), Open, Closed, biggest Win, biggest Loss, PnL. */
 const COLS: [keyof Pick<PnlRow, "bets" | "open" | "closed" | "bestWin" | "worstLoss" | "pnl">, string][] = [
@@ -78,11 +78,11 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   table: { marginHorizontal: 8, marginTop: 8 },
   // Edge to edge, so a row's highlight runs right across (owner 2026-12-08); every column fits, no sliding.
   row: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10 }, // inside the tile: about the same width as before
-  head: { height: 28, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.3)" },
-  line: { minHeight: 50, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(255,255,255,0.12)" },
-  rowMe: { backgroundColor: "rgba(220,196,149,0.16)" },
-  rowPressed: { backgroundColor: "rgba(255,255,255,0.12)" },
-  col: { fontFamily: fonts.bold, fontSize: 9, letterSpacing: 0.3, color: "rgba(255,255,255,0.6)" },
+  head: { height: 28, borderBottomWidth: 1, borderBottomColor: withAlpha(colors.white, 0.3) },
+  line: { minHeight: 50, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: withAlpha(colors.white, 0.12) },
+  rowMe: { backgroundColor: withAlpha(colors.avatarGold, 0.16) },
+  rowPressed: { backgroundColor: withAlpha(colors.white, 0.12) },
+  col: { fontFamily: fonts.bold, fontSize: 9, letterSpacing: 0.3, color: withAlpha(colors.white, 0.6) },
   pos: { width: 20, textAlign: "center" },
   nameCol: { flex: 1, minWidth: 0 },
   num: { width: 36, textAlign: "center" },
@@ -90,7 +90,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   name: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 16, color: colors.white },
   value: { fontFamily: fonts.semibold, fontSize: 12, color: colors.white, fontVariant: ["tabular-nums"] },
   pnlValue: { fontFamily: fonts.bold },
-  empty: { marginTop: 30, textAlign: "center", fontFamily: fonts.regular, fontSize: 15, color: "rgba(255,255,255,0.6)" },
+  empty: { marginTop: 30, textAlign: "center", fontFamily: fonts.regular, fontSize: 15, color: withAlpha(colors.white, 0.6) },
 });
 
 const defaultStyles = createStyles(defaultColors);

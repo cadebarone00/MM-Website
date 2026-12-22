@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { DEFAULT_TIMING, randomTeeSheet, roundTeeSheet, scoreTeeSheet, teeSlot, type CodeTournament, type TeeSheet, type TeeStart, type TeeTiming } from "@/lib/platform/codeTournaments";
 import { apiJson } from "~/lib/api.ts";
 import { saveTournamentTeeSheet } from "~/lib/tournamentTeeSave.ts";
-import { colors, fonts } from "~/lib/theme.ts";
+import { colors, fonts, withAlpha, radius } from "~/lib/theme.ts";
 
 /** Organizer can move players between groups and edit start times and holes. Server remains authoritative. */
 export function TournamentTeeEditor({ tournament, reload }: { tournament: CodeTournament; reload: () => Promise<boolean> }) {
@@ -60,4 +60,4 @@ export function TournamentTeeEditor({ tournament, reload }: { tournament: CodeTo
   </View>;
 }
 function Button({ label, disabled, onPress }: { label: string; disabled: boolean; onPress: () => void }) { return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.button, disabled && { opacity: 0.4 }]}><Text style={styles.text}>{label}</Text></Pressable>; }
-const styles = StyleSheet.create({ panel: { gap: 12, paddingVertical: 12 }, heading: { fontFamily: fonts.bold, color: colors.avatarGold, fontSize: 17 }, text: { fontFamily: fonts.regular, color: colors.cream, fontSize: 15 }, row: { flexDirection: "row", flexWrap: "wrap", gap: 8 }, group: { gap: 8, paddingVertical: 6 }, button: { paddingVertical: 9, paddingHorizontal: 16, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.35)", backgroundColor: "rgba(251,248,241,0.1)" }, input: { minWidth: 75, color: colors.maroon900, backgroundColor: colors.white, borderRadius: 8, padding: 8 } });
+const styles = StyleSheet.create({ panel: { gap: 12, paddingVertical: 12 }, heading: { fontFamily: fonts.bold, color: colors.avatarGold, fontSize: 17 }, text: { fontFamily: fonts.regular, color: colors.cream, fontSize: 15 }, row: { flexDirection: "row", flexWrap: "wrap", gap: 8 }, group: { gap: 8, paddingVertical: 6 }, button: { paddingVertical: 9, paddingHorizontal: 16, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.cream, 0.35), backgroundColor: withAlpha(colors.cream, 0.1) }, input: { minWidth: 75, color: colors.maroon900, backgroundColor: colors.white, borderRadius: radius.chip, padding: 8 } });

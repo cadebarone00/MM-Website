@@ -111,7 +111,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   author: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
   postText: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.boardInk },
   photos: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  photo: { width: 96, height: 96, borderRadius: 8 },
+  photo: { width: 96, height: 96, borderRadius: radius.chip },
   delete: { alignSelf: "flex-start", minHeight: minTap, justifyContent: "center" },
   deleteText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.errorOnMaroon },
   backdrop: { flex: 1, backgroundColor: colors.sheetBackdrop, justifyContent: "center", padding: gutter },

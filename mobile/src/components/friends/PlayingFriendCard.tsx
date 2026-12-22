@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { toParLabel, type LiveRoundCard } from "@/lib/platform/liveRounds";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { Avatar } from "~/components/Avatar.tsx";
-import { colors, fonts, lift } from "~/lib/theme.ts";
+import { colors, fonts, lift, radius } from "~/lib/theme.ts";
 
 export function PlayingFriendCard({ friend, card, onPress, statusOutline = false, cardHeight }: { friend: { name: string; username: string | null; photoUrl: string | null; lastToPar?: number | null; lastStrokes?: number | null; lastCourse?: string | null }; card?: LiveRoundCard; onPress: () => void; statusOutline?: boolean; cardHeight?: number }) {
   const upcoming = !!card?.teeTime;
@@ -34,7 +34,7 @@ export function PlayingFriendCard({ friend, card, onPress, statusOutline = false
       </View>
       <Text style={[styles.playingScore, score != null && (score < 0 ? styles.scoreUnder : score === 0 ? styles.scoreEven : styles.scoreOver)]} numberOfLines={1}>{scoreText}</Text>
       {course ? <Text style={styles.playingCourse} numberOfLines={1}>{course}</Text> : null}
-      {statusOutline && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 8, borderWidth: lift.goldWidth, borderColor: upcoming ? colors.white : live ? colors.liveRed : lift.goldLine }]} />}
+      {statusOutline && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius.chip, borderWidth: lift.goldWidth, borderColor: upcoming ? colors.white : live ? colors.liveRed : lift.goldLine }]} />}
     </LiftedBox>
   </Pressable>;
 }
@@ -43,7 +43,7 @@ export function PlayingFriendCard({ friend, card, onPress, statusOutline = false
 const styles = StyleSheet.create({
   friendBox: { marginTop: 8, marginHorizontal: -2 },
   playingFriend: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 8, paddingRight: 8 },
-  playingHole: { width: 54, alignSelf: "stretch", alignItems: "center", justifyContent: "center", backgroundColor: colors.maroon500, borderTopRightRadius: 8, borderBottomRightRadius: 8, paddingHorizontal: 3 },
+  playingHole: { width: 54, alignSelf: "stretch", alignItems: "center", justifyContent: "center", backgroundColor: colors.maroon500, borderTopRightRadius: radius.chip, borderBottomRightRadius: radius.chip, paddingHorizontal: 3 },
   playingHoleNumber: { alignSelf: "stretch", textAlign: "center", color: colors.cream, fontFamily: fonts.bold, fontSize: 25, lineHeight: 28 },
   teeTime: { fontSize: 14, lineHeight: 18 },
   holeNudge: { top: 4 },
@@ -58,7 +58,7 @@ const styles = StyleSheet.create({
   playingUsername: { color: colors.avatarGold, fontFamily: fonts.semibold, fontSize: 11, lineHeight: 13 },
   playingCourse: { position: "absolute", left: 62, right: 56, bottom: 2, color: colors.searchMuted, fontFamily: fonts.semibold, fontSize: 10, lineHeight: 12 },
   playingScore: { right: 6, fontFamily: fonts.bold, fontSize: 22, minWidth: 40, textAlign: "right" },
-  scoreUnder: { color: colors.liveRed },
+  scoreUnder: { color: colors.scoreUnder },
   scoreEven: { color: colors.goldBright },
   scoreOver: { color: colors.white },
 });

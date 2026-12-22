@@ -8,7 +8,7 @@ import { cardNines, cashCell, leaderboardLines, nineTotal } from "@/lib/platform
 import { money } from "@/lib/platform/roundSetupForm";
 import { Avatar } from "~/components/Avatar.tsx";
 import { PillToggle } from "~/components/PillToggle.tsx";
-import { colors, fonts } from "~/lib/theme.ts";
+import { colors, fonts, withAlpha, radius } from "~/lib/theme.ts";
 
 /**
  * The round's leaderboard (website PlayRound Leaderboard, trip look): "Hole 8 · thru 7 · Skins", then POS · PLAYER · TOT,
@@ -193,8 +193,8 @@ function toRgba(color: string, alpha: number): string {
 }
 
 const styles = StyleSheet.create({
-  tabs: { flexDirection: "row", alignSelf: "center", padding: 3, marginBottom: 8, borderRadius: 999, borderWidth: 1, borderColor: "rgba(201,168,110,0.45)" },
-  tab: { paddingHorizontal: 18, paddingVertical: 6, borderRadius: 999 },
+  tabs: { flexDirection: "row", alignSelf: "center", padding: 3, marginBottom: 8, borderRadius: radius.pill, borderWidth: 1, borderColor: withAlpha(colors.gold, 0.45) },
+  tab: { paddingHorizontal: 18, paddingVertical: 6, borderRadius: radius.pill },
   tabOn: { backgroundColor: colors.gold },
   tabText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.homeCream },
   tabTextOn: { color: colors.maroon900 },
@@ -205,19 +205,19 @@ const styles = StyleSheet.create({
   yards: { fontSize: 11 },
   head: { fontFamily: fonts.semibold, fontSize: 13, color: colors.boardInk },
   headings: { flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 6 },
-  colLabel: { paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.3)", fontFamily: fonts.capsSemibold, fontSize: 10, letterSpacing: 1, color: colors.boardInk, textAlign: "center" },
+  colLabel: { paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: withAlpha(colors.white, 0.3), fontFamily: fonts.capsSemibold, fontSize: 10, letterSpacing: 1, color: colors.boardInk, textAlign: "center" },
   pos: { width: 30 },
   player: { flex: 1, minWidth: 0, textAlign: "left" },
   num: { width: 40, textAlign: "center" },
   cash: { width: 56, textAlign: "right" },
-  row: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 12, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
-  rank: { width: 30, height: 30, borderRadius: 8, backgroundColor: colors.cream, alignItems: "center", justifyContent: "center" },
+  row: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 12, borderTopWidth: 1, borderTopColor: withAlpha(colors.white, 0.08) },
+  rank: { width: 30, height: 30, borderRadius: radius.chip, backgroundColor: colors.cream, alignItems: "center", justifyContent: "center" },
   rankText: { fontFamily: fonts.bold, fontSize: 13, color: colors.maroon900 },
   who: { flexDirection: "row", alignItems: "center", gap: 8 },
   name: { flex: 1, fontFamily: fonts.semibold, fontSize: 15, color: colors.white },
   number: { fontFamily: fonts.semibold, fontSize: 15, color: colors.white },
-  under: { color: "#ef4444" },
-  even: { color: colors.avatarGold },
+  under: { color: colors.scoreUnder },
+  even: { color: colors.scoreEven },
   up: { color: "#b9e0b0" },
   down: { color: "#e0a3a3" },
   bold: { fontFamily: fonts.bold },
@@ -228,7 +228,7 @@ const styles = StyleSheet.create({
   standingLabel: { fontFamily: fonts.regular, fontSize: 14, color: colors.cream },
   standingValue: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   card: { gap: 8, paddingVertical: 6 },
-  cardRow: { flexDirection: "row", alignItems: "center", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(255,255,255,0.12)" },
+  cardRow: { flexDirection: "row", alignItems: "center", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.white, 0.12) },
   cardHead: { width: 44, paddingVertical: 6, paddingLeft: 4, fontFamily: fonts.semibold, fontSize: 12, color: colors.white },
   faint: { opacity: 0.6 },
   cell: { width: 30, paddingVertical: 6, textAlign: "center", fontFamily: fonts.regular, fontSize: 12, color: colors.white, fontVariant: ["lining-nums", "tabular-nums"] },

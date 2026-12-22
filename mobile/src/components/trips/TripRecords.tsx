@@ -11,7 +11,7 @@ import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { SECTIONS, toParText, type RecordRow, type TripRecord } from "@/lib/platform/tripRecords/records";
 import { holders, whoName, type ProofCard, type ProofMatch, type RecordsReply, type RecordsView } from "@/lib/platform/tripRecords/view";
 import { apiJson } from "~/lib/api.ts";
-import { colors, fonts, gutter, minTap } from "~/lib/theme.ts";
+import { colors, fonts, gutter, minTap, withAlpha, radius } from "~/lib/theme.ts";
 
 /**
  * Trip Archive → a trip folder → Records (project_specs.md "Trip Records in the Trip Archive", owner 2026-12-20): that
@@ -295,7 +295,7 @@ const styles = StyleSheet.create({
   titleBox: { position: "absolute", left: 64, right: 64, alignItems: "center" },
   title: { fontFamily: fonts.bold, fontSize: 20, textAlign: "center", color: colors.cream },
   subtitle: { fontFamily: fonts.regular, fontSize: 13, color: muted, marginTop: 1 },
-  tabs: { flexGrow: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(251,248,241,0.2)" },
+  tabs: { flexGrow: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: withAlpha(colors.cream, 0.2) },
   tabsRow: { paddingHorizontal: gutter, gap: 22 },
   tab: { height: minTap, justifyContent: "center" },
   tabLine: { position: "absolute", left: 0, right: 0, bottom: 0, height: 2, backgroundColor: colors.goldBright },
@@ -304,7 +304,7 @@ const styles = StyleSheet.create({
   list: { paddingHorizontal: gutter, paddingTop: 14, paddingBottom: 48, gap: 10 },
   rows: { paddingBottom: 48 },
   pressed: { opacity: 0.7 },
-  section: { borderRadius: 16, borderWidth: 1, borderColor: "rgba(201,168,110,0.4)", backgroundColor: "rgba(255,255,255,0.04)", overflow: "hidden" },
+  section: { borderRadius: radius.card, borderWidth: 1, borderColor: withAlpha(colors.gold, 0.4), backgroundColor: withAlpha(colors.white, 0.04), overflow: "hidden" },
   sectionHead: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, paddingHorizontal: 16 },
   sectionName: { flex: 1, fontFamily: fonts.bold, fontSize: 19, color: colors.cream },
   sectionCount: { fontFamily: fonts.semibold, fontSize: 15, color: muted },

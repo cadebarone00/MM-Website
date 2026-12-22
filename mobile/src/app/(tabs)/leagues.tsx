@@ -15,7 +15,7 @@ import { EventCard, type TripPhase } from "~/components/trips/TripCard.tsx";
 import { apiJson } from "~/lib/api.ts";
 import { dayLabel, playersText } from "~/lib/leaguesUi.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, withAlpha } from "~/lib/theme.ts";
 
 type Load = { status: "loading" } | { status: "ok"; leagues: MyLeague[] } | { status: "error"; message: string };
 const PHASE: Record<ReturnType<typeof leagueSection>, TripPhase> = { Live: "live", Upcoming: "upcoming", Past: "past" };
@@ -90,7 +90,7 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.darkBackground },
   content: { paddingHorizontal: gutter, paddingTop: 12, paddingBottom: 48, gap: 12 },
   actions: { flexDirection: "row", gap: 12 },
-  heading: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: "rgba(251,248,241,0.8)" },
+  heading: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: withAlpha(colors.cream, 0.8) },
   group: { gap: 8, marginTop: 12 },
   emptyText: { color: colors.cream, fontFamily: fonts.regular, fontSize: 15 },
   sheet: { flex: 1, padding: gutter, gap: 16, backgroundColor: colors.maroon900 },

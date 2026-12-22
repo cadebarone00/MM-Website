@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } 
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { SymbolView } from "expo-symbols";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { Avatar } from "~/components/Avatar.tsx";
 import { GlassBacking, useGlass } from "~/components/Glass.tsx";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
@@ -20,7 +20,8 @@ import { apiGet, apiJson } from "~/lib/api.ts";
 import { takePickedCourse, type PickedCourse } from "~/lib/roundStore.ts";
 import { dayDate, dayText } from "~/lib/setupHelpers.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
-import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
+import { showToast } from "~/components/Toast.tsx";
+import { colors, fonts, gutter, radius, withAlpha } from "~/lib/theme.ts";
 
 export type ImportEntry = "totals" | "holes" | "stats";
 type Entry = ImportEntry;
@@ -130,10 +131,10 @@ export function ImportRoundPage({ sim }: { sim?: ImportSim } = {}) {
     };
     const reply = await apiJson<{ round?: unknown }>("/api/rounds/import", { method: "POST", body });
     setSaving(false);
-    if (!reply.ok) { Alert.alert("Couldn't Save", reply.error || "Check your connection and try again."); return; }
+    if (!reply.ok) { showToast(`Couldn't save. ${reply.error || "Check your connection and try again."}`); return; }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     // Saved: back to Profile → Rounds (where Import Round was opened), where the round now shows.
-    if (sim) { Alert.alert("Round Saved", "Simulator: pretend save, nothing was saved."); sim.onDone(); return; }
+    if (sim) { showToast("Round saved. Simulator: pretend save, nothing was saved."); sim.onDone(); return; }
     router.back();
   }
 
@@ -237,14 +238,14 @@ const styles = StyleSheet.create({
   playerBoxContent: { paddingTop: 14, paddingHorizontal: 14 },
   player: { alignItems: "center", gap: 4, paddingBottom: 4 },
   playerName: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
-  settingsLabel: { alignItems: "center", justifyContent: "center", minHeight: 49, marginTop: 14, marginHorizontal: -14, backgroundColor: "rgba(251,248,241,0.06)", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(251,248,241,0.18)" },
+  settingsLabel: { alignItems: "center", justifyContent: "center", minHeight: 49, marginTop: 14, marginHorizontal: -14, backgroundColor: withAlpha(colors.cream, 0.06), borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.cream, 0.18) },
   settingsLabelText: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
   page: { flex: 1, backgroundColor: colors.maroon900 },
   flex: { flex: 1 },
   setup: { paddingBottom: 32 },
   courseTop: { paddingTop: 6 },
   searchHolder: { marginHorizontal: gutter },
-  searchBar: { minHeight: 46, borderRadius: 14, overflow: "hidden", flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, backgroundColor: colors.wizardFill, borderWidth: 1, borderColor: colors.wizardLine },
+  searchBar: { minHeight: 46, borderRadius: radius.toast, overflow: "hidden", flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, backgroundColor: colors.wizardFill, borderWidth: 1, borderColor: colors.wizardLine },
   searchGlass: { backgroundColor: "transparent" },
   searchText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
   selectedCourse: { height: 60, paddingHorizontal: gutter, flexDirection: "row", alignItems: "center", gap: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.wizardLine },

@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { StyleSheet, type StyleProp, type ImageStyle } from "react-native";
-import { appTheme } from "~/lib/theme.ts";
+import { appTheme, colors } from "~/lib/theme.ts";
 
 const logo = require("../../assets/brand/balata.png");
 // The transparent landing layer contains the complete Christmas wordmark, centered on its canvas.
@@ -13,5 +13,5 @@ export function BalataLogo({ light = false, style }: { light?: boolean; style?: 
 
 const styles = StyleSheet.create({
   logo: { width: 280, height: 94 },
-  light: { tintColor: "#ffffff" },
+  light: { tintColor: colors.white },
 });

@@ -8,8 +8,16 @@ export function glowColor(mod: boolean): string {
   return mod ? "#7a1f2b" : "#2f7a57";
 }
 
-/** The chart line on a one-line chart. */
-export const GOLD_LINE = "#c9a86e";
+/**
+ * The chart's gold line: Balata gold in the green app (colors.gold), the maroon gold on Maroon Masters
+ * (maroonMastersColors.gold). Same values as lib/theme.ts, typed here so the node tests don't load expo.
+ */
+export function goldLine(mod: boolean): string {
+  return mod ? "#c9a86e" : "#e2d795";
+}
+
+/** The Maroon Masters gold line (kept for older callers; use goldLine(mod)). */
+export const GOLD_LINE = goldLine(true);
 
 /** Volume bar colors: the candle closed up, down, or flat. */
 export const VOL_UP = "#7fd39a";

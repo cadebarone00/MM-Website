@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { SIDE_GAMES, sideHoles, sideStandings, sideTally, sideWinners, type SideDistance, type SideKind } from "@/lib/platform/tripSideGames";
 import { showActionSheet } from "~/lib/actionSheet.ts";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, radius, withAlpha } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
 /**
@@ -86,7 +86,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   boxTitle: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 0.6, color: colors.sheetInk, textTransform: "uppercase" },
   boxRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   boxPrompt: { flex: 1, fontFamily: fonts.regular, fontSize: 15, color: colors.sheetInk },
-  input: { minWidth: 64, minHeight: 38, paddingHorizontal: 8, borderWidth: 1, borderColor: "rgba(0,0,0,0.2)", borderRadius: 8, textAlign: "center", fontFamily: fonts.bold, fontSize: 17, color: colors.sheetInk },
+  input: { minWidth: 64, minHeight: 38, paddingHorizontal: 8, borderWidth: 1, borderColor: withAlpha(colors.black, 0.2), borderRadius: radius.chip, textAlign: "center", fontFamily: fonts.bold, fontSize: 17, color: colors.sheetInk },
   unit: { fontFamily: fonts.semibold, fontSize: 14, color: colors.sheetInk },
   wrap: { gap: 10 },
   heading: { marginHorizontal: gutter, fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
@@ -94,7 +94,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   card: { marginHorizontal: gutter, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
   cardTitle: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream, paddingVertical: 4 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, paddingVertical: 6 },
-  rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(255,255,255,0.12)" },
+  rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.white, 0.12) },
   hole: { width: 28, height: 28, borderRadius: 6, overflow: "hidden", textAlign: "center", lineHeight: 28, fontFamily: fonts.bold, fontSize: 13, color: colors.maroon900, backgroundColor: colors.goldBright },
   winner: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   none: { color: colors.boardInk, opacity: 0.6 },

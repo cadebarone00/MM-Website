@@ -12,7 +12,7 @@ import { ScrollView } from "~/components/ScrollView.tsx";
 import { apiJson } from "~/lib/api.ts";
 import { SAMPLE_DESTINATION_PHOTO, SAMPLE_DESTINATIONS } from "~/lib/sampleDestinations.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, withAlpha } from "~/lib/theme.ts";
 
 const balataMark = require("../../../assets/brand/balata.png");
 
@@ -101,9 +101,9 @@ const styles = StyleSheet.create({
   top: { paddingHorizontal: gutter },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: gutter },
   content: { paddingBottom: 48 },
-  photo: { height: 240, backgroundColor: "rgba(0,0,0,0.25)", overflow: "hidden" },
+  photo: { height: 240, backgroundColor: withAlpha(colors.black, 0.25), overflow: "hidden" },
   noPhoto: { flex: 1, alignItems: "center", justifyContent: "center" },
-  creditRow: { minHeight: 30, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: gutter, paddingVertical: 6, backgroundColor: "rgba(0,0,0,0.22)" },
+  creditRow: { minHeight: 30, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: gutter, paddingVertical: 6, backgroundColor: withAlpha(colors.black, 0.22) },
   mark: { width: 52, height: 17, tintColor: colors.cream },
   credit: { flex: 1, fontFamily: fonts.regular, fontSize: 12, color: colors.wizardMuted },
   body: { paddingHorizontal: gutter, paddingTop: 16, gap: 4 },

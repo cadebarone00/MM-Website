@@ -22,7 +22,7 @@ import { shareLink, SHARE_ICON } from "~/lib/shareLink.ts";
 import { useTripSetup } from "~/lib/useTripSetup.ts";
 import { DRAFT_TRIP_ID, draftTripBasis, draftTripRecord, draftTripState, startDraftTrip, stopDraftTrip, type DraftParsConfirm } from "~/lib/draftTripServer.ts";
 import { saveTripDraft, tripDraft, clearTripDraft } from "~/lib/tripDraft.ts";
-import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
+import { colors, fonts, gutter, radius, withAlpha } from "~/lib/theme.ts";
 
 /**
  * Trip onboarding (project_specs.md "Trip onboarding = the trip's own Settings, as questions", owner 2026-12-16):
@@ -421,7 +421,7 @@ const styles = StyleSheet.create({
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter, paddingTop: 6, paddingBottom: 4 },
   backButton: { width: 32, height: 32, alignItems: "flex-start", justifyContent: "center" },
   dots: { flexDirection: "row", gap: 6 },
-  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: "rgba(251,248,241,0.2)" },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: withAlpha(colors.cream, 0.2) },
   dotOn: { backgroundColor: colors.avatarGold },
   body: { paddingHorizontal: gutter, paddingTop: 18, paddingBottom: 40, gap: 14 },
   title: { fontFamily: fonts.bold, fontSize: 30, lineHeight: 36, color: colors.cream },
@@ -432,7 +432,7 @@ const styles = StyleSheet.create({
   players: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 54, paddingHorizontal: 12, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, backgroundColor: colors.wizardFill },
   playersLabel: { flex: 1, fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   // A box round the number says "tap to type" (owner 2026-12-16); tapping anywhere else closes the keyboard.
-  playersValue: { minWidth: 52, minHeight: 34, paddingVertical: 0, paddingHorizontal: 8, borderWidth: 1, borderColor: "rgba(251,248,241,0.35)", borderRadius: 8, backgroundColor: "rgba(255,255,255,0.06)", textAlign: "center", fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
+  playersValue: { minWidth: 52, minHeight: 34, paddingVertical: 0, paddingHorizontal: 8, borderWidth: 1, borderColor: withAlpha(colors.cream, 0.35), borderRadius: radius.chip, backgroundColor: withAlpha(colors.white, 0.06), textAlign: "center", fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
   lead: { marginTop: -6, fontFamily: fonts.regular, fontSize: 16, lineHeight: 22, color: colors.boardInk },
   buttons: { gap: 10, marginTop: 8 },
   later: { minHeight: 44, alignItems: "center", justifyContent: "center" },
@@ -444,8 +444,8 @@ const styles = StyleSheet.create({
   warn: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20, color: colors.tripGold },
   timeRow: { flexDirection: "row", gap: 14 },
   timeRail: { width: 16, alignItems: "center" },
-  timeDot: { width: 14, height: 14, marginTop: 4, borderRadius: 7, backgroundColor: colors.avatarGold, borderWidth: 3, borderColor: "rgba(220,196,149,0.35)" },
-  timeLine: { flex: 1, width: 2, marginTop: 2, backgroundColor: "rgba(220,196,149,0.4)" },
+  timeDot: { width: 14, height: 14, marginTop: 4, borderRadius: 7, backgroundColor: colors.avatarGold, borderWidth: 3, borderColor: withAlpha(colors.avatarGold, 0.35) },
+  timeLine: { flex: 1, width: 2, marginTop: 2, backgroundColor: withAlpha(colors.avatarGold, 0.4) },
   timeText: { flex: 1, gap: 3 },
   timeTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   timeBody: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.boardInk },
@@ -459,12 +459,12 @@ const styles = StyleSheet.create({
   oddsPct: { fontFamily: fonts.bold, fontSize: 16, color: colors.tripGold },
   oddsTeamDim: { fontFamily: fonts.semibold, fontSize: 15, color: colors.boardInk },
   oddsPctDim: { fontFamily: fonts.semibold, fontSize: 15, color: colors.boardInk },
-  bar: { height: 8, borderRadius: radius.pill, backgroundColor: "rgba(251,248,241,0.15)", overflow: "hidden" },
+  bar: { height: 8, borderRadius: radius.pill, backgroundColor: withAlpha(colors.cream, 0.15), overflow: "hidden" },
   barFill: { height: 8, backgroundColor: colors.tripGold },
   lbRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   lbPos: { width: 14, fontFamily: fonts.bold, fontSize: 13, color: colors.tripLabel },
   lbName: { flex: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   lbScore: { fontFamily: fonts.bold, fontSize: 14, color: colors.tripInk },
   statLabel: { flex: 1, fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 0.8, color: colors.tripLabel },
-  sample: { alignSelf: "center", fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 1, color: "rgba(251,248,241,0.45)" },
+  sample: { alignSelf: "center", fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 1, color: withAlpha(colors.cream, 0.45) },
 });

@@ -4,7 +4,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { LoadingScreen } from "~/components/LoadingScreen.tsx";
 import { ChristmasLanding } from "~/components/dev/ChristmasLanding.tsx";
-import { appTheme, colors, fonts } from "~/lib/theme.ts";
+import { appTheme, colors, fonts, radius } from "~/lib/theme.ts";
 import { APP_ICON_LIBRARY, type AppIconId } from "@/lib/branding/appIconLibrary";
 
 const ICON = require("../../../assets/icon-green.png");
@@ -71,17 +71,17 @@ const styles = StyleSheet.create({
   group: { gap: 8 },
   groupTitle: { fontFamily: fonts.semibold, fontSize: 17, color: colors.ink },
   choices: { flexDirection: "row", gap: 8 },
-  choice: { padding: 6, borderRadius: 14, borderWidth: 2, borderColor: "transparent", gap: 5 },
+  choice: { padding: 6, borderRadius: radius.toast, borderWidth: 2, borderColor: "transparent", gap: 5 },
   choiceActive: { borderColor: colors.ink },
   libraryIcon: { width: 100, height: 100, borderRadius: 20 },
   choiceText: { fontFamily: fonts.semibold, color: colors.ink },
-  home: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 18, padding: 20, borderRadius: 24 },
+  home: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 18, padding: 20, borderRadius: radius.sheet },
   app: { width: "22%", alignItems: "center", gap: 6 },
-  tile: { width: "100%", aspectRatio: 1, borderRadius: 16 },
-  label: { fontFamily: fonts.semibold, fontSize: 12, color: "#ffffff" },
+  tile: { width: "100%", aspectRatio: 1, borderRadius: radius.card },
+  label: { fontFamily: fonts.semibold, fontSize: 12, color: colors.white },
   hint: { fontFamily: fonts.regular, fontSize: 14, color: colors.ink, opacity: 0.7 },
   landingButton: { alignSelf: "flex-start", borderRadius: 18, backgroundColor: colors.ink, paddingHorizontal: 16, paddingVertical: 10 },
-  landingButtonText: { fontFamily: fonts.semibold, color: "#ffffff" },
+  landingButtonText: { fontFamily: fonts.semibold, color: colors.white },
   sizes: { flexDirection: "row", gap: 24 },
   size: { alignItems: "center", gap: 6 },
   iphone: { width: 88, height: 88, borderRadius: 20 },

@@ -9,7 +9,7 @@ import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput,
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
-import { colors, fonts, gutter, minTap } from "~/lib/theme.ts";
+import { colors, fonts, gutter, minTap, withAlpha, radius } from "~/lib/theme.ts";
 
 const COASTAL_LINKS = require("../../../assets/images/coastal-morning.webp");
 /** How tall the photo strip is under the clock (owner 2026-12-21, quiet luxury). */
@@ -113,14 +113,14 @@ const styles = StyleSheet.create({
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: 8 },
   back: { width: minTap, height: minTap, alignItems: "center", justifyContent: "center" },
   logo: { width: 150, height: 50 },
-  track: { height: 2, marginTop: 14, borderRadius: 1, overflow: "hidden", backgroundColor: "rgba(251,248,241,0.15)" },
+  track: { height: 2, marginTop: 14, borderRadius: 1, overflow: "hidden", backgroundColor: withAlpha(colors.cream, 0.15) },
   fillBar: { height: "100%", borderRadius: 1, backgroundColor: colors.goldBright },
   title: { marginTop: 72, fontFamily: fonts.semibold, fontSize: 30, color: colors.cream },
   subtitle: { marginTop: 6, fontFamily: fonts.regular, fontSize: 16, lineHeight: 22, color: colors.wizardMuted },
   body: { marginTop: 24, gap: 14 },
   field: { gap: 6 },
   label: { fontFamily: fonts.semibold, fontSize: 14, color: colors.wizardMuted },
-  box: { minHeight: 54, flexDirection: "row", alignItems: "center", borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.35)", backgroundColor: "rgba(251,248,241,0.07)" },
+  box: { minHeight: 54, flexDirection: "row", alignItems: "center", borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.cream, 0.35), backgroundColor: withAlpha(colors.cream, 0.07) },
   boxFocused: { borderWidth: 1, borderColor: colors.goldBright },
   input: { flex: 1, minHeight: 50, paddingHorizontal: 14, fontFamily: fonts.regular, fontSize: 17, color: colors.cream },
   eye: { width: minTap, height: minTap, alignItems: "center", justifyContent: "center" },

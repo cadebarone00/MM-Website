@@ -9,7 +9,7 @@ import { TournamentDetail } from "~/components/tourneys/TournamentDetail.tsx";
 import { apiJson } from "~/lib/api.ts";
 import { useLiveSignal } from "~/lib/liveSignal.ts";
 import { checkEveryMs, tourneyChannel } from "@/lib/platform/liveSignals";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 
 type Results = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; items: PublicCodeTournament[] };
 export function PublicTournaments() {
@@ -70,7 +70,7 @@ export function PublicTournaments() {
 }
 const styles = StyleSheet.create({
   content: { gap: 10 }, heading: { marginTop: 18, paddingHorizontal: 4, fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.cream },
-  input: { backgroundColor: colors.white, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, color: colors.maroon900, fontSize: 16 },
+  input: { backgroundColor: colors.white, borderRadius: radius.control, paddingHorizontal: 14, paddingVertical: 12, color: colors.maroon900, fontSize: 16 },
   group: { gap: 8, marginTop: 12 }, subheading: { fontFamily: fonts.bold, color: colors.avatarGold, fontSize: 17 },
   row: { minHeight: 64, justifyContent: "center", paddingVertical: 10 }, name: { fontFamily: fonts.bold, color: colors.cream, fontSize: 19 }, meta: { fontFamily: fonts.regular, color: colors.wizardMuted, fontSize: 14, marginTop: 3 },
   text: { color: colors.cream, fontFamily: fonts.regular, fontSize: 15 }, link: { color: colors.avatarGold, fontFamily: fonts.bold, fontSize: 15 },

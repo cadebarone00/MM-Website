@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Animated, Pressable, StyleSheet, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { useReduceMotion } from "~/lib/motion.ts";
+import { colors, fonts, gutter, motion, radius, withAlpha } from "~/lib/theme.ts";
 
 /**
  * A toast at the top of the screen (owner 2026-12-08, first used for "This round is private"): a slim maroon box that
@@ -25,12 +26,22 @@ export function ToastHost() {
   const insets = useSafeAreaInsets();
   const [y] = useState(() => new Animated.Value(-120));
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Reduce Motion: the toast just appears and disappears (no slide).
+  const reduceMotion = useReduceMotion();
+  const reduceRef = useRef(reduceMotion);
+  reduceRef.current = reduceMotion;
   // Slides up and out first, then clears (so there's always something on screen while it moves).
-  const [leave] = useState(() => (id: number) => Animated.timing(y, { toValue: -120, duration: 180, useNativeDriver: true }).start(() => hideToast(id)));
+  const [leave] = useState(() => (id: number) => {
+    if (reduceRef.current) { hideToast(id); return; }
+    Animated.timing(y, { toValue: -120, duration: motion.quick, useNativeDriver: true }).start(() => hideToast(id));
+  });
   useEffect(() => {
     if (!toast) return;
-    y.setValue(-120);
-    Animated.spring(y, { toValue: 0, useNativeDriver: true, friction: 8 }).start();
+    if (reduceRef.current) y.setValue(0);
+    else {
+      y.setValue(-120);
+      Animated.spring(y, { toValue: 0, useNativeDriver: true, friction: 8 }).start();
+    }
     timer.current = setTimeout(() => leave(toast.id), toast.ms);
     return () => { if (timer.current) clearTimeout(timer.current); };
   }, [toast, y, leave]);
@@ -46,8 +57,8 @@ export function ToastHost() {
 
 const styles = StyleSheet.create({
   wrap: { position: "absolute", left: gutter, right: gutter, alignItems: "center", zIndex: 100, elevation: 30 },
-  toast: { maxWidth: 420, minHeight: 44, paddingHorizontal: 18, paddingVertical: 11, borderRadius: 14, justifyContent: "center",
-    backgroundColor: colors.maroon700, borderWidth: 1, borderColor: "rgba(220,196,149,0.45)",
-    shadowColor: "#000", shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 6 } },
+  toast: { maxWidth: 420, minHeight: 44, paddingHorizontal: 18, paddingVertical: 11, borderRadius: radius.toast, justifyContent: "center",
+    backgroundColor: colors.maroon700, borderWidth: 1, borderColor: withAlpha(colors.avatarGold, 0.45),
+    shadowColor: colors.black, shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 6 } },
   text: { textAlign: "center", fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
 });

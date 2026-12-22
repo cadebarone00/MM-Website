@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { initialsOf, skinsTotals, type SkinsCard } from "@/lib/platform/tripSkins";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, radius, withAlpha } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
 /**
@@ -68,13 +68,13 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   card: { marginHorizontal: gutter, padding: 12, gap: 6, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
   cardTitle: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream, marginBottom: 2 },
   nine: { flexDirection: "row", gap: 3 },
-  hole: { flex: 1, aspectRatio: 0.8, borderRadius: 6, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.06)" },
+  hole: { flex: 1, aspectRatio: 0.8, borderRadius: 6, alignItems: "center", justifyContent: "center", backgroundColor: withAlpha(colors.white, 0.06) },
   holeWon: { backgroundColor: colors.goldBright },
   holeNumber: { fontFamily: fonts.regular, fontSize: 9, color: colors.boardInk, opacity: 0.8 },
   holeMark: { fontFamily: fonts.bold, fontSize: 12, color: colors.cream },
   holeTextWon: { color: colors.maroon900, opacity: 1 },
   dots: { flexDirection: "row", justifyContent: "center", gap: 6 },
-  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: "rgba(251,248,241,0.25)" },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: withAlpha(colors.cream, 0.25) },
   dotOn: { backgroundColor: colors.goldBright },
   totals: { marginHorizontal: gutter, gap: 6 },
   totalRow: { flexDirection: "row", alignItems: "center", gap: 10 },

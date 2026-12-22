@@ -240,14 +240,14 @@ const Course = memo(function Course() {
     {C.bunker.map((b, i) => <Path key={`k${i}`} d={d(b)} fill="#e6d3a1" />)}
     {C.water.map((w, i) => <Path key={`w${i}`} d={d(w)} fill="#3f7fa6" />)}
     {HOLES.map((h, i) => { const g = h[h.length - 1]; return <G key={`h${i}`}>
-      <Line x1={g.x} y1={g.y} x2={g.x} y2={g.y - 4} stroke="#fbf8f1" strokeWidth={0.3} />
+      <Line x1={g.x} y1={g.y} x2={g.x} y2={g.y - 4} stroke={colors.cream} strokeWidth={0.3} />
       <Path d={`M${g.x},${g.y - 4} L${g.x + 1.8},${g.y - 3.4} L${g.x},${g.y - 2.8} Z`} fill="#d64545" />
     </G>; })}
-    <SvgText x={VIEW.x + VIEW.w - 14} y={VIEW.y + VIEW.h - 2} fontSize={3} fill="#fbf8f1" opacity={0.6} textAnchor="end">© OpenStreetMap</SvgText>
+    <SvgText x={VIEW.x + VIEW.w - 14} y={VIEW.y + VIEW.h - 2} fontSize={3} fill={colors.cream} opacity={0.6} textAnchor="end">© OpenStreetMap</SvgText>
   </G>;
 });
 
-const INK = "#ffffff";
+const INK = colors.white;
 /** A tiny golfer (owner 2026-12-17: way smaller): about 1.4 units tall. */
 function Figure({ p, swing, walking, t }: { p: P; swing: number | null; walking: boolean; t: number }) {
   const leg = walking ? Math.sin(t / 130) * 0.22 : 0;

@@ -1,10 +1,11 @@
 ﻿import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ScoreMark } from "~/components/round/Leaderboard.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { scorecardOverview, statPercent, statTotals } from "@/lib/platform/scorecardOverview";
 import { toParText } from "@/lib/platform/roundScoring";
 import type { TrackedStats } from "@/lib/platform/personalRound";
 import type { MyStats } from "~/lib/useRoundScoring.ts";
-import { colors, fonts } from "~/lib/theme.ts";
+import { colors, fonts, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
 export type ScorecardPerson = { key: string; name: string; strokes: (number | null)[] };
@@ -63,10 +64,10 @@ function Cell({ styles, text, width, header = false, hole = false }: { styles: R
 function ScoreCell({ styles, text, par }: { styles: ReturnType<typeof createStyles>; text: string; par: number }) {
   const score = text === "—" ? null : Number(text);
   const difference = score === null || !Number.isFinite(par) ? 0 : score - par;
-  return <View style={[styles.cell, styles.scoreColumn]}><View style={[styles.scoreBox, score === null && styles.emptyScore, difference < 0 && styles.birdie, difference > 0 && styles.bogey]}>
-    {Math.abs(difference) >= 2 && <View style={[styles.doubleMark, difference < 0 && styles.doubleRound]} />}
-    <Text style={[styles.scoreText, difference < 0 && styles.birdieText, difference > 0 && styles.overParText, score === null && styles.emptyText]}>{text}</Text>
-  </View></View>;
+  // The one score mark (owner 2026-12-22, DESIGN.md): thin outlines, same as the live scoring sheet.
+  return <View style={[styles.cell, styles.scoreColumn]}>{score === null || !Number.isFinite(score)
+    ? <View style={[styles.scoreBox, styles.emptyScore]}><Text style={[styles.scoreText, styles.emptyText]}>{text}</Text></View>
+    : <ScoreMark value={score} par={score - difference} size={30} fontSize={18} color={colors.cream} />}</View>;
 }
 
 const createStyles = (palette: typeof colors) => StyleSheet.create({
@@ -77,7 +78,7 @@ const createStyles = (palette: typeof colors) => StyleSheet.create({
   summaryNumbers: { alignItems: "flex-end" },
   summaryScore: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
   summaryDetail: { fontFamily: fonts.regular, fontSize: 12, color: colors.tripMuted },
-  statStrip: { flexDirection: "row", marginHorizontal: 16, marginTop: 2, marginBottom: 4, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.boardBorderSoft, overflow: "hidden" },
+  statStrip: { flexDirection: "row", marginHorizontal: 16, marginTop: 2, marginBottom: 4, borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.boardBorderSoft, overflow: "hidden" },
   statTile: { flex: 1, alignItems: "center", paddingVertical: 8, gap: 2 },
   statValue: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   statLabel: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 0.6, color: colors.tripMuted },

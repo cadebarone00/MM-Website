@@ -15,7 +15,7 @@ import { apiGet } from "~/lib/api.ts";
 import type { Relation } from "~/lib/friends.ts";
 import type { ProfileModel } from "~/lib/profileTypes.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
-import { colors, fonts, gutter, lift } from "~/lib/theme.ts";
+import { colors, fonts, gutter, lift, withAlpha } from "~/lib/theme.ts";
 import { MessageButton } from "~/components/messages/MessagesIcon.tsx";
 import { useWatchRound } from "~/lib/useWatchRound.ts";
 import { localDate } from "@/lib/platform/liveRoundDay";
@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
   content: { paddingBottom: 48 },
   body: { paddingTop: 8 },
   // Same size as Invite / Message in the row under the bio (owner 2026-12-12).
-  compare: { flex: 1, minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 10, backgroundColor: "rgba(251,248,241,0.12)" },
+  compare: { flex: 1, minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 10, backgroundColor: withAlpha(colors.cream, 0.12) },
   compareText: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
   private: { alignItems: "center", gap: 8, paddingVertical: 40 },
   privateText: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },

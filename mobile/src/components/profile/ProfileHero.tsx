@@ -9,7 +9,7 @@ import { SocialIcon } from "~/components/profile/SocialIcon.tsx";
 import { assetUrl } from "~/lib/api.ts";
 import type { ProfileModel } from "~/lib/profileTypes.ts";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
-import { colors, fonts, minTap } from "~/lib/theme.ts";
+import { colors, fonts, minTap, withAlpha } from "~/lib/theme.ts";
 import { signedHandicap } from "~/lib/profileUi.ts";
 
 export type ProfileTab = "overview" | "rounds" | "stats";
@@ -170,7 +170,7 @@ const styles = StyleSheet.create({
   // Centered on the photo's edge at the bottom right, so it sits half on, half off.
   // A see-through white circle with a maroon pencil (owner 2026-12-01).
   editBadge: { position: "absolute", right: -5, bottom: -5, width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.8)" },
+    backgroundColor: withAlpha(colors.white, 0.8) },
   // Name sits right on top of the @username (owner 2026-12-01): a tight line height, no gap between them.
   name: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 20, color: colors.cream },
   // Someone else's profile: the name sits at the bottom of its line (next to the taller Friends box), so it stays close to the @username.
@@ -201,13 +201,13 @@ const styles = StyleSheet.create({
   stats: { flexDirection: "row", marginTop: 10 },
   stat: { flex: 1, alignItems: "center", gap: 2 },
   statValue: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
-  statLabel: { fontFamily: fonts.regular, fontSize: 13, color: "rgba(251,248,241,0.7)" },
+  statLabel: { fontFamily: fonts.regular, fontSize: 13, color: withAlpha(colors.cream, 0.7) },
   // 4 lines × 16 = the strip's fixed height; 4 socials × 16 fill it exactly.
   about: { marginTop: 10, height: ABOUT_LINES * ABOUT_LINE, flexDirection: "row" },
   // Bio text ends 24px before 65%, then the 8px gap, so the line sits at 65% − 16px (owner 2026-11-30).
   bioColumn: { width: "65%", paddingRight: 24, marginRight: -16 },
-  aboutDivider: { width: StyleSheet.hairlineWidth * 2, backgroundColor: "rgba(220,196,149,0.4)" },
-  bio: { fontFamily: fonts.regular, fontSize: 12.5, lineHeight: ABOUT_LINE, color: "rgba(251,248,241,0.85)" },
+  aboutDivider: { width: StyleSheet.hairlineWidth * 2, backgroundColor: withAlpha(colors.avatarGold, 0.4) },
+  bio: { fontFamily: fonts.regular, fontSize: 12.5, lineHeight: ABOUT_LINE, color: withAlpha(colors.cream, 0.85) },
   socials: { flex: 1, minWidth: 0, paddingLeft: 6 },
   // One social per bio line: same 16px line, same font size, so the two columns' lines sit level.
   socialLine: { height: ABOUT_LINE, flexDirection: "row", alignItems: "center", gap: 6 },
@@ -219,9 +219,9 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: "row", marginTop: 12 },
   actionRow: { flexDirection: "row", gap: 8, marginTop: 12 },
   tab: { flex: 1, alignItems: "center", justifyContent: "flex-start", minHeight: minTap },
-  tabText: { fontFamily: fonts.semibold, fontSize: 17, color: "rgba(251,248,241,0.65)" },
+  tabText: { fontFamily: fonts.semibold, fontSize: 17, color: withAlpha(colors.cream, 0.65) },
   tabOn: { fontFamily: fonts.bold, color: colors.cream },
-  tabOff: { color: "rgba(251,248,241,0.3)" },
+  tabOff: { color: withAlpha(colors.cream, 0.3) },
   tabBar: { marginTop: 6, width: 32, height: 3, borderRadius: 2, backgroundColor: colors.avatarGold },
 });
 

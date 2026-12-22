@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BackButton } from "~/components/BackButton.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { apiJson, apiRaw, shareUrl } from "~/lib/api.ts";
 import { shareLink } from "~/lib/shareLink.ts";
+import { showToast } from "~/components/Toast.tsx";
 import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 
@@ -39,14 +40,14 @@ export default function TripLobby() {
     const r = await apiRaw<{ ok?: boolean; error?: string }>(`/api/golf-trips/${id}/lobby`, { method: "POST", body: { memberId: p.id } });
     setBusy(null);
     if (r.body?.ok) setLobby((l) => l && { ...l, players: l.players.map((x) => x.id === p.id ? { ...x, status: "sent" } : x) });
-    else Alert.alert("Couldn't Send", r.body?.error ?? "Try again.");
+    else showToast(`Couldn't send. ${r.body?.error ?? "Try again."}`);
   }
 
   async function text(p: Player) {
     if (!lobby) return;
     const message = `${lobby.me} has invited you to claim ${lobby.name} (${lobby.year}) using the Balata app. Claim it now to be added to the trip: get the app, tap Join on Trips and enter code ${lobby.code}.`;
     const ok = await shareLink({ url: shareUrl("/"), text: message });
-    if (!ok) Alert.alert("Couldn't Open Sharing", `Send ${p.name.split(" ")[0]} the code ${lobby.code}.`);
+    if (!ok) showToast(`Couldn't open sharing. Send ${p.name.split(" ")[0]} the code ${lobby.code}.`);
   }
 
   const label = { me: "You", joined: "Joined" } as const;

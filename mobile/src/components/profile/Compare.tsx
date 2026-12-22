@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 import { COMPARE_DEFAULT, COMPARE_METRICS } from "@/lib/profile/compareMetrics";
 import type { RoundStats } from "@/lib/profile/roundStats";
 import { apiJson } from "~/lib/api.ts";
-import { colors, fonts, radius } from "~/lib/theme.ts";
+import { colors, fonts, radius, withAlpha } from "~/lib/theme.ts";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 
 type Person = { username: string; name: string; friend?: boolean };
@@ -115,19 +115,19 @@ const styles = StyleSheet.create({
   pickerText: { flex: 1, fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   input: { flex: 1, minHeight: 40, fontFamily: fonts.regular, fontSize: 15, color: colors.cream },
   people: { gap: 2 },
-  person: { paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(251,248,241,0.12)" },
+  person: { paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: withAlpha(colors.cream, 0.12) },
   personName: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
-  note: { fontFamily: fonts.regular, fontSize: 13, color: "rgba(251,248,241,0.65)" },
+  note: { fontFamily: fonts.regular, fontSize: 13, color: withAlpha(colors.cream, 0.65) },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  chip: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1, borderColor: "rgba(220,196,149,0.45)" },
+  chip: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: radius.pill, borderWidth: 1, borderColor: withAlpha(colors.avatarGold, 0.45) },
   chipOn: { backgroundColor: colors.avatarGold, borderColor: colors.avatarGold },
   chipText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.cream },
   chipTextOn: { color: colors.maroon900 },
   metric: { gap: 4 },
   metricLabel: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   barRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  barWho: { width: 56, fontFamily: fonts.regular, fontSize: 12, color: "rgba(251,248,241,0.7)" },
-  track: { flex: 1, height: 10, borderRadius: 5, overflow: "hidden", backgroundColor: "rgba(251,248,241,0.12)" },
+  barWho: { width: 56, fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.cream, 0.7) },
+  track: { flex: 1, height: 10, borderRadius: 5, overflow: "hidden", backgroundColor: withAlpha(colors.cream, 0.12) },
   fill: { height: "100%", borderRadius: 5 },
   barValue: { width: 44, textAlign: "right", fontFamily: fonts.bold, fontSize: 13, color: colors.cream },
 });

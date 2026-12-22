@@ -11,7 +11,7 @@ import { tripDateRange, type GolfTripSummary } from "@/lib/platform/golfTripCrea
 import { groupTripSeries, type TripSeries } from "@/lib/platform/tripSeries";
 import type { TripCardInfo } from "@/lib/platform/tripCardInfo";
 import { seriesTeamRecord, type TripFinal } from "@/lib/platform/tripFinal";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, withAlpha, radius } from "~/lib/theme.ts";
 
 /**
  * Trip Archive (project_specs.md "Trips screen: Trip Archive", owner 2026-12-19): past trips, newest first. Same-name trips
@@ -105,30 +105,30 @@ const styles = StyleSheet.create({
   top: { flexDirection: "row", alignItems: "center", minHeight: 44, paddingHorizontal: gutter },
   titleBox: { position: "absolute", left: 64, right: 64, alignItems: "center" },
   title: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
-  subtitle: { fontFamily: fonts.regular, fontSize: 13, color: "rgba(251,248,241,0.7)", marginTop: 1 },
+  subtitle: { fontFamily: fonts.regular, fontSize: 13, color: withAlpha(colors.cream, 0.7), marginTop: 1 },
   list: { paddingHorizontal: gutter, paddingTop: 16, paddingBottom: 48, gap: 14 },
-  records: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 50, borderRadius: 14, backgroundColor: colors.goldBright },
+  records: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 50, borderRadius: radius.toast, backgroundColor: colors.goldBright },
   recordsText: { fontFamily: fonts.bold, fontSize: 18, color: colors.maroon900 },
   empty: { textAlign: "center", marginTop: 24, fontFamily: fonts.regular, fontSize: 15, color: colors.cream },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
   deck: { paddingBottom: 12 },
-  edge: { position: "absolute", height: 20, borderRadius: 16, borderWidth: 1, borderColor: "rgba(201,168,110,0.35)", backgroundColor: colors.maroon900 },
+  edge: { position: "absolute", height: 20, borderRadius: radius.card, borderWidth: 1, borderColor: withAlpha(colors.gold, 0.35), backgroundColor: colors.maroon900 },
   edgeBack: { left: 24, right: 24, bottom: 0, opacity: 0.55 },
   edgeMid: { left: 12, right: 12, bottom: 6, opacity: 0.8 },
-  deckTop: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 76, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 18, borderWidth: 1, borderColor: "rgba(201,168,110,0.6)", backgroundColor: colors.maroon900 },
-  trophy: { width: 38, height: 38, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(201,168,110,0.14)" },
+  deckTop: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 76, paddingVertical: 14, paddingHorizontal: 16, borderRadius: radius.predict, borderWidth: 1, borderColor: withAlpha(colors.gold, 0.6), backgroundColor: colors.maroon900 },
+  trophy: { width: 38, height: 38, borderRadius: radius.close, alignItems: "center", justifyContent: "center", backgroundColor: withAlpha(colors.gold, 0.14) },
   deckText: { flex: 1, minWidth: 0, gap: 2 },
   deckName: { fontFamily: fonts.bold, fontSize: 19, color: colors.cream },
-  deckMeta: { fontFamily: fonts.regular, fontSize: 14, color: "rgba(251,248,241,0.7)" },
+  deckMeta: { fontFamily: fonts.regular, fontSize: 14, color: withAlpha(colors.cream, 0.7) },
   record: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 2 },
   recordTeam: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   recordNum: { fontFamily: fonts.bold, fontSize: 17, fontVariant: ["tabular-nums"], color: colors.goldBright },
   count: { alignItems: "center", minWidth: 40 },
   countNum: { fontFamily: fonts.bold, fontSize: 22, color: colors.goldBright },
-  countLabel: { fontFamily: fonts.capsBold, fontSize: 9, letterSpacing: 1, color: "rgba(251,248,241,0.6)" },
+  countLabel: { fontFamily: fonts.capsBold, fontSize: 9, letterSpacing: 1, color: withAlpha(colors.cream, 0.6) },
   // Each past trip in its own box (owner 2026-12-20), the same look as a series' top card.
-  box: { paddingVertical: 6, paddingHorizontal: gutter, borderRadius: 18, borderWidth: 1, borderColor: "rgba(201,168,110,0.35)", backgroundColor: colors.maroon900 },
-  yearHead: { flexDirection: "row", alignItems: "baseline", gap: 10, paddingTop: 6, paddingBottom: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(201,168,110,0.35)" },
+  box: { paddingVertical: 6, paddingHorizontal: gutter, borderRadius: radius.predict, borderWidth: 1, borderColor: withAlpha(colors.gold, 0.35), backgroundColor: colors.maroon900 },
+  yearHead: { flexDirection: "row", alignItems: "baseline", gap: 10, paddingTop: 6, paddingBottom: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: withAlpha(colors.gold, 0.35) },
   year: { fontFamily: fonts.bold, fontSize: 28, color: colors.goldBright },
-  yearDates: { fontFamily: fonts.regular, fontSize: 14, color: "rgba(251,248,241,0.7)" },
+  yearDates: { fontFamily: fonts.regular, fontSize: 14, color: withAlpha(colors.cream, 0.7) },
 });

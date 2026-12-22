@@ -3,7 +3,7 @@ import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from "r
 import { FullWindowOverlay } from "react-native-screens";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Polyline } from "react-native-svg";
-import { colors as defaultColors, maroonMastersColors, fonts } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, withAlpha } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
 /** One mover on the ticker: the bet, who it's for, the move (top right) and its recent prices. */
@@ -59,7 +59,7 @@ export function PredictTicker({ items }: { items: TickerItem[] }) {
       onPress={item.onPress} style={styles.card}>
       <View style={styles.top}>
         <Text style={styles.bet} numberOfLines={1}>{item.bet}</Text>
-        <Text style={[styles.move, { color: item.move.dir > 0 ? "#7fd39a" : item.move.dir < 0 ? "#ff9a9a" : "rgba(255,255,255,0.6)" }]}>{item.move.text}</Text>
+        <Text style={[styles.move, { color: item.move.dir > 0 ? colors.gainOnDark : item.move.dir < 0 ? colors.lossOnDark : "rgba(255,255,255,0.6)" }]}>{item.move.text}</Text>
       </View>
       <Text style={styles.who} numberOfLines={1}>{item.who}{item.what ? <Text style={styles.what}>  {item.what}</Text> : null}</Text>
       <Spark prices={item.spark} />
@@ -80,16 +80,16 @@ export function PredictTicker({ items }: { items: TickerItem[] }) {
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   // A clear gold line on top splits it off from the bets (owner 2026-12-08); the title sits a little higher.
-  strip: { position: "absolute", left: 0, right: 0, bottom: 0, paddingTop: 4, backgroundColor: colors.maroon900, borderTopWidth: 1, borderTopColor: "rgba(220,196,149,0.75)", overflow: "hidden" },
+  strip: { position: "absolute", left: 0, right: 0, bottom: 0, paddingTop: 4, backgroundColor: colors.maroon900, borderTopWidth: 1, borderTopColor: withAlpha(colors.avatarGold, 0.75), overflow: "hidden" },
   row: { flexDirection: "row", gap: GAP, paddingLeft: GAP },
   // "Biggest Movers" as written (owner 2026-12-08: capital first letters only, not all caps).
-  title: { height: TITLE_H, paddingHorizontal: 16, fontFamily: fonts.bold, fontSize: 14, color: "rgba(220,196,149,0.95)", textAlignVertical: "center" },
-  card: { width: CARD_W, height: CARDS_H - 16, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, borderWidth: 1, borderColor: "rgba(220,196,149,0.35)", backgroundColor: "rgba(0,0,0,0.25)", justifyContent: "space-between" },
+  title: { height: TITLE_H, paddingHorizontal: 16, fontFamily: fonts.bold, fontSize: 14, color: withAlpha(colors.avatarGold, 0.95), textAlignVertical: "center" },
+  card: { width: CARD_W, height: CARDS_H - 16, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, borderWidth: 1, borderColor: withAlpha(colors.avatarGold, 0.35), backgroundColor: withAlpha(colors.black, 0.25), justifyContent: "space-between" },
   top: { flexDirection: "row", alignItems: "center", gap: 6 },
-  bet: { flex: 1, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.5, color: "rgba(255,255,255,0.65)" },
+  bet: { flex: 1, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.5, color: withAlpha(colors.white, 0.65) },
   move: { fontFamily: fonts.bold, fontSize: 13, fontVariant: ["tabular-nums"] },
   who: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
-  what: { fontFamily: fonts.semibold, fontSize: 12, color: "rgba(255,255,255,0.7)" },
+  what: { fontFamily: fonts.semibold, fontSize: 12, color: withAlpha(colors.white, 0.7) },
 });
 
 const defaultStyles = createStyles(defaultColors);

@@ -6,10 +6,11 @@
 @source "../lib";
 
 /* ============================================================
-   THE MAROON TOURNAMENT — DESIGN TOKENS
-   Ported from the Claude Design project. Maroon `var(--color-maroon-700)` anchors
-   everything; cream paper is the default surface; champagne gold
-   signals prestige. Low corner radii, hairline rules, warm shadows.
+   BALATA — DESIGN TOKENS (DESIGN.md)
+   Clubhouse green `var(--balata-green)` anchors everything; ivory paper is
+   the default surface; champagne gold is the accent. Maroon is ONLY the
+   Maroon Masters trip mod and the legacy Maroon pages (the ramp below).
+   Low corner radii, hairline rules, soft green-tinted shadows.
    ============================================================ */
 @theme inline {
   --font-title: var(--font-spectral), Georgia, "Times New Roman", serif;
@@ -104,12 +105,12 @@
   --radius-2xl: 20px;
   --radius-pill: 999px;
 
-  /* ---- Shadows (warm-tinted, restrained) ---- */
-  --shadow-xs: 0 1px 2px color-mix(in srgb,var(--color-maroon-900) 6%,transparent);
-  --shadow-sm: 0 1px 3px color-mix(in srgb,var(--color-maroon-900) 8%,transparent), 0 1px 2px color-mix(in srgb,var(--color-maroon-900) 6%,transparent);
-  --shadow-md: 0 4px 12px color-mix(in srgb,var(--color-maroon-900) 10%,transparent), 0 1px 3px color-mix(in srgb,var(--color-maroon-900) 6%,transparent);
-  --shadow-lg: 0 12px 28px color-mix(in srgb,var(--color-maroon-900) 14%,transparent), 0 4px 8px color-mix(in srgb,var(--color-maroon-900) 6%,transparent);
-  --shadow-xl: 0 24px 56px color-mix(in srgb,var(--color-maroon-900) 20%,transparent), 0 8px 16px color-mix(in srgb,var(--color-maroon-900) 8%,transparent);
+  /* ---- Shadows (Balata ink tinted, restrained) ---- */
+  --shadow-xs: 0 1px 2px color-mix(in srgb,var(--balata-ink) 6%,transparent);
+  --shadow-sm: 0 1px 3px color-mix(in srgb,var(--balata-ink) 8%,transparent), 0 1px 2px color-mix(in srgb,var(--balata-ink) 6%,transparent);
+  --shadow-md: 0 4px 12px color-mix(in srgb,var(--balata-ink) 10%,transparent), 0 1px 3px color-mix(in srgb,var(--balata-ink) 6%,transparent);
+  --shadow-lg: 0 12px 28px color-mix(in srgb,var(--balata-ink) 14%,transparent), 0 4px 8px color-mix(in srgb,var(--balata-ink) 6%,transparent);
+  --shadow-xl: 0 24px 56px color-mix(in srgb,var(--balata-ink) 20%,transparent), 0 8px 16px color-mix(in srgb,var(--balata-ink) 8%,transparent);
 
   /* ---- Type scale ---- */
   --text-3xs: 11px;
@@ -148,6 +149,25 @@
 /* Plain custom properties (not part of the Tailwind theme scale —
    referenced directly via var() for gradients/scrims/motion) */
 :root {
+  /* ---- Balata palette (DESIGN.md). The one shared set for marketing, dashboard and HQ. ---- */
+  --balata-green: #123c2d;      /* Clubhouse Green: the page */
+  --balata-green-raised: #174d39; /* Raised Green: selected tint, accent on light */
+  --balata-ink: #102a20;        /* Evergreen Ink: text on ivory, footer, HQ sidebar */
+  --balata-ivory: #fbf8f1;      /* Ivory: text on green, cream page */
+  --balata-linen: #f4efe6;      /* Linen: alternate section background */
+  --balata-white: #ffffff;      /* Card White */
+  --balata-line: #e6ddd0;       /* Linen Line: card borders on cream */
+  --balata-muted: #596a60;      /* Moss Muted: secondary text on light */
+  --balata-gold: #e2d795;       /* Champagne Gold: the main accent */
+  --balata-gold-bright: #f1e7a8; /* Champagne Bright: links and actions on dark */
+  --balata-gold-pale: #ede3ad;  /* Pale Gold: avatar rings, soft gold */
+  --balata-live: #d32f2f;       /* Live Red */
+  --balata-error: #a3261c;      /* Error Red */
+  /* One focus ring site wide: outline: 2px solid var(--balata-focus); outline-offset: var(--balata-focus-offset).
+     A light page (HQ) sets --balata-focus to its darker gold, because champagne gold is too faint on white. */
+  --balata-focus: var(--balata-gold);
+  --balata-focus-offset: 2px;
+
   /* Space between the boxes and the left/right edge of the phone, app wide. */
   --page-gutter: 16px;
   /* Text that sits right on the background (not inside a box) stays further in. Shift = how much further than the boxes. */
@@ -156,7 +176,7 @@
   --app-safe-top: var(--app-top-clearance);
   --gradient-maroon: linear-gradient(160deg, var(--color-maroon-700) 0%, var(--color-maroon-900) 100%);
   --gradient-trophy: linear-gradient(135deg, var(--color-gold-300) 0%, var(--color-gold-600) 100%);
-  --scrim-bottom: linear-gradient(to top, color-mix(in srgb,var(--color-maroon-900) 85%,transparent) 0%, color-mix(in srgb,var(--color-maroon-900) 0%,transparent) 70%);
+  --scrim-bottom: linear-gradient(to top, color-mix(in srgb,var(--balata-ink) 85%,transparent) 0%, color-mix(in srgb,var(--balata-ink) 0%,transparent) 70%);
   --ease-standard: cubic-bezier(0.2, 0, 0.1, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }

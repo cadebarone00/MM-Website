@@ -19,7 +19,7 @@ import { WinBar } from "./TripGolf.tsx";
 export type { TripPhase };
 
 /** The flag says which kind of trip it is (owner 2026-11-30, instead of Live / Upcoming / Past headings). */
-const FLAG: Record<TripPhase, string> = { live: colors.tripLive, upcoming: "#ffffff", past: colors.avatarGold };
+const FLAG: Record<TripPhase, string> = { live: colors.tripLive, upcoming: colors.white, past: colors.avatarGold };
 
 const pct = (p: number) => `${Math.round(p * 100)}%`;
 
@@ -224,7 +224,7 @@ const styles = StyleSheet.create({
   side: { height: 17, lineHeight: 17, fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   middle: { fontFamily: fonts.regular, fontSize: 11, color: colors.wizardMuted, textAlign: "center" },
   middleWide: { flex: 1 },
-  underPar: { color: "#ef4444" },
+  underPar: { color: colors.scoreUnder },
   teamBar: { flex: 1, justifyContent: "center" },
   greyBar: { opacity: 0.7 },
   plainLine: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6 },

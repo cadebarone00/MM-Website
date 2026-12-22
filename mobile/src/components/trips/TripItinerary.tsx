@@ -8,13 +8,12 @@ import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as SecureStore from "expo-secure-store";
 import { SymbolView, type SFSymbol } from "expo-symbols";
-import { Ionicons } from "@expo/vector-icons";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { itineraryByDay, itineraryCategory, itineraryIcon, itineraryLongDate, itineraryTime, itineraryWeekday, localNow, withGolfRounds, type ItineraryIcon, type ItineraryItem } from "@/lib/platform/golfTripItinerary";
 import { connectionLegs, itineraryFor, layoverLabel, type TravelItem, type TravelKind } from "@/lib/platform/tripTravel";
 import type { PlanChange, useTripPlans } from "~/lib/useTripPlans.ts";
 import { useTripScroll } from "~/lib/tripScroll.ts";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius, withAlpha } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { AddChoices, InvitePeople, TripTravelForm, type SavedLeg, type SaveShare } from "./TripTravelForm.tsx";
 import { FlightNumber } from "./FlightNumber.tsx";
@@ -35,14 +34,14 @@ type Rsvp = "in" | "out";
 const RSVP_KEY = "golfTripRoundRsvp";
 /**
  * The icon left of each box's time (owner 2026-12-06), all icons the app already uses: the tab bar's airplane, Trip Home's
- * car / bed / activity star, Venue's category icons. Golf rounds use the ☰ menu's Golf Settings icon (Ionicons).
+ * car / bed / activity star, Venue's category icons. Golf rounds use the golfer symbol (figure.golf), like the app header.
  */
 const BOX_ICONS: Record<Exclude<ItineraryIcon, "golf">, SFSymbol> = {
   flight: "airplane", car: "car", lodging: "bed.double", dining: "fork.knife", food: "fork.knife", bars: "mug", golfPlace: "flag", coffee: "cup.and.saucer", todo: "ticket", other: "star",
 };
 const BOX_ICON_SIZE = 16;
 function BoxIcon({ icon, color }: { icon: ItineraryIcon; color: string }) {
-  return icon === "golf" ? <Ionicons name="golf-outline" size={BOX_ICON_SIZE + 2} color={color} accessible={false} />
+  return icon === "golf" ? <SymbolView name="figure.golf" size={BOX_ICON_SIZE + 2} tintColor={color} accessible={false} />
     : <SymbolView name={BOX_ICONS[icon]} size={BOX_ICON_SIZE} tintColor={color} accessible={false} />;
 }
 const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -372,7 +371,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   card: { marginHorizontal: gutter, marginTop: 16, padding: 14, gap: 6, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
   cardTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
   entry: { marginHorizontal: gutter, marginTop: 12 },
-  type: { marginTop: 6, marginBottom: 12, paddingBottom: 6, fontFamily: fonts.bold, fontSize: 18, color: colors.cream, borderBottomWidth: 1, borderBottomColor: "rgba(251,248,241,0.35)" },
+  type: { marginTop: 6, marginBottom: 12, paddingBottom: 6, fontFamily: fonts.bold, fontSize: 18, color: colors.cream, borderBottomWidth: 1, borderBottomColor: withAlpha(colors.cream, 0.35) },
   box: { gap: 4, paddingVertical: 10, paddingHorizontal: 14 },
   boxWhen: { flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1 },
   boxIcon: { width: 20, alignItems: "center" },
@@ -391,9 +390,9 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   // Plan page (spec "Itinerary plan page with a picture"): picture top 35% (under the grab line), cream fact card over its edge, action list.
   picture: { marginTop: -GRABBER_SPACE, overflow: "hidden", backgroundColor: colors.maroon700 },
   pictureBlank: { alignItems: "center", justifyContent: "center" },
-  credit: { position: "absolute", right: 10, bottom: 50, fontFamily: fonts.semibold, fontSize: 11, color: "rgba(255,255,255,0.9)", textShadowColor: "rgba(0,0,0,0.6)", textShadowRadius: 4 },
+  credit: { position: "absolute", right: 10, bottom: 50, fontFamily: fonts.semibold, fontSize: 11, color: withAlpha(colors.white, 0.9), textShadowColor: withAlpha(colors.black, 0.6), textShadowRadius: 4 },
   pretend: { color: "#FFB340" },
-  factCard: { marginHorizontal: gutter, marginTop: -40, padding: 16, gap: 8, borderRadius: radius.card, backgroundColor: colors.cream, shadowColor: "#000", shadowOpacity: 0.3, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 6 },
+  factCard: { marginHorizontal: gutter, marginTop: -40, padding: 16, gap: 8, borderRadius: radius.card, backgroundColor: colors.cream, shadowColor: colors.black, shadowOpacity: 0.3, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 6 },
   factKicker: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 0.6, textTransform: "uppercase", color: colors.maroon700 },
   factTitle: { fontFamily: fonts.bold, fontSize: 24, lineHeight: 29, color: colors.maroon900 },
   fact: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
@@ -402,7 +401,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   leg: { gap: 2, paddingTop: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(74,16,28,0.25)" },
   actions: { marginHorizontal: gutter, marginTop: 18, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom, overflow: "hidden" },
   action: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingHorizontal: 14 },
-  actionLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(251,248,241,0.18)" },
+  actionLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: withAlpha(colors.cream, 0.18) },
   actionText: { flex: 1, fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
   actionDetail: { fontFamily: fonts.regular, fontSize: 14, color: colors.boardInk },
   sheetTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter, paddingTop: 14, minHeight: 56 },
@@ -415,7 +414,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   sheetButton: { minHeight: 48, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorder, alignItems: "center", justifyContent: "center" },
   sheetButtonText: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
   sheetButtonRow: { flexDirection: "row", gap: 8 },
-  boxTopLine: { paddingBottom: 6, marginBottom: 2, borderBottomWidth: 1, borderBottomColor: "rgba(251,248,241,0.22)" },
+  boxTopLine: { paddingBottom: 6, marginBottom: 2, borderBottomWidth: 1, borderBottomColor: withAlpha(colors.cream, 0.22) },
   boxTime: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   boxDetail: { fontFamily: fonts.capsSemibold, fontSize: 13, color: colors.tripLabel },
   sit: { borderColor: colors.goldBright },

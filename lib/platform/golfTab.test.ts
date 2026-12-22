@@ -9,7 +9,7 @@ test("to-par labels and colors", () => {
   assert.equal(parLabel("-2"), "-2");
   assert.equal(parLabel("—"), "—");
   assert.equal(parLabel(""), "");
-  assert.deepEqual(["E", "-1", "+2", "—"].map(parColor), ["even", "under", "over", undefined]);
+  assert.deepEqual(["E", "-1", "−1", "+2", "—"].map(parColor), ["even", "under", "under", "over", undefined]);
 });
 
 test("tee times sort earliest first, unknown last; tee sheet groups players and leaves out those sitting out", () => {

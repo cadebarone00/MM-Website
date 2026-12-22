@@ -10,7 +10,7 @@ import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { apiGet, apiJson } from "~/lib/api.ts";
 import type { MyProfileReply } from "~/lib/profileTypes.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, withAlpha } from "~/lib/theme.ts";
 
 type Them = { status: "ok"; name: string; stats: RoundStats | null } | { status: "private" | "not_found" | "error" };
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
@@ -77,7 +77,7 @@ const styles = StyleSheet.create({
   card: { padding: 16 },
   flex: { flex: 1 },
   row: { flexDirection: "row", alignItems: "center" },
-  line: { paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(251,248,241,0.15)" },
+  line: { paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.cream, 0.15) },
   who: { width: 90, fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 1.2, color: colors.avatarGold, paddingBottom: 8 },
   left: { textAlign: "left" },
   right: { textAlign: "right" },

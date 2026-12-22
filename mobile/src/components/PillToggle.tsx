@@ -1,7 +1,7 @@
 import * as Haptics from "expo-haptics";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { colors, fonts, minTap, radius } from "~/lib/theme.ts";
+import { colors, fonts, minTap, radius, withAlpha } from "~/lib/theme.ts";
 
 /**
  * An on/off setting (website rule: every yes/no is a pill, gold when on, grey when off). Label (and an optional small
@@ -56,8 +56,8 @@ const styles = StyleSheet.create({
   track: { width: 48, height: 28, borderRadius: radius.pill, padding: 3, justifyContent: "center" },
   on: { backgroundColor: colors.gold },
   off: { backgroundColor: colors.pillOff },
-  offDark: { backgroundColor: "rgba(251,248,241,0.22)" },
-  knob: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.cream, shadowColor: "#000", shadowOpacity: 0.35, shadowRadius: 2, shadowOffset: { width: 0, height: 1 } },
+  offDark: { backgroundColor: withAlpha(colors.cream, 0.22) },
+  knob: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.cream, shadowColor: colors.black, shadowOpacity: 0.35, shadowRadius: 2, shadowOffset: { width: 0, height: 1 } },
   knobOn: { alignSelf: "flex-end" },
   knobOff: { alignSelf: "flex-start" },
   disabled: { opacity: 0.45 },

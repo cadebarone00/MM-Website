@@ -32,7 +32,7 @@ import { LivingSky, skyTopColor } from "~/components/play/LivingSky.tsx";
 import { useReduceMotion, useScreenFocused } from "~/lib/motion.ts";
 import { useClock } from "~/lib/useClock.ts";
 import { holidayFor, type BoardData, type PageId } from "~/lib/boardPages.ts";
-import { appTheme, colors, fonts, lift } from "~/lib/theme.ts";
+import { appTheme, colors, fonts, lift, withAlpha, radius } from "~/lib/theme.ts";
 import { badgeText, useTabBadges } from "~/lib/tabBadges.tsx";
 import { boardSkinFor, type BoardSkin } from "~/lib/boardSkin.ts";
 
@@ -111,7 +111,7 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
   const validColor = (value: unknown, fallback: string) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
   const baseSponsors = topEvent && showBoardEventBanner(topEvent, localDay(new Date(adClock * 1000))) ? {
     left: <EventBoardBanner side="left" name={topEvent.name} color={validColor(teamColors[0], "#601523")} />,
-    right: <EventBoardBanner side="right" name={topEvent.name} color={validColor(teamColors[1], "#ffffff")} />,
+    right: <EventBoardBanner side="right" name={topEvent.name} color={validColor(teamColors[1], colors.white)} />,
   } : balataBoardSponsors();
   const leftAd = activeBoardAd(ads.left, adClock), rightAd = activeBoardAd(ads.right, adClock);
   const sponsors = { left: leftAd ? <AdBoardBanner ad={leftAd} side="left" /> : baseSponsors.left, right: rightAd ? <AdBoardBanner ad={rightAd} side="right" /> : baseSponsors.right };
@@ -369,7 +369,7 @@ function useBoardTripMatches(event: BoardEventChoice | null): string[] {
 }
 
 const styles = StyleSheet.create({
-  upcomingList: { marginHorizontal: 16, marginTop: 12, padding: 14, borderRadius: 12, backgroundColor: colors.wizardFill, gap: 8 },
+  upcomingList: { marginHorizontal: 16, marginTop: 12, padding: 14, borderRadius: radius.control, backgroundColor: colors.wizardFill, gap: 8 },
   upcomingHeading: { color: colors.cream, fontFamily: fonts.bold, fontSize: 17 },
   upcomingItem: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8 },
   upcomingCourse: { flex: 1, color: colors.cream, fontFamily: fonts.semibold, fontSize: 14 },
@@ -386,8 +386,8 @@ const styles = StyleSheet.create({
   buttons: { flexDirection: "row", gap: BUTTON_GAP, transform: [{ perspective: GRASS_TILT.perspective }, { rotateX: `${GRASS_TILT.degrees}deg` }] },
   stat: { flex: 1, alignItems: "center", gap: 4 },
   // Over the live sky now, so each carries a soft shadow to stay readable.
-  statValue: { fontFamily: fonts.bold, fontSize: 25, color: colors.cream, textShadowColor: "rgba(0,0,0,0.55)", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
-  statLabel: { fontFamily: fonts.semibold, fontSize: 12, color: colors.boardGold, textShadowColor: "rgba(0,0,0,0.6)", textShadowRadius: 5, textShadowOffset: { width: 0, height: 1 } },
+  statValue: { fontFamily: fonts.bold, fontSize: 25, color: colors.cream, textShadowColor: withAlpha(colors.black, 0.55), textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
+  statLabel: { fontFamily: fonts.semibold, fontSize: 12, color: colors.boardGold, textShadowColor: withAlpha(colors.black, 0.6), textShadowRadius: 5, textShadowOffset: { width: 0, height: 1 } },
   // The video board stands on the fairway, its shadow just above the buttons (they start 248pt down).
   // A little farther down the hole (owner 2026-12-08: 80% was too far, "almost back to where it was"): drawn at 96% size
   // (GrassLeaderboard `far`; then "a little closer, just slightly"). It shrinks around its middle, so its feet land about 238pt down; the buttons start at 248.

@@ -8,7 +8,7 @@ import { MAX_ROUND_PLAYERS } from "@/lib/platform/roundSetupForm";
 import { Avatar } from "~/components/Avatar.tsx";
 import { apiJson } from "~/lib/api.ts";
 import { guestName, newGuestId } from "~/lib/setupHelpers.ts";
-import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors, fonts, gutter, minTap, radius, withAlpha } from "~/lib/theme.ts";
 
 type Account = { id: string; name: string; username: string; photoUrl?: string | null };
 
@@ -88,7 +88,7 @@ function LobbyMember({ member, onPress }: { member: { name: string; photo: strin
   return <>
     <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${member.name}${member.status === "invited" ? ", invited" : confirmed ? ", joined" : ""}`} onPress={onPress}>
       <View style={member.status === "invited" ? { opacity: 0.45 } : undefined}><Avatar name={member.name} photoUrl={member.photo} size={52} onReady={onReady} /></View>
-      {confirmed && ready && <View style={styles.accepted}><SymbolView name="checkmark" size={11} tintColor="#ffffff" /></View>}
+      {confirmed && ready && <View style={styles.accepted}><SymbolView name="checkmark" size={11} tintColor={colors.white} /></View>}
     </Pressable>
     <Text numberOfLines={1} style={styles.formationName}>{label}</Text>
     {member.kind === "guest" && <Text style={styles.rowNote}>Guest</Text>}
@@ -221,15 +221,15 @@ const styles = StyleSheet.create({
   list: { gap: 6 },
   row: { minHeight: 46, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 4, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, backgroundColor: colors.wizardFill },
   rowText: { flex: 1, minWidth: 0 },
-  chip: { maxWidth: 110, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: colors.gold },
+  chip: { maxWidth: 110, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.gold },
   chipText: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 13, color: colors.goldBright },
   sheet: { flex: 1, backgroundColor: colors.maroon900, paddingHorizontal: gutter, gap: 8 },
   sheetTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: gutter, paddingBottom: 8 },
   sheetTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
-  done: { minHeight: 36, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: colors.gold, justifyContent: "center" },
+  done: { minHeight: 36, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.gold, justifyContent: "center" },
   doneText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.goldBright },
   teeRow: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, backgroundColor: colors.wizardFill },
-  teeRowOn: { borderColor: colors.gold, backgroundColor: "rgba(201,168,110,0.18)" },
+  teeRowOn: { borderColor: colors.gold, backgroundColor: withAlpha(colors.gold, 0.18) },
   teeCell: { fontFamily: fonts.regular, fontSize: 14, color: colors.wizardMuted },
   teeName: { flex: 1, fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
   rowName: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
@@ -241,7 +241,7 @@ const styles = StyleSheet.create({
   slotText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.wizardMuted },
   inputBox: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, backgroundColor: colors.wizardFill },
   input: { flex: 1, minHeight: 44, fontFamily: fonts.regular, fontSize: 16, color: colors.cream },
-  result: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, borderRadius: radius.control, backgroundColor: "rgba(201,168,110,0.14)" },
+  result: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, borderRadius: radius.control, backgroundColor: withAlpha(colors.gold, 0.14) },
   pressed: { opacity: 0.8 },
   invite: { fontFamily: fonts.semibold, fontSize: 15, color: colors.goldBright },
   flex: { flex: 1 },

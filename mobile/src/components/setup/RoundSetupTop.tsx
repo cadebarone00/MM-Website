@@ -11,7 +11,7 @@ import { SCORE_TYPE_LABELS, type ScoreType } from "@/lib/platform/playerRounds";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { WizardChoices, WizardNote } from "~/components/setup/Wizard.tsx";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 
 /**
  * Round Setup look (project_specs.md "Round Setup look: Play + Import the same", owner 2026-12-06): Play's setup page and
@@ -145,7 +145,7 @@ function DateButton({ value, onChange }: { value: Date; onChange: (date: Date) =
 
 /** The tee's color as a little square (common tee names; anything else is grey). */
 const TEE_COLORS: Record<string, string> = {
-  black: "#111111", blue: "#5b8bd6", white: "#f5f2ea", red: "#c8372d", gold: "#c9a86e", yellow: "#e8cf3a", green: "#3f8a4f",
+  black: "#111111", blue: "#5b8bd6", white: "#f5f2ea", red: "#c8372d", gold: colors.gold, yellow: "#e8cf3a", green: "#3f8a4f",
   silver: "#b9bcc2", grey: "#9a9a9a", gray: "#9a9a9a", orange: "#e0802e", purple: "#7d4fa8", copper: "#b87333", tan: "#d2b48c", jade: "#3fa58a",
 };
 function teeColor(name: string | undefined): string {
@@ -343,13 +343,13 @@ const styles = StyleSheet.create({
   section: { paddingHorizontal: gutter, paddingTop: 18, gap: 10 },
   sectionTitle: { fontFamily: fonts.capsBold, fontSize: 13, letterSpacing: 1, color: colors.wizardMuted },
   segments: { flexDirection: "row", gap: 8 },
-  segment: { flex: 1, minHeight: 46, alignItems: "center", justifyContent: "center", paddingHorizontal: 6, borderRadius: 12, borderWidth: 1, borderColor: colors.wizardLine, backgroundColor: colors.wizardFill },
+  segment: { flex: 1, minHeight: 46, alignItems: "center", justifyContent: "center", paddingHorizontal: 6, borderRadius: radius.control, borderWidth: 1, borderColor: colors.wizardLine, backgroundColor: colors.wizardFill },
   segmentOn: { backgroundColor: colors.gold, borderColor: colors.gold },
   segmentSoon: { opacity: 0.45 },
   segmentText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
   segmentTextOn: { color: colors.maroon900 },
   soon: { fontFamily: fonts.capsBold, fontSize: 9, letterSpacing: 0.8, color: colors.wizardMuted },
-  card: { marginHorizontal: gutter, marginTop: 12, padding: 16, gap: 4, borderRadius: 16, borderWidth: 1, borderColor: colors.wizardLine, backgroundColor: colors.wizardFill },
+  card: { marginHorizontal: gutter, marginTop: 12, padding: 16, gap: 4, borderRadius: radius.card, borderWidth: 1, borderColor: colors.wizardLine, backgroundColor: colors.wizardFill },
   cardCourse: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
   cardLine: { height: StyleSheet.hairlineWidth, backgroundColor: colors.wizardLine, marginVertical: 10 },
   cardTee: { flexDirection: "row", alignItems: "center", gap: 12 },
@@ -392,7 +392,7 @@ const styles = StyleSheet.create({
   sheetBody: { paddingHorizontal: gutter, paddingBottom: 96, gap: 12 },
   sheetLabel: { marginTop: 8, fontFamily: fonts.semibold, fontSize: 17, color: colors.cream },
   list: { gap: 8 },
-  option: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.wizardLine, backgroundColor: colors.wizardFill },
+  option: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.control, borderWidth: 1, borderColor: colors.wizardLine, backgroundColor: colors.wizardFill },
   optionOn: { borderColor: colors.gold },
   optionLabel: { fontFamily: fonts.semibold, fontSize: 17, color: colors.cream },
 });

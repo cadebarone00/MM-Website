@@ -16,7 +16,7 @@ import { tripSchedule } from "@/lib/platform/tripScheduleView";
 import { roundFormatLine } from "@/lib/platform/tripTeeSheet";
 import { Avatar } from "~/components/Avatar.tsx";
 import { EdgeGlow } from "~/components/LivingLight.tsx";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, withAlpha } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { TripPlayerCard } from "./TripPlayerCard.tsx";
 import type { TripStatsView } from "./TripStats.tsx";
@@ -71,10 +71,10 @@ export function TripMyPerformance({ match, schedule, structure, viewerName, setu
       {/* No box (owner 2026-12-14): from the name down to the bottom of the tee times the page fades into a lighter maroon,
           and the fade ends in curved bottom corners that run off into the sides of the phone. */}
       <View style={styles.fade}>
-      <LinearGradient pointerEvents="none" colors={["rgba(201,168,110,0)", "rgba(201,168,110,0.16)"]} style={StyleSheet.absoluteFill} />
+      <LinearGradient pointerEvents="none" colors={[withAlpha(colors.gold, 0), withAlpha(colors.gold, 0.16)]} style={StyleSheet.absoluteFill} />
       {/* Living light along the curved bottom (owner 2026-12-21, choice A): small gold + ivory lights drift side to side,
-          glowing up from the edge behind the dots. The fade clips it to the curve. Gold is the same in Balata and Maroon Masters. */}
-      <EdgeGlow gold="#c9a86e" ivory={colors.cream} />
+          glowing up from the edge behind the dots. The fade clips it to the curve. Balata gold in the green app, maroon gold on Maroon Masters. */}
+      <EdgeGlow gold={colors.gold} ivory={colors.cream} />
       {(viewerName || summary) && <View style={styles.profile}>
         {viewerName && <Pressable accessibilityRole="button" accessibilityLabel="Open your trip profile" onPress={() => setProfileOpen(true)} style={styles.identity}>
           <Avatar name={viewerName} photoUrl={me?.avatarUrl} size={36} />
@@ -137,7 +137,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   profile: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 14 },
   identity: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minWidth: 0 },
   name: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
-  username: { fontFamily: fonts.regular, fontSize: 12, color: "rgba(255,255,255,0.6)" },
+  username: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.white, 0.6) },
   summary: { flexDirection: "row", gap: 8 },
   statLabel: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.8, color: colors.boardGold, textTransform: "uppercase" },
   statValue: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
@@ -149,7 +149,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   date: { height: DATE_HEIGHT - ROUND_GAP, fontFamily: fonts.bold, fontSize: 16, lineHeight: 20, color: colors.boardGold },
   round: { height: ROUND_HEIGHT, flexDirection: "row", alignItems: "flex-start", gap: 12 },
   dots: { height: 8, marginTop: 6, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 5 },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "rgba(251,248,241,0.3)" },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: withAlpha(colors.cream, 0.3) },
   dotOn: { width: 16, backgroundColor: colors.boardGold },
   time: { width: 70, fontFamily: fonts.bold, fontSize: 15, lineHeight: 20, color: colors.avatarGold, fontVariant: ["tabular-nums"] },
   course: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, color: colors.cream },

@@ -7,6 +7,7 @@ import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { formatHandicapIndex } from "@/lib/handicap/format";
 import { parLabel } from "@/lib/platform/golfTab";
+import { minusSign } from "~/lib/playBoxLook.ts";
 import { courseNameSteps } from "@/lib/platform/courseShortName";
 import { rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
 import { normalizeCompetitor, type GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
@@ -27,7 +28,7 @@ import { GlassSegments } from "./GlassSegments.tsx";
 import { useWatchRound } from "~/lib/useWatchRound.ts";
 import { apiGet } from "~/lib/api.ts";
 import type { MyProfileReply, ProfileModel } from "~/lib/profileTypes.ts";
-import { colors as defaultColors, lift as defaultLift, maroonMastersColors, maroonMastersLift, fonts, gutter, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, lift as defaultLift, maroonMastersColors, maroonMastersLift, fonts, gutter, radius, withAlpha } from "~/lib/theme.ts";
 import { useMaroonMastersMod, useTripColors } from "~/lib/tripModContext.ts";
 import { useTripCollapse } from "~/lib/tripScroll.ts";
 import { GoldBox } from "./GoldBox.tsx";
@@ -424,7 +425,7 @@ function Scorecard({ par, holes, stats }: { par: number[]; holes: (number | null
             ? sum(stats.filter(h => h.hole > n * 9 && h.hole <= (n + 1) * 9).map(h => h.putts))
             : stats.find(h => h.hole === n * 9 + i + 1)?.[key];
           const text = value == null ? "" : typeof value === "number" ? String(value) : ({ center: "\u2713", left: "\u2190", right: "\u2192", up: "\u2191", down: "\u2193" } as const)[value];
-          return <View key={i} style={[styles.scCell, column.total && styles.scTotal]}><Text style={[styles.scText, typeof value === "string" && { color: value === "center" ? "#4ADE80" : "#F87171" }]}>{text}</Text></View>;
+          return <View key={i} style={[styles.scCell, column.total && styles.scTotal]}><Text style={[styles.scText, typeof value === "string" && { color: value === "center" ? colors.gainOnDark : colors.lossOnDark }]}>{text}</Text></View>;
         })}
       </View>)}
     </View>)}
@@ -436,7 +437,7 @@ function SnapshotColumn({ title, cells, hideTitle = false, compact = false }: { 
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View style={[{ flex: 1, minWidth: 0 }, compact && styles.snapshotColumnCompact]} accessibilityLabel={`${title} snapshot`}>
     {!hideTitle && <Text style={styles.snapTitle}>{title}</Text>}
-    <View style={[styles.snapPill, compact && styles.snapPillCompact]}>{cells.map(([label, value]) => <View key={label} style={{ flex: 1, alignItems: "center" }}><Text style={[styles.snapLabel, compact && styles.snapLabelCompact]}>{label}</Text><Text style={[styles.snapValue, compact && styles.snapValueCompact]}>{value}</Text></View>)}</View>
+    <View style={[styles.snapPill, compact && styles.snapPillCompact]}>{cells.map(([label, value]) => <View key={label} style={{ flex: 1, alignItems: "center" }}><Text style={[styles.snapLabel, compact && styles.snapLabelCompact]}>{label}</Text><Text style={[styles.snapValue, compact && styles.snapValueCompact]}>{minusSign(value)}</Text></View>)}</View>
   </View>;
 }
 
@@ -578,12 +579,12 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   courseDetailsLive: { width: "100%", minWidth: 0, alignItems: "flex-end", gap: 1, marginTop: 28, paddingRight: gutter - 6 },
   courseDetailText: { width: "100%", textAlign: "right", fontFamily: fonts.capsSemibold, fontSize: 11, lineHeight: 12, color: cream(0.8) },
   courseWrapLive: { alignSelf: "stretch", height: 20, overflow: "hidden", marginTop: 2, paddingHorizontal: 0, paddingBottom: 0 },
-  formatOut: { width: "100%", textAlign: "right", fontFamily: fonts.italic, fontSize: 13, lineHeight: 17, color: "rgba(251,248,241,0.7)" },
-  formatLabel: { textAlign: "right", fontFamily: fonts.italic, fontSize: 13, lineHeight: 17, color: "rgba(251,248,241,0.7)" },
+  formatOut: { width: "100%", textAlign: "right", fontFamily: fonts.italic, fontSize: 13, lineHeight: 17, color: withAlpha(colors.cream, 0.7) },
+  formatLabel: { textAlign: "right", fontFamily: fonts.italic, fontSize: 13, lineHeight: 17, color: withAlpha(colors.cream, 0.7) },
   formatName: { textAlign: "right", fontFamily: fonts.semibold, fontSize: 13, lineHeight: 17, color: colors.cream },
   courseLine: { textAlign: "center", fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, color: colors.cream },
   courseLineLive: { textAlign: "right", fontSize: 15, lineHeight: 20 },
-  cardComments: { marginTop: 14, marginHorizontal: -10, marginBottom: -4, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(251,248,241,0.16)" },
+  cardComments: { marginTop: 14, marginHorizontal: -10, marginBottom: -4, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.cream, 0.16) },
   name: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   topStats: { flexDirection: "row", gap: 22, marginTop: 8 },
   topStatsLive: { alignSelf: "stretch", justifyContent: "space-between", gap: 10, marginTop: 10 },
@@ -595,17 +596,17 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   roundTabsRow: { marginHorizontal: -10 },
   roundGlassRow: { flexGrow: 0, height: 40 },
   roundGlass: { marginHorizontal: 0, gap: 4 },
-  roundTab: { minHeight: 32, paddingHorizontal: 15, borderRadius: 999, borderWidth: 1, borderColor: "rgba(220,196,149,0.55)", justifyContent: "center" },
+  roundTab: { minHeight: 32, paddingHorizontal: 15, borderRadius: radius.pill, borderWidth: 1, borderColor: withAlpha(colors.avatarGold, 0.55), justifyContent: "center" },
   roundTabOn: { backgroundColor: colors.avatarGold, borderColor: colors.avatarGold },
   roundTabText: { fontFamily: fonts.capsBold, fontSize: 13, color: colors.avatarGold },
   roundTabTextOn: { color: colors.maroon900 },
   scorecardBox: { paddingVertical: 16, paddingHorizontal: 10 },
   restBox: { paddingTop: 16, paddingBottom: 4 },
-  statsTabs: { flexDirection: "row", marginTop: 2, marginBottom: -12, borderBottomWidth: 2, borderBottomColor: "rgba(251,248,241,0.18)" },
+  statsTabs: { flexDirection: "row", marginTop: 2, marginBottom: -12, borderBottomWidth: 2, borderBottomColor: withAlpha(colors.cream, 0.18) },
   statsSelector: { marginTop: 2, marginBottom: -4 },
   statsTab: { flex: 1, height: 31, alignItems: "center", marginBottom: -2 },
-  statsTabText: { fontFamily: fonts.capsBold, fontSize: 15, lineHeight: 18, letterSpacing: 0.3, color: "rgba(255,255,255,0.55)" },
-  statsTabTextOn: { color: colors.cream, textShadowColor: "rgba(251,248,241,0.55)", textShadowRadius: 12, textShadowOffset: { width: 0, height: 0 } },
+  statsTabText: { fontFamily: fonts.capsBold, fontSize: 15, lineHeight: 18, letterSpacing: 0.3, color: withAlpha(colors.white, 0.55) },
+  statsTabTextOn: { color: colors.cream, textShadowColor: withAlpha(colors.cream, 0.55), textShadowRadius: 12, textShadowOffset: { width: 0, height: 0 } },
   statsTabLine: { position: "absolute", left: 0, right: 0, bottom: 0, height: 2, backgroundColor: "transparent" },
   statsTabLineOn: { backgroundColor: colors.avatarGold },
   graphsEmpty: { marginHorizontal: gutter, marginBottom: 24, color: colors.wizardMuted, fontFamily: fonts.regular, fontSize: 14 },
@@ -624,8 +625,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   snapshotColumnCompact: { width: "100%", flex: 0 },
   snapDivider: { width: 1, marginTop: 28, marginBottom: 8, backgroundColor: cream(0.18) },
   snapTitle: { marginBottom: 6, fontFamily: fonts.capsBold, fontSize: 12, color: colors.avatarGold },
-  snapPill: { flexDirection: "row", gap: 8, paddingVertical: 12, paddingHorizontal: 8, borderRadius: 24, borderWidth: 1, borderColor: "rgba(220,196,149,0.55)" },
-  snapPillCompact: { gap: 2, paddingVertical: 7, paddingHorizontal: 2, borderRadius: 14 },
+  snapPill: { flexDirection: "row", gap: 8, paddingVertical: 12, paddingHorizontal: 8, borderRadius: radius.sheet, borderWidth: 1, borderColor: withAlpha(colors.avatarGold, 0.55) },
+  snapPillCompact: { gap: 2, paddingVertical: 7, paddingHorizontal: 2, borderRadius: radius.toast },
   snapLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, color: colors.avatarGold },
   snapLabelCompact: { fontSize: 9, lineHeight: 11 },
   snapValue: { marginTop: 6, fontFamily: fonts.bold, fontSize: 22, lineHeight: 26, color: colors.cream },
@@ -633,7 +634,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   section: { marginHorizontal: gutter, marginBottom: 24 },
   sectionTitle: { marginBottom: 8, fontFamily: fonts.capsBold, fontSize: 13, color: colors.avatarGold },
   tripTop: { flexDirection: "row", gap: 6 },
-  tripTopCell: { flex: 1, alignItems: "center", gap: 4, paddingVertical: 10, paddingHorizontal: 2, borderRadius: 14, borderWidth: 1, borderColor: cream(0.18) },
+  tripTopCell: { flex: 1, alignItems: "center", gap: 4, paddingVertical: 10, paddingHorizontal: 2, borderRadius: radius.toast, borderWidth: 1, borderColor: cream(0.18) },
   cellLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, color: cream(0.65) },
   cellValue: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 24, color: colors.cream },
   statRow: { flexDirection: "row", alignItems: "baseline", gap: 8, paddingVertical: 9, paddingHorizontal: 2, borderBottomWidth: 1, borderBottomColor: cream(0.12) },
@@ -645,7 +646,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   // Reactions (owner 2026-12-07): the spot under holes 15–TOT, and the little column between a stat and Overall.
   cardReaction: { flexDirection: "row", alignItems: "center", marginBottom: 5 },
   statsOffPill: { height: 25.6, paddingHorizontal: 14, borderRadius: 13, justifyContent: "center", backgroundColor: defaultColors.avatarGold },
-  slider: { width: 156, height: 25.6, borderRadius: 12.8, flexDirection: "row", backgroundColor: "rgba(255,255,255,0.1)", padding: 2 },
+  slider: { width: 156, height: 25.6, borderRadius: 12.8, flexDirection: "row", backgroundColor: withAlpha(colors.white, 0.1), padding: 2 },
   sliderSelection: { position: "absolute", top: 2, left: 2, width: 76, height: 21.6, borderRadius: 10.8, backgroundColor: defaultColors.avatarGold },
   sliderOption: { width: 76, alignItems: "center", justifyContent: "center" },
   sliderText: { color: defaultColors.cream, fontFamily: fonts.semibold, fontSize: 11 },

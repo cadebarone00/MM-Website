@@ -312,7 +312,7 @@
       }
     ],
     "dos": [
-      "Do take every colour, radius, font and gutter from `mobile/src/lib/theme.ts` (`colors`, `lift`, `radius`, `fonts`, `gutter`, `minTap`).",
+      "Do take every colour, radius, font and gutter from `mobile/src/lib/theme.ts` (`colors`, `lift`, `radius`, `textSize`, `motion`, `fonts`, `gutter`, `minTap`), and use `withAlpha(colors.x, a)` instead of typing `rgba()`.",
       "Do keep 16pt from the screen edges and at least 44pt tap targets.",
       "Do use `Button` for every button: a 52pt pill in `glass` on dark or `glassLight` on light, and `danger` only for delete and leave.",
       "Do build dark surfaces as `LiftedBox` with the 0.5pt gold edge, and keep glass and glow to the few hero spots.",
@@ -342,6 +342,6 @@
   "designMdFingerprint": {
     "algorithm": "sha256",
     "normalization": "lf-v1",
-    "digest": "76a36dcaa8b1fc722ed4b07e909671981ccf845fd5f6862acc74c272a0f768d1"
+    "digest": "a527ea37b58cd28c9d3ee955265744ac5c010a216cacb7acd45972fd9f850b30"
   }
 }

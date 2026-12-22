@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { isTournamentInviteToken } from "@/lib/platform/inviteImport";
 import { apiJson } from "~/lib/api.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, withAlpha, radius } from "~/lib/theme.ts";
 
 type Invite = { tournamentName: string; scoring: "Gross" | "Net"; status: "live" | "ended"; invitedName: string; handicap: number | null; organizerName: string | null };
 function tokenFrom(input: string): string | null {
@@ -35,4 +35,4 @@ export function TournamentInvite({ visible, close, onOpen }: { visible: boolean;
   </ScrollView></View></Modal>;
 }
 function Button({ label, disabled, onPress }: { label: string; disabled: boolean; onPress: () => void }) { return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.button, disabled && { opacity: 0.4 }]}><Text style={styles.text}>{label}</Text></Pressable>; }
-const styles = StyleSheet.create({ page: { flex: 1, backgroundColor: colors.maroon900, padding: gutter }, header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, content: { gap: 16, paddingVertical: 20 }, title: { fontFamily: fonts.bold, color: colors.cream, fontSize: 22 }, text: { fontFamily: fonts.regular, color: colors.cream, fontSize: 16 }, error: { fontFamily: fonts.regular, color: colors.errorOnMaroon, fontSize: 15 }, input: { color: colors.maroon900, backgroundColor: colors.white, borderRadius: 12, padding: 12 }, button: { paddingVertical: 12, paddingHorizontal: 16, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.35)", backgroundColor: "rgba(251,248,241,0.1)", alignItems: "center" } });
+const styles = StyleSheet.create({ page: { flex: 1, backgroundColor: colors.maroon900, padding: gutter }, header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, content: { gap: 16, paddingVertical: 20 }, title: { fontFamily: fonts.bold, color: colors.cream, fontSize: 22 }, text: { fontFamily: fonts.regular, color: colors.cream, fontSize: 16 }, error: { fontFamily: fonts.regular, color: colors.errorOnMaroon, fontSize: 15 }, input: { color: colors.maroon900, backgroundColor: colors.white, borderRadius: radius.control, padding: 12 }, button: { paddingVertical: 12, paddingHorizontal: 16, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.cream, 0.35), backgroundColor: withAlpha(colors.cream, 0.1), alignItems: "center" } });

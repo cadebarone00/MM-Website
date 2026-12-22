@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { AccessibilityInfo, AppState, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { useCallback, type ReactNode } from "react";
+import { AppState, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { requireOptionalNativeModule } from "expo";
 import { Image } from "expo-image";
 import { useFocusEffect } from "expo-router";
 import { chooseFairwayMode, clampTint } from "~/lib/fairwayBackground.ts";
+import { useReduceMotion } from "~/lib/motion.ts";
 import { colors } from "~/lib/theme.ts";
 
 const VIDEO = require("../../assets/video/fairway-loop.mp4");
@@ -19,13 +20,7 @@ const VIDEO_AVAILABLE = Platform.OS === "web" || requireOptionalNativeModule("Ex
  * Fills its parent; children sit on top. `tint` 0–1 sets how dark the green layer is (default 0.45).
  */
 export function FairwayBackground({ tint, children, style, friendsCut = false }: { tint?: number; children?: ReactNode; style?: StyleProp<ViewStyle>; friendsCut?: boolean }) {
-  const [reduceMotion, setReduceMotion] = useState(false);
-  useEffect(() => {
-    let active = true;
-    AccessibilityInfo.isReduceMotionEnabled().then((enabled) => { if (active) setReduceMotion(enabled); }).catch(() => {});
-    const sub = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduceMotion);
-    return () => { active = false; sub.remove(); };
-  }, []);
+  const reduceMotion = useReduceMotion();
   const mode = chooseFairwayMode({ videoAvailable: VIDEO_AVAILABLE, reduceMotion });
 
   return (

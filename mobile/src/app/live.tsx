@@ -7,7 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { LIVE_SECTIONS, liveEventDetail, liveSection, type LiveEvent, type LiveSection } from "@/lib/platform/liveDirectory";
 import { apiGet, apiRaw } from "~/lib/api.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 
 export default function Live() {
@@ -63,13 +63,13 @@ function FollowPill({ code }: { code: string }) {
 
 const styles = StyleSheet.create({
   rowTop: { flexDirection: "row", alignItems: "center", gap: 12 },
-  follow: { minHeight: 36, paddingHorizontal: 16, justifyContent: "center", borderRadius: 999, borderWidth: 1, borderColor: colors.goldBright },
+  follow: { minHeight: 36, paddingHorizontal: 16, justifyContent: "center", borderRadius: radius.pill, borderWidth: 1, borderColor: colors.goldBright },
   following: { backgroundColor: colors.goldBright },
   followText: { fontFamily: fonts.bold, fontSize: 14, color: colors.goldBright },
   followingText: { color: colors.maroon900 },
   page: { flex: 1, backgroundColor: colors.darkBackground }, header: { flexDirection: "row", alignItems: "center", paddingHorizontal: gutter, minHeight: 64 },
   back: { width: 44, height: 44, justifyContent: "center" }, backText: { color: colors.cream, fontSize: 36 }, title: { color: colors.cream, fontFamily: fonts.bold, fontSize: 24 },
-  content: { padding: gutter, gap: 16 }, search: { minHeight: 48, borderColor: colors.wizardLine, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, color: colors.cream, fontFamily: fonts.regular },
+  content: { padding: gutter, gap: 16 }, search: { minHeight: 48, borderColor: colors.wizardLine, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 14, color: colors.cream, fontFamily: fonts.regular },
   sections: { flexDirection: "row", gap: 16 }, section: { minHeight: 44, justifyContent: "center" }, text: { color: colors.cream, fontFamily: fonts.regular, fontSize: 16 }, selected: { color: colors.goldBright },
-  row: { padding: 16, borderColor: colors.wizardLine, borderWidth: 1, borderRadius: 16, gap: 4 }, name: { color: colors.cream, fontFamily: fonts.bold, fontSize: 18 },
+  row: { padding: 16, borderColor: colors.wizardLine, borderWidth: 1, borderRadius: radius.card, gap: 4 }, name: { color: colors.cream, fontFamily: fonts.bold, fontSize: 18 },
 });

@@ -1,7 +1,8 @@
 import { Animated, Modal as NativeModal, Pressable, StyleSheet, useWindowDimensions, View, type ModalProps } from "react-native";
 import { SheetDragContext, useDragToClose } from "~/components/dragToClose.ts";
 import { GRABBER_SPACE, SheetGrabber } from "~/components/SheetGrabber.tsx";
-import { colors } from "~/lib/theme.ts";
+import { useReduceMotion } from "~/lib/motion.ts";
+import { colors, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
 /**
@@ -18,8 +19,10 @@ export function AppModal({ presentationStyle, children, onRequestClose, heightRa
   const drag = useDragToClose(dismiss, sheetHeight, props.visible !== false);
   // Pull it down from anywhere on the sheet. Short sheets also close on an outside tap.
   const tall = heightRatio === 0.85;
+  // Reduce Motion: a plain fade instead of the slide.
+  const reduceMotion = useReduceMotion();
   if (presentationStyle !== "pageSheet") return <NativeModal {...props} presentationStyle={presentationStyle} onRequestClose={onRequestClose}>{children}</NativeModal>;
-  return <NativeModal {...props} transparent presentationStyle="overFullScreen" onRequestClose={onRequestClose}>
+  return <NativeModal {...props} {...(reduceMotion ? { animationType: "fade" as const } : null)} transparent presentationStyle="overFullScreen" onRequestClose={onRequestClose}>
     <View style={styles.overlay}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: drag.fade }]} />
       {!tall && <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={dismiss} style={StyleSheet.absoluteFill} />}
@@ -35,7 +38,7 @@ export function AppModal({ presentationStyle, children, onRequestClose, heightRa
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: "flex-end" },
   backdrop: { backgroundColor: colors.sheetBackdrop },
-  sheet: { backgroundColor: colors.maroon900, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: "hidden" },
+  sheet: { backgroundColor: colors.maroon900, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, overflow: "hidden" },
   handleSpace: { height: GRABBER_SPACE },
   body: { flex: 1 },
 });

@@ -22,7 +22,7 @@ import { ownStrokes } from "@/lib/platform/tripResults/holes";
 import { useTripScoring } from "~/lib/useTripScoring.ts";
 import { apiRaw } from "~/lib/api.ts";
 import { TripCorrectionsPanel } from "./TripCorrections.tsx";
-import { colors as defaultColors, maroonMastersColors, fonts } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
 const holeList = (holes: number[]) => holes.length === 1 ? `hole ${holes[0]}` : `holes ${holes.slice(0, -1).join(", ")} and ${holes.at(-1)}`;
@@ -247,7 +247,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   notice: { gap: 10 },
   game: { gap: 6 },
   pressRow: { flexDirection: "row", gap: 10 },
-  pressChoice: { flex: 1, minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.sheetInk, alignItems: "center", justifyContent: "center" },
+  pressChoice: { flex: 1, minHeight: 44, borderRadius: radius.control, borderWidth: 1, borderColor: colors.sheetInk, alignItems: "center", justifyContent: "center" },
   pressChoiceOn: { backgroundColor: colors.goldBright, borderColor: colors.goldBright },
   pressChoiceText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.sheetInk },
   pressChoiceTextOn: { color: colors.ink },

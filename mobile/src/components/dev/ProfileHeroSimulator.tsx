@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { ProfileSocial } from "@/lib/profile/profileSocials";
 import { ProfileHero, type ProfileTab } from "~/components/profile/ProfileHero.tsx";
 import type { ProfileModel } from "~/lib/profileTypes.ts";
-import { colors, fonts } from "~/lib/theme.ts";
+import { colors, fonts, radius } from "~/lib/theme.ts";
 
 /**
  * Building blocks → Profile top: the real profile top on a made-up golfer, switched through bio length (none → 4
@@ -65,9 +65,9 @@ const styles = StyleSheet.create({
   row: { gap: 6 },
   label: { fontFamily: fonts.semibold, fontSize: 13, color: colors.ink },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  chip: { minHeight: 34, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", borderRadius: 999, borderWidth: 1, borderColor: colors.line },
+  chip: { minHeight: 34, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line },
   chipOn: { backgroundColor: colors.maroon900, borderColor: colors.maroon900 },
   chipText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.ink },
   chipTextOn: { color: colors.cream },
-  page: { backgroundColor: colors.darkBackground, borderRadius: 16, overflow: "hidden" },
+  page: { backgroundColor: colors.darkBackground, borderRadius: radius.card, overflow: "hidden" },
 });

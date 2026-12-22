@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.bold, fontSize: 22, color: colors.searchInk, textAlign: "center" },
   username: { fontFamily: fonts.semibold, fontSize: 15, color: colors.goldBright },
   body: { fontFamily: fonts.regular, fontSize: 16, color: colors.searchInk, textAlign: "center" },
-  button: { marginTop: 8, minHeight: 44, paddingHorizontal: 26, justifyContent: "center", borderRadius: 999, backgroundColor: colors.goldBright },
+  button: { marginTop: 8, minHeight: 44, paddingHorizontal: 26, justifyContent: "center", borderRadius: radius.pill, backgroundColor: colors.goldBright },
   busy: { opacity: 0.6 },
   buttonText: { fontFamily: fonts.bold, fontSize: 16, color: colors.maroon900 },
   error: { fontFamily: fonts.semibold, fontSize: 14, color: colors.liveRed, textAlign: "center" },

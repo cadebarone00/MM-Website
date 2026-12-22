@@ -30,6 +30,7 @@ import { TUCKED_HEIGHT } from "~/components/round/TuckSheet.tsx";
 import { apiGet, apiJson } from "~/lib/api.ts";
 import { readPhoneRound, saveBuiltPars, savePhoneRound, type PhoneRound } from "~/lib/roundStore.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
+import { showToast } from "~/components/Toast.tsx";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useLiveRound } from "~/lib/useLiveRound.ts";
@@ -387,7 +388,7 @@ export function PhoneRoundScreen({ sim }: { sim?: PhoneRoundSim } = {}) {
     setSubmitting(false);
     if (!result.ok) { setSaveError(result.message); return; }
     if (!sim) void saveMyStats("phone", null);
-    if (!sim) void savePhoneRound(null).catch(() => Alert.alert("Round Saved", "Your round is saved to your profile, but this device could not clear its local copy."));
+    if (!sim) void savePhoneRound(null).catch(() => showToast("Your round is saved to your profile, but this device could not clear its local copy."));
     setSheetOpen(false);
     setSaved(result.saved);
     roundRef.current = null;

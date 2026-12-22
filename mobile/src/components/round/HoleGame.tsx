@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { allowsDoubles, gameDef, type GameConfig, type HoleInput } from "@/lib/platform/roundGames";
 import { snakeList, toggleChoice, withSnakePutt, withVegasLeft, withDaytonaLeft, withDaytonaMiddle, withDouble, withSidePick, withWolfPick, wolfView } from "@/lib/platform/roundScoring";
 import { sideGamesOn, type SideGames } from "@/lib/platform/sideGames";
-import { colors, fonts, minTap, radius } from "~/lib/theme.ts";
+import { colors, fonts, minTap, radius, withAlpha } from "~/lib/theme.ts";
 
 const tap = () => { Haptics.selectionAsync().catch(() => {}); };
 
@@ -131,7 +131,7 @@ const styles = StyleSheet.create({
   wolfName: { fontFamily: fonts.bold, fontSize: 20, color: colors.sheetInk },
   columns: { flexDirection: "row", marginTop: 4 },
   column: { flex: 1, minHeight: 64, alignItems: "center", justifyContent: "center", gap: 4, paddingVertical: 6, borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.sheetLine },
-  columnOn: { backgroundColor: "rgba(36,0,1,0.06)" },
+  columnOn: { backgroundColor: withAlpha(colors.ink, 0.06) },
   badge: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: colors.sheetLine, alignItems: "center", justifyContent: "center" },
   badgeOn: { backgroundColor: colors.sheetInk, borderColor: colors.sheetInk },
   photoRing: { borderRadius: 18, borderWidth: 2, borderColor: "transparent" },

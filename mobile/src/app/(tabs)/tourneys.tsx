@@ -18,7 +18,7 @@ import { SlideUp } from "~/components/SlideUp.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
 import { apiGet, shareUrl } from "~/lib/api.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, withAlpha, radius } from "~/lib/theme.ts";
 
 type History = { signedIn: false } | { signedIn: true; ok: false } | { signedIn: true; ok: true; tournaments: PastTournament[] };
 type Home = { past: History; codeTournaments: MyCodeTournament[] };
@@ -147,7 +147,7 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.darkBackground },
   content: { paddingHorizontal: gutter, paddingTop: 12, paddingBottom: 48, gap: 12 },
   actions: { flexDirection: "row", gap: 12 },
-  heading: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: "rgba(251,248,241,0.8)" },
+  heading: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: withAlpha(colors.cream, 0.8) },
   headingAction: { fontFamily: fonts.semibold, fontSize: 14, color: colors.avatarGold },
   group: { gap: 8, marginTop: 12 },
   links: { flexDirection: "row", justifyContent: "space-between", gap: 16, marginTop: 4 },
@@ -157,8 +157,8 @@ const styles = StyleSheet.create({
   sheetTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
   sheetTitlePad: { paddingHorizontal: gutter, paddingBottom: 8 },
   publicList: { paddingHorizontal: gutter, paddingBottom: 96 },
-  join: { borderWidth: 1, borderColor: colors.avatarGold, borderRadius: 16, padding: 16, alignItems: "center" },
+  join: { borderWidth: 1, borderColor: colors.avatarGold, borderRadius: radius.card, padding: 16, alignItems: "center" },
   joinText: { fontFamily: fonts.bold, fontSize: 16, color: colors.avatarGold },
-  linkInput: { backgroundColor: colors.white, color: colors.maroon900, borderRadius: 12, padding: 12 },
+  linkInput: { backgroundColor: colors.white, color: colors.maroon900, borderRadius: radius.control, padding: 12 },
   linkError: { color: colors.errorOnMaroon, fontFamily: fonts.regular, fontSize: 15 },
 });

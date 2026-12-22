@@ -11,7 +11,7 @@ import { useAuth } from "~/lib/auth.tsx";
 import { createTwoPlayerRound, nextTwoPlayerRoundId, resetTwoPlayer, setTwoPlayerSaveFails, setTwoPlayerViewer, SIM_CAM_ID, startTwoPlayer, stopTwoPlayer,
   subscribeTwoPlayer, twoPlayerState, type TwoPlayerState, type Who } from "~/lib/mockTwoPlayer.ts";
 import { SAMPLE_SCORING_COURSE } from "~/lib/scoringSamples.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 
 /**
  * Dev only (Building blocks → Simulators → Play: 2 Players, project_specs.md "Two-player Play simulator", owner 2026-12-07):
@@ -89,7 +89,7 @@ const styles = StyleSheet.create({
   hidden: { display: "none" },
   page: { flex: 1, backgroundColor: colors.maroon900 },
   title: { paddingHorizontal: gutter, paddingVertical: 18, fontFamily: fonts.capsBold, fontSize: 20, letterSpacing: 1, color: colors.cream },
-  box: { marginHorizontal: gutter, padding: 16, gap: 10, borderRadius: 16, backgroundColor: colors.cream },
+  box: { marginHorizontal: gutter, padding: 16, gap: 10, borderRadius: radius.card, backgroundColor: colors.cream },
   boxTitle: { fontFamily: fonts.capsBold, fontSize: 13, letterSpacing: 1, color: colors.maroon700, textTransform: "uppercase" },
   note: { fontFamily: fonts.regular, fontSize: 14, color: colors.maroon900 },
 });

@@ -3,11 +3,11 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { requireOptionalNativeModule } from "expo";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Slider from "@react-native-community/slider";
-import { Ionicons } from "@expo/vector-icons";
+import { SymbolView, type SFSymbol } from "expo-symbols";
 import type { VideoPlayer, VideoSource } from "expo-video";
 import { apiGet } from "~/lib/api.ts";
 import { countdown, DEFAULT_SOUND, lockLeft, seenKey, SOUND_KEY, soundFromSaved, videoButtons, type VideoButton, type VideoPhase, type VideoSound } from "~/lib/boardVideo.ts";
-import { colors, fonts } from "~/lib/theme.ts";
+import { colors, fonts, withAlpha } from "~/lib/theme.ts";
 
 /** Old app builds don't have the native video player; they simply never show a board video. */
 export const BOARD_VIDEO_AVAILABLE = Platform.OS === "web" || requireOptionalNativeModule("ExpoVideo") != null;
@@ -153,7 +153,7 @@ export function useMemberBoardVideo(active: boolean): BoardVideoParts | null {
   return useBoardVideo({ source, autoPlay, lockSeconds: reply?.lockSeconds ?? 120, active, onAutoPlayed });
 }
 
-const ICONS: Record<VideoButton, keyof typeof Ionicons.glyphMap> = { play: "play", resume: "play", pause: "pause", stop: "stop" };
+const ICONS: Record<VideoButton, SFSymbol> = { play: "play.fill", resume: "play.fill", pause: "pause.fill", stop: "stop.fill" };
 const LABELS: Record<VideoButton, string> = { play: "Play video", resume: "Resume video", pause: "Pause video", stop: "Stop video" };
 
 /**
@@ -170,7 +170,7 @@ export function BoardVideoControls({ phase, locked, sound, played, duration, onP
   if (phase === "idle") {
     return (
       <Pressable accessibilityRole="button" accessibilityLabel="Play video" onPress={() => onPress("play")} style={({ pressed }) => [styles.pill, styles.playPill, pressed && styles.pressed]}>
-        <Ionicons name="play" size={12} color={colors.cream} />
+        <SymbolView name="play.fill" size={12} tintColor={colors.cream} />
         <Text style={styles.playText}>PLAY VIDEO</Text>
       </Pressable>
     );
@@ -178,12 +178,12 @@ export function BoardVideoControls({ phase, locked, sound, played, duration, onP
   const toggle = (
     <Pressable accessibilityRole="button" accessibilityLabel={open ? "Hide video settings" : "Show video settings"} accessibilityState={{ expanded: open }}
       onPress={() => setOpen((v) => !v)} style={({ pressed }) => [styles.pill, styles.iconPill, pressed && styles.pressed]}>
-      <Ionicons name={open ? "chevron-forward" : "chevron-back"} size={13} color={colors.cream} />
+      <SymbolView name={open ? "chevron.right" : "chevron.left"} size={13} tintColor={colors.cream} />
     </Pressable>
   );
   if (!open) return toggle;
   const quiet = sound.muted || sound.volume === 0;
-  const speaker = quiet ? "volume-mute" : sound.volume < 0.34 ? "volume-low" : sound.volume < 0.67 ? "volume-medium" : "volume-high";
+  const speaker: SFSymbol = quiet ? "speaker.slash.fill" : sound.volume < 0.34 ? "speaker.wave.1.fill" : sound.volume < 0.67 ? "speaker.wave.2.fill" : "speaker.wave.3.fill";
   const known = duration > 0;
   const progress = drag ?? (known ? Math.min(1, played / duration) : 0);
   return (
@@ -191,16 +191,16 @@ export function BoardVideoControls({ phase, locked, sound, played, duration, onP
       <View style={[styles.pill, styles.soundPill]}>
         <Pressable accessibilityRole="button" accessibilityLabel={quiet ? "Turn sound on" : "Turn sound off"} hitSlop={8}
           onPress={() => onSound(quiet ? { muted: false, volume: sound.volume || 0.5 } : { ...sound, muted: true }, true)}>
-          <Ionicons name={speaker} size={15} color={colors.cream} />
+          <SymbolView name={speaker} size={15} tintColor={colors.cream} />
         </Pressable>
         <Slider style={styles.volume} minimumValue={0} maximumValue={1} value={sound.muted ? 0 : sound.volume} accessibilityLabel="Volume"
-          minimumTrackTintColor={colors.goldBright} maximumTrackTintColor="rgba(255,255,255,0.25)" thumbTintColor={colors.cream}
+          minimumTrackTintColor={colors.goldBright} maximumTrackTintColor={withAlpha(colors.white, 0.25)} thumbTintColor={colors.cream}
           onValueChange={(volume) => onSound({ muted: false, volume }, false)} onSlidingComplete={(volume) => onSound({ muted: volume === 0, volume }, true)} />
       </View>
       {/* Video slider + time; while the first play is locked it can't be moved and the time is the unlock countdown in gold. */}
       <View style={[styles.pill, styles.progressPill]}>
         <Slider style={styles.progress} minimumValue={0} maximumValue={1} value={progress} disabled={locked > 0 || !known} accessibilityLabel="Video position"
-          minimumTrackTintColor={colors.goldBright} maximumTrackTintColor="rgba(255,255,255,0.25)" thumbTintColor={locked > 0 ? "rgba(251,248,241,0.4)" : colors.cream}
+          minimumTrackTintColor={colors.goldBright} maximumTrackTintColor={withAlpha(colors.white, 0.25)} thumbTintColor={locked > 0 ? withAlpha(colors.cream, 0.4) : colors.cream}
           onSlidingStart={setDrag} onValueChange={(v) => { if (drag !== null) setDrag(v); }} onSlidingComplete={(v) => { setDrag(null); onSeek(v); }} />
         <Text style={[styles.time, locked > 0 && styles.lock]} accessibilityLabel={locked > 0 ? `Pause and stop unlock in ${locked} seconds` : undefined}>
           {locked > 0 ? countdown(locked) : countdown(drag !== null && known ? drag * duration : played)}
@@ -211,7 +211,7 @@ export function BoardVideoControls({ phase, locked, sound, played, duration, onP
         return (
           <Pressable key={button} accessibilityRole="button" accessibilityLabel={LABELS[button]} accessibilityState={{ disabled: off }} disabled={off}
             onPress={() => onPress(button)} style={({ pressed }) => [styles.pill, styles.iconPill, off && styles.off, pressed && styles.pressed]}>
-            <Ionicons name={ICONS[button]} size={13} color={colors.cream} />
+            <SymbolView name={ICONS[button]} size={13} tintColor={colors.cream} />
           </Pressable>
         );
       })}
@@ -222,7 +222,7 @@ export function BoardVideoControls({ phase, locked, sound, played, duration, onP
 
 const styles = StyleSheet.create({
   row: { flex: 1, flexDirection: "row", alignItems: "center", gap: 5 },
-  pill: { height: 26, borderRadius: 13, backgroundColor: "rgba(17,20,19,0.86)", borderWidth: 1, borderColor: "rgba(255,255,255,0.14)", alignItems: "center", justifyContent: "center" },
+  pill: { height: 26, borderRadius: 13, backgroundColor: "rgba(17,20,19,0.86)", borderWidth: 1, borderColor: withAlpha(colors.white, 0.14), alignItems: "center", justifyContent: "center" },
   playPill: { flexDirection: "row", gap: 5, paddingHorizontal: 11 },
   playText: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 1.2, color: colors.cream },
   soundPill: { flexDirection: "row", paddingLeft: 8, paddingRight: 2 },

@@ -34,7 +34,7 @@ import { SaveButton } from "~/components/SaveButton.tsx";
 import { apiJson, apiRaw } from "~/lib/api.ts";
 import { COURSE_DEBOUNCE_MS, courseLine, coursePlace, courseSearchError, isRecentCourse, RECENT_COURSES_KEY, type CourseResult } from "~/lib/courses.ts";
 import { useRecents } from "~/lib/useRecents.ts";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius, withAlpha } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
 /**
@@ -590,10 +590,10 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   previewHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   previewLabel: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1.1, color: colors.tripLabel },
   previewOpen: { fontFamily: fonts.semibold, fontSize: 12, color: colors.avatarGold },
-  setupTabs: { flexDirection: "row", marginTop: 14, marginBottom: 4, marginHorizontal: gutter, padding: 4, borderRadius: 14, backgroundColor: "rgba(20,4,6,0.20)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.18)" },
-  setupTab: { flex: 1, alignItems: "center", justifyContent: "center", minHeight: 49, borderRadius: 10, overflow: "hidden" },
-  setupTabOn: { backgroundColor: "rgba(251,248,241,0.06)" },
-  setupTabText: { fontFamily: fonts.semibold, fontSize: 15, color: "rgba(251,248,241,0.65)" },
+  setupTabs: { flexDirection: "row", marginTop: 14, marginBottom: 4, marginHorizontal: gutter, padding: 4, borderRadius: radius.toast, backgroundColor: (colors.darkBackground as string) === maroonMastersColors.darkBackground ? "rgba(20,4,6,0.20)" : "rgba(3,16,11,0.20)", borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.cream, 0.18) },
+  setupTab: { flex: 1, alignItems: "center", justifyContent: "center", minHeight: 49, borderRadius: radius.close, overflow: "hidden" },
+  setupTabOn: { backgroundColor: withAlpha(colors.cream, 0.06) },
+  setupTabText: { fontFamily: fonts.semibold, fontSize: 15, color: withAlpha(colors.cream, 0.65) },
   setupTabTextOn: { fontFamily: fonts.bold, color: colors.cream },
   setupTabLine: { position: "absolute", bottom: 0, width: "60%", height: 2, borderRadius: 1, backgroundColor: colors.goldBright, opacity: 0.6 },
   tabHeading: { marginHorizontal: gutter, marginBottom: 4, fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
@@ -603,7 +603,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   searchList: { paddingHorizontal: gutter, paddingBottom: 140 },
   credit: { marginTop: 14, fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: colors.searchFaint },
   lockText: { marginHorizontal: gutter, marginBottom: 10, padding: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.gold, fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
-  row: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 60, paddingHorizontal: gutter, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(220,196,149,0.25)", backgroundColor: colors.wizardFill },
+  row: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 60, paddingHorizontal: gutter, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: withAlpha(colors.avatarGold, 0.25), backgroundColor: colors.wizardFill },
   rowIcon: { width: 26, alignItems: "center" },
   rowText: { flex: 1, minWidth: 0, gap: 3 },
   rowTitle: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
@@ -612,7 +612,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   pressed: { opacity: 0.7 },
   sections: { paddingTop: 12, gap: 4 },
   sectionRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingHorizontal: gutter },
-  compDivider: { height: StyleSheet.hairlineWidth, backgroundColor: "rgba(251,248,241,0.15)", marginHorizontal: gutter, marginTop: 18, marginBottom: 6 },
+  compDivider: { height: StyleSheet.hairlineWidth, backgroundColor: withAlpha(colors.cream, 0.15), marginHorizontal: gutter, marginTop: 18, marginBottom: 6 },
   sideRow: { flexDirection: "row", alignItems: "center", minHeight: 46, paddingHorizontal: gutter },
   sideRowFlush: { flexDirection: "row", alignItems: "center", minHeight: 46 },
   compHeading: { marginTop: 10, marginLeft: 2, fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
@@ -629,11 +629,11 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   link: { fontFamily: fonts.semibold, fontSize: 14, color: colors.gold },
   editPill: { minHeight: 30, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.gold, alignItems: "center", justifyContent: "center" },
   editText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.gold },
-  deleteText: { fontFamily: fonts.capsBold, fontSize: 14, letterSpacing: 1, color: "#ff9b9b" },
+  deleteText: { fontFamily: fonts.capsBold, fontSize: 14, letterSpacing: 1, color: colors.errorOnMaroon },
   foot: { paddingHorizontal: gutter, gap: 4 },
   dim: { opacity: 0.5 },
   hint: { textAlign: "center", fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted, paddingBottom: 6 },
-  problem: { fontFamily: fonts.semibold, fontSize: 14, color: "#ff9b9b", textAlign: "center", paddingBottom: 6 },
+  problem: { fontFamily: fonts.semibold, fontSize: 14, color: colors.errorOnMaroon, textAlign: "center", paddingBottom: 6 },
   sheetTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: gutter },
   sheetTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   sheetBody: { paddingHorizontal: gutter, paddingBottom: 40, gap: 10 },
@@ -641,7 +641,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   option: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 52, paddingHorizontal: 14, borderRadius: radius.control, backgroundColor: colors.wizardFill },
   optionOn: { borderWidth: 1, borderColor: colors.gold },
   overlay: { flex: 1, justifyContent: "flex-end", backgroundColor: colors.sheetBackdrop },
-  shortSheet: { backgroundColor: colors.maroon900, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingBottom: 24 },
+  shortSheet: { backgroundColor: colors.maroon900, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingBottom: 24 },
   grabber: { alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: colors.wizardMuted, marginTop: 8 },
   shortTop: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 10 },
   shortBody: { paddingHorizontal: gutter, gap: 10 },
@@ -649,7 +649,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   cardLine: { flexDirection: "row", alignItems: "center", height: 30 },
   cardHead: { width: 44, paddingLeft: 10, fontFamily: fonts.capsSemibold, fontSize: 12, color: colors.wizardMuted },
   cardCell: { width: 30, textAlign: "center", fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
-  cardInput: { height: 26, borderRadius: 6, backgroundColor: "rgba(0,0,0,0.25)", padding: 0 },
+  cardInput: { height: 26, borderRadius: 6, backgroundColor: withAlpha(colors.black, 0.25), padding: 0 },
   cardFaint: { color: colors.wizardMuted, fontSize: 13 },
   cardTotal: { width: 44, fontFamily: fonts.bold },
   muted: { fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted },

@@ -7,7 +7,7 @@ import { useStoryShare } from "~/components/share/useStoryShare.tsx";
 import { instagramStoryReady, storyShareBuilt } from "~/lib/storyShare.ts";
 import type { StickerData, StickerTeam } from "~/lib/storySticker.ts";
 import { SHARE_ICON } from "~/lib/shareLink.ts";
-import { colors, fonts } from "~/lib/theme.ts";
+import { colors, fonts, withAlpha, radius } from "~/lib/theme.ts";
 
 /**
  * Building blocks → Story stickers (spec "Integrations pack", Parts 1 + 1b). Every sticker and the round Scorecard card with SAMPLE data (not real people or
@@ -63,9 +63,9 @@ const styles = StyleSheet.create({
   chip: { minHeight: 36, justifyContent: "center", paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: colors.maroon700 },
   chipOn: { backgroundColor: colors.maroon700 },
   chipText: { color: colors.ink, fontFamily: fonts.semibold, fontSize: 13 },
-  chipTextOn: { color: "#ffffff" },
-  photo: { alignItems: "center", justifyContent: "center", paddingVertical: 28, borderRadius: 16, backgroundColor: "#6b7b8c" },
-  photoLabel: { position: "absolute", top: 8, color: "rgba(255,255,255,0.7)", fontFamily: fonts.regular, fontSize: 12 },
+  chipTextOn: { color: colors.white },
+  photo: { alignItems: "center", justifyContent: "center", paddingVertical: 28, borderRadius: radius.card, backgroundColor: "#6b7b8c" },
+  photoLabel: { position: "absolute", top: 8, color: withAlpha(colors.white, 0.7), fontFamily: fonts.regular, fontSize: 12 },
   // The full story card at 80% so it fits the page.
   fullWrap: { width: CARD_WIDTH * 0.8, height: CARD_HEIGHT * 0.8, overflow: "hidden" },
   fullScale: { width: CARD_WIDTH, height: CARD_HEIGHT, transform: [{ scale: 0.8 }], transformOrigin: "top left" },

@@ -7,7 +7,7 @@ import { inviteRows, type InviteRow } from "@/lib/platform/inviteImport";
 import { supabase } from "~/lib/supabase.ts";
 import { parseJsonReply } from "~/lib/jsonReply.ts";
 import { apiJson } from "~/lib/api.ts";
-import { colors, fonts } from "~/lib/theme.ts";
+import { colors, fonts, withAlpha, radius } from "~/lib/theme.ts";
 
 type Preview = { invites: InviteRow[]; problems: { row: number; message: string }[]; missing: string[] };
 type Response = { sent: number; failed: string[]; emailReady: boolean; links: { name: string; email: string; url: string }[] };
@@ -71,4 +71,4 @@ export function TournamentInvites({ tournamentId, net }: { tournamentId: string;
   </>}{message ? <Text accessibilityRole="alert" style={styles.error}>{message}</Text> : null}</View>;
 }
 function Button({ label, disabled, onPress, icon }: { label: string; disabled: boolean; onPress: () => void; icon?: SFSymbol }) { return <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={[styles.button, icon && styles.iconRow, disabled && { opacity: 0.4 }]}>{icon && <SymbolView name={icon} size={15} weight="semibold" tintColor={colors.cream} />}<Text style={styles.text}>{label}</Text></Pressable>; }
-const styles = StyleSheet.create({ iconRow: { flexDirection: "row", alignItems: "center", gap: 6 }, panel: { gap: 10, paddingVertical: 10 }, heading: { fontFamily: fonts.bold, color: colors.avatarGold, fontSize: 18 }, text: { fontFamily: fonts.regular, color: colors.cream, fontSize: 15 }, error: { fontFamily: fonts.regular, color: colors.errorOnMaroon, fontSize: 15 }, input: { backgroundColor: colors.white, color: colors.maroon900, borderRadius: 10, padding: 12 }, row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }, person: { gap: 6 }, personText: { flex: 1, fontFamily: fonts.regular, color: colors.cream }, button: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.35)", backgroundColor: "rgba(251,248,241,0.1)" } });
+const styles = StyleSheet.create({ iconRow: { flexDirection: "row", alignItems: "center", gap: 6 }, panel: { gap: 10, paddingVertical: 10 }, heading: { fontFamily: fonts.bold, color: colors.avatarGold, fontSize: 18 }, text: { fontFamily: fonts.regular, color: colors.cream, fontSize: 15 }, error: { fontFamily: fonts.regular, color: colors.errorOnMaroon, fontSize: 15 }, input: { backgroundColor: colors.white, color: colors.maroon900, borderRadius: 10, padding: 12 }, row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }, person: { gap: 6 }, personText: { flex: 1, fontFamily: fonts.regular, color: colors.cream }, button: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.cream, 0.35), backgroundColor: withAlpha(colors.cream, 0.1) } });

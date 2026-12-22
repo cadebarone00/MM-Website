@@ -4,7 +4,7 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View 
 import { DM_MAX_LENGTH, type DmMessage, type DmThread } from "@/lib/platform/directMessages";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { apiJson } from "~/lib/api.ts";
-import { colors, fonts, gutter, minTap } from "~/lib/theme.ts";
+import { colors, fonts, gutter, minTap, withAlpha } from "~/lib/theme.ts";
 
 /**
  * One chat (project_specs.md "Feature: Messages", 2026-12-01): my bubbles on the right (gold), theirs on the left,
@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
   rowMine: { alignItems: "flex-end" },
   bubble: { maxWidth: "80%", borderRadius: 18, paddingHorizontal: 14, paddingVertical: 9 },
   mine: { backgroundColor: colors.goldBright, borderBottomRightRadius: 6 },
-  theirs: { backgroundColor: "rgba(251,248,241,0.12)", borderBottomLeftRadius: 6 },
+  theirs: { backgroundColor: withAlpha(colors.cream, 0.12), borderBottomLeftRadius: 6 },
   text: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 22, color: colors.cream },
   textMine: { color: colors.maroon900 },
   seen: { fontFamily: fonts.regular, fontSize: 12, color: colors.searchFaint, paddingTop: 2, paddingRight: 4 },
@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
   acceptText: { color: colors.maroon900 },
   bad: { color: colors.errorOnMaroon },
   composer: { flexDirection: "row", alignItems: "flex-end", gap: 8, paddingHorizontal: gutter, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.searchFaint },
-  input: { flex: 1, maxHeight: 120, minHeight: minTap, borderRadius: 20, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 10, backgroundColor: "rgba(251,248,241,0.1)", color: colors.cream, fontFamily: fonts.regular, fontSize: 16 },
+  input: { flex: 1, maxHeight: 120, minHeight: minTap, borderRadius: 20, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 10, backgroundColor: withAlpha(colors.cream, 0.1), color: colors.cream, fontFamily: fonts.regular, fontSize: 16 },
   send: { minHeight: minTap, minWidth: 64, borderRadius: 20, backgroundColor: colors.goldBright, alignItems: "center", justifyContent: "center", paddingHorizontal: 14 },
   sendText: { fontFamily: fonts.bold, fontSize: 15, color: colors.maroon900 },
   dim: { opacity: 0.4 },

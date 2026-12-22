@@ -154,7 +154,7 @@ export function RangeSwing({ height = 70 }: { height?: number }) {
         {room > 0 && SCATTER.map((f, i) => <Circle key={i} cx={ball.x + room * f} cy={ground - 1.2} r={0.9} fill={colors.white} opacity={0.5} />)}
         {room > 0 && earlier.current.map((sh, i) => <Circle key={`b${i}`} cx={ball.x + room * (sh.length - sh.back)} cy={ground - 1.2} r={1} fill={colors.white} opacity={sh.length === FLAG_AT ? 0 : 0.75 * fade} />)}
         <Rect x={x - 7} y={ground - 1.6} width={14} height={1.6} rx={0.5} fill="#7a8f6f" />
-        <Path d={`M${x - 13},${ground - 1} L${x - 12},${ground - 5} L${x - 8},${ground - 5} L${x - 7},${ground - 1} Z`} fill="#c9a86e" opacity={0.9} />
+        <Path d={`M${x - 13},${ground - 1} L${x - 12},${ground - 5} L${x - 8},${ground - 5} L${x - 7},${ground - 1} Z`} fill={colors.gold} opacity={0.9} />
         <Circle cx={x - 11} cy={ground - 5.4} r={0.9} fill={colors.white} /><Circle cx={x - 9.2} cy={ground - 5.6} r={0.9} fill={colors.white} />
         {/* The flag at the middle of where the shots land */}
         {room > 0 && (() => { const fx = ball.x + room * FLAG_AT; return <>

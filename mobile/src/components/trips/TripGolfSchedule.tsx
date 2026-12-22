@@ -13,7 +13,7 @@ import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import { tripTeeSheet, roundCompParts, type RoundCompParts } from "@/lib/platform/tripTeeSheet";
 import { roundBoxInfo, type RoundBoxInfo } from "@/lib/platform/roundBoxInfo";
 import { defaultRoundComp, roundPointsAvailable, type RoundCompSettings } from "@/lib/platform/roundCompetition";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, withAlpha, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { TripAreaScreen } from "./TripAreaScreen.tsx";
 import { GoldBox } from "./GoldBox.tsx";
@@ -241,21 +241,21 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   // Golf Schedule's title in the page (owner 2026-12-16): the top bar's title look, nudged up toward the back arrow.
   pageTitle: { marginTop: -10, marginBottom: -4, fontFamily: fonts.bold, fontSize: 24, letterSpacing: -0.4, color: colors.cream },
   eyebrow: { color: colors.tripGold, fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 1 }, course: { color: colors.cream, fontFamily: fonts.bold, fontSize: 22 },
-  add: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 34, paddingHorizontal: 14, borderRadius: 999, backgroundColor: colors.tripGold },
+  add: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 34, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.tripGold },
   addText: { color: colors.maroon900, fontFamily: fonts.semibold, fontSize: 14 },
   pressed: { opacity: 0.85 },
   head: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   headLeft: { flex: 1, minWidth: 0 },
   headRight: { alignItems: "flex-end", gap: 2 },
   date: { color: colors.wizardMuted, fontFamily: fonts.regular, fontSize: 15, marginTop: 2 },
-  pill: { alignSelf: "flex-start", minHeight: 34, paddingHorizontal: 16, marginTop: 14, borderRadius: 999, borderWidth: 1, borderColor: colors.tripGold, justifyContent: "center" },
+  pill: { alignSelf: "flex-start", minHeight: 34, paddingHorizontal: 16, marginTop: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.tripGold, justifyContent: "center" },
   pillText: { color: colors.tripGold, fontFamily: fonts.semibold, fontSize: 14 },
   sheet: { flex: 1, backgroundColor: colors.maroon900 },
   sheetTop: { flexDirection: "row", alignItems: "center", gap: 10, padding: gutter },
   sheetTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
   sheetCourse: { fontFamily: fonts.semibold, fontSize: 17, color: colors.cream, marginTop: 2 },
   sheetFormat: { fontFamily: fonts.regular, fontSize: 14, color: colors.tripGold, marginTop: 2 },
-  sheetTabs: { flexDirection: "row", marginHorizontal: gutter, borderBottomWidth: 2, borderBottomColor: "rgba(251,248,241,0.18)" },
+  sheetTabs: { flexDirection: "row", marginHorizontal: gutter, borderBottomWidth: 2, borderBottomColor: withAlpha(colors.cream, 0.18) },
   sheetTab: { flex: 1, height: 36, alignItems: "center", justifyContent: "space-between" },
   sheetTabText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.wizardMuted },
   sheetTabTextOn: { color: colors.cream },
@@ -280,7 +280,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   formatStacked: { textAlign: "left" },
   compRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8 },
   compLabel: { color: colors.cream, fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16 },
-  compDivider: { alignSelf: "stretch", width: StyleSheet.hairlineWidth * 2, backgroundColor: "rgba(220,196,149,0.4)" },
+  compDivider: { alignSelf: "stretch", width: StyleSheet.hairlineWidth * 2, backgroundColor: withAlpha(colors.avatarGold, 0.4) },
   courseSmall: { color: colors.cream, fontFamily: fonts.semibold, fontSize: 14, lineHeight: 18 },
   dateSmall: { color: colors.wizardMuted, fontFamily: fonts.regular, fontSize: 12, lineHeight: 16 },
   formatSmall: { flexShrink: 1, color: colors.tripGold, fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, textAlign: "right" },

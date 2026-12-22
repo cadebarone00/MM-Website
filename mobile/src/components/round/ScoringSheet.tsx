@@ -22,7 +22,7 @@ import { ScorecardSummary } from "./ScorecardSummary.tsx";
 import { TuckSheet } from "./TuckSheet.tsx";
 import { allScoresEntered, inconsistentPuttHoles } from "~/lib/scoringCompleteness.ts";
 import type { MyStats } from "~/lib/useRoundScoring.ts";
-import { colors, maroonMastersColors, fonts, radius } from "~/lib/theme.ts";
+import { colors, maroonMastersColors, fonts, radius, withAlpha } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
 type Person = { key: string; name: string; strokes: (number | null)[] };
@@ -268,7 +268,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
             </View>
           )}
 
-          <View style={{ backgroundColor: "#f8f3ea", borderRadius: 12 }}><HoleGame wolf={wolves?.[hole]} photos={(gamePeople ?? people).map((p) => photoOf?.(p.key))} game={game} gameFits={gameFits} sideGames={sideGames} hole={hole} range={range} par={par} names={(gamePeople ?? people).map((p) => p.name)} input={inputs[hole] ?? {}}
+          <View style={{ backgroundColor: colors.sheetTop, borderRadius: radius.control }}><HoleGame wolf={wolves?.[hole]} photos={(gamePeople ?? people).map((p) => photoOf?.(p.key))} game={game} gameFits={gameFits} sideGames={sideGames} hole={hole} range={range} par={par} names={(gamePeople ?? people).map((p) => p.name)} input={inputs[hole] ?? {}}
             onChange={(next) => onPick(hole, next)} locked={locked} /></View>
           {game?.id === "balata_press" && gameFits && (() => {
             const group = (gamePeople ?? people).map(p => (cardPeople ?? people).find(q => q.key === p.key));
@@ -284,15 +284,15 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
             const name = group.filter((_, i) => teams[i] === winner).map(p => p!.name).join(" & ");
             if (hole === order[order.length - 1]) return <Text style={{ color: colors.cream }}>{name} banks 1 point on the final hole.</Text>;
             const chosen = confirmedPressDecision(inputs[hole]?.balataPress, values, teams);
-            return <View style={{ backgroundColor: "#f8f3ea", padding: 14, borderRadius: 12, gap: 8 }}><Text style={{ color: "#321719", fontWeight: "700" }}>{name} won ? bank 1 or press for {margin}</Text><Text style={{ color: "#321719" }}>Win the next hole to claim {margin}; tie for 0, or lose and the other side gets 1.</Text><View style={{ flexDirection: "row", gap: 10 }}>{([false, true] as const).map(press => <Pressable key={String(press)} disabled={locked} accessibilityRole="button" accessibilityState={{ selected: chosen === press }} onPress={() => onPick(hole, { ...inputs[hole], balataPress: { press, scores: values as number[], teams: [...teams] } })} style={{ padding: 12, borderRadius: 8, backgroundColor: chosen === press ? "#c6a653" : "#e6ddd0" }}><Text style={{ color: "#321719", fontWeight: "700" }}>{press ? "Press" : "Bank 1"}</Text></Pressable>)}</View></View>;
+            return <View style={{ backgroundColor: colors.sheetTop, padding: 14, borderRadius: radius.control, gap: 8 }}><Text style={{ color: tripColors.ink, fontFamily: fonts.bold }}>{name} won ? bank 1 or press for {margin}</Text><Text style={{ color: tripColors.ink, fontFamily: fonts.regular }}>Win the next hole to claim {margin}; tie for 0, or lose and the other side gets 1.</Text><View style={{ flexDirection: "row", gap: 10 }}>{([false, true] as const).map(press => <Pressable key={String(press)} disabled={locked} accessibilityRole="button" accessibilityState={{ selected: chosen === press }} onPress={() => onPick(hole, { ...inputs[hole], balataPress: { press, scores: values as number[], teams: [...teams] } })} style={{ padding: 12, borderRadius: radius.chip, backgroundColor: chosen === press ? tripColors.gold : colors.line }}><Text style={{ color: tripColors.ink, fontFamily: fonts.bold }}>{press ? "Press" : "Bank 1"}</Text></Pressable>)}</View></View>;
           })()}
-          {holeExtra && <View style={{ backgroundColor: "#f8f3ea", borderRadius: 12 }}>{holeExtra(hole)}</View>}
+          {holeExtra && <View style={{ backgroundColor: colors.sheetTop, borderRadius: radius.control }}>{holeExtra(hole)}</View>}
 
         </ScrollView>
       ) : (
         <ScrollView contentContainerStyle={[styles.body, { paddingBottom: Math.max(24, insets.bottom + 12) }]}>
           <ScorecardSummary people={cardPeople ?? people} meKey={meKey} par={par} yardage={yardage} range={range} tracked={on} myStats={myStats} onHole={h => { go(h); setView("scoring"); }} />
-          {cardNotice && <View style={{ backgroundColor: colors.cream, borderRadius: 12, padding: 12 }}>{cardNotice}</View>}
+          {cardNotice && <View style={{ backgroundColor: colors.cream, borderRadius: radius.control, padding: 12 }}>{cardNotice}</View>}
           {statsEdit && inconsistent.length > 0 && <Text style={[styles.hint, { color: colors.cream }]}>{`Putts exceed total strokes on hole ${inconsistent.join(", ")}. Check the score and putts.`}</Text>}
         </ScrollView>
       );
@@ -435,14 +435,14 @@ const makeScoringStyles = (theme: typeof colors) => {
   cardBox: { width: "100%", height: "100%" },
   cardBoxContent: { alignItems: "center", justifyContent: "center" },
   cardPillText: { fontFamily: fonts.bold, fontSize: 14, letterSpacing: 0.8, color: colors.avatarGold },
-  scoreboard: { flexDirection: "row", minHeight: 94, overflow: "hidden", borderRadius: 12, borderWidth: 1, borderColor: colors.boardBorder, backgroundColor: colors.boardBottom, elevation: 4 },
-  boardScore: { width: 82, paddingVertical: 6, alignItems: "center", justifyContent: "center", backgroundColor: colors.boardTop, borderLeftWidth: 1, borderColor: "rgba(220,196,149,0.3)" },
+  scoreboard: { flexDirection: "row", minHeight: 94, overflow: "hidden", borderRadius: radius.control, borderWidth: 1, borderColor: colors.boardBorder, backgroundColor: colors.boardBottom, elevation: 4 },
+  boardScore: { width: 82, paddingVertical: 6, alignItems: "center", justifyContent: "center", backgroundColor: colors.boardTop, borderLeftWidth: 1, borderColor: withAlpha(colors.avatarGold, 0.3) },
   boardLabel: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 1, color: colors.avatarGold },
-  boardScoreValue: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 34, color: "#fffaf0" },
-  boardThru: { fontFamily: fonts.bold, fontSize: 11, color: "#e9ddc6" },
+  boardScoreValue: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 34, color: colors.sheetNumber },
+  boardThru: { fontFamily: fonts.bold, fontSize: 11, color: colors.sheetDetail },
   boardHole: { flex: 1, alignItems: "flex-start", justifyContent: "center", paddingVertical: 6, paddingLeft: 16 },
-  boardHoleNumber: { fontFamily: fonts.bold, fontSize: 34, lineHeight: 40, color: "#fffaf0" },
-  boardDetail: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.4, color: "#e9ddc6" },
+  boardHoleNumber: { fontFamily: fonts.bold, fontSize: 34, lineHeight: 40, color: colors.sheetNumber },
+  boardDetail: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.4, color: colors.sheetDetail },
   boardExtras: { alignItems: "flex-end", justifyContent: "space-between", paddingVertical: 8, paddingRight: 8 },
   boardStats: { flexDirection: "row", alignItems: "center" },
   boardStatColumn: { minWidth: 31, paddingHorizontal: 4, alignItems: "center" },
@@ -450,7 +450,7 @@ const makeScoringStyles = (theme: typeof colors) => {
   boardStatLabel: { fontFamily: fonts.bold, fontSize: 8, color: colors.avatarGold },
   boardStatValue: { fontFamily: fonts.bold, fontSize: 11, color: colors.cream },
   boardStat: { fontFamily: fonts.semibold, fontSize: 10, color: colors.tripMuted },
-  boardPositionValue: { fontFamily: fonts.bold, fontSize: 23, color: "#fffaf0" },
+  boardPositionValue: { fontFamily: fonts.bold, fontSize: 23, color: colors.sheetNumber },
   holeHeader: { flexDirection: "row", alignItems: "center", marginTop: 6 },
   stat: { flex: 1, alignItems: "center" },
   statLabel: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 0.7, color: colors.sheetMuted },
@@ -458,13 +458,13 @@ const makeScoringStyles = (theme: typeof colors) => {
   holeTitle: { alignItems: "center", gap: 2 },
   holeNumber: { fontFamily: fonts.bold, fontSize: 28, color: colors.sheetInk },
   holePar: { fontFamily: fonts.semibold, fontSize: 15, color: colors.sheetMuted },
-  parEdit: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, borderWidth: 1, borderColor: colors.sheetLineSoft },
+  parEdit: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.sheetLineSoft },
   chips: { gap: 8, paddingVertical: 2 },
   chip: { width: 42, height: 42, borderRadius: 10, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.sheetLineSoft, backgroundColor: colors.sheetTop },
   chipFilled: { backgroundColor: colors.gold, borderColor: colors.gold },
   chipActive: { borderWidth: 2, borderColor: colors.gold },
-  chipAlert: { borderWidth: 2, borderColor: "#ef4444" },
-  chipStats: { borderWidth: 2, borderColor: "#facc15" },
+  chipAlert: { borderWidth: 2, borderColor: colors.missingScore },
+  chipStats: { borderWidth: 2, borderColor: colors.missingStats },
   chipText: { fontFamily: fonts.bold, fontSize: 15, color: colors.sheetInk },
   chipTextFilled: { color: colors.ink },
   scoreSplit: { flexDirection: "column", rowGap: 18, alignSelf: "center", width: "100%", paddingVertical: 4 },
@@ -487,8 +487,8 @@ const makeScoringStyles = (theme: typeof colors) => {
   putts: { flexDirection: "row", justifyContent: "flex-end", gap: 8 },
   shotScroll: { flexShrink: 1, flexGrow: 0 },
   shotChoices: { flexDirection: "row", justifyContent: "flex-end", gap: 8 },
-  shotMiss: { backgroundColor: "#b52b2b", borderColor: "#b52b2b" },
-  shotMissText: { color: "#ffffff" },
+  shotMiss: { backgroundColor: colors.shotMiss, borderColor: colors.shotMiss },
+  shotMissText: { color: colors.white },
   putt: { width: 40, height: 40, alignItems: "center", justifyContent: "center", borderRadius: 10, backgroundColor: colors.maroon500 },
   puttOn: { backgroundColor: colors.gold, borderColor: colors.gold },
   puttText: { fontFamily: fonts.bold, fontSize: 15, color: colors.sheetInk },
@@ -509,10 +509,10 @@ const makeScoringStyles = (theme: typeof colors) => {
   dialTextOn: { color: colors.ink },
   penColumn: { width: 40, alignItems: "center", gap: 6 },
   penButtons: { flexDirection: "row", gap: 8 },
-  penButton: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.sheetLine, backgroundColor: "rgba(255,255,255,0.22)" },
+  penButton: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.sheetLine, backgroundColor: withAlpha(colors.white, 0.22) },
   penText: { fontFamily: fonts.bold, fontSize: 10, color: colors.sheetInk },
   hint: { textAlign: "center", fontFamily: fonts.regular, fontSize: 13, color: colors.sheetMuted },
-  next: { alignSelf: "center", width: "74%", height: 46, alignItems: "center", justifyContent: "center", borderRadius: 12, backgroundColor: colors.maroon500 },
+  next: { alignSelf: "center", width: "74%", height: 46, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: colors.maroon500 },
   nextText: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
   off: { opacity: 0.4 },
   finishDisabled: { backgroundColor: "#a9a9a9", opacity: 0.6 },

@@ -7,7 +7,7 @@ import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SearchBar, SearchNote, SearchRow } from "~/components/Search.tsx";
 import { apiJson } from "~/lib/api.ts";
-import { colors, fonts, gutter, minTap } from "~/lib/theme.ts";
+import { colors, fonts, gutter, minTap, withAlpha, radius } from "~/lib/theme.ts";
 import type { GolferResult } from "~/lib/friendsUi.ts";
 
 /**
@@ -134,7 +134,7 @@ function InviteFriendsSheet({ visible, kind, id, friends, focus = false, close }
 
 const styles = StyleSheet.create({
   plain: { gap: 12 },
-  button: { minHeight: minTap, alignItems: "center", justifyContent: "center", borderRadius: 12, borderWidth: 1, borderColor: colors.goldBright, paddingHorizontal: 16 },
+  button: { minHeight: minTap, alignItems: "center", justifyContent: "center", borderRadius: radius.control, borderWidth: 1, borderColor: colors.goldBright, paddingHorizontal: 16 },
   buttonText: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   toggle: { flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 12 },
   toggleLabel: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
@@ -144,12 +144,12 @@ const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingBottom: 12 },
   title: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
   tabs: { flexDirection: "row", gap: 8, paddingBottom: 12 },
-  tab: { flex: 1, alignItems: "center", paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.15)" },
+  tab: { flex: 1, alignItems: "center", paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: withAlpha(colors.white, 0.15) },
   tabSelected: { borderBottomWidth: 2, borderBottomColor: colors.goldBright },
   tabText: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
   list: { paddingVertical: 12, paddingBottom: 48 },
   invite: { minWidth: 84, minHeight: 36, alignItems: "center", justifyContent: "center", borderRadius: 10, backgroundColor: colors.goldBright, paddingHorizontal: 12 },
   inviteText: { fontFamily: fonts.bold, fontSize: 14, color: colors.maroon900 },
-  done: { backgroundColor: "rgba(251,248,241,0.12)" },
+  done: { backgroundColor: withAlpha(colors.cream, 0.12) },
   doneText: { color: colors.searchFaint },
 });

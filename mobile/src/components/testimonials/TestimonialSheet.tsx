@@ -4,7 +4,7 @@ import { SymbolView } from "expo-symbols";
 import { Button } from "~/components/Button.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { milestoneCopy, PERMISSION_TEXT, QUOTE_MAX, testimonialProblem, type TestimonialMilestone } from "~/lib/testimonialAsk.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 
 /**
  * Milestone headline in white + "Share a Review!" in gold (owner 2026-12-14): a frozen 85% slide-up, nothing scrolls. Stars centered at the top, the review box
@@ -71,7 +71,7 @@ const styles = StyleSheet.create({
   title: { color: colors.cream, fontFamily: fonts.bold, fontSize: 28, textAlign: "center" },
   subtitle: { color: colors.goldBright, fontFamily: fonts.bold, fontSize: 24, textAlign: "center" },
   stars: { flexDirection: "row", justifyContent: "center", gap: 12, paddingVertical: 4 },
-  input: { padding: 14, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: 12, color: colors.cream, backgroundColor: colors.wizardFill, fontFamily: fonts.regular, fontSize: 16 },
+  input: { padding: 14, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, color: colors.cream, backgroundColor: colors.wizardFill, fontFamily: fonts.regular, fontSize: 16 },
   quote: { flex: 1, minHeight: 90 },
   count: { color: colors.wizardMuted, fontFamily: fonts.regular, fontSize: 13, textAlign: "right", marginTop: -4 },
   nameRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },

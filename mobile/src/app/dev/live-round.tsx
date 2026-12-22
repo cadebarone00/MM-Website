@@ -7,7 +7,7 @@ import { SimButton, SimRow, SimulatorShell } from "~/components/dev/SimulatorShe
 import { KINDS, MODES, sample, type Mode } from "~/lib/liveRoundSamples.ts";
 import { SIM_PLAYER, startMockLiveRounds, stopMockLiveRounds, type SimAccess, type SimCommentsMix, type SimDay, type SimSheetState, type SimViewer } from "~/lib/mockLiveRoundServer.ts";
 import type { EngagementSetting } from "@/lib/platform/liveRoundEngagement";
-import { colors, fonts } from "~/lib/theme.ts";
+import { colors, fonts, withAlpha } from "~/lib/theme.ts";
 
 /**
  * Dev only (Building blocks → Simulators → Live round simulator, project_specs.md "Live round sheet", owner 2026-12-07):
@@ -85,8 +85,8 @@ export default function LiveRoundSimulator() {
 
 const styles = StyleSheet.create({
   lock: { flex: 1, paddingHorizontal: 16, paddingTop: 72, alignItems: "center", backgroundColor: "#0b0b0f" },
-  date: { fontFamily: fonts.semibold, fontSize: 18, color: "rgba(255,255,255,0.85)" },
-  clock: { fontFamily: fonts.bold, fontSize: 84, lineHeight: 92, color: "#ffffff", marginBottom: 36 },
+  date: { fontFamily: fonts.semibold, fontSize: 18, color: withAlpha(colors.white, 0.85) },
+  clock: { fontFamily: fonts.bold, fontSize: 84, lineHeight: 92, color: colors.white, marginBottom: 36 },
   notification: { alignSelf: "stretch", flexDirection: "row", gap: 10, padding: 12, borderRadius: 20, backgroundColor: "rgba(245,245,245,0.92)" },
   pressed: { opacity: 0.8 },
   appIcon: { width: 38, height: 38, borderRadius: 9, alignItems: "center", justifyContent: "center", backgroundColor: colors.maroon900 },
@@ -97,5 +97,5 @@ const styles = StyleSheet.create({
   time: { fontSize: 12, color: "#555555" },
   title: { marginTop: 2, fontSize: 15, fontWeight: "600", color: "#111111" },
   body: { fontSize: 15, color: "#333333" },
-  hint: { marginTop: 28, textAlign: "center", fontFamily: fonts.regular, fontSize: 13, lineHeight: 19, color: "rgba(255,255,255,0.6)" },
+  hint: { marginTop: 28, textAlign: "center", fontFamily: fonts.regular, fontSize: 13, lineHeight: 19, color: withAlpha(colors.white, 0.6) },
 });

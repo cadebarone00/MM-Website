@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Animated, Easing, StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
+import { colors } from "~/lib/theme.ts";
 
 /**
  * Weather drawn over the Play box's live sky (project_specs.md "Live sky + real weather on the Play box", part C, owner
@@ -121,6 +122,6 @@ function alpha(hex: string, a: number) {
 
 const styles = StyleSheet.create({
   drop: { position: "absolute", top: 0, width: 1.2, borderRadius: 1, backgroundColor: "#dfe9f3" },
-  flake: { position: "absolute", top: 0, backgroundColor: "#ffffff" },
+  flake: { position: "absolute", top: 0, backgroundColor: colors.white },
   band: { position: "absolute", top: 0, left: 0, right: 0 },
 });

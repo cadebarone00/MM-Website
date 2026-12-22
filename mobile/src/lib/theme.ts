@@ -75,7 +75,8 @@ export const maroonMastersColors = {
   tripPillLine: "rgba(220,196,149,0.6)",
   tripPillFill: "rgba(220,196,149,0.1)",
   tripDotOff: "rgba(251,248,241,0.28)",
-  tripLive: "#ff6b6b",
+  /** Same red as liveText (owner 2026-12-22: one LIVE red). */
+  tripLive: "#ff5a5a",
   tripTileTop: "#4a1525",
   tripTileMid: "#3a0f1c",
   tripTileLow: "#2b0a14",
@@ -102,7 +103,41 @@ export const maroonMastersColors = {
   sheetGlass: "rgba(255,255,255,0.28)",
   sheetGrabber: "rgba(122,79,41,0.5)",
   sheetBackdrop: "rgba(20,4,6,0.55)",
+  // Score colors (DESIGN.md, owner 2026-12-22): ONE red for under par everywhere, gold for even, white for over.
+  scoreUnder: "#ef4444",
+  scoreEven: "#dcc495",
+  scoreOver: "#ffffff",
+  /** LIVE words and dots on a dark page (badge fills and photo rings use liveRed). */
+  liveText: "#ff5a5a",
+  /** Ups and downs on a dark page (Predict prices, money moves, volume bars). */
+  gainOnDark: "#7fd39a",
+  lossOnDark: "#ff9a9a",
+  /** Scoring sheet: a hole with no score yet / no stats yet; a missed fairway or green. */
+  missingScore: "#ef4444",
+  missingStats: "#facc15",
+  shotMiss: "#b52b2b",
+  /** Scoring sheet hole header: the big hole number and its detail line. */
+  sheetNumber: "#fffaf0",
+  sheetDetail: "#e9ddc6",
+  /** The LED video board on Play (GrassLeaderboard, BoardPages). */
+  ledFrame: "#1b1e1d",
+  ledScreen: "#060807",
+  ledTicker: "#ffb547",
+  ledLine: "#303a34",
+  ledInk: "#c9d3cc",
+  black: "#000000",
 } as const;
+
+/**
+ * A see-through version of a theme color: withAlpha(colors.cream, 0.12) → "rgba(251,248,241,0.12)". Use this instead of
+ * typing rgba() by hand, so the green app and the Maroon Masters mod each get their own tint.
+ */
+export function withAlpha(hex: string, alpha: number): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
+}
 
 /** Subtle elevation for the full-width Play and Profile sections. */
 export const sectionShadow = { shadowColor: "#240001", shadowOpacity: 0.18, shadowRadius: 5, shadowOffset: { width: 0, height: 3 }, elevation: 3 } as const;
@@ -157,12 +192,28 @@ export const colors = {
   tripTileTop: "#205841", tripTileMid: "#174631", tripTileLow: "#103526",
   wizardLine: "rgba(226,215,149,0.35)", sheetInk: "#102a20", sheetMuted: "rgba(16,42,32,0.7)",
   sheetLine: "rgba(16,42,32,0.3)", sheetLineSoft: "rgba(16,42,32,0.22)",
+  // Was a maroon-black in the green app (owner 2026-12-22: maroon only inside Maroon Masters).
+  sheetBackdrop: "rgba(3,16,11,0.55)",
+  scoreEven: "#ede3ad",
 } as const;
 
 export const lift = { ...maroonMastersLift, page: colors.darkBackground, shineTop: "#205440", shineBottom: "#174330", goldLine: "rgba(237,227,173,0.7)" } as const;
 
-/** Rounded corners used everywhere. */
-export const radius = { card: 16, control: 12, close: 10, pill: 999 } as const;
+/**
+ * Rounded corners used everywhere (DESIGN.md "Shapes"). Corners that follow a size (a circle = size / 2) stay computed.
+ * mark = score-mark boxes; chip = rank chips / small tiles; toast; predict = Predict cards; matchGlass = match boxes;
+ * sheet = slide-up top corners; glassSheet = glass slide-ups.
+ */
+export const radius = { mark: 2, chip: 8, close: 10, control: 12, toast: 14, card: 16, predict: 18, matchGlass: 22, sheet: 24, glassSheet: 34, pill: 999 } as const;
+
+/**
+ * Font sizes in use (DESIGN.md "Typography"). Many screens keep owner-tuned in-between sizes on purpose; use these for new
+ * work and swap a raw number only when it's exactly equal.
+ */
+export const textSize = { micro: 10, caption: 12, small: 13, label: 14, row: 15, body: 16, title: 17, lead: 20, headline: 22, display: 28, hero: 34 } as const;
+
+/** Motion (DESIGN.md "Icons and motion"): the standard settle spring and three durations (ms). */
+export const motion = { spring: { damping: 22, stiffness: 240 }, quick: 180, base: 220, slow: 250 } as const;
 
 /** Smallest tap target (Apple's 44pt rule). */
 export const minTap = 44;

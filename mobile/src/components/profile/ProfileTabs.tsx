@@ -1,4 +1,5 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
+import { ScoreMark } from "~/components/round/Leaderboard.tsx";
 import { SymbolView } from "expo-symbols";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
@@ -15,7 +16,6 @@ import { Button } from "~/components/Button.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { nineHolePairs } from "@/lib/platform/playerRounds";
-import { scoreMark } from "@/lib/platform/roundBoard";
 import { roundStats } from "@/lib/profile/roundStats";
 import { catalogStatsEvents, type StatsCatalogItem, type StatsEvent, type StatsEventKind } from "@/lib/profile/statsEvents";
 import type { GolfTripSummary } from "@/lib/platform/golfTripCreate";
@@ -31,7 +31,7 @@ import type { TrendMoney } from "@/lib/profile/roundTrend";
 import type { ProfileHistoryRound, ProfileModel, ProfileTrip } from "~/lib/profileTypes.ts";
 import { profileDay, roundsLabel, roundToPar, roundOrigin, sheetDifferential, signedHandicap, underScore } from "~/lib/profileUi.ts";
 import { filteredProfileRounds, roundFilterOptions, type RoundCategory } from "~/lib/roundsFilters.ts";
-import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
+import { colors, fonts, gutter, radius, withAlpha } from "~/lib/theme.ts";
 
 /** A trip's link on a profile ("/golf-trips/<id>" or "?id=") → the app's trip screen. */
 function tripIdFrom(href: string): string | null {
@@ -270,13 +270,9 @@ export function RoundSheet({ round, name, pair, onClose, canChange, onChanged }:
   );
 }
 
+/** The one score mark (owner 2026-12-22, DESIGN.md). */
 function Mark({ value, par }: { value: number; par: number }) {
-  const mark = scoreMark(value - par);
-  const text = <Text style={styles.markText}>{value}</Text>;
-  if (mark === "par") return text;
-  const round = mark === "birdie" || mark === "eagle";
-  const inner = <View style={[styles.mark, round ? styles.circle : styles.square]}>{text}</View>;
-  return mark === "eagle" || mark === "double" ? <View style={[styles.markOuter, round ? styles.circleOuter : styles.squareOuter]}>{inner}</View> : inner;
+  return <ScoreMark value={value} par={par} size={20} fontSize={12} color={colors.white} />;
 }
 
 function Line({ head, cells, total, faint = false }: { head: string; cells: string[]; total: string; faint?: boolean }) {
@@ -447,26 +443,26 @@ const styles = StyleSheet.create({
   filterOptionTextOn: { color: colors.goldBright },
   roundCard: { paddingHorizontal: gutter, paddingVertical: 12, flexDirection: "row", gap: 12, alignItems: "center" },
   roundPills: { flexDirection: "row", gap: 8 },
-  roundPill: { flex: 1, minHeight: 36, alignItems: "center", justifyContent: "center", borderRadius: 10, backgroundColor: "rgba(251,248,241,0.12)" },
+  roundPill: { flex: 1, minHeight: 36, alignItems: "center", justifyContent: "center", borderRadius: 10, backgroundColor: withAlpha(colors.cream, 0.12) },
   roundPillText: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
   headingGap: { marginTop: 28 },
-  muted: { marginTop: 8, fontFamily: fonts.regular, fontSize: 15, color: "rgba(251,248,241,0.7)" },
-  row: { paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(251,248,241,0.1)" },
+  muted: { marginTop: 8, fontFamily: fonts.regular, fontSize: 15, color: withAlpha(colors.cream, 0.7) },
+  row: { paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.cream, 0.1) },
   roundRow: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
   rowTitle: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream, flexShrink: 1 },
-  rowSub: { marginTop: 2, fontFamily: fonts.regular, fontSize: 14, color: "rgba(251,248,241,0.7)" },
+  rowSub: { marginTop: 2, fontFamily: fonts.regular, fontSize: 14, color: withAlpha(colors.cream, 0.7) },
   roundTitle: { flexDirection: "row", alignItems: "center", gap: 8 },
-  letter: { width: 20, height: 20, borderRadius: 10, borderWidth: 1, borderColor: "rgba(201,168,110,0.6)", alignItems: "center", justifyContent: "center" },
+  letter: { width: 20, height: 20, borderRadius: 10, borderWidth: 1, borderColor: withAlpha(colors.gold, 0.6), alignItems: "center", justifyContent: "center" },
   letterText: { fontFamily: fonts.capsBold, fontSize: 11, color: colors.avatarGold },
   score: { alignItems: "flex-end" },
   scoreText: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
-  scoreSub: { fontFamily: fonts.regular, fontSize: 12, color: "rgba(251,248,241,0.55)" },
+  scoreSub: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.cream, 0.55) },
   sheet: { flex: 1, backgroundColor: colors.maroon900 },
   sheetTop: { flexDirection: "row", alignItems: "center", gap: 10, padding: gutter },
   sheetTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
   sheetBody: { paddingHorizontal: gutter, paddingBottom: 40, gap: 12 },
-  card: { borderRadius: radius.control, borderWidth: 1, borderColor: "rgba(251,248,241,0.15)" },
-  line: { flexDirection: "row", alignItems: "center", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(251,248,241,0.12)" },
+  card: { borderRadius: radius.control, borderWidth: 1, borderColor: withAlpha(colors.cream, 0.15) },
+  line: { flexDirection: "row", alignItems: "center", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: withAlpha(colors.cream, 0.12) },
   lineHead: { width: 52, paddingVertical: 8, paddingLeft: 8, fontFamily: fonts.semibold, fontSize: 12, color: colors.white },
   cell: { width: 30, paddingVertical: 8, textAlign: "center", fontFamily: fonts.regular, fontSize: 12, color: colors.white },
   cellBox: { width: 30, height: 32, alignItems: "center", justifyContent: "center" },
@@ -477,28 +473,28 @@ const styles = StyleSheet.create({
   circle: { borderRadius: 11 },
   square: { borderRadius: 2 },
   markOuter: { padding: 1.5, borderWidth: 1, borderColor: colors.white },
-  circleOuter: { borderRadius: 14 },
+  circleOuter: { borderRadius: radius.toast },
   squareOuter: { borderRadius: 3 },
-  cellPicked: { borderRadius: 6, backgroundColor: "rgba(201,168,110,0.35)" },
-  stepper: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: radius.control, borderWidth: 1, borderColor: "rgba(251,248,241,0.15)" },
+  cellPicked: { borderRadius: 6, backgroundColor: withAlpha(colors.gold, 0.35) },
+  stepper: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: radius.control, borderWidth: 1, borderColor: withAlpha(colors.cream, 0.15) },
   stepperLabel: { flex: 1, fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
-  stepBtn: { width: 44, height: 44, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(251,248,241,0.12)" },
+  stepBtn: { width: 44, height: 44, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: withAlpha(colors.cream, 0.12) },
   stepText: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
   stepValue: { minWidth: 28, textAlign: "center", fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
   problem: { fontFamily: fonts.regular, fontSize: 14, color: colors.error },
   changeRow: { flexDirection: "row", gap: 10, marginTop: 8 },
   snap: { flex: 1, gap: 6 },
   snapTitle: { fontFamily: fonts.semibold, fontSize: 14, color: colors.avatarGold },
-  snapPill: { flexDirection: "row", borderRadius: radius.control, borderWidth: 1, borderColor: "rgba(251,248,241,0.15)" },
+  snapPill: { flexDirection: "row", borderRadius: radius.control, borderWidth: 1, borderColor: withAlpha(colors.cream, 0.15) },
   snapItem: { flex: 1, alignItems: "center", paddingVertical: 10 },
-  snapLabel: { fontFamily: fonts.regular, fontSize: 12, color: "rgba(251,248,241,0.7)" },
+  snapLabel: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.cream, 0.7) },
   snapValue: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   stats: { gap: 12 },
   statsFilters: { flexDirection: "row", gap: 6, marginHorizontal: gutter },
   // Same lifted box + thin gold line as the Rounds tab filters; the picked one = gold text (owner 2026-12-10).
   statsFilter: { flex: 1 },
   statsFilterInside: { minHeight: 38, alignItems: "center", justifyContent: "center" },
-  statsFilterText: { fontFamily: fonts.capsBold, fontSize: 12, color: "rgba(251,248,241,0.6)" },
+  statsFilterText: { fontFamily: fonts.capsBold, fontSize: 12, color: withAlpha(colors.cream, 0.6) },
   statsFilterTextOn: { color: colors.avatarGold },
   statsEvents: { marginHorizontal: gutter, gap: 10 },
   statsYear: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream, marginTop: 10, marginBottom: 8 },
@@ -511,10 +507,10 @@ const styles = StyleSheet.create({
   statsDetailBack: { fontFamily: fonts.bold, fontSize: 16, color: colors.avatarGold },
   statsDetailTitle: { flex: 1, textAlign: "center", fontFamily: fonts.bold, fontSize: 19, color: colors.cream },
   statsDetailContent: { padding: gutter, paddingBottom: 40 },
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: "rgba(251,248,241,0.15)" },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: withAlpha(colors.cream, 0.15) },
   statRow: { flexDirection: "row", paddingVertical: 12 },
   statItem: { flex: 1, alignItems: "center", gap: 4 },
-  statLabel: { fontFamily: fonts.regular, fontSize: 12, color: "rgba(251,248,241,0.7)" },
+  statLabel: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.cream, 0.7) },
   statValue: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
   whiteCard: { gap: 12, padding: gutter },
   cardHeading: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 1.4, color: colors.avatarGold },
@@ -522,14 +518,14 @@ const styles = StyleSheet.create({
   meterHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
   meterLabel: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   meterValue: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
-  meterTrack: { height: 10, borderRadius: 5, overflow: "hidden", backgroundColor: "rgba(251,248,241,0.12)" },
+  meterTrack: { height: 10, borderRadius: 5, overflow: "hidden", backgroundColor: withAlpha(colors.cream, 0.12) },
   meterFill: { height: "100%", borderRadius: 5, backgroundColor: colors.avatarGold },
-  meterNote: { fontFamily: fonts.regular, fontSize: 12, color: "rgba(251,248,241,0.6)" },
-  putting: { flexDirection: "row", paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(251,248,241,0.12)" },
+  meterNote: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.cream, 0.6) },
+  putting: { flexDirection: "row", paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.cream, 0.12) },
   puttItem: { flex: 1, alignItems: "center" },
-  puttLabel: { fontFamily: fonts.regular, fontSize: 12, color: "rgba(251,248,241,0.7)" },
+  puttLabel: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.cream, 0.7) },
   puttValue: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
-  courseRow: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(251,248,241,0.12)" },
+  courseRow: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.cream, 0.12) },
   courseName: { flex: 1, fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
-  courseSub: { fontFamily: fonts.regular, fontSize: 14, color: "rgba(251,248,241,0.7)" },
+  courseSub: { fontFamily: fonts.regular, fontSize: 14, color: withAlpha(colors.cream, 0.7) },
 });

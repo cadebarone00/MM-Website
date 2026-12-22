@@ -1,7 +1,8 @@
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { minusSign } from "~/lib/playBoxLook.ts";
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { standoutPlays, type TripRound } from "@/lib/platform/tripInsights";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, withAlpha, radius } from "~/lib/theme.ts";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { RoundSheetSlider, Scorecard } from "~/components/RoundRecap.tsx";
 import { ScoreMark } from "~/components/round/Leaderboard.tsx";
@@ -14,7 +15,7 @@ export type StatDetail =
   | { kind: "holes"; title: string; course: string; from: number; to: number }
   | { kind: "round"; title: string; index: number };
 
-const toPar = (n: number) => n === 0 ? "E" : n > 0 ? `+${n}` : String(n);
+const toPar = (n: number) => n === 0 ? "E" : n > 0 ? `+${n}` : minusSign(String(n));
 
 export function TripStatDetail({ detail, rounds, nameOf, onClose }: { detail: StatDetail; rounds: TripRound[]; nameOf: (id: string) => string; onClose: () => void }) {
   if (detail.kind === "round") {
@@ -81,8 +82,8 @@ const styles = StyleSheet.create({
   player2: { fontFamily: fonts.semibold, fontSize: 17, color: colors.cream },
   flex: { flex: 1 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 10 },
-  player: { minHeight: 48, paddingVertical: 4, borderRadius: 8 },
-  stripe: { backgroundColor: "rgba(255,255,255,0.05)" },
+  player: { minHeight: 48, paddingVertical: 4, borderRadius: radius.chip },
+  stripe: { backgroundColor: withAlpha(colors.white, 0.05) },
   course: { marginBottom: 4, fontFamily: fonts.semibold, fontSize: 14, color: colors.goldBright },
   cells: { flexDirection: "row", justifyContent: "space-evenly" },
   cell: { width: 44, alignItems: "center" },

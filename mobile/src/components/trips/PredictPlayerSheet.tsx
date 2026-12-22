@@ -7,7 +7,7 @@ import { ScrollView } from "~/components/ScrollView.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
 import { apiGet } from "~/lib/api.ts";
 import type { MyProfileReply, ProfileModel } from "~/lib/profileTypes.ts";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, withAlpha } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
 type UserReply = { status: "not-found" } | { status: "self" } | { status: "ok"; profile: ProfileModel };
@@ -83,8 +83,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   name: { flex: 1, fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
   pageTitle: { paddingHorizontal: gutter, paddingBottom: 8, fontFamily: fonts.semibold, fontSize: 13, letterSpacing: 1, color: colors.avatarGold },
   dots: { flexDirection: "row", justifyContent: "center", gap: 8, paddingVertical: 12 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "rgba(0,0,0,0.3)" },
-  dotOn: { backgroundColor: "#000" },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: withAlpha(colors.black, 0.3) },
+  dotOn: { backgroundColor: colors.black },
   flex: { flex: 1 },
   content: { paddingBottom: 40, gap: 12 },
   quiet: { marginTop: 40, textAlign: "center", fontFamily: fonts.regular, fontSize: 15, color: colors.searchMuted },

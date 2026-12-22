@@ -7,7 +7,7 @@ import { shortTripDate } from "@/lib/platform/golfTripDraft";
 import type { PlaceLocation, PlaceSuggestion } from "@/lib/platform/location/types";
 import { apiJson } from "~/lib/api.ts";
 import { monthGrid, monthTitle, rangeTap, type DayRange } from "~/lib/tripBuilderUi.ts";
-import { colors, fonts, minTap, radius } from "~/lib/theme.ts";
+import { colors, fonts, minTap, radius, withAlpha } from "~/lib/theme.ts";
 
 const tick = () => { Haptics.selectionAsync().catch(() => {}); };
 
@@ -200,7 +200,7 @@ const styles = StyleSheet.create({
   dayDotSmall: { width: 32, height: 32, borderRadius: 16 },
   calendarSmall: { paddingVertical: 6 },
   monthRowSmall: { marginBottom: 2 },
-  dayInside: { backgroundColor: "rgba(201,168,110,0.22)" },
+  dayInside: { backgroundColor: withAlpha(colors.gold, 0.22) },
   dayEdge: { backgroundColor: colors.gold },
   dayText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   dayTextEdge: { color: colors.maroon900 },

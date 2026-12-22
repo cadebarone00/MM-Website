@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
   // 12pt under the Play box scene (owner 2026-12-12); room under them for the slab.
   halves: { flexDirection: "row", gap: gutter, marginTop: 12, marginBottom: HALVES_BELOW },
   // A deeper shadow than a normal lifted box, on top of LiftedBox's own two.
-  half: { flex: 1, shadowColor: "#000", shadowOpacity: 0.65, shadowRadius: 22, shadowOffset: { width: 0, height: 14 }, elevation: 14 },
+  half: { flex: 1, shadowColor: colors.black, shadowOpacity: 0.65, shadowRadius: 22, shadowOffset: { width: 0, height: 14 }, elevation: 14 },
   // Pushed past the screen edge so the outer rounded corners are hidden: the box looks like it comes out of the side.
   halfLeft: { marginLeft: -OFF_EDGE },
   halfRight: { marginRight: -OFF_EDGE },

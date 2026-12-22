@@ -13,7 +13,7 @@ import { markActivitySeen } from "~/lib/useActivityBadge.ts";
 import type { ProfileHistoryRound } from "~/lib/profileTypes.ts";
 import { ROUND_LETTER } from "~/lib/profileUi.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, withAlpha } from "~/lib/theme.ts";
 
 const LETTER: Record<Exclude<ActivityItem["kind"], "round" | "friend" | "invite">, string> = { trip: "T", league: "L", tourney: "C" };
 
@@ -80,12 +80,12 @@ const styles = StyleSheet.create({
   gutter: { paddingHorizontal: gutter },
   content: { paddingHorizontal: gutter, paddingBottom: 120, paddingTop: 8 },
   quiet: { marginTop: 40, textAlign: "center", fontFamily: fonts.regular, fontSize: 15, color: colors.searchMuted },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(251,248,241,0.15)" },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: withAlpha(colors.cream, 0.15) },
   pressed: { opacity: 0.7 },
-  badge: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: "rgba(201,168,110,0.6)", alignItems: "center", justifyContent: "center" },
+  badge: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: withAlpha(colors.gold, 0.6), alignItems: "center", justifyContent: "center" },
   badgeText: { fontFamily: fonts.capsBold, fontSize: 13, color: colors.avatarGold },
   flex: { flex: 1 },
   title: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
-  label: { marginTop: 2, fontFamily: fonts.regular, fontSize: 13, color: "rgba(251,248,241,0.65)" },
-  when: { fontFamily: fonts.regular, fontSize: 12, color: "rgba(251,248,241,0.5)" },
+  label: { marginTop: 2, fontFamily: fonts.regular, fontSize: 13, color: withAlpha(colors.cream, 0.65) },
+  when: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.cream, 0.5) },
 });

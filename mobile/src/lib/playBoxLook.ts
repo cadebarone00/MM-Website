@@ -39,6 +39,11 @@ export type PlayBoxLines = {
   button: PlayBoxButton;
 };
 
+/** A to-par label for the screen: "-2" → "−2" (a real minus sign). Data keeps the plain hyphen; only the display changes. */
+export function minusSign(label: string): string {
+  return label.replace(/^-(?=\d)/, "−");
+}
+
 /** −2, E, +3 (a real minus sign, like a leaderboard). */
 export function formatToPar(toPar: number): string {
   if (toPar === 0) return "E";

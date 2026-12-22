@@ -12,7 +12,7 @@ import { TournamentDocuments } from "~/components/tourneys/TournamentDocuments.t
 import { TournamentTeeEditor } from "~/components/tourneys/TournamentTeeEditor.tsx";
 import { apiJson, shareUrl } from "~/lib/api.ts";
 import { useAuth } from "~/lib/auth.tsx";
-import { colors, fonts } from "~/lib/theme.ts";
+import { colors, fonts, withAlpha, radius } from "~/lib/theme.ts";
 import { saveTournamentSettings } from "~/lib/tournamentSettingsSave.ts";
 
 export function TournamentSettings({ tournament, reload, onDeleted }: { tournament: CodeTournament; reload: () => Promise<boolean>; onDeleted: () => void }) {
@@ -90,4 +90,4 @@ export function TournamentSettings({ tournament, reload, onDeleted }: { tourname
   </View>;
 }
 function Button({ label, disabled, selected, onPress, icon }: { label: string; disabled: boolean; selected?: boolean; onPress: () => void; icon?: SFSymbol }) { return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled, selected: !!selected }} disabled={disabled} onPress={onPress} style={[styles.button, icon && styles.iconRow, selected && styles.selected, disabled && { opacity: 0.4 }]}>{icon && <SymbolView name={icon} size={15} weight="semibold" tintColor={colors.cream} />}<Text style={styles.text}>{label}</Text></Pressable>; }
-const styles = StyleSheet.create({ panel: { gap: 12, borderTopWidth: 1, borderTopColor: colors.avatarGold, paddingTop: 16 }, heading: { fontFamily: fonts.bold, color: colors.avatarGold, fontSize: 18 }, text: { fontFamily: fonts.regular, color: colors.cream, fontSize: 15 }, row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }, button: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.35)", backgroundColor: "rgba(251,248,241,0.1)" }, iconRow: { flexDirection: "row", alignItems: "center", gap: 6 }, selected: { backgroundColor: "rgba(227,194,127,0.25)", borderColor: colors.goldBright }, input: { backgroundColor: colors.white, color: colors.maroon900, padding: 12, borderRadius: 10 } });
+const styles = StyleSheet.create({ panel: { gap: 12, borderTopWidth: 1, borderTopColor: colors.avatarGold, paddingTop: 16 }, heading: { fontFamily: fonts.bold, color: colors.avatarGold, fontSize: 18 }, text: { fontFamily: fonts.regular, color: colors.cream, fontSize: 15 }, row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }, button: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.cream, 0.35), backgroundColor: withAlpha(colors.cream, 0.1) }, iconRow: { flexDirection: "row", alignItems: "center", gap: 6 }, selected: { backgroundColor: withAlpha(colors.goldBright, 0.25), borderColor: colors.goldBright }, input: { backgroundColor: colors.white, color: colors.maroon900, padding: 12, borderRadius: 10 } });

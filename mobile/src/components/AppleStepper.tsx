@@ -1,7 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { SymbolView } from "expo-symbols";
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
-import { colors } from "~/lib/theme.ts";
+import { colors, withAlpha } from "~/lib/theme.ts";
 
 /**
  * Apple's stepper (native iOS step 2, owner 2026-12-16): one grey rounded pill split into − | +, like iPhone Settings.
@@ -23,15 +23,15 @@ export function AppleStepper({ label, onMinus, onPlus, minusDisabled = false, pl
   </View>;
 }
 
-const DIM = "rgba(251,248,241,0.3)";
+const DIM = withAlpha(colors.cream, 0.3);
 const styles = StyleSheet.create({
   // Apple's stepper: 94 × 32, 8pt corners, grey fill, a thin line between the halves.
   pill: { flexDirection: "row", alignItems: "center", width: 94, height: 32, borderRadius: 8, backgroundColor: "rgba(118,118,128,0.24)", overflow: "hidden" },
   pillSmall: { width: 80, height: 28 },
   half: { flex: 1, height: 32, alignItems: "center", justifyContent: "center" },
   halfSmall: { height: 28 },
-  pressed: { backgroundColor: "rgba(255,255,255,0.12)" },
-  divider: { width: StyleSheet.hairlineWidth * 2, height: 18, backgroundColor: "rgba(251,248,241,0.25)" },
+  pressed: { backgroundColor: withAlpha(colors.white, 0.12) },
+  divider: { width: StyleSheet.hairlineWidth * 2, height: 18, backgroundColor: withAlpha(colors.cream, 0.25) },
   dividerSmall: { height: 15 },
   dim: { opacity: 0.5 },
 });

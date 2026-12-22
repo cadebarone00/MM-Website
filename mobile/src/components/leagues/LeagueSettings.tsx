@@ -19,7 +19,7 @@ import { WizardChoices, WizardNote } from "~/components/setup/Wizard.tsx";
 import { cleanGroups, dayLabel, movePlayer, timeDate, timeText } from "~/lib/leaguesUi.ts";
 import { dayDate, dayText } from "~/lib/setupHelpers.ts";
 import type { Act, LeagueReply } from "~/lib/useLeague.ts";
-import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
+import { colors, fonts, gutter, radius, withAlpha } from "~/lib/theme.ts";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 
 type Settings = Partial<Pick<League, "scoring" | "skins" | "pairs">>;
@@ -265,15 +265,15 @@ const styles = StyleSheet.create({
   // Trip Settings' organizer tabs and bottom buttons (components/trips/TripSettings.tsx).
   tabs: { flexDirection: "row", paddingHorizontal: gutter, marginTop: 4, marginBottom: 2 },
   tab: { flex: 1, height: 34, marginHorizontal: 2, borderRadius: radius.control, borderWidth: 1.5, borderColor: "transparent", alignItems: "center", justifyContent: "center" },
-  tabOn: { borderColor: colors.avatarGold, backgroundColor: "rgba(220,196,149,0.08)" },
-  tabText: { fontFamily: fonts.capsBold, fontSize: 15, color: "rgba(251,248,241,0.6)" },
+  tabOn: { borderColor: colors.avatarGold, backgroundColor: withAlpha(colors.avatarGold, 0.08) },
+  tabText: { fontFamily: fonts.capsBold, fontSize: 15, color: withAlpha(colors.cream, 0.6) },
   tabTextOn: { color: colors.avatarGold },
-  bottomButtons: { flexDirection: "row", gap: 10, paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 28, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(220,196,149,0.25)" },
+  bottomButtons: { flexDirection: "row", gap: 10, paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 28, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.avatarGold, 0.25) },
   bottomButton: { flex: 1, minHeight: 48, borderRadius: radius.control, borderWidth: 1, borderColor: colors.avatarGold, alignItems: "center", justifyContent: "center" },
   bottomText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
-  bottomDanger: { borderColor: "#ff9b9b" },
-  bottomDangerText: { color: "#ff9b9b" },
-  info: { minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(220,196,149,0.25)" },
+  bottomDanger: { borderColor: colors.errorOnMaroon },
+  bottomDangerText: { color: colors.errorOnMaroon },
+  info: { minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: withAlpha(colors.avatarGold, 0.25) },
   infoLabel: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   infoValue: { fontFamily: fonts.regular, fontSize: 15, color: colors.wizardMuted },
   section: { gap: 10 },

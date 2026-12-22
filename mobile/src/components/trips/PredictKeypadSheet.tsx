@@ -5,12 +5,12 @@ import { SheetGrabber } from "~/components/SheetGrabber.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { useDragToClose } from "~/components/dragToClose.ts";
 import { GlassBacking, useGlass } from "~/components/Glass.tsx";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, radius, withAlpha } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
 export interface KeypadLeg { name: string; bet: string; price: number }
 
-const UP = "#7fd39a";
+const UP = defaultColors.gainOnDark;
 const white = (a: number) => `rgba(255,255,255,${a})`;
 const coins = (n: number) => Math.round(n).toLocaleString();
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "Max", "0", "⌫"] as const;
@@ -97,31 +97,31 @@ export function PredictKeypadSheet({ title, legs, balance, busy, error, format, 
 }
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
-  overlay: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.5)" },
-  sheet: { paddingHorizontal: gutter, paddingBottom: gutter, gap: 10, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: colors.maroon900, borderTopWidth: 1, borderColor: white(0.12) },
-  glassSheet: { backgroundColor: "transparent", borderTopLeftRadius: 34, borderTopRightRadius: 34, overflow: "hidden", borderTopWidth: StyleSheet.hairlineWidth, borderColor: white(0.22) },
+  overlay: { flex: 1, justifyContent: "flex-end", backgroundColor: withAlpha(colors.black, 0.5) },
+  sheet: { paddingHorizontal: gutter, paddingBottom: gutter, gap: 10, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, backgroundColor: colors.maroon900, borderTopWidth: 1, borderColor: white(0.12) },
+  glassSheet: { backgroundColor: "transparent", borderTopLeftRadius: radius.glassSheet, borderTopRightRadius: radius.glassSheet, overflow: "hidden", borderTopWidth: StyleSheet.hairlineWidth, borderColor: white(0.22) },
   grabArea: { minHeight: 28, alignItems: "center", justifyContent: "center" },
   grab: { width: 36, height: 4, borderRadius: 2, backgroundColor: white(0.3) },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   title: { flex: 1, fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.8, color: white(0.55) },
   pick: { flexDirection: "row", alignItems: "center", gap: 12 },
   pickName: { flex: 1, fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
-  pickPrice: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, backgroundColor: "rgba(127,211,154,0.14)", borderWidth: 1, borderColor: "rgba(127,211,154,0.5)" },
+  pickPrice: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.close, backgroundColor: "rgba(127,211,154,0.14)", borderWidth: 1, borderColor: "rgba(127,211,154,0.5)" },
   pickPriceText: { fontFamily: fonts.bold, fontSize: 18, color: "#bff0cd", fontVariant: ["tabular-nums"] },
-  legs: { borderRadius: 12, borderWidth: 1, borderColor: white(0.12), paddingHorizontal: 12 },
+  legs: { borderRadius: radius.control, borderWidth: 1, borderColor: white(0.12), paddingHorizontal: 12 },
   legRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: white(0.1) },
   legTotal: { borderBottomWidth: 0 },
   legName: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   legBet: { fontFamily: fonts.regular, fontSize: 12, color: white(0.55) },
   legPrice: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream, fontVariant: ["tabular-nums"] },
-  amount: { flexDirection: "row", alignItems: "baseline", justifyContent: "center", gap: 8, minHeight: 64, borderRadius: 14, borderWidth: 1.5, borderColor: white(0.2), backgroundColor: "rgba(0,0,0,0.25)", paddingVertical: 8 },
+  amount: { flexDirection: "row", alignItems: "baseline", justifyContent: "center", gap: 8, minHeight: 64, borderRadius: radius.toast, borderWidth: 1.5, borderColor: white(0.2), backgroundColor: withAlpha(colors.black, 0.25), paddingVertical: 8 },
   amountOver: { borderColor: colors.errorOnMaroon },
   amountText: { fontFamily: fonts.bold, fontSize: 36, color: colors.cream, fontVariant: ["tabular-nums"] },
   amountUnit: { fontFamily: fonts.semibold, fontSize: 13, color: white(0.5) },
   summary: { flexDirection: "row", justifyContent: "space-between" },
   small: { fontFamily: fonts.regular, fontSize: 14, color: white(0.7) },
   keypad: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 8 },
-  key: { width: "32%", height: 52, borderRadius: 12, backgroundColor: white(0.08), alignItems: "center", justifyContent: "center" },
+  key: { width: "32%", height: 52, borderRadius: radius.control, backgroundColor: white(0.08), alignItems: "center", justifyContent: "center" },
   keyPressed: { backgroundColor: white(0.2) },
   keyText: { fontFamily: fonts.bold, fontSize: 24, color: colors.cream },
   keySmall: { fontFamily: fonts.bold, fontSize: 15, letterSpacing: 0.6 },

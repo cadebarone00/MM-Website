@@ -19,7 +19,7 @@ import {
   simStartBirthday, type SimPerson, type SimProblem, type SimScreen,
 } from "~/lib/signupSim.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
-import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
+import { colors, fonts, gutter, radius, withAlpha } from "~/lib/theme.ts";
 
 /** How long a pretend server call "takes", so the loading words (Sending code…, Saving…) show like the real thing. */
 const WAIT_MS = 700;
@@ -370,16 +370,16 @@ function Forgot({ sim, setEmail }: Props) {
 const styles = StyleSheet.create({
   legal: { fontFamily: fonts.semibold, color: colors.goldBright, textDecorationLine: "underline" },
   boxes: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
-  box: { flex: 1, aspectRatio: 0.82, maxHeight: 64, alignItems: "center", justifyContent: "center", borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.35)", backgroundColor: "rgba(251,248,241,0.07)" },
+  box: { flex: 1, aspectRatio: 0.82, maxHeight: 64, alignItems: "center", justifyContent: "center", borderRadius: radius.toast, borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.cream, 0.35), backgroundColor: withAlpha(colors.cream, 0.07) },
   current: { borderColor: colors.goldBright, borderWidth: 2 },
   digit: { fontFamily: fonts.bold, fontSize: 26, color: colors.cream },
   hidden: { position: "absolute", opacity: 0, width: 1, height: 1 },
   simHint: { marginTop: 8, fontFamily: fonts.capsSemibold, fontSize: 12, color: colors.avatarGold, textAlign: "center" },
-  wheel: { borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.35)", backgroundColor: "rgba(251,248,241,0.05)", overflow: "hidden" },
-  dateBox: { minHeight: 54, justifyContent: "center", paddingHorizontal: 14, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.35)", backgroundColor: "rgba(251,248,241,0.07)" },
+  wheel: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.cream, 0.35), backgroundColor: withAlpha(colors.cream, 0.05), overflow: "hidden" },
+  dateBox: { minHeight: 54, justifyContent: "center", paddingHorizontal: 14, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.cream, 0.35), backgroundColor: withAlpha(colors.cream, 0.07) },
   dateValue: { fontFamily: fonts.semibold, fontSize: 17, color: colors.cream },
   placeholder: { color: colors.wizardMuted },
-  tile: { alignSelf: "center", width: 200, height: 200, borderRadius: 100, alignItems: "center", justifyContent: "center", gap: 8, overflow: "hidden", borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(227,194,127,0.6)", backgroundColor: "rgba(251,248,241,0.05)" },
+  tile: { alignSelf: "center", width: 200, height: 200, borderRadius: 100, alignItems: "center", justifyContent: "center", gap: 8, overflow: "hidden", borderWidth: 1, borderStyle: "dashed", borderColor: withAlpha(colors.goldBright, 0.6), backgroundColor: withAlpha(colors.cream, 0.05) },
   photo: { width: "100%", height: "100%", borderRadius: radius.pill },
   tap: { fontFamily: fonts.semibold, fontSize: 14, color: colors.wizardMuted },
   cards: { gap: 12 },

@@ -22,7 +22,8 @@ import { StateSlot } from "~/components/StateSlot.tsx";
 import { apiGet, apiJson, assetUrl } from "~/lib/api.ts";
 import { uploadProfilePhoto } from "~/lib/shrinkPhoto.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
-import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { showToast } from "~/components/Toast.tsx";
+import { colors, fonts, gutter, minTap, radius, withAlpha } from "~/lib/theme.ts";
 
 type Gender = (typeof GENDERS)[number]["value"];
 /** What GET /api/app/profile?view=edit sends (website EditProfileInitial). */
@@ -95,7 +96,7 @@ function EditForm({ initial }: { initial: Initial }) {
   // A pop-up as well as the red line: the red line sits at the bottom of the page, under the keyboard while typing a bio.
   function showSaveError(message: string) {
     setError(message);
-    Alert.alert("Didn't save", message);
+    showToast(`Didn't save. ${message}`);
   }
   const back = () => dirty ? Alert.alert("Discard changes?", "Your changes to name, username, bio or gender won't be saved.", [
     { text: "Keep editing", style: "cancel" }, { text: "Discard", style: "destructive", onPress: () => router.back() },
@@ -104,7 +105,7 @@ function EditForm({ initial }: { initial: Initial }) {
   async function pickPhoto() {
     let result: ImagePicker.ImagePickerResult;
     try { result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, aspect: [1, 1], quality: 0.8 }); }
-    catch { Alert.alert("Couldn’t open photo", "Please try choosing your photo again."); return; }
+    catch { showToast("Couldn’t open photo. Please try choosing your photo again."); return; }
     if (result.canceled || !result.assets[0]) return;
     const asset = result.assets[0];
     setPhotoChoice({ uri: asset.uri, name: asset.fileName, type: asset.mimeType });
@@ -116,7 +117,7 @@ function EditForm({ initial }: { initial: Initial }) {
     const reply = await uploadProfilePhoto(choice);
     setBusy(null); setPendingPhoto(null);
     if (reply.ok) setPhotoUrl(reply.url ?? choice.uri);
-    else { setError(reply.error); Alert.alert("Photo didn't upload", reply.error); }
+    else { setError(reply.error); showToast(`Photo didn't upload. ${reply.error}`); }
   }
   async function removePhoto() {
     setBusy("photo"); setError("");
@@ -344,14 +345,14 @@ function LiveEngagementChoice({ visibility }: { visibility: RoundsVisibility }) 
 }
 
 const styles = StyleSheet.create({
-  previewBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.65)", justifyContent: "center", paddingHorizontal: 24 },
+  previewBackdrop: { flex: 1, backgroundColor: withAlpha(colors.black, 0.65), justifyContent: "center", paddingHorizontal: 24 },
   previewCard: { borderRadius: 22, padding: 24, alignItems: "center", gap: 20, backgroundColor: colors.darkBackground, borderWidth: 1, borderColor: colors.wizardLine },
   previewTitle: { fontFamily: fonts.bold, color: colors.cream, fontSize: 22 },
   previewPhoto: { width: 220, height: 220, borderRadius: 110, borderWidth: 2, borderColor: colors.avatarGold },
   previewActions: { flexDirection: "row", gap: 12, alignSelf: "stretch" },
-  previewCancel: { flex: 1, minHeight: 48, justifyContent: "center", alignItems: "center", borderRadius: 12, borderWidth: 1, borderColor: colors.wizardLine },
+  previewCancel: { flex: 1, minHeight: 48, justifyContent: "center", alignItems: "center", borderRadius: radius.control, borderWidth: 1, borderColor: colors.wizardLine },
   previewCancelText: { fontFamily: fonts.semibold, color: colors.cream },
-  previewSave: { flex: 1, minHeight: 48, justifyContent: "center", alignItems: "center", borderRadius: 12, backgroundColor: colors.goldBright },
+  previewSave: { flex: 1, minHeight: 48, justifyContent: "center", alignItems: "center", borderRadius: radius.control, backgroundColor: colors.goldBright },
   previewSaveText: { fontFamily: fonts.semibold, color: colors.maroon950 },
   flex: { flex: 1, minWidth: 0 },
   page: { flex: 1, backgroundColor: colors.maroon900 },
@@ -367,7 +368,7 @@ const styles = StyleSheet.create({
   typedRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   photoRing: { width: 92, height: 92, borderRadius: 46, borderWidth: 3, borderColor: colors.avatarGold, overflow: "hidden" },
   photo: { width: "100%", height: "100%" },
-  photoBusy: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderRadius: 46, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.45)" },
+  photoBusy: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderRadius: 46, alignItems: "center", justifyContent: "center", backgroundColor: withAlpha(colors.black, 0.45) },
   editPicture: { alignSelf: "center", minHeight: minTap, justifyContent: "center", marginVertical: 4 },
   editPictureText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.goldBright },
   row: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.wizardLine },
@@ -381,11 +382,11 @@ const styles = StyleSheet.create({
   engage: { marginTop: 18, gap: 8 },
   engageLabel: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   engageRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  engagePill: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: "rgba(251,248,241,0.3)" },
+  engagePill: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill, borderWidth: 1, borderColor: withAlpha(colors.cream, 0.3) },
   engagePillOn: { backgroundColor: colors.cream, borderColor: colors.cream },
   engagePillText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   engagePillTextOn: { color: colors.maroon900 },
-  engageNote: { fontFamily: fonts.regular, fontSize: 13, color: "rgba(251,248,241,0.6)" },
+  engageNote: { fontFamily: fonts.regular, fontSize: 13, color: withAlpha(colors.cream, 0.6) },
   error: { marginTop: 12, fontFamily: fonts.regular, fontSize: 14, color: colors.errorOnMaroon },
   sheet: { flex: 1, padding: gutter, gap: 6, backgroundColor: colors.maroon900 },
   sheetTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 },

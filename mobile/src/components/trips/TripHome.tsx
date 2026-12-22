@@ -1,3 +1,4 @@
+import { minusSign } from "~/lib/playBoxLook.ts";
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { MatchGroupsSheet } from "./MatchGroupsSheet.tsx";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
@@ -24,7 +25,7 @@ import { Avatar } from "~/components/Avatar.tsx";
 import { InviteFriends } from "~/components/InviteFriendsSheet.tsx";
 import { shareUrl } from "~/lib/api.ts";
 import { shareLink, SHARE_ICON } from "~/lib/shareLink.ts";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius, withAlpha } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import type { InviteLinkState } from "~/lib/tripPage.ts";
 import { resolveGolfFormat } from "@/lib/platform/formats";
@@ -363,7 +364,7 @@ function Highlights({ events }: { events: MomentumEvent[] }) {
 /** Scores: team points with TO WIN between them, the leader, or (Team & Individual) both side by side. */
 function ScoreTop({ score, strokes, highlights }: { score: BigBoardScore; strokes: TeamStrokesShown | null; highlights: MomentumEvent[] }) {
   // Strokes (owner 2026-12-10): each team's total to par, and the middle says how it's won instead of TO WIN.
-  const pts = (side: 0 | 1, points: number) => strokes ? toParLabel(strokes.total[side]) : halves(points);
+  const pts = (side: 0 | 1, points: number) => strokes ? minusSign(toParLabel(strokes.total[side])) : halves(points);
   const how = strokes ? teamStrokesLabel(strokes) : null;
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -730,7 +731,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   golfSpot: { marginBottom: 8 },
   hero: { height: BOARD_TOP + 18, justifyContent: "center" },
   strip: { height: 68, marginTop: 6, flexDirection: "row", alignItems: "center", borderRadius: STRIP_RADIUS, overflow: "hidden" },
-  stripPlain: { backgroundColor: "rgba(255,255,255,0.06)", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.tripLineFaint },
+  stripPlain: { backgroundColor: withAlpha(colors.white, 0.06), borderWidth: StyleSheet.hairlineWidth, borderColor: colors.tripLineFaint },
   stripSlide: { height: 68, flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 14, paddingRight: 10 },
   stripTitle: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 19, color: colors.cream },
   stripSplit: { width: StyleSheet.hairlineWidth, alignSelf: "stretch", marginVertical: 12, backgroundColor: colors.tripLineFaint },
@@ -748,14 +749,14 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   slideLive: { color: colors.tripLive },
   slideWhen: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 19, color: colors.cream },
   slideLine: { flexDirection: "row", gap: 12, minWidth: 0 },
-  slideDetail: { fontFamily: fonts.regular, fontSize: 12, color: "rgba(251,248,241,0.65)" },
+  slideDetail: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.cream, 0.65) },
   slideTitle: { height: 36, paddingHorizontal: 48, paddingBottom: 4, textAlign: "center", textAlignVertical: "center", lineHeight: 32, fontFamily: fonts.bold, fontSize: 15, color: colors.tripInk },
   arrow: { position: "absolute", bottom: 6, width: 32, height: 32, borderRadius: 16, backgroundColor: colors.tripFillStrong, alignItems: "center", justifyContent: "center" },
   dots: { height: 16, marginTop: 8, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.tripDotOff },
   dotOn: { width: 18, backgroundColor: colors.tripGold },
   center: { alignItems: "center", justifyContent: "center" },
-  momBox: { minHeight: 74, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.tripGold, backgroundColor: "rgba(255,255,255,0.045)", gap: 6 },
+  momBox: { minHeight: 74, paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.control, borderWidth: 1, borderColor: colors.tripGold, backgroundColor: withAlpha(colors.white, 0.045), gap: 6 },
   momStart: { minHeight: minTap, minWidth: 140, alignItems: "center", justifyContent: "center", alignSelf: "center", paddingHorizontal: 20, borderRadius: radius.pill, backgroundColor: colors.tripGold },
   momStartText: { fontFamily: fonts.bold, fontSize: 14, color: colors.maroon900 },
   bold: { fontFamily: fonts.bold },
@@ -765,7 +766,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   momActionText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.boardLink },
   countdown: { flexDirection: "row", gap: 8, width: "70%", alignSelf: "center" },
   unit: { flex: 1, alignItems: "center", gap: 5 },
-  tile: { width: "100%", height: 44, borderRadius: 8, overflow: "hidden", alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(255,255,255,0.08)" },
+  tile: { width: "100%", height: 44, borderRadius: radius.chip, overflow: "hidden", alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: withAlpha(colors.white, 0.08) },
   unitLabel: { fontFamily: fonts.capsBold, fontSize: 13, letterSpacing: 1.5, color: colors.avatarGold, textTransform: "uppercase" },
   scoreLine: { marginTop: 6, fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk, textAlign: "center" },
   teams: { flexDirection: "row", alignItems: "center", gap: 10 },
@@ -808,9 +809,9 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   liveView: { fontFamily: fonts.capsSemibold, fontSize: 13, color: colors.avatarGold },
   liveText: { marginTop: 6, fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.cream },
   inviteRow: { marginTop: 10, flexDirection: "row", alignItems: "center", gap: 8 },
-  inviteBox: { height: 42, paddingLeft: 12, paddingRight: 4, borderRadius: radius.control, borderWidth: 1, borderColor: "rgba(220,196,149,0.35)", backgroundColor: colors.tripFill },
+  inviteBox: { height: 42, paddingLeft: 12, paddingRight: 4, borderRadius: radius.control, borderWidth: 1, borderColor: withAlpha(colors.avatarGold, 0.35), backgroundColor: colors.tripFill },
   inviteHalf: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 8 },
-  inviteLink: { flex: 1, minWidth: 0, fontFamily: fonts.semibold, fontSize: 13, color: "rgba(251,248,241,0.8)" },
+  inviteLink: { flex: 1, minWidth: 0, fontFamily: fonts.semibold, fontSize: 13, color: withAlpha(colors.cream, 0.8) },
   copy: { height: 34, paddingHorizontal: 12, borderRadius: 9, backgroundColor: colors.cream, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   copyText: { fontFamily: fonts.bold, fontSize: 13, color: colors.maroon900 },
   srNote: { marginTop: 6, fontFamily: fonts.regular, fontSize: 12, color: colors.boardInk },
@@ -827,32 +828,32 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   playerHalf: { gap: 8 },
   teamNameRow: { flexDirection: "row", alignItems: "center", gap: 7, alignSelf: "flex-start", maxWidth: "100%" },
   teamLabel: { fontFamily: fonts.bold, fontSize: 14, color: colors.avatarGold },
-  player: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
+  player: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: withAlpha(colors.white, 0.08) },
   playerNumber: { width: 18, fontFamily: fonts.bold, fontSize: 13, color: colors.avatarGold, fontVariant: ["tabular-nums"] },
   playerName: { fontFamily: fonts.bold, fontSize: 15, color: colors.white },
-  playerUsername: { fontFamily: fonts.regular, fontSize: 12, color: "rgba(255,255,255,0.6)" },
-  openAvatar: { width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(255,255,255,0.3)" },
-  openName: { fontFamily: fonts.bold, fontSize: 15, color: "rgba(255,255,255,0.4)", transform: [{ translateY: 7 }] },
+  playerUsername: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.white, 0.6) },
+  openAvatar: { width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderStyle: "dashed", borderColor: withAlpha(colors.white, 0.3) },
+  openName: { fontFamily: fonts.bold, fontSize: 15, color: withAlpha(colors.white, 0.4), transform: [{ translateY: 7 }] },
   compCard: { marginTop: 12, gap: 8 },
   fact: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 12 },
   factLabel: { fontFamily: fonts.capsBold, fontSize: 12, lineHeight: 16, letterSpacing: 1.4, textTransform: "uppercase", color: colors.tripLabel },
   factValue: { flexShrink: 1, textAlign: "right", fontFamily: fonts.bold, fontSize: 12, lineHeight: 16, color: colors.tripInk },
-  roundCourse: { textAlign: "right", fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: "rgba(251,248,241,0.65)" },
+  roundCourse: { textAlign: "right", fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: withAlpha(colors.cream, 0.65) },
   compDivider: { marginVertical: 4 },
   subhead: { fontFamily: fonts.capsBold, fontSize: 12, lineHeight: 16, letterSpacing: 1.4, textTransform: "uppercase", color: colors.tripGold },
   pointsRow: { flexDirection: "row", gap: 10 },
   pointsBig: { fontFamily: fonts.bold, fontSize: 30, color: colors.tripInk },
   slideKindRow: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1, minWidth: 0 },
   tileText: { fontFamily: fonts.bold, fontSize: 24, color: colors.cream, fontVariant: ["tabular-nums"] },
-  tileSplit: { position: "absolute", left: 0, right: 0, top: "50%", height: 1, backgroundColor: "rgba(0,0,0,0.45)" },
-  livePill: { minHeight: 32, paddingHorizontal: 13, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.tripPillLine, backgroundColor: "rgba(220,196,149,0.08)", justifyContent: "center" },
+  tileSplit: { position: "absolute", left: 0, right: 0, top: "50%", height: 1, backgroundColor: withAlpha(colors.black, 0.45) },
+  livePill: { minHeight: 32, paddingHorizontal: 13, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.tripPillLine, backgroundColor: withAlpha(colors.avatarGold, 0.08), justifyContent: "center" },
   copySquare: { width: 40, paddingHorizontal: 0 },
   // Liquid Glass on: the glass is the background (spec "Golf Trip Home, Apple look").
-  glassClear: { backgroundColor: "transparent", borderColor: "rgba(251,248,241,0.18)", overflow: "hidden" },
+  glassClear: { backgroundColor: "transparent", borderColor: withAlpha(colors.cream, 0.18), overflow: "hidden" },
   round: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 12 },
   roundFormat: { textAlign: "right", fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16, color: colors.cream },
-  unsetFormat: { color: "rgba(251,248,241,0.5)" },
-  pointsCell: { flex: 1, alignItems: "center", gap: 6, paddingVertical: 10, paddingHorizontal: 6, borderRadius: radius.control, backgroundColor: "rgba(251,248,241,0.06)" },
+  unsetFormat: { color: withAlpha(colors.cream, 0.5) },
+  pointsCell: { flex: 1, alignItems: "center", gap: 6, paddingVertical: 10, paddingHorizontal: 6, borderRadius: radius.control, backgroundColor: withAlpha(colors.cream, 0.06) },
 });
 
 const defaultStyles = createStyles(defaultColors);

@@ -14,7 +14,7 @@ import type { WatchState } from "~/lib/useWatchRound.ts";
 import type { ProfileHistoryRound } from "@/lib/platform/playerRoundsRows";
 import { EditStatsPage } from "~/app/rounds/edit-stats.tsx";
 import { SAMPLE_SCORING_COURSE, sampleStrokes } from "~/lib/scoringSamples.ts";
-import { colors, fonts } from "~/lib/theme.ts";
+import { colors, fonts, withAlpha, radius } from "~/lib/theme.ts";
 
 /**
  * Building blocks → Friends' live rounds (spec 2026-12-06): the real Playing card and live round page on made-up rounds,
@@ -138,13 +138,13 @@ function Chips<T extends string | number>({ items, value, onChange }: { items: [
 const styles = StyleSheet.create({
   wrap: { gap: 10 },
   title: { fontFamily: fonts.bold, fontSize: 15, color: colors.ink },
-  page: { padding: 16, borderRadius: 16, backgroundColor: colors.maroon900 },
+  page: { padding: 16, borderRadius: radius.card, backgroundColor: colors.maroon900 },
   note: { fontFamily: fonts.regular, fontSize: 14, color: colors.searchMuted },
   hint: { fontFamily: fonts.regular, fontSize: 13, color: colors.ink, opacity: 0.7 },
-  button: { alignSelf: "flex-start", paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999, backgroundColor: colors.maroon900 },
+  button: { alignSelf: "flex-start", paddingHorizontal: 16, paddingVertical: 10, borderRadius: radius.pill, backgroundColor: colors.maroon900 },
   buttonText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
-  notification: { flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 16, backgroundColor: "#ffffff", borderWidth: 1, borderColor: "rgba(0,0,0,0.08)" },
-  appIcon: { width: 32, height: 32, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: colors.maroon900 },
+  notification: { flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: radius.card, backgroundColor: colors.white, borderWidth: 1, borderColor: withAlpha(colors.black, 0.08) },
+  appIcon: { width: 32, height: 32, borderRadius: radius.chip, alignItems: "center", justifyContent: "center", backgroundColor: colors.maroon900 },
   appIconText: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   notificationText: { flex: 1 },
   notificationTitle: { fontFamily: fonts.semibold, fontSize: 15, color: "#151515" },
@@ -169,7 +169,7 @@ const styles = StyleSheet.create({
     transform: [{ translateY: 0.5 }] },
   hintLight: { marginTop: 24, textAlign: "center", fontFamily: fonts.regular, fontSize: 13, color: colors.searchMuted },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: colors.maroon900 },
+  chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.maroon900 },
   chipOn: { backgroundColor: colors.maroon900 },
   chipText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.maroon900 },
   chipTextOn: { color: colors.cream },

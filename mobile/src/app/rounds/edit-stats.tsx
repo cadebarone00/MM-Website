@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { statsEditBody, statsEditStart } from "@/lib/platform/playerRoundStatEdits";
 import type { ProfileHistoryRound } from "@/lib/platform/playerRoundsRows";
+import { showToast } from "~/components/Toast.tsx";
 import { ScoringSheet } from "~/components/round/ScoringSheet.tsx";
 import type { MyStats } from "~/lib/useRoundScoring.ts";
 import { apiJson } from "~/lib/api.ts";
@@ -36,7 +37,7 @@ export function EditStatsPage({ round, onDone, save }: { round: ProfileHistoryRo
     const problem = save ? await save(body) : await apiJson("/api/app/rounds/mine/stats", { method: "PATCH", body: { id: round.id, stats: body } })
       .then((reply) => (reply.ok ? null : reply.error || "Couldn't save that. Try again."));
     setSaving(false);
-    if (problem) { Alert.alert("Couldn't Save", problem); return; }
+    if (problem) { showToast(`Couldn't save. ${problem}`); return; }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     onDone();
   }

@@ -1,7 +1,7 @@
 import { Image, Pressable, StyleSheet, Text, View, type TextStyle } from "react-native";
 import { formatPoints, formatToPar, liveLeaderboard, LIVE_LOOKS, liveTeamText, matchMark, opponentLabel, pillStatus, resultTone, thruLabel } from "@/lib/notifications/format";
 import type { LiveRoundActivity } from "@/lib/notifications/types";
-import { fonts } from "~/lib/theme.ts";
+import { colors, fonts, withAlpha } from "~/lib/theme.ts";
 
 /**
  * Dev only: a DRAWING of the round's Live Activity — the Dynamic Island (compact, expanded, tiny circle) and the lock
@@ -13,7 +13,7 @@ const ICON = require("../../../assets/icon.png");
 /** The card's colors (format.ts LIVE_LOOKS, same as the Swift widget): Balata by default, the Maroon Masters trip in MM colors. */
 type Look = (typeof LIVE_LOOKS)["balata"];
 const lookOf = (activity: LiveRoundActivity): Look => LIVE_LOOKS[activity.look ?? "balata"];
-const parColor = (toPar: number, look: Look) => (toPar < 0 ? "#ef4444" : toPar === 0 ? look.gold : look.text);
+const parColor = (toPar: number, look: Look) => (toPar < 0 ? colors.scoreUnder : toPar === 0 ? look.gold : look.text);
 const toneColor = (result: string, look: Look) => { const tone = resultTone(result); return tone === "win" ? look.gold : tone === "loss" ? "#9a9a9a" : look.text; };
 
 export type IslandMode = "off" | "compact" | "expanded" | "tiny" | "lock";
@@ -39,7 +39,7 @@ function CompactInside({ activity, nowLocal }: { activity: LiveRoundActivity; no
       {activity.teams ? <>
         <Text style={[styles.compactPoints, { color: liveTeamText(activity.teams.mine.onDark, look.card) }]}>{formatPoints(activity.teams.mine.points)}</Text>
         <Text style={[styles.compactPoints, { color: liveTeamText(activity.teams.other.onDark, look.card) }]}>{formatPoints(activity.teams.other.points)}</Text>
-      </> : mine ? <View style={[styles.rank, styles.rankIsland, { borderColor: look.gold }]}><Text style={[styles.rankText, { color: "#fff" }]}>{mine.position}</Text></View>
+      </> : mine ? <View style={[styles.rank, styles.rankIsland, { borderColor: look.gold }]}><Text style={[styles.rankText, { color: colors.white }]}>{mine.position}</Text></View>
         : <Image source={ICON} style={styles.logo} />}
     </View>
     <View style={styles.compactSide}>
@@ -135,43 +135,43 @@ function Arrow({ mark, style, gold }: { mark: NonNullable<ReturnType<typeof matc
 }
 
 const styles = StyleSheet.create({
-  compact: { position: "absolute", top: 11, alignSelf: "center", width: 300, height: 37, borderRadius: 20, backgroundColor: "#000", flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14, zIndex: 20 },
+  compact: { position: "absolute", top: 11, alignSelf: "center", width: 300, height: 37, borderRadius: 20, backgroundColor: colors.black, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14, zIndex: 20 },
   compactSide: { flexDirection: "row", alignItems: "center", gap: 7 },
   compactPoints: { fontFamily: fonts.capsBold, fontSize: 16 },
-  compactBig: { fontFamily: fonts.capsBold, fontSize: 15, color: "#fff" },
-  compactSmall: { fontFamily: fonts.capsSemibold, fontSize: 13, color: "rgba(255,255,255,0.65)" },
+  compactBig: { fontFamily: fonts.capsBold, fontSize: 15, color: colors.white },
+  compactSmall: { fontFamily: fonts.capsSemibold, fontSize: 13, color: withAlpha(colors.white, 0.65) },
   logo: { width: 22, height: 22, borderRadius: 6 },
   tinyRow: { position: "absolute", top: 11, alignSelf: "center", flexDirection: "row", gap: 8, zIndex: 20 },
-  tinyCamera: { width: 126, height: 37, borderRadius: 20, backgroundColor: "#000" },
-  tiny: { width: 37, height: 37, borderRadius: 19, backgroundColor: "#000", alignItems: "center", justifyContent: "center", paddingHorizontal: 3 },
+  tinyCamera: { width: 126, height: 37, borderRadius: 20, backgroundColor: colors.black },
+  tiny: { width: 37, height: 37, borderRadius: 19, backgroundColor: colors.black, alignItems: "center", justifyContent: "center", paddingHorizontal: 3 },
   tinyText: { fontFamily: fonts.capsBold, fontSize: 12 },
-  expanded: { position: "absolute", top: 11, left: 10, right: 10, maxWidth: 372, alignSelf: "center", paddingTop: 50, paddingHorizontal: 16, paddingBottom: 16, borderRadius: 44, backgroundColor: "#000", zIndex: 20 },
-  lock: { ...StyleSheet.absoluteFill, zIndex: 30, backgroundColor: "#2b0a12", alignItems: "center", paddingTop: 70, paddingHorizontal: 12 },
-  lockIcon: { fontSize: 16, color: "#fff" },
-  lockDate: { marginTop: 6, fontSize: 19, fontWeight: "600", color: "rgba(255,255,255,0.9)" },
-  lockClock: { fontSize: 88, fontWeight: "700", color: "rgba(255,255,255,0.95)", lineHeight: 96 },
+  expanded: { position: "absolute", top: 11, left: 10, right: 10, maxWidth: 372, alignSelf: "center", paddingTop: 50, paddingHorizontal: 16, paddingBottom: 16, borderRadius: 44, backgroundColor: colors.black, zIndex: 20 },
+  lock: { ...StyleSheet.absoluteFill, zIndex: 30, backgroundColor: colors.boardBottom, alignItems: "center", paddingTop: 70, paddingHorizontal: 12 },
+  lockIcon: { fontSize: 16, color: colors.white },
+  lockDate: { marginTop: 6, fontSize: 19, fontWeight: "600", color: withAlpha(colors.white, 0.9) },
+  lockClock: { fontSize: 88, fontWeight: "700", color: withAlpha(colors.white, 0.95), lineHeight: 96 },
   lockCard: { alignSelf: "stretch", marginTop: 24 },
-  lockHint: { position: "absolute", bottom: 40, fontSize: 13, color: "rgba(255,255,255,0.5)" },
+  lockHint: { position: "absolute", bottom: 40, fontSize: 13, color: withAlpha(colors.white, 0.5) },
   card: { maxHeight: 160, padding: 10, borderRadius: 22, overflow: "hidden" },
   roundLine: { flexDirection: "row", alignItems: "center", gap: 8, height: 30 },
   roundIcon: { width: 24, height: 24, borderRadius: 6 },
-  roundName: { fontFamily: fonts.bold, fontSize: 15, color: "#fff", flexShrink: 1 },
+  roundName: { fontFamily: fonts.bold, fontSize: 15, color: colors.white, flexShrink: 1 },
   teams: { flexDirection: "row", gap: 6 },
   team: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6, height: 30, paddingLeft: 2, paddingRight: 10 },
   teamRight: { flexDirection: "row-reverse", paddingLeft: 10, paddingRight: 2 },
   teamBig: { height: 50 },
   teamName: { fontFamily: fonts.bold, fontSize: 13, flexShrink: 1 },
   teamPoints: { fontFamily: fonts.bold, fontSize: 19 },
-  teamDivider: { position: "absolute", left: "50%", top: 6, bottom: 6, borderLeftWidth: 1, borderLeftColor: "rgba(220,196,149,0.3)" },
+  teamDivider: { position: "absolute", left: "50%", top: 6, bottom: 6, borderLeftWidth: 1, borderLeftColor: withAlpha(colors.avatarGold, 0.3) },
   board: { marginTop: 3, gap: 2 },
   boardRow: { flexDirection: "row", alignItems: "center", gap: 8, height: 20 },
-  rank: { width: 19, height: 15, borderRadius: 4, backgroundColor: "#fbf8f1", alignItems: "center", justifyContent: "center" },
-  rankMe: { backgroundColor: "#000", borderWidth: 1, borderColor: "rgba(220,196,149,0.55)" },
-  rankIsland: { width: 22, height: 19, backgroundColor: "#000", borderWidth: 1, borderColor: "rgba(220,196,149,0.75)" },
-  rankText: { fontFamily: fonts.bold, fontSize: 10, color: "#4a0f1c" },
-  boardName: { flex: 1, fontFamily: fonts.bold, fontSize: 12, color: "#fff" },
+  rank: { width: 19, height: 15, borderRadius: 4, backgroundColor: colors.cream, alignItems: "center", justifyContent: "center" },
+  rankMe: { backgroundColor: colors.black, borderWidth: 1, borderColor: withAlpha(colors.avatarGold, 0.55) },
+  rankIsland: { width: 22, height: 19, backgroundColor: colors.black, borderWidth: 1, borderColor: withAlpha(colors.avatarGold, 0.75) },
+  rankText: { fontFamily: fonts.bold, fontSize: 10, color: colors.ink },
+  boardName: { flex: 1, fontFamily: fonts.bold, fontSize: 12, color: colors.white },
   boardScore: { fontFamily: fonts.capsBold, fontSize: 13 },
-  pill: { marginTop: 6, height: 32, paddingHorizontal: 12, borderRadius: 16, backgroundColor: "#000", borderWidth: 1, borderColor: "rgba(220,196,149,0.45)", flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  pillText: { fontFamily: fonts.capsSemibold, fontSize: 14, color: "rgba(255,255,255,0.85)" },
-  pillBold: { fontFamily: fonts.capsBold, color: "#fff" },
+  pill: { marginTop: 6, height: 32, paddingHorizontal: 12, borderRadius: 16, backgroundColor: colors.black, borderWidth: 1, borderColor: withAlpha(colors.avatarGold, 0.45), flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  pillText: { fontFamily: fonts.capsSemibold, fontSize: 14, color: withAlpha(colors.white, 0.85) },
+  pillBold: { fontFamily: fonts.capsBold, color: colors.white },
 });

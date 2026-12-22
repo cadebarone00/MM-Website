@@ -9,7 +9,7 @@ import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { PageHeader } from "~/components/PageHeader.tsx";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { TeamEdgeGlow } from "~/components/trips/TripSelectionRoom.tsx";
-import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
+import { colors, fonts, gutter, radius, withAlpha } from "~/lib/theme.ts";
 import { greeting } from "~/lib/startRoundData.ts";
 
 /**
@@ -47,7 +47,7 @@ export type StartRoundData = {
 const SNAPSHOT_ICON: Record<StartRoundKind, SFSymbol> = { play: "figure.golf", trip: "suitcase.fill", tourney: "trophy.fill", league: "person.3.fill", drill: "target" };
 
 /** The tee's color as a little square (common tee names; anything else is grey). */
-const TEE_COLORS: Record<string, string> = { black: "#111111", blue: "#5b8bd6", white: "#f5f2ea", red: "#c8372d", gold: "#c9a86e", yellow: "#e8cf3a", green: "#3f8a4f", silver: "#b9bcc2" };
+const TEE_COLORS: Record<string, string> = { black: "#111111", blue: "#5b8bd6", white: "#f5f2ea", red: "#c8372d", gold: colors.gold, yellow: "#e8cf3a", green: "#3f8a4f", silver: "#b9bcc2" };
 const teeColor = (name: string) => TEE_COLORS[name.toLowerCase().match(/[a-z]+/g)?.find((w) => TEE_COLORS[w]) ?? ""] ?? "#9a9a9a";
 
 export function StartRoundPage({ data, onStart, onBack, busy = false, problem }: {
@@ -250,10 +250,10 @@ const styles = StyleSheet.create({
   lineText: { flex: 1, fontFamily: fonts.regular, fontSize: 15, color: colors.cream },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 2 },
   chip: { flexGrow: 1, minHeight: 32, paddingHorizontal: 10, alignItems: "center", justifyContent: "center", borderRadius: 10, borderWidth: 1, borderColor: colors.wizardLine },
-  chipGold: { borderColor: colors.gold, backgroundColor: "rgba(201,168,110,0.14)" },
+  chipGold: { borderColor: colors.gold, backgroundColor: withAlpha(colors.gold, 0.14) },
   chipText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   chipTextGold: { color: colors.goldBright },
-  band: { marginTop: 2, marginHorizontal: -12, marginBottom: -12, paddingVertical: 7, alignItems: "center", backgroundColor: "rgba(201,168,110,0.18)", borderBottomLeftRadius: 16, borderBottomRightRadius: 16 },
+  band: { marginTop: 2, marginHorizontal: -12, marginBottom: -12, paddingVertical: 7, alignItems: "center", backgroundColor: withAlpha(colors.gold, 0.18), borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },
   bandText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.goldBright },
   roundTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   teeRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 4 },
@@ -279,7 +279,7 @@ const styles = StyleSheet.create({
   statValue: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
   statLabel: { fontFamily: fonts.regular, fontSize: 11, color: colors.wizardMuted },
   statLine: { width: StyleSheet.hairlineWidth, alignSelf: "stretch", backgroundColor: colors.wizardLine },
-  problem: { textAlign: "center", fontFamily: fonts.semibold, fontSize: 14, color: "#ffb4a8" },
+  problem: { textAlign: "center", fontFamily: fonts.semibold, fontSize: 14, color: colors.errorOnMaroon },
   bottom: { paddingHorizontal: gutter, paddingBottom: 6 },
   start: { minHeight: 54, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: colors.gold },
   startText: { fontFamily: fonts.semibold, fontSize: 17, color: colors.maroon900 },

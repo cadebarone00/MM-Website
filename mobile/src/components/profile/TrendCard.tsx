@@ -4,7 +4,7 @@ import { Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } f
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { pnlTotal, TREND_STATS, trendAxis, trendBestWorst, trendPoints, type TrendMoney, type TrendPoint, type TrendRound, type TrendStat } from "@/lib/profile/roundTrend";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, withAlpha, radius } from "~/lib/theme.ts";
 
 const RANGES: [number | null, string][] = [[5, "5"], [10, "10"], [20, "20"], [null, "All"]];
 
@@ -110,29 +110,29 @@ const styles = StyleSheet.create({
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   heading: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 1.4, color: colors.avatarGold },
   pills: { flexDirection: "row", gap: 4 },
-  pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: "rgba(201,168,110,0.45)" },
+  pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, borderWidth: 1, borderColor: withAlpha(colors.gold, 0.45) },
   pillOn: { backgroundColor: colors.gold, borderColor: colors.gold },
   pillText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.cream },
   pillTextOn: { color: colors.maroon900 },
   pnlRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" },
-  pnlLabel: { fontFamily: fonts.regular, fontSize: 12, color: "rgba(251,248,241,0.7)" },
+  pnlLabel: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.cream, 0.7) },
   pnlValue: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
   up: { color: colors.goldBright },
   down: { color: colors.errorOnMaroon },
   dollar: { fontFamily: Platform.OS === "ios" ? "System" : undefined, fontWeight: "600" },
   chips: { gap: 6 },
-  chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: "rgba(251,248,241,0.25)" },
+  chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, borderWidth: 1, borderColor: withAlpha(colors.cream, 0.25) },
   chipOn: { backgroundColor: colors.cream, borderColor: colors.cream },
   chipText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
   chipTextOn: { color: colors.maroon900 },
-  empty: { paddingVertical: 24, textAlign: "center", fontFamily: fonts.regular, fontSize: 14, color: "rgba(251,248,241,0.7)" },
+  empty: { paddingVertical: 24, textAlign: "center", fontFamily: fonts.regular, fontSize: 14, color: withAlpha(colors.cream, 0.7) },
   segment: { position: "absolute", height: 2, borderRadius: 1, backgroundColor: colors.goldBright },
   dot: { position: "absolute", width: 10, height: 10, borderRadius: 5, backgroundColor: colors.maroon900, borderWidth: 2, borderColor: colors.goldBright },
   dotOn: { backgroundColor: colors.goldBright },
   tick: { position: "absolute", left: 0, right: 0, height: 16, flexDirection: "row", alignItems: "center" },
-  tickText: { width: 44, paddingRight: 6, textAlign: "right", fontFamily: fonts.regular, fontSize: 11, color: "rgba(251,248,241,0.6)" },
-  grid: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: "rgba(251,248,241,0.15)" },
+  tickText: { width: 44, paddingRight: 6, textAlign: "right", fontFamily: fonts.regular, fontSize: 11, color: withAlpha(colors.cream, 0.6) },
+  grid: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: withAlpha(colors.cream, 0.15) },
   bestWorst: { flexDirection: "row", justifyContent: "space-between" },
-  bwText: { fontFamily: fonts.regular, fontSize: 13, color: "rgba(251,248,241,0.7)" },
+  bwText: { fontFamily: fonts.regular, fontSize: 13, color: withAlpha(colors.cream, 0.7) },
   bwValue: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
 });

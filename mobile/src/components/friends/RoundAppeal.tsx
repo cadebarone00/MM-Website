@@ -5,7 +5,7 @@ import { SlideUp } from "~/components/SlideUp.tsx";
 import { Button } from "~/components/Button.tsx";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { apiGet, apiJson } from "~/lib/api.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 
 /**
  * Appeal an imported score (owner 2026-12-14, supabase/imported_round_appeals.sql): on my own round from an imported trip,
@@ -111,7 +111,7 @@ const styles = StyleSheet.create({
   grid: { alignSelf: "stretch", flexDirection: "row", flexWrap: "wrap", minHeight: 44 },
   cell: { alignItems: "center", gap: 2 },
   hole: { fontFamily: fonts.semibold, fontSize: 11, color: colors.searchMuted },
-  input: { width: "100%", height: 40, paddingVertical: 0, paddingHorizontal: 0, borderRadius: 8, backgroundColor: colors.white, color: colors.maroon900, textAlign: "center", textAlignVertical: "center", fontSize: 16, fontWeight: "700", includeFontPadding: false },
+  input: { width: "100%", height: 40, paddingVertical: 0, paddingHorizontal: 0, borderRadius: radius.chip, backgroundColor: colors.white, color: colors.maroon900, textAlign: "center", textAlignVertical: "center", fontSize: 16, fontFamily: fonts.bold, includeFontPadding: false },
   inputChanged: { borderWidth: 2, borderColor: colors.goldBright },
   totalInput: { height: 46, fontSize: 18 },
   problem: { fontFamily: fonts.semibold, fontSize: 13, color: colors.goldBright },

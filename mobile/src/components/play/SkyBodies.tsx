@@ -4,6 +4,7 @@ import { moonPhase, moonPosition, skyPosition } from "~/lib/astro.ts";
 import { ALL_STARS } from "~/lib/starCatalog.ts";
 import { moonVisibility, project, projectPeeking, starSize, starVisibility, type SkyView } from "~/lib/skyView.ts";
 import type { Place } from "~/lib/sun.ts";
+import { colors } from "~/lib/theme.ts";
 
 /**
  * The real stars and moon on the Play box's earth sky (project_specs.md "Earth-sky simulator on the Play box", owner
@@ -86,8 +87,8 @@ export function RealMoon({ when, place, sunElevation, view, width, cover, skyCol
 }
 
 const styles = StyleSheet.create({
-  star: { position: "absolute", backgroundColor: "#ffffff" },
-  bright: { shadowColor: "#ffffff", shadowOpacity: 0.9, shadowRadius: 2, shadowOffset: { width: 0, height: 0 } },
+  star: { position: "absolute", backgroundColor: colors.white },
+  bright: { shadowColor: colors.white, shadowOpacity: 0.9, shadowRadius: 2, shadowOffset: { width: 0, height: 0 } },
   moonGlow: { position: "absolute", width: MOON, height: MOON, borderRadius: MOON / 2, shadowColor: "#f4f1e4", shadowRadius: 10, shadowOffset: { width: 0, height: 0 } },
   moon: { width: MOON, height: MOON, borderRadius: MOON / 2, overflow: "hidden" },
   half: { position: "absolute", top: 0, bottom: 0, width: MOON / 2 },

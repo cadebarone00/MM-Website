@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { AccessibilityInfo, Animated, Easing, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Animated, Easing, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Defs, Ellipse, RadialGradient, Rect, Stop } from "react-native-svg";
 import { EDGE_GLOWS, LIGHTS, LOOP_SECONDS, glintStrength, loopPhase, sampleCenters, sampleEdgeGlowXs, sampleInput, type EdgeGlowSpec, type LightSpec } from "~/lib/livingLight.ts";
-import { colors } from "~/lib/theme.ts";
+import { useReduceMotion } from "~/lib/motion.ts";
+import { colors, withAlpha } from "~/lib/theme.ts";
 
 /** How far down the light reaches before it has faded into the page green (design points, scaled to the screen). */
 const FADE_START = 230;
@@ -112,19 +113,19 @@ export function LitEdges({ radius }: { radius: number }) {
       {frame && (
         <>
           <Svg width={frame.w} height={frame.h} style={StyleSheet.absoluteFill}>
-            <Rect x={EDGE / 2} y={EDGE / 2} width={frame.w - EDGE} height={frame.h - EDGE} rx={radius} fill="none" stroke="rgba(201,168,110,0.2)" strokeWidth={EDGE} />
+            <Rect x={EDGE / 2} y={EDGE / 2} width={frame.w - EDGE} height={frame.h - EDGE} rx={radius} fill="none" stroke={withAlpha(colors.gold, 0.2)} strokeWidth={EDGE} />
           </Svg>
           {glints.map((g, i) => (
             <Animated.View key={i} style={[StyleSheet.absoluteFill, { opacity: g.opacity }]}>
               <Svg width={frame.w} height={frame.h}>
                 <Defs>
                   <RadialGradient id={`litEdge${uid}${i}`} gradientUnits="userSpaceOnUse" cx={g.x} cy={g.y} r={GLINT_RADIUS} fx={g.x} fy={g.y}>
-                    <Stop offset="0" stopColor="rgb(241,231,168)" stopOpacity={1} />
-                    <Stop offset="1" stopColor="rgb(241,231,168)" stopOpacity={0} />
+                    <Stop offset="0" stopColor={colors.goldBright} stopOpacity={1} />
+                    <Stop offset="1" stopColor={colors.goldBright} stopOpacity={0} />
                   </RadialGradient>
                   <RadialGradient id={`litFace${uid}${i}`} gradientUnits="userSpaceOnUse" cx={g.x} cy={g.y} r={GLINT_RADIUS * 1.6} fx={g.x} fy={g.y}>
-                    <Stop offset="0" stopColor="rgb(227,194,127)" stopOpacity={0.1} />
-                    <Stop offset="1" stopColor="rgb(227,194,127)" stopOpacity={0} />
+                    <Stop offset="0" stopColor={colors.goldBright} stopOpacity={0.1} />
+                    <Stop offset="1" stopColor={colors.goldBright} stopOpacity={0} />
                   </RadialGradient>
                 </Defs>
                 <Rect x={EDGE / 2} y={EDGE / 2} width={frame.w - EDGE} height={frame.h - EDGE} rx={radius} fill={`url(#litFace${uid}${i})`} stroke={`url(#litEdge${uid}${i})`} strokeWidth={EDGE} />
@@ -210,17 +211,6 @@ export function useLoopClock(): Animated.Value {
     return () => { cancelled = true; running.stop(); clock.stopAnimation(); };
   }, [clock, reduceMotion]);
   return clock;
-}
-
-function useReduceMotion() {
-  const [reduceMotion, setReduceMotion] = useState(false);
-  useEffect(() => {
-    let active = true;
-    AccessibilityInfo.isReduceMotionEnabled().then((enabled) => { if (active) setReduceMotion(enabled); }).catch(() => {});
-    const sub = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduceMotion);
-    return () => { active = false; sub.remove(); };
-  }, []);
-  return reduceMotion;
 }
 
 const styles = StyleSheet.create({

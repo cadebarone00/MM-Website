@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import type { FairwayResult, GreenResult, TripDraft } from "@/lib/platform/pastTripModel";
 import type { SheetRound } from "@/lib/platform/pastTripScoreRounds";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, withAlpha, radius } from "~/lib/theme.ts";
 
 type Update = (change: (d: TripDraft) => void) => void;
 type Row = SheetRound["rows"][number];
@@ -177,7 +177,7 @@ const styles = StyleSheet.create({
   parText: { fontFamily: fonts.regular, fontSize: 11, color: colors.boardInk, textAlign: "center" },
   statName: { fontFamily: fonts.regular, fontSize: 11, color: colors.boardInk, paddingLeft: 8 },
   cell: { width: HOLE_W, height: ROW_H - 4, alignItems: "center", justifyContent: "center", borderRadius: 6 },
-  cellOn: { backgroundColor: "rgba(220,196,149,0.3)", borderWidth: 1, borderColor: colors.goldBright },
+  cellOn: { backgroundColor: withAlpha(colors.avatarGold, 0.3), borderWidth: 1, borderColor: colors.goldBright },
   cellText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream, fontVariant: ["tabular-nums"] },
   dim: { fontSize: 12, color: colors.boardInk },
   split: { width: 1, height: ROW_H - 8, backgroundColor: colors.boardBorderSoft, marginHorizontal: 2 },
@@ -187,8 +187,8 @@ const styles = StyleSheet.create({
   pad: { gap: 8, paddingTop: 8, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: colors.boardBorderSoft },
   padTitle: { fontFamily: fonts.semibold, fontSize: 13, color: colors.boardGold },
   keys: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  key: { width: "18%", height: 44, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.08)" },
-  keyDown: { backgroundColor: "rgba(255,255,255,0.2)" },
+  key: { width: "18%", height: 44, borderRadius: radius.close, alignItems: "center", justifyContent: "center", backgroundColor: withAlpha(colors.white, 0.08) },
+  keyDown: { backgroundColor: withAlpha(colors.white, 0.2) },
   keyText: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   done: { backgroundColor: colors.goldBright },
   doneText: { color: colors.maroon900 },

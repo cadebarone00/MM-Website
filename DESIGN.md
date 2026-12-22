@@ -21,6 +21,8 @@ colors:
   error-red: "#a3261c"
   error-on-green: "#f2a9a0"
   live-red: "#d32f2f"
+  live-text: "#ff5a5a"
+  score-under: "#ef4444"
   mod-maroon: "#3a0b11"
   mod-gold: "#c9a86e"
 typography:
@@ -181,7 +183,9 @@ A three-part palette: deep greens, warm ivories and champagne golds, with red he
 - **Moss Muted** (#596a60): secondary text on light surfaces.
 
 ### Signal
-- **Live Red** (#d32f2f): someone is playing right now (profile ring and LIVE badge).
+- **Score Under** (#ef4444): every under-par score, everywhere (`colors.scoreUnder`). Even par is Pale Gold (`scoreEven`), over par is white (`scoreOver`).
+- **Live Text** (#ff5a5a): LIVE words and dots on a dark page (`colors.liveText`).
+- **Live Red** (#d32f2f): filled LIVE badges and the red ring round a profile photo.
 - **Error Red** (#a3261c) and **Error on Green** (#f2a9a0): danger buttons; error text on dark screens.
 
 ### The Maroon Masters mod
@@ -333,7 +337,7 @@ Balata is **lifted**. Boxes sit a few points off the page with two shadows and a
 ## Do's and Don'ts
 
 ### Do:
-- **Do** take every colour, radius, font and gutter from `mobile/src/lib/theme.ts` (`colors`, `lift`, `radius`, `fonts`, `gutter`, `minTap`).
+- **Do** take every colour, radius, font and gutter from `mobile/src/lib/theme.ts` (`colors`, `lift`, `radius`, `textSize`, `motion`, `fonts`, `gutter`, `minTap`), and use `withAlpha(colors.x, a)` instead of typing `rgba()`.
 - **Do** keep 16pt from the screen edges and at least 44pt tap targets.
 - **Do** use `Button` for every button: a 52pt pill in `glass` on dark or `glassLight` on light, and `danger` only for delete and leave.
 - **Do** build dark surfaces as `LiftedBox` with the 0.5pt gold edge, and keep glass and glow to the few hero spots.

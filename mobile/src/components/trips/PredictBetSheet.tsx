@@ -14,17 +14,17 @@ import { LineWheel } from "~/components/trips/LineWheel.tsx";
 import { halfText, pointsLine, projectedSpread, spreadText } from "~/lib/predictHeadToHead.ts";
 import Svg, { Circle, Defs, LinearGradient as SvgGradient, Line as SvgLine, Path, Stop } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { volumeBar } from "~/lib/predictGlow.ts";
+import { goldLine, volumeBar } from "~/lib/predictGlow.ts";
 import { EmptyMoneyBag } from "~/components/trips/EmptyMoneyBag.tsx";
 import { apiRaw } from "~/lib/api.ts";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, withAlpha, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
 type Candle = { outcome: number; t: string; o: number; h: number; l: number; c: number; v: number };
 type Bar = { t: number; o: number; h: number; l: number; c: number; v: number };
 
 // Saved candles are 1 minute (owner 2026-12-04); 1H shows them as they are, the longer ranges merge them.
-const UP = "#7fd39a", DOWN = "#ff9a9a", FLAT = "rgba(255,255,255,0.4)", TIE = "#8f98a8", BUCKET = 60_000;
+const UP = defaultColors.gainOnDark, DOWN = defaultColors.lossOnDark, FLAT = "rgba(255,255,255,0.4)", TIE = "#8f98a8", BUCKET = 60_000;
 // Ranges (owner 2026-12-04): 1H / 6H, Trip = since the first bet on this pool, All Time = every candle on file (odds
 // moving with profile rounds before anyone bet, too). 0 = no fixed length.
 // 60 candles on every range (owner 2026-12-04): 1H = 1 minute each, 6H = 6 minutes, Trip / All Time = an even share.
@@ -306,7 +306,7 @@ export function PredictBetSheet({ tripId, title, category, when: startsAt, h2h, 
     // page when it's scrolled to the top; a tap on the dimmed background closes it too.
     // Ivory from the top of the sheet down to the chart line, the green (maroon) glow under it all the way down; dark text
     // on the ivory; the top light gold + green, or maroon + cream on Maroon Masters (owner 2026-12-21, reference image).
-    <SlideUp surface={ink} light lightColors={mod ? [colors.maroon900, colors.cream] : ["#c9a86e", glowColor]} onClose={onClose}>
+    <SlideUp surface={ink} light lightColors={mod ? [colors.maroon900, colors.cream] : [goldLine(false), glowColor]} onClose={onClose}>
       <SafeAreaView style={styles.page} edges={[]}>
         {/* Centered at the top (owner 2026-12-22): the bet's group in gold, then the bet in white. */}
         <View style={styles.headBox}>
@@ -714,7 +714,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   // Full width, right up to the sheet's bottom edge (the green under the line carries on down).
   underGlow: { position: "absolute", left: 0, right: 0, top: 0, height: 320 },
   under: { flexGrow: 1, marginHorizontal: -gutter, paddingHorizontal: gutter, marginTop: -14, paddingTop: 14, gap: 14 },
-  chip: { minHeight: 34, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: white(0.2), alignItems: "center", justifyContent: "center", maxWidth: 220 },
+  chip: { minHeight: 34, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: white(0.2), alignItems: "center", justifyContent: "center", maxWidth: 220 },
   chipOn: { backgroundColor: colors.cream, borderColor: colors.cream },
   chipText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
   chipTextOn: { color: colors.maroon900 },
@@ -723,7 +723,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   dropArrow: { fontSize: 13 },
   dropTitle: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", maxWidth: "100%", paddingVertical: 4 },
   underlined: { textDecorationLine: "underline", textDecorationColor: colors.goldBright },
-  menu: { marginTop: 4, borderRadius: 10, borderWidth: 1, borderColor: white(0.2), backgroundColor: colors.maroon900, overflow: "hidden" },
+  menu: { marginTop: 4, borderRadius: radius.close, borderWidth: 1, borderColor: white(0.2), backgroundColor: colors.maroon900, overflow: "hidden" },
   option: { minHeight: 42, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 12 },
   optionLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: white(0.15) },
   optionPressed: { backgroundColor: white(0.08) },
@@ -747,8 +747,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   coinTotal: { paddingRight: 4 },
   coinTotalText: { fontFamily: fonts.semibold, fontSize: 15, color: white(0.85), fontVariant: ["tabular-nums"] },
   coinTotalLabel: { color: colors.white },
-  logOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "center", alignItems: "center", padding: gutter },
-  logBox: { width: "94%", height: "72%", gap: 12, padding: 20, borderRadius: 18, backgroundColor: colors.maroon900, borderWidth: 1, borderColor: white(0.12) },
+  logOverlay: { flex: 1, backgroundColor: withAlpha(colors.black, 0.55), justifyContent: "center", alignItems: "center", padding: gutter },
+  logBox: { width: "94%", height: "72%", gap: 12, padding: 20, borderRadius: radius.predict, backgroundColor: colors.maroon900, borderWidth: 1, borderColor: white(0.12) },
   logRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8 },
   logRule: { borderTopWidth: 1, borderTopColor: white(0.08) },
   logName: { fontFamily: fonts.semibold, fontSize: 14, color: colors.white },
@@ -767,12 +767,12 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   rangeTab: { alignItems: "center", gap: 4, paddingTop: 4 },
   rangeLine: { alignSelf: "stretch", height: 2, borderRadius: 1, backgroundColor: "transparent" },
   rangeLineOn: { backgroundColor: colors.goldBright },
-  toggle: { flexDirection: "row", padding: 2, borderRadius: 999, borderWidth: 1, borderColor: white(0.2) },
-  toggleItem: { minWidth: 34, height: 26, paddingHorizontal: 10, borderRadius: 999, alignItems: "center", justifyContent: "center" },
+  toggle: { flexDirection: "row", padding: 2, borderRadius: radius.pill, borderWidth: 1, borderColor: white(0.2) },
+  toggleItem: { minWidth: 34, height: 26, paddingHorizontal: 10, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
   toggleOn: { backgroundColor: colors.cream },
   toggleText: { fontFamily: fonts.semibold, fontSize: 12, color: white(0.7) },
   toggleTextOn: { color: colors.maroon900 },
-  range: { minWidth: 40, paddingHorizontal: 8, height: 24, borderRadius: 999, borderWidth: 1, borderColor: white(0.18), alignItems: "center", justifyContent: "center" }, // small time pills (owner 2026-12-04)
+  range: { minWidth: 40, paddingHorizontal: 8, height: 24, borderRadius: radius.pill, borderWidth: 1, borderColor: white(0.18), alignItems: "center", justifyContent: "center" }, // small time pills (owner 2026-12-04)
   // A frosted tile in the green glow (owner 2026-12-21); the tile draws the edge.
   list: { gap: 2, paddingTop: 8, paddingBottom: 6, paddingHorizontal: 12 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 46 },
@@ -785,7 +785,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   h2hRow: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 58 },
   h2hTieRow: { minHeight: 44 },
   h2hTieName: { color: white(0.6), fontSize: 12 },
-  h2hCell: { width: 78, minHeight: 46, borderRadius: 10, borderWidth: 1, borderColor: white(0.16), backgroundColor: white(0.05), alignItems: "center", justifyContent: "center", paddingHorizontal: 4, gap: 1 },
+  h2hCell: { width: 78, minHeight: 46, borderRadius: radius.close, borderWidth: 1, borderColor: white(0.16), backgroundColor: white(0.05), alignItems: "center", justifyContent: "center", paddingHorizontal: 4, gap: 1 },
   h2hCellEmpty: { borderColor: "transparent", backgroundColor: "transparent" },
   h2hLine: { fontFamily: fonts.semibold, fontSize: 12, color: white(0.7), fontVariant: ["tabular-nums"] },
   h2hPrice: { fontFamily: fonts.bold, fontSize: 15, color: UP, fontVariant: ["tabular-nums"] },
@@ -795,9 +795,9 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   h2hPair: { flexDirection: "row", gap: 10 },
   // Solid boxes with just the price (owner 2026-12-04: no words): Yes green, No red.
   yesButton: { width: 74, height: 38, borderRadius: 9, backgroundColor: "#2f8f55", alignItems: "center", justifyContent: "center" },
-  yesText: { fontFamily: fonts.bold, fontSize: 14, color: "#fff", fontVariant: ["tabular-nums"] },
+  yesText: { fontFamily: fonts.bold, fontSize: 14, color: colors.white, fontVariant: ["tabular-nums"] },
   noButton: { width: 74, height: 38, borderRadius: 9, backgroundColor: "#b8463f", alignItems: "center", justifyContent: "center" },
-  noText: { fontFamily: fonts.bold, fontSize: 14, color: "#fff", fontVariant: ["tabular-nums"] },
+  noText: { fontFamily: fonts.bold, fontSize: 14, color: colors.white, fontVariant: ["tabular-nums"] },
 });
 
 const defaultStyles = createStyles(defaultColors);

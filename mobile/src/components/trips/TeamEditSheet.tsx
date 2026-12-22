@@ -4,7 +4,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from "react-native-svg";
 import { teamColor } from "@/lib/platform/teamColors";
 import { hexToHsv, hsvToHex, wheelAt, wheelSpot, type Hsv } from "~/lib/colorWheel.ts";
-import { colors, fonts, minTap, radius } from "~/lib/theme.ts";
+import { colors, fonts, minTap, radius, withAlpha } from "~/lib/theme.ts";
 
 export type TeamEdit = { name?: string; color?: string };
 const SIZE = 220, R = SIZE / 2, BAR = 32, SLICES = 90;
@@ -74,13 +74,13 @@ const Wheel = memo(function Wheel() {
 });
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.6)" },
+  backdrop: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: withAlpha(colors.black, 0.6) },
   panel: { width: 300, alignItems: "center", gap: 20, padding: 20, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorder, backgroundColor: colors.maroon900 },
   name: { alignSelf: "stretch", minHeight: 52, paddingHorizontal: 14, borderRadius: radius.control, borderWidth: 1, borderColor: colors.boardBorder, textAlign: "center", fontFamily: fonts.bold, fontSize: 18 },
   wheel: { width: SIZE, height: SIZE },
   bar: { width: SIZE, height: BAR, justifyContent: "center" },
   barFill: { height: 16, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.boardBorder },
-  marker: { position: "absolute", width: 28, height: 28, borderRadius: 14, borderWidth: 3, borderColor: "#ffffff" },
+  marker: { position: "absolute", width: 28, height: 28, borderRadius: 14, borderWidth: 3, borderColor: colors.white },
   save: { alignSelf: "stretch", minHeight: minTap, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: colors.avatarGold },
   saveText: { fontFamily: fonts.bold, fontSize: 16, color: colors.maroon900 },
 });

@@ -6,7 +6,7 @@ import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { gameDef, type GameId } from "@/lib/platform/roundGames";
 import { GAME_GROUPS, playersLabel } from "@/lib/platform/roundSetupForm";
-import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors, fonts, gutter, minTap, radius, withAlpha } from "~/lib/theme.ts";
 
 /** "Choose a game" + the game list in a native sheet, grouped as on the website (Points · Match & stroke · Team formats). */
 export function GamePicker({ gameId, onPick, playerCount, startOpen = false, emptyLabel = "Choose A Game", inline = false, hide = [], includeBalataPress = false }: {
@@ -111,10 +111,10 @@ const styles = StyleSheet.create({
   inlineGroup: { gap: 5 },
   inlineTitle: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
   boxes: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  box: { width: "32%", minHeight: 44, justifyContent: "center", alignItems: "center", gap: 1, paddingHorizontal: 6, paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: "rgba(251,248,241,0.22)", backgroundColor: "rgba(255,255,255,0.05)" },
+  box: { width: "32%", minHeight: 44, justifyContent: "center", alignItems: "center", gap: 1, paddingHorizontal: 6, paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: withAlpha(colors.cream, 0.22), backgroundColor: withAlpha(colors.white, 0.05) },
   boxOn: { backgroundColor: colors.goldBright, borderColor: colors.goldBright },
   boxName: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream, textAlign: "center" },
-  boxNote: { fontFamily: fonts.regular, fontSize: 10, color: "rgba(251,248,241,0.6)", textAlign: "center" },
+  boxNote: { fontFamily: fonts.regular, fontSize: 10, color: withAlpha(colors.cream, 0.6), textAlign: "center" },
   boxTextOn: { color: colors.maroon900 },
   pickRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   pick: { flex: 1, minHeight: 52, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.gold, borderRadius: radius.control, backgroundColor: colors.wizardFill },
@@ -129,7 +129,7 @@ const styles = StyleSheet.create({
   groupTitle: { fontFamily: fonts.semibold, fontSize: 14, color: colors.avatarGold },
   game: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, paddingVertical: 14, paddingLeft: 14, paddingRight: 28, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, backgroundColor: colors.wizardFill },
   gameOff: { opacity: 0.4 },
-  gameOn: { borderColor: colors.gold, backgroundColor: "rgba(201,168,110,0.18)" },
+  gameOn: { borderColor: colors.gold, backgroundColor: withAlpha(colors.gold, 0.18) },
   pressed: { opacity: 0.8 },
   gameName: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   gamePlayers: { fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted },

@@ -7,9 +7,8 @@ import { Avatar } from "~/components/Avatar.tsx";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { PageHeader } from "~/components/PageHeader.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
-import { SheetClose } from "~/components/SheetClose.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
-import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
+import { colors, fonts, gutter, radius, withAlpha } from "~/lib/theme.ts";
 import { DestinationSnapshot, type JoinDestination } from "./DestinationSnapshot.tsx";
 
 /**
@@ -176,7 +175,7 @@ function WhosIn({ players, onPress }: { players: JoinPlayer[]; onPress: () => vo
   );
 }
 
-/** Everyone in, in the standard 85% slide-up (X bottom-right). Tap a person = their profile. */
+/** Everyone in, in the standard 85% slide-up (no X: drag it down). Tap a person = their profile. */
 function PlayersSheet({ players, noun, onClose, onOpenPlayer }: { players: JoinPlayer[]; noun: string; onClose: () => void; onOpenPlayer?: (player: JoinPlayer) => void }) {
   return (
     <SlideUp onClose={onClose}>
@@ -193,7 +192,6 @@ function PlayersSheet({ players, noun, onClose, onOpenPlayer }: { players: JoinP
           </Pressable>
         ))}
       </ScrollView>
-      <SheetClose corner onPress={onClose} />
     </SlideUp>
   );
 }
@@ -226,9 +224,9 @@ const styles = StyleSheet.create({
   // Who's in: the match box's commenters row (TripGolf MatchCommentsRow), fixed 44pt tall.
   whosIn: { height: 44, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 4 },
   faces: { flexDirection: "row", alignItems: "center" },
-  face: { borderRadius: 15, borderWidth: 2, borderColor: "rgba(0,0,0,0.35)" },
+  face: { borderRadius: 15, borderWidth: 2, borderColor: withAlpha(colors.black, 0.35) },
   faceOverlap: { marginLeft: -10 },
-  more: { width: 30, height: 30, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(20,4,6,0.85)", paddingHorizontal: 3 },
+  more: { width: 30, height: 30, alignItems: "center", justifyContent: "center", backgroundColor: withAlpha(colors.ink, 0.85), paddingHorizontal: 3 },
   moreText: { fontFamily: fonts.bold, fontSize: 10, color: colors.white },
   count: { flex: 1, fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 0.8, color: colors.white },
   noticeTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
@@ -238,7 +236,7 @@ const styles = StyleSheet.create({
   cardName: { fontFamily: fonts.semibold, fontSize: 17, color: colors.cream },
   fieldLabel: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   input: { minHeight: 44, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: colors.wizardLine, fontFamily: fonts.regular, fontSize: 17, color: colors.cream },
-  problem: { textAlign: "center", fontFamily: fonts.semibold, fontSize: 14, color: "#ffb4a8" },
+  problem: { textAlign: "center", fontFamily: fonts.semibold, fontSize: 14, color: colors.errorOnMaroon },
   bottom: { paddingHorizontal: gutter, paddingBottom: 6 },
   start: { minHeight: 54, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: colors.gold },
   startText: { fontFamily: fonts.semibold, fontSize: 17, color: colors.maroon900 },
@@ -249,6 +247,6 @@ const styles = StyleSheet.create({
   sheetSub: { paddingHorizontal: gutter, marginTop: 2, fontFamily: fonts.regular, fontSize: 14, color: colors.wizardMuted },
   sheetList: { paddingHorizontal: gutter, paddingTop: 12, paddingBottom: 96, gap: 8 },
   person: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12 },
-  tag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.gold, backgroundColor: "rgba(201,168,110,0.14)" },
+  tag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.gold, backgroundColor: withAlpha(colors.gold, 0.14) },
   tagText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.goldBright },
 });

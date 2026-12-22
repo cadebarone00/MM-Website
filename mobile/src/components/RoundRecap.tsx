@@ -18,7 +18,7 @@ import { apiGet, apiJson } from "~/lib/api.ts";
 import { useAuth } from "~/lib/auth.tsx";
 import type { MyProfileReply, ProfileHistoryRound } from "~/lib/profileTypes.ts";
 import { catchUpRound, parseSeen, recentEnough, sourceOf, withSeen } from "~/lib/roundRecap.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, withAlpha } from "~/lib/theme.ts";
 import { SymbolView } from "expo-symbols";
 import { SHARE_ICON } from "~/lib/shareLink.ts";
 
@@ -538,7 +538,7 @@ const styles = StyleSheet.create({
   toPar: { textAlign: "left", marginLeft: 6, color: colors.goldBright, fontFamily: fonts.semibold, fontSize: 18, lineHeight: 24 },
   card: { marginTop: 6, gap: 10 },
   nine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.gold },
-  row: { flexDirection: "row", alignItems: "center", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(255,255,255,0.12)" },
+  row: { flexDirection: "row", alignItems: "center", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: withAlpha(colors.white, 0.12) },
   head: { width: 42, paddingVertical: 6, fontFamily: fonts.semibold, fontSize: 12, color: colors.white },
   faint: { opacity: 0.6 },
   cell: { flex: 1, paddingVertical: 6, textAlign: "center", fontFamily: fonts.regular, fontSize: 12, color: colors.white },
@@ -552,7 +552,7 @@ const styles = StyleSheet.create({
   highlights: { gap: 8 },
   highlight: { color: colors.cream, fontFamily: fonts.regular, fontSize: 16 },
   dots: { flexDirection: "row", justifyContent: "center", gap: 8, marginTop: 10 },
-  dot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: "rgba(255,255,255,0.25)" },
+  dot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: withAlpha(colors.white, 0.25) },
   dotOn: { backgroundColor: colors.white },
   zero: { position: "absolute", left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: colors.gold },
   segment: { position: "absolute", height: 2, borderRadius: 1, backgroundColor: colors.cream, opacity: 0.85 },
@@ -568,11 +568,11 @@ const styles = StyleSheet.create({
   gamesList: { gap: 14 },
   gameHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", marginBottom: 6 },
   gameName: { color: colors.cream, fontFamily: fonts.semibold, fontSize: 16 },
-  dollar: { fontFamily: Platform.OS === "ios" ? "System" : undefined, fontWeight: "600" },
+  dollar: { fontFamily: fonts.semibold },
   gauge: { flex: 1, alignItems: "center", paddingHorizontal: 10 },
   gaugeLabel: { color: colors.goldBright, fontFamily: fonts.capsSemibold, fontSize: 10, letterSpacing: 1.5 },
   gaugeValue: { color: colors.cream, fontFamily: fonts.semibold, fontSize: 28, marginTop: 2 },
-  track: { alignSelf: "stretch", height: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.12)", marginTop: 8, overflow: "hidden" },
+  track: { alignSelf: "stretch", height: 4, borderRadius: 2, backgroundColor: withAlpha(colors.white, 0.12), marginTop: 8, overflow: "hidden" },
   fill: { height: "100%", borderRadius: 2, backgroundColor: colors.goldBright },
   penalties: { color: colors.onMaroon, fontFamily: fonts.regular, fontSize: 12, opacity: 0.75, textAlign: "center", marginTop: 8 },
   chartNote: { color: colors.onMaroon, fontFamily: fonts.regular, fontSize: 12, opacity: 0.75, marginTop: 6 },

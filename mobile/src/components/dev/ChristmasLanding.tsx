@@ -46,5 +46,5 @@ export function ChristmasLanding({ loading = false, wordmark = true }: { loading
 const styles = StyleSheet.create({
   page: { flex: 1, overflow: "hidden", backgroundColor: colors.darkBackground },
   flake: { position: "absolute", top: 0 },
-  snowArm: { position: "absolute", height: 1.5, borderRadius: 1, backgroundColor: "#ffffff" },
+  snowArm: { position: "absolute", height: 1.5, borderRadius: 1, backgroundColor: colors.white },
 });

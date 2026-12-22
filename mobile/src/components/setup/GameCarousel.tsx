@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { gameDef, type GameId } from "@/lib/platform/roundGames";
 import { GAME_GROUPS, playersLabel } from "@/lib/platform/roundSetupForm";
-import { colors, fonts } from "~/lib/theme.ts";
+import { colors, fonts, radius } from "~/lib/theme.ts";
 
 const choices = [null, ...GAME_GROUPS.flatMap(group => group.ids.map(gameDef))];
 
@@ -67,8 +67,8 @@ const styles = StyleSheet.create({
   players: { fontFamily: fonts.semibold, fontSize: 11, color: colors.goldBright },
   warning: { fontFamily: fonts.regular, fontSize: 12, color: colors.wizardMuted, textAlign: "center" },
   actions: { flexDirection: "row", gap: 8 },
-  choose: { flex: 1, minHeight: 40, borderRadius: 999, backgroundColor: colors.goldBright, alignItems: "center", justifyContent: "center" },
+  choose: { flex: 1, minHeight: 40, borderRadius: radius.pill, backgroundColor: colors.goldBright, alignItems: "center", justifyContent: "center" },
   chooseText: { fontFamily: fonts.bold, fontSize: 14, color: colors.maroon900 },
-  settings: { minHeight: 40, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1, borderColor: colors.wizardLine, alignItems: "center", justifyContent: "center" },
+  settings: { minHeight: 40, paddingHorizontal: 16, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.wizardLine, alignItems: "center", justifyContent: "center" },
   settingsText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
 });

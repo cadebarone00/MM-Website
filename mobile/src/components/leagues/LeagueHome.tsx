@@ -10,7 +10,7 @@ import { InviteFriends } from "~/components/InviteFriendsSheet.tsx";
 import { FadeLine, GoldBox } from "~/components/trips/GoldBox.tsx";
 import { LiveCard } from "~/components/trips/TripHome.tsx";
 import { dayLabel, firstName, placeLabel } from "~/lib/leaguesUi.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, withAlpha } from "~/lib/theme.ts";
 
 export type LeagueSection = "Leaderboard" | "Skins" | "Pairs" | "Group" | "Tee Times";
 type Slide = { key: string; kind: string; status?: string; when: string; detail: string; opens: LeagueSection };
@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
   slideKind: { flexShrink: 1, fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1.1, textTransform: "uppercase", color: colors.tripLabel },
   slideStatus: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1.1, textTransform: "uppercase", color: colors.tripGold },
   slideWhen: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 19, color: colors.cream },
-  slideDetail: { fontFamily: fonts.regular, fontSize: 12, color: "rgba(251,248,241,0.65)" },
+  slideDetail: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.cream, 0.65) },
   dots: { height: 16, marginTop: 8, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.tripDotOff },
   dotOn: { width: 18, backgroundColor: colors.tripGold },
@@ -181,10 +181,10 @@ const styles = StyleSheet.create({
   count: { fontFamily: fonts.bold, fontSize: 14, color: colors.avatarGold, fontVariant: ["tabular-nums"] },
   invite: { marginTop: 10 },
   muted: { marginTop: 8, fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.boardInk },
-  player: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
+  player: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: withAlpha(colors.white, 0.08) },
   playerNumber: { width: 18, fontFamily: fonts.bold, fontSize: 13, color: colors.avatarGold, fontVariant: ["tabular-nums"] },
   playerName: { fontFamily: fonts.bold, fontSize: 15, color: colors.white },
-  handicap: { fontFamily: fonts.semibold, fontSize: 12, color: "rgba(255,255,255,0.6)" },
+  handicap: { fontFamily: fonts.semibold, fontSize: 12, color: withAlpha(colors.white, 0.6) },
   compCard: { marginTop: 12, gap: 8 },
   fact: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 12 },
   factLabel: { fontFamily: fonts.capsBold, fontSize: 12, lineHeight: 16, letterSpacing: 1.4, textTransform: "uppercase", color: colors.tripLabel },

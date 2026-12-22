@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Ionicons } from "@expo/vector-icons";
+import { SymbolView } from "expo-symbols";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SELL_HOLD_MS } from "@/lib/platform/predictBook";
 import type { PnlRow } from "@/lib/platform/predictLeaderboard";
@@ -7,7 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import Svg, { Path } from "react-native-svg";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
 /** One pick on a receipt: the pick, its bet and the price it was bought at (0–1). */
@@ -50,12 +50,12 @@ export function PredictSlipsSheet({ slips, onSell, busy, onClose, format, title 
       <SafeAreaView style={styles.page} edges={["bottom"]}>
         <View style={styles.top}>
           {onBack && <Pressable accessibilityRole="button" accessibilityLabel="Back to the leaderboard" hitSlop={12} onPress={onBack} style={styles.back}>
-            <Ionicons name="chevron-back" size={26} color={colors.cream} />
+            <SymbolView name="chevron.left" size={26} weight="semibold" tintColor={colors.cream} />
           </Pressable>}
           <Text style={styles.title} numberOfLines={1}>{title}</Text>
           <View style={styles.pnl} accessibilityLabel={`Profit and loss ${signed(pnl)} coins`}>
             <Text style={styles.pnlLabel}>PnL</Text>
-            <Text style={[styles.pnlValue, { color: pnl > 0 ? "#7fd39a" : pnl < 0 ? "#ff9a9a" : colors.cream }]}>{signed(pnl)}</Text>
+            <Text style={[styles.pnlValue, { color: pnl > 0 ? colors.gainOnDark : pnl < 0 ? colors.lossOnDark : colors.cream }]}>{signed(pnl)}</Text>
           </View>
         </View>
         {/* Their numbers from the leaderboard (owner 2026-12-17): Bets, Open, Closed, biggest Win, biggest Loss (PnL stays top right). */}
@@ -64,7 +64,7 @@ export function PredictSlipsSheet({ slips, onSell, busy, onClose, format, title 
             ["Win", stats.bestWin ? signed(stats.bestWin) : "—", stats.bestWin], ["Loss", stats.worstLoss ? signed(stats.worstLoss) : "—", stats.worstLoss]] as const).map(([label, value, money]) => (
             <View key={label} style={styles.stat}>
               <Text style={styles.pnlLabel}>{label}</Text>
-              <Text style={[styles.statValue, money !== null && money !== 0 && { color: money > 0 ? "#7fd39a" : "#ff9a9a" }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+              <Text style={[styles.statValue, money !== null && money !== 0 && { color: money > 0 ? colors.gainOnDark : colors.lossOnDark }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
             </View>))}
         </View>}
         {/* Open | Closed (owner 2026-12-08): the chosen one white, the other grey. */}
@@ -168,7 +168,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   row: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 2 },
   rowLabel: { fontFamily: fonts.regular, fontSize: 14, color: ink(0.7) },
   rowValue: { fontFamily: fonts.semibold, fontSize: 14, color: INK, fontVariant: ["tabular-nums"] },
-  sell: { marginTop: 12, minHeight: 40, borderRadius: 8, borderWidth: 1.5, borderColor: INK, alignItems: "center", justifyContent: "center" },
+  sell: { marginTop: 12, minHeight: 40, borderRadius: radius.chip, borderWidth: 1.5, borderColor: INK, alignItems: "center", justifyContent: "center" },
   sellText: { fontFamily: fonts.bold, fontSize: 14, color: INK },
   stamp: { alignSelf: "center", marginTop: 12, paddingHorizontal: 16, paddingVertical: 6, borderWidth: 2, borderRadius: 6, transform: [{ rotate: "-4deg" }] },
   stampText: { fontFamily: fonts.bold, fontSize: 16, letterSpacing: 1.5 },

@@ -4,7 +4,7 @@ import { ScrollView } from "~/components/ScrollView.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { PRIVACY_TEXT, TERMS_TEXT } from "~/lib/legalDocs.ts";
 import { parseLegal, type Inline } from "~/lib/legalMarkdown.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 
 export type LegalDoc = "terms" | "privacy";
 
@@ -57,7 +57,7 @@ function Words({ parts }: { parts: Inline[] }) {
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: gutter, paddingBottom: 96, gap: 10 },
-  draft: { alignSelf: "flex-start", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: colors.goldBright },
+  draft: { alignSelf: "flex-start", paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.goldBright },
   draftText: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1, color: colors.goldBright },
   h1: { marginTop: 4, fontFamily: fonts.bold, fontSize: 26, color: colors.cream },
   h2: { marginTop: 14, fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
@@ -70,7 +70,7 @@ const styles = StyleSheet.create({
   itemText: { flex: 1 },
   quote: { paddingLeft: 12, borderLeftWidth: 3, borderLeftColor: colors.goldBright },
   rule: { height: StyleSheet.hairlineWidth, marginVertical: 6, backgroundColor: colors.wizardLine },
-  table: { borderRadius: 12, borderWidth: 1, borderColor: colors.wizardLine, backgroundColor: colors.wizardFill },
+  table: { borderRadius: radius.control, borderWidth: 1, borderColor: colors.wizardLine, backgroundColor: colors.wizardFill },
   tableRow: { padding: 12, gap: 4 },
   tableLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.wizardLine },
   cellFirst: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 21, color: colors.cream },

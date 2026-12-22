@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { colors, fonts } from "~/lib/theme.ts";
+import { colors, fonts, withAlpha, radius } from "~/lib/theme.ts";
 import { NOON_SHADOW, type Shadow } from "~/lib/sun.ts";
 
 /**
@@ -48,7 +48,7 @@ export function GrassButton({ label, tone, onPress, disabled = false, accessibil
         <LinearGradient colors={look.side} style={[styles.side, sideFix]} />
         <View style={styles.face}>
           <LinearGradient colors={look.face} style={StyleSheet.absoluteFill} />
-          <LinearGradient pointerEvents="none" colors={["rgba(255,255,255,0.32)", "rgba(255,255,255,0)"]} locations={[0, 0.5]} style={StyleSheet.absoluteFill} />
+          <LinearGradient pointerEvents="none" colors={[withAlpha(colors.white, 0.32), withAlpha(colors.white, 0)]} locations={[0, 0.5]} style={StyleSheet.absoluteFill} />
           <Text style={[styles.text, { color: look.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{label.toUpperCase()}</Text>
         </View>
       </Animated.View>
@@ -58,7 +58,7 @@ export function GrassButton({ label, tone, onPress, disabled = false, accessibil
 
 const LOOKS = {
   gold: { face: [colors.goldBright, colors.gold] as [string, string], side: ["#c9bc7c", "#8a7d45", "#5e5530"] as [string, string, string], text: colors.ink },
-  green: { face: [colors.maroon500, colors.maroon700] as [string, string], side: ["#1f5a42", "#123a2a", "#0a2419"] as [string, string, string], text: "#ffffff" },
+  green: { face: [colors.maroon500, colors.maroon700] as [string, string], side: ["#1f5a42", "#123a2a", "#0a2419"] as [string, string, string], text: colors.white },
 };
 
 const FACE = 60;
@@ -81,15 +81,15 @@ const SIDE_SQUEEZE = magnify(FACE) / magnify(FACE + EDGE);
 const styles = StyleSheet.create({
   hit: { flex: 1, height: HIT, justifyContent: "flex-start" },
   dim: { opacity: 0.6 },
-  badge: { position: "absolute", top: -10, left: -10, minWidth: 24, height: 24, paddingHorizontal: 4, borderRadius: 12, backgroundColor: "#d71920", alignItems: "center", justifyContent: "center" },
-  badgeText: { color: "#fff", fontSize: 14, fontWeight: "700", textAlign: "center" },
+  badge: { position: "absolute", top: -10, left: -10, minWidth: 24, height: 24, paddingHorizontal: 4, borderRadius: radius.control, backgroundColor: "#d71920", alignItems: "center", justifyContent: "center" },
+  badgeText: { color: colors.white, fontFamily: fonts.bold, fontSize: 14, textAlign: "center" },
   slab: { height: FACE + EDGE },
   side: { position: "absolute", left: 0, right: 0, top: RADIUS, height: FACE + EDGE - RADIUS, borderBottomLeftRadius: RADIUS, borderBottomRightRadius: RADIUS },
   face: { height: FACE, borderRadius: RADIUS, overflow: "hidden", alignItems: "center", justifyContent: "center",
-    borderWidth: 1, borderColor: "rgba(255,255,255,0.45)", borderBottomColor: "rgba(0,0,0,0.35)" },
+    borderWidth: 1, borderColor: withAlpha(colors.white, 0.45), borderBottomColor: withAlpha(colors.black, 0.35) },
   // Soft blurred shadow, tucked in so its blur never spills past the slab's bottom corners (that made them look flared).
   shadow: { position: "absolute", left: 14, right: 14, top: EDGE + HOVER + 4, height: FACE - 10, borderRadius: RADIUS + 4,
-    backgroundColor: "rgba(0,0,0,0.24)", shadowColor: "#000", shadowOpacity: 0.55, shadowRadius: 6, shadowOffset: { width: 0, height: 0 } },
+    backgroundColor: withAlpha(colors.black, 0.24), shadowColor: colors.black, shadowOpacity: 0.55, shadowRadius: 6, shadowOffset: { width: 0, height: 0 } },
   // Our font (Spectral) in caps — Barlow is only for tiny labels (owner font rule).
   text: { fontFamily: fonts.bold, fontSize: 30, letterSpacing: 3 },
 });

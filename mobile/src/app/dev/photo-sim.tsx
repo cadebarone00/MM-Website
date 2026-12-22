@@ -13,7 +13,7 @@ import { showActionSheet } from "~/lib/actionSheet.ts";
 import { cropToCircle, type CroppedPhoto } from "~/lib/cropPhoto.ts";
 import { PHOTO_SIM_PROBLEMS, PHOTO_SIM_SCREENS, photoSize, simUpload, type PhotoSimProblem, type PhotoSimScreen } from "~/lib/photoSim.ts";
 import { uploadProfilePhoto } from "~/lib/shrinkPhoto.ts";
-import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
+import { colors, fonts, gutter, radius, withAlpha } from "~/lib/theme.ts";
 
 const NAME = "Cade Barone";
 const wait = () => new Promise((resolve) => setTimeout(resolve, 900));
@@ -151,11 +151,11 @@ const styles = StyleSheet.create({
   fill: { width: "100%", height: "100%" },
   circleWrap: { alignSelf: "center", marginTop: 12 },
   ring: { width: 92, height: 92, borderRadius: 46, overflow: "hidden", borderWidth: 1, borderColor: colors.avatarRing },
-  busy: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, borderRadius: 46, backgroundColor: "rgba(0,0,0,0.45)", alignItems: "center", justifyContent: "center" },
+  busy: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, borderRadius: 46, backgroundColor: withAlpha(colors.black, 0.45), alignItems: "center", justifyContent: "center" },
   editLink: { alignSelf: "center", minHeight: 44, justifyContent: "center" },
   editText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.goldBright },
   sizes: { fontFamily: fonts.regular, fontSize: 14, color: colors.cream, opacity: 0.8, textAlign: "center" },
-  error: { fontFamily: fonts.semibold, fontSize: 15, color: "#ff8a80", textAlign: "center" },
+  error: { fontFamily: fonts.semibold, fontSize: 15, color: colors.errorOnMaroon, textAlign: "center" },
   previewPage: { flex: 1, paddingHorizontal: gutter, paddingBottom: 12, gap: 16, alignItems: "center" },
   bigRing: { width: 240, height: 240, borderRadius: 120, overflow: "hidden", borderWidth: 2, borderColor: colors.goldBright, marginTop: 16 },
   sizesRow: { flexDirection: "row", gap: 32, alignItems: "flex-end" },

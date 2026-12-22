@@ -9,7 +9,7 @@ import type { MyLeague } from "@/lib/platform/leagues";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { apiJson } from "~/lib/api.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, withAlpha } from "~/lib/theme.ts";
 
 type Person = { profileId: string; name: string };
 /** One Trip / Tourney / League I may invite this person to, with where their invite stands. */
@@ -146,7 +146,7 @@ function Row({ icon, title, subtitle, action, done, busy, error, onPress }: {
 }
 
 const styles = StyleSheet.create({
-  pill: { flex: 1, minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 10, backgroundColor: "rgba(251,248,241,0.12)" },
+  pill: { flex: 1, minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 10, backgroundColor: withAlpha(colors.cream, 0.12) },
   pillText: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
   // Set width (not stretched), so there's room after Back (owner 2026-12-01).
   pillCompact: { flex: 0, width: 80, minHeight: 32, gap: 4, paddingHorizontal: 4 },
@@ -154,11 +154,11 @@ const styles = StyleSheet.create({
   loading: { marginTop: 32 },
   list: { paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 96 },
   // Same as the trip page's tab bar (app/trips/[id].tsx tabs / tab / tabText / tabLine).
-  tabs: { flexDirection: "row", marginTop: 6, paddingHorizontal: gutter, borderBottomWidth: 2, borderBottomColor: "rgba(251,248,241,0.18)" },
+  tabs: { flexDirection: "row", marginTop: 6, paddingHorizontal: gutter, borderBottomWidth: 2, borderBottomColor: withAlpha(colors.cream, 0.18) },
   tabCell: { flex: 1 },
   tab: { height: 31, alignItems: "center", justifyContent: "flex-start", marginBottom: -2 },
-  tabText: { fontFamily: fonts.capsBold, fontSize: 15, lineHeight: 18, letterSpacing: 0.3, color: "rgba(255,255,255,0.55)" },
-  tabTextOn: { color: colors.cream, textShadowColor: "rgba(251,248,241,0.55)", textShadowRadius: 12, textShadowOffset: { width: 0, height: 0 } },
+  tabText: { fontFamily: fonts.capsBold, fontSize: 15, lineHeight: 18, letterSpacing: 0.3, color: withAlpha(colors.white, 0.55) },
+  tabTextOn: { color: colors.cream, textShadowColor: withAlpha(colors.cream, 0.55), textShadowRadius: 12, textShadowOffset: { width: 0, height: 0 } },
   tabLine: { position: "absolute", left: 0, right: 0, bottom: 0, height: 2, backgroundColor: "transparent" },
   tabLineOn: { backgroundColor: colors.avatarGold },
   row: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 6 },
@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
   rowTitle: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
   muted: { fontFamily: fonts.regular, fontSize: 13, color: colors.searchFaint },
   button: { minWidth: 84, minHeight: 36, alignItems: "center", justifyContent: "center", borderRadius: 10, backgroundColor: colors.goldBright, paddingHorizontal: 12 },
-  buttonDone: { backgroundColor: "rgba(251,248,241,0.12)" },
+  buttonDone: { backgroundColor: withAlpha(colors.cream, 0.12) },
   buttonText: { fontFamily: fonts.bold, fontSize: 14, color: colors.maroon900 },
   buttonTextDone: { color: colors.searchFaint },
   note: { marginTop: 16, fontFamily: fonts.regular, fontSize: 14, color: colors.searchFaint },

@@ -7,7 +7,7 @@ import { Avatar } from "~/components/Avatar.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { apiGet } from "~/lib/api.ts";
 import type { MyProfileReply, ProfileHistoryRound } from "~/lib/profileTypes.ts";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
 type TripPlayer = { name: string; photo?: string | null; tripId: string; total?: string; position?: string; onClose: () => void };
@@ -59,8 +59,8 @@ function Scorecard({ round }: { round: ProfileHistoryRound }) {
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 }, content: { paddingHorizontal: gutter, paddingBottom: 48, gap: 20 },
   person: { flexDirection: "row", alignItems: "center", gap: 16 }, grow: { flex: 1, minWidth: 0 }, name: { color: colors.cream, fontFamily: fonts.bold, fontSize: 23 }, metrics: { flexDirection: "row", gap: 6, marginTop: 12 }, metric: { flex: 1, alignItems: "center" }, value: { color: colors.cream, fontFamily: fonts.bold, fontSize: 19 }, label: { color: colors.tripGold, fontFamily: fonts.semibold, fontSize: 11, textAlign: "center" },
-  rounds: { gap: 8 }, pill: { paddingHorizontal: 18, paddingVertical: 9, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: 999 }, pillOn: { borderColor: colors.goldBright }, pillText: { color: colors.cream, fontFamily: fonts.semibold, fontSize: 14 },
-  section: { color: colors.tripGold, fontFamily: fonts.bold, fontSize: 18 }, nine: { marginTop: 14, gap: 8 }, scoreRow: { flexDirection: "row", alignItems: "center" }, rowLabel: { color: colors.wizardMuted, width: 50, fontFamily: fonts.semibold, fontSize: 11 }, cell: { flex: 1, textAlign: "center", color: colors.cream, fontFamily: fonts.semibold, fontSize: 13 }, tile: { flex: 1, alignItems: "center", borderWidth: 1, borderColor: colors.wizardLine, borderRadius: 12, paddingVertical: 8 }, muted: { color: colors.wizardMuted, fontFamily: fonts.regular, fontSize: 15 },
+  rounds: { gap: 8 }, pill: { paddingHorizontal: 18, paddingVertical: 9, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.pill }, pillOn: { borderColor: colors.goldBright }, pillText: { color: colors.cream, fontFamily: fonts.semibold, fontSize: 14 },
+  section: { color: colors.tripGold, fontFamily: fonts.bold, fontSize: 18 }, nine: { marginTop: 14, gap: 8 }, scoreRow: { flexDirection: "row", alignItems: "center" }, rowLabel: { color: colors.wizardMuted, width: 50, fontFamily: fonts.semibold, fontSize: 11 }, cell: { flex: 1, textAlign: "center", color: colors.cream, fontFamily: fonts.semibold, fontSize: 13 }, tile: { flex: 1, alignItems: "center", borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, paddingVertical: 8 }, muted: { color: colors.wizardMuted, fontFamily: fonts.regular, fontSize: 15 },
 });
 
 const defaultStyles = createStyles(defaultColors);

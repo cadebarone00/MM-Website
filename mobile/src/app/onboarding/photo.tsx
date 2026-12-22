@@ -7,7 +7,7 @@ import { Pressable, StyleSheet, Text } from "react-native";
 import { AuthFrame, AuthMessage } from "~/components/auth/AuthFrame.tsx";
 import { Button } from "~/components/Button.tsx";
 import { uploadProfilePhoto } from "~/lib/shrinkPhoto.ts";
-import { colors, fonts, radius } from "~/lib/theme.ts";
+import { colors, fonts, radius, withAlpha } from "~/lib/theme.ts";
 
 type Picked = { uri: string; name: string; type: string };
 
@@ -48,7 +48,7 @@ export default function Photo() {
 }
 
 const styles = StyleSheet.create({
-  tile: { alignSelf: "center", width: 200, height: 200, borderRadius: 100, alignItems: "center", justifyContent: "center", gap: 8, overflow: "hidden", borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(227,194,127,0.6)", backgroundColor: "rgba(251,248,241,0.05)" },
+  tile: { alignSelf: "center", width: 200, height: 200, borderRadius: 100, alignItems: "center", justifyContent: "center", gap: 8, overflow: "hidden", borderWidth: 1, borderStyle: "dashed", borderColor: withAlpha(colors.goldBright, 0.6), backgroundColor: withAlpha(colors.cream, 0.05) },
   photo: { width: "100%", height: "100%", borderRadius: radius.pill },
   tap: { fontFamily: fonts.semibold, fontSize: 14, color: colors.wizardMuted },
 });

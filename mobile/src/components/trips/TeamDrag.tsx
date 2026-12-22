@@ -5,7 +5,7 @@ import { SymbolView } from "expo-symbols";
 import type { HomeRosterPlayer } from "@/lib/platform/homeRoster";
 import { Avatar } from "~/components/Avatar.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, withAlpha, radius } from "~/lib/theme.ts";
 
 /**
  * Trip Home → Teams (owner 2026-12-20): the organizer drags a player by the grip on their row to either team, or off
@@ -121,14 +121,14 @@ export function TeamGrip({ player, from, teams, onPlace }: Held) {
 
 const styles = StyleSheet.create({
   area: { flex: 1 },
-  dim: { backgroundColor: "rgba(0,0,0,0.6)" },
+  dim: { backgroundColor: withAlpha(colors.black, 0.6) },
   grip: { position: "absolute", right: 0, top: 0, bottom: 0, width: 48, alignItems: "flex-end", justifyContent: "center" },
   boxes: { position: "absolute", left: gutter, right: gutter, height: BOX, flexDirection: "row", gap: GAP },
-  box: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 12, borderRadius: 16, borderWidth: 3, borderColor: "rgba(201,168,110,0.4)" },
+  box: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 12, borderRadius: radius.card, borderWidth: 3, borderColor: withAlpha(colors.gold, 0.4) },
   boxName: { textAlign: "center", fontFamily: fonts.bold, fontSize: 20 },
   current: { opacity: 0.35 },
   on: { borderColor: colors.goldBright, transform: [{ scale: 1.04 }] },
-  off: { position: "absolute", left: gutter, right: gutter, height: OFF, alignItems: "center", justifyContent: "center", borderRadius: 16, borderWidth: 3, borderColor: "rgba(201,168,110,0.4)", backgroundColor: colors.maroon900 },
+  off: { position: "absolute", left: gutter, right: gutter, height: OFF, alignItems: "center", justifyContent: "center", borderRadius: 16, borderWidth: 3, borderColor: withAlpha(colors.gold, 0.4), backgroundColor: colors.maroon900 },
   offText: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   ghost: { position: "absolute", left: 0, top: 0, width: GHOST, height: 46, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.goldBright, backgroundColor: colors.maroon900 },
   ghostName: { flex: 1, fontFamily: fonts.bold, fontSize: 15, color: colors.cream },

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Pressable, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
-import { colors as defaultColors, maroonMastersColors, fonts } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, withAlpha, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { GlassBacking, glassGoldTint } from "~/components/Glass.tsx";
 
@@ -57,7 +57,7 @@ export function FormatSlider({ options, value, onChange, disabled, label = "Form
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   slider: { height: 44 },
   dim: { opacity: 0.5 },
-  pill: { position: "absolute", top: 0, height: 44, borderRadius: 999, backgroundColor: "rgba(220,196,149,0.18)", borderWidth: 1, borderColor: "rgba(220,196,149,0.55)" },
+  pill: { position: "absolute", top: 0, height: 44, borderRadius: radius.pill, backgroundColor: withAlpha(colors.avatarGold, 0.18), borderWidth: 1, borderColor: withAlpha(colors.avatarGold, 0.55) },
   item: { height: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
   text: { fontFamily: fonts.semibold, fontSize: 14, color: colors.wizardMuted },
   textSmall: { fontSize: 12 },

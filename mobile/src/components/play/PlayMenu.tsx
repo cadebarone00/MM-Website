@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Ionicons } from "@expo/vector-icons";
-import { SymbolView } from "expo-symbols";
+import { SymbolView, type SFSymbol } from "expo-symbols";
 import { SHARE_ICON } from "~/lib/shareLink.ts";
 import { router, useFocusEffect } from "expo-router";
 import { Animated, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
@@ -12,17 +11,25 @@ import { apiGet } from "~/lib/api.ts";
 import { supabase } from "~/lib/supabase.ts";
 import { useMessageBadge } from "~/lib/useMessages.ts";
 import { useActivityBadge } from "~/lib/useActivityBadge.ts";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, motion, radius } from "~/lib/theme.ts";
+import { useReduceMotion } from "~/lib/motion.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import Settings, { type SettingsArea } from "~/components/settings/SettingsScreen.tsx";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { showToast, ToastHost } from "~/components/Toast.tsx";
 
+/** Older trip shortcut names (vector icons) still passed by callers, drawn as the closest SF Symbol. */
+const SHORTCUT_SYMBOLS = {
+  "people-outline": "person.2", "calendar-outline": "calendar", "trophy-outline": "trophy", "sparkles-outline": "sparkles", "newspaper-outline": "newspaper",
+} as const satisfies Record<string, SFSymbol>;
+type ShortcutIcon = SFSymbol | keyof typeof SHORTCUT_SYMBOLS;
+const shortcutSymbol = (icon: ShortcutIcon): SFSymbol => (icon in SHORTCUT_SYMBOLS ? SHORTCUT_SYMBOLS[icon as keyof typeof SHORTCUT_SYMBOLS] : icon as SFSymbol);
+
 type Identity = { displayName: string; username: string; avatarSrc: string | null };
 type Reply = { page?: { status: string; profile?: { identity: Identity } } };
 
-export function PlayMenu({ visible, onClose, exit, leave, tripShortcuts }: { visible: boolean; onClose: () => void; exit?: { label: string; onPress: () => void }; leave?: { label: string; onPress: () => void }; tripShortcuts?: { label: string; icon: React.ComponentProps<typeof Ionicons>["name"]; onPress: () => void; card?: boolean }[] }) {
+export function PlayMenu({ visible, onClose, exit, leave, tripShortcuts }: { visible: boolean; onClose: () => void; exit?: { label: string; onPress: () => void }; leave?: { label: string; onPress: () => void }; tripShortcuts?: { label: string; icon: ShortcutIcon; onPress: () => void; card?: boolean }[] }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [identity, setIdentity] = useState<Identity | null>(null);
@@ -35,16 +42,18 @@ export function PlayMenu({ visible, onClose, exit, leave, tripShortcuts }: { vis
   const [mounted, setMounted] = useState(visible);
   const { width } = useWindowDimensions();
   const drawerWidth = Math.min(width * 0.87, 400);
+  // Reduce Motion: the menu and its pages appear and go instantly (no slide).
+  const reduceMotion = useReduceMotion();
   useEffect(() => {
     if (visible) {
       setMounted(true);
-      Animated.timing(drawerProgress, { toValue: 1, duration: 250, useNativeDriver: true }).start();
+      Animated.timing(drawerProgress, { toValue: 1, duration: reduceMotion ? 0 : motion.slow, useNativeDriver: true }).start();
     } else {
-      Animated.timing(drawerProgress, { toValue: 0, duration: 220, useNativeDriver: true }).start(({ finished }) => {
+      Animated.timing(drawerProgress, { toValue: 0, duration: reduceMotion ? 0 : motion.base, useNativeDriver: true }).start(({ finished }) => {
         if (finished) { setMounted(false); setShowSettings(false); }
       });
     }
-  }, [visible, drawerProgress]);
+  }, [visible, drawerProgress, reduceMotion]);
   useFocusEffect(useCallback(() => {
     if (!visible) return;
     let active = true;
@@ -61,17 +70,17 @@ export function PlayMenu({ visible, onClose, exit, leave, tripShortcuts }: { vis
     progress.setValue(0);
     setSettingsArea(destination);
     setShowSettings(true);
-    Animated.timing(progress, { toValue: 1, duration: 250, useNativeDriver: true }).start();
+    Animated.timing(progress, { toValue: 1, duration: reduceMotion ? 0 : motion.slow, useNativeDriver: true }).start();
   };
   // Back from a settings page (owner 2026-12-17: "no way to get back to home"): straight to the page under the menu.
   const home = () => { setShowSettings(false); onClose(); };
-  const items: { label: string; icon: keyof typeof Ionicons.glyphMap; action: () => void }[] = [
-    { label: "App Settings", icon: "settings-outline", action: () => open("app") },
-    { label: "Golf Settings", icon: "golf-outline", action: () => open("golf") },
-    { label: "Account & Security", icon: "shield-checkmark-outline", action: () => open("account") },
-    { label: "Resources", icon: "book-outline", action: () => open("resources") },
-    { label: "Help", icon: "help-circle-outline", action: () => open("help") },
-    { label: "Feedback", icon: "chatbubble-ellipses-outline", action: () => open("feedback") },
+  const items: { label: string; icon: SFSymbol; action: () => void }[] = [
+    { label: "App Settings", icon: "gearshape", action: () => open("app") },
+    { label: "Golf Settings", icon: "figure.golf", action: () => open("golf") },
+    { label: "Account & Security", icon: "checkmark.shield", action: () => open("account") },
+    { label: "Resources", icon: "book", action: () => open("resources") },
+    { label: "Help", icon: "questionmark.circle", action: () => open("help") },
+    { label: "Feedback", icon: "ellipsis.bubble", action: () => open("feedback") },
   ];
   return (
     <Modal visible={mounted} transparent animationType="none" onRequestClose={showSettings ? home : onClose}>
@@ -89,20 +98,20 @@ export function PlayMenu({ visible, onClose, exit, leave, tripShortcuts }: { vis
                   <Pressable accessibilityRole="button" accessibilityLabel="Open Your Profile" onPress={() => open("/profile")} style={({ pressed }) => [styles.identity, pressed && { opacity: 0.6 }]}>
                     <Avatar name={identity?.displayName ?? ""} photoUrl={identity?.avatarSrc ?? null} size={54} blank={!identity} />
                     <View style={styles.identityText}><Text style={styles.username} numberOfLines={1}>{identity?.displayName || identity?.username || "Your Profile"}</Text>{!!identity?.username && <Text style={styles.handle} numberOfLines={1}>@{identity.username}</Text>}</View>
-                    <Ionicons name="chevron-forward" size={20} color={colors.gold} />
+                    <SymbolView name="chevron.right" size={20} tintColor={colors.gold} />
                   </Pressable>
                 </GoldBox>
                 <View style={styles.quickRow}>
                   <Pressable accessibilityRole="button" accessibilityLabel={unread ? `Messages, ${unread} new` : "Messages"} onPress={() => open("/messages")} style={({ pressed }) => [styles.quickCell, pressed && { opacity: 0.6 }]}>
                     <LiftedBox outline="none" contentStyle={styles.quickBox}>
-                      <Ionicons name="paper-plane-outline" size={20} color={colors.goldBright} />
+                      <SymbolView name="paperplane" size={20} tintColor={colors.goldBright} />
                       <Text style={styles.quickText} numberOfLines={1}>Messages</Text>
                     </LiftedBox>
                     {unread > 0 && <View style={styles.quickBadge}><Text style={styles.quickBadgeText}>{unread > 9 ? "9+" : unread}</Text></View>}
                   </Pressable>
                   <Pressable accessibilityRole="button" accessibilityLabel={newActivity ? `Activity, ${newActivity} new` : "Activity"} onPress={() => open("/activity")} style={({ pressed }) => [styles.quickCell, pressed && { opacity: 0.6 }]}>
                     <LiftedBox outline="none" contentStyle={styles.quickBox}>
-                      <Ionicons name="notifications-outline" size={20} color={colors.goldBright} />
+                      <SymbolView name="bell" size={20} tintColor={colors.goldBright} />
                       <Text style={styles.quickText} numberOfLines={1}>Activity</Text>
                     </LiftedBox>
                     {newActivity > 0 && <View style={styles.quickBadge}><Text style={styles.quickBadgeText}>{newActivity > 9 ? "9+" : newActivity}</Text></View>}
@@ -111,14 +120,14 @@ export function PlayMenu({ visible, onClose, exit, leave, tripShortcuts }: { vis
                 {/* Card shortcuts (owner 2026-12-14: Lobby): a full-width card, icon left of the label, like Messages / Activity. */}
                 {tripShortcuts?.filter((shortcut) => shortcut.card).map((shortcut) => <Pressable key={shortcut.label} accessibilityRole="button" accessibilityLabel={shortcut.label} onPress={shortcut.onPress} style={({ pressed }) => [styles.cardShortcut, pressed && { opacity: 0.6 }]}>
                   <LiftedBox outline="none" contentStyle={[styles.quickBox, styles.cardShortcutBox]}>
-                    <Ionicons name={shortcut.icon} size={20} color={colors.goldBright} />
+                    <SymbolView name={shortcutSymbol(shortcut.icon)} size={20} tintColor={colors.goldBright} />
                     <Text style={styles.quickText} numberOfLines={1}>{shortcut.label}</Text>
                   </LiftedBox>
                 </Pressable>)}
-                {!!tripShortcuts?.filter((shortcut) => !shortcut.card).length && <View style={styles.shortcuts}>{tripShortcuts.filter((shortcut) => !shortcut.card).map((shortcut) => <Pressable key={shortcut.label} accessibilityRole="button" accessibilityLabel={shortcut.label} onPress={shortcut.onPress} style={({ pressed }) => [styles.shortcut, pressed && { opacity: 0.6 }]}><Ionicons name={shortcut.icon} size={26} color={colors.avatarGold} /><Text style={styles.shortcutText} numberOfLines={1}>{shortcut.label}</Text></Pressable>)}</View>}
+                {!!tripShortcuts?.filter((shortcut) => !shortcut.card).length && <View style={styles.shortcuts}>{tripShortcuts.filter((shortcut) => !shortcut.card).map((shortcut) => <Pressable key={shortcut.label} accessibilityRole="button" accessibilityLabel={shortcut.label} onPress={shortcut.onPress} style={({ pressed }) => [styles.shortcut, pressed && { opacity: 0.6 }]}><SymbolView name={shortcutSymbol(shortcut.icon)} size={26} tintColor={colors.avatarGold} /><Text style={styles.shortcutText} numberOfLines={1}>{shortcut.label}</Text></Pressable>)}</View>}
                 <View style={styles.listGap} />
                 {items.map(({ label, icon, action }) => <Pressable key={label} accessibilityRole="button" onPress={action} style={styles.item}>
-                  <Ionicons name={icon} size={24} color={colors.goldBright} /><Text style={styles.itemText}>{label}</Text>
+                  <SymbolView name={icon} size={24} tintColor={colors.goldBright} /><Text style={styles.itemText}>{label}</Text>
                 </Pressable>)}
                 {/* A player (not the organizer) can take themselves out of a tourney or league for good (project_specs.md, "Leave a Tourney or League"). */}
                 {leave && <Pressable accessibilityRole="button" onPress={leave.onPress} style={styles.leave}><Text style={styles.leaveText}>{leave.label}</Text></Pressable>}
@@ -126,7 +135,7 @@ export function PlayMenu({ visible, onClose, exit, leave, tripShortcuts }: { vis
               <View style={styles.footer}>
                 {exit && <Pressable accessibilityRole="button" onPress={exit.onPress} style={styles.logout}><Text style={styles.logoutText}>{exit.label}</Text></Pressable>}
                 <Pressable accessibilityRole="button" accessibilityLabel="Share Balata" onPress={() => showToast("Sharing will be available after app release")} style={({ pressed }) => [styles.shareOuter, pressed && { opacity: 0.6 }]}>
-                  <LiftedBox outline="none" corner={12} contentStyle={styles.share}>
+                  <LiftedBox outline="none" corner={radius.control} contentStyle={styles.share}>
                     <SymbolView name={SHARE_ICON} size={20} weight="semibold" tintColor={colors.goldBright} /><Text style={styles.shareText}>Share Balata</Text>
                   </LiftedBox>
                 </Pressable>
@@ -169,9 +178,9 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   listGap: { height: 30 }, // 16 points more space above App Settings through Feedback.
   item: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 14 },
   itemText: { flex: 1, color: colors.cream, fontFamily: fonts.semibold, fontSize: 16 },
-  logout: { minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 12, backgroundColor: colors.wizardFill },
+  logout: { minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: colors.wizardFill },
   logoutText: { color: colors.goldBright, fontFamily: fonts.semibold, fontSize: 16 },
-  leave: { marginTop: 10, minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 12, borderWidth: 1, borderColor: colors.errorOnMaroon },
+  leave: { marginTop: 10, minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: radius.control, borderWidth: 1, borderColor: colors.errorOnMaroon },
   leaveText: { color: colors.errorOnMaroon, fontFamily: fonts.semibold, fontSize: 16 },
   shareOuter: { marginTop: 10 },
   share: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: "rgba(212, 175, 95, 0.12)" },

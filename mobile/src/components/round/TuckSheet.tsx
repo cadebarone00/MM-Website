@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
   /** Thin gold rim across the top that ends right where each corner finishes curving, so it runs into the side of the
    *  screen (owner 2026-12-16), the same tucked or pulled up. Its height = the corner radius. */
   rim: { position: "absolute", top: 0, left: 0, right: 0, height: 22, borderTopLeftRadius: 22, borderTopRightRadius: 22, borderTopWidth: 0.75, borderLeftWidth: 0.75, borderRightWidth: 0.75, borderColor: colors.gold },
-  sheet: { position: "absolute", borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: "hidden", shadowColor: "#000", shadowOpacity: 0.28, shadowRadius: 16, shadowOffset: { width: 0, height: -4 }, elevation: 12 },
+  sheet: { position: "absolute", borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: "hidden", shadowColor: colors.black, shadowOpacity: 0.28, shadowRadius: 16, shadowOffset: { width: 0, height: -4 }, elevation: 12 },
   handle: { height: TUCKED_HEIGHT, paddingTop: 14, paddingHorizontal: 16 },
   grabber: { position: "absolute", top: 4, alignSelf: "center", width: 40, height: 4, borderRadius: 4, backgroundColor: colors.sheetGrabber },
   handleRow: { flexDirection: "row", alignItems: "center" },

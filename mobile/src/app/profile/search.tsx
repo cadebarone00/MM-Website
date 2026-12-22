@@ -10,7 +10,7 @@ import { apiJson } from "~/lib/api.ts";
 import { answerRequest, befriend, type FriendRequest, type GolferResult, type Relation } from "~/lib/friends.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { useRecents } from "~/lib/useRecents.ts";
-import { colors, fonts, gutter, minTap } from "~/lib/theme.ts";
+import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 
 type Recent = { id: string; name: string; username: string | null; photoUrl: string | null; isPrivate: boolean };
 const isRecent = (v: unknown): v is Recent => typeof (v as Recent | null)?.id === "string" && typeof (v as Recent | null)?.name === "string";
@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
   clear: { minHeight: minTap, justifyContent: "center" },
   clearText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.avatarGold },
   answers: { flexDirection: "row", alignItems: "center", gap: 6 },
-  accept: { minHeight: 32, paddingHorizontal: 14, justifyContent: "center", borderRadius: 999, backgroundColor: colors.goldBright },
+  accept: { minHeight: 32, paddingHorizontal: 14, justifyContent: "center", borderRadius: radius.pill, backgroundColor: colors.goldBright },
   acceptText: { fontFamily: fonts.bold, fontSize: 13, color: colors.maroon900 },
   decline: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
 });

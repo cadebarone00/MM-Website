@@ -3,7 +3,7 @@ import * as Haptics from "expo-haptics";
 import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import type { FairwayResult, GreenResult, TripDraft } from "@/lib/platform/pastTripModel";
 import type { SheetRound } from "@/lib/platform/pastTripScoreRounds";
-import { colors, fonts } from "~/lib/theme.ts";
+import { colors, fonts, withAlpha, radius } from "~/lib/theme.ts";
 
 type Update = (change: (d: TripDraft) => void) => void;
 type Row = SheetRound["rows"][number];
@@ -194,10 +194,10 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: "row", gap: 18, paddingRight: 12 },
   tab: { paddingVertical: 8, borderBottomWidth: 2, borderBottomColor: "transparent" },
   tabOn: { borderBottomColor: colors.goldBright },
-  tabText: { fontFamily: fonts.semibold, fontSize: 15, color: "rgba(251,248,241,0.6)" },
+  tabText: { fontFamily: fonts.semibold, fontSize: 15, color: withAlpha(colors.cream, 0.6) },
   tabTextOn: { fontFamily: fonts.bold, color: colors.cream },
   roundTitle: { fontFamily: fonts.semibold, fontSize: 14, color: colors.boardGold },
-  sheet: { flexDirection: "row", paddingVertical: 10, borderRadius: 14, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom, overflow: "hidden" },
+  sheet: { flexDirection: "row", paddingVertical: 10, borderRadius: radius.toast, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom, overflow: "hidden" },
   names: { width: NAME_W, paddingLeft: 10, borderRightWidth: 1, borderRightColor: colors.boardBorderSoft },
   nameRow: { justifyContent: "center", paddingRight: 6 },
   headRow: { borderBottomWidth: 1, borderBottomColor: colors.boardBorderSoft },
@@ -211,18 +211,18 @@ const styles = StyleSheet.create({
   cell: { width: CELL_W, alignItems: "center", justifyContent: "center" },
   sumCell: { width: SUM_W, alignItems: "center", justifyContent: "center" },
   boxWrap: { width: BOX, height: BOX, alignItems: "center", justifyContent: "center" },
-  box: { width: BOX, height: BOX, padding: 0, borderRadius: 4, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: "rgba(255,255,255,0.05)",
+  box: { width: BOX, height: BOX, padding: 0, borderRadius: 4, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: withAlpha(colors.white, 0.05),
     textAlign: "center", fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   mark: { position: "absolute", width: BOX - 6, height: BOX - 6, borderWidth: 1.2, borderColor: colors.cream, borderRadius: 2, alignItems: "center", justifyContent: "center" },
   markInner: { width: BOX - 12, height: BOX - 12, borderWidth: 1.2, borderColor: colors.cream, borderRadius: 1 },
-  round: { borderRadius: 999 },
-  focus: { borderWidth: 2, borderColor: colors.goldBright, backgroundColor: "rgba(220,196,149,0.22)", shadowColor: colors.goldBright, shadowOpacity: 0.9, shadowRadius: 6, shadowOffset: { width: 0, height: 0 } },
+  round: { borderRadius: radius.pill },
+  focus: { borderWidth: 2, borderColor: colors.goldBright, backgroundColor: withAlpha(colors.avatarGold, 0.22), shadowColor: colors.goldBright, shadowOpacity: 0.9, shadowRadius: 6, shadowOffset: { width: 0, height: 0 } },
   tapBox: { alignItems: "center", justifyContent: "center" },
-  tapText: { fontFamily: fonts.bold, fontSize: 14, color: "rgba(251,248,241,0.6)" },
+  tapText: { fontFamily: fonts.bold, fontSize: 14, color: withAlpha(colors.cream, 0.6) },
   hit: { backgroundColor: "#7ED957", borderColor: "#7ED957" },
   miss: { backgroundColor: "#E5484D", borderColor: "#E5484D" },
   hitText: { color: "#173b05" },
-  missText: { color: "#ffffff" },
+  missText: { color: colors.white },
   na: { fontFamily: fonts.regular, fontSize: 12, color: colors.boardInk },
   sum: { fontFamily: fonts.bold, fontSize: 13, color: colors.cream, fontVariant: ["tabular-nums"] },
   statSum: { fontFamily: fonts.semibold, fontSize: 11, color: colors.boardInk, fontVariant: ["tabular-nums"] },

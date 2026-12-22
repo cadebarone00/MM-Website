@@ -8,7 +8,7 @@ import { apiJson } from "~/lib/api.ts";
 import { useAuth } from "~/lib/auth.tsx";
 import { birthdayValue } from "~/lib/onboardingFlow.ts";
 import { supabase } from "~/lib/supabase.ts";
-import { colors, fonts } from "~/lib/theme.ts";
+import { colors, fonts, withAlpha, radius } from "~/lib/theme.ts";
 
 const START = new Date(2000, 0, 1);
 const EARLIEST = new Date(1900, 0, 1);
@@ -68,8 +68,8 @@ export default function Birthday() {
 }
 
 const styles = StyleSheet.create({
-  wheel: { borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.35)", backgroundColor: "rgba(251,248,241,0.05)", overflow: "hidden" },
-  box: { minHeight: 54, justifyContent: "center", paddingHorizontal: 14, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.35)", backgroundColor: "rgba(251,248,241,0.07)" },
+  wheel: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.cream, 0.35), backgroundColor: withAlpha(colors.cream, 0.05), overflow: "hidden" },
+  box: { minHeight: 54, justifyContent: "center", paddingHorizontal: 14, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.cream, 0.35), backgroundColor: withAlpha(colors.cream, 0.07) },
   value: { fontFamily: fonts.semibold, fontSize: 17, color: colors.cream },
   placeholder: { color: colors.wizardMuted },
 });

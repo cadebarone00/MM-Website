@@ -17,7 +17,7 @@ import { SearchBar, SearchNote, SearchProblem, SearchRow } from "~/components/Se
 import { SelectField } from "~/components/SelectField.tsx";
 import { StateSlot, type SlotState } from "~/components/StateSlot.tsx";
 import { useTabBadges } from "~/lib/tabBadges.tsx";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 import { NotificationTester } from "~/components/dev/NotificationTester.tsx";
 import { AppLaunchPreview } from "~/components/dev/AppLaunchPreview.tsx";
 import { TripCardSimulator } from "~/components/dev/TripCardSimulator.tsx";
@@ -392,13 +392,13 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.cream },
   loadingPreview: { flex: 1 },
-  loadingInline: { height: 420, borderRadius: 24, overflow: "hidden" },
+  loadingInline: { height: 420, borderRadius: radius.sheet, overflow: "hidden" },
   previewClose: { position: "absolute", top: 55, right: 16, width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   previewCloseText: { color: colors.cream, fontSize: 32 },
-  darkBackground: { backgroundColor: colors.darkBackground, borderRadius: 16, padding: gutter, minHeight: 80, justifyContent: "center" },
+  darkBackground: { backgroundColor: colors.darkBackground, borderRadius: radius.card, padding: gutter, minHeight: 80, justifyContent: "center" },
   gutter: { paddingHorizontal: gutter },
   filters: { flexDirection: "row", flexWrap: "wrap", paddingHorizontal: gutter, paddingBottom: 16, gap: 8 },
-  filter: { flexGrow: 1, minHeight: 40, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", borderRadius: 999, borderWidth: 1, borderColor: colors.line },
+  filter: { flexGrow: 1, minHeight: 40, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line },
   filterActive: { backgroundColor: colors.maroon900, borderColor: colors.maroon900 },
   filterText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.ink },
   filterTextActive: { color: colors.cream },
@@ -410,11 +410,11 @@ const styles = StyleSheet.create({
   small: { flex: 1, minWidth: 70, height: 44 },
   body: { fontFamily: fonts.regular, fontSize: 16, color: colors.ink },
   bodyOnDark: { fontFamily: fonts.regular, fontSize: 16, color: colors.onMaroon },
-  searchPage: { backgroundColor: colors.maroon900, borderRadius: 16, padding: gutter },
+  searchPage: { backgroundColor: colors.maroon900, borderRadius: radius.card, padding: gutter },
   condHeading: { fontFamily: fonts.bold, fontSize: 14, color: colors.ink, opacity: 0.7, textTransform: "uppercase", letterSpacing: 0.6 },
   condRow: { gap: 6 },
   condLabel: { fontFamily: fonts.semibold, fontSize: 13, color: colors.ink },
-  condChip: { minHeight: 34, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", borderRadius: 999, borderWidth: 1, borderColor: colors.line },
+  condChip: { minHeight: 34, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line },
   condText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.ink },
 });
 
@@ -465,7 +465,7 @@ const ROUND_BOXES: { label: string; number: number; date: string; course: string
 
 function GolfScheduleBoxSample() {
   const [open, setOpen] = useState<ScheduleRound | null>(null);
-  return <View style={{ backgroundColor: colors.maroon900, borderRadius: 16, padding: gutter, gap: 12 }}>
+  return <View style={{ backgroundColor: colors.maroon900, borderRadius: radius.card, padding: gutter, gap: 12 }}>
     {ROUND_BOXES.map((sample) => <View key={sample.label} style={{ gap: 6 }}>
       <Text style={[styles.bodyOnDark, { fontSize: 12, opacity: 0.6 }]}>{sample.label}</Text>
       <RoundBox number={sample.number} date={sample.date} course={sample.course} info={sample.info} />

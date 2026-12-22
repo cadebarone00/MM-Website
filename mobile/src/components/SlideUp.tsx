@@ -5,7 +5,8 @@ import { GRABBER_SPACE, SheetGrabber } from "~/components/SheetGrabber.tsx";
 import { GlassBacking, useGlass } from "~/components/Glass.tsx";
 import { EdgeGlow } from "~/components/LivingLight.tsx";
 import { GlowBackdrop } from "~/components/PredictGlow.tsx";
-import { colors } from "~/lib/theme.ts";
+import { useReduceMotion } from "~/lib/motion.ts";
+import { colors, radius, withAlpha } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
 /**
@@ -30,13 +31,15 @@ export function SlideUp({ children, onClose, flushTop = false, glass: wantGlass 
   const { height } = useWindowDimensions();
   const sheetHeight = height * 0.85;
   const drag = useDragToClose(onClose, sheetHeight, true);
-  return <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+  // Reduce Motion: a plain fade instead of the slide.
+  const reduceMotion = useReduceMotion();
+  return <Modal visible transparent animationType={reduceMotion ? "fade" : "slide"} onRequestClose={onClose}>
     <View style={styles.overlay}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: drag.fade }]} />
       <Animated.View {...drag.bodyPanHandlers} style={[styles.sheet, { backgroundColor: surface ?? (glass ? "transparent" : tripColors.maroon900), height: sheetHeight, transform: [{ translateY: drag.y }] }, glass && styles.glassSheet]} accessibilityViewIsModal>
         {glass && <GlassBacking radius={GLASS_RADIUS} tint={`${tripColors.maroon900}cc`} />}
         {glow && <GlowBackdrop mode="sheet" />}
-        {light && <EdgeGlow edge="top" gold={lightColors?.[0] ?? "#c9a86e"} ivory={lightColors?.[1] ?? colors.cream} />}
+        {light && <EdgeGlow edge="top" gold={lightColors?.[0] ?? tripColors.gold} ivory={lightColors?.[1] ?? colors.cream} />}
         {!flushTop && <View style={styles.handleSpace} />}
         <View style={styles.body}><SheetDragContext.Provider value={drag.sheet}>{children}</SheetDragContext.Provider></View>
         <SheetGrabber drag={drag} />
@@ -44,12 +47,12 @@ export function SlideUp({ children, onClose, flushTop = false, glass: wantGlass 
     </View>
   </Modal>;
 }
-const GLASS_RADIUS = 34;
+const GLASS_RADIUS = radius.glassSheet;
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: "flex-end" },
   backdrop: { backgroundColor: colors.sheetBackdrop },
-  sheet: { backgroundColor: colors.maroon900, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: "hidden" },
-  glassSheet: { borderTopLeftRadius: GLASS_RADIUS, borderTopRightRadius: GLASS_RADIUS, borderTopWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.22)" },
+  sheet: { backgroundColor: colors.maroon900, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, overflow: "hidden" },
+  glassSheet: { borderTopLeftRadius: GLASS_RADIUS, borderTopRightRadius: GLASS_RADIUS, borderTopWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.white, 0.22) },
   handleSpace: { height: GRABBER_SPACE },
   body: { flex: 1 },
 });

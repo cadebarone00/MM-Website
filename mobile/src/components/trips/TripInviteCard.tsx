@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { SymbolView } from "expo-symbols";
 import type { EventInvite } from "@/lib/platform/eventInvites";
 import { apiJson } from "~/lib/api.ts";
-import { colors, fonts } from "~/lib/theme.ts";
+import { showToast } from "~/components/Toast.tsx";
+import { colors, fonts, withAlpha, radius } from "~/lib/theme.ts";
 
 /**
  * A trip waiting for me on the Trips page (owner 2026-12-19): an imported trip someone sent me, or a friend's trip
@@ -16,7 +17,7 @@ export function TripInviteCard({ invite, onAnswered }: { invite: EventInvite; on
     setBusy(accept ? "join" : "decline");
     const reply = await apiJson<{ eventId?: string | null }>(`/api/app/invites/trip/${encodeURIComponent(invite.inviteId)}`, { method: "POST", body: { accept, handicap: null } });
     setBusy(null);
-    if (!reply.ok) { Alert.alert(accept ? "Couldn't Join" : "Couldn't Decline", reply.error || "Try again."); return; }
+    if (!reply.ok) { showToast(`${accept ? "Couldn't join" : "Couldn't decline"}. ${reply.error || "Try again."}`); return; }
     onAnswered(accept ? reply.body.eventId ?? invite.eventId : null);
   }
   return (
@@ -41,14 +42,14 @@ export function TripInviteCard({ invite, onAnswered }: { invite: EventInvite; on
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 12, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.goldBright, backgroundColor: "rgba(201,168,110,0.08)" },
+  card: { gap: 12, padding: 16, borderRadius: radius.card, borderWidth: 1, borderColor: colors.goldBright, backgroundColor: withAlpha(colors.gold, 0.08) },
   top: { flexDirection: "row", alignItems: "center", gap: 12 },
   text: { flex: 1, gap: 2 },
   name: { fontFamily: fonts.semibold, fontSize: 18, color: colors.cream },
-  from: { fontFamily: fonts.regular, fontSize: 13, color: "rgba(251,248,241,0.7)" },
+  from: { fontFamily: fonts.regular, fontSize: 13, color: withAlpha(colors.cream, 0.7) },
   buttons: { flexDirection: "row", gap: 10 },
-  button: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: 12 },
-  decline: { borderWidth: 1, borderColor: "rgba(251,248,241,0.35)" },
+  button: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.control },
+  decline: { borderWidth: 1, borderColor: withAlpha(colors.cream, 0.35) },
   declineText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   join: { backgroundColor: colors.goldBright },
   joinText: { fontFamily: fonts.bold, fontSize: 15, color: colors.maroon900 },

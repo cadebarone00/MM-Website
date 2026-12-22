@@ -9,7 +9,7 @@ export function BalataBoardBanner({ side }: { side: "left" | "right" }) {
   const left = side === "left";
   return (
     <View accessible accessibilityLabel={left ? "Balata" : "Golf"} style={[styles.panel, { backgroundColor: left ? "#173e2f" : colors.maroon500 }]}>
-      <BannerText side={side} color="#ffffff" text={left ? "Balata" : "Golf"} />
+      <BannerText side={side} color={colors.white} text={left ? "Balata" : "Golf"} />
     </View>
   );
 }
@@ -21,7 +21,7 @@ export function balataBoardSponsors() {
 /** Event branding fills the same angled panels; team colors are used only when the event supplies them. */
 export function EventBoardBanner({ side, name, color }: { side: "left" | "right"; name: string; color: string }) {
   return <View accessible accessibilityLabel={name} style={[styles.panel, { backgroundColor: color }]}>
-    <BannerText side={side} color={color.toLowerCase() === "#ffffff" || color.toLowerCase() === "#fff" ? "#50131d" : "#ffffff"} text={name} />
+    <BannerText side={side} color={color.toLowerCase() === colors.white || color.toLowerCase() === colors.white ? "#50131d" : colors.white} text={name} />
   </View>;
 }
 

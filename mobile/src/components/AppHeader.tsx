@@ -6,7 +6,7 @@ import { BalataLogo } from "~/components/BalataLogo.tsx";
 import { GlassBacking, useGlass } from "~/components/Glass.tsx";
 import { PlayMenu } from "~/components/play/PlayMenu.tsx";
 import type { FriendsActivityBadge } from "~/lib/friendsActivityBadge.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, withAlpha } from "~/lib/theme.ts";
 
 export function AppHeader({ menuOpen: controlledOpen, onMenuChange, onBox = false, showFriends = false, onFriends, friendsBadge }: { menuOpen?: boolean; onMenuChange?: (open: boolean) => void; showFriends?: boolean; onFriends?: () => void; friendsBadge?: FriendsActivityBadge;
   /** Inside a lifted box (Play's top board): no fill of its own, so the box's maroon runs up behind it. */
@@ -46,7 +46,7 @@ const styles = StyleSheet.create({
   brand: { flexDirection: "row", alignItems: "center", backgroundColor: colors.darkBackground, paddingHorizontal: gutter, minHeight: 64 },
   onBox: { backgroundColor: "transparent" },
   menuButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  circle: { width: 40, height: 40, borderRadius: 20, overflow: "hidden", alignItems: "center", justifyContent: "center", gap: 3, backgroundColor: "rgba(251,248,241,0.12)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.2)" },
+  circle: { width: 40, height: 40, borderRadius: 20, overflow: "hidden", alignItems: "center", justifyContent: "center", gap: 3, backgroundColor: withAlpha(colors.cream, 0.12), borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.cream, 0.2) },
   menuLine: { width: 20, height: 2, backgroundColor: colors.cream, borderRadius: 1 },
   logo: { width: 115, height: 45, marginLeft: 2, transform: [{ translateY: -1.5 }] },
   live: { right: 10, marginLeft: "auto", minHeight: 36, justifyContent: "center", paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: colors.cream },
@@ -54,8 +54,8 @@ const styles = StyleSheet.create({
   badge: { position: "absolute", top: 0, right: 0, minWidth: 19, height: 19, paddingHorizontal: 4, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   badgeText: { color: colors.white, fontFamily: fonts.bold, fontSize: 11 },
   pillSpot: { right: 4, marginRight: -8, height: 44, flexDirection: "row", alignItems: "center" },
-  pill: { position: "absolute", left: 0, right: 0, top: 2, height: 40, borderRadius: 20, overflow: "hidden", backgroundColor: "rgba(251,248,241,0.12)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.2)" },
+  pill: { position: "absolute", left: 0, right: 0, top: 2, height: 40, borderRadius: 20, overflow: "hidden", backgroundColor: withAlpha(colors.cream, 0.12), borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.cream, 0.2) },
   pillHalf: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  pillDivider: { width: StyleSheet.hairlineWidth, height: 20, backgroundColor: "rgba(251,248,241,0.28)" },
+  pillDivider: { width: StyleSheet.hairlineWidth, height: 20, backgroundColor: withAlpha(colors.cream, 0.28) },
   pressed: { opacity: 0.6 },
 });

@@ -2,7 +2,7 @@ import { useRef, useState, type ComponentRef } from "react";
 ﻿import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
 import { SymbolView } from "expo-symbols";
 import { Platform, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
-import { colors, minTap } from "~/lib/theme.ts";
+import { colors, minTap, withAlpha } from "~/lib/theme.ts";
 
 const nativeGlass = Platform.OS === "ios" && isGlassEffectAPIAvailable() && isLiquidGlassAvailable();
 
@@ -34,8 +34,8 @@ const styles = StyleSheet.create({
   anchor: { width: minTap, height: minTap },
   touch: { width: minTap, height: minTap, alignItems: "center", justifyContent: "center" },
   circle: { width: 40, height: 40, borderRadius: 20, overflow: "hidden", alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth },
-  dark: { backgroundColor: "rgba(251,248,241,0.12)", borderColor: "rgba(251,248,241,0.2)" },
-  light: { backgroundColor: "rgba(36,0,1,0.08)", borderColor: "rgba(36,0,1,0.14)" },
+  dark: { backgroundColor: withAlpha(colors.cream, 0.12), borderColor: withAlpha(colors.cream, 0.2) },
+  light: { backgroundColor: withAlpha(colors.ink, 0.08), borderColor: withAlpha(colors.ink, 0.14) },
   glass: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderRadius: 20 },
   pressed: { opacity: 0.7 },
 });

@@ -15,7 +15,7 @@ export function parLabel(score: string): string {
 /** Which color a to-par score gets: even (gold), under par (red), over par (plain). */
 export function parColor(score: string): "even" | "under" | "over" | undefined {
   if (score === "E") return "even";
-  if (score.startsWith("-")) return "under";
+  if (score.startsWith("-") || score.startsWith("−")) return "under";
   if (score.startsWith("+")) return "over";
   return undefined;
 }

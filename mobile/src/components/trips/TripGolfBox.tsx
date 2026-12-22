@@ -9,7 +9,7 @@ import { teeTimeLabel } from "@/lib/platform/golfTab";
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { localStamp } from "~/lib/useDraftClock.ts";
-import { colors as defaultColors, maroonMastersColors, fonts, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, minTap, radius, withAlpha } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { MATCH_GLASS_CORNER, MatchCardHalf } from "./TripGolf.tsx";
 import type { TeamPaint } from "./teamPaint.ts";
@@ -183,12 +183,12 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   empty: { marginTop: 6, fontFamily: fonts.semibold, fontSize: 15, color: colors.tripLabel },
   // Gold with depth (owner 2026-12-16): see GoldButton.
   // Outside = the shadow (iOS drops shadows on clipped views); inside (buttonFace) = the gold, clipped to the pill.
-  button: { borderRadius: radius.pill, backgroundColor: colors.tripGold, shadowColor: "#000", shadowOpacity: 0.45, shadowRadius: 6, shadowOffset: { width: 0, height: 4 }, elevation: 5 },
+  button: { borderRadius: radius.pill, backgroundColor: colors.tripGold, shadowColor: colors.black, shadowOpacity: 0.45, shadowRadius: 6, shadowOffset: { width: 0, height: 4 }, elevation: 5 },
   buttonFace: { minHeight: minTap, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, overflow: "hidden", backgroundColor: colors.tripGold,
-    borderWidth: StyleSheet.hairlineWidth * 2, borderColor: "rgba(0,0,0,0.28)" },
+    borderWidth: StyleSheet.hairlineWidth * 2, borderColor: withAlpha(colors.black, 0.28) },
   buttonPressed: { transform: [{ translateY: 2 }], shadowOpacity: 0.25, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
-  buttonEdge: { position: "absolute", top: 1, left: 14, right: 14, height: StyleSheet.hairlineWidth * 2, borderRadius: 1, backgroundColor: "rgba(255,255,255,0.65)" },
-  buttonText: { fontFamily: fonts.bold, fontSize: 15, color: colors.maroon900, textShadowColor: "rgba(255,255,255,0.35)", textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 0 },
+  buttonEdge: { position: "absolute", top: 1, left: 14, right: 14, height: StyleSheet.hairlineWidth * 2, borderRadius: 1, backgroundColor: withAlpha(colors.white, 0.65) },
+  buttonText: { fontFamily: fonts.bold, fontSize: 15, color: colors.maroon900, textShadowColor: withAlpha(colors.white, 0.35), textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 0 },
   buttonOff: { opacity: 0.45 },
   buttonShadowOff: { backgroundColor: "transparent", shadowOpacity: 0.15, elevation: 0 },
   waiting: { marginTop: 8, textAlign: "center", fontFamily: fonts.regular, fontSize: 12, color: colors.tripLabel },

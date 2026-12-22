@@ -12,7 +12,7 @@
 - 2026-12-20 Trip scoring sheet shows each hole's yards (from the round's course and tee) on the hole header and the Scorecard tab.
 - **Home round card: smaller course and tee time (owner 2026-12-20, App):** 24 to 19 points.
 
-## Design clean-up: make the app match DESIGN.md — PROPOSED 2026-12-22 (waiting for the owner)
+## Design clean-up: make the app match DESIGN.md — BUILT 2026-12-22 uncommitted (all 4 phases; under par = #ef4444; status per item in docs/design-inconsistencies.md; not phone-checked yet)
 **Side:** App + Website (no Server, no SQL)
 **What it does / who uses it:** players see one consistent Balata look. The fixes come from `docs/design-inconsistencies.md` (owner 2026-12-22: "just start fixing it all"). The look is not redesigned: `DESIGN.md` is the target, and the match-box leader glow stays exactly as it is.
 **Rules:** no business logic, API or database changes. Only colors, fonts, corners, shared pieces. Each phase ships on its own, gets tested, and is shown before the next starts.

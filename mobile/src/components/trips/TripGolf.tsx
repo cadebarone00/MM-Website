@@ -20,6 +20,7 @@ import { competitionMatchOffset } from "@/lib/platform/competitionMatchNumber";
 import { resolveGolfFormat } from "@/lib/platform/formats";
 import { rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
 import { holesDone, pairingStatus, playerPoints, parColor, parLabel, roundDay, teeMinutes, teeSheet, teeTimeLabel } from "@/lib/platform/golfTab";
+import { formatToPar, minusSign } from "~/lib/playBoxLook.ts";
 import { plannedRounds, type GolfTripDraft } from "@/lib/platform/golfTripDraft";
 import { golfSections, type CompetitionStructure, type GolfTripSection } from "@/lib/platform/golfTripNavigation";
 import { matchScoring, normalizeCompetitor, type GolfMatchPairing, type GolfMatchPreview, type GolfMatchSide } from "@/lib/platform/golfTripPreviewFixture";
@@ -56,7 +57,7 @@ import { apiRaw } from "~/lib/api.ts";
 import { teamProjected, winOddsByName, winOddsLabel } from "@/lib/platform/predictWinOdds";
 import { countOf, isCountingScores, type RoundCompSettings } from "@/lib/platform/roundCompetition";
 import { useTripScroll } from "~/lib/tripScroll.ts";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius, withAlpha } from "~/lib/theme.ts";
 import { Button } from "~/components/Button.tsx";
 import { useStoryShare } from "~/components/share/useStoryShare.tsx";
 import { SHARE_ICON } from "~/lib/shareLink.ts";
@@ -289,16 +290,16 @@ function Leaderboard({ match, byToday, tripStats, showStats, sample, winMarkets 
         return <Fragment key={golfer.name}>
         {firstOut && (rows[rowIndex].dnf ? <View style={styles.dnfLine} accessibilityLabel="Did not finish" /> : <Text style={styles.notInContention} accessibilityRole="header">NOT IN CONTENTION</Text>)}
         <View style={styles.lbRow}>
-          <Text style={[styles.lbRank, styles.lbPos]}>{position}</Text>
+          <View style={styles.lbRankChip}><Text style={styles.lbRank}>{position}</Text></View>
           <Pressable style={styles.player} accessibilityRole="button" accessibilityLabel={`${golfer.name} public trip profile`} onPress={() => setPicked(golfer.name)}>
             <Avatar name={golfer.name} photoUrl={golfer.avatarUrl} size={30} />
             <View style={{ flex: 1, minWidth: 0 }}><Text style={styles.lbName} numberOfLines={1}>{golfer.name}</Text>{shownUsername(golfer.name, golfer.username) ? <Text style={styles.lbUser} numberOfLines={1}>{shownUsername(golfer.name, golfer.username)}</Text> : null}{winOddsLabel(winOdds.get(golfer.name) ?? 0) ? <Text style={styles.lbWin} numberOfLines={1}>{winOddsLabel(winOdds.get(golfer.name) ?? 0)}</Text> : null}</View>
           </Pressable>
           {showNet && <Text style={[styles.lbValue, styles.lbHcp]} accessibilityLabel={`Handicap ${golfer.hcp}`}>{golfer.hcp}</Text>}
-          <Text style={[styles.lbValue, styles.lbNum, scoreColor(stableford ? undefined : parColor(tot), colors)]} accessibilityLabel={`Total ${tot}`}>{tot}</Text>
+          <Text style={[styles.lbValue, styles.lbNum, scoreColor(stableford ? undefined : parColor(tot), colors)]} accessibilityLabel={`Total ${tot}`}>{minusSign(tot)}</Text>
           {skins && <Text style={[styles.lbValue, styles.lbSkins]}>{skins.has(golfer.name) ? skins.get(golfer.name) : "—"}</Text>}
           <Text style={[styles.lbValue, styles.lbNum]} accessibilityLabel={fresh ? "Not started" : `Thru ${holesThru(thru)}`}>{fresh ? "" : holesThru(thru)}</Text>
-          <Text style={[styles.lbValue, styles.lbNum, scoreColor(stableford ? undefined : parColor(tdy), colors)]} accessibilityLabel={`Today ${tdy}`}>{tdy}</Text>
+          <Text style={[styles.lbValue, styles.lbNum, scoreColor(stableford ? undefined : parColor(tdy), colors)]} accessibilityLabel={`Today ${tdy}`}>{minusSign(tdy)}</Text>
         </View>
         </Fragment>;
       })}
@@ -366,7 +367,7 @@ function PairsGroups({ setup, slotKey, round, standings }: { setup?: Record<stri
   const pairsList = (Array.isArray(setup?.submittedTeams) ? setup.submittedTeams : []) as number[][];
   const groups = slotKey ? Object.entries(((setup?.teePlayers ?? {}) as Record<string, Record<string, (number | null)[]>>)[slotKey] ?? {}) : [];
   const times = slotKey ? ((setup?.teeTimes ?? {}) as Record<string, string[]>)[slotKey] ?? [] : [];
-  const toPar = (n: number | null) => n === null ? "" : n === 0 ? "E" : n > 0 ? `+${n}` : String(n);
+  const toPar = (n: number | null) => n === null ? "" : formatToPar(n);
   const shown = groups.map(([g, players]) => ({ group: Number(g), time: times[Number(g)] ?? "",
     pairs: [...new Set(players.flatMap((pl) => pl === null ? [] : [pairsList.findIndex((pair) => pair.includes(pl))]).filter((i) => i >= 0))]
       .map((i) => standings?.rows.find((r) => r.pair === i)).filter((r): r is PairRow => !!r) }))
@@ -398,7 +399,7 @@ function PairsLeaderboard({ standings, avatarOf }: { standings: { mode: PairsMod
   if (standings === undefined) return null;
   if (!standings || !standings.rows.length) return <Empty text="Set the pairs in Settings → Teams" />;
   const match = standings.mode === "match";
-  const toPar = (n: number | null) => n === null ? "" : n === 0 ? "E" : n > 0 ? `+${n}` : String(n);
+  const toPar = (n: number | null) => n === null ? "" : formatToPar(n);
   const nameOf = (pair: number | null) => pair === null ? "" : pairName(standings.rows.find((r) => r.pair === pair)?.names ?? []);
   return (
     <View style={styles.leaderboard}>
@@ -412,16 +413,16 @@ function PairsLeaderboard({ standings, avatarOf }: { standings: { mode: PairsMod
         return <View key={row.pair}>
           <Pressable style={styles.lbRow} accessibilityRole="button" accessibilityState={{ expanded: open === row.pair }} accessibilityLabel={`${pairName(row.names)}: ${match ? `${halves(row.points)} points` : tot || "no score"}`}
             onPress={() => setOpen(open === row.pair ? null : row.pair)}>
-            <Text style={[styles.lbRank, styles.lbPos]}>{row.place === null ? "—" : String(row.place)}</Text>
+            <View style={styles.lbRankChip}><Text style={styles.lbRank}>{row.place === null ? "—" : String(row.place)}</Text></View>
             <View style={styles.player}>
               <View style={styles.pairAvatars}>{row.names.map((n, i) => <View key={n} style={i ? styles.pairAvatarBack : null}><Avatar name={n} photoUrl={avatarOf(n)} size={24} /></View>)}</View>
               {/* Owner 2026-12-16: one name on top of the other, no "&". */}
               <View style={{ flex: 1 }}>{row.names.map((n) => <Text key={n} style={styles.lbName} numberOfLines={1}>{n}</Text>)}</View>
             </View>
             {match ? <><Text style={[styles.lbValue, styles.lbNum]}>{halves(row.points)}</Text><Text style={[styles.lbValue, styles.pairRecord]}>{`${row.won}-${row.lost}-${row.halved}`}</Text></>
-              : <><Text style={[styles.lbValue, styles.lbNum, scoreColor(parColor(tot), colors)]}>{tot}</Text>
+              : <><Text style={[styles.lbValue, styles.lbNum, scoreColor(parColor(tot), colors)]}>{minusSign(tot)}</Text>
                 <Text style={[styles.lbValue, styles.lbNum]}>{row.thru === null ? "" : row.thru === 18 ? "F" : String(row.thru)}</Text>
-                <Text style={[styles.lbValue, styles.lbNum, scoreColor(parColor(tdy), colors)]}>{tdy}</Text></>}
+                <Text style={[styles.lbValue, styles.lbNum, scoreColor(parColor(tdy), colors)]}>{minusSign(tdy)}</Text></>}
           </Pressable>
           {open === row.pair && <View style={styles.pairRounds}>
             {row.rounds.length === 0 ? <Text style={styles.muted}>No rounds yet</Text> : row.rounds.map((r) => <View key={r.round} style={styles.teePlayer}>
@@ -456,7 +457,7 @@ function GrossNetPill({ net, onNet }: { net: boolean; onNet: (net: boolean) => v
 }
 
 /** Website leaderboard colors: under par red, E in our gold. */
-const scoreColor = (kind: ReturnType<typeof parColor>, colors: typeof defaultColors) => kind === "under" ? { color: "#ef4444" } : kind === "even" ? { color: colors.avatarGold } : null;
+const scoreColor = (kind: ReturnType<typeof parColor>, colors: typeof defaultColors) => kind === "under" ? { color: colors.scoreUnder } : kind === "even" ? { color: colors.scoreEven } : null;
 
 /** Team only: the tee sheet — each tee time, its players with handicaps. */
 function TeeSheet({ match }: { match: GolfMatchPreview }) {
@@ -521,9 +522,9 @@ export function TeamSummary({ match, all = match, teams = null, predictOn, showS
         <Text style={[styles.teamName, styles.teamSide]} numberOfLines={2}>{right.name}</Text>
       </View>
       <View style={styles.teamScores}>
-        <Text style={[styles.teamScore, styles.teamSide]}>{score(0)}</Text>
+        <Text style={[styles.teamScore, styles.teamSide]}>{minusSign(score(0))}</Text>
         <View style={[styles.toWinGap, showRetain && styles.toWinWide]} />
-        <Text style={[styles.teamScore, styles.teamSide]}>{score(1)}</Text>
+        <Text style={[styles.teamScore, styles.teamSide]}>{minusSign(score(1))}</Text>
         {/* "3½ TODAY 2½" (owner 2026-12-21): today's points beside the word, in the middle of the two big numbers. Laid
             over the row so the big numbers don't move. */}
         {today && <View style={styles.todayMid} pointerEvents="none" accessibilityLabel={`Today ${halves(today[0])} to ${halves(today[1])}`}>
@@ -754,7 +755,7 @@ export function MatchCard({ number, status, leader, paint, left, right, winPct, 
 }
 
 /** The glass match box's rounder corners (the example's score cards). */
-export const MATCH_GLASS_CORNER = 22;
+export const MATCH_GLASS_CORNER = radius.matchGlass;
 
 /**
  * The glass match box's bottom row (owner 2026-12-16): a faint line, then each side's FWY % / GIR % / PPG against its
@@ -936,12 +937,12 @@ function Empty({ text }: { text: string }) {
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   scroll: { paddingBottom: 48 },
   section: { marginTop: 14 },
-  username: { fontFamily: fonts.regular, fontSize: 12, color: "rgba(255,255,255,0.6)" },
+  username: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.white, 0.6) },
   statLabel: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.8, color: colors.boardGold, textTransform: "uppercase" },
   statValue: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   navRow: { flexDirection: "row", alignItems: "center", marginTop: 12, marginHorizontal: gutter, gap: 8 },
-  switch: { flexDirection: "row", marginHorizontal: gutter, marginTop: 10, padding: 3, borderRadius: 999, borderWidth: 1, borderColor: colors.avatarRing },
-  switchTab: { flex: 1, height: 30, borderRadius: 999, alignItems: "center", justifyContent: "center" },
+  switch: { flexDirection: "row", marginHorizontal: gutter, marginTop: 10, padding: 3, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.avatarRing },
+  switchTab: { flex: 1, height: 30, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
   switchOn: { backgroundColor: colors.goldBright },
   switchText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.boardInk },
   switchTextOn: { color: colors.maroon900 },
@@ -949,7 +950,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   roundRow: { marginHorizontal: 0, gap: 4 },
   // Pairs: the Matches / Groups heading under the pairs leaderboard, and a Score trip's group boxes (owner 2026-12-16).
   pairsMatchesTitle: { marginHorizontal: gutter, marginTop: 22, fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1.2, color: colors.boardGold },
-  pairsGroup: { marginHorizontal: gutter, padding: 12, gap: 8, borderRadius: radius.control, borderWidth: 1, borderColor: "rgba(255,255,255,0.14)", backgroundColor: "rgba(255,255,255,0.05)" },
+  pairsGroup: { marginHorizontal: gutter, padding: 12, gap: 8, borderRadius: radius.control, borderWidth: 1, borderColor: withAlpha(colors.white, 0.14), backgroundColor: withAlpha(colors.white, 0.05) },
   pairsGroupHead: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 1, color: colors.boardGold },
   pairsGroupRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   roundCourse: { marginTop: 6, fontFamily: fonts.semibold, fontSize: 15, color: colors.cream, textAlign: "center", paddingHorizontal: gutter },
@@ -957,7 +958,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   notice: { marginHorizontal: gutter, marginTop: 12, padding: 12, borderRadius: radius.control, backgroundColor: colors.inviteFill, borderWidth: 1, borderColor: colors.avatarRing },
   noticeTitle: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
   noticeText: { fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk },
-  row: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 8, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
+  row: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 8, borderTopWidth: 1, borderTopColor: withAlpha(colors.white, 0.08) },
   headRow: { borderTopWidth: 0, paddingVertical: 4 },
   colLabel: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.8, color: colors.boardGold },
   pos: { width: 30 },
@@ -968,32 +969,32 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   playerName: { fontFamily: fonts.bold, fontSize: 14, color: colors.white },
   muted: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.boardInk },
   cardTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
-  teeRow: { flexDirection: "row", gap: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
+  teeRow: { flexDirection: "row", gap: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: withAlpha(colors.white, 0.08) },
   teeTime: { width: 84, fontFamily: fonts.bold, fontSize: 14, color: colors.avatarGold },
   teePlayer: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 2 },
   teamBoxLifted: { marginHorizontal: gutter, marginTop: 12 },
   boardLifted: { marginHorizontal: gutter, marginTop: 12 },
   boardInside: { padding: 12 },
   teamSide: { flex: 1, textAlign: "center" },
-  teamName: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 21, color: colors.cream, textAlign: "center", textShadowColor: "rgba(0,0,0,0.35)", textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
+  teamName: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 21, color: colors.cream, textAlign: "center", textShadowColor: withAlpha(colors.black, 0.35), textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
   // 20% bigger (owner 2026-12-21: 32 → 38) and down a hair.
   teamScore: { fontFamily: fonts.bold, fontSize: 38, color: colors.cream, fontVariant: ["tabular-nums"], transform: [{ translateY: 3 }] },
   toWin: { marginTop: -2, fontFamily: fonts.bold, fontSize: 16, color: colors.tripGold },
-  // Match box (website .matchBoardRow .boardBox): gold edge, 16 radius, maroon a touch lighter than the page.
-  matchCard: { marginHorizontal: gutter, paddingTop: 5, paddingBottom: 10, borderRadius: 16, borderWidth: 1, borderColor: colors.tripBorder, backgroundColor: "#2d0a09", overflow: "hidden" },
+  // Match box (website .matchBoardRow .boardBox): gold edge, 16 radius, a touch darker than the page (green app: the board green).
+  matchCard: { marginHorizontal: gutter, paddingTop: 5, paddingBottom: 10, borderRadius: radius.card, borderWidth: 1, borderColor: colors.tripBorder, backgroundColor: (colors.darkBackground as string) === maroonMastersColors.darkBackground ? "#2d0a09" : colors.boardBottom, overflow: "hidden" },
   matchCardLifted: { marginHorizontal: gutter },
   matchCardInside: { paddingTop: 5, paddingBottom: 10 },
   // The glass box's bottom row (owner 2026-12-16): a faint line across, then each side's FWY / GIR / PPG. Fixed height.
-  matchGlassLine: { height: StyleSheet.hairlineWidth * 2, marginHorizontal: 14, marginTop: 8, backgroundColor: "rgba(255,255,255,0.14)" },
+  matchGlassLine: { height: StyleSheet.hairlineWidth * 2, marginHorizontal: 14, marginTop: 8, backgroundColor: withAlpha(colors.white, 0.14) },
   matchStatsRow: { flexDirection: "row", alignItems: "center", height: 44, paddingHorizontal: 14, paddingTop: 8 },
   matchSideStats: { flex: 1, flexDirection: "row", justifyContent: "space-around" },
-  matchSideStatsLeft: { paddingRight: 8, marginRight: 8, borderRightWidth: StyleSheet.hairlineWidth * 2, borderRightColor: "rgba(255,255,255,0.14)" },
+  matchSideStatsLeft: { paddingRight: 8, marginRight: 8, borderRightWidth: StyleSheet.hairlineWidth * 2, borderRightColor: withAlpha(colors.white, 0.14) },
   // The match slide-up's commenters row: overlapping faces + "N COMMENTS". Fixed height.
   matchCommentsRow: { flexDirection: "row", alignItems: "center", height: 44, paddingHorizontal: 12, paddingTop: 8, gap: 10 },
   matchFaces: { flexDirection: "row", alignItems: "center" },
-  matchFace: { borderRadius: 15, borderWidth: 2, borderColor: "rgba(0,0,0,0.35)" },
+  matchFace: { borderRadius: 15, borderWidth: 2, borderColor: withAlpha(colors.black, 0.35) },
   matchFaceOverlap: { marginLeft: -10 },
-  matchMore: { width: 30, height: 30, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(20,4,6,0.85)", paddingHorizontal: 3 },
+  matchMore: { width: 30, height: 30, alignItems: "center", justifyContent: "center", backgroundColor: (colors.darkBackground as string) === maroonMastersColors.darkBackground ? "rgba(20,4,6,0.85)" : "rgba(3,16,11,0.85)", paddingHorizontal: 3 },
   matchMoreText: { fontFamily: fonts.bold, fontSize: 10, color: colors.white },
   matchCommentCount: { flexShrink: 1, fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 0.8, color: colors.white },
   matchTeams: { flexDirection: "row", gap: 12, paddingHorizontal: 12, marginTop: 4 },
@@ -1007,7 +1008,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   matchNames: { flex: 1, minWidth: 0, gap: 1, transform: [{ translateY: 2 }] },
   matchName: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 17, color: colors.white },
   matchScore: { fontFamily: fonts.bold, fontSize: 14, color: colors.white },
-  onGlow: { color: colors.cream, textShadowColor: "rgba(36,0,1,0.8)", textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
+  onGlow: { color: colors.cream, textShadowColor: withAlpha(colors.ink, 0.8), textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
   matchMiddle: { width: 64, alignItems: "center", justifyContent: "center" },
   matchMiddleFinal: { width: 26 },
   matchMiddlePast: { width: 10 },
@@ -1018,7 +1019,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   winCompact: { paddingTop: 0, paddingBottom: 6, gap: 3, borderBottomWidth: 0 },
   matchStats: { flexDirection: "row", marginHorizontal: 14, marginTop: 1 },
   roundStats: { flex: 1, flexDirection: "row", justifyContent: "space-around" },
-  roundStatsLeft: { paddingRight: 8, marginRight: 8, borderRightWidth: 1, borderRightColor: "rgba(201,168,110,0.5)" },
+  roundStatsLeft: { paddingRight: 8, marginRight: 8, borderRightWidth: 1, borderRightColor: withAlpha(colors.gold, 0.5) },
   // Label and number as tight as a pair of names on the match box (their gap 1).
   roundStat: { alignItems: "center", gap: 1, minWidth: 0 },
   roundStatLabel: { fontFamily: fonts.capsBold, fontSize: 9, letterSpacing: 1.1, color: colors.tripLabel },
@@ -1031,32 +1032,34 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   lbScoring: { alignSelf: "flex-end", alignItems: "center", marginBottom: 6 },
   netLabel: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.avatarGold },
   // Labels sit 6px above the line (owner 2026-12-01).
-  lbHead: { flexDirection: "row", alignItems: "flex-end", gap: 8, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.3)" },
-  lbCol: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.6, color: "rgba(255,255,255,0.6)", textAlign: "center" },
+  lbHead: { flexDirection: "row", alignItems: "flex-end", gap: 8, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: withAlpha(colors.white, 0.3) },
+  lbCol: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.6, color: withAlpha(colors.white, 0.6), textAlign: "center" },
   lbPos: { width: 30, textAlign: "center" },
   lbNum: { width: 34, textAlign: "center" },
   lbHcp: { width: 28, textAlign: "center" },
   lbSkins: { width: 42, textAlign: "center" },
-  lbRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 14 },
+  // Same row as the Round leaderboard (components/round/Leaderboard.tsx): thin top line, rank in a cream chip.
+  lbRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 12, borderTopWidth: 1, borderTopColor: withAlpha(colors.white, 0.08) },
+  lbRankChip: { width: 30, height: 30, borderRadius: radius.chip, backgroundColor: colors.cream, alignItems: "center", justifyContent: "center" },
   pairRecord: { width: 52, textAlign: "center" },
   pairAvatars: { flexDirection: "row", width: 38 },
   pairAvatarBack: { marginLeft: -10 },
   pairRounds: { paddingLeft: 38, paddingBottom: 10, gap: 2 },
-  lbRank: { fontFamily: fonts.bold, fontSize: 13, color: colors.avatarGold },
-  lbName: { fontFamily: fonts.bold, fontSize: 16, lineHeight: 19, color: colors.white },
-  lbUser: { fontFamily: fonts.regular, fontSize: 12, color: "rgba(255,255,255,0.6)" },
+  lbRank: { fontFamily: fonts.bold, fontSize: 13, color: colors.maroon900 },
+  lbName: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 19, color: colors.white },
+  lbUser: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.white, 0.6) },
   lbWin: { fontFamily: fonts.regular, fontSize: 12, color: colors.goldBright },
   lbValue: { fontFamily: fonts.semibold, fontSize: 15, color: colors.white, fontVariant: ["tabular-nums"] },
-  slider: { flexDirection: "row", width: 132, padding: 2, borderRadius: 12, borderWidth: 1, borderColor: "rgba(201,168,110,0.6)", backgroundColor: colors.maroon900 },
+  slider: { flexDirection: "row", width: 132, padding: 2, borderRadius: radius.control, borderWidth: 1, borderColor: withAlpha(colors.gold, 0.6), backgroundColor: colors.maroon900 },
   sliderTab: { flex: 1, minHeight: 26, borderRadius: 9, borderWidth: 1, borderColor: "transparent", alignItems: "center", justifyContent: "center" },
-  sliderTabOn: { borderColor: "rgba(220,196,149,0.8)", backgroundColor: "rgba(220,196,149,0.1)" },
-  sliderText: { fontFamily: fonts.capsBold, fontSize: 11, color: "rgba(251,248,241,0.6)" },
+  sliderTabOn: { borderColor: withAlpha(colors.avatarGold, 0.8), backgroundColor: withAlpha(colors.avatarGold, 0.1) },
+  sliderText: { fontFamily: fonts.capsBold, fontSize: 11, color: withAlpha(colors.cream, 0.6) },
   sliderTextOn: { color: colors.cream },
   matchScoring: { marginHorizontal: gutter, alignItems: "flex-start" },
-  pillSwitch: { flexDirection: "row", padding: 1, borderRadius: 999, borderWidth: 1, borderColor: "rgba(255,255,255,0.2)" },
-  pillSwitchTab: { minHeight: 26, paddingHorizontal: 12, borderRadius: 999, justifyContent: "center" },
+  pillSwitch: { flexDirection: "row", padding: 1, borderRadius: radius.pill, borderWidth: 1, borderColor: withAlpha(colors.white, 0.2) },
+  pillSwitchTab: { minHeight: 26, paddingHorizontal: 12, borderRadius: radius.pill, justifyContent: "center" },
   pillSwitchOn: { backgroundColor: colors.cream },
-  pillSwitchText: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.6, color: "rgba(255,255,255,0.7)" },
+  pillSwitchText: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.6, color: withAlpha(colors.white, 0.7) },
   pillSwitchTextOn: { color: colors.maroon900 },
   boardTabs: { marginTop: 12 },
   cardCell: { flex: 1, alignItems: "center", gap: 2 },
@@ -1090,8 +1093,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   toWinWide: { width: 140 },
   toWinLabel: { fontFamily: fonts.bold, fontSize: 9, letterSpacing: 1.1, color: colors.tripLabel },
   popup: { position: "absolute", left: gutter, right: gutter, borderRadius: 20, overflow: "hidden", padding: 16, gap: 12 },
-  popupGlass: { borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(251,248,241,0.22)" },
-  popupSolid: { borderWidth: 1, borderColor: "rgba(251,248,241,0.18)" },
+  popupGlass: { borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.cream, 0.22) },
+  popupSolid: { borderWidth: 1, borderColor: withAlpha(colors.cream, 0.18) },
   popupColumns: { flexDirection: "row", gap: 14 },
   popupTeamHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 6, paddingBottom: 6, marginBottom: 4, borderBottomWidth: 2 },
   popupTeam: { flex: 1, fontFamily: fonts.bold, fontSize: 16 },
@@ -1099,15 +1102,15 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   popupRow: { flexDirection: "row", alignItems: "center", gap: 7, minHeight: 34 },
   popupName: { flex: 1, minWidth: 0, fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   popupPoints: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream, fontVariant: ["tabular-nums"] },
-  popupZero: { color: "rgba(251,248,241,0.4)" },
-  win: { alignItems: "center", gap: 6, paddingHorizontal: 14, paddingTop: 8, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: "rgba(201,168,110,0.35)", marginHorizontal: 14 },
+  popupZero: { color: withAlpha(colors.cream, 0.4) },
+  win: { alignItems: "center", gap: 6, paddingHorizontal: 14, paddingTop: 8, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: withAlpha(colors.gold, 0.35), marginHorizontal: 14 },
   winPct: { fontFamily: fonts.bold, fontSize: 13, color: colors.white },
-  winBar: { width: "100%", height: 5, borderRadius: 5, flexDirection: "row", overflow: "hidden", backgroundColor: "rgba(255,255,255,0.12)" },
+  winBar: { width: "100%", height: 5, borderRadius: 5, flexDirection: "row", overflow: "hidden", backgroundColor: withAlpha(colors.white, 0.12) },
   teamStats: { flexDirection: "row", paddingTop: 4, paddingBottom: 12, paddingHorizontal: 14 },
   teamStatsSide: { flex: 1, flexDirection: "row", justifyContent: "space-around" },
-  teamStatsLeft: { borderRightWidth: 1, borderRightColor: "rgba(201,168,110,0.35)" },
-  teamStatLabel: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1.4, color: "rgba(255,255,255,0.6)" },
-  draftLine: { marginHorizontal: gutter, marginTop: 14, paddingVertical: 24, gap: 8, alignItems: "center", borderTopWidth: 1, borderTopColor: "rgba(220,196,149,0.33)" },
+  teamStatsLeft: { borderRightWidth: 1, borderRightColor: withAlpha(colors.gold, 0.35) },
+  teamStatLabel: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1.4, color: withAlpha(colors.white, 0.6) },
+  draftLine: { marginHorizontal: gutter, marginTop: 14, paddingVertical: 24, gap: 8, alignItems: "center", borderTopWidth: 1, borderTopColor: withAlpha(colors.avatarGold, 0.33) },
   draftTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream, textAlign: "center" },
   draftSub: { fontFamily: fonts.capsSemibold, fontSize: 14, color: colors.avatarGold, textAlign: "center" },
 });

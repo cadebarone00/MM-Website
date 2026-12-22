@@ -8,7 +8,7 @@ import { Avatar } from "~/components/Avatar.tsx";
 import { apiGet, apiJson } from "~/lib/api.ts";
 import type { FriendListItem, GolferResult } from "~/lib/friendsUi.ts";
 import type { MyProfileReply } from "~/lib/profileTypes.ts";
-import { colors, fonts, radius } from "~/lib/theme.ts";
+import { colors, fonts, radius, withAlpha } from "~/lib/theme.ts";
 
 type Player = TripDraft["players"][number];
 type Person = { id: string; name: string; username: string | null; photoUrl: string | null; me?: true };
@@ -294,12 +294,12 @@ const styles = StyleSheet.create({
   countOff: { opacity: 0.35 },
   countSign: { fontFamily: fonts.bold, fontSize: 26, color: colors.goldBright, marginTop: -3 },
   countValue: { minWidth: 86, textAlign: "center", fontFamily: fonts.bold, fontSize: 52, color: colors.cream, padding: 0 },
-  openSpot: { minHeight: 44, flexDirection: "row", gap: 6, borderRadius: 10, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: "rgba(255,255,255,0.03)", alignItems: "center", justifyContent: "center" },
+  openSpot: { minHeight: 44, flexDirection: "row", gap: 6, borderRadius: radius.close, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: withAlpha(colors.white, 0.03), alignItems: "center", justifyContent: "center" },
   openText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
   search: { minHeight: 46, paddingHorizontal: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.inputOnMaroon, color: colors.cream, fontFamily: fonts.regular, fontSize: 15 },
   results: { borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom, overflow: "hidden" },
   result: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.boardBorderSoft },
-  pressed: { backgroundColor: "rgba(255,255,255,0.08)" },
+  pressed: { backgroundColor: withAlpha(colors.white, 0.08) },
   resultName: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   handle: { fontFamily: fonts.regular, fontSize: 12, color: colors.boardInk },
   plus: { fontFamily: fonts.bold, fontSize: 20, color: colors.goldBright },
@@ -308,12 +308,12 @@ const styles = StyleSheet.create({
   column: { flex: 1, gap: 6, minWidth: 0, minHeight: 120 },
   columnTitle: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase", textAlign: "center" },
   list: { gap: 6 },
-  card: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 6, paddingHorizontal: 7, borderRadius: 10, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
+  card: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 6, paddingHorizontal: 7, borderRadius: radius.close, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
   cardName: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
   cardHandle: { fontFamily: fonts.regular, fontSize: 10, color: colors.boardInk },
   hcp: { width: 36, height: 26, paddingHorizontal: 2, paddingVertical: 0, borderRadius: 6, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.inputOnMaroon, color: colors.cream, fontFamily: fonts.regular, fontSize: 12, textAlign: "center" },
   remove: { fontFamily: fonts.bold, fontSize: 16, color: colors.errorOnMaroon },
   gap: {},
   held: { position: "absolute", left: 0, right: 0, top: 0, opacity: 0 },
-  lifted: { position: "absolute", left: 0, top: 0, zIndex: 10, shadowColor: "#000", shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
+  lifted: { position: "absolute", left: 0, top: 0, zIndex: 10, shadowColor: colors.black, shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
 });

@@ -5,7 +5,7 @@ import type { DmInviteCard } from "@/lib/platform/directMessages";
 import { EVENT_KIND_LABEL } from "@/lib/platform/eventInvites";
 import { appealHeading } from "@/lib/platform/roundAppeals";
 import { apiJson } from "~/lib/api.ts";
-import { colors, fonts, minTap } from "~/lib/theme.ts";
+import { colors, fonts, minTap, withAlpha, radius } from "~/lib/theme.ts";
 
 /**
  * A Trip / Tourney / League invite in a chat (spec "Feature: Messages", 2026-12-01). The friend invited gets View Invite,
@@ -88,7 +88,7 @@ export function InviteCard({ card, fromMe, onAnswered }: { card: DmInviteCard; f
 }
 
 const styles = StyleSheet.create({
-  card: { width: "82%", gap: 8, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: colors.goldBright, backgroundColor: "rgba(227,194,127,0.08)" },
+  card: { width: "82%", gap: 8, padding: 14, borderRadius: radius.card, borderWidth: 1, borderColor: colors.goldBright, backgroundColor: withAlpha(colors.goldBright, 0.08) },
   kind: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 1, color: colors.goldBright },
   text: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.cream },
   bold: { fontFamily: fonts.bold },

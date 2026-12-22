@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Animated, PanResponder, StyleSheet, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { SymbolView } from "expo-symbols";
-import { colors, fonts } from "~/lib/theme.ts";
+import { colors, fonts, withAlpha } from "~/lib/theme.ts";
 
 const HEIGHT = 48, THUMB = 42, PAD = 3;
 
@@ -40,8 +40,8 @@ export function SlideToSubmit({ label, disabled = false, onSubmit }: { label: st
 }
 
 const styles = StyleSheet.create({
-  track: { alignSelf: "stretch", height: HEIGHT, marginBottom: 10, borderRadius: HEIGHT / 2, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.goldBright, backgroundColor: "rgba(0,0,0,0.35)", justifyContent: "center", overflow: "hidden" },
-  fill: { position: "absolute", left: 0, top: 0, bottom: 0, backgroundColor: "rgba(220,196,149,0.35)" },
+  track: { alignSelf: "stretch", height: HEIGHT, marginBottom: 10, borderRadius: HEIGHT / 2, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.goldBright, backgroundColor: withAlpha(colors.black, 0.35), justifyContent: "center", overflow: "hidden" },
+  fill: { position: "absolute", left: 0, top: 0, bottom: 0, backgroundColor: withAlpha(colors.avatarGold, 0.35) },
   label: { textAlign: "center", paddingHorizontal: THUMB + 12, fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
   thumb: { position: "absolute", left: PAD, width: THUMB, height: THUMB, borderRadius: THUMB / 2, alignItems: "center", justifyContent: "center", backgroundColor: colors.goldBright },
 });

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { minusSign } from "~/lib/playBoxLook.ts";
 import { AppState, StyleSheet, Text, View } from "react-native";
 import type { CountingResult } from "@/lib/platform/countingScores";
 import type { TeamWin } from "@/lib/platform/teamWin";
@@ -56,7 +57,7 @@ export function useTeamStrokes(tripId: string | null): { win: TeamWin; total: [n
   return value;
 }
 
-const toParText = (n: number | null) => n === null ? "—" : n === 0 ? "E" : n > 0 ? `+${n}` : String(n);
+const toParText = (n: number | null) => n === null ? "—" : n === 0 ? "E" : n > 0 ? `+${n}` : minusSign(String(n));
 
 /**
  * A Counting Scores round on the Golf tab (owner 2026-12-08): each team's score to par from its best `count` players,

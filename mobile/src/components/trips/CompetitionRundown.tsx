@@ -1,4 +1,5 @@
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { competitionRundown, locksOnTurnOn, type Rundown } from "@/lib/platform/competitionLock";
 import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
@@ -25,7 +26,7 @@ export function CompetitionRundown({ rundown, round, onStart, onBack }: { rundow
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onBack}>
-    <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles.page} edges={["bottom"]}>
       <ScrollView contentContainerStyle={styles.body}>
         <Text style={styles.kicker}>THE COMPETITION</Text>
         <Text style={styles.title} accessibilityRole="header">{`Starting Round ${round} locks it in`}</Text>

@@ -5,7 +5,7 @@ import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FLIGHT_DIRECTIONS, flightInputFromBody, flightTime, groupFlights, type FlightDirection, type GolfTripFlight } from "@/lib/platform/golfTripFlights";
 import { apiRaw } from "~/lib/api.ts";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, radius, withAlpha } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { Field, WhenField } from "./TripTravelForm.tsx";
 import { GoldBox } from "./GoldBox.tsx";
@@ -136,7 +136,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   card: { padding: 14, gap: 10, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
   cardTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
   muted: { fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk },
-  flight: { gap: 4, paddingTop: 10, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
+  flight: { gap: 4, paddingTop: 10, borderTopWidth: 1, borderTopColor: withAlpha(colors.white, 0.08) },
   flightName: { fontFamily: fonts.semibold, fontSize: 14, color: colors.boardInk },
   flightNameRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap" },
   route: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },

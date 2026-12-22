@@ -1,5 +1,5 @@
-/* Website replay (components/website/replay/HoleReplay.tsx): the dashboard's maroon, cream and gold, in Spectral. */
-.page{--ink:#240001;--muted:color-mix(in srgb,#240001 62%,transparent);--gold:#b8955a;--line:color-mix(in srgb,#240001 14%,transparent);
+/* Website replay (components/website/replay/HoleReplay.tsx): the dashboard's Balata ink, ivory and gold, in Spectral. */
+.page{--ink:var(--balata-ink);--muted:color-mix(in srgb,var(--balata-ink) 62%,transparent);--gold:#b8955a;--line:color-mix(in srgb,var(--balata-ink) 14%,transparent);
   padding:24px 16px 40px;max-width:1280px;margin:0 auto;color:var(--ink);font-family:var(--font-spectral),Georgia,serif;box-sizing:border-box}
 .head h1{margin:0;font:600 28px/1.15 var(--font-spectral),Georgia,serif}
 .meta{display:flex;flex-wrap:wrap;gap:6px 18px;margin:6px 0 0;color:var(--muted);font-size:16px}
@@ -16,10 +16,10 @@
 
 .controls{display:flex;flex-wrap:wrap;gap:10px 16px;margin-top:12px}
 .group{display:flex;flex-wrap:wrap;gap:6px}
-.button{min-height:38px;padding:0 14px;border:1px solid color-mix(in srgb,#240001 22%,transparent);border-radius:999px;background:#fbf8f1;color:var(--ink);
+.button{min-height:38px;padding:0 14px;border:1px solid color-mix(in srgb,var(--balata-ink) 22%,transparent);border-radius:999px;background:#fbf8f1;color:var(--ink);
   font:600 15px/1 var(--font-spectral),Georgia,serif;cursor:pointer}
 .button:hover:not(:disabled){border-color:var(--gold)}
-.button[aria-pressed=true]{background:#240001;border-color:#240001;color:#f3e3bf}
+.button[aria-pressed=true]{background:var(--balata-ink);border-color:var(--balata-ink);color:#f3e3bf}
 .button:disabled{opacity:.45;cursor:default}
 .button:focus-visible,.shot:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .overlay .button{background:#fbf8f1}
@@ -32,7 +32,7 @@
 .shot:hover:not(:disabled){background:color-mix(in srgb,#b8955a 10%,transparent)}
 .shot[aria-current=true]{border-color:var(--gold);background:color-mix(in srgb,#b8955a 16%,transparent)}
 .shot:disabled{cursor:default;color:var(--muted)}
-.number{grid-area:n;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#240001;color:#f3e3bf;font-weight:700;font-size:14px}
+.number{grid-area:n;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--balata-ink);color:#f3e3bf;font-weight:700;font-size:14px}
 .club{grid-area:club;font-weight:600;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .finish{grid-area:finish;font-size:15px;display:inline-flex;gap:6px;align-items:center}
 .link{color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-color:var(--gold);text-underline-offset:3px}

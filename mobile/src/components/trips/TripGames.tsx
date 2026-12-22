@@ -13,7 +13,7 @@ import { WizardField, WizardNote } from "~/components/setup/Wizard.tsx";
 import { PillToggle } from "~/components/PillToggle.tsx";
 import { useTripGames } from "~/lib/useTripGames.ts";
 import { SymbolView } from "expo-symbols";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius, withAlpha } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { GoldBox } from "./GoldBox.tsx";
 import { GlassSegments } from "./GlassSegments.tsx";
@@ -303,16 +303,16 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   cardHead: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   cardTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
   // Trip's own Skins / Longest Drive / Closest to the Pin: one section with room before Group Games (owner 2026-12-17).
-  tripSection: { gap: 14, paddingBottom: 18, marginBottom: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(255,255,255,0.14)" },
-  inlineSetup: { gap: 8, paddingTop: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(255,255,255,0.14)" },
+  tripSection: { gap: 14, paddingBottom: 18, marginBottom: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: withAlpha(colors.white, 0.14) },
+  inlineSetup: { gap: 8, paddingTop: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.white, 0.14) },
   // My money scorecard: two nines, a total cell each.
   myCard: { gap: 6 },
-  myNine: { borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.2)", overflow: "hidden" },
+  myNine: { borderRadius: radius.chip, borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.white, 0.2), overflow: "hidden" },
   myRow: { flexDirection: "row" },
   myCell: { flex: 1, textAlign: "center", paddingVertical: 4, fontVariant: ["tabular-nums"] },
-  myHole: { fontFamily: fonts.semibold, fontSize: 11, color: colors.boardGold, backgroundColor: "rgba(255,255,255,0.06)" },
+  myHole: { fontFamily: fonts.semibold, fontSize: 11, color: colors.boardGold, backgroundColor: withAlpha(colors.white, 0.06) },
   myValue: { fontFamily: fonts.bold, fontSize: 12, color: colors.cream },
-  myTotal: { flex: 1.4, borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: "rgba(255,255,255,0.2)" },
+  myTotal: { flex: 1.4, borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: withAlpha(colors.white, 0.2) },
   small: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.boardInk },
   label: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
   smallButton: { minHeight: 32, paddingHorizontal: 10, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorderSoft, justifyContent: "center" },
@@ -323,7 +323,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   stepText: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
   arrow: { fontFamily: fonts.bold, fontSize: 28, color: colors.goldBright },
   dim: { opacity: 0.35 },
-  standings: { gap: 4, paddingTop: 8, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
+  standings: { gap: 4, paddingTop: 8, borderTopWidth: 1, borderTopColor: withAlpha(colors.white, 0.08) },
   standingRow: { flexDirection: "row", justifyContent: "space-between", gap: 10, paddingVertical: 3 },
   standingName: { flex: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   standingValue: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream, fontVariant: ["tabular-nums"] },
@@ -339,8 +339,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   groupRow: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginHorizontal: gutter },
   groupPerson: { alignItems: "center", gap: 4, width: 56 },
   groupName: { fontFamily: fonts.semibold, fontSize: 12, color: colors.cream },
-  pnlRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 5, paddingHorizontal: 6, borderRadius: 8 },
-  pnlMe: { backgroundColor: "rgba(201,168,110,0.14)" },
+  pnlRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 5, paddingHorizontal: 6, borderRadius: radius.chip },
+  pnlMe: { backgroundColor: withAlpha(colors.gold, 0.14) },
   pnlPos: { width: 18, fontFamily: fonts.bold, fontSize: 13, color: colors.boardGold, fontVariant: ["tabular-nums"] },
   pnl: { marginHorizontal: gutter, flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" },
   pnlValue: { fontFamily: fonts.bold, fontSize: 24, color: colors.cream },

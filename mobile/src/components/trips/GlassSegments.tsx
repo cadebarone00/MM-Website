@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { GlassBacking, glassGoldTint, useGlass } from "~/components/Glass.tsx";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, withAlpha, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
 const white = (a: number) => `rgba(255,255,255,${a})`;
@@ -35,14 +35,14 @@ export function GlassSegments<T extends string>({ items, value, onPress, label, 
 }
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
-  seg: { flexDirection: "row", marginHorizontal: gutter, padding: 3, borderRadius: 999, overflow: "hidden" },
+  seg: { flexDirection: "row", marginHorizontal: gutter, padding: 3, borderRadius: radius.pill, overflow: "hidden" },
   segPlain: { backgroundColor: white(0.07), borderWidth: StyleSheet.hairlineWidth, borderColor: white(0.16) },
   disabled: { opacity: 0.5 },
-  item: { flex: 1, minHeight: 34, paddingHorizontal: 10, borderRadius: 999, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  item: { flex: 1, minHeight: 34, paddingHorizontal: 10, borderRadius: radius.pill, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   itemFit: { flex: 0, paddingHorizontal: 20 },
   itemSmall: { flex: 0, minWidth: 30, minHeight: 24, paddingHorizontal: 9 },
-  onPlain: { backgroundColor: "rgba(220,196,149,0.16)" },
-  text: { fontFamily: fonts.capsBold, fontSize: 15, letterSpacing: 0.3, color: "rgba(251,248,241,0.6)" },
+  onPlain: { backgroundColor: withAlpha(colors.avatarGold, 0.16) },
+  text: { fontFamily: fonts.capsBold, fontSize: 15, letterSpacing: 0.3, color: withAlpha(colors.cream, 0.6) },
   textSmall: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0 },
   textOn: { color: colors.avatarGold },
 });

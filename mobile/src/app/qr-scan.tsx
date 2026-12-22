@@ -7,7 +7,7 @@ import { PageHeader } from "~/components/PageHeader.tsx";
 import { showToast } from "~/components/Toast.tsx";
 import { scanResult } from "~/lib/qrScan.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 
 const CAMERA_AVAILABLE = requireOptionalNativeModule("ExpoCamera") != null;
 
@@ -64,11 +64,11 @@ function Note({ title, body, action, onAction }: { title: string; body: string; 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
   header: { position: "absolute", top: 0, left: 0, right: 0, paddingHorizontal: gutter },
-  aim: { position: "absolute", alignSelf: "center", top: "30%", width: 240, height: 240, borderRadius: 24, borderWidth: 3, borderColor: colors.goldBright },
+  aim: { position: "absolute", alignSelf: "center", top: "30%", width: 240, height: 240, borderRadius: radius.sheet, borderWidth: 3, borderColor: colors.goldBright },
   hint: { position: "absolute", alignSelf: "center", top: "30%", marginTop: 256, fontFamily: fonts.semibold, fontSize: 16, color: colors.searchInk },
   note: { flex: 1, justifyContent: "center", paddingHorizontal: 24, gap: 12 },
   noteTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.goldBright, textAlign: "center" },
   noteBody: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 22, color: colors.searchInk, textAlign: "center" },
-  noteButton: { alignSelf: "center", marginTop: 8, minHeight: 44, paddingHorizontal: 22, justifyContent: "center", borderRadius: 999, backgroundColor: colors.goldBright },
+  noteButton: { alignSelf: "center", marginTop: 8, minHeight: 44, paddingHorizontal: 22, justifyContent: "center", borderRadius: radius.pill, backgroundColor: colors.goldBright },
   noteButtonText: { fontFamily: fonts.bold, fontSize: 15, color: colors.maroon900 },
 });

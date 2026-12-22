@@ -18,7 +18,7 @@ import { setMockFollowers, setMockMatchComments, startMockTrip, stopMockTrip, ty
 import { golfTabLiveActivity } from "~/lib/golfTabLiveActivity.ts";
 import { endLiveActivities, liveActivityBuilt, liveActivitySupported, startLiveActivity, updateLiveActivity } from "~/lib/liveActivity.ts";
 import { setSimulatorOwnsIsland } from "~/lib/liveActivityNudge.ts";
-import { colors, fonts } from "~/lib/theme.ts";
+import { colors, fonts, withAlpha } from "~/lib/theme.ts";
 import { golfTabSample, type GolfSampleCompetition, type GolfSampleState } from "~/lib/golfTabSamples.ts";
 
 /**
@@ -168,7 +168,7 @@ export default function TripSimulator() {
       <SimButton label="◀ Earlier" onPress={() => setMoment((m) => stepMoment(m, -1))} />
       <SimButton label="Later ▶" onPress={() => setMoment((m) => stepMoment(m, 1))} />
       <Text style={{ fontFamily: fonts.capsSemibold, fontSize: 12, color: colors.cream }}>{momentLabel(moment)}</Text>
-      <Text style={{ fontFamily: fonts.capsSemibold, fontSize: 12, color: "rgba(251,248,241,0.6)" }}>Scores you enter are kept until you change a pick.</Text>
+      <Text style={{ fontFamily: fonts.capsSemibold, fontSize: 12, color: withAlpha(colors.cream, 0.6) }}>Scores you enter are kept until you change a pick.</Text>
       <SimRow label="View as" items={[["organizer", "Organizer"], ["player", "Player"]]} value={viewAs} onChange={setViewAs} />
       <SimRow label="Predict" items={[[true, "On"], [false, "Off"]]} value={predict} onChange={setPredict} />
       <SimRow label="Player Stats" items={[[true, "On"], [false, "Off"]]} value={stats} onChange={setStats} />
@@ -178,7 +178,7 @@ export default function TripSimulator() {
       <SimRow label="Island (drawing)" items={ISLAND} value={island} onChange={setIsland} />
       <SimRow label="Liquid Glass" items={[[true, "On"], [false, "Off"]]} value={glass} onChange={setGlass} />
       <SimRow label="Pretend Apple pieces" items={[[true, "On"], [false, "Off"]]} value={pretend} onChange={setPretend} />
-      {!nativeGlass && <Text style={{ fontFamily: fonts.capsSemibold, fontSize: 12, color: "rgba(251,248,241,0.6)" }}>Liquid Glass needs iOS 26 on an iPhone.</Text>}
+      {!nativeGlass && <Text style={{ fontFamily: fonts.capsSemibold, fontSize: 12, color: withAlpha(colors.cream, 0.6) }}>Liquid Glass needs iOS 26 on an iPhone.</Text>}
       <SimButton label="Feel the 'team took the lead' tap" onPress={tapLead} />
       <SimButton label="Show the 'Help Us Make Balata Better!' sheet" onPress={() => setRating(true)} />
       {/* Phase 3 needs a new build (new native add-ons); this says whether the one on this phone has them. */}
@@ -194,7 +194,7 @@ export default function TripSimulator() {
       {liveActivityBuilt ? <>
         <SimButton label={realId ? "End the real one on my phone" : "Start the real one on my phone"} onPress={() => void (realId ? endReal() : startReal())} />
         {realNote && <Text style={{ fontFamily: fonts.capsSemibold, fontSize: 12, color: colors.cream }}>{realNote}</Text>}
-      </> : <Text style={{ fontFamily: fonts.capsSemibold, fontSize: 12, color: "rgba(251,248,241,0.6)" }}>Real Live Activity: needs a Mac build (not Expo Go).</Text>}
+      </> : <Text style={{ fontFamily: fonts.capsSemibold, fontSize: 12, color: withAlpha(colors.cream, 0.6) }}>Real Live Activity: needs a Mac build (not Expo Go).</Text>}
       <SimButton label={`New random trip (#${seed})`} onPress={() => setSeed((s) => s + 1)} />
     </>}>
       <GlassSwitch.Provider value={glass}><PretendApple.Provider value={pretend}><TripPage key={key} id={SAMPLE_TRIP_ID} curtain={false} /></PretendApple.Provider></GlassSwitch.Provider>

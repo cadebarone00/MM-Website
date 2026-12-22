@@ -11,7 +11,7 @@ import { SearchBar, SearchNote, SearchRow } from "~/components/Search.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
 import { chatTime } from "~/lib/messagesUi.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
-import { colors, fonts, gutter, minTap } from "~/lib/theme.ts";
+import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { useInbox } from "~/lib/useMessages.ts";
 
 /**
@@ -90,7 +90,7 @@ const styles = StyleSheet.create({
   requestsText: { fontFamily: fonts.bold, fontSize: 16, color: colors.goldBright },
   note: { fontFamily: fonts.regular, fontSize: 14, color: colors.searchFaint, paddingBottom: 4 },
   boxes: { flexDirection: "row", gap: 8 },
-  box: { flex: 1, minHeight: minTap, alignItems: "center", justifyContent: "center", borderRadius: 14, borderWidth: 1, borderColor: colors.searchFaint },
+  box: { flex: 1, minHeight: minTap, alignItems: "center", justifyContent: "center", borderRadius: radius.toast, borderWidth: 1, borderColor: colors.searchFaint },
   boxOn: { backgroundColor: colors.goldBright, borderColor: colors.goldBright },
   boxText: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
   boxTextOn: { color: colors.maroon900 },

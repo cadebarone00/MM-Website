@@ -12,6 +12,7 @@ import { WIDE_SKY_DEGREES } from "~/lib/skyView.ts";
 import { FarFog, Lightning, NearFog, Rain, Snow } from "~/components/play/WeatherEffects.tsx";
 import { SantaFlyover } from "~/components/play/SantaSleigh.tsx";
 import type { BoardSkin } from "~/lib/boardSkin.ts";
+import { colors, radius } from "~/lib/theme.ts";
 
 const GROUND = require("../../../assets/images/fairway-ground.webp");
 const MOUNTAINS = require("../../../assets/images/fairway-mountains.webp");
@@ -139,7 +140,7 @@ export function cloudColors(look: SkyLook, scene: WeatherScene = DEFAULT_SCENE):
   const gloomGrey = mixColor(GLOOM_DAY, GLOOM_NIGHT, look.night);
   return {
     lit: mixColor(look.clouds.lit, gloomGrey, scene.gloom * 0.7),
-    shade: mixColor(look.clouds.shade, mixColor(gloomGrey, "#000000", 0.35), scene.gloom * 0.8),
+    shade: mixColor(look.clouds.shade, mixColor(gloomGrey, colors.black, 0.35), scene.gloom * 0.8),
   };
 }
 
@@ -162,5 +163,5 @@ const styles = StyleSheet.create({
   skyBand: { position: "absolute", top: 0, left: 0, right: 0 },
   /** The photo layers: the bottom `height` points of the box. */
   photo: { position: "absolute", left: 0, right: 0 },
-  sun: { position: "absolute", width: 32, height: 32, borderRadius: 16, shadowOpacity: 0.95, shadowRadius: 22, shadowOffset: { width: 0, height: 0 } },
+  sun: { position: "absolute", width: 32, height: 32, borderRadius: radius.card, shadowOpacity: 0.95, shadowRadius: 22, shadowOffset: { width: 0, height: 0 } },
 });

@@ -11,7 +11,7 @@ const BW = 40, BH = 24; // one bundle's drawing size
 const STEP_X = 27, STEP_Y = 12; // how far bundles sit apart in a row / how much each row rises
 /** Bundles per row, bottom row first: 1st is the tallest heap, then 2nd, then 3rd. */
 const PILES = { 1: [3, 3, 3, 2, 2, 1, 1], 2: [3, 2, 2, 1], 3: [3, 2, 1] } as const;
-const UP = "#7fd39a", DOWN = "#ff9a9a";
+const UP = colors.gainOnDark, DOWN = colors.lossOnDark;
 const signed = (n: number) => `${n >= 0 ? "+" : ""}${Math.round(n).toLocaleString()}`;
 const DROP_MS = 70;
 const OPEN_MS = 380; // the sheet's slide-up

@@ -10,7 +10,7 @@ import {
 } from "@/lib/platform/roundMoments";
 import type { GolfBox } from "@/lib/platform/golfBox";
 import type { LiveRoundActivity } from "@/lib/notifications/types";
-import { colors, fonts } from "~/lib/theme.ts";
+import { colors, fonts, withAlpha, radius } from "~/lib/theme.ts";
 
 /**
  * Round Moments simulator (project_specs.md "Round Moments", Step 1, owner 2026-12-16/17): a phone view of ONE player on
@@ -235,30 +235,30 @@ const styles = StyleSheet.create({
   page: { paddingHorizontal: 16, paddingTop: 64, paddingBottom: 80, gap: 10 },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   clock: { fontFamily: fonts.bold, fontSize: 28, color: colors.cream },
-  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: colors.tripBorder, backgroundColor: "rgba(255,255,255,0.06)" },
+  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.tripBorder, backgroundColor: withAlpha(colors.white, 0.06) },
   chipOn: { backgroundColor: colors.tripGold, borderColor: colors.tripGold },
   chipText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
   chipTextOn: { color: colors.maroon900 },
   timeline: { flexDirection: "row", marginTop: 4 },
   step: { flex: 1, alignItems: "center", gap: 4 },
-  stepLine: { position: "absolute", top: 5, right: "50%", width: "100%", height: 2, backgroundColor: "rgba(255,255,255,0.18)" },
-  dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: "rgba(255,255,255,0.25)" },
+  stepLine: { position: "absolute", top: 5, right: "50%", width: "100%", height: 2, backgroundColor: withAlpha(colors.white, 0.18) },
+  dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: withAlpha(colors.white, 0.25) },
   dotOn: { width: 16, height: 16, borderRadius: 8, marginTop: -2, backgroundColor: colors.tripGold, shadowColor: colors.tripGold, shadowOpacity: 0.8, shadowRadius: 6, shadowOffset: { width: 0, height: 0 } },
-  stepText: { fontFamily: fonts.semibold, fontSize: 9, textAlign: "center", color: "rgba(255,255,255,0.5)" },
+  stepText: { fontFamily: fonts.semibold, fontSize: 9, textAlign: "center", color: withAlpha(colors.white, 0.5) },
   stepTextOn: { fontFamily: fonts.bold, color: colors.tripGold },
   label: { marginTop: 10, fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1.2, color: colors.boardGold },
-  suspended: { padding: 10, borderRadius: 12, backgroundColor: "rgba(239,68,68,0.18)", borderWidth: 1, borderColor: "rgba(239,68,68,0.5)" },
+  suspended: { padding: 10, borderRadius: radius.control, backgroundColor: "rgba(239,68,68,0.18)", borderWidth: 1, borderColor: "rgba(239,68,68,0.5)" },
   suspendedText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
-  tripDone: { padding: 16, gap: 4, borderRadius: 22, borderWidth: 1, borderColor: "rgba(255,255,255,0.14)", backgroundColor: "rgba(255,255,255,0.05)" },
+  tripDone: { padding: 16, gap: 4, borderRadius: 22, borderWidth: 1, borderColor: withAlpha(colors.white, 0.14), backgroundColor: withAlpha(colors.white, 0.05) },
   tripDoneTitle: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
-  lock: { gap: 8, padding: 12, paddingTop: 10, borderRadius: 28, backgroundColor: "#0c1712", borderWidth: 1, borderColor: "rgba(255,255,255,0.1)" },
-  lockClock: { alignSelf: "center", fontFamily: fonts.bold, fontSize: 44, color: "rgba(255,255,255,0.92)" },
-  lockNone: { alignSelf: "center", paddingVertical: 6, fontFamily: fonts.regular, fontSize: 12, color: "rgba(255,255,255,0.45)" },
-  push: { gap: 2, padding: 10, borderRadius: 16, backgroundColor: "rgba(255,255,255,0.12)" },
+  lock: { gap: 8, padding: 12, paddingTop: 10, borderRadius: 28, backgroundColor: "#0c1712", borderWidth: 1, borderColor: withAlpha(colors.white, 0.1) },
+  lockClock: { alignSelf: "center", fontFamily: fonts.bold, fontSize: 44, color: withAlpha(colors.white, 0.92) },
+  lockNone: { alignSelf: "center", paddingVertical: 6, fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.white, 0.45) },
+  push: { gap: 2, padding: 10, borderRadius: radius.card, backgroundColor: withAlpha(colors.white, 0.12) },
   pushHead: { flexDirection: "row", justifyContent: "space-between" },
-  pushApp: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.8, color: "rgba(255,255,255,0.7)" },
-  pushTime: { fontFamily: fonts.regular, fontSize: 11, color: "rgba(255,255,255,0.55)" },
-  pushText: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 18, color: "#fff" },
+  pushApp: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.8, color: withAlpha(colors.white, 0.7) },
+  pushTime: { fontFamily: fonts.regular, fontSize: 11, color: withAlpha(colors.white, 0.55) },
+  pushText: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 18, color: colors.white },
   note: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: colors.tripLabel },
   playerRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   playerName: { width: 52, fontFamily: fonts.bold, fontSize: 14, color: colors.cream },

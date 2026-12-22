@@ -9,7 +9,7 @@ import { FullScreenPage } from "~/components/FullScreenPage.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { useAppTeamDraft } from "~/lib/useAppTeamDraft.ts";
 import { clockText, useDraftClock } from "~/lib/useDraftClock.ts";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius, withAlpha, motion } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { GoldBox } from "./GoldBox.tsx";
 
@@ -35,7 +35,7 @@ export function TripDraftRoom({ tripId, when, target, teamNames, onClose }: { tr
   const panelStart = useRef(0);
   const { height: screenHeight } = useWindowDimensions();
   const travel = Math.max(1, screenHeight * 0.37);
-  const snapPanel = (open: boolean) => { expandedRef.current = open; setExpanded(open); Animated.spring(panel, { toValue: open ? 1 : 0, useNativeDriver: false, damping: 22, stiffness: 240 }).start(); };
+  const snapPanel = (open: boolean) => { expandedRef.current = open; setExpanded(open); Animated.spring(panel, { toValue: open ? 1 : 0, useNativeDriver: false, ...motion.spring }).start(); };
   const panelPan = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => true,
     onPanResponderGrant: () => panel.stopAnimation((value) => { panelStart.current = value; }),
@@ -164,25 +164,25 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   teamHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   teamName: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   small: { fontFamily: fonts.regular, fontSize: 12, color: colors.boardInk },
-  slot: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingHorizontal: 8, borderRadius: radius.control, borderWidth: 1, borderColor: "rgba(255,255,255,0.08)" },
+  slot: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingHorizontal: 8, borderRadius: radius.control, borderWidth: 1, borderColor: withAlpha(colors.white, 0.08) },
   slotFilled: { backgroundColor: colors.boardTop },
   spotNumber: { width: 16, fontFamily: fonts.bold, fontSize: 12, color: colors.boardGold },
   slotName: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
-  empty: { fontFamily: fonts.regular, fontSize: 13, color: "rgba(255,255,255,0.4)" },
+  empty: { fontFamily: fonts.regular, fontSize: 13, color: withAlpha(colors.white, 0.4) },
   sheet: { position: "absolute", left: 0, right: 0, bottom: 0, borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card, backgroundColor: colors.boardTop, borderTopWidth: 1, borderColor: colors.boardBorder, paddingHorizontal: gutter, paddingBottom: 24 },
   handle: { alignItems: "center", paddingVertical: 8, gap: 6 },
   grabber: { width: 40, height: 4, borderRadius: 2, backgroundColor: colors.boardBorder },
   handleText: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   search: { minHeight: 40, paddingHorizontal: 12, borderRadius: radius.control, backgroundColor: colors.searchField, color: colors.searchInk, fontFamily: fonts.regular, fontSize: 15 },
   listHead: { marginTop: 10, marginBottom: 4, fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold },
-  row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 54, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
+  row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 54, borderTopWidth: 1, borderTopColor: withAlpha(colors.white, 0.08) },
   who: { flexDirection: "row", alignItems: "center", gap: 8, width: 130 },
   rowName: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   statLabel: { fontFamily: fonts.capsSemibold, fontSize: 10, color: colors.boardGold },
   statValue: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
   pick: { minHeight: 34, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.goldBright, justifyContent: "center" },
   pickText: { fontFamily: fonts.bold, fontSize: 14, color: colors.maroon900 },
-  overlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "center", padding: gutter },
+  overlay: { flex: 1, backgroundColor: withAlpha(colors.black, 0.55), justifyContent: "center", padding: gutter },
   profile: { alignItems: "center", gap: 10, padding: 18, borderRadius: radius.card, backgroundColor: colors.maroon900, borderWidth: 1, borderColor: colors.boardBorder },
 });
 

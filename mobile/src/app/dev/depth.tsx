@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
   version: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.tripGold, textTransform: "uppercase" },
   heading: { fontFamily: fonts.bold, fontSize: 20, color: colors.tripInk, marginTop: 22 },
   label: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 1, color: colors.tripLabel, marginTop: 8, textTransform: "uppercase" },
-  flat: { borderRadius: radius.card, borderWidth: 1, borderColor: colors.tripBorder, backgroundColor: "#2d0a09", overflow: "hidden" },
+  flat: { borderRadius: radius.card, borderWidth: 1, borderColor: colors.tripBorder, backgroundColor: colors.boardBottom, overflow: "hidden" },
   boxContent: { padding: gutter, justifyContent: "center" },
   title: { fontFamily: fonts.bold, fontSize: 20, color: colors.tripInk },
   muted: { fontFamily: fonts.regular, fontSize: 14, color: colors.tripMuted, marginTop: 2 },

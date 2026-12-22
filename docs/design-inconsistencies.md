@@ -1,6 +1,36 @@
 # Design inconsistencies (found 2026-12-22)
 
-These are places where the code disagrees with itself or with `DESIGN.md`. Nothing has been changed yet; each item needs an owner OK before it's fixed. They're ordered by how much a player would notice. Paths are relative to `mobile/src/` unless they start with `app/`, `components/` or `lib/` at the repo root.
+## Status after the 2026-12-22 clean-up (owner approved all 4 phases)
+
+**Fixed:**
+- 1: one under-par red (`colors.scoreUnder` `#ef4444`) and one LIVE red (`colors.liveText` `#ff5a5a`).
+- 2: one score mark, the thin-outline `ScoreMark`, everywhere.
+- 3: the Trip Golf rows now match the Round leaderboard; the Daily LED board keeps its look on purpose.
+- 4: real minus on screen (the data keeps its hyphen); `parColor` reads both.
+- 6: the maroon leaks in the green app are fixed, and the sheet backdrop is green-black.
+- 7: X removed from the one 85% sheet that had it (Join "Who's In"); the full-height CompetitionRundown now uses AppModal.
+- 9: exact-match colours now use tokens (about 200 files).
+- 12: exact-match corners now use `radius.*`.
+- 16: Ionicons replaced by SF Symbols.
+- 17: Reduce Motion is respected by sheets, toast, side menu and loading, through one shared hook.
+- Website 19-25: one shared `--balata-*` token set; the Stats / History / account pages are green; one focus ring; 16px gutters; the marketing CSS layers are merged; labels are at least 11px.
+
+**Partly done, on purpose:**
+- 5 (Maroon Masters mod): the main trip screens follow it. TeamDrag, TripRecords, TripArchive, TripOnboarding, BuilderFields, TripInviteCard, SlideToSubmit, ImportHandEntry and ImportScorecard still show green inside Maroon Masters.
+- 8 (errors): about 26 error pop-ups became top banners. Pop-ups that can fire while a sheet is open stay pop-ups, because the banner draws under sheets. Making the banner show above sheets would let the rest move.
+- 10 (type scale): `textSize` exists for new work. The owner-tuned in-between sizes stay.
+- 11 (Barlow): not touched. It needs an owner decision.
+- 18 (website default scheme): still "maroon". Flipping it would recolour the Maroon Masters and legacy pages. It needs a generated maroon rule and a data decision first.
+
+**Still open:**
+- 13 (maroon token names).
+- 14 (unused cream sheet tokens).
+- 15 (`GoldBox` and the unused `HangingPanel`; deleting a saved style needs an owner OK).
+- A few colours with no exact token: the disabled Finish grey `#a9a9a9`, the TripVenue picture maroons, the TripStats box maroons.
+
+---
+
+These are places where the code disagrees with itself or with `DESIGN.md`. The list below is the original finding. They're ordered by how much a player would notice. Paths are relative to `mobile/src/` unless they start with `app/`, `components/` or `lib/` at the repo root.
 
 ## Players would notice
 

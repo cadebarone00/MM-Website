@@ -4,7 +4,7 @@ import { PanResponder, StyleSheet, Text, View, type GestureResponderEvent, type 
 import Svg, { Circle as SvgCircle, Path } from "react-native-svg";
 import { Button } from "~/components/Button.tsx";
 import { cropRect, fingerGap, fitPhoto, keepOnPhoto, startCircle, type Circle, type CropRect, type Fit, type Size } from "~/lib/photoCrop.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 
 export type CropPhoto = Size & { uri: string };
 
@@ -90,7 +90,7 @@ const styles = StyleSheet.create({
   page: { flex: 1, paddingHorizontal: gutter, paddingBottom: 12, gap: 8 },
   title: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream, textAlign: "center", marginTop: 8 },
   hint: { fontFamily: fonts.regular, fontSize: 15, color: colors.cream, opacity: 0.75, textAlign: "center" },
-  box: { flex: 1, overflow: "hidden", borderRadius: 16, backgroundColor: "#000" },
+  box: { flex: 1, overflow: "hidden", borderRadius: radius.card, backgroundColor: colors.black },
   actions: { flexDirection: "row", gap: 12 },
   action: { flex: 1 },
 });

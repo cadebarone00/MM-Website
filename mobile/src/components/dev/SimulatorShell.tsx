@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import { PanResponder, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, withAlpha, radius } from "~/lib/theme.ts";
 
 /**
  * Dev only: the frame every simulator uses (Building blocks → Simulators). The screen fills the phone and looks and acts
@@ -79,24 +79,24 @@ export function SimButton({ label, onPress }: { label: string; onPress: () => vo
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(0,0,0,0.35)" },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: withAlpha(colors.black, 0.35) },
   panel: { position: "absolute", left: gutter, right: gutter, maxHeight: "70%", padding: 12, gap: 8, borderRadius: 14, borderWidth: 1,
-    borderColor: "rgba(220,196,149,0.45)", backgroundColor: "#1f0a10", shadowColor: "#000", shadowOpacity: 0.4, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 12 },
+    borderColor: withAlpha(colors.avatarGold, 0.45), backgroundColor: colors.inviteFill, shadowColor: colors.black, shadowOpacity: 0.4, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 12 },
   panelHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: 28 },
   panelTitle: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1, color: colors.avatarGold, textTransform: "uppercase" },
   exit: { fontFamily: fonts.capsBold, fontSize: 12, color: colors.cream, textDecorationLine: "underline" },
   togglePosition: { position: "absolute", width: 44, height: 32, zIndex: 30 },
   toggle: { width: 44, height: 32, paddingHorizontal: 8, borderRadius: 999, alignItems: "center", justifyContent: "center",
-    backgroundColor: "rgba(0,0,0,0.45)", borderWidth: 1, borderColor: colors.avatarGold },
+    backgroundColor: withAlpha(colors.black, 0.45), borderWidth: 1, borderColor: colors.avatarGold },
   toggleOn: { backgroundColor: colors.avatarGold },
   toggleText: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1, color: colors.avatarGold },
   toggleTextOn: { color: colors.maroon900 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
-  rowLabel: { width: 84, fontFamily: fonts.capsSemibold, fontSize: 12, color: "rgba(251,248,241,0.7)" },
-  chip: { minHeight: 32, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1, borderColor: "rgba(220,196,149,0.4)", justifyContent: "center" },
+  rowLabel: { width: 84, fontFamily: fonts.capsSemibold, fontSize: 12, color: withAlpha(colors.cream, 0.7) },
+  chip: { minHeight: 32, paddingHorizontal: 10, borderRadius: radius.pill, borderWidth: 1, borderColor: withAlpha(colors.avatarGold, 0.4), justifyContent: "center" },
   chipOn: { backgroundColor: colors.avatarGold, borderColor: colors.avatarGold },
   chipText: { fontFamily: fonts.capsBold, fontSize: 12, color: colors.cream },
   chipTextOn: { color: colors.maroon900 },
-  action: { alignSelf: "flex-start", minHeight: 34, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: colors.avatarGold, justifyContent: "center", marginTop: 2 },
+  action: { alignSelf: "flex-start", minHeight: 34, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.avatarGold, justifyContent: "center", marginTop: 2 },
   actionText: { fontFamily: fonts.capsBold, fontSize: 12, color: colors.avatarGold },
 });

@@ -3,7 +3,7 @@ import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { cutStatus, roundTeeSheet, teeTimeLabel, tournamentPreview, type CodeTournament } from "@/lib/platform/codeTournaments";
 import { rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
-import { colors, fonts } from "~/lib/theme.ts";
+import { colors, fonts, radius } from "~/lib/theme.ts";
 import { InviteFriends } from "~/components/InviteFriendsSheet.tsx";
 
 /** Uses the same leaderboard and tee-sheet calculations as the existing tournament page. */
@@ -42,9 +42,9 @@ export function TournamentDetail({ tournament, refresh, busy, spectator = false,
 }
 const styles = StyleSheet.create({
   content: { gap: 12 }, rounds: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  pill: { borderWidth: 1, borderColor: colors.avatarGold, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12 }, selected: { backgroundColor: colors.maroon700 },
+  pill: { borderWidth: 1, borderColor: colors.avatarGold, borderRadius: radius.control, paddingVertical: 8, paddingHorizontal: 12 }, selected: { backgroundColor: colors.maroon700 },
   text: { fontFamily: fonts.regular, fontSize: 16, color: colors.cream }, title: { fontFamily: fonts.bold, fontSize: 17, color: colors.avatarGold },
   link: { fontFamily: fonts.semibold, fontSize: 15, color: colors.avatarGold }, row: { flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.avatarGold, paddingVertical: 10 },
-  scorecard: { gap: 8, padding: 12, borderWidth: 1, borderColor: colors.avatarGold, borderRadius: 12 }, scoreRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 5, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  scorecard: { gap: 8, padding: 12, borderWidth: 1, borderColor: colors.avatarGold, borderRadius: radius.control }, scoreRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 5, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   position: { width: 35, fontFamily: fonts.bold, color: colors.avatarGold }, nameBox: { flex: 1 }, muted: { fontFamily: fonts.regular, color: colors.cream, opacity: 0.7 }, group: { gap: 8, paddingVertical: 8 },
 });

@@ -2,7 +2,7 @@ import { Image, type ImageSource } from "expo-image";
 import { SymbolView } from "expo-symbols";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
-import { colors, fonts } from "~/lib/theme.ts";
+import { colors, fonts, withAlpha } from "~/lib/theme.ts";
 
 const balataMark = require("../../../assets/brand/balata.png");
 
@@ -61,9 +61,9 @@ export function DestinationSnapshot({ destination, compact = false, onOpen }: { 
 
 const styles = StyleSheet.create({
   box: { padding: 0, overflow: "hidden" },
-  photoWrap: { width: "100%", overflow: "hidden", backgroundColor: "rgba(0,0,0,0.25)" },
+  photoWrap: { width: "100%", overflow: "hidden", backgroundColor: withAlpha(colors.black, 0.25) },
   noPhoto: { flex: 1, alignItems: "center", justifyContent: "center" },
-  creditRow: { height: 24, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, backgroundColor: "rgba(0,0,0,0.22)" },
+  creditRow: { height: 24, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, backgroundColor: withAlpha(colors.black, 0.22) },
   mark: { width: 46, height: 15, tintColor: colors.cream },
   credit: { flex: 1, fontFamily: fonts.regular, fontSize: 11, color: colors.wizardMuted },
   text: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, gap: 2 },

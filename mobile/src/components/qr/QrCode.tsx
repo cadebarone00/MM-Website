@@ -1,6 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
-import { colors } from "~/lib/theme.ts";
+import { colors, radius } from "~/lib/theme.ts";
 
 /** A QR invite code (spec "QR Invites" 2026-12-08): dark on cream with a quiet border so phones scan it from arm's length. */
 export function QrCode({ value, size = 220 }: { value: string; size?: number }) {
@@ -13,5 +13,5 @@ export function QrCode({ value, size = 220 }: { value: string; size?: number }) 
 
 const CREAM = "#f4efe6";
 const styles = StyleSheet.create({
-  frame: { backgroundColor: CREAM, borderRadius: 16, alignSelf: "center" },
+  frame: { backgroundColor: CREAM, borderRadius: radius.card, alignSelf: "center" },
 });

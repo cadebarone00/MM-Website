@@ -1,10 +1,11 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
+import { minusSign } from "~/lib/playBoxLook.ts";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { ScoreEdit } from "@/lib/platform/playerRounds";
 import { courseInsights, playerStats, PLAYER_STAT_DEFS, type HoleStat, type PlayerStat, type StretchStat, type TripRound } from "@/lib/platform/tripInsights";
 import type { TripStatsRow, TripStatsTotals } from "@/lib/platform/tripStats";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, withAlpha, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { GoldBox } from "./GoldBox.tsx";
 import { TripStatDetail, type StatDetail } from "./TripStatDetail.tsx";
@@ -20,7 +21,7 @@ export type TripStatsView = { players: (TripStatsRow & { name: string })[]; trip
   /** False until the trip's first round starts: no Trip Handicap yet (owner 2026-12-20). */ started?: boolean };
 export type ScoreChangeLine = { name: string; edit: ScoreEdit };
 
-const toPar = (n: number, decimals = 2) => { const v = Number(n.toFixed(decimals)); return v === 0 ? "E" : v > 0 ? `+${v}` : String(v); };
+const toPar = (n: number, decimals = 2) => { const v = Number(n.toFixed(decimals)); return v === 0 ? "E" : v > 0 ? `+${v}` : minusSign(String(v)); };
 export const value = (unit: PlayerStat["unit"], n: number) => unit === "pct" ? `${n}%` : unit === "toPar" ? toPar(n, Math.abs(n) >= 3 ? 1 : 2) : n.toFixed(1);
 const shortCourse = (name: string) => courseDisplayName(name).split(/\s+/).slice(0, 2).join(" ");
 const first = (name: string) => name.split(/\s+/)[0];
@@ -179,42 +180,42 @@ function BestWorst({ name, shown, edge }: { name: string; shown: string; edge: s
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   // TestFlight look (website GolfTripStats.module.css, compact pass): Spectral title, Barlow everywhere else.
-  box: { marginHorizontal: gutter, padding: 16, gap: 10, borderRadius: 20, borderWidth: 1, borderColor: "rgba(201,168,110,0.3)", backgroundColor: "#2d0a0c" },
+  box: { marginHorizontal: gutter, padding: 16, gap: 10, borderRadius: 20, borderWidth: 1, borderColor: withAlpha(colors.gold, 0.3), backgroundColor: "#2d0a0c" },
   title: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
   muted: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.boardInk },
   heading: { marginTop: 14, marginBottom: 6, fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.8, color: ink(0.6), textTransform: "uppercase" },
-  switch: { flexDirection: "row", gap: 4, borderRadius: 12, padding: 3, backgroundColor: "rgba(255,255,255,0.06)" },
+  switch: { flexDirection: "row", gap: 4, borderRadius: radius.control, padding: 3, backgroundColor: withAlpha(colors.white, 0.06) },
   switchItem: { flex: 1, minHeight: 30, alignItems: "center", justifyContent: "center", borderRadius: 9 },
   switchText: { fontFamily: fonts.capsBold, fontSize: 12, color: ink(0.75) },
   on: { backgroundColor: "#ede3ad" },
   onText: { color: "#2a0d16" },
-  ranked: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 28, paddingHorizontal: 6, borderRadius: 8 },
-  stripe: { backgroundColor: "rgba(255,255,255,0.04)" },
+  ranked: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 28, paddingHorizontal: 6, borderRadius: radius.chip },
+  stripe: { backgroundColor: withAlpha(colors.white, 0.04) },
   rank: { width: 20, textAlign: "right", fontFamily: fonts.capsSemibold, fontSize: 13, color: ink(0.5) },
   rankName: { flex: 1, fontFamily: fonts.capsSemibold, fontSize: 13, color: colors.cream },
   rankValue: { fontFamily: fonts.capsBold, fontSize: 13, color: "#ede3ad", fontVariant: ["tabular-nums"] },
   tiles: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 10 },
-  tile: { width: "48%", flexGrow: 1, paddingVertical: 7, paddingHorizontal: 9, gap: 1, borderRadius: 10, borderLeftWidth: 3, backgroundColor: "rgba(255,255,255,0.05)" },
+  tile: { width: "48%", flexGrow: 1, paddingVertical: 7, paddingHorizontal: 9, gap: 1, borderRadius: radius.close, borderLeftWidth: 3, backgroundColor: withAlpha(colors.white, 0.05) },
   tileLabel: { fontFamily: fonts.capsBold, fontSize: 9, letterSpacing: 0.55, color: ink(0.6), textTransform: "uppercase" },
   tileMain: { fontFamily: fonts.capsBold, fontSize: 16, lineHeight: 18, color: colors.cream },
   tileSub: { fontFamily: fonts.capsSemibold, fontSize: 11, color: ink(0.7) },
   parRow: { flexDirection: "row", gap: 6 },
-  parTile: { flex: 1, alignItems: "center", gap: 2, padding: 6, borderRadius: 10, backgroundColor: "rgba(255,255,255,0.05)" },
+  parTile: { flex: 1, alignItems: "center", gap: 2, padding: 6, borderRadius: radius.close, backgroundColor: withAlpha(colors.white, 0.05) },
   parLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, color: ink(0.6) },
   parValue: { fontFamily: fonts.capsBold, fontSize: 15, color: colors.cream },
   mix: { flexDirection: "row", gap: 2, height: 14, borderRadius: 7, overflow: "hidden" },
   legend: { flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 6, marginTop: 8 },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 5 },
-  dot: { width: 9, height: 9, borderRadius: 2 },
+  dot: { width: 9, height: 9, borderRadius: radius.mark },
   legendText: { fontFamily: fonts.capsSemibold, fontSize: 12, color: ink(0.75) },
   legendNum: { fontFamily: fonts.capsBold, color: colors.cream },
-  leader: { paddingVertical: 6, paddingHorizontal: 8, borderRadius: 10, backgroundColor: "rgba(255,255,255,0.05)" },
+  leader: { paddingVertical: 6, paddingHorizontal: 8, borderRadius: radius.close, backgroundColor: withAlpha(colors.white, 0.05) },
   leaderHead: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: minTap },
   leaderLabel: { fontFamily: fonts.capsBold, fontSize: 13, color: colors.cream },
-  bw: { flex: 1, flexDirection: "row", justifyContent: "space-between", gap: 4, minWidth: 0, paddingVertical: 2, paddingHorizontal: 6, borderRadius: 6, borderLeftWidth: 2, backgroundColor: "rgba(0,0,0,0.18)" },
+  bw: { flex: 1, flexDirection: "row", justifyContent: "space-between", gap: 4, minWidth: 0, paddingVertical: 2, paddingHorizontal: 6, borderRadius: 6, borderLeftWidth: 2, backgroundColor: withAlpha(colors.black, 0.18) },
   bwName: { flexShrink: 1, fontFamily: fonts.capsSemibold, fontSize: 12, color: colors.cream },
   bwValue: { fontFamily: fonts.capsBold, fontSize: 12, color: "#ede3ad" },
-  tr: { flexDirection: "row", alignItems: "center", minHeight: 36, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
+  tr: { flexDirection: "row", alignItems: "center", minHeight: 36, borderTopWidth: 1, borderTopColor: withAlpha(colors.white, 0.08) },
   th: { flex: 2, fontFamily: fonts.capsSemibold, fontSize: 13, color: colors.cream },
   td: { flex: 1, textAlign: "center", fontFamily: fonts.capsSemibold, fontSize: 13, color: colors.cream, fontVariant: ["tabular-nums"] },
   headCell: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 0.6, color: ink(0.6), textTransform: "uppercase" },

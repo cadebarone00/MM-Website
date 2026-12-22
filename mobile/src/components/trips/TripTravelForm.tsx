@@ -10,7 +10,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ITINERARY_KIND_LABEL } from "@/lib/platform/golfTripItinerary";
 import { checkLegOrder, checkTravelInput, cleanDetails, MAX_FLIGHT_LEGS, type TravelDetails, type TravelItem, type TravelKind, type TripTravel } from "@/lib/platform/tripTravel";
 import { Avatar } from "~/components/Avatar.tsx";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius, withAlpha } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
 /** What a player can add themselves (dinners and tee times come from the organizer). */
@@ -280,9 +280,9 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   inviteRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 54 },
   inviteName: { flex: 1, fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   box: { width: 24, height: 24, borderRadius: 6, borderWidth: 1, borderColor: colors.boardBorder, alignItems: "center", justifyContent: "center" },
-  overlay: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.5)" },
+  overlay: { flex: 1, justifyContent: "flex-end", backgroundColor: withAlpha(colors.black, 0.5) },
   choices: { padding: gutter, paddingBottom: 36, gap: 4, borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card, backgroundColor: colors.maroon900 },
-  choiceRow: { minHeight: 52, justifyContent: "center", borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
+  choiceRow: { minHeight: 52, justifyContent: "center", borderTopWidth: 1, borderTopColor: withAlpha(colors.white, 0.08) },
   choiceRowText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
 });
 

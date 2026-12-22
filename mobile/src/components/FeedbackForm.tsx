@@ -5,7 +5,7 @@ import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "~/components/Button.tsx";
 import { PageHeader } from "~/components/PageHeader.tsx";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 import { apiGet, apiJson } from "~/lib/api.ts";
 
 export function FeedbackForm({ onBack }: { onBack: () => void }) {
@@ -46,6 +46,6 @@ const styles = StyleSheet.create({
   content: { padding: gutter, gap: 14 }, title: { color: colors.cream, fontFamily: fonts.bold, fontSize: 24 },
   description: { color: colors.wizardMuted, fontFamily: fonts.regular, fontSize: 16, lineHeight: 23 },
   label: { color: colors.cream, fontFamily: fonts.semibold, fontSize: 16, marginTop: 8 },
-  input: { minHeight: 180, padding: 14, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: 12, color: colors.cream, backgroundColor: colors.wizardFill, fontFamily: fonts.regular, fontSize: 16 },
+  input: { minHeight: 180, padding: 14, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, color: colors.cream, backgroundColor: colors.wizardFill, fontFamily: fonts.regular, fontSize: 16 },
   entry: { paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.wizardLine },
 });

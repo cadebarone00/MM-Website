@@ -44,7 +44,8 @@ import { builtPars, readPhoneRound, savePhoneRound, takePickedCourse, type Phone
 import { dayDate, dayText } from "~/lib/setupHelpers.ts";
 import { nudgeMyLiveActivity } from "~/lib/liveActivityNudge.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
-import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
+import { showToast } from "~/components/Toast.tsx";
+import { colors, fonts, gutter, radius, withAlpha } from "~/lib/theme.ts";
 import { SymbolView } from "expo-symbols";
 import type { RoundPlayer } from "@/lib/platform/personalRound";
 import { personalChannelFrom, useLiveSignal } from "~/lib/liveSignal.ts";
@@ -191,28 +192,28 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
   }, [form, lobbyId, sim, starting, pairs, attesting, savedTeeAt]);
 
   async function saveScheduled() {
-    if (sim) { Alert.alert("Saved Round", "Scheduled rounds require a signed-in account."); return; }
-    if (!lobbyLoaded.current) { Alert.alert("Could Not Load Your Setups", "Check your connection and try again."); return; }
-    if (params.lobbyId && !lobbyId) { Alert.alert("Could Not Load Round", "Return to Play and try opening this round again."); return; }
+    if (sim) { showToast("Scheduled rounds require a signed-in account."); return; }
+    if (!lobbyLoaded.current) { showToast("Could not load your setups. Check your connection and try again."); return; }
+    if (params.lobbyId && !lobbyId) { showToast("Could not load the round. Return to Play and try opening it again."); return; }
     const scheduledAt = form.scheduledAt ?? null;
-    if (scheduledAt && (!Number.isFinite(Date.parse(scheduledAt)) || Date.parse(scheduledAt) <= Date.now())) { Alert.alert("Choose a Future Time", "Select a tee time in the future, or choose Now."); return; }
-    if (!built.setup || !fits) { Alert.alert("Finish Your Setup", "Choose a course and a competition that fits your group before saving."); return; }
+    if (scheduledAt && (!Number.isFinite(Date.parse(scheduledAt)) || Date.parse(scheduledAt) <= Date.now())) { showToast("Choose a future time: a tee time in the future, or Now."); return; }
+    if (!built.setup || !fits) { showToast("Finish your setup: choose a course and a competition that fits your group."); return; }
     setStarting(true);
     await lobbyWrites.current;
     let targetId = lobbyId;
     if (!targetId && scheduledAt) {
       const draft = await saveLobby(form);
-      if (!draft.ok) { setStarting(false); Alert.alert("Could Not Save Round", draft.error); return; }
+      if (!draft.ok) { setStarting(false); showToast(`Could not save the round. ${draft.error}`); return; }
       targetId = draft.body.id;
       setLobbyId(targetId);
     }
-    if (!targetId) { setStarting(false); Alert.alert("Could Not Save Round", "Please try again."); return; }
+    if (!targetId) { setStarting(false); showToast("Could not save the round. Please try again."); return; }
     const body = scheduledAt
       ? { action: "schedule", id: targetId, setup: { form, pairs, attesting }, scheduledAt, timeZone: form.scheduleTimeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone }
       : { action: "unschedule", id: targetId, setup: { form, pairs, attesting } };
     const reply = await apiJson<{ id: string }>("/api/app/play-lobby", { method: "POST", body });
     setStarting(false);
-    if (!reply.ok) { Alert.alert("Could Not Save Round", reply.error); return; }
+    if (!reply.ok) { showToast(`Could not save the round. ${reply.error}`); return; }
     setLobbyId(reply.body.id); setSavedTeeAt(scheduledAt); router.back();
   }
 
@@ -728,7 +729,7 @@ function HandicapRow({ name, value, onChange }: { name: string; value: string; o
 }
 
 const styles = StyleSheet.create({
-  compEntry: { minHeight: 62, marginHorizontal: gutter, marginBottom: 10, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1, borderColor: colors.wizardLine, backgroundColor: colors.wizardFill, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  compEntry: { minHeight: 62, marginHorizontal: gutter, marginBottom: 10, paddingHorizontal: 16, borderRadius: radius.toast, borderWidth: 1, borderColor: colors.wizardLine, backgroundColor: colors.wizardFill, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   compSegments: { marginHorizontal: 0 },
   compEntryText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
   compEntryArrow: { fontSize: 24, color: colors.goldBright },
@@ -746,15 +747,15 @@ const styles = StyleSheet.create({
   scheduleSaveText: { color: colors.goldBright, fontFamily: fonts.bold, fontSize: 15 },
   lobbyContent: { paddingTop: 14, paddingHorizontal: 14 },
   playerCount: { position: "absolute", top: 14, right: 14, fontFamily: fonts.bold, fontSize: 14, color: colors.avatarGold, fontVariant: ["tabular-nums"] },
-  settingsTabs: { flexDirection: "row", marginTop: 14, marginHorizontal: -14, paddingHorizontal: 8, paddingTop: 4, backgroundColor: "rgba(20,4,6,0.20)", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(251,248,241,0.18)" },
+  settingsTabs: { flexDirection: "row", marginTop: 14, marginHorizontal: -14, paddingHorizontal: 8, paddingTop: 4, backgroundColor: withAlpha(colors.ink, 0.20), borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.cream, 0.18) },
   hiddenSetting: { display: "none" },
   compTab: { paddingTop: 18 },
   addGame: { flexDirection: "row", alignItems: "center", gap: 10 },
   settingsTab: { flex: 1, alignItems: "center", justifyContent: "center", minHeight: 49, borderRadius: 10 },
-  settingsTabActive: { backgroundColor: "rgba(251,248,241,0.06)" },
+  settingsTabActive: { backgroundColor: withAlpha(colors.cream, 0.06) },
   settingsTabGlass: { position: "absolute", top: 0, bottom: 0, left: 0, right: 0, borderRadius: 10, overflow: "hidden" },
   settingsTabPressed: { opacity: 0.7, transform: [{ scale: 0.97 }] },
-  settingsTabText: { fontFamily: fonts.semibold, fontSize: 15, color: "rgba(251,248,241,0.65)" },
+  settingsTabText: { fontFamily: fonts.semibold, fontSize: 15, color: withAlpha(colors.cream, 0.65) },
   settingsTabTextActive: { fontFamily: fonts.bold, color: colors.cream },
   settingsTabGlow: { position: "absolute", bottom: 0, width: "75%", height: 5 },
   settingsHeading: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream, marginHorizontal: gutter, paddingTop: 8 },

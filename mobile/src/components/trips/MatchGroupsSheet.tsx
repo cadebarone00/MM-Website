@@ -8,7 +8,7 @@ import { setGroups, savedBoxes } from "@/lib/platform/matchSelectionBoxes";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { useTripSetup } from "~/lib/useTripSetup.ts";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, radius, withAlpha } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
 export type GroupRound = { key: string; number: number; course: string; date?: string; box?: string | null; locked: boolean; format?: string };
@@ -221,18 +221,18 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   groupHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   dropZone: { borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.goldBright },
   dropText: { marginRight: 4, fontFamily: fonts.semibold, fontSize: 13, color: colors.boardInk },
-  group: { gap: 8, padding: 10, borderRadius: radius.card, borderWidth: 1, borderColor: "rgba(251,248,241,0.14)" },
+  group: { gap: 8, padding: 10, borderRadius: radius.card, borderWidth: 1, borderColor: withAlpha(colors.cream, 0.14) },
   groupJoined: { borderColor: colors.goldBright, backgroundColor: "rgba(227,194,127,0.08)" },
   groupLabel: { marginLeft: 4, fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
-  card: { paddingVertical: 12, paddingHorizontal: 14, borderRadius: 12, backgroundColor: colors.maroon700, borderWidth: 1, borderColor: "rgba(251,248,241,0.16)" },
-  liftedCard: { position: "absolute", left: 0, top: 0, zIndex: 10, borderColor: colors.goldBright, shadowColor: "#000", shadowOpacity: 0.45, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 12 },
+  card: { paddingVertical: 12, paddingHorizontal: 14, borderRadius: radius.control, backgroundColor: colors.maroon700, borderWidth: 1, borderColor: withAlpha(colors.cream, 0.16) },
+  liftedCard: { position: "absolute", left: 0, top: 0, zIndex: 10, borderColor: colors.goldBright, shadowColor: colors.black, shadowOpacity: 0.45, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 12 },
   hidden: { opacity: 0 },
   locked: { opacity: 0.4 },
   cardTop: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 10 },
   cardTitle: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
   cardFormat: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 13, color: colors.goldBright, textAlign: "right" },
   cardLine: { fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk, marginTop: 2 },
-  bucket: { minHeight: 52, borderRadius: 12, borderWidth: 1.5, borderStyle: "dashed", borderColor: "rgba(251,248,241,0.35)", alignItems: "center", justifyContent: "center" },
+  bucket: { minHeight: 52, borderRadius: radius.control, borderWidth: 1.5, borderStyle: "dashed", borderColor: withAlpha(colors.cream, 0.35), alignItems: "center", justifyContent: "center" },
   bucketOver: { borderStyle: "solid", borderColor: colors.goldBright, backgroundColor: "rgba(227,194,127,0.14)" },
   bucketText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.boardInk },
   bucketTextOver: { color: colors.goldBright },

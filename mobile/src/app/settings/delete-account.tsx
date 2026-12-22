@@ -14,7 +14,7 @@ import { canConfirmDelete, tripDay } from "~/lib/settingsUi.ts";
 import { supabase } from "~/lib/supabase.ts";
 import { appleProof, googleProof } from "~/lib/socialSignIn.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
-import { colors, fonts, gutter } from "~/lib/theme.ts";
+import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 
 type DeletionTrip = {
   tripId: string; name: string; startDate: string; endDate: string; ended: boolean; outcome: TripOutcome;
@@ -180,6 +180,6 @@ const styles = StyleSheet.create({
   tripName: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   tripDates: { fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted },
   done: { gap: 14, paddingTop: 24 },
-  pill: { alignSelf: "flex-start", paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, overflow: "hidden", backgroundColor: colors.wizardFill, fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 1, color: colors.goldBright },
+  pill: { alignSelf: "flex-start", paddingVertical: 4, paddingHorizontal: 10, borderRadius: radius.pill, overflow: "hidden", backgroundColor: colors.wizardFill, fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 1, color: colors.goldBright },
   doneTitle: { fontFamily: fonts.bold, fontSize: 24, color: colors.cream },
 });

@@ -34,5 +34,5 @@ const styles = StyleSheet.create({
   row: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.wizardLine },
   last: { borderBottomWidth: 0 },
   label: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
-  input: { width: 56, height: 36, textAlign: "center", fontFamily: fonts.bold, fontSize: 17, color: colors.cream, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: 8 },
+  input: { width: 56, height: 36, textAlign: "center", fontFamily: fonts.bold, fontSize: 17, color: colors.cream, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.chip },
 });

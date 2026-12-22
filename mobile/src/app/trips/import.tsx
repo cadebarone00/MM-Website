@@ -20,7 +20,8 @@ import type { MyProfileReply } from "~/lib/profileTypes.ts";
 import { COURSE_DEBOUNCE_MS, courseLine, type CourseResult } from "~/lib/courses.ts";
 import type { ScoringCourse } from "@/lib/platform/personalRound";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
-import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { showToast } from "~/components/Toast.tsx";
+import { colors, fonts, gutter, minTap, radius, withAlpha } from "~/lib/theme.ts";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { ImportPlayers } from "~/components/trips/ImportPlayers.tsx";
 import { ImportHandEntry } from "~/components/trips/ImportHandEntry.tsx";
@@ -203,7 +204,7 @@ export default function ImportTrip() {
     const r = await apiRaw<{ ok?: boolean; tripId?: string; error?: string; draftProblems?: { message: string }[] }>("/api/golf-trips/import", { method: "POST", body: { action: "create", draft, me, requestId: Crypto.randomUUID() } });
     setBusy(false);
     if ((r.status === 200 || r.status === 201) && r.body?.ok && r.body.tripId) { await AsyncStorage.removeItem(STORAGE).catch(() => {}); router.replace({ pathname: "/trips/lobby", params: { id: r.body.tripId, name: draft.name } }); return; }
-    Alert.alert("Couldn't Add The Trip", r.status === 0 ? "We couldn't reach the server. Check your connection and try again." : r.body?.draftProblems?.[0]?.message ?? r.body?.error ?? "We couldn't save the trip. Try again.");
+    showToast("Couldn't add the trip. " + (r.status === 0 ? "We couldn't reach the server. Check your connection and try again." : r.body?.draftProblems?.[0]?.message ?? r.body?.error ?? "We couldn't save the trip. Try again."));
   };
   const kind = draft.kind, team = kind !== null && kind !== "individual";
   // The Nassau switch (owner 2026-12-14) sets every 18-hole match round while points decide a winner; 9-hole rounds stay Regular.
@@ -646,7 +647,7 @@ const styles = StyleSheet.create({
   topButton: { minHeight: minTap, justifyContent: "center" },
   link: { fontFamily: fonts.semibold, fontSize: 14, color: colors.boardLink },
   count: { fontFamily: fonts.semibold, fontSize: 13, color: colors.boardInk },
-  progress: { height: 3, marginHorizontal: gutter, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.1)" },
+  progress: { height: 3, marginHorizontal: gutter, borderRadius: 2, backgroundColor: withAlpha(colors.white, 0.1) },
   progressFill: { height: 3, borderRadius: 2, backgroundColor: colors.goldBright },
   title: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
@@ -665,9 +666,9 @@ const styles = StyleSheet.create({
   questionRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 },
   teamRow: { flexDirection: "row", alignItems: "flex-end", gap: 10 },
   colorBox: { height: 46, minWidth: 64, paddingHorizontal: 10, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
-  colorDot: { width: 22, height: 22, borderRadius: 11, borderWidth: 1, borderColor: "rgba(255,255,255,0.5)" },
+  colorDot: { width: 22, height: 22, borderRadius: 11, borderWidth: 1, borderColor: withAlpha(colors.white, 0.5) },
   colorBoxArrow: { fontFamily: fonts.bold, fontSize: 12, color: colors.goldBright },
-  colorBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "center", padding: gutter },
+  colorBackdrop: { flex: 1, backgroundColor: withAlpha(colors.black, 0.55), justifyContent: "center", padding: gutter },
   colorPanel: { gap: 12, padding: 16, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
   colorGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   colorChoice: { width: "31%", minHeight: 44, borderRadius: 10, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "transparent" },
@@ -686,7 +687,7 @@ const styles = StyleSheet.create({
   choices: { borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom, overflow: "hidden" },
   choice: { minHeight: minTap + 4, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   choiceLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.boardBorderSoft },
-  choicePressed: { backgroundColor: "rgba(255,255,255,0.06)" },
+  choicePressed: { backgroundColor: withAlpha(colors.white, 0.06) },
   choiceText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.boardInk },
   choiceTextOn: { fontFamily: fonts.bold, color: colors.cream },
   choiceCheck: { fontFamily: fonts.bold, fontSize: 17, color: colors.goldBright },
@@ -703,28 +704,28 @@ const styles = StyleSheet.create({
   modeTabs: { flexDirection: "row", gap: 22, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.boardBorderSoft },
   modeTab: { paddingVertical: 8, borderBottomWidth: 2, borderBottomColor: "transparent" },
   modeTabOn: { borderBottomColor: colors.goldBright },
-  modeText: { fontFamily: fonts.semibold, fontSize: 16, color: "rgba(251,248,241,0.6)" },
+  modeText: { fontFamily: fonts.semibold, fontSize: 16, color: withAlpha(colors.cream, 0.6) },
   modeTextOn: { fontFamily: fonts.bold, color: colors.cream },
-  match: { gap: 12, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: "rgba(255,255,255,0.08)", backgroundColor: "rgba(255,255,255,0.03)" },
+  match: { gap: 12, padding: 12, borderRadius: radius.toast, borderWidth: 1, borderColor: withAlpha(colors.white, 0.08), backgroundColor: withAlpha(colors.white, 0.03) },
   versus: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   versusSide: { flex: 1, gap: 6, minWidth: 0 },
-  vsDot: { alignSelf: "center", width: 30, height: 30, borderRadius: 15, marginTop: 14, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(201,168,110,0.5)" },
+  vsDot: { alignSelf: "center", width: 30, height: 30, borderRadius: 15, marginTop: 14, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: withAlpha(colors.gold, 0.5) },
   vs: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.5, color: colors.boardGold },
   mRoundHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 10 },
   mRound: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
   mFormat: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.goldBright },
   mCourse: { fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk, marginTop: -4 },
   mHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  mNumber: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1, color: "rgba(251,248,241,0.6)" },
+  mNumber: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1, color: withAlpha(colors.cream, 0.6) },
   mForfeit: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1, color: colors.errorOnMaroon },
-  mFlag: { flexDirection: "row", alignItems: "center", gap: 5, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 8 },
+  mFlag: { flexDirection: "row", alignItems: "center", gap: 5, paddingVertical: 4, paddingHorizontal: 8, borderRadius: radius.chip },
   mFlagOn: { backgroundColor: colors.goldBright },
-  mFlagText: { fontFamily: fonts.semibold, fontSize: 12, color: "rgba(251,248,241,0.55)" },
+  mFlagText: { fontFamily: fonts.semibold, fontSize: 12, color: withAlpha(colors.cream, 0.55) },
   mFlagTextOn: { color: colors.maroon900 },
   mSideBar: { height: 3, borderRadius: 2 },
   mSideName: { fontFamily: fonts.bold, fontSize: 13, textAlign: "center" },
   mBoxes: { flexDirection: "row", gap: 6 },
-  mBox: { flex: 1, minHeight: 40, paddingHorizontal: 6, borderRadius: 10, borderWidth: 1, borderColor: colors.boardBorderSoft, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.04)" },
+  mBox: { flex: 1, minHeight: 40, paddingHorizontal: 6, borderRadius: 10, borderWidth: 1, borderColor: colors.boardBorderSoft, alignItems: "center", justifyContent: "center", backgroundColor: withAlpha(colors.white, 0.04) },
   mBoxMid: { flex: 0.8 },
   mBoxOn: { backgroundColor: colors.goldBright, borderColor: colors.goldBright },
   mBoxText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
@@ -967,13 +968,13 @@ function IndividualBoard({ draft, rounds, round }: { draft: TripDraft; rounds: T
       onPress={() => setOpen(open === r.id ? null : r.id)} style={({ pressed }) => [styles.boardRow, pressed && { opacity: 0.7 }]}>
       <Text style={[styles.boardResult, { width: 40 }]}>{pos}</Text>
       <Text style={[styles.boardName, { color: colors.cream }]} numberOfLines={1}>{r.name}</Text>
-      <Text style={[styles.boardResult, { color: r.toPar! < 0 ? colors.liveRed : colors.cream }]}>{label(r.toPar!)}</Text>
+      <Text style={[styles.boardResult, { color: r.toPar! < 0 ? colors.scoreUnder : colors.cream }]}>{label(r.toPar!)}</Text>
     </Pressable>
     {open === r.id && <View style={styles.roundList}>{byRound(r.id).map((x) => <View key={x.n} style={styles.roundLine}>
       <Text style={styles.boardHint}>R{x.n}</Text>
       <Text style={[styles.boardName, { fontSize: 13 }]} numberOfLines={1}>{courseDisplayName(x.course) || "—"}</Text>
       <Text style={[styles.boardName, { flex: 0, minWidth: 28, textAlign: "right", fontSize: 13 }]}>{x.st ?? "—"}</Text>
-      <Text style={[styles.boardResult, { minWidth: 34, textAlign: "right", fontSize: 13, color: x.toPar !== null && x.toPar < 0 ? colors.liveRed : colors.cream }]}>{x.toPar === null ? "" : label(x.toPar)}</Text>
+      <Text style={[styles.boardResult, { minWidth: 34, textAlign: "right", fontSize: 13, color: x.toPar !== null && x.toPar < 0 ? colors.scoreUnder : colors.cream }]}>{x.toPar === null ? "" : label(x.toPar)}</Text>
     </View>)}</View>}
   </Fragment>;
   return <GoldBox style={styles.card}>

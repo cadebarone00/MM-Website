@@ -48,8 +48,8 @@ export function PredictParlayBar({ legs, note, format, canPlace, onRemove, onCle
 }
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
-  bar: { position: "absolute", left: 0, right: 0, bottom: 0, paddingTop: 10, gap: 8, borderTopLeftRadius: 18, borderTopRightRadius: 18,
-    backgroundColor: colors.maroon900, borderTopWidth: 1.5, borderColor: colors.goldBright, shadowColor: "#000", shadowOpacity: 0.4, shadowRadius: 12, shadowOffset: { width: 0, height: -4 } },
+  bar: { position: "absolute", left: 0, right: 0, bottom: 0, paddingTop: 10, gap: 8, borderTopLeftRadius: radius.predict, borderTopRightRadius: radius.predict,
+    backgroundColor: colors.maroon900, borderTopWidth: 1.5, borderColor: colors.goldBright, shadowColor: colors.black, shadowOpacity: 0.4, shadowRadius: 12, shadowOffset: { width: 0, height: -4 } },
   head: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: gutter },
   title: { flex: 1, fontFamily: fonts.bold, fontSize: 13, letterSpacing: 0.8, color: colors.cream },
   odds: { fontFamily: fonts.bold, fontSize: 16, color: "#bff0cd", fontVariant: ["tabular-nums"] },
