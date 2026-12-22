@@ -16,7 +16,7 @@
 - Website 19-25: one shared `--balata-*` token set; the Stats / History / account pages are green; one focus ring; 16px gutters; the marketing CSS layers are merged; labels are at least 11px.
 
 **Partly done, on purpose:**
-- 5 (Maroon Masters mod): the main trip screens follow it. TeamDrag, TripRecords, TripArchive, TripOnboarding, BuilderFields, TripInviteCard, SlideToSubmit, ImportHandEntry and ImportScorecard still show green inside Maroon Masters.
+- 5 (Maroon Masters mod): every screen inside a trip now follows it. Team Drag and the Match Selection slide bar were fixed 2026-12-22. Since gold and ivory are shared, only base colours differ. TripRecords, TripArchive, TripOnboarding, BuilderFields, TripInviteCard, ImportHandEntry and ImportScorecard show before or outside a trip, so green is correct there.
 - 8 (errors): about 26 error pop-ups became top banners. Pop-ups that can fire while a sheet is open stay pop-ups, because the banner draws under sheets. Making the banner show above sheets would let the rest move.
 - 10 (type scale): `textSize` exists for new work. The owner-tuned in-between sizes stay.
 - 11 (Barlow): not touched. It needs an owner decision.

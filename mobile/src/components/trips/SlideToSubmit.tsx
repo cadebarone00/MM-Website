@@ -3,11 +3,13 @@ import { Animated, PanResponder, StyleSheet, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { SymbolView } from "expo-symbols";
 import { colors, fonts, withAlpha } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 
 const HEIGHT = 48, THUMB = 42, PAD = 3;
 
 /** Slide the knob all the way across to submit (owner 2026-12-20: Match Selection). Let go early and it springs back; so does a submit that didn't save. */
 export function SlideToSubmit({ label, disabled = false, onSubmit }: { label: string; disabled?: boolean; onSubmit: () => Promise<boolean> }) {
+  const tripColors = useTripColors();
   const x = useRef(new Animated.Value(0)).current;
   const [width, setWidth] = useState(0);
   const end = Math.max(1, width - THUMB - PAD * 2);
@@ -35,7 +37,7 @@ export function SlideToSubmit({ label, disabled = false, onSubmit }: { label: st
     onAccessibilityTap={() => void submit()} style={[styles.track, disabled && { opacity: 0.5 }]}>
     <Animated.View pointerEvents="none" style={[styles.fill, { width: Animated.add(x, THUMB + PAD * 2) }]} />
     <Animated.Text pointerEvents="none" numberOfLines={1} style={[styles.label, { opacity: x.interpolate({ inputRange: [0, end * 0.6], outputRange: [1, 0], extrapolate: "clamp" }) }]}>{label}</Animated.Text>
-    <Animated.View pointerEvents="none" style={[styles.thumb, { transform: [{ translateX: x }] }]}><SymbolView name="chevron.right.2" size={17} weight="bold" tintColor={colors.maroon900} /></Animated.View>
+    <Animated.View pointerEvents="none" style={[styles.thumb, { transform: [{ translateX: x }] }]}><SymbolView name="chevron.right.2" size={17} weight="bold" tintColor={tripColors.maroon900} /></Animated.View>
   </View>;
 }
 

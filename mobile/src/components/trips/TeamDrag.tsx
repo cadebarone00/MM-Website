@@ -6,6 +6,7 @@ import type { HomeRosterPlayer } from "@/lib/platform/homeRoster";
 import { Avatar } from "~/components/Avatar.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { colors, fonts, gutter, withAlpha, radius } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 
 /**
  * Trip Home → Teams (owner 2026-12-20): the organizer drags a player by the grip on their row to either team, or off
@@ -24,6 +25,8 @@ const LayerContext = createContext<Layer | null>(null);
 const DraggingContext = createContext(false);
 
 export function TeamDragArea({ children }: { children: ReactNode }) {
+  // Base color follows the trip (green, or maroon on Maroon Masters); gold and ivory are shared.
+  const page = { backgroundColor: useTripColors().maroon900 };
   const root = useRef<ComponentRef<typeof View>>(null);
   const ghost = useRef(new Animated.ValueXY()).current;
   const now = useRef<{ drag: Drag | null; over: DropTeam | undefined; holding: boolean; finger: { x: number; y: number }; from: { x: number; y: number }; moved: boolean }>({ drag: null, over: undefined, holding: false, finger: { x: 0, y: 0 }, from: { x: 0, y: 0 }, moved: false }).current;
@@ -80,8 +83,8 @@ export function TeamDragArea({ children }: { children: ReactNode }) {
           <Text style={[styles.boxName, { color: team.text }]} numberOfLines={2}>{team.name}</Text>
         </View>)}
       </View>
-      {drag.from !== null && <View style={[styles.off, { top: drag.top + BOX + GAP }, over === null && styles.on]}><Text style={styles.offText}>Not On A Team</Text></View>}
-      <Animated.View style={[styles.ghost, { transform: ghost.getTranslateTransform() }]}>
+      {drag.from !== null && <View style={[styles.off, page, { top: drag.top + BOX + GAP }, over === null && styles.on]}><Text style={styles.offText}>Not On A Team</Text></View>}
+      <Animated.View style={[styles.ghost, page, { transform: ghost.getTranslateTransform() }]}>
         <Avatar name={drag.player.name} photoUrl={drag.player.avatarUrl} size={28} />
         <Text style={styles.ghostName} numberOfLines={1}>{drag.player.name}</Text>
       </Animated.View>
