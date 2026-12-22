@@ -15,6 +15,7 @@ import { apnsReady } from "./apnsServer.ts";
 import { sendCardReminders, sendLeagueTeeTimes } from "./cardRemindersServer.ts";
 import { sendEngagementSummaries } from "@/lib/platform/liveRoundEngagementServer";
 import { sendAgainstSummaries } from "./predictAgainstServer.ts";
+import { sendDayWinners } from "./predictDayWinnerServer.ts";
 
 /**
  * The 5-minute timer's work (project_specs.md "Expo app Step 6", part 6c): for every trip that isn't over, what's due
@@ -114,7 +115,7 @@ export async function runReminders(now = new Date()): Promise<ReminderRun> {
   const rows = (trips.data ?? []) as TripRow[];
   // No trips today: still the card reminders and league tee times (they aren't about trips).
   if (!rows.length) return { status: "ok", trips: 0, sent: playSent + await sendCardReminders(now).catch(() => 0) + await sendLeagueTeeTimes(now).catch(() => 0)
-    + await sendEngagementSummaries(engagementPush, now).catch(() => 0) + await sendAgainstSummaries(now).catch(() => 0) };
+    + await sendEngagementSummaries(engagementPush, now).catch(() => 0) + await sendAgainstSummaries(now).catch(() => 0) + await sendDayWinners(now).catch(() => 0) };
   const ids = rows.map((t) => t.id);
   const [setups, members] = await Promise.all([
     db().from("golf_trip_setup").select("golf_trip_id, settings, basis").in("golf_trip_id", ids),
@@ -257,6 +258,7 @@ export async function runReminders(now = new Date()): Promise<ReminderRun> {
   sent += await sendLeagueTeeTimes(now).catch(() => 0);
   sent += await sendEngagementSummaries(engagementPush, now).catch(() => 0); // reactions & comments: bundled summaries (owner 2026-12-07)
   sent += await sendAgainstSummaries(now).catch(() => 0); // Predict: grouped Bets Against You, 15-minute windows (owner 2026-12-21)
+  sent += await sendDayWinners(now).catch(() => 0); // Predict: Biggest Winner of the Day at 9 PM trip time (owner 2026-12-21)
   // Announcements with the push checkbox: their lock-screen push, once, when they start (Feature: Announcements).
   sent += await sendAnnouncementPushes(now.getTime()).catch(() => 0);
   await db().from("push_reminders_sent").delete().lt("sent_at", new Date(now.getTime() - 30 * 86_400_000).toISOString());

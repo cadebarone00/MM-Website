@@ -553,6 +553,37 @@ export const NOTIFICATION_CATALOG = [
     { title: "👀 Upset brewing", body: "{Pick}: {From} before the round, {To} now" },
     { title: "👀 Don't look now", body: "{Pick} went from {From} to {To}" },
   ] },
+  // Part 3 (owner 2026-12-21): how picks turned out (lib/platform/predictResults.ts). Singles only.
+  { kind: "predictSettled", name: "Bet settled", switch: "predict", icon: "trophy", audience: "The person holding the bet", trigger: "My bet is decided; several at once come as one message (not counted in the 3-an-hour limit); the tap opens the newest one", link: `${TRIP}/predict/{Bet}/{Outcome}`, surfaces: ["phone", "banner"], approved: true, wording: [
+    { title: "{Title}", body: "{Body}" },
+    { title: "{Title}", body: "{Body}" },
+    { title: "{Title}", body: "{Body}" },
+  ], note: "Title and body come from settledMessage (lib/platform/predictResults.ts)." },
+  { kind: "predictBadBeat", name: "Bad beat", switch: "predict", icon: "trophy", audience: "The person holding the bet", trigger: "My bet lost after being 90%+ today (instead of Bet settled; not counted in the 3-an-hour limit)", link: `${TRIP}/predict/{Bet}/{Outcome}`, surfaces: ["phone", "banner"], approved: true, wording: [
+    { title: "Lost on {Pick} 😬", body: "It was {High} today." },
+    { title: "😬 Bad beat: {Pick}", body: "It was {High} today. Lost." },
+    { title: "😬 So close on {Pick}", body: "It was up to {High} today, then lost." },
+  ] },
+  { kind: "predictCalledIt", name: "Called it", switch: "predict", icon: "trophy", audience: "Everyone on the trip but the bettor", trigger: "A bet bought at 10% or less wins 300+ coins", link: `${TRIP}/predict/{Bet}/{Outcome}`, surfaces: ["phone", "banner"], approved: true, wording: [
+    { title: "{Player} called it 🎯", body: "{Pick} at {Chance}: +{Profit}" },
+    { title: "🎯 {Player} hit the long shot", body: "{Pick} at {Chance} won +{Profit}" },
+    { title: "🎯 {Player} saw it coming", body: "{Pick} at {Chance}: +{Profit} coins" },
+  ] },
+  { kind: "predictHotHand", name: "Hot hand", switch: "predict", icon: "flame", audience: "Everyone on the trip but the bettor", trigger: "Someone wins 5 bets in a row, then 10 (pushes don't count)", link: TRIP, surfaces: ["phone", "banner"], approved: true, wording: [
+    { title: "{Player} has won {Count} in a row 🔥", body: "{Trip}" },
+    { title: "🔥 {Player} is on a heater", body: "{Count} winning bets in a row on {Trip}" },
+    { title: "🔥 {Count} straight for {Player}", body: "{Trip}. Tap to see the board." },
+  ] },
+  { kind: "predictPassed", name: "Leaderboard change", switch: "predict", icon: "trophy", audience: "The person passed", trigger: "Someone passes me on the Predict board when the odds change after a score (top 3 only, max 2 a day)", link: TRIP, surfaces: ["phone", "banner"], approved: true, wording: [
+    { title: "{Player} passed you", body: "You're #{Rank} on the Predict board." },
+    { title: "{Player} just passed you", body: "You're #{Rank} on the Predict board now." },
+    { title: "You've been passed", body: "{Player} moved ahead. You're #{Rank} on the Predict board." },
+  ] },
+  { kind: "predictDayWinner", name: "Biggest winner of the day", switch: "predict", icon: "trophy", audience: "Everyone on the trip", trigger: "9 PM trip time on a day with bets decided: who won the most coins", link: TRIP, surfaces: ["phone", "banner"], approved: true, wording: [
+    { title: "🏆 {Player} won +{Profit} today", body: "Biggest winner on {Trip}." },
+    { title: "🏆 Today's biggest winner: {Player}", body: "+{Profit} coins on {Trip}." },
+    { title: "🏆 {Player} took the day", body: "+{Profit} coins today on {Trip}." },
+  ] },
   // ---------- Chat ----------
   { kind: "chat", name: "Chat message", switch: "chat", icon: "messageCircle", audience: "Everyone in the chat except the sender", trigger: "A new message in a trip chat", link: `${TRIP}#chat`, surfaces: ["phone", "banner"], approved: true, wording: [
     { title: "{Player} · {Trip}", body: "{Message}" },
@@ -602,7 +633,7 @@ export const CATALOG_SAMPLE_VALUES: Record<string, string> = {
   Name: "Collin Ross", What: "pin", Plan: "Dinner at Ruth's Chris", Change: "moved it to Fri, Apr 23 · 7:30 PM",
   Coins: "250", Pick: "on you to shoot over 71.5", Line: "Collin -1.5 in Round 2", Against: "Ty Fox", Bet: "cm91bmRTY29yZTox", Outcome: "0",
   Payout: "3,750", Chance: "12%", Title: "Collin Ross bet against you", Body: "150 coins on you to shoot over 78.5",
-  From: "38%", To: "55%", Profit: "120", Value: "270",
+  From: "38%", To: "55%", Profit: "120", Value: "270", High: "92%", Rank: "2",
 };
 /** Worst cases (long names) for the push length check. */
 export const CATALOG_LONG_VALUES: Record<string, string> = {

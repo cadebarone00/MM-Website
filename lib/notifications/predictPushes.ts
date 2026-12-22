@@ -63,12 +63,14 @@ type NotificationKind = Parameters<typeof sendPush>[0]["kind"];
 export const predictMembers = (trip: SavedGolfTrip) => trip.members.filter((m) => m.profileId && (m.invitationStatus === "accepted" || m.role === "organizer"));
 /**
  * One Predict notification (round 2, Part 2 shares it): to trip members only, never to `except`, through the 3-an-hour
- * cap (predictCap.ts). The trip's id and name go in the values; grouped by trip.
+ * cap (predictCap.ts). The trip's id and name go in the values; grouped by trip. `capped: false` (Bet Settled, Bad Beat:
+ * the spec leaves them out of the cap) skips the cap.
  */
-export async function sendPredict(input: { trip: SavedGolfTrip; to: (string | null)[]; kind: NotificationKind; values: Record<string, string | number>; except?: string[] }): Promise<void> {
-  const { trip, to, kind, values, except = [] } = input;
+export async function sendPredict(input: { trip: SavedGolfTrip; to: (string | null)[]; kind: NotificationKind; values: Record<string, string | number>; except?: string[]; capped?: boolean }): Promise<void> {
+  const { trip, to, kind, values, except = [], capped = true } = input;
   const tripId = trip.trip.id, skip = new Set(except), members = new Set(predictMembers(trip).map((m) => m.profileId));
-  const people = await underCap(to.filter((id): id is string => !!id && members.has(id) && !skip.has(id)), claim);
+  const allowed = [...new Set(to.filter((id): id is string => !!id && members.has(id) && !skip.has(id)))];
+  const people = capped ? await underCap(allowed, claim) : allowed;
   if (people.length) await sendPush({ to: people, kind, values: { "Trip ID": tripId, Trip: trip.trip.name, ...values }, groupId: tripId });
 }
 
