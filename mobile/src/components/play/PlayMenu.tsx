@@ -162,8 +162,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   quickCell: { flex: 1 },
   cardShortcut: { marginTop: 12 },
   cardShortcutBox: { justifyContent: "flex-start", paddingHorizontal: 16 },
-  // Match-card lift (no outline) filled with the light green: maroon500 is the lighter green in the normal palette, maroon700 the darker maroon in The Maroon Masters (owner 2026-12-10).
-  quickBox: { minHeight: 50, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 10, backgroundColor: colors === defaultColors ? colors.maroon500 : colors.maroon700 },
+  // Match-card lift (no outline) filled with the light green: control is the lighter green in the normal palette, raised the darker maroon in The Maroon Masters (owner 2026-12-10).
+  quickBox: { minHeight: 50, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 10, backgroundColor: colors === defaultColors ? colors.control : colors.raised },
   quickText: { flexShrink: 1, color: colors.cream, fontFamily: fonts.semibold, fontSize: 15 },
   // New messages / activity: gold circle, dark green number, on the box's top-left corner (owner 2026-12-10).
   quickBadge: { position: "absolute", top: -6, left: -6, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, alignItems: "center", justifyContent: "center", backgroundColor: colors.gold },

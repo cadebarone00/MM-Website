@@ -24,7 +24,7 @@ export function RoundShareCard({ data }: { data: Extract<StickerData, { kind: "r
   const resultColor = data.match?.result === "won" ? "#8fd19e" : data.match?.result === "lost" ? "#f0a0a0" : white(0.85);
   const counts: [string, number][] = [["Eagles", summary.counts.eagles], ["Birdies", summary.counts.birdies], ["Pars", summary.counts.pars], ["Bogeys", summary.counts.bogeys], ["Double+", summary.counts.doubles]];
   return (
-    <LinearGradient colors={[colors.maroon700, colors.maroon900, "#081a13"]} locations={[0, 0.5, 1]} style={styles.card} collapsable={false}>
+    <LinearGradient colors={[colors.raised, colors.page, "#081a13"]} locations={[0, 0.5, 1]} style={styles.card} collapsable={false}>
       <View style={[styles.frame, { borderColor: colors.tripBorder }]}>
         {/* Course and date, top left (owner 2026-12-17). */}
         <View>
@@ -63,21 +63,21 @@ export function RoundShareCard({ data }: { data: Extract<StickerData, { kind: "r
 const styles = StyleSheet.create({
   card: { width: CARD_WIDTH, height: CARD_HEIGHT, padding: 14 },
   frame: { flex: 1, borderWidth: 1, borderRadius: 18, paddingHorizontal: 14, paddingTop: 18, paddingBottom: 10 },
-  eyebrow: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1.6, marginBottom: 2 },
+  eyebrow: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.6, marginBottom: 2 },
   course: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 32, color: "#ffffff" },
   date: { fontFamily: fonts.regular, fontSize: 14, color: white(0.72), marginTop: 4 },
-  caps: { fontFamily: fonts.capsSemibold, fontSize: 10, letterSpacing: 1.2, marginTop: 2 },
+  caps: { fontFamily: fonts.semibold, fontSize: 10, letterSpacing: 1.2, marginTop: 2 },
   middle: { flex: 1, justifyContent: "center" },
   circle: { alignSelf: "center", width: 128, height: 128, borderRadius: 64, borderWidth: 1.5, backgroundColor: white(0.08), alignItems: "center", justifyContent: "center" },
   total: { fontFamily: fonts.bold, fontSize: 52, lineHeight: 58, color: "#ffffff" },
-  toPar: { fontFamily: fonts.capsBold, fontSize: 15, letterSpacing: 1.2, marginTop: -4 },
+  toPar: { fontFamily: fonts.bold, fontSize: 15, letterSpacing: 1.2, marginTop: -4 },
   // Reaches down past the scorecard's 6pt top gap so it touches its gold top line.
   stem: { alignSelf: "center", width: 1.5, height: 20, marginBottom: -6 },
   counts: { flexDirection: "row", marginTop: 14 },
   count: { flex: 1, alignItems: "center" },
   countValue: { fontFamily: fonts.bold, fontSize: 24, color: "#ffffff" },
   countZero: { color: white(0.35) },
-  countLabel: { fontFamily: fonts.capsSemibold, fontSize: 9, letterSpacing: 1, color: white(0.6) },
+  countLabel: { fontFamily: fonts.semibold, fontSize: 9, letterSpacing: 1, color: white(0.6) },
   matchLine: { fontFamily: fonts.semibold, fontSize: 16, marginTop: 12, textAlign: "center" },
   bottom: { alignItems: "center" },
   logo: { width: 150, height: 50 },

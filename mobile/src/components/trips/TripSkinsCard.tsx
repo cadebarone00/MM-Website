@@ -63,7 +63,7 @@ function Card({ card, course }: { card: SkinsCard; course?: string }) {
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   wrap: { gap: 10 },
-  heading: { marginHorizontal: gutter, fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
+  heading: { marginHorizontal: gutter, fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
   empty: { marginHorizontal: gutter, fontFamily: fonts.regular, fontSize: 14, color: colors.boardInk },
   card: { marginHorizontal: gutter, padding: 12, gap: 6, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
   cardTitle: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream, marginBottom: 2 },
@@ -72,14 +72,14 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   holeWon: { backgroundColor: colors.goldBright },
   holeNumber: { fontFamily: fonts.regular, fontSize: 9, color: colors.boardInk, opacity: 0.8 },
   holeMark: { fontFamily: fonts.bold, fontSize: 12, color: colors.cream },
-  holeTextWon: { color: colors.maroon900, opacity: 1 },
+  holeTextWon: { color: colors.page, opacity: 1 },
   dots: { flexDirection: "row", justifyContent: "center", gap: 6 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: withAlpha(colors.cream, 0.25) },
   dotOn: { backgroundColor: colors.goldBright },
   totals: { marginHorizontal: gutter, gap: 6 },
   totalRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   badge: { width: 28, height: 28, borderRadius: 6, alignItems: "center", justifyContent: "center", backgroundColor: colors.goldBright },
-  badgeText: { fontFamily: fonts.bold, fontSize: 11, color: colors.maroon900 },
+  badgeText: { fontFamily: fonts.bold, fontSize: 11, color: colors.page },
   totalName: { flex: 1, fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   totalCount: { fontFamily: fonts.bold, fontSize: 16, color: colors.goldBright },
 });

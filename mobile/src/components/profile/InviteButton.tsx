@@ -131,13 +131,13 @@ function Row({ icon, title, subtitle, action, done, busy, error, onPress }: {
   return (
     <View>
       <View style={styles.row}>
-        <View style={styles.badge}><SymbolView name={icon} size={18} tintColor={colors.maroon900} /></View>
+        <View style={styles.badge}><SymbolView name={icon} size={18} tintColor={colors.page} /></View>
         <View style={styles.flex}>
           <Text style={styles.rowTitle} numberOfLines={1}>{title}</Text>
           {subtitle ? <Text style={styles.muted} numberOfLines={1}>{subtitle}</Text> : null}
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel={`${action} ${title}`} disabled={done || busy} onPress={onPress} style={[styles.button, done && styles.buttonDone]}>
-          {busy ? <ActivityIndicator size="small" color={colors.maroon900} /> : <Text style={[styles.buttonText, done && styles.buttonTextDone]}>{action}</Text>}
+          {busy ? <ActivityIndicator size="small" color={colors.page} /> : <Text style={[styles.buttonText, done && styles.buttonTextDone]}>{action}</Text>}
         </Pressable>
       </View>
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
@@ -157,7 +157,7 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: "row", marginTop: 6, paddingHorizontal: gutter, borderBottomWidth: 2, borderBottomColor: withAlpha(colors.cream, 0.18) },
   tabCell: { flex: 1 },
   tab: { height: 31, alignItems: "center", justifyContent: "flex-start", marginBottom: -2 },
-  tabText: { fontFamily: fonts.capsBold, fontSize: 15, lineHeight: 18, letterSpacing: 0.3, color: withAlpha(colors.white, 0.55) },
+  tabText: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 18, letterSpacing: 0.3, color: withAlpha(colors.white, 0.55) },
   tabTextOn: { color: colors.cream, textShadowColor: withAlpha(colors.cream, 0.55), textShadowRadius: 12, textShadowOffset: { width: 0, height: 0 } },
   tabLine: { position: "absolute", left: 0, right: 0, bottom: 0, height: 2, backgroundColor: "transparent" },
   tabLineOn: { backgroundColor: colors.avatarGold },
@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
   muted: { fontFamily: fonts.regular, fontSize: 13, color: colors.searchFaint },
   button: { minWidth: 84, minHeight: 36, alignItems: "center", justifyContent: "center", borderRadius: 10, backgroundColor: colors.goldBright, paddingHorizontal: 12 },
   buttonDone: { backgroundColor: withAlpha(colors.cream, 0.12) },
-  buttonText: { fontFamily: fonts.bold, fontSize: 14, color: colors.maroon900 },
+  buttonText: { fontFamily: fonts.bold, fontSize: 14, color: colors.page },
   buttonTextDone: { color: colors.searchFaint },
   note: { marginTop: 16, fontFamily: fonts.regular, fontSize: 14, color: colors.searchFaint },
   error: { fontFamily: fonts.regular, fontSize: 14, color: colors.errorOnMaroon, paddingBottom: 6 },

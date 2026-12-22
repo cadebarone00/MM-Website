@@ -147,7 +147,7 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.darkBackground },
   content: { paddingHorizontal: gutter, paddingTop: 12, paddingBottom: 48, gap: 12 },
   actions: { flexDirection: "row", gap: 12 },
-  heading: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: withAlpha(colors.cream, 0.8) },
+  heading: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: withAlpha(colors.cream, 0.8) },
   headingAction: { fontFamily: fonts.semibold, fontSize: 14, color: colors.avatarGold },
   group: { gap: 8, marginTop: 12 },
   links: { flexDirection: "row", justifyContent: "space-between", gap: 16, marginTop: 4 },
@@ -159,6 +159,6 @@ const styles = StyleSheet.create({
   publicList: { paddingHorizontal: gutter, paddingBottom: 96 },
   join: { borderWidth: 1, borderColor: colors.avatarGold, borderRadius: radius.card, padding: 16, alignItems: "center" },
   joinText: { fontFamily: fonts.bold, fontSize: 16, color: colors.avatarGold },
-  linkInput: { backgroundColor: colors.white, color: colors.maroon900, borderRadius: radius.control, padding: 12 },
+  linkInput: { backgroundColor: colors.white, color: colors.page, borderRadius: radius.control, padding: 12 },
   linkError: { color: colors.errorOnMaroon, fontFamily: fonts.regular, fontSize: 15 },
 });

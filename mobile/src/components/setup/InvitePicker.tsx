@@ -65,13 +65,13 @@ export function InvitePicker({ taken, onClose, onInvite, onGuest, searchOnly = f
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   body: { flex: 1, paddingHorizontal: gutter },
   list: { flex: 1 },
   switch: { alignSelf: "flex-end", minHeight: 44, justifyContent: "center", paddingHorizontal: 14, marginBottom: 8, borderRadius: 22, borderWidth: 1, borderColor: colors.avatarGold },
   switchText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.goldBright },
   invite: { minHeight: 50, alignItems: "center", justifyContent: "center", backgroundColor: colors.goldBright, borderRadius: radius.control, marginVertical: 12 },
-  inviteText: { fontFamily: fonts.bold, fontSize: 17, color: colors.maroon900 },
+  inviteText: { fontFamily: fonts.bold, fontSize: 17, color: colors.page },
   guest: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, borderRadius: radius.control, backgroundColor: colors.wizardFill },
   guestText: { flex: 1, fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
 });

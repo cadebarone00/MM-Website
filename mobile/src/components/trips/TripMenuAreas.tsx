@@ -27,7 +27,7 @@ export function TripHighlights({ events, status, onClose }: { events: MomentumEv
 }
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   content: { paddingHorizontal: gutter, paddingTop: 16, paddingBottom: 48 }, muted: { color: colors.wizardMuted, fontFamily: fonts.regular, fontSize: 16 },
-  event: { paddingTop: 8 }, label: { color: colors.tripGold, fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 1 },
+  event: { paddingTop: 8 }, label: { color: colors.tripGold, fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 1 },
   title: { color: colors.cream, fontFamily: fonts.bold, fontSize: 20, marginTop: 4 }, detail: { color: colors.boardInk, fontFamily: fonts.regular, fontSize: 16, marginTop: 3 }, divider: { marginVertical: 16 },
 });
 

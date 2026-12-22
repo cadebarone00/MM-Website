@@ -75,7 +75,7 @@ export function scorecardArrays(holes: LiveRound["holes"]): { strokes: (number |
 const styles = StyleSheet.create({
   who: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 12 },
   name: { flex: 1, fontFamily: fonts.bold, fontSize: 22, color: colors.searchInk },
-  status: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.searchMuted },
+  status: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: colors.searchMuted },
   live: { color: colors.goldBright },
   course: { marginTop: 12, fontFamily: fonts.bold, fontSize: 18, color: colors.searchInk },
   muted: { fontFamily: fonts.regular, fontSize: 14, color: colors.searchMuted },

@@ -77,7 +77,7 @@ export function ProfileHero({ profile, friends, requests = 0, tab, onTab, onFrie
             {photo}
             {identity.canEditBio && <Pressable accessibilityRole="button" accessibilityLabel="Edit profile" hitSlop={8} onPress={() => router.push("/profile/edit")}
               style={({ pressed }) => [styles.editBadge, pressed && { opacity: 0.7 }]}>
-              <SymbolView name="pencil" size={16} tintColor={colors.maroon900} />
+              <SymbolView name="pencil" size={16} tintColor={colors.page} />
             </Pressable>}
           </View>
           <View style={styles.flex}>
@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
   liveRing: { position: "absolute", top: -5, left: -5, right: -5, bottom: -5, borderRadius: 48, borderWidth: 3, borderColor: colors.liveRed },
   // 8px further right (owner 2026-12-07); fixed height + centered both ways so LIVE sits dead center in the box.
   liveBadge: { position: "absolute", right: -20, bottom: -4, height: 24, paddingHorizontal: 9, borderRadius: 7, alignItems: "center", justifyContent: "center",
-    backgroundColor: colors.liveRed, borderWidth: 2, borderColor: colors.maroon900 },
+    backgroundColor: colors.liveRed, borderWidth: 2, borderColor: colors.page },
   // Centered for real (owner 2026-12-07): no lineHeight (a short one pushed the word to the top), so Spectral Bold's
   // natural 19.8pt line (1059 up / 463 down per 1000 at 13pt) fills the box's 20pt inside; its capitals (660 tall) then
   // sit 0.4pt above the middle, so a half-point nudge puts LIVE dead center. No letter spacing (it adds space after the
@@ -197,7 +197,7 @@ const styles = StyleSheet.create({
   // Final for the day (spec 2026-12-07 live final day status): thicker gold ring, gold box, maroon FINAL.
   finalRing: { top: -6, left: -6, right: -6, bottom: -6, borderRadius: 49, borderWidth: 4, borderColor: colors.goldBright },
   finalBadge: { backgroundColor: colors.goldBright },
-  finalBadgeText: { color: colors.maroon900 },
+  finalBadgeText: { color: colors.page },
   stats: { flexDirection: "row", marginTop: 10 },
   stat: { flex: 1, alignItems: "center", gap: 2 },
   statValue: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },

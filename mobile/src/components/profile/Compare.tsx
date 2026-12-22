@@ -110,7 +110,7 @@ function Bar({ color, who, value }: { color: string; who: string; value: number 
 
 const styles = StyleSheet.create({
   card: { gap: 10, padding: 16 },
-  heading: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 1.4, color: colors.avatarGold },
+  heading: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 1.4, color: colors.avatarGold },
   picker: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, borderRadius: radius.control, backgroundColor: colors.searchField },
   pickerText: { flex: 1, fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   input: { flex: 1, minHeight: 40, fontFamily: fonts.regular, fontSize: 15, color: colors.cream },
@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
   chip: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: radius.pill, borderWidth: 1, borderColor: withAlpha(colors.avatarGold, 0.45) },
   chipOn: { backgroundColor: colors.avatarGold, borderColor: colors.avatarGold },
   chipText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.cream },
-  chipTextOn: { color: colors.maroon900 },
+  chipTextOn: { color: colors.page },
   metric: { gap: 4 },
   metricLabel: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   barRow: { flexDirection: "row", alignItems: "center", gap: 8 },

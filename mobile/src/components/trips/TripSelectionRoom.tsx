@@ -853,12 +853,12 @@ export function TeamEdgeGlow({ color, side }: { color: string; side: "left" | "r
 }
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   titleRow: { justifyContent: "center" },
   pageTitle: { position: "absolute", left: 60, right: 60, fontFamily: fonts.bold, fontSize: 24, color: colors.cream, textAlign: "center" },
   summaryTop: { minHeight: 62, alignItems: "center", justifyContent: "center", paddingHorizontal: 12, paddingVertical: 6, gap: 2 },
   startNow: { position: "absolute", right: 8, top: 8, minHeight: 32, justifyContent: "center", paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.goldBright },
-  startNowText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.maroon900 },
+  startNowText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.page },
   selectionGear: { position: "absolute", left: 8, top: 6, width: 36, height: 36, alignItems: "center", justifyContent: "center" },
   settingsBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: withAlpha(colors.black, 0.45) },
   settingsDrop: { position: "absolute", top: 0, left: 0, right: 0, paddingHorizontal: gutter, paddingBottom: 20, gap: 8, backgroundColor: colors.boardTop, borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card, borderBottomWidth: lift.goldWidth, borderColor: lift.goldLine },
@@ -894,11 +894,11 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   link: { fontFamily: fonts.semibold, fontSize: 15, color: colors.boardLink, paddingVertical: 8 },
   dim: { opacity: 0.4 },
   confirm: { minHeight: 46, paddingHorizontal: 22, borderRadius: radius.pill, backgroundColor: colors.goldBright, justifyContent: "center" },
-  confirmText: { fontFamily: fonts.bold, fontSize: 16, color: colors.maroon900 },
+  confirmText: { fontFamily: fonts.bold, fontSize: 16, color: colors.page },
   roundPill: { minHeight: 34, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorderSoft, justifyContent: "center" },
   roundOn: { backgroundColor: colors.goldBright, borderColor: colors.goldBright },
   roundText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.boardInk },
-  roundTextOn: { color: colors.maroon900 },
+  roundTextOn: { color: colors.page },
   roundInfo: { textAlign: "center", fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk, paddingBottom: 8 },
   vsHead: { flexDirection: "row", justifyContent: "space-between", marginHorizontal: -gutter, marginTop: 6, gap: 24 },
   vsHeadActive: { marginTop: 0 },
@@ -998,16 +998,16 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   columnTitle: { fontFamily: fonts.bold, fontSize: 14, color: colors.white, textAlign: "center" },
   playerRow: { minHeight: 46, borderTopWidth: 1, borderTopColor: withAlpha(colors.white, 0.08), paddingVertical: 4, gap: 8, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   playerIdentity: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 },
-  listHead: { marginTop: 10, marginBottom: 4, fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold },
+  listHead: { marginTop: 10, marginBottom: 4, fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold },
   row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 54, borderTopWidth: 1, borderTopColor: withAlpha(colors.white, 0.08) },
   who: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8 },
   rowName: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   roundMark: { fontFamily: fonts.semibold, fontSize: 11, color: colors.boardInk },
   roundMarkOn: { color: colors.goldBright },
   pick: { minHeight: 34, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.goldBright, justifyContent: "center" },
-  pickText: { fontFamily: fonts.bold, fontSize: 14, color: colors.maroon900 },
+  pickText: { fontFamily: fonts.bold, fontSize: 14, color: colors.page },
   overlay: { flex: 1, backgroundColor: withAlpha(colors.black, 0.55), justifyContent: "center", padding: gutter },
-  profile: { alignSelf: "center", alignItems: "center", gap: 10, padding: 18, width: "86%", borderRadius: radius.card, backgroundColor: colors.maroon900, borderWidth: 1, borderColor: colors.boardBorder },
+  profile: { alignSelf: "center", alignItems: "center", gap: 10, padding: 18, width: "86%", borderRadius: radius.card, backgroundColor: colors.page, borderWidth: 1, borderColor: colors.boardBorder },
 });
 
 const defaultStyles = createStyles(defaultColors);

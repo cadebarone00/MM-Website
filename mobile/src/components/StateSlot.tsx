@@ -14,14 +14,14 @@ export function StateSlot({ state, height, children, tone = "light" }: { state: 
     <View style={{ height }}>
       {state.kind === "ready" ? children : (
         <View style={styles.center}>
-          {state.kind === "loading" && <ActivityIndicator color={tone === "dark" ? colors.goldBright : colors.maroon700} accessibilityLabel="Loading" />}
+          {state.kind === "loading" && <ActivityIndicator color={tone === "dark" ? colors.goldBright : colors.raised} accessibilityLabel="Loading" />}
           {state.kind === "empty" && <Text style={[styles.text, { color: ink }]}>{state.message}</Text>}
           {state.kind === "error" && (
             <>
               <Text style={[styles.text, { color: tone === "dark" ? colors.errorOnMaroon : colors.error }]}>{state.message}</Text>
               {state.onRetry && (
                 <Pressable accessibilityRole="button" onPress={state.onRetry} style={styles.retry}>
-                  <Text style={[styles.retryText, { color: tone === "dark" ? colors.goldBright : colors.maroon700 }]}>Try again</Text>
+                  <Text style={[styles.retryText, { color: tone === "dark" ? colors.goldBright : colors.raised }]}>Try again</Text>
                 </Pressable>
               )}
             </>

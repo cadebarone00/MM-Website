@@ -123,7 +123,7 @@ export default function CourseSearch() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   top: { paddingHorizontal: gutter },
   content: { paddingHorizontal: gutter, paddingBottom: 140 },
   headingRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 18, marginBottom: 6 },

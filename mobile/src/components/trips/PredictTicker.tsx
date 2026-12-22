@@ -80,7 +80,7 @@ export function PredictTicker({ items }: { items: TickerItem[] }) {
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   // A clear gold line on top splits it off from the bets (owner 2026-12-08); the title sits a little higher.
-  strip: { position: "absolute", left: 0, right: 0, bottom: 0, paddingTop: 4, backgroundColor: colors.maroon900, borderTopWidth: 1, borderTopColor: withAlpha(colors.avatarGold, 0.75), overflow: "hidden" },
+  strip: { position: "absolute", left: 0, right: 0, bottom: 0, paddingTop: 4, backgroundColor: colors.page, borderTopWidth: 1, borderTopColor: withAlpha(colors.avatarGold, 0.75), overflow: "hidden" },
   row: { flexDirection: "row", gap: GAP, paddingLeft: GAP },
   // "Biggest Movers" as written (owner 2026-12-08: capital first letters only, not all caps).
   title: { height: TITLE_H, paddingHorizontal: 16, fontFamily: fonts.bold, fontSize: 14, color: withAlpha(colors.avatarGold, 0.95), textAlignVertical: "center" },

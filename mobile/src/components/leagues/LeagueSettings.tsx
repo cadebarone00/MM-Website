@@ -260,13 +260,13 @@ function TeeTimesEditor({ league, onGroups }: { league: League; onGroups: (group
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   content: { gap: 14, padding: gutter, paddingBottom: 48 },
   // Trip Settings' organizer tabs and bottom buttons (components/trips/TripSettings.tsx).
   tabs: { flexDirection: "row", paddingHorizontal: gutter, marginTop: 4, marginBottom: 2 },
   tab: { flex: 1, height: 34, marginHorizontal: 2, borderRadius: radius.control, borderWidth: 1.5, borderColor: "transparent", alignItems: "center", justifyContent: "center" },
   tabOn: { borderColor: colors.avatarGold, backgroundColor: withAlpha(colors.avatarGold, 0.08) },
-  tabText: { fontFamily: fonts.capsBold, fontSize: 15, color: withAlpha(colors.cream, 0.6) },
+  tabText: { fontFamily: fonts.bold, fontSize: 15, color: withAlpha(colors.cream, 0.6) },
   tabTextOn: { color: colors.avatarGold },
   bottomButtons: { flexDirection: "row", gap: 10, paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 28, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.avatarGold, 0.25) },
   bottomButton: { flex: 1, minHeight: 48, borderRadius: radius.control, borderWidth: 1, borderColor: colors.avatarGold, alignItems: "center", justifyContent: "center" },
@@ -277,7 +277,7 @@ const styles = StyleSheet.create({
   infoLabel: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   infoValue: { fontFamily: fonts.regular, fontSize: 15, color: colors.wizardMuted },
   section: { gap: 10 },
-  sectionTitle: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1.2, color: colors.gold },
+  sectionTitle: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1.2, color: colors.gold },
   pair: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   group: { gap: 8, padding: 12, borderRadius: radius.card, borderWidth: 1, borderColor: colors.wizardLine, backgroundColor: colors.wizardFill },
   groupTitle: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },

@@ -82,7 +82,7 @@ export function JoinInvitePage({ kind, invite, loading = false, notice, action, 
         ) : invite ? (
           <LiftedBox outline="none" contentStyle={styles.box}>
             <View style={styles.snapHead}>
-              <View style={styles.badge}><SymbolView name={ICON[kind]} size={20} tintColor={colors.maroon900} /></View>
+              <View style={styles.badge}><SymbolView name={ICON[kind]} size={20} tintColor={colors.page} /></View>
               <View style={styles.flex}>
                 <Text style={styles.snapTitle} numberOfLines={1}>{invite.title}</Text>
                 {invite.subtitle ? <Text style={styles.muted} numberOfLines={1}>{invite.subtitle}</Text> : null}
@@ -142,7 +142,7 @@ export function JoinInvitePage({ kind, invite, loading = false, notice, action, 
           <Pressable accessibilityRole="button" accessibilityState={{ busy }} disabled={busy}
             onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); action.onPress(); }}
             style={({ pressed }) => [styles.start, pressed && styles.pressed]}>
-            {busy ? <ActivityIndicator color={colors.maroon900} /> : <Text style={styles.startText}>{action.label}</Text>}
+            {busy ? <ActivityIndicator color={colors.page} /> : <Text style={styles.startText}>{action.label}</Text>}
           </Pressable>
         ) : null}
         {decline && action ? (
@@ -198,7 +198,7 @@ function PlayersSheet({ players, noun, onClose, onOpenPlayer }: { players: JoinP
 
 // Same sizes and colors as StartRoundPage.
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   heading: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream, textAlign: "center", paddingBottom: 4 },
   topRow: { paddingHorizontal: gutter },
   // The top row is 52pt, so the greeting lands where Start Round's does (38pt down); a short phone gets a little less.
@@ -228,7 +228,7 @@ const styles = StyleSheet.create({
   faceOverlap: { marginLeft: -10 },
   more: { width: 30, height: 30, alignItems: "center", justifyContent: "center", backgroundColor: withAlpha(colors.ink, 0.85), paddingHorizontal: 3 },
   moreText: { fontFamily: fonts.bold, fontSize: 10, color: colors.white },
-  count: { flex: 1, fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 0.8, color: colors.white },
+  count: { flex: 1, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.8, color: colors.white },
   noticeTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   spacer: { flex: 1, minHeight: 8 },
   cards: { gap: 8 },
@@ -239,7 +239,7 @@ const styles = StyleSheet.create({
   problem: { textAlign: "center", fontFamily: fonts.semibold, fontSize: 14, color: colors.errorOnMaroon },
   bottom: { paddingHorizontal: gutter, paddingBottom: 6 },
   start: { minHeight: 54, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: colors.gold },
-  startText: { fontFamily: fonts.semibold, fontSize: 17, color: colors.maroon900 },
+  startText: { fontFamily: fonts.semibold, fontSize: 17, color: colors.page },
   decline: { minHeight: 40, alignItems: "center", justifyContent: "center", marginTop: 4 },
   declineText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.wizardMuted },
   pressed: { opacity: 0.85 },

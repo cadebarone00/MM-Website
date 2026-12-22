@@ -235,14 +235,14 @@ export function TeeSheet({ round, values, playerCount = 0, onClose }: { round: S
 }
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
-  page: { position: "absolute", top: 0, bottom: 0, left: 0, right: 0, zIndex: 10, elevation: 10, backgroundColor: colors.maroon900 }, header: { minHeight: 52, flexDirection: "row", alignItems: "center", paddingHorizontal: gutter },
+  page: { position: "absolute", top: 0, bottom: 0, left: 0, right: 0, zIndex: 10, elevation: 10, backgroundColor: colors.page }, header: { minHeight: 52, flexDirection: "row", alignItems: "center", paddingHorizontal: gutter },
   back: { width: 44, height: 44, justifyContent: "center" }, backText: { color: colors.cream, fontSize: 36 }, title: { color: colors.cream, fontFamily: fonts.bold, fontSize: 22 },
   content: { paddingHorizontal: gutter, paddingTop: 12, paddingBottom: 48, gap: 16 }, card: { padding: 16 },
   // Golf Schedule's title in the page (owner 2026-12-16): the top bar's title look, nudged up toward the back arrow.
   pageTitle: { marginTop: -10, marginBottom: -4, fontFamily: fonts.bold, fontSize: 24, letterSpacing: -0.4, color: colors.cream },
-  eyebrow: { color: colors.tripGold, fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 1 }, course: { color: colors.cream, fontFamily: fonts.bold, fontSize: 22 },
+  eyebrow: { color: colors.tripGold, fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 1 }, course: { color: colors.cream, fontFamily: fonts.bold, fontSize: 22 },
   add: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 34, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.tripGold },
-  addText: { color: colors.maroon900, fontFamily: fonts.semibold, fontSize: 14 },
+  addText: { color: colors.page, fontFamily: fonts.semibold, fontSize: 14 },
   pressed: { opacity: 0.85 },
   head: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   headLeft: { flex: 1, minWidth: 0 },
@@ -250,7 +250,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   date: { color: colors.wizardMuted, fontFamily: fonts.regular, fontSize: 15, marginTop: 2 },
   pill: { alignSelf: "flex-start", minHeight: 34, paddingHorizontal: 16, marginTop: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.tripGold, justifyContent: "center" },
   pillText: { color: colors.tripGold, fontFamily: fonts.semibold, fontSize: 14 },
-  sheet: { flex: 1, backgroundColor: colors.maroon900 },
+  sheet: { flex: 1, backgroundColor: colors.page },
   sheetTop: { flexDirection: "row", alignItems: "center", gap: 10, padding: gutter },
   sheetTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
   sheetCourse: { fontFamily: fonts.semibold, fontSize: 17, color: colors.cream, marginTop: 2 },

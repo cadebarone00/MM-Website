@@ -286,17 +286,17 @@ function Step({ label, value, prev, next, onPrev, onNext, name }: { label: strin
 }
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   sheetTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter, paddingTop: 14, minHeight: 56 },
   switch: { flexDirection: "row", marginHorizontal: gutter, borderBottomWidth: 1, borderBottomColor: colors.boardBorderSoft },
   switchItem: { flex: 1, minHeight: 40, alignItems: "center", justifyContent: "center", borderTopLeftRadius: radius.control, borderTopRightRadius: radius.control },
   switchText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.boardInk },
   on: { backgroundColor: colors.goldBright, borderColor: colors.goldBright },
-  onText: { color: colors.maroon900, fontFamily: fonts.bold },
+  onText: { color: colors.page, fontFamily: fonts.bold },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, marginHorizontal: gutter },
   title: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
   newButton: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 34, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.avatarGold },
-  newText: { fontFamily: fonts.capsBold, fontSize: 14, color: colors.avatarGold },
+  newText: { fontFamily: fonts.bold, fontSize: 14, color: colors.avatarGold },
   empty: { marginHorizontal: gutter, fontFamily: fonts.regular, fontSize: 14, color: colors.boardInk, textAlign: "center", paddingVertical: 12 },
   error: { marginHorizontal: gutter, fontFamily: fonts.semibold, fontSize: 13, color: colors.errorOnMaroon },
   card: { marginHorizontal: gutter, padding: 14, gap: 8, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
@@ -314,7 +314,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   myValue: { fontFamily: fonts.bold, fontSize: 12, color: colors.cream },
   myTotal: { flex: 1.4, borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: withAlpha(colors.white, 0.2) },
   small: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.boardInk },
-  label: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
+  label: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
   smallButton: { minHeight: 32, paddingHorizontal: 10, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorderSoft, justifyContent: "center" },
   smallButtonText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.boardInk },
   stepper: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
@@ -331,7 +331,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   arrowButton: { width: minTap, height: 36, borderRadius: radius.control, borderWidth: 1, borderColor: colors.boardBorder, alignItems: "center", justifyContent: "center" },
   arrowText: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   primary: { minHeight: 50, borderRadius: radius.pill, backgroundColor: colors.goldBright, alignItems: "center", justifyContent: "center" },
-  primaryText: { fontFamily: fonts.bold, fontSize: 16, color: colors.maroon900 },
+  primaryText: { fontFamily: fonts.bold, fontSize: 16, color: colors.page },
   secondary: { minHeight: 50, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorder, alignItems: "center", justifyContent: "center" },
   secondaryText: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   cardActions: { flexDirection: "row", gap: 8, justifyContent: "flex-end", marginTop: 4 },
@@ -349,7 +349,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   playerRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: minTap },
   box: { width: 24, height: 24, borderRadius: 6, borderWidth: 1, borderColor: colors.boardBorder, alignItems: "center", justifyContent: "center" },
   heading: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 28, color: colors.white },
-  emptyLine: { marginHorizontal: gutter, fontFamily: fonts.capsSemibold, fontSize: 14, lineHeight: 20, color: colors.cream },
+  emptyLine: { marginHorizontal: gutter, fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20, color: colors.cream },
 });
 
 const defaultStyles = createStyles(defaultColors);

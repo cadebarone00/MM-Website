@@ -43,7 +43,7 @@ export function TripArchive({ visible, trips, infoOf, finalOf, onOpenTrip, onClo
           {/* Records belong to the folder (owner 2026-12-20): each trip folder has its own. */}
           {open && (
             <Pressable accessibilityRole="button" onPress={() => setRecords(true)} style={({ pressed }) => [styles.records, pressed && styles.pressed]}>
-              <SymbolView name="rosette" size={19} tintColor={colors.maroon900} />
+              <SymbolView name="rosette" size={19} tintColor={colors.page} />
               <Text style={styles.recordsText}>Records</Text>
             </Pressable>
           )}
@@ -108,14 +108,14 @@ const styles = StyleSheet.create({
   subtitle: { fontFamily: fonts.regular, fontSize: 13, color: withAlpha(colors.cream, 0.7), marginTop: 1 },
   list: { paddingHorizontal: gutter, paddingTop: 16, paddingBottom: 48, gap: 14 },
   records: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 50, borderRadius: radius.toast, backgroundColor: colors.goldBright },
-  recordsText: { fontFamily: fonts.bold, fontSize: 18, color: colors.maroon900 },
+  recordsText: { fontFamily: fonts.bold, fontSize: 18, color: colors.page },
   empty: { textAlign: "center", marginTop: 24, fontFamily: fonts.regular, fontSize: 15, color: colors.cream },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
   deck: { paddingBottom: 12 },
-  edge: { position: "absolute", height: 20, borderRadius: radius.card, borderWidth: 1, borderColor: withAlpha(colors.gold, 0.35), backgroundColor: colors.maroon900 },
+  edge: { position: "absolute", height: 20, borderRadius: radius.card, borderWidth: 1, borderColor: withAlpha(colors.gold, 0.35), backgroundColor: colors.page },
   edgeBack: { left: 24, right: 24, bottom: 0, opacity: 0.55 },
   edgeMid: { left: 12, right: 12, bottom: 6, opacity: 0.8 },
-  deckTop: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 76, paddingVertical: 14, paddingHorizontal: 16, borderRadius: radius.predict, borderWidth: 1, borderColor: withAlpha(colors.gold, 0.6), backgroundColor: colors.maroon900 },
+  deckTop: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 76, paddingVertical: 14, paddingHorizontal: 16, borderRadius: radius.predict, borderWidth: 1, borderColor: withAlpha(colors.gold, 0.6), backgroundColor: colors.page },
   trophy: { width: 38, height: 38, borderRadius: radius.close, alignItems: "center", justifyContent: "center", backgroundColor: withAlpha(colors.gold, 0.14) },
   deckText: { flex: 1, minWidth: 0, gap: 2 },
   deckName: { fontFamily: fonts.bold, fontSize: 19, color: colors.cream },
@@ -125,9 +125,9 @@ const styles = StyleSheet.create({
   recordNum: { fontFamily: fonts.bold, fontSize: 17, fontVariant: ["tabular-nums"], color: colors.goldBright },
   count: { alignItems: "center", minWidth: 40 },
   countNum: { fontFamily: fonts.bold, fontSize: 22, color: colors.goldBright },
-  countLabel: { fontFamily: fonts.capsBold, fontSize: 9, letterSpacing: 1, color: withAlpha(colors.cream, 0.6) },
+  countLabel: { fontFamily: fonts.bold, fontSize: 9, letterSpacing: 1, color: withAlpha(colors.cream, 0.6) },
   // Each past trip in its own box (owner 2026-12-20), the same look as a series' top card.
-  box: { paddingVertical: 6, paddingHorizontal: gutter, borderRadius: radius.predict, borderWidth: 1, borderColor: withAlpha(colors.gold, 0.35), backgroundColor: colors.maroon900 },
+  box: { paddingVertical: 6, paddingHorizontal: gutter, borderRadius: radius.predict, borderWidth: 1, borderColor: withAlpha(colors.gold, 0.35), backgroundColor: colors.page },
   yearHead: { flexDirection: "row", alignItems: "baseline", gap: 10, paddingTop: 6, paddingBottom: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: withAlpha(colors.gold, 0.35) },
   year: { fontFamily: fonts.bold, fontSize: 28, color: colors.goldBright },
   yearDates: { fontFamily: fonts.regular, fontSize: 14, color: withAlpha(colors.cream, 0.7) },

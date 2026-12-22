@@ -710,7 +710,7 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
           <Pressable accessibilityRole="button" accessibilityState={{ disabled: !built.setup || !fits || starting, busy: starting }} disabled={!built.setup || !fits || starting}
             onPress={() => { tap(); if (form.scheduledAt && Date.parse(form.scheduledAt) > Date.now()) void saveScheduled(); else setPage("start"); }}
             style={({ pressed }) => [styles.start, (!built.setup || !fits) && styles.startOff, pressed && styles.pressed]}>
-            {starting ? <ActivityIndicator color={colors.maroon900} /> : <Text style={[styles.startText, (!built.setup || !fits) && styles.startTextOff]}>{form.scheduledAt && Date.parse(form.scheduledAt) > Date.now() ? "Save Round" : "Next"}</Text>}
+            {starting ? <ActivityIndicator color={colors.page} /> : <Text style={[styles.startText, (!built.setup || !fits) && styles.startTextOff]}>{form.scheduledAt && Date.parse(form.scheduledAt) > Date.now() ? "Save Round" : "Next"}</Text>}
           </Pressable>
         </View>}
       </KeyboardAvoidingView>
@@ -733,7 +733,7 @@ const styles = StyleSheet.create({
   compSegments: { marginHorizontal: 0 },
   compEntryText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
   compEntryArrow: { fontSize: 24, color: colors.goldBright },
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   gutter: { paddingHorizontal: gutter },
   flex: { flex: 1 },
   content: { gap: 24, paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 32 },
@@ -762,7 +762,7 @@ const styles = StyleSheet.create({
   groupPage: { paddingBottom: 20 },
   gameFill: { flex: 1 },
   gameBox: { flex: 1, minHeight: 90, alignItems: "center", justifyContent: "center", gap: 4, padding: 14, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, backgroundColor: colors.wizardFill },
-  gameLabel: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.wizardMuted },
+  gameLabel: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: colors.wizardMuted },
   gameName: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
   gameExtras: { fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted, textAlign: "center" },
   groupTop: { paddingTop: 12 },
@@ -783,14 +783,14 @@ const styles = StyleSheet.create({
   searchText: { flex: 1, fontFamily: fonts.semibold, fontSize: 16, color: colors.paperInkSoft },
   loading: { flexDirection: "row", alignItems: "center", gap: 10 },
   buildButton: { minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: colors.gold },
-  buildText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.maroon900 },
+  buildText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.page },
   twoUp: { flexDirection: "row", gap: 8 },
   teams: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   team: { minWidth: "47%", flexGrow: 1, minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 12, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: 10, backgroundColor: colors.wizardFill },
   teamTwo: { backgroundColor: colors.cream, borderColor: colors.cream },
   teamName: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   teamLabel: { fontFamily: fonts.regular, fontSize: 12, color: colors.wizardMuted },
-  teamTwoText: { color: colors.maroon900 },
+  teamTwoText: { color: colors.page },
   hcpRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   hcpName: { flex: 1, fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
   hcpBox: { width: 96 },
@@ -798,8 +798,8 @@ const styles = StyleSheet.create({
   saveGame: { marginTop: 12 },
   start: { minHeight: 52, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: colors.gold },
   startOff: { opacity: 0.45 },
-  startText: { fontFamily: fonts.semibold, fontSize: 17, color: colors.maroon900 },
-  startTextOff: { color: colors.maroon900 },
+  startText: { fontFamily: fonts.semibold, fontSize: 17, color: colors.page },
+  startTextOff: { color: colors.page },
   pressed: { opacity: 0.85 },
   textButton: { minHeight: 48, alignItems: "center", justifyContent: "center" },
   textButtonText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.gold, textDecorationLine: "underline" },

@@ -90,10 +90,10 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.darkBackground },
   content: { paddingHorizontal: gutter, paddingTop: 12, paddingBottom: 48, gap: 12 },
   actions: { flexDirection: "row", gap: 12 },
-  heading: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: withAlpha(colors.cream, 0.8) },
+  heading: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: withAlpha(colors.cream, 0.8) },
   group: { gap: 8, marginTop: 12 },
   emptyText: { color: colors.cream, fontFamily: fonts.regular, fontSize: 15 },
-  sheet: { flex: 1, padding: gutter, gap: 16, backgroundColor: colors.maroon900 },
+  sheet: { flex: 1, padding: gutter, gap: 16, backgroundColor: colors.page },
   sheetTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   sheetTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
 });

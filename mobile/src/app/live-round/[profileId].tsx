@@ -57,7 +57,7 @@ function FriendRound({ profileId }: { profileId: string }) {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   gutter: { paddingHorizontal: gutter },
   content: { paddingHorizontal: gutter, paddingBottom: 140 },
   problem: { marginTop: 8, fontFamily: fonts.semibold, fontSize: 13, color: colors.goldBright },

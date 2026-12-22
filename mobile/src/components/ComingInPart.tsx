@@ -23,7 +23,7 @@ export function ComingInPart({ title, heading, part, note }: { title: string; he
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   gutter: { paddingHorizontal: gutter },
   heading: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream, marginBottom: 6 },
   body: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.boardInk },

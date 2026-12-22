@@ -34,7 +34,7 @@ export function TripInviteCard({ invite, onAnswered }: { invite: EventInvite; on
           {busy === "decline" ? <ActivityIndicator color={colors.cream} /> : <Text style={styles.declineText}>Decline</Text>}
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={`Join ${invite.name}`} disabled={!!busy} onPress={() => void answer(true)} style={({ pressed }) => [styles.button, styles.join, pressed && styles.pressed]}>
-          {busy === "join" ? <ActivityIndicator color={colors.maroon900} /> : <Text style={styles.joinText}>Join</Text>}
+          {busy === "join" ? <ActivityIndicator color={colors.page} /> : <Text style={styles.joinText}>Join</Text>}
         </Pressable>
       </View>
     </View>
@@ -52,6 +52,6 @@ const styles = StyleSheet.create({
   decline: { borderWidth: 1, borderColor: withAlpha(colors.cream, 0.35) },
   declineText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   join: { backgroundColor: colors.goldBright },
-  joinText: { fontFamily: fonts.bold, fontSize: 15, color: colors.maroon900 },
+  joinText: { fontFamily: fonts.bold, fontSize: 15, color: colors.page },
   pressed: { opacity: 0.85 },
 });

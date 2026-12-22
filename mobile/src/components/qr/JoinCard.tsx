@@ -120,5 +120,5 @@ const styles = StyleSheet.create({
   backText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.searchInk },
   qrCenter: { flex: 1, alignItems: "center", justifyContent: "center", gap: 10 },
   qrName: { fontFamily: fonts.bold, fontSize: 20, color: colors.searchInk, textAlign: "center" },
-  qrHint: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1.5, color: colors.goldBright },
+  qrHint: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1.5, color: colors.goldBright },
 });

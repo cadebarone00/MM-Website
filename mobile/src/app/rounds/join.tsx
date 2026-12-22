@@ -99,7 +99,7 @@ export default function JoinRound() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon950 },
+  page: { flex: 1, backgroundColor: colors.page },
   gutter: { paddingHorizontal: gutter },
   content: { padding: gutter },
   panel: { gap: 12, padding: 20, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.inviteFill, minHeight: 200, justifyContent: "center" },

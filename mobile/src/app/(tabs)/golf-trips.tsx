@@ -127,7 +127,7 @@ export default function GolfTrips() {
 function Row({ icon, name, meta, value, arrow = false, onPress }: { icon: SymbolViewProps["name"]; name: string; meta?: string; value?: string; arrow?: boolean; onPress?: () => void }) {
   return (
     <Pressable accessibilityRole={onPress ? "button" : undefined} disabled={!onPress} onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
-      <View style={styles.iconBox}><SymbolView name={icon} size={17} tintColor={colors.maroon900} /></View>
+      <View style={styles.iconBox}><SymbolView name={icon} size={17} tintColor={colors.page} /></View>
       <View style={styles.rowText}>
         <Text style={styles.rowName}>{name}</Text>
         {meta ? <Text style={styles.rowMeta}>{meta}</Text> : null}
@@ -148,7 +148,7 @@ const styles = StyleSheet.create({
   liveText: { flex: 1, gap: 7 },
   liveTitle: { fontFamily: fonts.semibold, fontSize: 25, color: colors.avatarGold },
   liveDescription: { fontFamily: fonts.regular, fontSize: 14, color: colors.cream },
-  heading: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: withAlpha(colors.cream, 0.8) },
+  heading: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: withAlpha(colors.cream, 0.8) },
   headingAction: { fontFamily: fonts.semibold, fontSize: 14, color: colors.avatarGold },
   group: { gap: 8, marginTop: 12 },
   archive: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, marginTop: 8, paddingHorizontal: 16, borderRadius: radius.card, borderWidth: 1, borderColor: withAlpha(colors.gold, 0.4), backgroundColor: withAlpha(colors.white, 0.04) },
@@ -164,8 +164,8 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, minWidth: 0, gap: 1 },
   rowName: { fontFamily: fonts.bold, fontSize: 19, color: colors.cream },
   rowMeta: { fontFamily: fonts.regular, fontSize: 14, color: colors.wizardMuted, marginTop: 3 },
-  rowValue: { fontFamily: fonts.semibold, fontSize: 15, color: colors.maroon700 },
-  sheet: { flex: 1, padding: gutter, gap: 16, backgroundColor: colors.maroon900 },
+  rowValue: { fontFamily: fonts.semibold, fontSize: 15, color: colors.raised },
+  sheet: { flex: 1, padding: gutter, gap: 16, backgroundColor: colors.page },
   sheetTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   sheetTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
 });

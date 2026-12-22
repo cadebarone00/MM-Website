@@ -68,5 +68,5 @@ const styles = StyleSheet.create({
   teamTwo: { backgroundColor: colors.cream, borderColor: colors.cream },
   teamName: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   teamLabel: { fontFamily: fonts.regular, fontSize: 12, color: colors.wizardMuted },
-  teamTwoText: { color: colors.maroon900 },
+  teamTwoText: { color: colors.page },
 });

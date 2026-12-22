@@ -101,5 +101,5 @@ const styles = StyleSheet.create({
   plot: { flex: 1 },
   marker: { position: "absolute", flexDirection: "row", alignItems: "flex-start" },
   markerCount: { marginLeft: 1, marginTop: -4, fontFamily: fonts.semibold, fontSize: 9 },
-  label: { position: "absolute", top: 2, width: LABEL_W, textAlign: "center", fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 0.4 },
+  label: { position: "absolute", top: 2, width: LABEL_W, textAlign: "center", fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.4 },
 });

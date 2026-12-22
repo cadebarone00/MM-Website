@@ -29,7 +29,7 @@ export function Avatar({ name, photoUrl, size = 40, onLight = false, blank = fal
 
 const styles = StyleSheet.create({
   circle: { borderWidth: 1, borderColor: colors.avatarRing, backgroundColor: colors.avatarFill, alignItems: "center", justifyContent: "center", overflow: "hidden" },
-  onLight: { backgroundColor: colors.maroon900 },
+  onLight: { backgroundColor: colors.page },
   photo: { width: "100%", height: "100%" },
   initials: { fontFamily: fonts.bold, color: colors.avatarGold, textAlign: "center" },
 });

@@ -40,7 +40,7 @@ const styles = StyleSheet.create({
   // The faint line runs edge to edge; the gold line of the chosen tab sits right on top of it.
   tabs: { flexDirection: "row", paddingHorizontal: gutter, borderBottomWidth: 2, borderBottomColor: withAlpha(colors.cream, 0.18) },
   tab: { alignItems: "center", justifyContent: "flex-start", marginBottom: -2 },
-  tabText: { fontFamily: fonts.capsBold, fontSize: 15, lineHeight: 18, letterSpacing: 0.3, color: withAlpha(colors.white, 0.55) },
+  tabText: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 18, letterSpacing: 0.3, color: withAlpha(colors.white, 0.55) },
   tabTextOn: { color: colors.cream, textShadowColor: withAlpha(colors.cream, 0.55), textShadowRadius: 12, textShadowOffset: { width: 0, height: 0 } },
   tabLine: { position: "absolute", left: 0, right: 0, bottom: 0, height: 2, backgroundColor: "transparent" },
   tabLineOn: { backgroundColor: colors.avatarGold },

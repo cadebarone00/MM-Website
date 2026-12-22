@@ -35,6 +35,6 @@ export function TripPlayerCardSimulator() {
 const styles = StyleSheet.create({
   wrap: { gap: 12 }, note: { fontFamily: fonts.regular, fontSize: 14, color: colors.ink },
   team: { gap: 6 }, heading: { fontFamily: fonts.bold, fontSize: 16, color: colors.ink },
-  player: { minHeight: 44, justifyContent: "center", paddingHorizontal: 14, borderRadius: 10, backgroundColor: colors.maroon900 },
+  player: { minHeight: 44, justifyContent: "center", paddingHorizontal: 14, borderRadius: 10, backgroundColor: colors.page },
   playerText: { fontFamily: fonts.semibold, color: colors.cream, fontSize: 15 },
 });

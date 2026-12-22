@@ -223,7 +223,7 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, minWidth: 0 },
   chip: { maxWidth: 110, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.gold },
   chipText: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 13, color: colors.goldBright },
-  sheet: { flex: 1, backgroundColor: colors.maroon900, paddingHorizontal: gutter, gap: 8 },
+  sheet: { flex: 1, backgroundColor: colors.page, paddingHorizontal: gutter, gap: 8 },
   sheetTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: gutter, paddingBottom: 8 },
   sheetTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
   done: { minHeight: 36, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.gold, justifyContent: "center" },

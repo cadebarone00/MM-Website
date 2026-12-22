@@ -60,8 +60,8 @@ export function StoryStickerSamples() {
 const styles = StyleSheet.create({
   wrap: { gap: 10 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: { minHeight: 36, justifyContent: "center", paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: colors.maroon700 },
-  chipOn: { backgroundColor: colors.maroon700 },
+  chip: { minHeight: 36, justifyContent: "center", paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: colors.raised },
+  chipOn: { backgroundColor: colors.raised },
   chipText: { color: colors.ink, fontFamily: fonts.semibold, fontSize: 13 },
   chipTextOn: { color: colors.white },
   photo: { alignItems: "center", justifyContent: "center", paddingVertical: 28, borderRadius: radius.card, backgroundColor: "#6b7b8c" },

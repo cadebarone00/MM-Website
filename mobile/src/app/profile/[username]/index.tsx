@@ -122,7 +122,7 @@ function RoundsWithLive({ profile, profileId, openLatest, onOpened, onLive }: { 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: lift.shineTop },
   scroll: { backgroundColor: colors.darkBackground },
-  plain: { flex: 1, backgroundColor: colors.maroon900, paddingHorizontal: gutter },
+  plain: { flex: 1, backgroundColor: colors.page, paddingHorizontal: gutter },
   back: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginLeft: -8 },
   content: { paddingBottom: 48 },
   body: { paddingTop: 8 },

@@ -281,7 +281,7 @@ function PlanSheet({ tripId, destination, item, zone, going, own, legs, onClose,
           <View style={[styles.picture, { height: pictureHeight }]}>
             {apple ? <Image source={{ uri: apple.uri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} accessibilityLabel={`Picture of ${name}`} />
               : pretendPicture ? <Image source={kind === "satellite" ? TEE_PICTURE : STREET_PICTURE} style={StyleSheet.absoluteFill} contentFit="cover" />
-              : <LinearGradient colors={[colors.maroon700, colors.maroon900]} style={[StyleSheet.absoluteFill, styles.pictureBlank]}>
+              : <LinearGradient colors={[colors.raised, colors.page]} style={[StyleSheet.absoluteFill, styles.pictureBlank]}>
                 {apple === undefined ? null : <SymbolView name={PLAN_ICONS[item.kind] ?? "mappin.and.ellipse"} size={54} tintColor={colors.avatarGold} />}
               </LinearGradient>}
             <LinearGradient pointerEvents="none" colors={["rgba(0,0,0,0.25)", "rgba(0,0,0,0)", "rgba(0,0,0,0)", "rgba(0,0,0,0.35)"]} locations={[0, 0.25, 0.6, 1]} style={StyleSheet.absoluteFill} />
@@ -340,7 +340,7 @@ const STREET_PICTURE = require("../../../assets/images/fairway-palms.webp");
 function Fact({ icon, text }: { icon: SFSymbol; text: string }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
-  return <View style={styles.fact}><SymbolView name={icon} size={15} tintColor={colors.maroon700} /><Text style={styles.factText}>{text}</Text></View>;
+  return <View style={styles.fact}><SymbolView name={icon} size={15} tintColor={colors.raised} /><Text style={styles.factText}>{text}</Text></View>;
 }
 
 function Action({ icon, label, detail, onPress, disabled, danger, last }: { icon: SFSymbol; label: string; detail?: string; onPress: () => void; disabled?: boolean; danger?: boolean; last?: boolean }) {
@@ -363,9 +363,9 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   step: { width: minTap, height: minTap, alignItems: "center", justifyContent: "center" },
   hidden: { opacity: 0 },
   weekday: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
-  date: { marginTop: 3, fontFamily: fonts.capsSemibold, fontSize: 13, letterSpacing: 0.3, color: colors.avatarGold },
+  date: { marginTop: 3, fontFamily: fonts.semibold, fontSize: 13, letterSpacing: 0.3, color: colors.avatarGold },
   add: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 48, marginHorizontal: gutter, marginTop: 20, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.avatarGold },
-  addText: { fontFamily: fonts.capsBold, fontSize: 15, color: colors.avatarGold },
+  addText: { fontFamily: fonts.bold, fontSize: 15, color: colors.avatarGold },
   status: { marginHorizontal: gutter, marginTop: 16, textAlign: "center" },
   muted: { fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk },
   bad: { color: colors.errorOnMaroon },
@@ -387,18 +387,18 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   playOn: { backgroundColor: colors.white, borderColor: colors.white },
   rsvpText: { fontFamily: fonts.bold, fontSize: 13 },
   dim: { opacity: 0.45 },
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   // Plan page (spec "Itinerary plan page with a picture"): picture top 35% (under the grab line), cream fact card over its edge, action list.
-  picture: { marginTop: -GRABBER_SPACE, overflow: "hidden", backgroundColor: colors.maroon700 },
+  picture: { marginTop: -GRABBER_SPACE, overflow: "hidden", backgroundColor: colors.raised },
   pictureBlank: { alignItems: "center", justifyContent: "center" },
   credit: { position: "absolute", right: 10, bottom: 50, fontFamily: fonts.semibold, fontSize: 11, color: withAlpha(colors.white, 0.9), textShadowColor: withAlpha(colors.black, 0.6), textShadowRadius: 4 },
   pretend: { color: "#FFB340" },
   factCard: { marginHorizontal: gutter, marginTop: -40, padding: 16, gap: 8, borderRadius: radius.card, backgroundColor: colors.cream, shadowColor: colors.black, shadowOpacity: 0.3, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 6 },
-  factKicker: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 0.6, textTransform: "uppercase", color: colors.maroon700 },
-  factTitle: { fontFamily: fonts.bold, fontSize: 24, lineHeight: 29, color: colors.maroon900 },
+  factKicker: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.6, textTransform: "uppercase", color: colors.raised },
+  factTitle: { fontFamily: fonts.bold, fontSize: 24, lineHeight: 29, color: colors.page },
   fact: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
-  factText: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, color: colors.maroon900 },
-  factMuted: { fontFamily: fonts.regular, fontSize: 13, color: colors.maroon700 },
+  factText: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, color: colors.page },
+  factMuted: { fontFamily: fonts.regular, fontSize: 13, color: colors.raised },
   leg: { gap: 2, paddingTop: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(74,16,28,0.25)" },
   actions: { marginHorizontal: gutter, marginTop: 18, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom, overflow: "hidden" },
   action: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingHorizontal: 14 },
@@ -410,19 +410,19 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   sheetTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
   legName: { flexDirection: "row", alignItems: "center", flexWrap: "wrap" },
   tile: { padding: 12, gap: 2, borderRadius: radius.control, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
-  tileLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
+  tileLabel: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
   tileValue: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
   sheetButton: { minHeight: 48, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorder, alignItems: "center", justifyContent: "center" },
   sheetButtonText: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
   sheetButtonRow: { flexDirection: "row", gap: 8 },
   boxTopLine: { paddingBottom: 6, marginBottom: 2, borderBottomWidth: 1, borderBottomColor: withAlpha(colors.cream, 0.22) },
   boxTime: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
-  boxDetail: { fontFamily: fonts.capsSemibold, fontSize: 13, color: colors.tripLabel },
+  boxDetail: { fontFamily: fonts.semibold, fontSize: 13, color: colors.tripLabel },
   sit: { borderColor: colors.goldBright },
   play: { borderColor: colors.white },
   sitText: { color: colors.goldBright },
   playText: { color: colors.white },
-  rsvpTextOn: { color: colors.maroon900 },
+  rsvpTextOn: { color: colors.page },
 });
 
 const defaultStyles = createStyles(defaultColors);

@@ -76,7 +76,7 @@ export function TripChat({ open, onClose, members, photoOf }: { open: boolean; o
               <TextInput style={styles.input} placeholder="Message" placeholderTextColor={colors.searchFaint} maxLength={4000} value={draft} accessibilityLabel="Message"
                 onChangeText={(v) => setDrafts((all) => ({ ...all, [active.id]: v }))} onSubmitEditing={send} returnKeyType="send" />
               <Pressable accessibilityRole="button" accessibilityLabel="Send message" disabled={!draft.trim()} onPress={send} style={[styles.send, !draft.trim() && { opacity: 0.4 }]}>
-                <SymbolView name="paperplane.fill" size={18} tintColor={colors.maroon900} /></Pressable>
+                <SymbolView name="paperplane.fill" size={18} tintColor={colors.page} /></Pressable>
             </View>
           </KeyboardAvoidingView>
         ) : (
@@ -113,7 +113,7 @@ function Row({ title, sub, rank, group = false, photo, onPress }: { title: strin
 }
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   header: { flexDirection: "row", alignItems: "center", paddingHorizontal: gutter, paddingTop: 12, minHeight: 56 },
   icon: { width: minTap, height: minTap, justifyContent: "center" },
   trip: { flex: 1, textAlign: "center", fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
@@ -134,7 +134,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   search: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: minTap, paddingHorizontal: 12, borderRadius: radius.control, backgroundColor: colors.searchField },
   searchInput: { flex: 1, fontFamily: fonts.regular, fontSize: 16, color: colors.searchInk },
   columns: { flexDirection: "row", justifyContent: "space-between", marginTop: 6 },
-  columnLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.8, color: colors.searchFaint, textTransform: "uppercase" },
+  columnLabel: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.8, color: colors.searchFaint, textTransform: "uppercase" },
   row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 60, borderBottomWidth: 1, borderBottomColor: colors.searchLine },
   rank: { fontFamily: fonts.bold, fontSize: 13, color: colors.avatarGold },
   rowTitle: { fontFamily: fonts.bold, fontSize: 16, color: colors.searchInk },

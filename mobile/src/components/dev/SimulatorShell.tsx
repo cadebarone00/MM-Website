@@ -14,7 +14,7 @@ import { colors, fonts, gutter, withAlpha, radius } from "~/lib/theme.ts";
  */
 /** The simulator control now floats above the screen; old inline slots render nothing. */
 export function SimPillSlot() { return null; }
-export function SimulatorShell({ title, controls, children, overlay, background = colors.maroon900, ownsSafeArea = false }: {
+export function SimulatorShell({ title, controls, children, overlay, background = colors.page, ownsSafeArea = false }: {
   title: string; controls: ReactNode; children: ReactNode; overlay?: ReactNode; background?: string;
   /** The screen already keeps clear of the status bar itself (the trip page): don't add that gap a second time. */
   ownsSafeArea?: boolean;
@@ -83,20 +83,20 @@ const styles = StyleSheet.create({
   panel: { position: "absolute", left: gutter, right: gutter, maxHeight: "70%", padding: 12, gap: 8, borderRadius: 14, borderWidth: 1,
     borderColor: withAlpha(colors.avatarGold, 0.45), backgroundColor: colors.inviteFill, shadowColor: colors.black, shadowOpacity: 0.4, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 12 },
   panelHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: 28 },
-  panelTitle: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1, color: colors.avatarGold, textTransform: "uppercase" },
-  exit: { fontFamily: fonts.capsBold, fontSize: 12, color: colors.cream, textDecorationLine: "underline" },
+  panelTitle: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: colors.avatarGold, textTransform: "uppercase" },
+  exit: { fontFamily: fonts.bold, fontSize: 12, color: colors.cream, textDecorationLine: "underline" },
   togglePosition: { position: "absolute", width: 44, height: 32, zIndex: 30 },
   toggle: { width: 44, height: 32, paddingHorizontal: 8, borderRadius: 999, alignItems: "center", justifyContent: "center",
     backgroundColor: withAlpha(colors.black, 0.45), borderWidth: 1, borderColor: colors.avatarGold },
   toggleOn: { backgroundColor: colors.avatarGold },
-  toggleText: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1, color: colors.avatarGold },
-  toggleTextOn: { color: colors.maroon900 },
+  toggleText: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: colors.avatarGold },
+  toggleTextOn: { color: colors.page },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
-  rowLabel: { width: 84, fontFamily: fonts.capsSemibold, fontSize: 12, color: withAlpha(colors.cream, 0.7) },
+  rowLabel: { width: 84, fontFamily: fonts.semibold, fontSize: 12, color: withAlpha(colors.cream, 0.7) },
   chip: { minHeight: 32, paddingHorizontal: 10, borderRadius: radius.pill, borderWidth: 1, borderColor: withAlpha(colors.avatarGold, 0.4), justifyContent: "center" },
   chipOn: { backgroundColor: colors.avatarGold, borderColor: colors.avatarGold },
-  chipText: { fontFamily: fonts.capsBold, fontSize: 12, color: colors.cream },
-  chipTextOn: { color: colors.maroon900 },
+  chipText: { fontFamily: fonts.bold, fontSize: 12, color: colors.cream },
+  chipTextOn: { color: colors.page },
   action: { alignSelf: "flex-start", minHeight: 34, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.avatarGold, justifyContent: "center", marginTop: 2 },
-  actionText: { fontFamily: fonts.capsBold, fontSize: 12, color: colors.avatarGold },
+  actionText: { fontFamily: fonts.bold, fontSize: 12, color: colors.avatarGold },
 });

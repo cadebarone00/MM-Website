@@ -42,7 +42,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   itemFit: { flex: 0, paddingHorizontal: 20 },
   itemSmall: { flex: 0, minWidth: 30, minHeight: 24, paddingHorizontal: 9 },
   onPlain: { backgroundColor: withAlpha(colors.avatarGold, 0.16) },
-  text: { fontFamily: fonts.capsBold, fontSize: 15, letterSpacing: 0.3, color: withAlpha(colors.cream, 0.6) },
+  text: { fontFamily: fonts.bold, fontSize: 15, letterSpacing: 0.3, color: withAlpha(colors.cream, 0.6) },
   textSmall: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0 },
   textOn: { color: colors.avatarGold },
 });

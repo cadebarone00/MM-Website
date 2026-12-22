@@ -105,7 +105,7 @@ export function CountingScoresCard({ view, teamNames, count }: { view: CountingR
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   box: { marginHorizontal: gutter, marginTop: 12, padding: 14, gap: 10 },
   head: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  title: { fontFamily: fonts.capsBold, fontSize: 13, letterSpacing: 0.6, color: colors.boardGold },
+  title: { fontFamily: fonts.bold, fontSize: 13, letterSpacing: 0.6, color: colors.boardGold },
   status: { fontFamily: fonts.semibold, fontSize: 13, color: colors.boardInk },
   final: { color: colors.cream },
   teams: { flexDirection: "row", gap: 14 },

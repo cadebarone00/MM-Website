@@ -78,7 +78,7 @@ export function PredictPlayerSheet({ name, username, onClose }: { name: string; 
 }
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingHorizontal: gutter, paddingTop: 16, paddingBottom: 8 },
   name: { flex: 1, fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
   pageTitle: { paddingHorizontal: gutter, paddingBottom: 8, fontFamily: fonts.semibold, fontSize: 13, letterSpacing: 1, color: colors.avatarGold },

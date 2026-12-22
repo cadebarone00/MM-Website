@@ -121,7 +121,7 @@ export function TripStartRound({ view, tripId, onClose, onRefresh, onOpenScoreca
           ? <Pressable accessibilityRole="button" style={styles.button} onPress={onOpenScorecard}><Text style={styles.buttonText}>Open scorecard</Text></Pressable>
           : <>
             <Pressable accessibilityRole="button" accessibilityState={{ busy, disabled: !canStart }} disabled={busy || !canStart} style={[styles.button, (busy || !canStart) && styles.busy]} onPress={() => void start()}>
-              {busy ? <ActivityIndicator color={colors.maroon900} /> : <Text style={styles.buttonText}>{!view.ready ? "Waiting for the course" : !view.turnedOn && !runsRounds ? "Waiting for the organizer" : "Start round"}</Text>}
+              {busy ? <ActivityIndicator color={colors.page} /> : <Text style={styles.buttonText}>{!view.ready ? "Waiting for the course" : !view.turnedOn && !runsRounds ? "Waiting for the organizer" : "Start round"}</Text>}
             </Pressable>
             {/* Owner rule 2026-11-29: no start until the round's course (its pars) is set. This screen checks every 5 s, so it unlocks by itself. */}
             <Text style={styles.note}>{!view.ready ? "The organizer needs to pick this round's course in Trip Settings first. This unlocks by itself once they do."
@@ -159,10 +159,10 @@ export function StartRoundBar({ label, onPress }: { label: string; onPress: () =
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.darkBackground },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter, paddingTop: 8 },
-  kicker: { flex: 1, textAlign: "center", fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1.4, color: colors.tripLabel, marginHorizontal: 8 },
+  kicker: { flex: 1, textAlign: "center", fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1.4, color: colors.tripLabel, marginHorizontal: 8 },
   body: { paddingHorizontal: gutter, paddingTop: 18, paddingBottom: 24, gap: 16 },
   hero: { alignItems: "center", gap: 6 },
-  label: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1.4, color: colors.tripLabel },
+  label: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1.4, color: colors.tripLabel },
   clock: { fontFamily: fonts.bold, fontSize: 56, lineHeight: 62, color: colors.tripGold },
   title: { fontFamily: fonts.bold, fontSize: 30, color: colors.tripInk, textAlign: "center" },
   sub: { fontFamily: fonts.semibold, fontSize: 16, color: colors.tripMuted },
@@ -172,11 +172,11 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   course: { fontFamily: fonts.semibold, fontSize: 22, color: colors.tripInk },
   grid: { flexDirection: "row", flexWrap: "wrap", rowGap: 10 },
   fact: { width: "50%", gap: 2 },
-  factLabel: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1.2, color: colors.tripLabel },
+  factLabel: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.2, color: colors.tripLabel },
   factValue: { fontFamily: fonts.semibold, fontSize: 15, color: colors.tripInk },
   rule: { height: 1, backgroundColor: colors.tripLineFaint },
   matchRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  team: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.tripGold },
+  team: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: colors.tripGold },
   text: { fontFamily: fonts.regular, fontSize: 16, color: colors.tripInk },
   dim: { color: colors.tripMuted },
   strong: { fontFamily: fonts.bold, color: colors.tripInk },
@@ -192,12 +192,12 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   problem: { fontFamily: fonts.semibold, fontSize: 15, color: colors.errorOnMaroon, textAlign: "center" },
   button: { minHeight: 58, borderRadius: radius.card, backgroundColor: colors.tripGold, alignItems: "center", justifyContent: "center" },
   busy: { opacity: 0.7 },
-  buttonText: { fontFamily: fonts.bold, fontSize: 21, color: colors.maroon900 },
+  buttonText: { fontFamily: fonts.bold, fontSize: 21, color: colors.page },
   later: { minHeight: minTap, alignItems: "center", justifyContent: "center" },
   laterText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.tripLabel },
   barWrap: { position: "absolute", left: gutter, right: gutter, bottom: 24 },
   bar: { minHeight: 64, borderRadius: radius.card, backgroundColor: colors.tripGold, alignItems: "center", justifyContent: "center", paddingVertical: 8 },
-  barSub: { fontFamily: fonts.regular, fontSize: 13, color: colors.maroon700 },
+  barSub: { fontFamily: fonts.regular, fontSize: 13, color: colors.raised },
 });
 
 const defaultStyles = createStyles(defaultColors);

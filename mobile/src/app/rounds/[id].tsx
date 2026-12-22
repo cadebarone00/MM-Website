@@ -521,7 +521,7 @@ function Shell({ children, subtitle = "Your round", onSettings }: { children: Re
 
 const styles = StyleSheet.create({
   attestMismatch: { textAlign: "center", fontFamily: fonts.semibold, fontSize: 14, color: "#b42318" },
-  page: { flex: 1, backgroundColor: colors.maroon950 },
+  page: { flex: 1, backgroundColor: colors.page },
   gutter: { paddingHorizontal: gutter },
   body: { flex: 1, paddingHorizontal: gutter },
   // Room at the bottom so the tucked Scoring sheet never covers the last line.
@@ -549,5 +549,5 @@ const styles = StyleSheet.create({
   statChip: { minHeight: 38, minWidth: 38, paddingHorizontal: 10, alignItems: "center", justifyContent: "center", borderRadius: 10, borderWidth: 1, borderColor: colors.wizardLine },
   statChipOn: { backgroundColor: colors.gold, borderColor: colors.gold },
   statChipText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
-  statChipTextOn: { color: colors.maroon900 },
+  statChipTextOn: { color: colors.page },
 });

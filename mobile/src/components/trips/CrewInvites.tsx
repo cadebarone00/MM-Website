@@ -83,7 +83,7 @@ export function CrewInvites({ tripId, picks, onPicks }: { tripId: string; picks?
       <SearchRow compact goldSubtitle title={p.name} subtitle={p.username ? `@${p.username}` : undefined} person={{ name: p.name, photoUrl: p.photoUrl }}
         end={picked ? <Pressable accessibilityRole="button" accessibilityLabel={`Don't invite ${p.name}`} onPress={() => void invite(p)} hitSlop={6}><Text style={styles.done}>Invited</Text></Pressable>
           : s === "none" ? <Pressable accessibilityRole="button" accessibilityLabel={`Invite ${p.name}`} onPress={() => void invite(p)} hitSlop={6} style={styles.invite}>
-          <LinearGradient pointerEvents="none" colors={[colors.maroon500, colors.maroon700]} style={StyleSheet.absoluteFill} />
+          <LinearGradient pointerEvents="none" colors={[colors.control, colors.raised]} style={StyleSheet.absoluteFill} />
           <Text style={styles.inviteText}>Invite</Text>
         </Pressable>
           : s === "sending" ? <View style={styles.invite}><ActivityIndicator size="small" color={colors.cream} /></View>
@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
   heading: { fontFamily: fonts.bold, fontSize: 13, letterSpacing: 0.6, textTransform: "uppercase", color: colors.goldBright, marginTop: 4 },
   card: { alignSelf: "stretch" },
   cardContent: { paddingHorizontal: 12 },
-  invite: { minWidth: 72, height: 32, borderRadius: 6, overflow: "hidden", alignItems: "center", justifyContent: "center", paddingHorizontal: 12, backgroundColor: colors.maroon500, ...lift.tightShadow },
+  invite: { minWidth: 72, height: 32, borderRadius: 6, overflow: "hidden", alignItems: "center", justifyContent: "center", paddingHorizontal: 12, backgroundColor: colors.control, ...lift.tightShadow },
   inviteText: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
   done: { minWidth: 72, textAlign: "center", fontFamily: fonts.semibold, fontSize: 14, color: colors.searchMuted },
   error: { fontFamily: fonts.regular, fontSize: 13, color: colors.errorOnMaroon },

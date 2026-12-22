@@ -37,8 +37,8 @@ export function SlideUp({ children, onClose, flushTop = false, glass: wantGlass 
   return <Modal visible transparent animationType={reduceMotion ? "fade" : "slide"} onRequestClose={onClose}>
     <View style={styles.overlay}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: drag.fade }]} />
-      <Animated.View {...drag.bodyPanHandlers} style={[styles.sheet, { backgroundColor: surface ?? (glass ? "transparent" : tripColors.maroon900), height: sheetHeight, transform: [{ translateY: drag.y }] }, glass && styles.glassSheet]} accessibilityViewIsModal>
-        {glass && <GlassBacking radius={GLASS_RADIUS} tint={`${tripColors.maroon900}cc`} />}
+      <Animated.View {...drag.bodyPanHandlers} style={[styles.sheet, { backgroundColor: surface ?? (glass ? "transparent" : tripColors.page), height: sheetHeight, transform: [{ translateY: drag.y }] }, glass && styles.glassSheet]} accessibilityViewIsModal>
+        {glass && <GlassBacking radius={GLASS_RADIUS} tint={`${tripColors.page}cc`} />}
         {glow && <GlowBackdrop mode="sheet" />}
         {light && <EdgeGlow edge="top" gold={lightColors?.[0] ?? tripColors.gold} ivory={lightColors?.[1] ?? colors.cream} />}
         {!flushTop && <View style={styles.handleSpace} />}
@@ -53,7 +53,7 @@ const GLASS_RADIUS = radius.glassSheet;
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: "flex-end" },
   backdrop: { backgroundColor: colors.sheetBackdrop },
-  sheet: { backgroundColor: colors.maroon900, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, overflow: "hidden" },
+  sheet: { backgroundColor: colors.page, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, overflow: "hidden" },
   glassSheet: { borderTopLeftRadius: GLASS_RADIUS, borderTopRightRadius: GLASS_RADIUS, borderTopWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.white, 0.22) },
   handleSpace: { height: GRABBER_SPACE },
   body: { flex: 1 },

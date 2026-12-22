@@ -235,7 +235,7 @@ function GroupScoring({ league, group, act, scoreBlocked, scoreReady, scoreProbl
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   gutter: { paddingHorizontal: gutter },
   // The trip page's header (app/trips/[id].tsx).
   header: { height: HEADER_HEIGHT, flexDirection: "row", alignItems: "center", overflow: "hidden" },

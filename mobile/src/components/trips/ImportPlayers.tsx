@@ -306,7 +306,7 @@ const styles = StyleSheet.create({
   addRow: { flex: 1, fontFamily: fonts.bold, fontSize: 15, color: colors.goldBright },
   columns: { flexDirection: "row", gap: 8, alignItems: "flex-start", minHeight: 120 },
   column: { flex: 1, gap: 6, minWidth: 0, minHeight: 120 },
-  columnTitle: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase", textAlign: "center" },
+  columnTitle: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase", textAlign: "center" },
   list: { gap: 6 },
   card: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 6, paddingHorizontal: 7, borderRadius: radius.close, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
   cardName: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },

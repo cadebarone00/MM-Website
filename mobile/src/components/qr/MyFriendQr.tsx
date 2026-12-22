@@ -49,6 +49,6 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 8, padding: 16 },
   qrSlot: { width: 246, height: 246, alignItems: "center", justifyContent: "center" },
   name: { marginTop: 6, fontFamily: fonts.bold, fontSize: 20, color: colors.searchInk },
-  hint: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1.5, color: colors.goldBright },
+  hint: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1.5, color: colors.goldBright },
   muted: { fontFamily: fonts.regular, fontSize: 14, color: colors.searchMuted, textAlign: "center" },
 });

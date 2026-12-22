@@ -52,7 +52,7 @@ typography:
     fontWeight: 700
     fontFeature: "tnum"
   caps-label:
-    fontFamily: "Barlow, sans-serif"
+    fontFamily: "Spectral, Georgia, serif"
     fontSize: "10px"
     fontWeight: 600
     letterSpacing: "1px"
@@ -152,7 +152,7 @@ Balata rejects three looks outright. It is not a **generic sports app** (bright 
 
 **Key Characteristics:**
 - Deep clubhouse green page, ivory text, brass gold accents.
-- Spectral for nearly everything; Barlow only for tiny all-caps labels.
+- One font, Spectral, for everything, tiny all-caps labels included.
 - Lifted gold-edged boxes as the standard surface; Liquid Glass and glow only in a few hero spots.
 - Long, fully rounded 52pt pill buttons.
 - Everything 16pt from the phone's edge; tap targets at least 44pt.
@@ -163,11 +163,11 @@ Balata rejects three looks outright. It is not a **generic sports app** (bright 
 A three-part palette: deep greens, warm ivories and brass golds, with red held back for live play and errors.
 
 ### Primary
-- **Clubhouse Green** (#123c2d): the page. Every dark screen, sheet and tab top bar sits on it. (Token name in code: `darkBackground` / `maroon900`.)
+- **Clubhouse Green** (#123c2d): the page. Every dark screen, sheet and tab top bar sits on it. (Token name in code: `darkBackground` / `page`.)
 - **Lifted Green** (#205440 top, #174330 base): the face of a lifted box, lighter at the top and darker at the base so it looks lit from above.
 - **Board Green** (#194b38 top, #0d3023 base): leaderboards, scoring sheet headers and hole cards.
-- **Raised Green** (#174d39): selected tab tint, toasts, the accent on light screens. (`maroon700`.)
-- **Fairway Control** (#33745a): the − / + score buttons, putts / fairway / green buttons, scorecard hole cells. (`maroon500`.)
+- **Raised Green** (#174d39): selected tab tint, toasts, the accent on light screens. (`raised`.)
+- **Fairway Control** (#33745a): the − / + score buttons, putts / fairway / green buttons, scorecard hole cells. (`control`.)
 - **Evergreen Ink** (#102a20): text on ivory and white, and the website's footer and HQ sidebar.
 
 ### Secondary
@@ -202,7 +202,7 @@ A three-part palette: deep greens, warm ivories and brass golds, with red held b
 ## Typography
 
 **Brand font:** Spectral (`Spectral_400Regular`, `_600SemiBold`, `_700Bold`, `_500Medium_Italic` in the app; `--font-spectral` on the website), fallback Georgia. It reads like an engraved member's card and carries names, scores, headings, buttons and body text alike.
-**Caps font:** Barlow (`Barlow_600SemiBold`, `_700Bold`), only for tiny all-caps labels such as TOT, THRU, TO WIN and LIVE. The owner is moving more labels to Spectral (Predict is Spectral only), so Spectral is the default for any new label.
+**Caps labels:** Spectral too (owner 2026-12-22: Barlow retired in the app). Tiny all-caps labels such as TOT, THRU, TO WIN and LIVE use `fonts.semibold` / `fonts.bold` with a little letter-spacing.
 
 ### Hierarchy
 - **Display** (700, 34/40): the hole number on the scoring sheet. The auth step titles use 600 at 30.
@@ -211,7 +211,7 @@ A three-part palette: deep greens, warm ivories and brass golds, with red held b
 - **Title** (600, 17): button labels, field values, list row primaries.
 - **Body** (400, 16): search text, empty and error messages, readable paragraphs.
 - **Label** (600, 14 to 15): leaderboard names, secondary rows, toast text.
-- **Caps label** (Barlow 600, 8 to 11, tracking 0.4 to 1.5): column headers and badges only, always uppercase.
+- **Caps label** (Spectral 600, 8 to 11, tracking 0.4 to 1.5): column headers and badges only, always uppercase.
 
 ### Named Rules
 **The One Voice Rule.** Readable text is Spectral, with no exceptions for "UI" text. Never set system fonts or a font weight without the Spectral family.
@@ -304,7 +304,7 @@ Balata is **lifted**. Boxes sit a few points off the page with two shadows and a
 - **Trip Golf leaderboard:** 14pt row padding with no dividers, a gold rank number and Spectral 700 16 names.
 - **Team box:** team name 700 18, the team score in Score type, "TO WIN" in Brass Gold and a 5pt win bar. Team colours come from `lib/platform/teamPaint.ts`.
 - **Match boxes:** LiftedBox glass with 22pt corners. The leader's corner glows in its team colour.
-- **Play board:** an LED-style video board. LIVE is a 6pt pulsing red dot (700ms) with red Barlow caps; FINAL is in Bright Brass.
+- **Play board:** an LED-style video board. LIVE is a 6pt pulsing red dot (700ms) with red Spectral caps; FINAL is in Bright Brass.
 - **Profile LIVE badge:** a Live Red pill, 24pt tall, with a 3pt Live Red ring around the photo.
 
 ### Icons and motion
@@ -343,7 +343,7 @@ Balata is **lifted**. Boxes sit a few points off the page with two shadows and a
 - **Do** use `Button` for every button: a 52pt pill in `glass` on dark or `glassLight` on light, and `danger` only for delete and leave.
 - **Do** build dark surfaces as `LiftedBox` with the 0.5pt gold edge, and keep glass and glow to the few hero spots.
 - **Do** keep the leader corner glow on match boxes exactly as it is; the owner likes it, so treat it as a signature piece, not something to tidy.
-- **Do** set readable text in Spectral; use Barlow only for tiny uppercase labels, and default new labels to Spectral.
+- **Do** set every piece of text in Spectral, tiny uppercase labels included (Barlow was retired 2026-12-22).
 - **Do** show even par as `E` and under par with a true minus (`−2`).
 - **Do** use the one ScoringSheet and the outline `ScoreMark` for scores.
 - **Do** open things in an 85% SlideUp that closes by drag or a grabber tap.

@@ -42,9 +42,9 @@ export default function MatchSelectionAnimation() {
 }
 
 const styles = StyleSheet.create({
-  page: { backgroundColor: colors.maroon900 }, match: { marginTop: 24, paddingVertical: 10, gap: 6, backgroundColor: colors.boardTop },
+  page: { backgroundColor: colors.page }, match: { marginTop: 24, paddingVertical: 10, gap: 6, backgroundColor: colors.boardTop },
   start: { alignSelf: "center", minHeight: 40, paddingHorizontal: 24, borderRadius: radius.pill, backgroundColor: colors.goldBright, justifyContent: "center", marginTop: 16 },
-  startText: { fontFamily: fonts.bold, fontSize: 15, color: colors.maroon900 },
+  startText: { fontFamily: fonts.bold, fontSize: 15, color: colors.page },
   title: { color: colors.boardGold, fontFamily: fonts.bold, fontSize: 13, textAlign: "center" }, time: { color: colors.white, fontFamily: fonts.regular, fontSize: 12, textAlign: "center" },
   line: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: gutter }, side: { flex: 1, gap: 6 }, vsBox: { width: 48, height: 48 }, vsInside: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
   left: { marginLeft: -gutter - radius.card }, right: { marginRight: -gutter - radius.card }, player: { minHeight: 48, justifyContent: "center", paddingHorizontal: 12 },

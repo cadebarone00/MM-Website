@@ -75,6 +75,6 @@ const styles = StyleSheet.create({
   body: { fontFamily: fonts.regular, fontSize: 16, color: colors.searchInk, textAlign: "center" },
   button: { marginTop: 8, minHeight: 44, paddingHorizontal: 26, justifyContent: "center", borderRadius: radius.pill, backgroundColor: colors.goldBright },
   busy: { opacity: 0.6 },
-  buttonText: { fontFamily: fonts.bold, fontSize: 16, color: colors.maroon900 },
+  buttonText: { fontFamily: fonts.bold, fontSize: 16, color: colors.page },
   error: { fontFamily: fonts.semibold, fontSize: 14, color: colors.liveRed, textAlign: "center" },
 });

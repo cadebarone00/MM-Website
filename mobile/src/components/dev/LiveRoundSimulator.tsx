@@ -138,19 +138,19 @@ function Chips<T extends string | number>({ items, value, onChange }: { items: [
 const styles = StyleSheet.create({
   wrap: { gap: 10 },
   title: { fontFamily: fonts.bold, fontSize: 15, color: colors.ink },
-  page: { padding: 16, borderRadius: radius.card, backgroundColor: colors.maroon900 },
+  page: { padding: 16, borderRadius: radius.card, backgroundColor: colors.page },
   note: { fontFamily: fonts.regular, fontSize: 14, color: colors.searchMuted },
   hint: { fontFamily: fonts.regular, fontSize: 13, color: colors.ink, opacity: 0.7 },
-  button: { alignSelf: "flex-start", paddingHorizontal: 16, paddingVertical: 10, borderRadius: radius.pill, backgroundColor: colors.maroon900 },
+  button: { alignSelf: "flex-start", paddingHorizontal: 16, paddingVertical: 10, borderRadius: radius.pill, backgroundColor: colors.page },
   buttonText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   notification: { flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: radius.card, backgroundColor: colors.white, borderWidth: 1, borderColor: withAlpha(colors.black, 0.08) },
-  appIcon: { width: 32, height: 32, borderRadius: radius.chip, alignItems: "center", justifyContent: "center", backgroundColor: colors.maroon900 },
+  appIcon: { width: 32, height: 32, borderRadius: radius.chip, alignItems: "center", justifyContent: "center", backgroundColor: colors.page },
   appIconText: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   notificationText: { flex: 1 },
   notificationTitle: { fontFamily: fonts.semibold, fontSize: 15, color: "#151515" },
   notificationBody: { fontFamily: fonts.regular, fontSize: 14, color: "#4c4c4c" },
   notificationTime: { fontFamily: fonts.regular, fontSize: 12, color: "#4c4c4c", alignSelf: "flex-start" },
-  profile: { flex: 1, backgroundColor: colors.maroon900, paddingHorizontal: 16 },
+  profile: { flex: 1, backgroundColor: colors.page, paddingHorizontal: 16 },
   back: { paddingVertical: 10 },
   backText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
   profileHead: { alignItems: "center", gap: 6, marginTop: 12 },
@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
   liveRing: { position: "absolute", top: -5, left: -5, right: -5, bottom: -5, borderRadius: 47, borderWidth: 3, borderColor: colors.liveRed },
   // 8px further right (owner 2026-12-07); fixed height + centered both ways so LIVE sits dead center in the box.
   liveBadge: { position: "absolute", right: -20, bottom: -4, height: 24, paddingHorizontal: 9, borderRadius: 7, alignItems: "center", justifyContent: "center",
-    backgroundColor: colors.liveRed, borderWidth: 2, borderColor: colors.maroon900 },
+    backgroundColor: colors.liveRed, borderWidth: 2, borderColor: colors.page },
   // Centered for real (owner 2026-12-07): no lineHeight (a short one pushed the word to the top), so Spectral Bold's
   // natural 19.8pt line (1059 up / 463 down per 1000 at 13pt) fills the box's 20pt inside; its capitals (660 tall) then
   // sit 0.4pt above the middle, so a half-point nudge puts LIVE dead center. No letter spacing (it adds space after the
@@ -169,8 +169,8 @@ const styles = StyleSheet.create({
     transform: [{ translateY: 0.5 }] },
   hintLight: { marginTop: 24, textAlign: "center", fontFamily: fonts.regular, fontSize: 13, color: colors.searchMuted },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.maroon900 },
-  chipOn: { backgroundColor: colors.maroon900 },
-  chipText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.maroon900 },
+  chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.page },
+  chipOn: { backgroundColor: colors.page },
+  chipText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.page },
   chipTextOn: { color: colors.cream },
 });

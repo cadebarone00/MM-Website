@@ -77,13 +77,13 @@ export function MatchReplay({ card, names, paint, selected, onSelect }: {
 
 const styles = StyleSheet.create({
   box: { padding: 16, gap: 8 }, heading: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
-  eyebrow: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1.5 },
-  title: { fontFamily: fonts.semibold, fontSize: 24 }, caption: { fontFamily: fonts.capsSemibold, fontSize: 12 },
+  eyebrow: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.5 },
+  title: { fontFamily: fonts.semibold, fontSize: 24 }, caption: { fontFamily: fonts.semibold, fontSize: 12 },
   legend: { flexDirection: "row", gap: 12 }, axis: { flexDirection: "row", justifyContent: "space-between" },
-  baseline: { position: "absolute", top: 62, left: 3, fontFamily: fonts.capsSemibold, fontSize: 10 },
-  controls: { flexDirection: "row", gap: 8 }, control: { fontFamily: fonts.capsSemibold, fontSize: 13 },
+  baseline: { position: "absolute", top: 62, left: 3, fontFamily: fonts.semibold, fontSize: 10 },
+  controls: { flexDirection: "row", gap: 8 }, control: { fontFamily: fonts.semibold, fontSize: 13 },
   button: { flex: 1, minHeight: 44, borderWidth: 1, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   strip: { flexDirection: "row", flexWrap: "wrap", gap: 4 },
   tile: { width: "10%", flexGrow: 1, minHeight: 48, borderWidth: 1, borderRadius: 5, alignItems: "center", paddingTop: 3 },
-  number: { fontFamily: fonts.capsBold, fontSize: 11 }, result: { alignSelf: "stretch", alignItems: "center", justifyContent: "center", minHeight: 24, marginTop: 3 },
+  number: { fontFamily: fonts.bold, fontSize: 11 }, result: { alignSelf: "stretch", alignItems: "center", justifyContent: "center", minHeight: 24, marginTop: 3 },
 });

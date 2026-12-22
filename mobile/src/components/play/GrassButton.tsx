@@ -58,7 +58,7 @@ export function GrassButton({ label, tone, onPress, disabled = false, accessibil
 
 const LOOKS = {
   gold: { face: [colors.goldBright, colors.gold] as [string, string], side: ["#c9bc7c", "#8a7d45", "#5e5530"] as [string, string, string], text: colors.ink },
-  green: { face: [colors.maroon500, colors.maroon700] as [string, string], side: ["#1f5a42", "#123a2a", "#0a2419"] as [string, string, string], text: colors.white },
+  green: { face: [colors.control, colors.raised] as [string, string], side: ["#1f5a42", "#123a2a", "#0a2419"] as [string, string, string], text: colors.white },
 };
 
 const FACE = 60;
@@ -90,6 +90,6 @@ const styles = StyleSheet.create({
   // Soft blurred shadow, tucked in so its blur never spills past the slab's bottom corners (that made them look flared).
   shadow: { position: "absolute", left: 14, right: 14, top: EDGE + HOVER + 4, height: FACE - 10, borderRadius: RADIUS + 4,
     backgroundColor: withAlpha(colors.black, 0.24), shadowColor: colors.black, shadowOpacity: 0.55, shadowRadius: 6, shadowOffset: { width: 0, height: 0 } },
-  // Our font (Spectral) in caps — Barlow is only for tiny labels (owner font rule).
+  // Our font (Spectral) in caps (owner font rule: Spectral everywhere).
   text: { fontFamily: fonts.bold, fontSize: 30, letterSpacing: 3 },
 });

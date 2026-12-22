@@ -24,7 +24,7 @@ export function FeedbackForm({ onBack }: { onBack: () => void }) {
     if (result.ok) { setMessage(""); setNotice("Thank you for your feedback."); }
     else setNotice(result.error || "Couldn't send feedback. Please try again.");
   }
-  return <SafeAreaView style={[styles.page, { backgroundColor: tripColors.maroon900 }]} edges={["top", "bottom"]}>
+  return <SafeAreaView style={[styles.page, { backgroundColor: tripColors.page }]} edges={["top", "bottom"]}>
     <View style={styles.gutter}><PageHeader title={inbox ? "Feedback Inbox" : "Feedback"} back onBack={inbox ? () => setInbox(false) : onBack} tone="dark" /></View>
     <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">

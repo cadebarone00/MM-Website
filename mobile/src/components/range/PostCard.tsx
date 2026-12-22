@@ -22,21 +22,21 @@ export function PostCard({ post, onOpen }: { post: RibbonPost; onOpen: () => voi
       </View>
       <View style={styles.open}>
         <Text style={styles.openText}>{cardAction(post)}</Text>
-        <SymbolView name="arrow.right" size={12} tintColor={colors.maroon950} />
+        <SymbolView name="arrow.right" size={12} tintColor={colors.page} />
       </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { height: 230, borderRadius: radius.card, overflow: "hidden", backgroundColor: colors.maroon900, justifyContent: "flex-end" },
+  card: { height: 230, borderRadius: radius.card, overflow: "hidden", backgroundColor: colors.page, justifyContent: "flex-end" },
   pressed: { opacity: 0.9 },
-  videoTile: { alignItems: "center", justifyContent: "center", backgroundColor: colors.maroon700 },
+  videoTile: { alignItems: "center", justifyContent: "center", backgroundColor: colors.raised },
   text: { padding: 16, paddingBottom: 54, gap: 4 },
-  kicker: { fontFamily: fonts.capsSemibold, fontSize: 10, letterSpacing: 1.4, color: colors.avatarGold },
+  kicker: { fontFamily: fonts.semibold, fontSize: 10, letterSpacing: 1.4, color: colors.avatarGold },
   title: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 26, color: colors.cream },
   quick: { fontFamily: fonts.semibold, fontSize: 18, lineHeight: 24, color: colors.cream },
   summary: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 19, color: colors.boardInk },
   open: { position: "absolute", left: 16, bottom: 14, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: colors.homeCream },
-  openText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.maroon950 },
+  openText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.page },
 });

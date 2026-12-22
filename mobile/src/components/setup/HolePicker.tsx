@@ -33,5 +33,5 @@ const styles = StyleSheet.create({
   holeOn: { backgroundColor: colors.gold, borderColor: colors.gold },
   number: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
   par: { fontFamily: fonts.regular, fontSize: 10, color: colors.cream, opacity: 0.8 },
-  textOn: { color: colors.maroon900, opacity: 1 },
+  textOn: { color: colors.page, opacity: 1 },
 });

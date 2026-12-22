@@ -54,7 +54,7 @@ export const SettingsText = ({ children }: { children: ReactNode }) => <Text sty
 
 const styles = StyleSheet.create({
   section: { gap: 8 },
-  title: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 1.4, color: colors.gold },
+  title: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 1.4, color: colors.gold },
   row: { minHeight: minTap, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   rowLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.wizardLine },
   pressed: { opacity: 0.7 },

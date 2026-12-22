@@ -66,7 +66,7 @@ const styles = StyleSheet.create({
   follow: { minHeight: 36, paddingHorizontal: 16, justifyContent: "center", borderRadius: radius.pill, borderWidth: 1, borderColor: colors.goldBright },
   following: { backgroundColor: colors.goldBright },
   followText: { fontFamily: fonts.bold, fontSize: 14, color: colors.goldBright },
-  followingText: { color: colors.maroon900 },
+  followingText: { color: colors.page },
   page: { flex: 1, backgroundColor: colors.darkBackground }, header: { flexDirection: "row", alignItems: "center", paddingHorizontal: gutter, minHeight: 64 },
   back: { width: 44, height: 44, justifyContent: "center" }, backText: { color: colors.cream, fontSize: 36 }, title: { color: colors.cream, fontFamily: fonts.bold, fontSize: 24 },
   content: { padding: gutter, gap: 16 }, search: { minHeight: 48, borderColor: colors.wizardLine, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 14, color: colors.cream, fontFamily: fonts.regular },

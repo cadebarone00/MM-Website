@@ -37,7 +37,7 @@ export function SlideToSubmit({ label, disabled = false, onSubmit }: { label: st
     onAccessibilityTap={() => void submit()} style={[styles.track, disabled && { opacity: 0.5 }]}>
     <Animated.View pointerEvents="none" style={[styles.fill, { width: Animated.add(x, THUMB + PAD * 2) }]} />
     <Animated.Text pointerEvents="none" numberOfLines={1} style={[styles.label, { opacity: x.interpolate({ inputRange: [0, end * 0.6], outputRange: [1, 0], extrapolate: "clamp" }) }]}>{label}</Animated.Text>
-    <Animated.View pointerEvents="none" style={[styles.thumb, { transform: [{ translateX: x }] }]}><SymbolView name="chevron.right.2" size={17} weight="bold" tintColor={tripColors.maroon900} /></Animated.View>
+    <Animated.View pointerEvents="none" style={[styles.thumb, { transform: [{ translateX: x }] }]}><SymbolView name="chevron.right.2" size={17} weight="bold" tintColor={tripColors.page} /></Animated.View>
   </View>;
 }
 

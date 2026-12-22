@@ -7,11 +7,11 @@ import { colors, fonts, radius, withAlpha } from "~/lib/theme.ts";
 
 /** A search row's end (website ProfileSearch friendButton): ✓ Friends · Requested · Accept · Add. */
 export function RowFriendButton({ relation, busy, onAdd }: { relation: Relation; busy: boolean; onAdd: () => void }) {
-  if (relation === "friends") return <View style={[styles.badge, styles.badgeFriends]}><SymbolView name="checkmark" size={12} tintColor={colors.maroon900} /><Text style={styles.badgeText}>Friends</Text></View>;
+  if (relation === "friends") return <View style={[styles.badge, styles.badgeFriends]}><SymbolView name="checkmark" size={12} tintColor={colors.page} /><Text style={styles.badgeText}>Friends</Text></View>;
   if (relation === "requested") return <View style={styles.badge}><Text style={styles.badgeTextLight}>Requested</Text></View>;
   return (
     <Pressable accessibilityRole="button" disabled={busy} onPress={() => { Haptics.selectionAsync().catch(() => {}); onAdd(); }} style={[styles.add, busy && styles.off]}>
-      {busy ? <ActivityIndicator size="small" color={colors.maroon900} /> : <Text style={styles.addText}>{relation === "incoming" ? "Accept" : "Add"}</Text>}
+      {busy ? <ActivityIndicator size="small" color={colors.page} /> : <Text style={styles.addText}>{relation === "incoming" ? "Accept" : "Add"}</Text>}
     </Pressable>
   );
 }
@@ -41,7 +41,7 @@ export function FriendToggle({ profileId, initial, tripMate, compact = false, st
         style={[styles.toggle, compact && styles.toggleCompact, on && styles.toggleOn]}>
         {busy ? <ActivityIndicator size="small" color={colors.cream} /> : (
           <>
-            <SymbolView name={on ? "person.fill.checkmark" : relation === "requested" ? "clock" : "person.badge.plus"} size={compact ? 12 : 15} tintColor={on ? colors.maroon900 : colors.cream} />
+            <SymbolView name={on ? "person.fill.checkmark" : relation === "requested" ? "clock" : "person.badge.plus"} size={compact ? 12 : 15} tintColor={on ? colors.page : colors.cream} />
             <Text style={[styles.toggleText, compact && styles.textCompact, on && styles.toggleTextOn]} numberOfLines={1} adjustsFontSizeToFit>{friendLabel(relation)}</Text>
           </>
         )}
@@ -56,15 +56,15 @@ const styles = StyleSheet.create({
   off: { opacity: 0.5 },
   badge: { minHeight: 32, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: colors.searchField },
   badgeFriends: { backgroundColor: colors.avatarGold },
-  badgeText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.maroon900 },
+  badgeText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.page },
   badgeTextLight: { fontFamily: fonts.semibold, fontSize: 13, color: colors.searchMuted },
   add: { minHeight: 32, minWidth: 64, alignItems: "center", justifyContent: "center", paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.goldBright },
-  addText: { fontFamily: fonts.bold, fontSize: 13, color: colors.maroon900 },
+  addText: { fontFamily: fonts.bold, fontSize: 13, color: colors.page },
   toggle: { minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 10, backgroundColor: withAlpha(colors.cream, 0.12) },
   toggleOn: { backgroundColor: colors.avatarGold },
   toggleText: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
   toggleCompact: { minHeight: 32, gap: 4, paddingHorizontal: 4 },
   textCompact: { fontSize: 12 },
-  toggleTextOn: { color: colors.maroon900 },
+  toggleTextOn: { color: colors.page },
   problem: { marginTop: 4, fontFamily: fonts.regular, fontSize: 12, color: colors.errorOnMaroon },
 });

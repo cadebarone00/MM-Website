@@ -8,7 +8,7 @@ import { colors, fonts } from "~/lib/theme.ts";
 export function BalataBoardBanner({ side }: { side: "left" | "right" }) {
   const left = side === "left";
   return (
-    <View accessible accessibilityLabel={left ? "Balata" : "Golf"} style={[styles.panel, { backgroundColor: left ? "#173e2f" : colors.maroon500 }]}>
+    <View accessible accessibilityLabel={left ? "Balata" : "Golf"} style={[styles.panel, { backgroundColor: left ? "#173e2f" : colors.control }]}>
       <BannerText side={side} color={colors.white} text={left ? "Balata" : "Golf"} />
     </View>
   );

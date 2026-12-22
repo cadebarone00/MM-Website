@@ -26,7 +26,7 @@ const DraggingContext = createContext(false);
 
 export function TeamDragArea({ children }: { children: ReactNode }) {
   // Base color follows the trip (green, or maroon on Maroon Masters); gold and ivory are shared.
-  const page = { backgroundColor: useTripColors().maroon900 };
+  const page = { backgroundColor: useTripColors().page };
   const root = useRef<ComponentRef<typeof View>>(null);
   const ghost = useRef(new Animated.ValueXY()).current;
   const now = useRef<{ drag: Drag | null; over: DropTeam | undefined; holding: boolean; finger: { x: number; y: number }; from: { x: number; y: number }; moved: boolean }>({ drag: null, over: undefined, holding: false, finger: { x: 0, y: 0 }, from: { x: 0, y: 0 }, moved: false }).current;
@@ -131,8 +131,8 @@ const styles = StyleSheet.create({
   boxName: { textAlign: "center", fontFamily: fonts.bold, fontSize: 20 },
   current: { opacity: 0.35 },
   on: { borderColor: colors.goldBright, transform: [{ scale: 1.04 }] },
-  off: { position: "absolute", left: gutter, right: gutter, height: OFF, alignItems: "center", justifyContent: "center", borderRadius: 16, borderWidth: 3, borderColor: withAlpha(colors.gold, 0.4), backgroundColor: colors.maroon900 },
+  off: { position: "absolute", left: gutter, right: gutter, height: OFF, alignItems: "center", justifyContent: "center", borderRadius: 16, borderWidth: 3, borderColor: withAlpha(colors.gold, 0.4), backgroundColor: colors.page },
   offText: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
-  ghost: { position: "absolute", left: 0, top: 0, width: GHOST, height: 46, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.goldBright, backgroundColor: colors.maroon900 },
+  ghost: { position: "absolute", left: 0, top: 0, width: GHOST, height: 46, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.goldBright, backgroundColor: colors.page },
   ghostName: { flex: 1, fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
 });

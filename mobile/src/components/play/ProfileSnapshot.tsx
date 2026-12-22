@@ -74,6 +74,6 @@ const styles = StyleSheet.create({
   username: { fontFamily: fonts.regular, fontSize: 13, color: colors.avatarGold },
   stats: { flexDirection: "row", alignItems: "center", gap: 12 },
   stat: { alignItems: "center", gap: 4, minWidth: 30 },
-  statLabel: { fontFamily: fonts.capsSemibold, fontSize: 10, color: colors.avatarGold },
+  statLabel: { fontFamily: fonts.semibold, fontSize: 10, color: colors.avatarGold },
   statValue: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
 });

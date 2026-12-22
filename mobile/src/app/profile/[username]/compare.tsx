@@ -69,7 +69,7 @@ export default function HeadToHead() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   gutter: { paddingHorizontal: gutter },
   content: { paddingHorizontal: gutter, paddingBottom: 120, paddingTop: 8 },
   loading: { marginTop: 40 },
@@ -78,7 +78,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   row: { flexDirection: "row", alignItems: "center" },
   line: { paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.cream, 0.15) },
-  who: { width: 90, fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 1.2, color: colors.avatarGold, paddingBottom: 8 },
+  who: { width: 90, fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 1.2, color: colors.avatarGold, paddingBottom: 8 },
   left: { textAlign: "left" },
   right: { textAlign: "right" },
   label: { flex: 1, textAlign: "center", fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },

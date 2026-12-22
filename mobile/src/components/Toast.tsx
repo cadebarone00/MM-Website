@@ -85,7 +85,7 @@ export function ToastHost({ base = false }: { base?: boolean } = {}) {
 const styles = StyleSheet.create({
   wrap: { position: "absolute", left: gutter, right: gutter, alignItems: "center", zIndex: 100, elevation: 30 },
   toast: { maxWidth: 420, minHeight: 44, paddingHorizontal: 18, paddingVertical: 11, borderRadius: radius.toast, justifyContent: "center",
-    backgroundColor: colors.maroon700, borderWidth: 1, borderColor: withAlpha(colors.avatarGold, 0.45),
+    backgroundColor: colors.raised, borderWidth: 1, borderColor: withAlpha(colors.avatarGold, 0.45),
     shadowColor: colors.black, shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 6 } },
   text: { textAlign: "center", fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
 });

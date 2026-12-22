@@ -545,7 +545,7 @@ function BalataLiveSettings({ trip, onChanged }: { trip: SavedGolfTrip; onChange
       {LIVE_VISIBILITIES.map((v) => <Pressable key={v} accessibilityRole="radio" accessibilityState={{ checked: live.visibility === v }} onPress={() => void saveLive({ ...live, visibility: v })} style={[styles.option, live.visibility === v && styles.optionOn]}>
         <Text style={styles.optionTitle}>{LIVE_VISIBILITY_COPY[v].label}</Text><Text style={styles.muted}>{LIVE_VISIBILITY_COPY[v].detail}</Text></Pressable>)}
       <Toggle label="Players can share the link" value={live.playersCanShare} onChange={(playersCanShare) => void saveLive({ ...live, playersCanShare })} disabled={live.visibility === "private"} />
-      {watchCode && canShareLiveLink(live, true) && <Pressable accessibilityRole="button" onPress={() => void shareLink({ url: shareUrl(tapInPath(watchCode) ?? ""), text: "Follow along on Balata Live" })} style={[styles.button, styles.shareInline]}><SymbolView name={SHARE_ICON} size={17} weight="semibold" tintColor={colors.maroon900} /><Text style={styles.buttonText}>Share the live link</Text></Pressable>}
+      {watchCode && canShareLiveLink(live, true) && <Pressable accessibilityRole="button" onPress={() => void shareLink({ url: shareUrl(tapInPath(watchCode) ?? ""), text: "Follow along on Balata Live" })} style={[styles.button, styles.shareInline]}><SymbolView name={SHARE_ICON} size={17} weight="semibold" tintColor={colors.page} /><Text style={styles.buttonText}>Share the live link</Text></Pressable>}
     </Section>
     {!!message && <Text style={styles.status} accessibilityRole="alert">{message}</Text>}
   </>;
@@ -693,7 +693,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   compTitle: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.6, color: colors.tripGold },
   compValue: { fontFamily: fonts.bold, fontSize: 16, color: colors.white },
   compOff: { color: colors.boardInk },
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   header: { flexDirection: "row", alignItems: "center", paddingHorizontal: gutter, minHeight: 52 },
   back: { width: minTap, height: minTap, justifyContent: "center" },
   backText: { fontFamily: fonts.regular, fontSize: 34, color: colors.cream, marginTop: -4 },
@@ -717,7 +717,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   // Players have no Edit button above it, so the name still moves down a bit for them too.
   tripIdentityLower: { marginTop: 20 },
   detailsPopupBackdrop: { flex: 1, justifyContent: "center", paddingHorizontal: gutter, backgroundColor: colors.sheetBackdrop },
-  detailsPopup: { padding: 16, gap: 8, borderRadius: radius.sheet, backgroundColor: colors.maroon900, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: withAlpha(colors.cream, 0.14) },
+  detailsPopup: { padding: 16, gap: 8, borderRadius: radius.sheet, backgroundColor: colors.page, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: withAlpha(colors.cream, 0.14) },
   detailsPopupTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream, textAlign: "center" },
   detailsPopupDone: { minHeight: 46, borderRadius: radius.control, alignItems: "center", justifyContent: "center", backgroundColor: colors.wizardFill },
   detailsPopupDoneText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.goldBright },
@@ -750,7 +750,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   competitionCustomize: { marginTop: 12, minHeight: 36, borderRadius: radius.predict, alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.wizardMuted },
   competitionCustomizeOn: { backgroundColor: colors.goldBright, borderColor: colors.goldBright },
   competitionCustomizeText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
-  competitionCustomizeTextOn: { color: colors.maroon900 },
+  competitionCustomizeTextOn: { color: colors.page },
   competitionFeatureLabel: { gap: 4 },
   competitionFeatureTitle: { fontFamily: fonts.semibold, fontSize: 17, lineHeight: 22, color: colors.cream },
   competitionFeatureDetail: { fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted },
@@ -764,7 +764,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   section: { gap: 6, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.wizardLine },
   borderless: { borderBottomWidth: 0 },
   playersOverview: { padding: 16, gap: 8 },
-  sectionTitle: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 1.1, color: colors.gold },
+  sectionTitle: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 1.1, color: colors.gold },
   membersHeading: { fontSize: 14 },
   teamNameInput: { fontFamily: fonts.bold, fontSize: 19, color: colors.avatarGold, borderBottomWidth: 1, borderBottomColor: colors.avatarGold, paddingVertical: 2, marginTop: 12 },
   sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
@@ -806,7 +806,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   dropdownDivider: { borderTopWidth: 1, borderTopColor: colors.boardBorder },
   dropdownText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
   memberName: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
-  badge: { fontFamily: fonts.capsSemibold, fontSize: 10, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
+  badge: { fontFamily: fonts.semibold, fontSize: 10, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
   row: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
   small: { minHeight: 34, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorder, justifyContent: "center" },
   shareInline: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },

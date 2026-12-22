@@ -44,7 +44,7 @@ export const sheetOptions: ScreenOptions = {
   sheetGrabberVisible: false,
   sheetCornerRadius: 24,
   headerShown: false,
-  contentStyle: { backgroundColor: colors.maroon900 },
+  contentStyle: { backgroundColor: colors.page },
 };
 
 const styles = StyleSheet.create({

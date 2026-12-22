@@ -72,12 +72,12 @@ export function PredictIntro({ tripId, enabled }: { tripId: string; enabled: boo
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: withAlpha(colors.black, 0.6), alignItems: "center", justifyContent: "center", padding: 24 },
-  card: { width: "100%", maxWidth: 380, backgroundColor: colors.maroon900, borderRadius: radius.predict, borderWidth: 1, borderColor: "rgba(212,175,55,0.45)", padding: 22, gap: 14 },
+  card: { width: "100%", maxWidth: 380, backgroundColor: colors.page, borderRadius: radius.predict, borderWidth: 1, borderColor: "rgba(212,175,55,0.45)", padding: 22, gap: 14 },
   kicker: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 2, color: colors.goldBright, textAlign: "center" },
   title: { fontFamily: fonts.bold, fontSize: 24, color: colors.cream, textAlign: "center" },
   list: { gap: 12, marginTop: 4 },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
   text: { flex: 1, fontFamily: fonts.regular, fontSize: 15, color: colors.cream },
   button: { marginTop: 6, backgroundColor: colors.goldBright, borderRadius: radius.pill, paddingVertical: 14, alignItems: "center" },
-  buttonText: { fontFamily: fonts.bold, fontSize: 16, color: colors.maroon900 },
+  buttonText: { fontFamily: fonts.bold, fontSize: 16, color: colors.page },
 });

@@ -62,7 +62,7 @@ function Note({ title, body, action, onAction }: { title: string; body: string; 
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   header: { position: "absolute", top: 0, left: 0, right: 0, paddingHorizontal: gutter },
   aim: { position: "absolute", alignSelf: "center", top: "30%", width: 240, height: 240, borderRadius: radius.sheet, borderWidth: 3, borderColor: colors.goldBright },
   hint: { position: "absolute", alignSelf: "center", top: "30%", marginTop: 256, fontFamily: fonts.semibold, fontSize: 16, color: colors.searchInk },
@@ -70,5 +70,5 @@ const styles = StyleSheet.create({
   noteTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.goldBright, textAlign: "center" },
   noteBody: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 22, color: colors.searchInk, textAlign: "center" },
   noteButton: { alignSelf: "center", marginTop: 8, minHeight: 44, paddingHorizontal: 22, justifyContent: "center", borderRadius: radius.pill, backgroundColor: colors.goldBright },
-  noteButtonText: { fontFamily: fonts.bold, fontSize: 15, color: colors.maroon900 },
+  noteButtonText: { fontFamily: fonts.bold, fontSize: 15, color: colors.page },
 });

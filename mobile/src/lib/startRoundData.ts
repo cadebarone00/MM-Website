@@ -78,7 +78,7 @@ export function playStartRoundData({ setup, me, partner, host, photos }: {
 export function sampleStartRoundData(kind: StartRoundKind, round: "stroke" | "1v1" | "2v2", attesting: boolean, scoring: "everyone" | "keeper" | "keeperOther" = "everyone"): StartRoundData {
   const match = round !== "stroke", two = round === "2v2";
   // The sample trip is The Maroon Masters (its Maroon team keeps maroon); everything else is the green app's dark green
-  // (colors.maroon700, typed here so this sample stays free of app imports for its test).
+  // (colors.raised, typed here so this sample stays free of app imports for its test).
   const teamColor = kind === "trip" ? "#500001" : "#174d39";
   const me: StartRoundPlayer = { name: "Cade Barone", line: kind === "play" ? "Host · Blue tees" : "Maroon · Blue tees", teeTime: kind === "play" ? "Now" : "8:30", hole: "1", color: teamColor };
   const marking: StartRoundPlayer = { name: "Cam Latto", line: kind === "play" ? "Your attest partner · Blue tees" : "White · Blue tees", teeTime: kind === "play" ? "Now" : "8:30", hole: "1" };

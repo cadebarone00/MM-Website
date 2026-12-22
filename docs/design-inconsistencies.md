@@ -19,13 +19,13 @@
 - 5 (Maroon Masters mod): every screen inside a trip now follows it. Team Drag and the Match Selection slide bar were fixed 2026-12-22. Since gold and ivory are shared, only base colours differ. TripRecords, TripArchive, TripOnboarding, BuilderFields, TripInviteCard, ImportHandEntry and ImportScorecard show before or outside a trip, so green is correct there.
 - 8 (errors): fixed 2026-12-22. The banner (toast) now shows on top of open sheets: every SlideUp and AppModal has its own host, and only the top one draws. 20 raw Modals now go through AppModal. About 75 error pop-ups are banners now. Pop-ups stay only for choices, long lists, an OK that does something, and text longer than 2 lines.
 - 10 (type scale): `textSize` exists for new work. The owner-tuned in-between sizes stay.
-- 11 (Barlow): not touched. It needs an owner decision.
+- 11 (Barlow): fixed 2026-12-22. The owner chose Spectral everywhere; Barlow is retired in the app and no longer loaded.
 - 18 (website default scheme): still "maroon". Flipping it would recolour the Maroon Masters and legacy pages. It needs a generated maroon rule and a data decision first.
 
 - Website gold: fixed 2026-12-22. One brass gold on the site, emails, notifications and the lock-screen widget, same as the app.
 
 **Still open:**
-- 13 (maroon token names).
+- 13: fixed 2026-12-22. maroon900/950 → `page`, maroon700 → `raised`, maroon500 → `control` (433 uses). This is ready for team palettes.
 - 14 (unused cream sheet tokens).
 - 15 (`GoldBox` and the unused `HangingPanel`; deleting a saved style needs an owner OK).
 - A few colours with no exact token: the disabled Finish grey `#a9a9a9`, the TripVenue picture maroons, the TripStats box maroons.

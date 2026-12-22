@@ -128,7 +128,7 @@ export default function ProfileSearch() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   top: { paddingHorizontal: gutter },
   content: { paddingHorizontal: gutter, paddingBottom: 140 },
   heading: { marginTop: 18, marginBottom: 6, fontFamily: fonts.bold, fontSize: 16, color: colors.searchInk },
@@ -137,6 +137,6 @@ const styles = StyleSheet.create({
   clearText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.avatarGold },
   answers: { flexDirection: "row", alignItems: "center", gap: 6 },
   accept: { minHeight: 32, paddingHorizontal: 14, justifyContent: "center", borderRadius: radius.pill, backgroundColor: colors.goldBright },
-  acceptText: { fontFamily: fonts.bold, fontSize: 13, color: colors.maroon900 },
+  acceptText: { fontFamily: fonts.bold, fontSize: 13, color: colors.page },
   decline: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
 });

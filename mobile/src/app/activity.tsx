@@ -76,14 +76,14 @@ export default function YourActivity() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   gutter: { paddingHorizontal: gutter },
   content: { paddingHorizontal: gutter, paddingBottom: 120, paddingTop: 8 },
   quiet: { marginTop: 40, textAlign: "center", fontFamily: fonts.regular, fontSize: 15, color: colors.searchMuted },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: withAlpha(colors.cream, 0.15) },
   pressed: { opacity: 0.7 },
   badge: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: withAlpha(colors.gold, 0.6), alignItems: "center", justifyContent: "center" },
-  badgeText: { fontFamily: fonts.capsBold, fontSize: 13, color: colors.avatarGold },
+  badgeText: { fontFamily: fonts.bold, fontSize: 13, color: colors.avatarGold },
   flex: { flex: 1 },
   title: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   label: { marginTop: 2, fontFamily: fonts.regular, fontSize: 13, color: withAlpha(colors.cream, 0.65) },

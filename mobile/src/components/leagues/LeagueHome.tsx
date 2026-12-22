@@ -163,8 +163,8 @@ const styles = StyleSheet.create({
   boardBottom: { height: 110 },
   slide: { height: 74, paddingHorizontal: 14, justifyContent: "center", gap: 4 },
   slideHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
-  slideKind: { flexShrink: 1, fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1.1, textTransform: "uppercase", color: colors.tripLabel },
-  slideStatus: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1.1, textTransform: "uppercase", color: colors.tripGold },
+  slideKind: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.1, textTransform: "uppercase", color: colors.tripLabel },
+  slideStatus: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.1, textTransform: "uppercase", color: colors.tripGold },
   slideWhen: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 19, color: colors.cream },
   slideDetail: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.cream, 0.65) },
   dots: { height: 16, marginTop: 8, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6 },
@@ -187,6 +187,6 @@ const styles = StyleSheet.create({
   handicap: { fontFamily: fonts.semibold, fontSize: 12, color: withAlpha(colors.white, 0.6) },
   compCard: { marginTop: 12, gap: 8 },
   fact: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 12 },
-  factLabel: { fontFamily: fonts.capsBold, fontSize: 12, lineHeight: 16, letterSpacing: 1.4, textTransform: "uppercase", color: colors.tripLabel },
+  factLabel: { fontFamily: fonts.bold, fontSize: 12, lineHeight: 16, letterSpacing: 1.4, textTransform: "uppercase", color: colors.tripLabel },
   factValue: { flexShrink: 1, textAlign: "right", fontFamily: fonts.bold, fontSize: 12, lineHeight: 16, color: colors.tripInk },
 });

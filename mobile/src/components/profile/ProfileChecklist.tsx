@@ -19,7 +19,7 @@ export function ProfileChecklist({ profile, friends }: { profile: ProfileModel; 
     <Text accessibilityRole="header" style={styles.title}>Get started</Text>
     <Text style={styles.subtitle}>Make the most of your profile</Text>
     {items.map((item) => <Pressable key={item.title} accessibilityRole={item.action ? "button" : "text"} accessibilityLabel={`${item.title}, ${item.done ? "completed" : item.detail}`} disabled={!item.action} onPress={item.action} style={styles.row}>
-      <View style={[styles.circle, item.done && styles.circleDone]}>{item.done && <SymbolView name="checkmark" size={16} tintColor={colors.maroon900} />}</View>
+      <View style={[styles.circle, item.done && styles.circleDone]}>{item.done && <SymbolView name="checkmark" size={16} tintColor={colors.page} />}</View>
       <View style={styles.copy}><Text style={styles.label}>{item.title}</Text><Text style={styles.detail}>{item.detail}</Text></View>
       {item.action && <SymbolView name="chevron.right" size={18} tintColor={colors.wizardMuted} />}
     </Pressable>)}

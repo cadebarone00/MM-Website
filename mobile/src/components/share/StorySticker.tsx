@@ -18,7 +18,7 @@ export function StorySticker({ data }: { data: StickerOnly }) {
   const colors = useTripColors();
   const stripe = [data.teams[0].color, data.teams[1].color];
   return (
-    <View style={[styles.card, { backgroundColor: colors.maroon900, borderColor: colors.tripBorder }]} collapsable={false}>
+    <View style={[styles.card, { backgroundColor: colors.page, borderColor: colors.tripBorder }]} collapsable={false}>
       <View style={styles.stripe}>
         <View style={[styles.stripeHalf, { backgroundColor: stripe[0] }]} />
         <View style={[styles.stripeHalf, { backgroundColor: stripe[1] }]} />
@@ -73,8 +73,8 @@ const styles = StyleSheet.create({
   stripe: { flexDirection: "row", height: 6 },
   stripeHalf: { flex: 1 },
   body: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12, alignItems: "center" },
-  eyebrow: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1.6, textAlign: "center" },
-  caps: { fontFamily: fonts.capsSemibold, fontSize: 10, letterSpacing: 1.2, marginTop: 2 },
+  eyebrow: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.6, textAlign: "center" },
+  caps: { fontFamily: fonts.semibold, fontSize: 10, letterSpacing: 1.2, marginTop: 2 },
   date: { fontFamily: fonts.regular, fontSize: 14, color: white(0.72), textAlign: "center", marginTop: 2 },
   matchRow: { flexDirection: "row", alignItems: "center", alignSelf: "stretch", marginTop: 14, gap: 10 },
   side: { flex: 1, minWidth: 0 },

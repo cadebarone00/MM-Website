@@ -93,11 +93,11 @@ const styles = StyleSheet.create({
   text: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.cream },
   bold: { fontFamily: fonts.bold },
   status: { fontFamily: fonts.semibold, fontSize: 14, color: colors.searchFaint },
-  input: { color: colors.maroon900, backgroundColor: colors.white, borderRadius: 10, paddingHorizontal: 12, minHeight: minTap - 4, fontFamily: fonts.regular, fontSize: 16 },
+  input: { color: colors.page, backgroundColor: colors.white, borderRadius: 10, paddingHorizontal: 12, minHeight: minTap - 4, fontFamily: fonts.regular, fontSize: 16 },
   buttons: { flexDirection: "row", gap: 8 },
   button: { flex: 1, minHeight: minTap - 4, borderRadius: 10, borderWidth: 1, borderColor: colors.searchFaint, alignItems: "center", justifyContent: "center" },
   accept: { backgroundColor: colors.cream, borderColor: colors.cream },
   buttonText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
-  acceptText: { color: colors.maroon900 },
+  acceptText: { color: colors.page },
   problem: { fontFamily: fonts.regular, fontSize: 14, color: colors.errorOnMaroon },
 });

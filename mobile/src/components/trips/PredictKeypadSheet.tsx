@@ -46,7 +46,7 @@ export function PredictKeypadSheet({ title, legs, balance, busy, error, format, 
       <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={StyleSheet.absoluteFill} />
       <Animated.View {...drag.bodyPanHandlers} style={{ transform: [{ translateY: drag.y }] }}><SafeAreaView edges={["bottom"]} style={[styles.sheet, glass && styles.glassSheet]} onLayout={(e) => setSheetHeight(e.nativeEvent.layout.height)}>
         {/* Apple Liquid Glass body on iOS 26 (maroon tint); solid maroon elsewhere. */}
-        <GlassBacking radius={34} tint={`${colors.maroon900}cc`} />
+        <GlassBacking radius={34} tint={`${colors.page}cc`} />
         <View style={styles.grabArea} />
         <View style={styles.top}>
           <Text style={styles.title} numberOfLines={1}>{parlay ? `${legs.length}-Leg Parlay` : title}</Text>
@@ -99,7 +99,7 @@ export function PredictKeypadSheet({ title, legs, balance, busy, error, format, 
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   overlay: { flex: 1, justifyContent: "flex-end", backgroundColor: withAlpha(colors.black, 0.5) },
-  sheet: { paddingHorizontal: gutter, paddingBottom: gutter, gap: 10, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, backgroundColor: colors.maroon900, borderTopWidth: 1, borderColor: white(0.12) },
+  sheet: { paddingHorizontal: gutter, paddingBottom: gutter, gap: 10, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, backgroundColor: colors.page, borderTopWidth: 1, borderColor: white(0.12) },
   glassSheet: { backgroundColor: "transparent", borderTopLeftRadius: radius.glassSheet, borderTopRightRadius: radius.glassSheet, overflow: "hidden", borderTopWidth: StyleSheet.hairlineWidth, borderColor: white(0.22) },
   grabArea: { minHeight: 28, alignItems: "center", justifyContent: "center" },
   grab: { width: 36, height: 4, borderRadius: 2, backgroundColor: white(0.3) },
@@ -131,7 +131,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   parlay: { flex: 1, minHeight: 50, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.goldBright, alignItems: "center", justifyContent: "center", paddingHorizontal: 10 },
   parlayText: { fontFamily: fonts.bold, fontSize: 15, color: colors.goldBright },
   place: { flex: 1.4, minHeight: 50, borderRadius: radius.pill, backgroundColor: colors.goldBright, alignItems: "center", justifyContent: "center" },
-  placeText: { fontFamily: fonts.bold, fontSize: 16, color: colors.maroon900 },
+  placeText: { fontFamily: fonts.bold, fontSize: 16, color: colors.page },
 });
 
 const defaultStyles = createStyles(defaultColors);

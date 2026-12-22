@@ -63,7 +63,7 @@ export function TripHomeDrafts({ drafts, hasTeams, isOrganizer, onSettings, onMa
                 {round.key === match.next?.key && !!match.next.blocked && <Text style={styles.muted}>{match.next.blocked}</Text>}
                 {/* Owner 2026-12-16: picked → a plain "Matches Selected" note; the organizer started it → one gold "Match Selection Starting" button for everyone. */}
                 {all.every((r) => r.selected) ? <Text style={styles.selectedNote}>Matches Selected</Text>
-                  : all.some((r) => r.live) ? <Pressable accessibilityRole="button" onPress={() => onRoom("selection", round.key)} style={({ pressed }) => [styles.room, styles.liveRoom, pressed && { opacity: 0.8 }]}><Text style={[styles.roomText, { color: colors.maroon900 }]}>Match Selection Starting</Text></Pressable>
+                  : all.some((r) => r.live) ? <Pressable accessibilityRole="button" onPress={() => onRoom("selection", round.key)} style={({ pressed }) => [styles.room, styles.liveRoom, pressed && { opacity: 0.8 }]}><Text style={[styles.roomText, { color: colors.page }]}>Match Selection Starting</Text></Pressable>
                   : !all.every((r) => r.locked) && <View style={styles.rooms}><Room label="Mock Selection" onPress={() => onRoom("mock", round.key)} /><Room label="Selection Room" onPress={() => onRoom("selection", round.key)} disabled={!canOpen} /></View>}
               </View>;
             })}
@@ -171,7 +171,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   colon: { fontFamily: fonts.bold, fontSize: 22, color: colors.boardGold, marginHorizontal: 4, marginBottom: 14 },
   unit: { alignItems: "center", minWidth: 50 },
   digits: { fontFamily: fonts.bold, fontSize: 26, color: colors.cream, fontVariant: ["tabular-nums"] },
-  unitLabel: { fontFamily: fonts.capsSemibold, fontSize: 10, letterSpacing: 0.8, color: colors.boardGold, textTransform: "uppercase" },
+  unitLabel: { fontFamily: fonts.semibold, fontSize: 10, letterSpacing: 0.8, color: colors.boardGold, textTransform: "uppercase" },
   dots: { flexDirection: "row", justifyContent: "center", gap: 6, marginTop: 8 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.boardInk },
   dotOn: { width: 16, backgroundColor: colors.avatarGold },
@@ -179,7 +179,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   // Inset from the card edges (owner 2026-12-16): side by side cards no longer touch while sliding.
   rooms: { flexDirection: "row", gap: 10, marginTop: 4, marginHorizontal: 18 },
   room: { flex: 1, minHeight: minTap, borderRadius: radius.control, backgroundColor: colors.cream, alignItems: "center", justifyContent: "center" },
-  roomText: { fontFamily: fonts.bold, fontSize: 14, color: colors.maroon900 },
+  roomText: { fontFamily: fonts.bold, fontSize: 14, color: colors.page },
   selectedNote: { fontFamily: fonts.semibold, fontSize: 15, color: colors.gold, textAlign: "center", marginTop: 4 },
   liveRoom: { flex: 0, marginTop: 4, marginHorizontal: 18, backgroundColor: colors.goldBright, borderColor: colors.goldBright },
 });

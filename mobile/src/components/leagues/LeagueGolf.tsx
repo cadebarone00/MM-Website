@@ -48,7 +48,7 @@ const styles = StyleSheet.create({
   pill: { flexDirection: "row", marginTop: 12, paddingHorizontal: gutter - 2 },
   pillTab: { flex: 1, height: 34, marginHorizontal: 2, paddingHorizontal: 4, borderRadius: radius.control, borderWidth: 1.5, borderColor: "transparent", alignItems: "center", justifyContent: "center" },
   pillTabOn: { borderColor: colors.avatarGold, backgroundColor: withAlpha(colors.avatarGold, 0.08) },
-  pillText: { fontFamily: fonts.capsBold, fontSize: 15, color: withAlpha(colors.cream, 0.6) },
+  pillText: { fontFamily: fonts.bold, fontSize: 15, color: withAlpha(colors.cream, 0.6) },
   pillTextOn: { color: colors.avatarGold },
   body: { gap: 12, paddingHorizontal: gutter, paddingTop: 14 },
 });

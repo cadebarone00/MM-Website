@@ -80,7 +80,7 @@ export function StartRoundPage({ data, onStart, onBack, busy = false, problem }:
         {!play ? <View style={styles.gap24} /> : null}
         <LiftedBox outline="none" contentStyle={styles.box}>
           <View style={styles.snapHead}>
-            <View style={styles.badge}><SymbolView name={SNAPSHOT_ICON[data.kind]} size={20} tintColor={colors.maroon900} /></View>
+            <View style={styles.badge}><SymbolView name={SNAPSHOT_ICON[data.kind]} size={20} tintColor={colors.page} /></View>
             <View style={styles.flex}>
               <Text style={styles.snapTitle} numberOfLines={1}>{snapshot.title}</Text>
               {snapshot.subtitle ? <Text style={styles.muted} numberOfLines={1}>{snapshot.subtitle}</Text> : null}
@@ -135,7 +135,7 @@ export function StartRoundPage({ data, onStart, onBack, busy = false, problem }:
         <Pressable accessibilityRole="button" accessibilityState={{ busy }} disabled={busy}
           onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); onStart(); }}
           style={({ pressed }) => [styles.start, pressed && styles.pressed]}>
-          {busy ? <ActivityIndicator color={colors.maroon900} /> : <Text style={styles.startText}>{drill ? "Start Drill" : "Start Round"}</Text>}
+          {busy ? <ActivityIndicator color={colors.page} /> : <Text style={styles.startText}>{drill ? "Start Drill" : "Start Round"}</Text>}
         </Pressable>
       </View>
     </SafeAreaView>
@@ -221,7 +221,7 @@ function PlayerCard({ player, dense = false }: { player: StartRoundPlayer; dense
 
 const styles = StyleSheet.create({
   playStepHeading: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream, textAlign: "center", paddingBottom: 4 },
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   flex: { flex: 1, minWidth: 0 },
   // The greeting sits 32pt lower, 32pt type on ONE line (shrinks to fit a long name; owner 2026-12-08); a short phone gets a little less.
   hiRow: { minHeight: 44, justifyContent: "center", marginTop: 38 },
@@ -261,7 +261,7 @@ const styles = StyleSheet.create({
   teeFill: { flex: 1, borderRadius: 2 },
   gold: { marginTop: 2, fontFamily: fonts.semibold, fontSize: 15, color: colors.goldBright },
   teamNames: { flexDirection: "row", gap: 8 },
-  teamName: { flex: 1, fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 0.8, color: colors.wizardMuted, textTransform: "uppercase" },
+  teamName: { flex: 1, fontFamily: fonts.bold, fontSize: 12, letterSpacing: 0.8, color: colors.wizardMuted, textTransform: "uppercase" },
   teamNameRight: { textAlign: "right" },
   match: { flexDirection: "row", alignItems: "center", gap: 8 },
   // Two 38pt player boxes + the gap, whether 1 or 2 players (1 v 1 centers its one box).
@@ -282,6 +282,6 @@ const styles = StyleSheet.create({
   problem: { textAlign: "center", fontFamily: fonts.semibold, fontSize: 14, color: colors.errorOnMaroon },
   bottom: { paddingHorizontal: gutter, paddingBottom: 6 },
   start: { minHeight: 54, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: colors.gold },
-  startText: { fontFamily: fonts.semibold, fontSize: 17, color: colors.maroon900 },
+  startText: { fontFamily: fonts.semibold, fontSize: 17, color: colors.page },
   pressed: { opacity: 0.85 },
 });

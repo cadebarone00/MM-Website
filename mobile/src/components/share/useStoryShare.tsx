@@ -50,7 +50,7 @@ export function useStoryShare() {
   const toInstagram = async (data: StickerData, fallback?: () => Promise<void>) => {
     let uri: string;
     try { uri = await picture(data); } catch { await sharePicture(data, fallback); return; }
-    const result = await shareToInstagramStory(isFullStory(data) ? { background: uri } : { sticker: uri, fade: stickerBackground(data, colors.maroon900) });
+    const result = await shareToInstagramStory(isFullStory(data) ? { background: uri } : { sticker: uri, fade: stickerBackground(data, colors.page) });
     if (result !== "opened") await sharePicture(data, fallback);
   };
 

@@ -66,7 +66,7 @@ const styles = StyleSheet.create({
   label: { fontFamily: fonts.semibold, fontSize: 13, color: colors.ink },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   chip: { minHeight: 34, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line },
-  chipOn: { backgroundColor: colors.maroon900, borderColor: colors.maroon900 },
+  chipOn: { backgroundColor: colors.page, borderColor: colors.page },
   chipText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.ink },
   chipTextOn: { color: colors.cream },
   page: { backgroundColor: colors.darkBackground, borderRadius: radius.card, overflow: "hidden" },

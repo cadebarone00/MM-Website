@@ -44,7 +44,7 @@ const styles = StyleSheet.create({
   card: { padding: 14, gap: 6, marginTop: 10 },
   row: { flexDirection: "row", alignItems: "center", gap: 10 },
   name: { flex: 1, fontFamily: fonts.bold, fontSize: 17, color: colors.searchInk },
-  status: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1, color: colors.searchMuted },
+  status: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: colors.searchMuted },
   live: { color: colors.goldBright },
   event: { fontFamily: fonts.semibold, fontSize: 14, color: colors.avatarGold },
   where: { fontFamily: fonts.regular, fontSize: 14, color: colors.searchMuted },

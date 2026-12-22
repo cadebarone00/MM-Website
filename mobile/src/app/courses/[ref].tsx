@@ -148,7 +148,7 @@ const styles = StyleSheet.create({
   good: { color: colors.money.up },
   error: { fontFamily: fonts.regular, fontSize: 15, color: colors.error },
   block: { gap: 6, marginTop: 6 },
-  caps: { fontFamily: fonts.capsSemibold, fontSize: 10, letterSpacing: 1.4, color: colors.wizardMuted },
+  caps: { fontFamily: fonts.semibold, fontSize: 10, letterSpacing: 1.4, color: colors.wizardMuted },
   body: { fontFamily: fonts.regular, fontSize: 16, color: colors.cream },
   teeRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.wizardLine },
   card: { borderRadius: radius.control, borderWidth: 1, borderColor: colors.wizardLine, backgroundColor: colors.wizardFill },

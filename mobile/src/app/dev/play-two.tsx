@@ -22,7 +22,7 @@ import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
  */
 const CAM = { profileId: SIM_CAM_ID, name: "Cam Latto", handicap: 8 };
 const PLAYERS: { value: Who; label: string; color: string }[] = [
-  { value: "cade", label: "Cade", color: colors.maroon700 },
+  { value: "cade", label: "Cade", color: colors.raised },
   { value: "cam", label: "Cam", color: "#2f5d8a" },
 ];
 
@@ -87,9 +87,9 @@ function CamHome({ waiting }: { waiting: boolean }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   hidden: { display: "none" },
-  page: { flex: 1, backgroundColor: colors.maroon900 },
-  title: { paddingHorizontal: gutter, paddingVertical: 18, fontFamily: fonts.capsBold, fontSize: 20, letterSpacing: 1, color: colors.cream },
+  page: { flex: 1, backgroundColor: colors.page },
+  title: { paddingHorizontal: gutter, paddingVertical: 18, fontFamily: fonts.bold, fontSize: 20, letterSpacing: 1, color: colors.cream },
   box: { marginHorizontal: gutter, padding: 16, gap: 10, borderRadius: radius.card, backgroundColor: colors.cream },
-  boxTitle: { fontFamily: fonts.capsBold, fontSize: 13, letterSpacing: 1, color: colors.maroon700, textTransform: "uppercase" },
-  note: { fontFamily: fonts.regular, fontSize: 14, color: colors.maroon900 },
+  boxTitle: { fontFamily: fonts.bold, fontSize: 13, letterSpacing: 1, color: colors.raised, textTransform: "uppercase" },
+  note: { fontFamily: fonts.regular, fontSize: 14, color: colors.page },
 });

@@ -1214,7 +1214,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   h2hChevron: { fontSize: 12, color: colors.goldBright },
   // Above the bets below it; floats just under the Trip · Day · Round switch.
   scopeWrap: { zIndex: 20, elevation: 20 },
-  scopeMenu: { position: "absolute", top: "100%", marginTop: 6, left: gutter, right: gutter, backgroundColor: `${colors.maroon900}f2`, shadowColor: colors.black, shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 6 } },
+  scopeMenu: { position: "absolute", top: "100%", marginTop: 6, left: gutter, right: gutter, backgroundColor: `${colors.page}f2`, shadowColor: colors.black, shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 6 } },
   h2hMenu: { borderRadius: MENU_RADIUS, borderWidth: 1, borderColor: white(0.2), backgroundColor: withAlpha(colors.black, 0.35), overflow: "hidden" },
   h2hOption: { minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 12 },
   h2hOptionLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: white(0.15) },
@@ -1277,10 +1277,10 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   stepArrow: { fontFamily: fonts.bold, fontSize: 26, color: colors.goldBright },
   stepText: { fontFamily: fonts.regular, fontSize: 14, color: colors.cream },
   overlay: { flex: 1, justifyContent: "flex-end", backgroundColor: withAlpha(colors.black, 0.5) },
-  sheet: { padding: gutter, gap: 12, borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card, backgroundColor: colors.maroon900 },
+  sheet: { padding: gutter, gap: 12, borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card, backgroundColor: colors.page },
   sheetTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   sheetTitle: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
-  slip: { paddingHorizontal: gutter, paddingBottom: gutter, gap: 12, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, backgroundColor: colors.maroon900, borderTopWidth: 1, borderColor: white(0.12) },
+  slip: { paddingHorizontal: gutter, paddingBottom: gutter, gap: 12, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, backgroundColor: colors.page, borderTopWidth: 1, borderColor: white(0.12) },
   slipGrab: { alignSelf: "center", width: 36, height: 4, borderRadius: 2, marginTop: 8, backgroundColor: white(0.3) },
   slipBet: { flex: 1, fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.8, color: white(0.55) },
   slipPick: { flexDirection: "row", alignItems: "center", gap: 12 },
@@ -1300,7 +1300,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   slipValue: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream, fontVariant: ["tabular-nums"] },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   buy: { minHeight: 50, borderRadius: radius.pill, backgroundColor: colors.goldBright, alignItems: "center", justifyContent: "center", marginBottom: 8 },
-  buyText: { fontFamily: fonts.bold, fontSize: 16, color: colors.maroon900 },
+  buyText: { fontFamily: fonts.bold, fontSize: 16, color: colors.page },
 });
 
 const defaultStyles = createStyles(defaultColors);

@@ -28,9 +28,9 @@ export function TripAreaScreen({ title, onClose, children, right }: { title: str
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => { closeRef.current(); return true; });
     return () => subscription.remove();
   }, []);
-  return <Animated.View accessibilityViewIsModal {...pan.panHandlers} style={[styles.page, { backgroundColor: tripColors.maroon900, paddingTop: insets.top, transform: [{ translateX: x }] }]}>
+  return <Animated.View accessibilityViewIsModal {...pan.panHandlers} style={[styles.page, { backgroundColor: tripColors.page, paddingTop: insets.top, transform: [{ translateX: x }] }]}>
     <TripAreaHeader title={title} onBack={onClose} right={right} />
     {children}
   </Animated.View>;
 }
-const styles = StyleSheet.create({ page: { position: "absolute", top: 0, bottom: 0, left: 0, right: 0, zIndex: 10, elevation: 10, backgroundColor: colors.maroon900 } });
+const styles = StyleSheet.create({ page: { position: "absolute", top: 0, bottom: 0, left: 0, right: 0, zIndex: 10, elevation: 10, backgroundColor: colors.page } });

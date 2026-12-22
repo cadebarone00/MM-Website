@@ -421,7 +421,7 @@ export function CardRow({ head, cells, total, faint = false }: { head: string; c
 const DIAL = 140;
 /** The scoring sheet's styles (Import Round now uses ScoringSheet itself, owner 2026-12-06). */
 const makeScoringStyles = (theme: typeof colors) => {
-  const colors = { ...theme, sheetTop: theme.boardTop, sheetBottom: theme.darkBackground, sheetInk: theme.cream, sheetMuted: theme.tripMuted, sheetLine: theme.tripBorder, sheetLineSoft: theme.tripLineFaint, sheetGlass: theme.maroon700 };
+  const colors = { ...theme, sheetTop: theme.boardTop, sheetBottom: theme.darkBackground, sheetInk: theme.cream, sheetMuted: theme.tripMuted, sheetLine: theme.tripBorder, sheetLineSoft: theme.tripLineFaint, sheetGlass: theme.raised };
   return StyleSheet.create({
   body: { paddingHorizontal: 16, paddingBottom: 24, gap: 14 },
   page: { flex: 1 },
@@ -474,7 +474,7 @@ const makeScoringStyles = (theme: typeof colors) => {
   scoreCardSolo: { width: "100%" },
   scoreLabel: { flex: 1, minWidth: 0, fontFamily: fonts.bold, fontSize: 23, letterSpacing: 0.3, color: colors.sheetInk },
   stepper: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
-  stepButton: { width: 40, height: 40, borderRadius: 10, backgroundColor: colors.maroon500, alignItems: "center", justifyContent: "center" },
+  stepButton: { width: 40, height: 40, borderRadius: 10, backgroundColor: colors.control, alignItems: "center", justifyContent: "center" },
   stepText: { fontFamily: fonts.bold, fontSize: 25, lineHeight: 28, textAlign: "center", includeFontPadding: false, transform: [{ translateY: 4 }], textShadowColor: colors.sheetInk, textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 0.3, color: colors.sheetInk },
   strokes: { minWidth: 44, textAlign: "center", fontFamily: fonts.bold, fontSize: 24, color: colors.sheetInk, fontVariant: ["lining-nums", "tabular-nums"] },
   /** Same size as the plain number always was (owner 2026-12-13: the scorecard sizing stays); the shape just draws around it. */
@@ -490,7 +490,7 @@ const makeScoringStyles = (theme: typeof colors) => {
   shotChoices: { flexDirection: "row", justifyContent: "flex-end", gap: 8 },
   shotMiss: { backgroundColor: colors.shotMiss, borderColor: colors.shotMiss },
   shotMissText: { color: colors.white },
-  putt: { width: 40, height: 40, alignItems: "center", justifyContent: "center", borderRadius: 10, backgroundColor: colors.maroon500 },
+  putt: { width: 40, height: 40, alignItems: "center", justifyContent: "center", borderRadius: 10, backgroundColor: colors.control },
   puttOn: { backgroundColor: colors.gold, borderColor: colors.gold },
   puttText: { fontFamily: fonts.bold, fontSize: 15, color: colors.sheetInk },
   puttTextOn: { color: colors.ink },
@@ -513,7 +513,7 @@ const makeScoringStyles = (theme: typeof colors) => {
   penButton: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.sheetLine, backgroundColor: withAlpha(colors.white, 0.22) },
   penText: { fontFamily: fonts.bold, fontSize: 10, color: colors.sheetInk },
   hint: { textAlign: "center", fontFamily: fonts.regular, fontSize: 13, color: colors.sheetMuted },
-  next: { alignSelf: "center", width: "74%", height: 46, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: colors.maroon500 },
+  next: { alignSelf: "center", width: "74%", height: 46, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: colors.control },
   nextText: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
   off: { opacity: 0.4 },
   finishDisabled: { backgroundColor: "#a9a9a9", opacity: 0.6 },

@@ -355,7 +355,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
   }
 
   return (
-    <TripModContext.Provider value={maroonMod}><SafeAreaView style={[styles.page, maroonMod && { backgroundColor: maroonMastersColors.maroon900 }]} edges={["top"]} {...menuSwipe}>
+    <TripModContext.Provider value={maroonMod}><SafeAreaView style={[styles.page, maroonMod && { backgroundColor: maroonMastersColors.page }]} edges={["top"]} {...menuSwipe}>
       {live && <NoSwipeBack />}
       <View style={styles.gutter} onLayout={(e) => setHeaderBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
         {live ? (
@@ -511,7 +511,7 @@ function TitleMenu({ top, name, destination, dates, onClose }: { top: number; na
     {/* Catches a tap anywhere on the page so it closes like Apple's menus. */}
     <Pressable accessibilityRole="button" accessibilityLabel="Close trip details" onPress={onClose} style={styles.titleScrim} />
     <Pressable accessibilityRole="button" accessibilityLabel="Close trip details" onPress={onClose}
-      style={[styles.titleMenu, { top: top + 6 }, glass ? styles.titleMenuGlass : [styles.titleMenuSolid, { backgroundColor: trip.maroon900 }]]}>
+      style={[styles.titleMenu, { top: top + 6 }, glass ? styles.titleMenuGlass : [styles.titleMenuSolid, { backgroundColor: trip.page }]]}>
       <GlassBacking radius={20} />
       <Text style={styles.titleMenuName}>{name}</Text>
       {/* Tap the place: Apple Maps (Phase 1 moved here from Home, owner 2026-12-13). */}
@@ -546,7 +546,7 @@ function Problem({ text, action, onPress }: { text: string; action: string; onPr
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   gutter: { paddingHorizontal: gutter },
   scroll: { paddingBottom: 48 },
   bar: { height: BAR_HEIGHT, flexDirection: "row", alignItems: "center" },
@@ -554,7 +554,7 @@ const styles = StyleSheet.create({
   titleScrim: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, zIndex: 20 },
   titleMenu: { position: "absolute", zIndex: 21, left: gutter, right: gutter, borderRadius: 20, overflow: "hidden", padding: 16, gap: 8 },
   titleMenuGlass: { borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.cream, 0.22) },
-  titleMenuSolid: { backgroundColor: colors.maroon900, borderWidth: 1, borderColor: withAlpha(colors.cream, 0.18) },
+  titleMenuSolid: { backgroundColor: colors.page, borderWidth: 1, borderColor: withAlpha(colors.cream, 0.18) },
   titleMenuName: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 27, color: colors.white },
   titleMenuRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   titleMenuLink: { textDecorationLine: "underline" },

@@ -67,7 +67,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   plainValue: { flex: 0, fontFamily: fonts.regular, fontSize: 16, color: colors.wizardMuted },
   value: { flex: 1, fontFamily: fonts.semibold, fontSize: 17, color: colors.ink },
   placeholder: { color: colors.tabInactive, fontFamily: fonts.regular },
-  sheet: { flex: 1, backgroundColor: colors.maroon900 },
+  sheet: { flex: 1, backgroundColor: colors.page },
   sheetTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter, paddingTop: gutter, paddingBottom: 8 },
   sheetTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.onMaroon },
   list: { paddingHorizontal: gutter, paddingBottom: gutter },

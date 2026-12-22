@@ -119,9 +119,9 @@ export default function NewLeague() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   ready: { gap: 16, paddingHorizontal: gutter, paddingTop: 32, paddingBottom: 40 },
-  kicker: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1.2, color: colors.gold },
+  kicker: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1.2, color: colors.gold },
   title: { fontFamily: fonts.bold, fontSize: 30, color: colors.cream },
   course: { minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, borderRadius: radius.control, borderWidth: 1, borderColor: colors.wizardLine, backgroundColor: colors.wizardFill },
   courseText: { flex: 1, minWidth: 0 },

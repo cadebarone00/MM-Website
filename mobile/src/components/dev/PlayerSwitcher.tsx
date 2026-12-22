@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
   wrap: { position: "absolute", left: 0, top: 0, width: SIZE, height: SIZE, zIndex: 50, elevation: 20 },
   button: { width: SIZE, height: SIZE, borderRadius: SIZE / 2, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: colors.cream,
     shadowColor: colors.black, shadowOpacity: 0.35, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } },
-  buttonText: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 0.6, color: colors.cream },
+  buttonText: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 0.6, color: colors.cream },
   tab: { position: "absolute", top: 0, width: TAB, height: SIZE, backgroundColor: colors.avatarGold, opacity: 0.9 },
   tabLeft: { right: 0, borderTopRightRadius: radius.chip, borderBottomRightRadius: radius.chip },
   tabRight: { left: 0, borderTopLeftRadius: radius.chip, borderBottomLeftRadius: radius.chip },

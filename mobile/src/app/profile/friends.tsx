@@ -184,15 +184,15 @@ export default function FriendsPage({ simulation, invite }: { simulation?: Frien
       {/* QR Invites (spec 2026-12-08): Join swaps the card to my events' QR codes; Add Friends = my friend QR; camera = scan. */}
       <View style={[styles.actions, { top: screenHeight * CARD_TOP + 24 - ACTION_GAP - minTap }]}>
         {!invite && <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === "join" }} onPress={() => setMode((m) => m === "join" ? "friends" : "join")} style={[styles.action, mode === "join" && styles.actionOn]}>
-          <LinearGradient pointerEvents="none" colors={[colors.maroon500, colors.maroon700]} style={styles.actionFace} />
+          <LinearGradient pointerEvents="none" colors={[colors.control, colors.raised]} style={styles.actionFace} />
           <Text style={[styles.actionText, mode === "join" && styles.actionTextOn]}>Join Session</Text>
         </Pressable>}
         <Pressable accessibilityRole="button" onPress={() => invite ? setInviteSearch(true) : setLookup(true)} style={styles.action}>
-          <LinearGradient pointerEvents="none" colors={[colors.maroon500, colors.maroon700]} style={styles.actionFace} />
+          <LinearGradient pointerEvents="none" colors={[colors.control, colors.raised]} style={styles.actionFace} />
           <Text style={styles.actionText}>{invite ? "Search Players" : "Player Lookup"}</Text>
         </Pressable>
         {!invite && <Pressable accessibilityRole="button" accessibilityLabel="Scan a code" onPress={() => { if (!simulation) router.push("/qr-scan"); }} style={styles.camera}>
-          <LinearGradient pointerEvents="none" colors={[colors.maroon500, colors.maroon700]} style={styles.actionFace} />
+          <LinearGradient pointerEvents="none" colors={[colors.control, colors.raised]} style={styles.actionFace} />
           <SymbolView name="camera.viewfinder" size={20} tintColor={colors.goldBright} />
         </Pressable>}
       </View>
@@ -245,11 +245,11 @@ export default function FriendsPage({ simulation, invite }: { simulation?: Frien
                       {row(f, undefined, <Animated.View accessibilityElementsHidden={!!invite && inviteSelection?.id === f.id} importantForAccessibility={invite && inviteSelection?.id === f.id ? "no-hide-descendants" : "auto"} style={{ width: progress.interpolate({ inputRange: [0, 1], outputRange: [122, 0] }), overflow: "hidden" }}><Animated.View style={[styles.friendStats, { width: 122, transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [0, 80] }) }] }]}>
                         <View style={group.title === "Friends" ? styles.playedColumn : undefined}>
                           {group.title === "Friends" && <Text style={styles.friendStatLabel}>Played</Text>}
-                          <View accessible accessibilityLabel={`Last played: ${lastPlayedLabel(f.lastPlayed)}`} style={[styles.friendStat, group.title === "Friends" && styles.statFill]}><LinearGradient pointerEvents="none" colors={[colors.maroon500, colors.maroon700]} style={styles.friendStatFace} /><Text style={styles.friendStatValue} numberOfLines={1}>{lastPlayedLabel(f.lastPlayed)}</Text></View>
+                          <View accessible accessibilityLabel={`Last played: ${lastPlayedLabel(f.lastPlayed)}`} style={[styles.friendStat, group.title === "Friends" && styles.statFill]}><LinearGradient pointerEvents="none" colors={[colors.control, colors.raised]} style={styles.friendStatFace} /><Text style={styles.friendStatValue} numberOfLines={1}>{lastPlayedLabel(f.lastPlayed)}</Text></View>
                         </View>
                         <View style={group.title === "Friends" ? styles.handicapColumn : undefined}>
                           {group.title === "Friends" && <Text style={styles.friendStatLabel}>Handicap</Text>}
-                          <View accessible accessibilityLabel={`Handicap: ${formatHandicapIndex(f.handicap)}`} style={[styles.friendStat, group.title === "Friends" && styles.statFill]}><LinearGradient pointerEvents="none" colors={[colors.maroon500, colors.maroon700]} style={styles.friendStatFace} /><Text style={styles.friendStatValue}>{formatHandicapIndex(f.handicap)}</Text></View>
+                          <View accessible accessibilityLabel={`Handicap: ${formatHandicapIndex(f.handicap)}`} style={[styles.friendStat, group.title === "Friends" && styles.statFill]}><LinearGradient pointerEvents="none" colors={[colors.control, colors.raised]} style={styles.friendStatFace} /><Text style={styles.friendStatValue}>{formatHandicapIndex(f.handicap)}</Text></View>
                         </View>
                       </Animated.View></Animated.View>, true)}
                     </LiftedBox>}</InviteFriendRow>)}
@@ -383,17 +383,17 @@ const styles = StyleSheet.create({
   lookupContent: { paddingHorizontal: gutter, paddingBottom: 40 },
   actions: { position: "absolute", left: CARD_SIDE, right: CARD_SIDE, height: minTap, flexDirection: "row", gap: 8 },
   search: { position: "absolute", left: CARD_SIDE, right: CARD_SIDE },
-  action: { flex: 1, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: colors.maroon500, ...lift.wideShadow },
+  action: { flex: 1, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: colors.control, ...lift.wideShadow },
   actionOn: { opacity: 0.8 },
   actionFace: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderRadius: radius.control },
   actionText: { fontFamily: fonts.bold, fontSize: 15, color: colors.searchInk },
   actionTextOn: { color: colors.goldBright },
-  camera: { width: minTap, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: colors.maroon500, ...lift.wideShadow },
+  camera: { width: minTap, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: colors.control, ...lift.wideShadow },
   listHeader: { height: 24, backgroundColor: colors.goldBright, alignItems: "flex-end", justifyContent: "center", paddingHorizontal: 10 },
   sort: { flexDirection: "row", alignItems: "center", gap: 4 },
   sortText: { color: colors.ink, fontFamily: fonts.semibold, fontSize: 12 },
-  liveTag: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.liveRed },
-  finalTag: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.goldBright },
+  liveTag: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: colors.liveRed },
+  finalTag: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: colors.goldBright },
   content: { paddingHorizontal: CARD_PAD, paddingTop: 0, paddingBottom: 24 },
   sectionHeadingWrap: { alignItems: "stretch", marginTop: 12, marginHorizontal: -2 },
   sectionHeading: { alignItems: "center", borderRadius: 4, paddingHorizontal: 8, paddingVertical: 1 },
@@ -403,7 +403,7 @@ const styles = StyleSheet.create({
   friendBox: { marginTop: 8, marginHorizontal: -2 },
   friendBoxContent: { paddingHorizontal: 10 },
   playingFriend: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 8, paddingRight: 8 },
-  playingHole: { width: 54, alignSelf: "stretch", alignItems: "center", justifyContent: "center", backgroundColor: colors.maroon500, borderTopRightRadius: radius.chip, borderBottomRightRadius: radius.chip, paddingHorizontal: 3 },
+  playingHole: { width: 54, alignSelf: "stretch", alignItems: "center", justifyContent: "center", backgroundColor: colors.control, borderTopRightRadius: radius.chip, borderBottomRightRadius: radius.chip, paddingHorizontal: 3 },
   playingHoleNumber: { alignSelf: "stretch", textAlign: "center", color: colors.cream, fontFamily: fonts.bold, fontSize: 25, lineHeight: 28 },
   teeTime: { fontSize: 14, lineHeight: 18 },
   holeNudge: { top: 4 },
@@ -425,13 +425,13 @@ const styles = StyleSheet.create({
   playedColumn: { width: 72 },
   handicapColumn: { width: 46 },
   friendStatLabel: { color: colors.cream, fontFamily: fonts.semibold, fontSize: 9, textAlign: "center" },
-  friendStat: { minWidth: 61, alignItems: "center", justifyContent: "center", paddingHorizontal: 4, paddingVertical: 3, borderRadius: 4, backgroundColor: colors.maroon500, ...lift.tightShadow },
+  friendStat: { minWidth: 61, alignItems: "center", justifyContent: "center", paddingHorizontal: 4, paddingVertical: 3, borderRadius: 4, backgroundColor: colors.control, ...lift.tightShadow },
   statFill: { minWidth: 0, width: "100%" },
   friendStatFace: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderRadius: 4 },
   friendStatValue: { color: colors.cream, fontFamily: fonts.bold, fontSize: 10 },
   heading: { marginTop: 18, marginBottom: 6, fontFamily: fonts.bold, fontSize: 16, color: colors.searchInk },
   answers: { flexDirection: "row", alignItems: "center", gap: 6 },
   accept: { minHeight: 32, paddingHorizontal: 14, justifyContent: "center", borderRadius: radius.pill, backgroundColor: colors.goldBright },
-  acceptText: { fontFamily: fonts.bold, fontSize: 13, color: colors.maroon900 },
+  acceptText: { fontFamily: fonts.bold, fontSize: 13, color: colors.page },
   decline: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
 });

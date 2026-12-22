@@ -163,9 +163,9 @@ const styles = StyleSheet.create({
   scroll: { paddingHorizontal: gutter, paddingBottom: 48, gap: 10 },
   // The real match card brings its own 16px side margins.
   cardRow: { marginHorizontal: -gutter, marginTop: 6 },
-  version: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.tripGold, textTransform: "uppercase" },
+  version: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: colors.tripGold, textTransform: "uppercase" },
   heading: { fontFamily: fonts.bold, fontSize: 20, color: colors.tripInk, marginTop: 22 },
-  label: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 1, color: colors.tripLabel, marginTop: 8, textTransform: "uppercase" },
+  label: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 1, color: colors.tripLabel, marginTop: 8, textTransform: "uppercase" },
   flat: { borderRadius: radius.card, borderWidth: 1, borderColor: colors.tripBorder, backgroundColor: colors.boardBottom, overflow: "hidden" },
   boxContent: { padding: gutter, justifyContent: "center" },
   title: { fontFamily: fonts.bold, fontSize: 20, color: colors.tripInk },
@@ -178,5 +178,5 @@ const styles = StyleSheet.create({
   choice: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.tripPillLine },
   choiceOn: { backgroundColor: colors.tripGold, borderColor: colors.tripGold },
   choiceText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.tripInk },
-  choiceTextOn: { color: colors.maroon900 },
+  choiceTextOn: { color: colors.page },
 });

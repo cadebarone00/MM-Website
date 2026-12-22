@@ -260,7 +260,7 @@ function MatchPage({ match, thru, final, holes, colors: team }: { match: NonNull
 const GLOW = { textShadowColor: withAlpha(colors.white, 0.45), textShadowRadius: 6 } as const;
 const styles = StyleSheet.create({
   page: { flex: 1, alignItems: "center", justifyContent: "center", gap: 3, paddingHorizontal: 10 },
-  label: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 2, color: colors.goldBright, textShadowColor: withAlpha(colors.goldBright, 0.6), textShadowRadius: 5 },
+  label: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 2, color: colors.goldBright, textShadowColor: withAlpha(colors.goldBright, 0.6), textShadowRadius: 5 },
   liveLabel: { color: colors.liveText, textShadowColor: withAlpha(colors.liveText, 0.6), textAlign: "center" },
   finalLabel: { color: colors.goldBright },
   big: { fontFamily: fonts.bold, fontSize: 36, lineHeight: 40, color: colors.white, ...GLOW },
@@ -286,7 +286,7 @@ const styles = StyleSheet.create({
   daily: { gap: 0, justifyContent: "flex-start", paddingTop: 6 },
   dailyLabel: { textAlign: "center", paddingBottom: 3 },
   dailyHead: { height: 13, borderBottomWidth: 1, borderBottomColor: "#9b8752", borderRadius: 0 },
-  headText: { fontFamily: fonts.capsBold, fontSize: 8, letterSpacing: 1, color: colors.ledInk },
+  headText: { fontFamily: fonts.bold, fontSize: 8, letterSpacing: 1, color: colors.ledInk },
   dailyWindow: { height: DAILY_ROW_H * DAILY_VISIBLE_ROWS, overflow: "hidden" },
   dailyRow: { height: DAILY_ROW_H, borderRadius: 0, borderBottomWidth: 1, borderBottomColor: colors.ledLine },
   dailyPos: { width: 26 },
@@ -310,7 +310,7 @@ const styles = StyleSheet.create({
   statsRow: { flexDirection: "row", alignSelf: "stretch", marginTop: 4 },
   stat: { flex: 1, alignItems: "center", gap: 2 },
   statValue: { fontFamily: fonts.bold, fontSize: 24, color: colors.white, ...GLOW },
-  statName: { fontFamily: fonts.capsBold, fontSize: 9, letterSpacing: 1.5, color: colors.ledInk },
+  statName: { fontFamily: fonts.bold, fontSize: 9, letterSpacing: 1.5, color: colors.ledInk },
   // Match
   matchPage: { alignItems: "stretch", gap: 8, paddingHorizontal: 12 },
   matchTop: { flexDirection: "row", alignItems: "center", gap: 8 },

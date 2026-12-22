@@ -129,7 +129,7 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter, paddingTop: 14, minHeight: 56 },
   title: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
   note: { paddingHorizontal: gutter, fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk },
@@ -147,16 +147,16 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   secondary: { flex: 1, minHeight: 42, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorder, alignItems: "center", justifyContent: "center" },
   secondaryText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   primary: { flex: 1, minHeight: 42, borderRadius: radius.pill, backgroundColor: colors.goldBright, alignItems: "center", justifyContent: "center" },
-  primaryText: { fontFamily: fonts.bold, fontSize: 14, color: colors.maroon900 },
+  primaryText: { fontFamily: fonts.bold, fontSize: 14, color: colors.page },
   add: { minHeight: 40, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.goldBright, alignItems: "center", justifyContent: "center" },
   addText: { fontFamily: fonts.bold, fontSize: 14, color: colors.goldBright },
-  label: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
+  label: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
   input: { paddingHorizontal: 12, paddingVertical: 10, borderRadius: radius.control, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.inputOnMaroon, color: colors.cream, fontFamily: fonts.regular, fontSize: 15 },
   choice: { flexDirection: "row", borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorderSoft, padding: 3 },
   choiceItem: { flex: 1, minHeight: 38, alignItems: "center", justifyContent: "center", borderRadius: radius.pill },
   choiceText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.boardInk },
   on: { backgroundColor: colors.goldBright },
-  onText: { color: colors.maroon900, fontFamily: fonts.bold },
+  onText: { color: colors.page, fontFamily: fonts.bold },
 });
 
 const defaultStyles = createStyles(defaultColors);

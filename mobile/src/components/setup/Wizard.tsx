@@ -34,7 +34,7 @@ export function Wizard({ step, steps, title, titleRight, children, backLabel = "
           <Pressable accessibilityRole="button" accessibilityState={{ disabled: nextDisabled || busy, busy }} disabled={nextDisabled || busy}
             onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onNext(); }}
             style={({ pressed }) => [styles.next, (nextDisabled || busy) && styles.nextOff, pressed && styles.pressed]}>
-            {busy ? <ActivityIndicator color={colors.maroon900} /> : <Text style={[styles.nextText, nextDisabled && styles.nextTextOff]}>{nextLabel}</Text>}
+            {busy ? <ActivityIndicator color={colors.page} /> : <Text style={[styles.nextText, nextDisabled && styles.nextTextOff]}>{nextLabel}</Text>}
           </Pressable>
         </View>
       </KeyboardAvoidingView>
@@ -85,7 +85,7 @@ export function WizardChoices<T extends string | number>({ label, value, options
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   flex: { flex: 1 },
   head: { paddingHorizontal: 20, paddingTop: 16 },
   track: { height: 4, borderRadius: 2, backgroundColor: colors.wizardTrack, marginBottom: 18, overflow: "hidden" },
@@ -98,7 +98,7 @@ const styles = StyleSheet.create({
   backText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.wizardMuted },
   next: { flex: 1, minHeight: 52, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: colors.gold },
   nextOff: { backgroundColor: colors.wizardDisabledFill },
-  nextText: { fontFamily: fonts.semibold, fontSize: 18, color: colors.maroon900 },
+  nextText: { fontFamily: fonts.semibold, fontSize: 18, color: colors.page },
   nextTextOff: { color: colors.wizardDisabledInk },
   pressed: { opacity: 0.85 },
   section: { marginTop: 10, fontFamily: fonts.semibold, fontSize: 20, color: colors.white },
@@ -115,6 +115,6 @@ const styles = StyleSheet.create({
   choice: { flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, backgroundColor: colors.wizardFill },
   choiceOn: { backgroundColor: colors.gold, borderColor: colors.gold },
   choiceText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
-  choiceTextOn: { color: colors.maroon900 },
+  choiceTextOn: { color: colors.page },
 });
 

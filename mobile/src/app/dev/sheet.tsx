@@ -14,7 +14,7 @@ export default function SampleSheet() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900, padding: gutter },
+  page: { flex: 1, backgroundColor: colors.page, padding: gutter },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
   title: { fontFamily: fonts.bold, fontSize: 22, color: colors.onMaroon },
   body: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 22, color: colors.searchMuted },

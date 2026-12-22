@@ -77,6 +77,6 @@ const styles = StyleSheet.create({
   linkInput: { fontSize: 15, letterSpacing: 0 },
   button: { minHeight: minTap + 4, paddingHorizontal: 22, borderRadius: radius.control, backgroundColor: colors.goldBright, alignItems: "center", justifyContent: "center" },
   disabled: { opacity: 0.5 },
-  buttonText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.maroon900 },
+  buttonText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.page },
   error: { height: 20, fontFamily: fonts.regular, fontSize: 13, color: colors.errorOnMaroon },
 });

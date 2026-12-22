@@ -399,7 +399,7 @@ const styles = StyleSheet.create({
   gutter: { paddingHorizontal: gutter },
   filters: { flexDirection: "row", flexWrap: "wrap", paddingHorizontal: gutter, paddingBottom: 16, gap: 8 },
   filter: { flexGrow: 1, minHeight: 40, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line },
-  filterActive: { backgroundColor: colors.maroon900, borderColor: colors.maroon900 },
+  filterActive: { backgroundColor: colors.page, borderColor: colors.page },
   filterText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.ink },
   filterTextActive: { color: colors.cream },
   content: { paddingHorizontal: gutter, paddingBottom: 48, gap: 28 },
@@ -410,7 +410,7 @@ const styles = StyleSheet.create({
   small: { flex: 1, minWidth: 70, height: 44 },
   body: { fontFamily: fonts.regular, fontSize: 16, color: colors.ink },
   bodyOnDark: { fontFamily: fonts.regular, fontSize: 16, color: colors.onMaroon },
-  searchPage: { backgroundColor: colors.maroon900, borderRadius: radius.card, padding: gutter },
+  searchPage: { backgroundColor: colors.page, borderRadius: radius.card, padding: gutter },
   condHeading: { fontFamily: fonts.bold, fontSize: 14, color: colors.ink, opacity: 0.7, textTransform: "uppercase", letterSpacing: 0.6 },
   condRow: { gap: 6 },
   condLabel: { fontFamily: fonts.semibold, fontSize: 13, color: colors.ink },
@@ -465,7 +465,7 @@ const ROUND_BOXES: { label: string; number: number; date: string; course: string
 
 function GolfScheduleBoxSample() {
   const [open, setOpen] = useState<ScheduleRound | null>(null);
-  return <View style={{ backgroundColor: colors.maroon900, borderRadius: radius.card, padding: gutter, gap: 12 }}>
+  return <View style={{ backgroundColor: colors.page, borderRadius: radius.card, padding: gutter, gap: 12 }}>
     {ROUND_BOXES.map((sample) => <View key={sample.label} style={{ gap: 6 }}>
       <Text style={[styles.bodyOnDark, { fontSize: 12, opacity: 0.6 }]}>{sample.label}</Text>
       <RoundBox number={sample.number} date={sample.date} course={sample.course} info={sample.info} />

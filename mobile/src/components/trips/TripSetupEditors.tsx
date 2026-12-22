@@ -749,7 +749,7 @@ export function MatchSelection({ values, write, saveWith, basis, readOnly, scori
     {!slots.length && <Text style={styles.muted}>No rounds yet.</Text>}
 
     <Modal visible={!!grouping} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setGrouping(null)}>
-      {grouping && <View style={{ flex: 1, backgroundColor: colors.maroon900, padding: 20, gap: 16 }}>
+      {grouping && <View style={{ flex: 1, backgroundColor: colors.page, padding: 20, gap: 16 }}>
         <Text style={styles.pickHeading}>{`Round ${grouping.number}`}</Text>
         <PickList boxes title="Groups" disabled={!!started[(boxes.find((b) => b.rounds.includes(grouping.key))?.id) ?? defaultBoxId(grouping.key)]}
           value={groupModeOf(values, grouping.key)} items={GROUP_MODES.map((mode) => [mode, mode] as const)} onPick={(mode) => saveGroups(grouping.key, mode as GroupMode)} />
@@ -1032,7 +1032,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   pickPressed: { backgroundColor: withAlpha(colors.white, 0.06) },
   pickText: { fontFamily: fonts.regular, fontSize: 16, color: colors.cream },
   pickRowOn: { backgroundColor: colors.goldBright },
-  pickTextOn: { fontFamily: fonts.semibold, color: colors.maroon900 },
+  pickTextOn: { fontFamily: fonts.semibold, color: colors.page },
   teamScoreModeNote: { fontFamily: fonts.regular, fontSize: 11, color: colors.wizardMuted },
   teamRoundDay: { gap: 6, marginTop: 6 },
   teamRoundDate: { paddingBottom: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: withAlpha(colors.avatarGold, 0.35), fontFamily: fonts.semibold, fontSize: 16, color: colors.avatarGold },
@@ -1042,26 +1042,26 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   roundGlassSegments: { marginHorizontal: 0 },
   teamRoundHeader: { minHeight: 48, flexDirection: "row", alignItems: "center", borderRadius: radius.control, borderWidth: 1, borderColor: withAlpha(colors.avatarGold, 0.3), overflow: "hidden", paddingHorizontal: 12 },
   teamRoundHeading: { flex: 1, alignItems: "center", gap: 0 },
-  teamRoundNumber: { fontFamily: fonts.capsBold, fontSize: 13, color: colors.avatarGold },
+  teamRoundNumber: { fontFamily: fonts.bold, fontSize: 13, color: colors.avatarGold },
   teamRoundCourse: { maxWidth: "100%", fontFamily: fonts.semibold, fontSize: 14, color: colors.cream, textAlign: "center" },
   teamRoundChevron: { width: 20, textAlign: "right", fontSize: 24, lineHeight: 26, color: colors.avatarGold },
   // Tee Sheet / Comp: copied from the trip page's Home · Golf · Venue · Itinerary tabs (trips/[id].tsx tab / tabText / tabLine).
   sectionTabs: { flexDirection: "row", marginTop: 8 },
   sectionTab: { flex: 1, height: 31, alignItems: "center", justifyContent: "flex-start" },
-  sectionTabText: { fontFamily: fonts.capsBold, fontSize: 15, lineHeight: 18, letterSpacing: 0.3, color: withAlpha(colors.white, 0.55) },
+  sectionTabText: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 18, letterSpacing: 0.3, color: withAlpha(colors.white, 0.55) },
   sectionTabTextOn: { color: colors.cream, textShadowColor: withAlpha(colors.cream, 0.55), textShadowRadius: 12, textShadowOffset: { width: 0, height: 0 } },
   sectionTabLine: { position: "absolute", left: 0, right: 0, bottom: 0, height: 2, backgroundColor: "transparent" },
   sectionTabLineOn: { backgroundColor: colors.avatarGold },
   // Right under the Tee Sheet / Comp tabs: no divider line (owner 2026-12-10).
   roundRowsUnderTabs: { borderTopWidth: 0, marginTop: 0 },
   scheduleAdd: { alignSelf: "flex-start", minHeight: 34, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.tripGold, justifyContent: "center" },
-  scheduleAddText: { color: colors.maroon900, fontFamily: fonts.semibold, fontSize: 14 },
+  scheduleAddText: { color: colors.page, fontFamily: fonts.semibold, fontSize: 14 },
   box: { gap: 8, padding: 14, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
   boxTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
   // Same look as the top bar's title (TripAreaHeader), moved under Search courses on ☰ Golf Schedule.
   scheduleTitle: { marginTop: 2, marginBottom: -4, fontFamily: fonts.bold, fontSize: 24, letterSpacing: -0.4, color: colors.cream },
   detailSection: { gap: 6, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.wizardLine },
-  detailTitle: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 1.1, color: colors.gold },
+  detailTitle: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 1.1, color: colors.gold },
   tripFieldLabel: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 20, color: colors.goldBright, marginTop: 0 },
   tripFieldValue: { fontFamily: fonts.semibold, fontSize: 19, minHeight: 34, paddingTop: 0, paddingBottom: 0 },
   tripFieldRow: { flexDirection: "row", alignItems: "center", gap: 10 },
@@ -1074,8 +1074,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   tripDateValue: { fontFamily: fonts.semibold, fontSize: 15, color: colors.goldBright, textAlign: "right" },
   roundRows: { gap: 4, marginTop: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: withAlpha(colors.white, 0.08) },
   item: { gap: 6, paddingTop: 8, borderTopWidth: 1, borderTopColor: withAlpha(colors.white, 0.08) },
-  itemTitle: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
-  label: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
+  itemTitle: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
+  label: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
   /** A per-round box's small heading (owner 2026-12-16): a little room above it so it reads as the next slider's title. */
   denseLabel: { marginTop: 8, marginLeft: 14 },
   spacedLabel: { marginTop: 14, marginLeft: 2, fontSize: 12 },
@@ -1092,7 +1092,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   chip: { minHeight: 34, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorderSoft, justifyContent: "center" },
   chipOn: { backgroundColor: colors.goldBright, borderColor: colors.goldBright },
   chipText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
-  chipTextOn: { color: colors.maroon900 },
+  chipTextOn: { color: colors.page },
   input: { minHeight: 44, paddingHorizontal: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.wizardLine, color: colors.cream, fontFamily: fonts.regular, fontSize: 15 },
   step: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: colors.boardBorder, alignItems: "center", justifyContent: "center" },
   scorecardStepper: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 },
@@ -1104,10 +1104,10 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   stepSmall: { width: 28, height: 28, borderRadius: 14 }, stepTextSmall: { fontSize: 15 },
   info: { width: 18, height: 18, borderRadius: 9, borderWidth: 1, borderColor: colors.goldBright, alignItems: "center", justifyContent: "center" },
   // The "i" centered in its circle: a line exactly the circle's inside height, no extra font padding.
-  infoText: { width: 16, height: 16, fontFamily: fonts.capsSemibold, fontSize: 11, lineHeight: 16, textAlign: "center", textAlignVertical: "center", includeFontPadding: false, color: colors.goldBright },
+  infoText: { width: 16, height: 16, fontFamily: fonts.semibold, fontSize: 11, lineHeight: 16, textAlign: "center", textAlignVertical: "center", includeFontPadding: false, color: colors.goldBright },
   roundSave: { marginTop: 6, minHeight: 36, borderRadius: radius.pill, backgroundColor: colors.goldBright, alignItems: "center", justifyContent: "center" },
   roundSaveOff: { backgroundColor: "transparent", borderWidth: 1, borderColor: colors.boardBorder },
-  roundSaveText: { fontFamily: fonts.bold, fontSize: 15, color: colors.maroon900 }, roundSaveTextOff: { color: colors.boardInk },
+  roundSaveText: { fontFamily: fonts.bold, fontSize: 15, color: colors.page }, roundSaveTextOff: { color: colors.boardInk },
   stepValue: { minWidth: 34, textAlign: "center", fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
   small: { minHeight: 36, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorder, justifyContent: "center", alignSelf: "flex-start" },
   smallText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
@@ -1118,7 +1118,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   colorSwatch: { width: 22, height: 22, borderRadius: 4, borderWidth: 1, borderColor: colors.boardInk },
   colorButtonText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
   colorBackdrop: { flex: 1, backgroundColor: withAlpha(colors.black, 0.65), justifyContent: "center", padding: gutter },
-  colorPicker: { backgroundColor: colors.maroon900, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorder, padding: 16, gap: 12 },
+  colorPicker: { backgroundColor: colors.page, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorder, padding: 16, gap: 12 },
   colorPickerHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   colorPickerTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   colorGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
@@ -1131,7 +1131,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   slotRemove: { fontFamily: fonts.semibold, fontSize: 13, color: colors.boardLink },
   saveTeams: { minHeight: minTap, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardGold, alignItems: "center", justifyContent: "center", marginTop: 4 },
   saveTeamsText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.boardGold },
-  sheet: { flex: 1, backgroundColor: colors.maroon900, padding: gutter },
+  sheet: { flex: 1, backgroundColor: colors.page, padding: gutter },
   sheetTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
   sheetTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.onMaroon },
   // The Itinerary day header's look (TripItinerary dayHead/weekday), used as a section title.
@@ -1149,7 +1149,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   selectMatchesText: { fontFamily: fonts.bold, fontSize: 15, color: colors.goldBright },
   selectMatchesTextOff: { color: withAlpha(colors.cream, 0.35) },
   createBox: { minHeight: 46, borderRadius: radius.pill, backgroundColor: colors.goldBright, alignItems: "center", justifyContent: "center" },
-  createBoxText: { fontFamily: fonts.bold, fontSize: 15, color: colors.maroon900 },
+  createBoxText: { fontFamily: fonts.bold, fontSize: 15, color: colors.page },
   sheetRow: { minHeight: minTap, justifyContent: "center", paddingHorizontal: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.boardBorderSoft },
 });/** Organizer Golf Schedule: search added courses, add a round, and open a saved round to edit it. */
 export function ScheduleCompetition({ values, saveWith, basis, trip, readOnly, scoring, onReload, title }: Props & {

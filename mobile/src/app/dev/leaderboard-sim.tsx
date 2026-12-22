@@ -62,7 +62,7 @@ function Vertical({ text, color, bg, side }: { text: string; color: string; bg?:
 function simSponsors(choice: Sponsors): { left?: ReactNode; right?: ReactNode } | undefined {
   if (choice === "balata") return balataBoardSponsors();
   if (choice === "text") return { left: <Vertical side="left" text="BALATA" color={colors.cream} />, right: <Vertical side="right" text="MAROON" color={colors.goldBright} /> };
-  if (choice === "color") return { left: <Vertical side="left" text="MM 2027" color={colors.goldBright} bg={colors.maroon900} />, right: <Vertical side="right" text="PINEHURST" color={colors.maroon900} bg={colors.goldBright} /> };
+  if (choice === "color") return { left: <Vertical side="left" text="MM 2027" color={colors.goldBright} bg={colors.page} />, right: <Vertical side="right" text="PINEHURST" color={colors.page} bg={colors.goldBright} /> };
   return undefined;
 }
 
@@ -147,5 +147,5 @@ const styles = StyleSheet.create({
   note: { marginHorizontal: 16, marginTop: 8, fontFamily: fonts.semibold, fontSize: 13, color: colors.cream, opacity: 0.8 },
   panel: { flex: 1, alignItems: "center", justifyContent: "center" },
   // Turned to read bottom → top up the panel; wider than the panel so the word never squeezes.
-  vertical: { width: 150, textAlign: "center", transform: [{ rotate: "-90deg" }], fontFamily: fonts.capsBold, fontSize: 13, letterSpacing: 3 },
+  vertical: { width: 150, textAlign: "center", transform: [{ rotate: "-90deg" }], fontFamily: fonts.bold, fontSize: 13, letterSpacing: 3 },
 });

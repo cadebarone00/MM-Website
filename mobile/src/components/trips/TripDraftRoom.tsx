@@ -145,7 +145,7 @@ export function TripDraftRoom({ tripId, when, target, teamNames, onClose }: { tr
 }
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   header: { flexDirection: "row", alignItems: "center", paddingHorizontal: gutter, minHeight: 52 },
   back: { width: minTap, height: minTap, justifyContent: "center" },
   backText: { fontFamily: fonts.regular, fontSize: 34, color: colors.cream, marginTop: -4 },
@@ -159,7 +159,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   link: { fontFamily: fonts.semibold, fontSize: 15, color: colors.boardLink, paddingVertical: 8 },
   dim: { opacity: 0.4 },
   confirm: { minHeight: 46, paddingHorizontal: 22, borderRadius: radius.pill, backgroundColor: colors.goldBright, justifyContent: "center" },
-  confirmText: { fontFamily: fonts.bold, fontSize: 16, color: colors.maroon900 },
+  confirmText: { fontFamily: fonts.bold, fontSize: 16, color: colors.page },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10, paddingHorizontal: gutter, paddingBottom: 280 },
   team: { width: "48%", flexGrow: 1, padding: 10, gap: 6, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
   teamHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
@@ -175,16 +175,16 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   grabber: { width: 40, height: 4, borderRadius: 2, backgroundColor: colors.boardBorder },
   handleText: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   search: { minHeight: 40, paddingHorizontal: 12, borderRadius: radius.control, backgroundColor: colors.searchField, color: colors.searchInk, fontFamily: fonts.regular, fontSize: 15 },
-  listHead: { marginTop: 10, marginBottom: 4, fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold },
+  listHead: { marginTop: 10, marginBottom: 4, fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold },
   row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 54, borderTopWidth: 1, borderTopColor: withAlpha(colors.white, 0.08) },
   who: { flexDirection: "row", alignItems: "center", gap: 8, width: 130 },
   rowName: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
-  statLabel: { fontFamily: fonts.capsSemibold, fontSize: 10, color: colors.boardGold },
+  statLabel: { fontFamily: fonts.semibold, fontSize: 10, color: colors.boardGold },
   statValue: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
   pick: { minHeight: 34, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.goldBright, justifyContent: "center" },
-  pickText: { fontFamily: fonts.bold, fontSize: 14, color: colors.maroon900 },
+  pickText: { fontFamily: fonts.bold, fontSize: 14, color: colors.page },
   overlay: { flex: 1, backgroundColor: withAlpha(colors.black, 0.55), justifyContent: "center", padding: gutter },
-  profile: { alignItems: "center", gap: 10, padding: 18, borderRadius: radius.card, backgroundColor: colors.maroon900, borderWidth: 1, borderColor: colors.boardBorder },
+  profile: { alignItems: "center", gap: 10, padding: 18, borderRadius: radius.card, backgroundColor: colors.page, borderWidth: 1, borderColor: colors.boardBorder },
 });
 
 const defaultStyles = createStyles(defaultColors);

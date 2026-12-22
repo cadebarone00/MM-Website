@@ -76,7 +76,7 @@ function Block({ block }: { block: RibbonBlock }) {
 function OpenLink({ label, url, icon }: { label: string; url: string; icon: "play.circle.fill" | "arrow.up.right.square" }) {
   return (
     <Pressable accessibilityRole="link" accessibilityLabel={label} onPress={() => { Linking.openURL(url).catch(() => {}); }} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
-      <SymbolView name={icon} size={20} tintColor={colors.maroon700} />
+      <SymbolView name={icon} size={20} tintColor={colors.raised} />
       <Text style={styles.linkText}>{label}</Text>
     </Pressable>
   );
@@ -87,21 +87,21 @@ const styles = StyleSheet.create({
   gutter: { paddingHorizontal: gutter },
   content: { paddingHorizontal: gutter, paddingBottom: 56, gap: 12 },
   missing: { padding: gutter, fontFamily: fonts.regular, fontSize: 16, color: colors.inkMuted },
-  cover: { height: 220, borderRadius: radius.card, overflow: "hidden", backgroundColor: colors.maroon900 },
-  kicker: { marginTop: 4, fontFamily: fonts.capsSemibold, fontSize: 10, letterSpacing: 1.4, color: colors.inkMuted },
+  cover: { height: 220, borderRadius: radius.card, overflow: "hidden", backgroundColor: colors.page },
+  kicker: { marginTop: 4, fontFamily: fonts.semibold, fontSize: 10, letterSpacing: 1.4, color: colors.inkMuted },
   title: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 33, color: colors.ink },
   quick: { fontFamily: fonts.semibold, fontSize: 22, lineHeight: 29, color: colors.ink },
   summary: { fontFamily: fonts.regular, fontSize: 18, lineHeight: 26, color: colors.inkMuted },
   body: { fontFamily: fonts.regular, fontSize: 17, lineHeight: 26, color: colors.ink },
   heading: { marginTop: 8, fontFamily: fonts.bold, fontSize: 21, color: colors.ink },
   quote: { borderLeftWidth: 3, borderLeftColor: colors.gold, paddingLeft: 14 },
-  quoteText: { fontFamily: fonts.semibold, fontSize: 19, lineHeight: 27, color: colors.maroon700 },
+  quoteText: { fontFamily: fonts.semibold, fontSize: 19, lineHeight: 27, color: colors.raised },
   figure: { gap: 6 },
   photo: { height: 220, borderRadius: radius.control, overflow: "hidden", backgroundColor: colors.line },
   caption: { fontFamily: fonts.regular, fontSize: 14, color: colors.inkMuted },
   link: { minHeight: minTap + 4, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, borderRadius: radius.control, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
   pressed: { opacity: 0.8 },
-  linkText: { flex: 1, fontFamily: fonts.semibold, fontSize: 16, color: colors.maroon700 },
+  linkText: { flex: 1, fontFamily: fonts.semibold, fontSize: 16, color: colors.raised },
   more: { marginTop: 18, gap: 12 },
   moreTitle: { fontFamily: fonts.bold, fontSize: 20, color: colors.ink },
 });

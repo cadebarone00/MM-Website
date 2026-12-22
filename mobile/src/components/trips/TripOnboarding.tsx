@@ -453,7 +453,7 @@ const styles = StyleSheet.create({
   link: { textAlign: "center", fontFamily: fonts.semibold, fontSize: 15, color: colors.goldBright },
   summary: { fontFamily: fonts.regular, fontSize: 14, color: colors.tripLabel, textAlign: "center" },
   show: { padding: 14, gap: 6 },
-  showLabel: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 1, color: colors.tripLabel, marginBottom: 2 },
+  showLabel: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 1, color: colors.tripLabel, marginBottom: 2 },
   oddsRow: { flexDirection: "row", justifyContent: "space-between" },
   oddsTeam: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   oddsPct: { fontFamily: fonts.bold, fontSize: 16, color: colors.tripGold },
@@ -465,6 +465,6 @@ const styles = StyleSheet.create({
   lbPos: { width: 14, fontFamily: fonts.bold, fontSize: 13, color: colors.tripLabel },
   lbName: { flex: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   lbScore: { fontFamily: fonts.bold, fontSize: 14, color: colors.tripInk },
-  statLabel: { flex: 1, fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 0.8, color: colors.tripLabel },
-  sample: { alignSelf: "center", fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 1, color: withAlpha(colors.cream, 0.45) },
+  statLabel: { flex: 1, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.8, color: colors.tripLabel },
+  sample: { alignSelf: "center", fontFamily: fonts.bold, fontSize: 10, letterSpacing: 1, color: withAlpha(colors.cream, 0.45) },
 });

@@ -116,7 +116,7 @@ const styles = StyleSheet.create({
   body: { gap: 10, paddingHorizontal: 10, paddingBottom: 10 },
   random: { alignSelf: "flex-start", minHeight: 36, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.wizardLine },
   randomText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
-  card: { position: "absolute", left: 0, right: 0, height: ROW, borderRadius: 10, borderWidth: 1, borderColor: colors.wizardLine, backgroundColor: colors.maroon700 },
+  card: { position: "absolute", left: 0, right: 0, height: ROW, borderRadius: 10, borderWidth: 1, borderColor: colors.wizardLine, backgroundColor: colors.raised },
   cardLifted: { zIndex: 2, borderColor: colors.gold, shadowColor: colors.black, shadowOpacity: 0.35, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 6 },
   cardInner: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12 },
   number: { width: 18, fontFamily: fonts.bold, fontSize: 15, color: colors.gold, textAlign: "center" },

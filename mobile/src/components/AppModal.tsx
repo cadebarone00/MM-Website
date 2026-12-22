@@ -28,7 +28,7 @@ export function AppModal({ presentationStyle, children, onRequestClose, heightRa
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: drag.fade }]} />
       {!tall && <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={dismiss} style={StyleSheet.absoluteFill} />}
       {/* Drag it down from anywhere (a scrolled list scrolls back up first); the grabber and top strip too. */}
-      <Animated.View {...drag.bodyPanHandlers} style={[styles.sheet, { backgroundColor: tripColors.maroon900, height: sheetHeight, transform: [{ translateY: drag.y }] }]} accessibilityViewIsModal>
+      <Animated.View {...drag.bodyPanHandlers} style={[styles.sheet, { backgroundColor: tripColors.page, height: sheetHeight, transform: [{ translateY: drag.y }] }]} accessibilityViewIsModal>
         <View style={styles.handleSpace} />
         <View style={styles.body}><SheetDragContext.Provider value={drag.sheet}>{children}</SheetDragContext.Provider></View>
         <SheetGrabber drag={drag} />
@@ -40,7 +40,7 @@ export function AppModal({ presentationStyle, children, onRequestClose, heightRa
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: "flex-end" },
   backdrop: { backgroundColor: colors.sheetBackdrop },
-  sheet: { backgroundColor: colors.maroon900, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, overflow: "hidden" },
+  sheet: { backgroundColor: colors.page, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, overflow: "hidden" },
   handleSpace: { height: GRABBER_SPACE },
   body: { flex: 1 },
 });

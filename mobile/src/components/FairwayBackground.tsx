@@ -28,7 +28,7 @@ export function FairwayBackground({ tint, children, style, friendsCut = false }:
       {/* Poster is always underneath, so nothing flashes before the first video frame. */}
       <Image source={friendsCut ? FRIENDS_POSTER : POSTER} contentFit="cover" pointerEvents="none" accessibilityIgnoresInvertColors style={StyleSheet.absoluteFill} />
       {mode === "video" && <FairwayVideo source={friendsCut ? FRIENDS_VIDEO : VIDEO} />}
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.maroon900, opacity: clampTint(tint) }]} />
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.page, opacity: clampTint(tint) }]} />
       {children}
     </View>
   );
@@ -50,5 +50,5 @@ function FairwayVideo({ source }: { source: number }) {
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: colors.maroon900 },
+  fill: { flex: 1, backgroundColor: colors.page },
 });

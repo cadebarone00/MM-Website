@@ -258,7 +258,7 @@ export function PredictBetSheet({ tripId, title, category, when: startsAt, h2h, 
     : bothSides ? [bars, bars.map((b) => ({ ...b, o: 1 - b.o, c: 1 - b.c, h: 1 - b.l, l: 1 - b.h }))] : [bars], [lineMode, allLines, bothSides, pool, bars]);
   const glowColor = usePredictGlowColor();
   // The whole sheet is the dark green, dark maroon on Maroon Masters (owner 2026-12-22, Kalshi look).
-  const mod = colors !== defaultColors, ink = colors.maroon900;
+  const mod = colors !== defaultColors, ink = colors.page;
   // One line = bright green, bright maroon on Maroon Masters; a match keeps its team colors.
   // Teams in order get Team A's then Team B's color; the Tie is grey.
   const teamColor = (k: number) => teamColors?.[k] ?? (k ? DOWN : UP);
@@ -307,7 +307,7 @@ export function PredictBetSheet({ tripId, title, category, when: startsAt, h2h, 
     // page when it's scrolled to the top; a tap on the dimmed background closes it too.
     // Ivory from the top of the sheet down to the chart line, the green (maroon) glow under it all the way down; dark text
     // on the ivory; the top light gold + green, or maroon + cream on Maroon Masters (owner 2026-12-21, reference image).
-    <SlideUp surface={ink} light lightColors={mod ? [colors.maroon900, colors.cream] : [goldLine(false), glowColor]} onClose={onClose}>
+    <SlideUp surface={ink} light lightColors={mod ? [colors.page, colors.cream] : [goldLine(false), glowColor]} onClose={onClose}>
       <SafeAreaView style={styles.page} edges={[]}>
         {/* Centered at the top (owner 2026-12-22): the bet's group in gold, then the bet in white. */}
         <View style={styles.headBox}>
@@ -543,7 +543,7 @@ function Toggle({ options, names, value, onChange, label }: { options: (string |
     {options.map((o, i) => (
       <Pressable key={i} accessibilityRole="tab" accessibilityLabel={names?.[i] ?? (typeof o === "string" ? o : undefined)} accessibilityState={{ selected: i === value }} onPress={() => onChange(i)} style={[styles.toggleItem, i === value && styles.toggleOn]}>
         {typeof o === "string" ? <Text style={[styles.toggleText, i === value && styles.toggleTextOn]}>{o}</Text>
-          : React.cloneElement(o as React.ReactElement<{ color?: string }>, { color: i === value ? colors.maroon900 : white(0.6) })}
+          : React.cloneElement(o as React.ReactElement<{ color?: string }>, { color: i === value ? colors.page : white(0.6) })}
       </Pressable>
     ))}
   </View>;
@@ -718,13 +718,13 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   chip: { minHeight: 34, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: white(0.2), alignItems: "center", justifyContent: "center", maxWidth: 220 },
   chipOn: { backgroundColor: colors.cream, borderColor: colors.cream },
   chipText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
-  chipTextOn: { color: colors.maroon900 },
+  chipTextOn: { color: colors.page },
   outcome: { fontFamily: fonts.bold, fontSize: 16, letterSpacing: 0.6, color: colors.cream },
   dropSmall: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.6, color: white(0.6) },
   dropArrow: { fontSize: 13 },
   dropTitle: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", maxWidth: "100%", paddingVertical: 4 },
   underlined: { textDecorationLine: "underline", textDecorationColor: colors.goldBright },
-  menu: { marginTop: 4, borderRadius: radius.close, borderWidth: 1, borderColor: white(0.2), backgroundColor: colors.maroon900, overflow: "hidden" },
+  menu: { marginTop: 4, borderRadius: radius.close, borderWidth: 1, borderColor: white(0.2), backgroundColor: colors.page, overflow: "hidden" },
   option: { minHeight: 42, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 12 },
   optionLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: white(0.15) },
   optionPressed: { backgroundColor: white(0.08) },
@@ -735,7 +735,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   matchSide: { flex: 1, minWidth: 0 },
   matchTie: { flex: 0, minWidth: 56 },
   matchName: { fontFamily: fonts.bold, fontSize: 14 },
-  matchPrice: { fontFamily: fonts.bold, fontSize: 28, color: colors.maroon900, fontVariant: ["tabular-nums"] },
+  matchPrice: { fontFamily: fonts.bold, fontSize: 28, color: colors.page, fontVariant: ["tabular-nums"] },
   priceRow: { flexDirection: "row", alignItems: "baseline", gap: 10 },
   price: { fontFamily: fonts.bold, fontSize: 40, color: colors.cream, fontVariant: ["tabular-nums"] },
   change: { fontFamily: fonts.bold, fontSize: 16, fontVariant: ["tabular-nums"] },
@@ -749,7 +749,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   coinTotalText: { fontFamily: fonts.semibold, fontSize: 15, color: white(0.85), fontVariant: ["tabular-nums"] },
   coinTotalLabel: { color: colors.white },
   logOverlay: { flex: 1, backgroundColor: withAlpha(colors.black, 0.55), justifyContent: "center", alignItems: "center", padding: gutter },
-  logBox: { width: "94%", height: "72%", gap: 12, padding: 20, borderRadius: radius.predict, backgroundColor: colors.maroon900, borderWidth: 1, borderColor: white(0.12) },
+  logBox: { width: "94%", height: "72%", gap: 12, padding: 20, borderRadius: radius.predict, backgroundColor: colors.page, borderWidth: 1, borderColor: white(0.12) },
   logRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8 },
   logRule: { borderTopWidth: 1, borderTopColor: white(0.08) },
   logName: { fontFamily: fonts.semibold, fontSize: 14, color: colors.white },
@@ -772,7 +772,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   toggleItem: { minWidth: 34, height: 26, paddingHorizontal: 10, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
   toggleOn: { backgroundColor: colors.cream },
   toggleText: { fontFamily: fonts.semibold, fontSize: 12, color: white(0.7) },
-  toggleTextOn: { color: colors.maroon900 },
+  toggleTextOn: { color: colors.page },
   range: { minWidth: 40, paddingHorizontal: 8, height: 24, borderRadius: radius.pill, borderWidth: 1, borderColor: white(0.18), alignItems: "center", justifyContent: "center" }, // small time pills (owner 2026-12-04)
   // A frosted tile in the green glow (owner 2026-12-21); the tile draws the edge.
   list: { gap: 2, paddingTop: 8, paddingBottom: 6, paddingHorizontal: 12 },

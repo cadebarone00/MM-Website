@@ -59,11 +59,11 @@ export default function FeaturedTripSheet() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter, paddingTop: gutter, paddingBottom: 8 },
   topTitle: { flex: 1, fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
   content: { paddingHorizontal: gutter, paddingBottom: 40, gap: 10 },
-  photo: { height: 180, borderRadius: radius.card, overflow: "hidden", backgroundColor: colors.maroon700 },
+  photo: { height: 180, borderRadius: radius.card, overflow: "hidden", backgroundColor: colors.raised },
   title: { fontFamily: fonts.bold, fontSize: 24, color: colors.cream, marginTop: 4 },
   meta: { fontFamily: fonts.regular, fontSize: 15, color: colors.searchMuted },
   tiers: { flexDirection: "row", gap: 8, marginTop: 4 },
@@ -71,7 +71,7 @@ const styles = StyleSheet.create({
   tierOn: { backgroundColor: colors.goldBright, borderColor: colors.goldBright },
   tierLabel: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   tierPrice: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
-  tierTextOn: { color: colors.maroon900 },
+  tierTextOn: { color: colors.page },
   price: { fontFamily: fonts.regular, fontSize: 15, color: colors.cream },
   bold: { fontFamily: fonts.bold },
   days: { gap: 8, marginVertical: 4 },

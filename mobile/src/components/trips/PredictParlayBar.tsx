@@ -49,13 +49,13 @@ export function PredictParlayBar({ legs, note, format, canPlace, onRemove, onCle
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   bar: { position: "absolute", left: 0, right: 0, bottom: 0, paddingTop: 10, gap: 8, borderTopLeftRadius: radius.predict, borderTopRightRadius: radius.predict,
-    backgroundColor: colors.maroon900, borderTopWidth: 1.5, borderColor: colors.goldBright, shadowColor: colors.black, shadowOpacity: 0.4, shadowRadius: 12, shadowOffset: { width: 0, height: -4 } },
+    backgroundColor: colors.page, borderTopWidth: 1.5, borderColor: colors.goldBright, shadowColor: colors.black, shadowOpacity: 0.4, shadowRadius: 12, shadowOffset: { width: 0, height: -4 } },
   head: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: gutter },
   title: { flex: 1, fontFamily: fonts.bold, fontSize: 13, letterSpacing: 0.8, color: colors.cream },
   odds: { fontFamily: fonts.bold, fontSize: 16, color: "#bff0cd", fontVariant: ["tabular-nums"] },
   clear: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.6, color: white(0.55) },
   place: { minHeight: 34, paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: colors.goldBright, justifyContent: "center" },
-  placeText: { fontFamily: fonts.bold, fontSize: 14, color: colors.maroon900 },
+  placeText: { fontFamily: fonts.bold, fontSize: 14, color: colors.page },
   note: { paddingHorizontal: gutter, fontFamily: fonts.regular, fontSize: 13, color: "#ffb4b4" },
   list: { paddingHorizontal: gutter },
   row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 30 },

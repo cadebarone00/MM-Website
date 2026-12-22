@@ -191,5 +191,5 @@ const styles = StyleSheet.create({
   keyDown: { backgroundColor: withAlpha(colors.white, 0.2) },
   keyText: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   done: { backgroundColor: colors.goldBright },
-  doneText: { color: colors.maroon900 },
+  doneText: { color: colors.page },
 });

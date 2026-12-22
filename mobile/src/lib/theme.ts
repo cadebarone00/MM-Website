@@ -8,8 +8,10 @@ export const maroonMastersColors = {
   // Shared dark page background. Lightened from #2c0407 app-wide (owner 2026-11-29) so it's easier to see and the
   // lifted boxes (`lift`) sit close to it.
   darkBackground: "#3a0b11",
-  maroon900: "#3a0b11",
-  maroon700: "#500001",
+  /** The page / sheet base color (was maroon900). */
+  page: "#3a0b11",
+  /** Raised base: selected tab tint, toasts, accent on light (was maroon700). */
+  raised: "#500001",
   cream: "#fbf8f1",
   /** Fairway greens (website --color-fairway-800 / -500): feed post headings and body on cream. */
   fairway800: "#143527",
@@ -29,7 +31,8 @@ export const maroonMastersColors = {
   errorOnMaroon: "#f2a9a0",
   line: "#e6ddd0",
   inputOnMaroon: "rgba(255,255,255,0.05)",
-  maroon500: "#872a2e",
+  /** Control base: − / + buttons, hole cells, action faces (was maroon500). */
+  control: "#872a2e",
   // Avatar (website ProfileAvatar.module.css): thin gold ring, faint gold fill, gold initials.
   avatarGold: "#dcc495",
   avatarRing: "rgba(220,196,149,0.5)",
@@ -48,7 +51,6 @@ export const maroonMastersColors = {
   white: "#ffffff",
   money: { up: "#2e7d4f", down: "#a3261c" },
   // Play home (website components/platform/MobileHome.module.css).
-  maroon950: "#3a0b11",
   homeCream: "#f4efe6",
   boardBorder: "#b99c6b",
   boardBorderSoft: "rgba(185,156,107,0.53)",
@@ -179,8 +181,8 @@ export const maroonMastersMod = { colors: maroonMastersColors, lift: maroonMaste
 /** Default app palette. Legacy token names keep existing screens consistent. */
 export const colors = {
   ...maroonMastersColors,
-  darkBackground: "#123c2d", maroon900: "#123c2d", maroon950: "#123c2d",
-  maroon700: "#174d39", maroon500: "#33745a", ink: "#102a20", inkMuted: "#596a60",
+  darkBackground: "#123c2d", page: "#123c2d",
+  raised: "#174d39", control: "#33745a", ink: "#102a20", inkMuted: "#596a60",
   // Gold and ivory are SHARED with the Maroon Masters mod (owner 2026-12-22: one brass gold #c9a86e everywhere); a palette
   // only swaps its base colors (greens here, maroons in the mod). Future team palettes work the same way.
   closeFill: "rgba(51,116,90,0.45)",
@@ -214,15 +216,13 @@ export const motion = { spring: { damping: 22, stiffness: 240 }, quick: 180, bas
 /** Smallest tap target (Apple's 44pt rule). */
 export const minTap = 44;
 
+/** One font, Spectral, everywhere (owner 2026-12-22: Barlow retired, small caps labels are Spectral too). */
 export const fonts = {
   regular: "Spectral_400Regular",
   semibold: "Spectral_600SemiBold",
   bold: "Spectral_700Bold",
   /** Loaded where it's used (useFonts with Spectral_500Medium_Italic): "not set" lines on the trip page. */
   italic: "Spectral_500Medium_Italic",
-  /** Barlow: ONLY for tiny ALL-CAPS labels (owner font rule). */
-  capsSemibold: "Barlow_600SemiBold",
-  capsBold: "Barlow_700Bold",
 } as const;
 
 /** Everything sits 16px from the phone's edges (same rule as the website's --page-gutter). */

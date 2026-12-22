@@ -93,6 +93,6 @@ const styles = StyleSheet.create({
   box: { flex: 1, minHeight: minTap, alignItems: "center", justifyContent: "center", borderRadius: radius.toast, borderWidth: 1, borderColor: colors.searchFaint },
   boxOn: { backgroundColor: colors.goldBright, borderColor: colors.goldBright },
   boxText: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
-  boxTextOn: { color: colors.maroon900 },
+  boxTextOn: { color: colors.page },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.goldBright },
 });

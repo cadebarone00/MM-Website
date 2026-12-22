@@ -165,7 +165,7 @@ const styles = StyleSheet.create({
   button: { minHeight: minTap - 2, paddingHorizontal: 18, borderWidth: 1, borderColor: colors.boardBorder, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   join: { backgroundColor: colors.homeCream, borderColor: colors.homeCream },
   buttonText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.homeCream },
-  joinText: { color: colors.maroon950 },
+  joinText: { color: colors.page },
   myRound: { minHeight: minTap, justifyContent: "center" },
   myRoundText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.goldBright },
   error: { fontFamily: fonts.regular, fontSize: 14, color: colors.errorOnMaroon },

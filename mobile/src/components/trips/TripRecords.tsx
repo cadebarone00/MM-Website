@@ -316,7 +316,7 @@ const styles = StyleSheet.create({
   rowRight: { alignItems: "flex-end", maxWidth: "45%" },
   rowValue: { fontFamily: fonts.bold, fontSize: 19, textAlign: "right", fontVariant: ["tabular-nums"], color: colors.goldBright },
   unclaimed: { fontFamily: fonts.semibold, fontSize: 15, color: colors.gold },
-  isNew: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1, color: colors.goldBright },
+  isNew: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: colors.goldBright },
   more: { textAlign: "center", fontFamily: fonts.regular, fontSize: 15, color: muted },
   place: { width: 24, fontFamily: fonts.bold, fontSize: 18, color: muted },
   placeFirst: { color: colors.goldBright },

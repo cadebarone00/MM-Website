@@ -198,7 +198,7 @@ export function RoundRecapView({ round, extra, onContinue, onViewRounds }: { rou
     <Modal visible={!!round && !!summary} animationType="fade" onRequestClose={onContinue}>
       {/* A Modal needs its own provider, or the safe area reads as zero and the top hides under the Dynamic Island (as in PlayMenu). */}
       <SafeAreaProvider>
-      <LinearGradient colors={["#5b222a", colors.maroon900, "#160307"]} locations={[0, 0.52, 1]} style={styles.page}>
+      <LinearGradient colors={["#5b222a", colors.page, "#160307"]} locations={[0, 0.52, 1]} style={styles.page}>
         <SafeAreaView style={styles.safe}>
           {round && summary && <>
             <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
@@ -525,7 +525,7 @@ const styles = StyleSheet.create({
   page: { flex: 1 },
   safe: { flex: 1, paddingHorizontal: gutter },
   scroll: { paddingTop: 32, paddingBottom: 16, alignItems: "stretch" },
-  eyebrow: { color: colors.goldBright, fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 3, textAlign: "center" },
+  eyebrow: { color: colors.goldBright, fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 3, textAlign: "center" },
   course: { color: colors.cream, fontFamily: fonts.regular, fontSize: 28, textAlign: "center", marginTop: 6 },
   date: { color: colors.onMaroon, fontFamily: fonts.regular, fontSize: 15, textAlign: "center", marginTop: 2, opacity: 0.8 },
   scoreBlock: { flexDirection: "row", alignItems: "flex-end", marginTop: 8 },
@@ -546,7 +546,7 @@ const styles = StyleSheet.create({
   sum: { flex: 1.3, fontFamily: fonts.semibold },
   markCell: { flex: 1, height: 32, alignItems: "center", justifyContent: "center" },
   section: { marginTop: 26 },
-  sectionTitle: { color: colors.goldBright, fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 2.5, marginBottom: 10 },
+  sectionTitle: { color: colors.goldBright, fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 2.5, marginBottom: 10 },
   tiles: { flexDirection: "row", gap: 6 },
   slide: { minHeight: 150, overflow: "hidden" },
   sliderHidden: { position: "absolute", top: 0, left: 0, right: 0, opacity: 0 },
@@ -563,7 +563,7 @@ const styles = StyleSheet.create({
   axis: { color: colors.onMaroon, fontFamily: fonts.regular, fontSize: 11, opacity: 0.7 },
   tile: { flex: 1, alignItems: "center", paddingVertical: 6 },
   tileValue: { color: colors.cream, fontFamily: fonts.semibold, fontSize: 22 },
-  tileLabel: { color: colors.goldBright, fontFamily: fonts.capsSemibold, fontSize: 8.5, letterSpacing: 1, marginTop: 2 },
+  tileLabel: { color: colors.goldBright, fontFamily: fonts.semibold, fontSize: 8.5, letterSpacing: 1, marginTop: 2 },
   gauges: { flexDirection: "row", gap: 8, marginTop: 4 },
   gaugeSub: { color: colors.onMaroon, fontFamily: fonts.regular, fontSize: 11, opacity: 0.75 },
   gamesList: { gap: 14 },
@@ -571,7 +571,7 @@ const styles = StyleSheet.create({
   gameName: { color: colors.cream, fontFamily: fonts.semibold, fontSize: 16 },
   dollar: { fontFamily: fonts.semibold },
   gauge: { flex: 1, alignItems: "center", paddingHorizontal: 10 },
-  gaugeLabel: { color: colors.goldBright, fontFamily: fonts.capsSemibold, fontSize: 10, letterSpacing: 1.5 },
+  gaugeLabel: { color: colors.goldBright, fontFamily: fonts.semibold, fontSize: 10, letterSpacing: 1.5 },
   gaugeValue: { color: colors.cream, fontFamily: fonts.semibold, fontSize: 28, marginTop: 2 },
   track: { alignSelf: "stretch", height: 4, borderRadius: 2, backgroundColor: withAlpha(colors.white, 0.12), marginTop: 8, overflow: "hidden" },
   fill: { height: "100%", borderRadius: 2, backgroundColor: colors.goldBright },
@@ -580,13 +580,13 @@ const styles = StyleSheet.create({
   actions: { paddingTop: 8, paddingBottom: 8 },
   // Share: a smaller, centered button (44pt tall keeps it easy to tap).
   primary: { alignSelf: "center", minHeight: 44, paddingHorizontal: 36, borderWidth: 1, borderColor: colors.cream, alignItems: "center", justifyContent: "center" },
-  primaryText: { color: colors.cream, fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 2 },
+  primaryText: { color: colors.cream, fontFamily: fonts.bold, fontSize: 12, letterSpacing: 2 },
   skip: { flex: 1, minHeight: 50, alignItems: "center", justifyContent: "center" },
   secondaryRow: { flexDirection: "row" },
   // Only while taking the share picture: a solid background (the page gradient isn't part of the card) and room around it.
   // The side room reaches out into the page's own margin (−gutter / +gutter), so the content keeps its exact width and
   // the stats slider shows only its current page in the picture (a narrower card let the next page peek in).
-  capture: { backgroundColor: colors.maroon900, marginHorizontal: -gutter, paddingHorizontal: gutter, paddingTop: 14, paddingBottom: 12 },
+  capture: { backgroundColor: colors.page, marginHorizontal: -gutter, paddingHorizontal: gutter, paddingTop: 14, paddingBottom: 12 },
   // Share picture only: a small Balata mark at the bottom (the logo file is 280 × 94).
   // "scored on the [Balata logo] app": small lowercase words either side of the logo, all on one line.
   // The logo picture has a little empty room on its sides, so it's pulled in (−6) to sit snug against the words.
@@ -607,6 +607,6 @@ const styles = StyleSheet.create({
   cCellPad: { paddingVertical: 3 },
   cMarkCell: { height: 25 },
   cSection: { marginTop: 12 },
-  skipText: { color: colors.cream, fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 2 },
+  skipText: { color: colors.cream, fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 2 },
   pressed: { opacity: 0.7 },
 });

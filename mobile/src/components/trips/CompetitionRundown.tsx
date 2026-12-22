@@ -62,10 +62,10 @@ export function CompetitionRundown({ rundown, round, onStart, onBack }: { rundow
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.darkBackground },
   body: { paddingHorizontal: gutter, paddingTop: 20, paddingBottom: 24, gap: 14 },
-  kicker: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1.4, color: colors.tripLabel },
+  kicker: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1.4, color: colors.tripLabel },
   title: { fontFamily: fonts.bold, fontSize: 28, color: colors.tripInk },
   card: { borderWidth: 1, borderColor: colors.tripBorder, borderRadius: radius.card, backgroundColor: colors.tripFill, padding: 16, gap: 8 },
-  label: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1.2, color: colors.tripGold },
+  label: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.2, color: colors.tripGold },
   team: { gap: 2 },
   round: { gap: 2 },
   teamName: { fontFamily: fonts.bold, fontSize: 16, color: colors.tripInk },
@@ -73,7 +73,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   warning: { fontFamily: fonts.semibold, fontSize: 15, color: colors.tripGold },
   foot: { paddingHorizontal: gutter, paddingBottom: 8, gap: 8 },
   button: { minHeight: 58, borderRadius: radius.card, backgroundColor: colors.tripGold, alignItems: "center", justifyContent: "center" },
-  buttonText: { fontFamily: fonts.bold, fontSize: 20, color: colors.maroon900 },
+  buttonText: { fontFamily: fonts.bold, fontSize: 20, color: colors.page },
   back: { minHeight: minTap, alignItems: "center", justifyContent: "center" },
   backText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.tripLabel },
 });

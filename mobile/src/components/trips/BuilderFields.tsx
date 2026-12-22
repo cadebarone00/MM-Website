@@ -172,7 +172,7 @@ const styles = StyleSheet.create({
   option: { minHeight: 52, justifyContent: "center", paddingHorizontal: 16, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, backgroundColor: colors.wizardFill },
   optionOn: { backgroundColor: colors.gold, borderColor: colors.gold },
   optionText: { fontFamily: fonts.semibold, fontSize: 17, color: colors.cream },
-  optionTextOn: { color: colors.maroon900 },
+  optionTextOn: { color: colors.page },
   field: { gap: 2, paddingVertical: 10, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.control, backgroundColor: colors.wizardFill },
   label: { fontFamily: fonts.regular, fontSize: 12, color: colors.wizardMuted },
   // The smaller, matching boxes (Import past trip): Where, Start Date and End Date all one height.
@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
   dayInside: { backgroundColor: withAlpha(colors.gold, 0.22) },
   dayEdge: { backgroundColor: colors.gold },
   dayText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
-  dayTextEdge: { color: colors.maroon900 },
+  dayTextEdge: { color: colors.page },
   counter: { gap: 10 },
   counterRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 24 },
   counterButton: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.wizardLine, backgroundColor: colors.wizardFill },

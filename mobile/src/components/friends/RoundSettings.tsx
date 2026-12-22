@@ -75,7 +75,7 @@ function askTurnOff(): Promise<"keep" | "delete" | null> {
 const styles = StyleSheet.create({
   gear: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   box: { paddingHorizontal: gutter, paddingVertical: 14, gap: 10 },
-  title: { fontFamily: fonts.capsBold, fontSize: 13, color: colors.avatarGold },
+  title: { fontFamily: fonts.bold, fontSize: 13, color: colors.avatarGold },
   problem: { fontFamily: fonts.semibold, fontSize: 13, color: colors.goldBright },
   editStats: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.searchMuted },
   pressed: { opacity: 0.6 },

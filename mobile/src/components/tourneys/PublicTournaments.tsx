@@ -69,10 +69,10 @@ export function PublicTournaments() {
   </View>;
 }
 const styles = StyleSheet.create({
-  content: { gap: 10 }, heading: { marginTop: 18, paddingHorizontal: 4, fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: colors.cream },
-  input: { backgroundColor: colors.white, borderRadius: radius.control, paddingHorizontal: 14, paddingVertical: 12, color: colors.maroon900, fontSize: 16 },
+  content: { gap: 10 }, heading: { marginTop: 18, paddingHorizontal: 4, fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: colors.cream },
+  input: { backgroundColor: colors.white, borderRadius: radius.control, paddingHorizontal: 14, paddingVertical: 12, color: colors.page, fontSize: 16 },
   group: { gap: 8, marginTop: 12 }, subheading: { fontFamily: fonts.bold, color: colors.avatarGold, fontSize: 17 },
   row: { minHeight: 64, justifyContent: "center", paddingVertical: 10 }, name: { fontFamily: fonts.bold, color: colors.cream, fontSize: 19 }, meta: { fontFamily: fonts.regular, color: colors.wizardMuted, fontSize: 14, marginTop: 3 },
   text: { color: colors.cream, fontFamily: fonts.regular, fontSize: 15 }, link: { color: colors.avatarGold, fontFamily: fonts.bold, fontSize: 15 },
-  sheet: { flex: 1, padding: gutter, backgroundColor: colors.maroon900 }, header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, title: { flex: 1, fontFamily: fonts.bold, fontSize: 22, color: colors.cream }, sheetContent: { paddingVertical: 20, gap: 12 },
+  sheet: { flex: 1, padding: gutter, backgroundColor: colors.page }, header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, title: { flex: 1, fontFamily: fonts.bold, fontSize: 22, color: colors.cream }, sheetContent: { paddingVertical: 20, gap: 12 },
 });

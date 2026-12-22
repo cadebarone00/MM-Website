@@ -216,7 +216,7 @@ export function ImportRoundPage({ sim }: { sim?: ImportSim } = {}) {
         <View style={styles.bottom}>
           {page === "totals" ? (
             <Pressable accessibilityRole="button" disabled={!ready || saving} onPress={() => void save()} style={[styles.save, (!ready || saving) && styles.saveOff]}>
-              {saving ? <ActivityIndicator color={colors.maroon900} /> : <Text style={styles.saveText}>Save Round</Text>}
+              {saving ? <ActivityIndicator color={colors.page} /> : <Text style={styles.saveText}>Save Round</Text>}
             </Pressable>
           ) : page === "enter" ? (
             <Pressable accessibilityRole="button" onPress={() => { tap(); setStep(entry === "totals" ? "totals" : "scoring"); }} style={styles.save}>
@@ -240,7 +240,7 @@ const styles = StyleSheet.create({
   playerName: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   settingsLabel: { alignItems: "center", justifyContent: "center", minHeight: 49, marginTop: 14, marginHorizontal: -14, backgroundColor: withAlpha(colors.cream, 0.06), borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.cream, 0.18) },
   settingsLabelText: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   flex: { flex: 1 },
   setup: { paddingBottom: 32 },
   courseTop: { paddingTop: 6 },
@@ -265,5 +265,5 @@ const styles = StyleSheet.create({
   bottom: { paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 6 },
   save: { minHeight: 52, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: colors.gold },
   saveOff: { opacity: 0.45 },
-  saveText: { fontFamily: fonts.semibold, fontSize: 17, color: colors.maroon900 },
+  saveText: { fontFamily: fonts.semibold, fontSize: 17, color: colors.page },
 });

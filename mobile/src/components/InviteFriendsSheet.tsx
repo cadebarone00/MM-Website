@@ -106,7 +106,7 @@ function InviteFriendsSheet({ visible, kind, id, friends, focus = false, close }
   ];
 
   return <Modal visible={visible} presentationStyle="pageSheet" animationType="slide" onRequestClose={finish}>
-    <View style={[styles.page, { backgroundColor: tripColors.maroon900 }]}>
+    <View style={[styles.page, { backgroundColor: tripColors.page }]}>
       <View style={styles.header}><Text style={styles.title} accessibilityRole="header">{kind === "trip" ? "Invite players" : "Invite friends"}</Text></View>
       {kind === "trip" && <View style={styles.tabs}>{(["Users", "Friends"] as const).map(name => <Pressable key={name} accessibilityRole="tab" accessibilityState={{ selected: tab === name }} onPress={() => setTab(name)} style={[styles.tab, tab === name && styles.tabSelected]}><Text style={styles.tabText}>{name}</Text></Pressable>)}</View>}
       {(kind === "trip" || friends.length > 0) && <SearchBar autoFocus={focus} value={query} onChange={setQuery} placeholder={kind === "trip" && tab === "Users" ? "Search players" : "Search your friends"} />}
@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
   toggleLabel: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   muted: { fontFamily: fonts.regular, fontSize: 14, color: colors.searchFaint },
   error: { fontFamily: fonts.regular, fontSize: 14, color: colors.errorOnMaroon, paddingTop: 6 },
-  page: { flex: 1, backgroundColor: colors.maroon900, paddingHorizontal: gutter, paddingTop: gutter },
+  page: { flex: 1, backgroundColor: colors.page, paddingHorizontal: gutter, paddingTop: gutter },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingBottom: 12 },
   title: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
   tabs: { flexDirection: "row", gap: 8, paddingBottom: 12 },
@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
   tabText: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
   list: { paddingVertical: 12, paddingBottom: 48 },
   invite: { minWidth: 84, minHeight: 36, alignItems: "center", justifyContent: "center", borderRadius: 10, backgroundColor: colors.goldBright, paddingHorizontal: 12 },
-  inviteText: { fontFamily: fonts.bold, fontSize: 14, color: colors.maroon900 },
+  inviteText: { fontFamily: fonts.bold, fontSize: 14, color: colors.page },
   done: { backgroundColor: withAlpha(colors.cream, 0.12) },
   doneText: { color: colors.searchFaint },
 });

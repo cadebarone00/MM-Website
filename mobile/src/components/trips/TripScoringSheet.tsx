@@ -252,14 +252,14 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   pressChoiceOn: { backgroundColor: colors.goldBright, borderColor: colors.goldBright },
   pressChoiceText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.sheetInk },
   pressChoiceTextOn: { color: colors.ink },
-  gameName: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 0.6, color: colors.sheetInk, textTransform: "uppercase" },
+  gameName: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.6, color: colors.sheetInk, textTransform: "uppercase" },
   conflict: { gap: 4 },
   status: { fontFamily: fonts.bold, fontSize: 16, color: colors.sheetInk },
   good: { color: colors.money.up },
   bad: { color: colors.error },
   text: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.sheetInk },
   actions: { flexDirection: "row", gap: 20 },
-  action: { color: colors.maroon700, fontFamily: fonts.semibold, paddingVertical: 10 },
+  action: { color: colors.raised, fontFamily: fonts.semibold, paddingVertical: 10 },
 });
 
 const defaultStyles = createStyles(defaultColors);

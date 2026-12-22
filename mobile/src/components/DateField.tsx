@@ -21,7 +21,7 @@ export function DateField({ label, value, onChange, minimumDate, maximumDate, to
       <Text style={[styles.label, dark && styles.darkLabel]}>{label}</Text>
       {Platform.OS === "ios" ? (
         <DateTimePicker value={value} mode="date" display="compact" onChange={pick} minimumDate={minimumDate} maximumDate={maximumDate}
-          accentColor={dark ? colors.gold : colors.maroon700} themeVariant={dark ? "dark" : "light"} accessibilityLabel={label} />
+          accentColor={dark ? colors.gold : colors.raised} themeVariant={dark ? "dark" : "light"} accessibilityLabel={label} />
       ) : (
         <>
           <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => setAndroidOpen(true)}>
@@ -37,7 +37,7 @@ export function DateField({ label, value, onChange, minimumDate, maximumDate, to
 const styles = StyleSheet.create({
   field: { minHeight: 56, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderRadius: radius.control, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, paddingHorizontal: 14 },
   label: { fontFamily: fonts.regular, fontSize: 17, color: colors.ink },
-  value: { fontFamily: fonts.semibold, fontSize: 17, color: colors.maroon700 },
+  value: { fontFamily: fonts.semibold, fontSize: 17, color: colors.raised },
   darkField: { borderColor: colors.wizardLine, backgroundColor: colors.wizardFill },
   darkLabel: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
   darkValue: { color: colors.goldBright },

@@ -171,7 +171,7 @@ export default function DeleteAccount() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   gutter: { paddingHorizontal: gutter },
   content: { gap: 22, paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 64 },
   subhead: { marginTop: 6, fontFamily: fonts.bold, fontSize: 15, color: colors.goldBright },
@@ -180,6 +180,6 @@ const styles = StyleSheet.create({
   tripName: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   tripDates: { fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted },
   done: { gap: 14, paddingTop: 24 },
-  pill: { alignSelf: "flex-start", paddingVertical: 4, paddingHorizontal: 10, borderRadius: radius.pill, overflow: "hidden", backgroundColor: colors.wizardFill, fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 1, color: colors.goldBright },
+  pill: { alignSelf: "flex-start", paddingVertical: 4, paddingHorizontal: 10, borderRadius: radius.pill, overflow: "hidden", backgroundColor: colors.wizardFill, fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 1, color: colors.goldBright },
   doneTitle: { fontFamily: fonts.bold, fontSize: 24, color: colors.cream },
 });

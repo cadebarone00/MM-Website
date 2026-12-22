@@ -108,14 +108,14 @@ export function TournamentSheet({ visible, onClose, selectedId, joinCode = null 
 }
 function Button({ label, onPress, disabled }: { label: string; onPress: () => void; disabled: boolean }) { return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.button, disabled && { opacity: 0.5 }]}><Text style={styles.buttonText}>{label}</Text></Pressable>; }
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900, padding: gutter },
+  page: { flex: 1, backgroundColor: colors.page, padding: gutter },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 },
   icon: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   title: { flex: 1, fontFamily: fonts.bold, fontSize: 24, color: colors.cream, ...spectralCapCenter(24) },
   content: { paddingVertical: 20, gap: 16 }, text: { fontFamily: fonts.regular, fontSize: 16, color: colors.cream },
   subheading: { fontFamily: fonts.bold, fontSize: 18, color: colors.avatarGold },
   error: { fontFamily: fonts.regular, fontSize: 15, color: colors.cream },
-  input: { backgroundColor: colors.white, borderRadius: radius.control, padding: 14, fontSize: 18, color: colors.maroon900 },
+  input: { backgroundColor: colors.white, borderRadius: radius.control, padding: 14, fontSize: 18, color: colors.page },
   button: { alignItems: "center", justifyContent: "center", height: 52, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.cream, 0.35), backgroundColor: withAlpha(colors.cream, 0.1) },
   buttonText: { fontFamily: fonts.semibold, fontSize: 17, color: colors.cream },
 });

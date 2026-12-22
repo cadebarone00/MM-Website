@@ -43,7 +43,7 @@ export function PlayingFriendCard({ friend, card, onPress, statusOutline = false
 const styles = StyleSheet.create({
   friendBox: { marginTop: 8, marginHorizontal: -2 },
   playingFriend: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 8, paddingRight: 8 },
-  playingHole: { width: 54, alignSelf: "stretch", alignItems: "center", justifyContent: "center", backgroundColor: colors.maroon500, borderTopRightRadius: radius.chip, borderBottomRightRadius: radius.chip, paddingHorizontal: 3 },
+  playingHole: { width: 54, alignSelf: "stretch", alignItems: "center", justifyContent: "center", backgroundColor: colors.control, borderTopRightRadius: radius.chip, borderBottomRightRadius: radius.chip, paddingHorizontal: 3 },
   playingHoleNumber: { alignSelf: "stretch", textAlign: "center", color: colors.cream, fontFamily: fonts.bold, fontSize: 25, lineHeight: 28 },
   teeTime: { fontSize: 14, lineHeight: 18 },
   holeNudge: { top: 4 },

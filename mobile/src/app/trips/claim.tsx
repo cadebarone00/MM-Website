@@ -84,7 +84,7 @@ const styles = StyleSheet.create({
   card: { padding: 12, gap: 4 },
   title: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
   muted: { fontFamily: fonts.regular, fontSize: 14, color: colors.wizardMuted },
-  label: { fontFamily: fonts.capsBold, fontSize: 13, letterSpacing: 1, color: colors.wizardMuted, textTransform: "uppercase" },
+  label: { fontFamily: fonts.bold, fontSize: 13, letterSpacing: 1, color: colors.wizardMuted, textTransform: "uppercase" },
   row: { minHeight: minTap, justifyContent: "center", paddingHorizontal: 12, borderRadius: radius.control },
   rowOn: { backgroundColor: colors.goldBright },
   name: { fontFamily: fonts.regular, fontSize: 16, color: colors.cream },

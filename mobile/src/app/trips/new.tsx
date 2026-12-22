@@ -86,7 +86,7 @@ function Intro({ title, body, primary, onPrimary, secondary, onSecondary, dots }
 const styles = StyleSheet.create({
   skip: { minHeight: 48, alignItems: "center", justifyContent: "center" },
   skipText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.wizardMuted, textDecorationLine: "underline" },
-  intro: { flex: 1, backgroundColor: colors.maroon900, paddingHorizontal: gutter, justifyContent: "space-between" },
+  intro: { flex: 1, backgroundColor: colors.page, paddingHorizontal: gutter, justifyContent: "space-between" },
   introArt: { flex: 1, alignItems: "center", justifyContent: "center" },
   introCopy: { gap: 10, alignItems: "center", paddingVertical: 12 },
   introTitle: { textAlign: "center", fontFamily: fonts.bold, fontSize: 30, color: colors.cream },

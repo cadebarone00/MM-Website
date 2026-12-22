@@ -97,7 +97,7 @@ export default function DestinationScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   top: { paddingHorizontal: gutter },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: gutter },
   content: { paddingBottom: 48 },
@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
   list: { gap: 8, marginTop: 12 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12 },
   rank: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: colors.cream },
-  rankText: { fontFamily: fonts.bold, fontSize: 14, color: colors.maroon900 },
+  rankText: { fontFamily: fonts.bold, fontSize: 14, color: colors.page },
   flex: { flex: 1, minWidth: 0 },
   course: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
   footnote: { marginTop: 16, fontFamily: fonts.regular, fontSize: 12, color: colors.wizardMuted, textAlign: "center" },

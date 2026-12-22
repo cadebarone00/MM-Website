@@ -15,7 +15,7 @@ export default function TabsLayout() {
   const playBadge = badgeText(play);
   return (
     <>
-    <NativeTabs tintColor={colors.maroon700}>
+    <NativeTabs tintColor={colors.raised}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Icon sf={{ default: "flag", selected: "flag.fill" }} md="flag" />
         <NativeTabs.Trigger.Label>Play</NativeTabs.Trigger.Label>

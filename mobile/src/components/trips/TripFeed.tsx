@@ -94,20 +94,20 @@ function Action({ icon, label, onPress }: { icon: "camera" | "square.and.pencil"
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={styles.action}>
-      <SymbolView name={icon} size={16} tintColor={colors.maroon900} /><Text style={styles.actionText}>{label}</Text>
+      <SymbolView name={icon} size={16} tintColor={colors.page} /><Text style={styles.actionText}>{label}</Text>
     </Pressable>
   );
 }
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter, minHeight: 52 },
   feedHeader: { minHeight: 44 },
   title: { fontFamily: fonts.bold, fontSize: 24, color: colors.cream },
   body: { padding: gutter, gap: 16 },
   actions: { flexDirection: "row", gap: 10 },
   action: { flex: 1, minHeight: minTap, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: colors.cream },
-  actionText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.maroon900 },
+  actionText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.page },
   post: { padding: 14, borderRadius: radius.card, backgroundColor: colors.boardTop, borderWidth: 1, borderColor: colors.avatarRing, gap: 6 },
   author: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
   postText: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.boardInk },
@@ -122,9 +122,9 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   input: { marginHorizontal: gutter, minHeight: 96, padding: 10, borderRadius: radius.control, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white, fontFamily: fonts.regular, fontSize: 16, color: colors.ink, textAlignVertical: "top" },
   error: { paddingHorizontal: gutter, fontFamily: fonts.regular, fontSize: 14, color: colors.error },
   footer: { flexDirection: "row", gap: 10, paddingHorizontal: gutter },
-  secondary: { flex: 1, minHeight: minTap, borderRadius: radius.control, borderWidth: 1, borderColor: colors.maroon700, alignItems: "center", justifyContent: "center" },
-  secondaryText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.maroon700 },
-  primary: { flex: 1, minHeight: minTap, borderRadius: radius.control, backgroundColor: colors.maroon700, alignItems: "center", justifyContent: "center" },
+  secondary: { flex: 1, minHeight: minTap, borderRadius: radius.control, borderWidth: 1, borderColor: colors.raised, alignItems: "center", justifyContent: "center" },
+  secondaryText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.raised },
+  primary: { flex: 1, minHeight: minTap, borderRadius: radius.control, backgroundColor: colors.raised, alignItems: "center", justifyContent: "center" },
   primaryText: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
 });
 

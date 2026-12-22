@@ -103,7 +103,7 @@ export default function Settings({ onBack, area = "all", onLeave }: { onBack?: (
   const header = <TripAreaHeader title={title} backLabel="Back" onBack={onBack ?? (() => router.back())} />;
   if (load.status !== "ok") {
     return (
-      <SafeAreaView style={[styles.page, { backgroundColor: tripColors.maroon900 }]} edges={["top"]}>
+      <SafeAreaView style={[styles.page, { backgroundColor: tripColors.page }]} edges={["top"]}>
         {header}
         <View style={styles.gutter}>
           <StateSlot height={240} tone="dark" state={load.status === "loading" ? { kind: "loading" }
@@ -116,7 +116,7 @@ export default function Settings({ onBack, area = "all", onLeave }: { onBack?: (
   const { data } = load;
 
   return (
-    <SafeAreaView style={[styles.page, { backgroundColor: tripColors.maroon900 }]} edges={["top"]}>
+    <SafeAreaView style={[styles.page, { backgroundColor: tripColors.page }]} edges={["top"]}>
       {header}
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.goldBright} />}>
@@ -184,7 +184,7 @@ export default function Settings({ onBack, area = "all", onLeave }: { onBack?: (
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   gutter: { paddingHorizontal: gutter },
   logOutError: { fontFamily: fonts.regular, fontSize: 14, color: colors.errorOnMaroon },
   accountActions: { marginTop: "auto", gap: 12, paddingTop: 24 },

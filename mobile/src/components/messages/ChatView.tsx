@@ -109,7 +109,7 @@ export function ChatView({ thread, send, loadOlder, act, onGone, renderInvite }:
             accessibilityLabel="Message" style={styles.input} />
           <Pressable accessibilityRole="button" accessibilityLabel="Send" disabled={!draft.trim() || sending} onPress={() => void submit()}
             style={[styles.send, (!draft.trim() || sending) && styles.dim]}>
-            {sending ? <ActivityIndicator color={colors.maroon900} /> : <Text style={styles.sendText}>Send</Text>}
+            {sending ? <ActivityIndicator color={colors.page} /> : <Text style={styles.sendText}>Send</Text>}
           </Pressable>
         </View>
       )}
@@ -129,7 +129,7 @@ const styles = StyleSheet.create({
   mine: { backgroundColor: colors.goldBright, borderBottomRightRadius: 6 },
   theirs: { backgroundColor: withAlpha(colors.cream, 0.12), borderBottomLeftRadius: 6 },
   text: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 22, color: colors.cream },
-  textMine: { color: colors.maroon900 },
+  textMine: { color: colors.page },
   seen: { fontFamily: fonts.regular, fontSize: 12, color: colors.searchFaint, paddingTop: 2, paddingRight: 4 },
   problem: { fontFamily: fonts.regular, fontSize: 14, color: colors.errorOnMaroon, paddingHorizontal: gutter, paddingBottom: 6 },
   requestBar: { gap: 10, paddingHorizontal: gutter, paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.searchFaint },
@@ -138,11 +138,11 @@ const styles = StyleSheet.create({
   button: { flex: 1, minHeight: minTap, borderRadius: 10, borderWidth: 1, borderColor: colors.searchFaint, alignItems: "center", justifyContent: "center" },
   accept: { backgroundColor: colors.cream, borderColor: colors.cream },
   buttonText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
-  acceptText: { color: colors.maroon900 },
+  acceptText: { color: colors.page },
   bad: { color: colors.errorOnMaroon },
   composer: { flexDirection: "row", alignItems: "flex-end", gap: 8, paddingHorizontal: gutter, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.searchFaint },
   input: { flex: 1, maxHeight: 120, minHeight: minTap, borderRadius: 20, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 10, backgroundColor: withAlpha(colors.cream, 0.1), color: colors.cream, fontFamily: fonts.regular, fontSize: 16 },
   send: { minHeight: minTap, minWidth: 64, borderRadius: 20, backgroundColor: colors.goldBright, alignItems: "center", justifyContent: "center", paddingHorizontal: 14 },
-  sendText: { fontFamily: fonts.bold, fontSize: 15, color: colors.maroon900 },
+  sendText: { fontFamily: fonts.bold, fontSize: 15, color: colors.page },
   dim: { opacity: 0.4 },
 });

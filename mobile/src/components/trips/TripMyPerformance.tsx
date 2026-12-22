@@ -139,7 +139,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   name: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   username: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.white, 0.6) },
   summary: { flexDirection: "row", gap: 8 },
-  statLabel: { fontFamily: fonts.capsBold, fontSize: 10, letterSpacing: 0.8, color: colors.boardGold, textTransform: "uppercase" },
+  statLabel: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.8, color: colors.boardGold, textTransform: "uppercase" },
   statValue: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   // Full width of the screen, no outline: just the fade and its curved bottom corners.
   fade: { marginHorizontal: -gutter, marginTop: 12, paddingHorizontal: gutter, paddingBottom: 18, borderBottomLeftRadius: 36, borderBottomRightRadius: 36, overflow: "hidden" },

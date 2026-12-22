@@ -42,7 +42,7 @@ export default function Status() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900, paddingHorizontal: gutter },
+  page: { flex: 1, backgroundColor: colors.page, paddingHorizontal: gutter },
   middle: { flex: 1, justifyContent: "center", gap: 10 },
   title: { fontFamily: fonts.bold, fontSize: 26, color: colors.cream, textAlign: "center" },
   body: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 22, color: colors.wizardMuted, textAlign: "center" },

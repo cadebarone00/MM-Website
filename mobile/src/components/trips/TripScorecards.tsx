@@ -204,7 +204,7 @@ function HoleEditor({ tripId, groupId, profileId, hole, entry, par, onClose, onS
           <View style={styles.editRow}><Text style={[styles.editLabel, styles.flex]}>Green penalty</Text><Switch value={penGreen} onValueChange={setPenGreen} trackColor={{ true: colors.gold, false: "rgba(251,248,241,0.2)" }} /></View>
           {problem && <Text style={styles.problem}>{problem}</Text>}
           <Pressable accessibilityRole="button" accessibilityState={{ busy }} disabled={busy} onPress={() => void save()} style={[styles.save, busy && { opacity: 0.6 }]}>
-            {busy ? <ActivityIndicator color={colors.maroon900} /> : <Text style={styles.saveText}>Save hole {hole}</Text>}
+            {busy ? <ActivityIndicator color={colors.page} /> : <Text style={styles.saveText}>Save hole {hole}</Text>}
           </Pressable>
         </ScrollView>
       </View>
@@ -217,7 +217,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   pressed: { opacity: 0.8 },
   muted: { fontFamily: fonts.regular, fontSize: 15, color: colors.wizardMuted },
   hint: { fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted },
-  sheet: { flex: 1, backgroundColor: colors.maroon900 },
+  sheet: { flex: 1, backgroundColor: colors.page },
   sheetTop: { flexDirection: "row", alignItems: "center", gap: 10, padding: gutter },
   sheetTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
   sub: { fontFamily: fonts.regular, fontSize: 14, color: colors.wizardMuted },
@@ -235,7 +235,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   attentionBadgeText: { fontFamily: fonts.bold, fontSize: 12, lineHeight: 16, color: colors.white },
   card: { borderRadius: radius.control, backgroundColor: colors.wizardFill, paddingVertical: 6 },
   cardLine: { flexDirection: "row", alignItems: "center", height: 30 },
-  cardHead: { width: 54, paddingLeft: 10, fontFamily: fonts.capsSemibold, fontSize: 12, color: colors.wizardMuted },
+  cardHead: { width: 54, paddingLeft: 10, fontFamily: fonts.semibold, fontSize: 12, color: colors.wizardMuted },
   cell: { width: 30, textAlign: "center", fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   faint: { color: colors.wizardMuted, fontSize: 13 },
   total: { width: 44, fontFamily: fonts.bold },
@@ -243,7 +243,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   holeLink: { color: colors.gold, textDecorationLine: "underline", fontSize: 13 },
   dot: { position: "absolute", top: -2, right: 3, width: 6, height: 6, borderRadius: 3, backgroundColor: colors.gold },
   overlay: { flex: 1, justifyContent: "flex-end", backgroundColor: colors.sheetBackdrop },
-  editSheet: { maxHeight: "80%", backgroundColor: colors.maroon900, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingBottom: 28 },
+  editSheet: { maxHeight: "80%", backgroundColor: colors.page, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingBottom: 28 },
   editBody: { paddingHorizontal: gutter, gap: 14, paddingBottom: 12 },
   editRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 },
   editLabel: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream, minWidth: 70 },
@@ -254,10 +254,10 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   chip: { minHeight: 36, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.gold, justifyContent: "center" },
   chipOn: { backgroundColor: colors.gold },
   chipText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
-  chipTextOn: { color: colors.maroon900 },
+  chipTextOn: { color: colors.page },
   problem: { fontFamily: fonts.semibold, fontSize: 14, color: colors.errorOnMaroon },
   save: { minHeight: 52, borderRadius: radius.control, backgroundColor: colors.gold, alignItems: "center", justifyContent: "center" },
-  saveText: { fontFamily: fonts.semibold, fontSize: 17, color: colors.maroon900 },
+  saveText: { fontFamily: fonts.semibold, fontSize: 17, color: colors.page },
 });
 
 const defaultStyles = createStyles(defaultColors);

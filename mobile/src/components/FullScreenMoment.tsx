@@ -20,7 +20,7 @@ export function FullScreenMoment({ visible, eyebrow, title, body, hint, icon, im
 }) {
   return (
     <Modal visible={visible} animationType="fade" onRequestClose={onRequestClose}>
-      <LinearGradient colors={["#28634a", colors.maroon900, "#09251a"]} locations={[0, 0.52, 1]} style={styles.page}>
+      <LinearGradient colors={["#28634a", colors.page, "#09251a"]} locations={[0, 0.52, 1]} style={styles.page}>
         <SafeAreaView style={styles.safe}>
           <View style={styles.art} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             {imageUrl ? <Image source={{ uri: imageUrl }} style={styles.image} contentFit="contain" />
@@ -53,15 +53,15 @@ const styles = StyleSheet.create({
   outer: { width: 190, height: 190, borderRadius: 95, borderWidth: 1, borderColor: colors.wizardLine, alignItems: "center", justifyContent: "center" },
   inner: { width: 150, height: 150, borderRadius: 75, borderWidth: 1, borderColor: colors.gold, alignItems: "center", justifyContent: "center" },
   copy: { alignItems: "center", paddingVertical: 18 },
-  eyebrow: { color: colors.goldBright, fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 3, textAlign: "center" },
+  eyebrow: { color: colors.goldBright, fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 3, textAlign: "center" },
   title: { color: colors.cream, fontFamily: fonts.regular, fontSize: 34, textAlign: "center", marginTop: 8 },
   body: { color: colors.onMaroon, fontFamily: fonts.regular, fontSize: 17, lineHeight: 24, textAlign: "center", marginTop: 10 },
   hint: { color: colors.goldBright, fontFamily: fonts.regular, fontSize: 14, textAlign: "center", marginTop: 12 },
   actions: { paddingTop: 10 },
   primary: { minHeight: 54, borderWidth: 1, borderColor: colors.cream, alignItems: "center", justifyContent: "center" },
-  primaryText: { color: colors.cream, fontFamily: fonts.capsBold, fontSize: 13, letterSpacing: 2 },
+  primaryText: { color: colors.cream, fontFamily: fonts.bold, fontSize: 13, letterSpacing: 2 },
   second: { minHeight: 50, alignItems: "center", justifyContent: "center" },
-  secondText: { color: colors.cream, fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 2 },
+  secondText: { color: colors.cream, fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 2 },
   third: { minHeight: 40, alignItems: "center", justifyContent: "center" },
   thirdText: { color: colors.wizardMuted, fontFamily: fonts.regular, fontSize: 13, textDecorationLine: "underline" },
 });

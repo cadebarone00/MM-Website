@@ -54,7 +54,7 @@ export function GameCarousel({ gameId, playerCount, onPick, onSettings }: {
 const styles = StyleSheet.create({
   wrap: { marginHorizontal: 16, gap: 6 },
   top: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  eyebrow: { fontFamily: fonts.capsBold, color: colors.goldBright, fontSize: 11, letterSpacing: 1.4 },
+  eyebrow: { fontFamily: fonts.bold, color: colors.goldBright, fontSize: 11, letterSpacing: 1.4 },
   counter: { fontFamily: fonts.semibold, color: colors.wizardMuted, fontSize: 11 },
   carousel: { flexDirection: "row", alignItems: "center", marginHorizontal: -16 },
   track: { flex: 1 },
@@ -68,7 +68,7 @@ const styles = StyleSheet.create({
   warning: { fontFamily: fonts.regular, fontSize: 12, color: colors.wizardMuted, textAlign: "center" },
   actions: { flexDirection: "row", gap: 8 },
   choose: { flex: 1, minHeight: 40, borderRadius: radius.pill, backgroundColor: colors.goldBright, alignItems: "center", justifyContent: "center" },
-  chooseText: { fontFamily: fonts.bold, fontSize: 14, color: colors.maroon900 },
+  chooseText: { fontFamily: fonts.bold, fontSize: 14, color: colors.page },
   settings: { minHeight: 40, paddingHorizontal: 16, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.wizardLine, alignItems: "center", justifyContent: "center" },
   settingsText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
 });

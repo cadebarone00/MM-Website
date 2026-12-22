@@ -166,34 +166,34 @@ function Chance({ label, value, narrow = false }: { label: string; value: number
 }
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.maroon900 },
+  page: { flex: 1, backgroundColor: colors.page },
   cardBox: { paddingVertical: 16, paddingHorizontal: 10 },
   // Owner 2026-12-16: the scorecard runs flush to the screen's left and right edges.
   edgeToEdge: { marginHorizontal: -gutter },
-  title: { marginBottom: 8, fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1.2, color: colors.avatarGold, textTransform: "uppercase" },
+  title: { marginBottom: 8, fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1.2, color: colors.avatarGold, textTransform: "uppercase" },
   row: { flexDirection: "row", alignItems: "center", minHeight: 28 },
   rule: { height: 1, backgroundColor: white(0.2), marginTop: 4, marginBottom: 4 },
   matchRow: { borderTopWidth: 1, borderTopColor: white(0.2), borderBottomWidth: 1, borderBottomColor: white(0.2), paddingVertical: 4, marginVertical: 2 },
   rowLabel: { width: 64, paddingRight: 10, fontFamily: fonts.semibold, fontSize: 13, color: colors.white },
-  rowPlayer: { fontFamily: fonts.capsSemibold },
+  rowPlayer: { fontFamily: fonts.semibold },
   cell: { width: CELL, textAlign: "center", fontFamily: fonts.semibold, fontSize: 13, color: colors.white, fontVariant: ["tabular-nums"] },
   cellBox: { width: CELL, height: 28, alignItems: "center", justifyContent: "center" },
   score: { fontFamily: fonts.semibold, fontSize: 13, color: colors.white, fontVariant: ["tabular-nums"] },
   mark: { alignItems: "center", justifyContent: "center" },
   markInner: { minWidth: 20, height: 20, alignItems: "center", justifyContent: "center" },
   strokeDot: { position: "absolute", top: 3, right: 2, width: 4, height: 4, borderRadius: 2, backgroundColor: colors.avatarGold },
-  leadChip: { minWidth: 20, height: 20, paddingHorizontal: 3, borderRadius: 6, overflow: "hidden", backgroundColor: white(0.1), textAlign: "center", lineHeight: 20, fontFamily: fonts.capsBold, fontSize: 11, color: white(0.8) },
-  note: { marginTop: 6, fontFamily: fonts.capsSemibold, fontSize: 12, lineHeight: 17, color: white(0.55) },
+  leadChip: { minWidth: 20, height: 20, paddingHorizontal: 3, borderRadius: 6, overflow: "hidden", backgroundColor: white(0.1), textAlign: "center", lineHeight: 20, fontFamily: fonts.bold, fontSize: 11, color: white(0.8) },
+  note: { marginTop: 6, fontFamily: fonts.semibold, fontSize: 12, lineHeight: 17, color: white(0.55) },
   chart: { position: "relative", overflow: "hidden" },
   grid: { position: "absolute", width: 1, backgroundColor: white(0.08) },
   midLine: { position: "absolute", height: 0, borderTopWidth: 1, borderStyle: "dashed", borderColor: white(0.35) },
   segment: { position: "absolute", height: 2, borderRadius: 1, backgroundColor: colors.avatarGold },
-  dot: { position: "absolute", backgroundColor: colors.avatarGold, borderWidth: 2, borderColor: colors.maroon900 },
-  chartLabel: { position: "absolute", fontFamily: fonts.capsSemibold, fontSize: 9, color: white(0.5) },
+  dot: { position: "absolute", backgroundColor: colors.avatarGold, borderWidth: 2, borderColor: colors.page },
+  chartLabel: { position: "absolute", fontFamily: fonts.semibold, fontSize: 9, color: white(0.5) },
   chances: { flexDirection: "row", gap: 8, marginTop: 10 },
   chanceBox: { alignItems: "center", gap: 2, paddingVertical: 8, paddingHorizontal: 10, borderRadius: radius.control, backgroundColor: white(0.05) },
-  chanceLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, color: white(0.6) },
-  chance: { fontFamily: fonts.capsBold, fontSize: 18, color: colors.white },
+  chanceLabel: { fontFamily: fonts.semibold, fontSize: 11, color: white(0.6) },
+  chance: { fontFamily: fonts.bold, fontSize: 18, color: colors.white },
 });
 
 const defaultStyles = createStyles(defaultColors);

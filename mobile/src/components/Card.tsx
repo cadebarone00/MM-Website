@@ -12,5 +12,5 @@ export function Card({ children, tone = "light", height, style }: { children: Re
 const styles = StyleSheet.create({
   base: { borderRadius: radius.card, padding: gutter, overflow: "hidden" },
   light: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
-  dark: { backgroundColor: colors.maroon900, borderWidth: 1, borderColor: colors.avatarRing },
+  dark: { backgroundColor: colors.page, borderWidth: 1, borderColor: colors.avatarRing },
 });

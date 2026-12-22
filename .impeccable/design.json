@@ -122,7 +122,7 @@
       },
       "caps-label": {
         "displayName": "Caps Label",
-        "purpose": "Tiny uppercase column headers and badges only (TOT, THRU, LIVE)."
+        "purpose": "Tiny uppercase column headers and badges only (TOT, THRU, LIVE), in Spectral."
       }
     },
     "shadows": [
@@ -273,7 +273,7 @@
     "overview": "Balata should feel like walking into a members' club at dusk: deep green walls, ivory linen, brass and gold catching the light. The luxury is quiet. Nothing shouts, and nothing is cheap. Depth comes from boxes that sit just off the page with a fine gold edge, like brass inlay on a dark wood bar. A few chosen spots get real Apple Liquid Glass or a slow drifting light. Everything is set in one serif, Spectral, which reads like an engraved member's card rather than an app.\n\nWhen play is live, the clubhouse becomes the tournament room. LIVE turns red, the leading team's corner glows in its colour, scores tick in big tabular numbers. That energy stays inside the room's palette: the gold and green never change, the glow is soft, and red is kept for \"live right now\" and \"under par\".\n\nBalata rejects three looks outright. It is not a **generic sports app** (bright blues, neon greens, busy stat walls like 18Birdies or Golfshot). It is not **flat and plain** (the look before the quiet luxury pass). It is not a **casino or betting app**, even though Predict shows odds: no flashy money colours, no loud odds boards. Seasonal looks (Christmas only) are allowed but must feel expensive and tasteful, never novelty.",
     "keyCharacteristics": [
       "Deep clubhouse green page, ivory text, brass gold accents.",
-      "Spectral for nearly everything; Barlow only for tiny all-caps labels.",
+      "One font, Spectral, for everything, tiny all-caps labels included.",
       "Lifted gold-edged boxes as the standard surface; Liquid Glass and glow only in a few hero spots.",
       "Long, fully rounded 52pt pill buttons.",
       "Everything 16pt from the phone's edge; tap targets at least 44pt.",
@@ -322,7 +322,7 @@
       "Do use `Button` for every button: a 52pt pill in `glass` on dark or `glassLight` on light, and `danger` only for delete and leave.",
       "Do build dark surfaces as `LiftedBox` with the 0.5pt gold edge, and keep glass and glow to the few hero spots.",
       "Do keep the leader corner glow on match boxes exactly as it is; the owner likes it, so treat it as a signature piece, not something to tidy.",
-      "Do set readable text in Spectral; use Barlow only for tiny uppercase labels, and default new labels to Spectral.",
+      "Do set every piece of text in Spectral, tiny uppercase labels included (Barlow was retired 2026-12-22).",
       "Do show even par as `E` and under par with a true minus (`−2`).",
       "Do use the one ScoringSheet and the outline `ScoreMark` for scores.",
       "Do open things in an 85% SlideUp that closes by drag or a grabber tap.",
@@ -347,6 +347,6 @@
   "designMdFingerprint": {
     "algorithm": "sha256",
     "normalization": "lf-v1",
-    "digest": "85f37f38e0611f6c2c0dcc17d78b3e8526acad491d16d38e068acd3f533225e8"
+    "digest": "5403a44117efc510c4f8c727efa5f8f8b757f719ee776d0f882d251bda94b284"
   }
 }

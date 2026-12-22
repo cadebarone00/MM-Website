@@ -127,8 +127,8 @@ function CurtainLayer({ state, dispatch }: { state: State; dispatch: (e: Paramet
   // Entry: green curtains (the app you're leaving) over the maroon mod. Exit: maroon curtains over the green app.
   const entry = state.dir === "in";
   const curtainPalette = entry ? colors : maroonMastersColors;
-  const page = entry ? maroonMastersColors.maroon900 : colors.darkBackground;
-  const folds: [string, string, ...string[]] = [curtainPalette.maroon900, curtainPalette.maroon700, curtainPalette.maroon900, curtainPalette.maroon700, curtainPalette.maroon900, curtainPalette.maroon700];
+  const page = entry ? maroonMastersColors.page : colors.darkBackground;
+  const folds: [string, string, ...string[]] = [curtainPalette.page, curtainPalette.raised, curtainPalette.page, curtainPalette.raised, curtainPalette.page, curtainPalette.raised];
   const foldsMirrored: [string, string, ...string[]] = [...folds].reverse() as [string, string, ...string[]];
   // Reduce Motion: the halves don't slide; they fade in and out in place.
   const halfStyle = (side: -1 | 1) => reduced

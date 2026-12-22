@@ -54,7 +54,7 @@ export function NotificationTester() {
         </Pressable>
       )}
       {error && <Text style={styles.error}>{error}</Text>}
-      {!groups && !error && <ActivityIndicator color={colors.maroon700} />}
+      {!groups && !error && <ActivityIndicator color={colors.raised} />}
       {groups?.map((group) => (
         <View key={group.title} style={styles.group}>
           <Pressable accessibilityRole="button" accessibilityState={{ expanded: open.has(group.title) }} onPress={() => toggle(group.title)} style={styles.groupHead}>
@@ -69,7 +69,7 @@ export function NotificationTester() {
                 <Text style={styles.itemNote} numberOfLines={2}>{[item.note, `${item.versions} wording${item.versions === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}</Text>
                 {sent?.id === item.id && <Text style={styles.sent}>{`Sent: ${sent.text}`}</Text>}
               </View>
-              {busy === item.id ? <ActivityIndicator color={colors.maroon700} /> : <Text style={styles.send}>Send</Text>}
+              {busy === item.id ? <ActivityIndicator color={colors.raised} /> : <Text style={styles.send}>Send</Text>}
             </Pressable>
           ))}
         </View>
@@ -80,21 +80,21 @@ export function NotificationTester() {
 
 const styles = StyleSheet.create({
   wrap: { gap: 12 },
-  preview: { minHeight: 44, justifyContent: "center", paddingHorizontal: 14, borderRadius: radius.control, backgroundColor: colors.maroon900 },
+  preview: { minHeight: 44, justifyContent: "center", paddingHorizontal: 14, borderRadius: radius.control, backgroundColor: colors.page },
   previewText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   intro: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colors.inkMuted },
   warn: { padding: 12, borderRadius: radius.control, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.gold },
-  warnText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.maroon700 },
+  warnText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.raised },
   error: { fontFamily: fonts.semibold, fontSize: 14, color: colors.error },
   group: { borderRadius: radius.card, backgroundColor: colors.white, overflow: "hidden", borderWidth: 1, borderColor: colors.line },
   groupHead: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14, backgroundColor: colors.paper },
-  groupTitle: { flex: 1, fontFamily: fonts.bold, fontSize: 15, color: colors.maroon900 },
+  groupTitle: { flex: 1, fontFamily: fonts.bold, fontSize: 15, color: colors.page },
   groupCount: { fontFamily: fonts.semibold, fontSize: 13, color: colors.inkMuted },
   item: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, paddingHorizontal: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   pressed: { backgroundColor: colors.paper },
   itemText: { flex: 1, gap: 2 },
   itemLabel: { fontFamily: fonts.semibold, fontSize: 15, color: colors.ink },
   itemNote: { fontFamily: fonts.regular, fontSize: 12, color: colors.inkMuted },
-  sent: { marginTop: 4, fontFamily: fonts.regular, fontSize: 13, color: colors.maroon700 },
-  send: { fontFamily: fonts.bold, fontSize: 14, color: colors.maroon700 },
+  sent: { marginTop: 4, fontFamily: fonts.regular, fontSize: 13, color: colors.raised },
+  send: { fontFamily: fonts.bold, fontSize: 14, color: colors.raised },
 });

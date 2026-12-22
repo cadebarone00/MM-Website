@@ -3,7 +3,6 @@ import { ToastHost } from "~/components/Toast.tsx";
 import { TripCurtainProvider } from "~/components/TripCurtain.tsx";
 import { StatusBar } from "expo-status-bar";
 import { useFonts, Spectral_400Regular, Spectral_600SemiBold, Spectral_700Bold } from "@expo-google-fonts/spectral";
-import { Barlow_600SemiBold, Barlow_700Bold } from "@expo-google-fonts/barlow";
 import { LoadingScreen } from "~/components/LoadingScreen.tsx";
 import { sheetOptions } from "~/components/SheetClose.tsx";
 import { AuthProvider, useAuth } from "~/lib/auth.tsx";
@@ -155,7 +154,7 @@ function Screens() {
 }
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({ Spectral_400Regular, Spectral_600SemiBold, Spectral_700Bold, Barlow_600SemiBold, Barlow_700Bold });
+  const [fontsLoaded] = useFonts({ Spectral_400Regular, Spectral_600SemiBold, Spectral_700Bold });
   if (!fontsLoaded) return <LoadingScreen />;
   return (
     <AuthProvider>

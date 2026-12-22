@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
   scroll: { backgroundColor: colors.darkBackground },
   back: { width: 44, height: 44, justifyContent: "center" },
   backText: { color: colors.cream, fontSize: 36 },
-  plain: { flex: 1, backgroundColor: colors.maroon900, paddingHorizontal: gutter },
+  plain: { flex: 1, backgroundColor: colors.page, paddingHorizontal: gutter },
   content: { paddingBottom: 48 },
   body: { paddingTop: 8 },
   dev: { marginTop: 24, textAlign: "center", fontFamily: fonts.semibold, fontSize: 14, color: colors.avatarGold, textDecorationLine: "underline" },
