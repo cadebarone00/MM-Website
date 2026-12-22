@@ -81,7 +81,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.maroon900 },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingHorizontal: gutter, paddingTop: 16, paddingBottom: 8 },
   name: { flex: 1, fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
-  pageTitle: { paddingHorizontal: gutter, paddingBottom: 8, fontFamily: fonts.capsSemibold, fontSize: 13, letterSpacing: 1, color: colors.avatarGold },
+  pageTitle: { paddingHorizontal: gutter, paddingBottom: 8, fontFamily: fonts.semibold, fontSize: 13, letterSpacing: 1, color: colors.avatarGold },
   dots: { flexDirection: "row", justifyContent: "center", gap: 8, paddingVertical: 12 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "rgba(0,0,0,0.3)" },
   dotOn: { backgroundColor: "#000" },

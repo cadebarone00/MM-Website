@@ -26,6 +26,10 @@ export const PASSWORD_PENDING = "password_pending";
 export const passwordPending = (user: { app_metadata?: Record<string, unknown> | null } | null | undefined) =>
   user?.app_metadata?.[PASSWORD_PENDING] === true;
 
+/** The login has an Apple or Google identity (owner 2026-12-21): such a person never needs Create a password. */
+export const hasSocialIdentity = (user: { identities?: { provider: string }[] | null } | null | undefined) =>
+  !!user?.identities?.some((identity) => identity.provider === "apple" || identity.provider === "google");
+
 /** Supabase's signUp answer for an email that already has a verified login: a stand-in user with no identities. */
 export const isExistingAccount = (user: { identities?: unknown[] | null } | null | undefined) =>
   !!user && Array.isArray(user.identities) && user.identities.length === 0;

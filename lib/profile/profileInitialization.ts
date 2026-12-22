@@ -1,4 +1,5 @@
 import "server-only";
+import { PASSWORD_PENDING, hasSocialIdentity, passwordPending } from "@/lib/auth/signup";
 import type { User } from "@supabase/supabase-js";
 import { createSupabaseServerClient, createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import type { ProfileId } from "./profileIdentity";
@@ -37,6 +38,7 @@ export async function accountForRequest(request?: Request): Promise<User | null>
 
 /** Create the profile for this (verified) account if it has none; finish an admin player invitation bound to it. */
 export async function initializeProfile(accountId: string): Promise<InitializeResult> {
+  await clearPasswordPendingForSocial(accountId);
   const { data, error } = await createSupabaseServiceRoleClient().rpc("initialize_my_profile", { p_account: accountId });
   if (error) {
     if (/Verify your email/.test(error.message)) return { status: "unverified" };
@@ -49,6 +51,24 @@ export async function initializeProfile(accountId: string): Promise<InitializeRe
   const reply = (data ?? {}) as { created?: unknown; complete?: unknown; claimedPlayer?: unknown };
   return { status: "ok", created: reply.created === true, complete: reply.complete === true,
     claimedPlayer: typeof reply.claimedPlayer === "string" ? reply.claimedPlayer : null };
+}
+
+/**
+ * Someone who signed up by email, never chose a password, then signed in with Apple / Google (same email, joined by
+ * Supabase) would still be sent to Create a password. Apple / Google is their way in, so the flag goes (owner
+ * 2026-12-21, docs/superpowers/specs/2026-12-21-app-apple-google-sign-in-design.md). Best effort: never blocks.
+ */
+async function clearPasswordPendingForSocial(accountId: string): Promise<void> {
+  try {
+    const admin = createSupabaseServiceRoleClient().auth.admin;
+    const { data } = await admin.getUserById(accountId);
+    const user = data?.user;
+    if (!user || !passwordPending(user) || !hasSocialIdentity(user)) return;
+    const { error } = await admin.updateUserById(accountId, { app_metadata: { ...user.app_metadata, [PASSWORD_PENDING]: false } });
+    if (error) console.error("Clearing password_pending for an Apple / Google login failed:", error.message);
+  } catch (error) {
+    console.error("Clearing password_pending for an Apple / Google login failed:", error);
+  }
 }
 
 /** POST /api/account/initialize and every other caller that has a request in hand. */

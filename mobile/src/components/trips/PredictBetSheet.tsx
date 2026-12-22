@@ -237,7 +237,7 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
   return (
     // A pull-down sheet (owner 2026-12-04: "easier to slide down to get out of"): drag the grab bar, the title, or the
     // page when it's scrolled to the top; a tap on the dimmed background closes it too.
-    <SlideUp glass onClose={onClose}>
+    <SlideUp glass light onClose={onClose}>
       <SafeAreaView style={styles.page} edges={["bottom"]}>
         <View style={styles.top}>
           <Text style={styles.title} numberOfLines={1}>{title}</Text>
@@ -397,9 +397,10 @@ function Dropdown({ label, options, chosen, open, onToggle, onPick, small = fals
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View>
     <Pressable accessibilityRole="combobox" accessibilityState={{ expanded: open }} accessibilityLabel={`${label}. Change`} onPress={onToggle} style={styles.dropTitle}>
-      {/* The chosen name with a small red arrow (owner 2026-12-08: "so you know there's a drop-down"). */}
+      {/* The chosen name with a small arrow (owner 2026-12-08: "so you know there's a drop-down"), the same color as the
+          name (owner 2026-12-21; was red). */}
       <Text style={[small ? styles.dropSmall : styles.outcome, { flexShrink: 1 }]} numberOfLines={1}>{label}</Text>
-      <Text style={styles.dropArrow}>{open ? "▴" : "▾"}</Text>
+      <Text style={[styles.dropArrow, { color: StyleSheet.flatten(small ? styles.dropSmall : styles.outcome)?.color }]}>{open ? "▴" : "▾"}</Text>
     </Pressable>
     {open && <View style={styles.menu} accessibilityRole="menu">
       <ScrollView style={{ maxHeight: 260 }} nestedScrollEnabled>
@@ -464,7 +465,7 @@ function topOutcome(pool?: Pool): number {
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   pickRow: { gap: 18, paddingRight: gutter },
   pickItem: { minHeight: 34, justifyContent: "center", paddingBottom: 4 },
-  pickText: { fontFamily: fonts.capsBold, fontSize: 14, letterSpacing: 0.3, color: white(0.55) },
+  pickText: { fontFamily: fonts.bold, fontSize: 14, letterSpacing: 0.3, color: white(0.55) },
   pickTextOn: { color: colors.white },
   pickLine: { position: "absolute", left: 0, right: 0, bottom: 0, height: 2, backgroundColor: "transparent" },
   pickLineOn: { backgroundColor: colors.avatarGold },
@@ -476,9 +477,9 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   chipOn: { backgroundColor: colors.cream, borderColor: colors.cream },
   chipText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
   chipTextOn: { color: colors.maroon900 },
-  outcome: { fontFamily: fonts.capsBold, fontSize: 16, letterSpacing: 0.6, color: colors.cream },
-  dropSmall: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 0.6, color: white(0.6) },
-  dropArrow: { fontSize: 13, color: "#ff4d4d" },
+  outcome: { fontFamily: fonts.bold, fontSize: 16, letterSpacing: 0.6, color: colors.cream },
+  dropSmall: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.6, color: white(0.6) },
+  dropArrow: { fontSize: 13 },
   dropTitle: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", maxWidth: "100%", paddingVertical: 4 },
   underlined: { textDecorationLine: "underline", textDecorationColor: colors.goldBright },
   menu: { marginTop: 4, borderRadius: 10, borderWidth: 1, borderColor: white(0.2), backgroundColor: "rgba(0,0,0,0.35)", overflow: "hidden" },
@@ -524,15 +525,15 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   range: { minWidth: 40, paddingHorizontal: 8, height: 24, borderRadius: 999, borderWidth: 1, borderColor: white(0.18), alignItems: "center", justifyContent: "center" }, // small time pills (owner 2026-12-04)
   list: { gap: 2, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: white(0.15), paddingTop: 8 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 46 },
-  rowName: { flex: 1, fontFamily: fonts.capsBold, fontSize: 13, color: colors.cream },
+  rowName: { flex: 1, fontFamily: fonts.bold, fontSize: 13, color: colors.cream },
   rowVolume: { width: 56, textAlign: "right", fontFamily: fonts.semibold, fontSize: 14, color: white(0.75), fontVariant: ["tabular-nums"] },
   headRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingBottom: 4 },
-  head: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: white(0.45), textAlign: "right" },
+  head: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.6, color: white(0.45), textAlign: "right" },
   // Solid boxes with just the price (owner 2026-12-04: no words): Yes green, No red.
   yesButton: { width: 74, height: 38, borderRadius: 9, backgroundColor: "#2f8f55", alignItems: "center", justifyContent: "center" },
-  yesText: { fontFamily: fonts.capsBold, fontSize: 14, color: "#fff", fontVariant: ["tabular-nums"] },
+  yesText: { fontFamily: fonts.bold, fontSize: 14, color: "#fff", fontVariant: ["tabular-nums"] },
   noButton: { width: 74, height: 38, borderRadius: 9, backgroundColor: "#b8463f", alignItems: "center", justifyContent: "center" },
-  noText: { fontFamily: fonts.capsBold, fontSize: 14, color: "#fff", fontVariant: ["tabular-nums"] },
+  noText: { fontFamily: fonts.bold, fontSize: 14, color: "#fff", fontVariant: ["tabular-nums"] },
 });
 
 const defaultStyles = createStyles(defaultColors);

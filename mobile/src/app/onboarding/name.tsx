@@ -4,11 +4,14 @@ import { NAME_MAX, suggestUsername, usernameProblem } from "@/lib/profile/profil
 import { AuthField, AuthFrame, AuthMessage } from "~/components/auth/AuthFrame.tsx";
 import { Button } from "~/components/Button.tsx";
 import { apiJson } from "~/lib/api.ts";
+import { appleNameSuggestion, clearAppleName } from "~/lib/socialSignIn.ts";
 
 /** What's your name? (website NameScreen): first, last, username (fills itself from the name until edited) → POST /api/account/profile. */
 export default function Name() {
-  const [first, setFirst] = useState("");
-  const [last, setLast] = useState("");
+  // The name Apple shared on a first Apple sign-in (owner 2026-12-21) fills the boxes; the person can change it.
+  const [appleName] = useState(() => appleNameSuggestion()?.split(" ") ?? []);
+  const [first, setFirst] = useState(appleName[0] ?? "");
+  const [last, setLast] = useState(appleName.slice(1).join(" "));
   const [typedUsername, setTypedUsername] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -22,6 +25,7 @@ export default function Name() {
     const r = await apiJson("/api/account/profile", { method: "POST", body: { displayName: `${first.trim()} ${last.trim()}`.trim(), username } });
     setBusy(false);
     if (!r.ok) { setServerError(r.error); return; }
+    clearAppleName();
     router.replace("/onboarding/birthday");
   }
 

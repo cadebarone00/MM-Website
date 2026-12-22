@@ -316,9 +316,11 @@ function TripShareBoxes({ trip, invite, canInvite }: { trip: SavedGolfTrip; invi
         </Pressable>}
       </View>
     </View>
-    {/* Just "Share Link" (owner 2026-12-16): the whole box shares the trip's join link. No Reset link here. */}
-    {canInvite && <Pressable accessibilityRole="button" accessibilityLabel="Share trip invite link" onPress={() => void shareInvite()}
+    {/* The whole box shares the trip's join link; no Reset link here (owner 2026-12-16). Same layout as Trip ID:
+        "Invite players" on top, "Share Link" bottom left (owner 2026-12-21). */}
+    {canInvite && <Pressable accessibilityRole="button" accessibilityLabel="Invite players, share trip invite link" onPress={() => void shareInvite()}
       style={({ pressed }) => [styles.tripShareTile, pressed && { opacity: 0.78 }]}>
+      <Text style={styles.tripShareTileLabel}>Invite players</Text>
       <View style={styles.tripShareTileAction}>
         <Text numberOfLines={1} style={styles.tripShareTileValue}>Share Link</Text>
         <View style={styles.tripShareIconButton}><SymbolView name={SHARE_ICON} size={19} tintColor={colors.goldBright} /></View>

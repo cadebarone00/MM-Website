@@ -1,4 +1,3 @@
-import { PageIntro } from "@/components/marketing/WebsiteShell";
 import { DashboardShell } from "./DashboardShell";
 import type { WebsiteAccount } from "@/lib/website/dashboardAccount";
 import styles from "./Insights.module.css";
@@ -8,7 +7,7 @@ import styles from "./Insights.module.css";
 export function WebsiteAccountPage({ data, sampleQuery }: { data: WebsiteAccount; sampleQuery: string }) {
   const rows: [string, string][] = [["Name", data.displayName], ["Username", `@${data.username}`], ["Email", data.email]];
   return <DashboardShell active="account" displayName={data.displayName} sampleQuery={sampleQuery}>
-    <PageIntro label="ACCOUNT SETTINGS" title={<>Your account,<br /><em>at a glance.</em></>} copy="Change your name, photo, password and settings in the Balata app." />
+    <header className={styles.statsHead}><div><h1>Your account</h1><p>Change your name, photo, password and settings in the Balata app.</p></div></header>
     <section className={styles.statSection}>
       <div className={styles.tiles}>{rows.map(([label, value]) => <div key={label} className={styles.tile}><p>{label}</p><b style={{ fontSize: 22, overflowWrap: "anywhere" }}>{value}</b></div>)}</div>
     </section>

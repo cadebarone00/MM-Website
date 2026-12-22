@@ -43,7 +43,7 @@ export function PredictSlipsSheet({ slips, onSell, busy, onClose, format, title 
   const shownSlips = tab === "open" ? openSlips : closedSlips;
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   return (
-    <SlideUp glass onClose={onClose}>
+    <SlideUp glass light onClose={onClose}>
       <SafeAreaView style={styles.page} edges={["bottom"]}>
         <View style={styles.top}>
           {onBack && <Pressable accessibilityRole="button" accessibilityLabel="Back to the leaderboard" hitSlop={12} onPress={onBack} style={styles.back}>
@@ -139,7 +139,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   back: { marginLeft: -6, marginRight: 2 },
   title: { flex: 1, fontFamily: fonts.bold, fontSize: 24, color: colors.cream },
   pnl: { alignItems: "flex-end" },
-  pnlLabel: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: white(0.5) },
+  pnlLabel: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.6, color: white(0.5) },
   pnlValue: { fontFamily: fonts.bold, fontSize: 20, fontVariant: ["tabular-nums"] },
   tabs: { flexDirection: "row", gap: 22, paddingHorizontal: gutter, paddingBottom: 12 },
   stats: { flexDirection: "row", paddingHorizontal: gutter, paddingBottom: 14, gap: 6 },
@@ -153,7 +153,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   list: { paddingHorizontal: gutter, paddingBottom: 40, gap: 22 },
   receipt: { backgroundColor: PAPER, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 22, borderTopLeftRadius: 4, borderTopRightRadius: 4, overflow: "hidden" },
   receiptHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  kind: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 1, color: INK },
+  kind: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: INK },
   time: { fontFamily: fonts.regular, fontSize: 13, color: ink(0.6) },
   dash: { height: 0, borderTopWidth: 1, borderStyle: "dashed", borderColor: ink(0.35), marginVertical: 10 },
   line: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 4 },
@@ -166,7 +166,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   sell: { marginTop: 12, minHeight: 40, borderRadius: 8, borderWidth: 1.5, borderColor: INK, alignItems: "center", justifyContent: "center" },
   sellText: { fontFamily: fonts.bold, fontSize: 14, color: INK },
   stamp: { alignSelf: "center", marginTop: 12, paddingHorizontal: 16, paddingVertical: 6, borderWidth: 2, borderRadius: 6, transform: [{ rotate: "-4deg" }] },
-  stampText: { fontFamily: fonts.capsBold, fontSize: 16, letterSpacing: 1.5 },
+  stampText: { fontFamily: fonts.bold, fontSize: 16, letterSpacing: 1.5 },
   tear: { position: "absolute", left: 0, right: 0, bottom: -6, flexDirection: "row", justifyContent: "space-between" },
   tooth: { width: 12, height: 12, transform: [{ rotate: "45deg" }], backgroundColor: colors.maroon900 },
 });

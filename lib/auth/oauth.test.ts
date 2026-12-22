@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isOAuthProvider, loginErrorUrl, oauthCallbackUrl, oauthDestination, oauthErrorFromParams, oauthErrorMessage } from "./oauth";
+import { isOAuthProvider, websiteProviders, loginErrorUrl, oauthCallbackUrl, oauthDestination, oauthErrorFromParams, oauthErrorMessage } from "./oauth";
 
 const INVITE = "/golf-trips/invite/abcdefghijklmnopqrstuvwxyzABCDEF012345";
 const ORIGIN = "https://themaroon.example";
@@ -57,4 +57,11 @@ test("Phase 7C: onboarding screens get their own return and error pages", () => 
   assert.equal(oauthDestination("https://evil.example", true), "/onboarding");
   assert.equal(loginErrorUrl(ORIGIN, "cancelled", null, true).toString(), `${ORIGIN}/start/log-in?error=cancelled`);
   assert.equal(loginErrorUrl(ORIGIN, "failed", null).toString(), `${ORIGIN}/login?error=failed`);
+});
+
+test("website providers: Supabase on AND listed in WEBSITE_OAUTH_PROVIDERS (owner 2026-12-21; default none)", () => {
+  assert.deepEqual(websiteProviders(["google", "apple"], undefined), []);
+  assert.deepEqual(websiteProviders(["google", "apple"], ""), []);
+  assert.deepEqual(websiteProviders(["google", "apple"], "apple"), ["apple"]);
+  assert.deepEqual(websiteProviders(["google"], " Apple , google "), ["google"]);
 });

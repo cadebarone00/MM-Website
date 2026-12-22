@@ -9,6 +9,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "site.themaroon.app",
+      "usesAppleSignIn": true,
       "appleTeamId": "65KG99L3KN",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
@@ -53,6 +54,7 @@
     },
     "plugins": [
       "expo-router",
+      "expo-apple-authentication",
       "expo-status-bar",
       "expo-secure-store",
       "expo-font",

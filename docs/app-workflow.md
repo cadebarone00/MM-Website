@@ -6,6 +6,8 @@ Open **app-workflow.html** for the interactive version. Select a workflow box to
 
 ## What changed
 
+**2026-12-21 - Extend My Clubhouse styling across website tabs (implemented locally; deployment not verified).** Stats, round history, trips, tournaments, leagues, account, Replay and the trip workspace previously used the old dashboard frame. They now share the My Clubhouse navigation, coastal background and glass styling. Existing destinations, access checks, data and organizer actions remain; the account menu retains sign-out and developer access. Updated the website dashboard description and Mermaid annotation; workflow paths are unchanged.
+
 **2026-12-21 - Modernize Round Sheet graphs (presentation implemented locally; deployment and phone verification not verified).** Scoring and Scoring on par now share a near-black rounded card, compact score metrics, underlined tabs, muted dashed grids and restrained green/yellow/red color. The cumulative line has a thin gradient stroke and subtle area fill; bars use soft gradients. Missing-score behavior is preserved. The Comments graph is unchanged. Updated section 22 and Mermaid annotation.
 
 **2026-12-21 - Mark par 3 fairways as not applicable (presentation implemented locally; deployment and phone verification not verified).** Par 3 FWY cells now show a white dash instead of an empty cell or recorded mark. They remain excluded from fairway totals. Updated section 22 and Mermaid annotation.
@@ -1921,6 +1923,7 @@ V1, V2, marketing and Player Dashboard inherit the same locally hosted brand fam
     %% The Play scoreboard selects a member's live, upcoming, or recent event with valid dates, including legacy roster events; event branding and published sponsor creatives rotate on the sides, with lettering facing the center; upcoming event banners begin two local days before the start. Shared-ball net matches use labeled estimates based on team roster averages. The ad schedule migration has a local database test, but target deployment is unverified.
     %% Eligible Maroon Masters members see video controls above the scoreboard, leaving its legs visible.
 flowchart TD
+    %% Website dashboard tabs share My Clubhouse navigation and glass presentation; existing access and workflows remain.
     %% Separate /dev/hole-style: local OSM geometry -> procedural coastal 3D study -> temporary shot placement/replay; no GPS, database writes or Expo integration.
     %% HQ Objectives uses protected business-record APIs and controlled database operations; Tasks and Milestones interfaces remain planned.
     %% Platform admins open Balata HQ from Admin; overview displays aggregate source counts and planned modules show temporary fictional examples.
@@ -2244,6 +2247,8 @@ The season timing overview now distinguishes Archived, Active, Upcoming, and Fut
 **Marketing hero:** `WebsiteHero.tsx` keeps editable copy in `heroCopy` and composes the existing course photograph with a framed phone image. `/marketing/v2-golf-trip-home.png` is a static 393?852 CSS-pixel capture at 2? resolution from `/dev` ? Golf Trip Active ? Home, using Mock golf trip data and the iPhone 16 preset. It depicts The Invitational with fictional fixture data; it does not connect the marketing page to V2 runtime, accounts or data stores. The development indicator was hidden for capture only. Two-column desktop layout stacks on mobile; CSS entrance/hover motion is disabled under reduced motion. Downloads remain coming-soon text. Header and all sections after the hero are preserved.
 
 **Website/mobile source boundary:** V1 desktop visual patterns now live in website-owned `WebsiteHero`, `WebsiteBrand`, `WebsiteDownloads` and scoped CSS. The hero uses `/marketing/course-hero.jpg`, copied from an existing asset after checking its tournament-join consumer; originals and V2 files remain untouched. `node scripts/check-marketing-boundary.cjs` checks marketing imports and literal asset paths. No V1 runtime module, database/auth logic or scoring/rules engine is copied. Shared root layout and global CSS remain inherited pending future separation. Ownership, audit findings and extraction tasks: `docs/website-mobile-separation.md`.
+
+**My Clubhouse website dashboard:** The authenticated overview and its existing stats, history, event, trip workspace, account and Replay tabs share the clubhouse navigation and coastal glass presentation. The tab pages retain their existing data sources, access rules and organizer actions; creation of a trip still starts in the app. The separate developer link remains available to authorized developers. Local presentation change; deployment is not verified.
 
 **Website account entry and dashboard (phase 2):** Website Sign In uses `/login/email?next=%2Fdashboard`. `authReturnPath` accepts exact `/dashboard` or existing invite paths, rejecting arbitrary destinations. Marketing receives an account-actions slot from its server entry; marketing modules never import session/database services. Signed-in users get My Dashboard, Download and local-session Sign Out; failure stays on the page with an error. The real `/dashboard` uses `loadWebsitePlayer()` and existing `getCurrentProfile()`, redirects signed-out visitors to website login, and shows current display name/username only. Incomplete profiles get existing `/profile` setup access. Unconnected statistics/rounds/trips/results contain no fixtures or calculated numbers. The footer opens the real dashboard. The direct development fixture remains separately at `/dev-website?view=dashboard`. No production marketing homepage switch is made. Full flow, scope and verification: `docs/website-player-portal-auth.md`.
 
@@ -3254,6 +3259,8 @@ This map identifies remaining distinctions worth reviewing: static versus correc
 These are observations from the documentation review. No application behavior was changed while creating this map.
 
 ## What changed
+
+
 
 **2026-12-21 - Modernize Round Sheet graphs (presentation implemented locally; deployment and phone verification not verified).** Scoring and Scoring on par now share a near-black rounded card, compact score metrics, underlined tabs, muted dashed grids and restrained green/yellow/red color. The cumulative line has a thin gradient stroke and subtle area fill; bars use soft gradients. Missing-score behavior is preserved. The Comments graph is unchanged. Updated section 22 and Mermaid annotation.
 

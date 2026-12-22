@@ -7,7 +7,9 @@ import { colors, minTap } from "~/lib/theme.ts";
 const nativeGlass = Platform.OS === "ios" && isGlassEffectAPIAvailable() && isLiquidGlassAvailable();
 
 /** Circular back control with native Liquid Glass where supported and a high-contrast fallback. */
-export function BackButton({ onPress, label = "Back", tone = "dark" }: { onPress: () => void; label?: string; tone?: "light" | "dark" }) {
+// titleGap: extra room between the circle and whatever sits to its right, like a page title (owner 2026-12-21: titles were
+// too close to the glass circle, +6). Rows that keep something centered between Back and a same-size spacer pass 0.
+export function BackButton({ onPress, label = "Back", tone = "dark", titleGap = 6 }: { onPress: () => void; label?: string; tone?: "light" | "dark"; titleGap?: number }) {
   const anchor = useRef<ComponentRef<typeof View>>(null);
   const [offset, setOffset] = useState(0);
   const offsetRef = useRef(0);
@@ -19,7 +21,7 @@ export function BackButton({ onPress, label = "Back", tone = "dark" }: { onPress
     const next = 16 - (x - offsetRef.current) - (minTap - 40) / 2;
     if (Math.abs(next - offsetRef.current) > 0.5) { offsetRef.current = next; setOffset(next); }
   });
-  return <View ref={anchor} collapsable={false} onLayout={() => align()} style={[styles.anchor, { marginLeft: offset, marginRight: -offset }]} key={width}>
+  return <View ref={anchor} collapsable={false} onLayout={() => align()} style={[styles.anchor, { marginLeft: offset, marginRight: -offset + titleGap }]} key={width}>
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.touch, pressed && styles.pressed]}>
     <View pointerEvents="none" style={[styles.circle, tone === "light" ? styles.light : styles.dark]}>
       {nativeGlass && <GlassView pointerEvents="none" glassEffectStyle="regular" colorScheme={tone} style={styles.glass} />}

@@ -11,10 +11,17 @@ const COASTAL_LINKS = require("../../../assets/images/coastal-morning.webp");
 /**
  * The Welcome screen (owner 2026-12-21, quiet luxury), shared by the real app (app/start.tsx) and the sign-up simulator: the misty coastal links photo (the website Clubhouse picture) runs down from
  * the top and melts into the page green, then "Welcome to Balata" and long Liquid Glass pills, 16pt from each edge:
- * Log in, Sign up with Email. Apple / Google pills come when that sign-in works in the app. Shown in every theme.
+ * Log in, Sign up with Email, then Continue with Apple / Google when they are switched on (owner 2026-12-21). Shown in
+ * every theme.
  * After an under-13 birthday it says why the account stopped.
  */
-export function WelcomeView({ ineligibleNotice, onLogIn, onSignUp }: { ineligibleNotice: boolean; onLogIn: () => void; onSignUp: () => void }) {
+export function WelcomeView({ ineligibleNotice, onLogIn, onSignUp, onApple, onGoogle, busy = false, error = null }: {
+  ineligibleNotice: boolean; onLogIn: () => void; onSignUp: () => void;
+  /** Continue with Apple / Google (owner 2026-12-21): each pill shows only when its handler is given. */
+  onApple?: () => void; onGoogle?: () => void;
+  /** An Apple / Google sign-in is running: every pill waits. */
+  busy?: boolean; error?: string | null;
+}) {
   const ineligible = ineligibleNotice ? statusWords("ineligible") : null;
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -42,9 +49,13 @@ export function WelcomeView({ ineligibleNotice, onLogIn, onSignUp }: { ineligibl
           </View>
         )}
         <View style={styles.pills}>
-          <Button variant="glass" label="Log in" onPress={onLogIn} />
-          <Button variant="glass" label="Sign up with Email" onPress={onSignUp} />
+          <Button variant="glass" label="Log in" onPress={onLogIn} disabled={busy} />
+          <Button variant="glass" label="Sign up with Email" onPress={onSignUp} disabled={busy} />
+          {onApple && <Button variant="glass" icon="apple.logo" label="Continue with Apple" onPress={onApple} disabled={busy} />}
+          {onGoogle && <Button variant="glass" icon="g.circle" label="Continue with Google" onPress={onGoogle} disabled={busy} />}
         </View>
+        {/* One quiet line, always the same height, so nothing moves when it appears. */}
+        {(onApple || onGoogle) && <Text style={styles.error} accessibilityRole={error ? "alert" : undefined}>{error ?? ""}</Text>}
       </View>
     </View>
   );
@@ -69,4 +80,5 @@ const styles = StyleSheet.create({
   noticeTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream, textAlign: "center" },
   noticeBody: { fontFamily: fonts.regular, fontSize: 15, color: colors.wizardMuted, textAlign: "center" },
   pills: { gap: 12 },
+  error: { minHeight: 20, marginTop: 10, fontFamily: fonts.regular, fontSize: 14, color: colors.wizardMuted, textAlign: "center" },
 });

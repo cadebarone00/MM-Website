@@ -380,7 +380,7 @@ function Page({ step, title, note, onBack, primary, secondary, later, children, 
 }) {
   const top = (
     <View style={styles.top}>
-      {onBack ? <BackButton onPress={onBack} /> : <View style={styles.backButton} />}
+      {onBack ? <BackButton onPress={onBack} titleGap={0} /> : <View style={styles.backButton} />}
       <View style={styles.dots} accessibilityRole="progressbar" accessibilityValue={{ min: 1, max: ONBOARDING_STEPS.length, now: step + 1 }}>
         {ONBOARDING_STEPS.map((s, i) => <View key={s} style={[styles.dot, i <= step && styles.dotOn]} />)}
       </View>

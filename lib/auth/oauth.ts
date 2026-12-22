@@ -9,6 +9,16 @@ export const OAUTH_PROVIDERS = ["google", "apple"] as const;
 export type OAuthProvider = (typeof OAUTH_PROVIDERS)[number];
 export const isOAuthProvider = (value: unknown): value is OAuthProvider => OAUTH_PROVIDERS.includes(value as OAuthProvider);
 
+/**
+ * The website shows a provider only when Supabase has it on AND the server switch WEBSITE_OAUTH_PROVIDERS lists it
+ * (comma list, default empty = none). Apple / Google are switched on in Supabase for the app first; the website's web
+ * flow (Apple Services ID, Google redirect) isn't set up yet, so its buttons stay hidden (owner 2026-12-21).
+ */
+export function websiteProviders(enabled: OAuthProvider[], allow: string | undefined): OAuthProvider[] {
+  const listed = new Set((allow ?? "").split(",").map((name) => name.trim().toLowerCase()).filter(Boolean));
+  return enabled.filter((provider) => listed.has(provider));
+}
+
 export const OAUTH_FLOW = "oauth";
 
 /** Where Google / Apple send the person back: our callback, carrying only an allow-listed return page, and

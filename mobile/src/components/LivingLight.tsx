@@ -145,24 +145,30 @@ export const EDGE_GLOW_HEIGHT = 56;
  * side to side along the curved bottom edge, glowing up from it and gone before the tee times. Put it first inside a box
  * that clips (overflow hidden, rounded bottom) so the light follows the curve. Same clock and loop as the Golf Trips light.
  */
-export function EdgeGlow({ gold, ivory }: { gold: string; ivory: string }) {
+export function EdgeGlow({ gold, ivory, edge = "bottom" }: { gold: string; ivory: string;
+  /** "top": the same lights along a top edge, shining down (owner 2026-12-21: Predict slide-ups, over the bet's name). */
+  edge?: "top" | "bottom" }) {
   const clock = useLoopClock();
   const [width, setWidth] = useState(0);
+  const top = edge === "top";
   return (
-    <View pointerEvents="none" style={styles.edgeBand} onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); if (w !== width) setWidth(w); }}>
-      {width > 0 && EDGE_GLOWS.map((glow) => <EdgeLight key={glow.key} glow={glow} color={glow.key === "gold" ? gold : ivory} clock={clock} width={width} />)}
+    <View pointerEvents="none" style={top ? styles.topBand : styles.edgeBand} onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); if (w !== width) setWidth(w); }}>
+      {width > 0 && EDGE_GLOWS.map((glow) => <EdgeLight key={glow.key} glow={glow} color={glow.key === "gold" ? gold : ivory} clock={clock} width={width} top={top} />)}
     </View>
   );
 }
 
-function EdgeLight({ glow, color, clock, width }: { glow: EdgeGlowSpec; color: string; clock: Animated.Value; width: number }) {
+/** How far down a top edge glow reaches: past the grab line and over a sheet's title. */
+export const TOP_GLOW_HEIGHT = 110;
+
+function EdgeLight({ glow, color, clock, width, top = false }: { glow: EdgeGlowSpec; color: string; clock: Animated.Value; width: number; top?: boolean }) {
   const k = width / 340;
-  const w = glow.w * k, h = glow.h;
+  const w = glow.w * k, h = top ? glow.h * (TOP_GLOW_HEIGHT / EDGE_GLOW_HEIGHT) : glow.h;
   const translateX = useMemo(() => clock.interpolate({ inputRange: sampleInput(), outputRange: sampleEdgeGlowXs(glow, width).map((x) => x - w / 2) }), [clock, glow, width, w]);
   const id = `edgeGlow-${glow.key}-${useId().replace(/:/g, "")}`;
   // Its middle sits on the bottom edge, so only the top half shows: brightest at the edge, fading upward.
   return (
-    <Animated.View style={[styles.edgeLight, { width: w, height: h, bottom: -h / 2, opacity: glow.opacity, transform: [{ translateX }] }]}>
+    <Animated.View style={[styles.edgeLight, top ? { top: -h / 2 } : { bottom: -h / 2 }, { width: w, height: h, opacity: glow.opacity, transform: [{ translateX }] }]}>
       <Svg width={w} height={h}>
         <Defs>
           <RadialGradient id={id} cx="50%" cy="50%" rx="50%" ry="50%">
@@ -222,5 +228,6 @@ const styles = StyleSheet.create({
   layer: { position: "absolute", top: 0, left: 0, right: 0, overflow: "hidden" },
   light: { position: "absolute", top: 0, left: 0 },
   edgeBand: { position: "absolute", left: 0, right: 0, bottom: 0, height: EDGE_GLOW_HEIGHT, overflow: "hidden" },
+  topBand: { position: "absolute", left: 0, right: 0, top: 0, height: TOP_GLOW_HEIGHT, overflow: "hidden" },
   edgeLight: { position: "absolute", left: 0 },
 });

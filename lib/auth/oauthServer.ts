@@ -1,9 +1,9 @@
 import "server-only";
-import { OAUTH_PROVIDERS, type OAuthProvider } from "./oauth";
+import { OAUTH_PROVIDERS, websiteProviders, type OAuthProvider } from "./oauth";
 
 /**
- * Which of Google / Apple are turned on in this Supabase project (its public /auth/v1/settings). Buttons only show for
- * these, so a project where the owner hasn't enabled a provider looks exactly as before. Any failure = none.
+ * Which of Google / Apple the WEBSITE offers: turned on in this Supabase project (its public /auth/v1/settings) AND
+ * listed in WEBSITE_OAUTH_PROVIDERS (websiteProviders). Buttons only show for these. Any failure = none.
  */
 export async function enabledOAuthProviders(): Promise<OAuthProvider[]> {
   if (!process.env.SUPABASE_URL || !process.env.SUPABASE_ANON_KEY) return [];
@@ -13,7 +13,7 @@ export async function enabledOAuthProviders(): Promise<OAuthProvider[]> {
     });
     if (!res.ok) return [];
     const external = ((await res.json()) as { external?: Record<string, unknown> }).external ?? {};
-    return OAUTH_PROVIDERS.filter((provider) => external[provider] === true);
+    return websiteProviders(OAUTH_PROVIDERS.filter((provider) => external[provider] === true), process.env.WEBSITE_OAUTH_PROVIDERS);
   } catch {
     return [];
   }

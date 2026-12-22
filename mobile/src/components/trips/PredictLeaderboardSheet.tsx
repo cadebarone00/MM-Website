@@ -33,7 +33,7 @@ export function PredictLeaderboardSheet({ tripId, onClose, onPick }: { tripId: s
     return () => { live = false; };
   }, [tripId]);
   return (
-    <SlideUp glass onClose={onClose}>
+    <SlideUp glass light onClose={onClose}>
       <SafeAreaView style={styles.page} edges={["bottom"]}>
         <Text style={styles.title} accessibilityRole="header">Leaderboard</Text>
         {rows === null ? <Text style={styles.empty}>Loading…</Text> : rows === "error" ? <Text style={styles.empty}>Couldn't load. Try again.</Text> : (

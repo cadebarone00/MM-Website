@@ -86,7 +86,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   title: { height: TITLE_H, paddingHorizontal: 16, fontFamily: fonts.bold, fontSize: 14, color: "rgba(220,196,149,0.95)", textAlignVertical: "center" },
   card: { width: CARD_W, height: CARDS_H - 16, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, borderWidth: 1, borderColor: "rgba(220,196,149,0.35)", backgroundColor: "rgba(0,0,0,0.25)", justifyContent: "space-between" },
   top: { flexDirection: "row", alignItems: "center", gap: 6 },
-  bet: { flex: 1, fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 0.5, color: "rgba(255,255,255,0.65)" },
+  bet: { flex: 1, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.5, color: "rgba(255,255,255,0.65)" },
   move: { fontFamily: fonts.bold, fontSize: 13, fontVariant: ["tabular-nums"] },
   who: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
   what: { fontFamily: fonts.semibold, fontSize: 12, color: "rgba(255,255,255,0.7)" },

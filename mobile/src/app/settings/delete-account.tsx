@@ -12,6 +12,7 @@ import { StateSlot } from "~/components/StateSlot.tsx";
 import { apiGet, apiJson } from "~/lib/api.ts";
 import { canConfirmDelete, tripDay } from "~/lib/settingsUi.ts";
 import { supabase } from "~/lib/supabase.ts";
+import { appleProof, googleProof } from "~/lib/socialSignIn.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 
@@ -25,7 +26,9 @@ type Load = { status: "loading" } | { status: "error"; message: string } | { sta
 
 /**
  * Settings → Delete account (website DeleteAccountFlow; part 3d): what gets deleted / kept, each trip you organize
- * (ask a member to take over; they must accept), then password + DELETE. Says "closed" until the server confirms every
+ * (ask a member to take over; they must accept), then password + DELETE. Apple / Google people (owner 2026-12-21) have
+ * no password: they confirm by signing in with Apple / Google again (anyone with an Apple identity confirms with Apple,
+ * so the server can cancel the Apple link, App Store 5.1.1(v)). Says "closed" until the server confirms every
  * step; only "completed" says deleted. Then this phone signs out.
  */
 export default function DeleteAccount() {
@@ -39,6 +42,15 @@ export default function DeleteAccount() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<DeletionState | null>(null);
+  // How this account proves it's them: Apple if it has an Apple identity, else Google if it has a Google identity (an email
+  // account joined by Google may never have chosen a password), else the password.
+  const [confirmWith, setConfirmWith] = useState<"apple" | "google" | null>(null);
+  useEffect(() => {
+    void supabase.auth.getUser().then(({ data }) => {
+      const kinds = new Set((data.user?.identities ?? []).map((identity) => identity.provider));
+      setConfirmWith(kinds.has("apple") ? "apple" : kinds.has("google") ? "google" : null);
+    });
+  }, []);
 
   const fetchPreview = useCallback(async () => {
     const r = await apiGet<Reply>("/api/app/profile?view=delete");
@@ -61,7 +73,14 @@ export default function DeleteAccount() {
 
   async function confirmDelete() {
     setBusy(true); setError(null);
-    const r = await apiJson<{ state?: DeletionState }>("/api/account/delete", { method: "POST", body: { confirm: "DELETE", password } });
+    let body: Record<string, unknown> = { confirm: "DELETE", password };
+    if (confirmWith) {
+      const got = confirmWith === "apple" ? await appleProof() : await googleProof();
+      if (got === "cancelled") { setBusy(false); return; }
+      if ("error" in got) { setBusy(false); setError(got.error); return; }
+      body = { confirm: "DELETE", ...got.proof };
+    }
+    const r = await apiJson<{ state?: DeletionState }>("/api/account/delete", { method: "POST", body });
     setBusy(false);
     if (r.ok && r.body.state) { setResult(r.body.state); return; }
     setError(r.ok ? "We couldn't delete your account. Try again." : r.error || "We couldn't delete your account. Try again.");
@@ -139,12 +158,12 @@ export default function DeleteAccount() {
         )}
 
         <SettingsSection title="Delete account">
-          <SettingsText>To confirm it&apos;s you, enter your password and type DELETE.</SettingsText>
-          <PasswordBox label="Password" value={password} onChange={setPassword} disabled={busy} />
+          <SettingsText>{confirmWith ? `To confirm it's you, type DELETE, then sign in with ${confirmWith === "apple" ? "Apple" : "Google"} once more.` : "To confirm it's you, enter your password and type DELETE."}</SettingsText>
+          {!confirmWith && <PasswordBox label="Password" value={password} onChange={setPassword} disabled={busy} />}
           <PasswordBox label="Type DELETE" value={typed} onChange={setTyped} disabled={busy} caps />
           {error && <SettingsError>{error}</SettingsError>}
           <Button label={busy ? "Deleting your account… keep this open" : "Delete my account"} variant="danger" loading={busy}
-            disabled={!canConfirmDelete(password, typed, busy)} onPress={() => void confirmDelete()} />
+            disabled={!canConfirmDelete(confirmWith ? "provider" : password, typed, busy)} onPress={() => void confirmDelete()} />
         </SettingsSection>
       </ScrollView>
     </SafeAreaView>

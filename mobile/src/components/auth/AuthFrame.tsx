@@ -45,7 +45,7 @@ export function AuthFrame({ title, subtitle, progress, back, onBack, children }:
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.top}>
             {back ? (
-              <BackButton onPress={onBack ?? (() => router.back())} />
+              <BackButton onPress={onBack ?? (() => router.back())} titleGap={0} />
             ) : <View style={styles.back} />}
             <BalataLogo light style={styles.logo} />
             <View style={styles.back} />

@@ -18,7 +18,7 @@ Source: owner's phone notes (2026-12-21) + launch blockers found in the repo.
 - [x] **Blocking + reporting**: DMs + round comments already had Report; trip chat isn't real yet. Report now emails the team (Vercel `REPORT_ALERT_EMAILS`)
 - [x] **Dev banning** 1 / 7 / 30 days or for good, on /admin/message-reports with a 24-hour clock per report. Owner runs `supabase/account_bans.sql`
 - [ ] **Different levels of deletion** so deleting one thing doesn't wipe everything
-- [ ] Sign-in at launch = **email only**; Apple + Google come after launch (see D)
+- [ ] Sign-in at launch = **email + Apple + Google** (owner 2026-12-21): built, owner setup in docs/apple-google-sign-in-setup.md, SQL supabase/signup_gate_apple_google.sql, new TestFlight build
 
 ### A2. Starred fixes
 - [ ] Balata Live finish *

@@ -17,7 +17,7 @@ export function SearchBar({ value, onChange, onBack, onCancel, placeholder = "Se
   return (
     <View style={styles.bar}>
       {onBack && (
-        <BackButton onPress={onBack} />
+        <BackButton onPress={onBack} titleGap={0} />
       )}
       <View style={[styles.field, glass && styles.glassField]}>
         {glass && <GlassBacking radius={radius.control} />}

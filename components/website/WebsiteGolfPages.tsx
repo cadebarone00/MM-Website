@@ -1,6 +1,5 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { PageIntro, SectionHeading } from "@/components/marketing/WebsiteShell";
 import { DashboardShell, type DashboardArea } from "./DashboardShell";
 import { ProfileAvatar } from "@/components/profile/ProfileAvatar";
 import { INSIGHTS_RANGES, SCORE_KIND_LABEL, insights, type InsightsFilter, type ScoreKind } from "@/lib/insights/stats";
@@ -80,8 +79,8 @@ export function WebsiteStats({ golf, filter, tab, sampleQuery }: { golf: Website
       <nav aria-label="Rounds to include" className={styles.segment}>{INSIGHTS_RANGES.map(([id, label]) => <Link key={id} href={link({ range: id })} aria-current={filter.range === id ? "true" : undefined}>{label}</Link>)}</nav>
       <Link className={styles.toggle} href={link({ only18: !filter.only18 })} aria-pressed={filter.only18}>18-hole rounds only</Link>
     </div>
-    {!golf.rounds.connected ? <section className={site.section}><p className={styles.empty}>We couldn&apos;t load your rounds right now. Try again soon.</p></section>
-      : s.rounds === 0 ? <section className={site.section}><p className={styles.empty}>No rounds here yet. Play a round in the app and your stats show up here.</p></section> : <>
+    {!golf.rounds.connected ? <section className={styles.statSection}><p className={styles.empty}>We couldn&apos;t load your rounds right now. Try again soon.</p></section>
+      : s.rounds === 0 ? <section className={styles.statSection}><p className={styles.empty}>No rounds here yet. Play a round in the app and your stats show up here.</p></section> : <>
       {tab === "overview" && <Section label="01 · OVERVIEW" title="The big picture">
         <Tiles items={overviewTiles(s)} />
       </Section>}
@@ -135,9 +134,9 @@ export function WebsiteStats({ golf, filter, tab, sampleQuery }: { golf: Website
 export function WebsiteHistory({ golf, sampleQuery }: { golf: WebsiteGolf; sampleQuery: string }) {
   const rounds = golf.rounds.connected ? [...golf.rounds.value].sort((a, b) => b.datePlayed.localeCompare(a.datePlayed)) : [];
   return <DashboardShell active="history" displayName={golf.displayName} sampleQuery={sampleQuery}>
-    <PageIntro label="YOUR HISTORY" title={<>Every round,<br /><em>card by card.</em></>} copy="Look back at every round you've played. Open one to see the scorecard." />
-    <section className={site.section} id="rounds">
-      <SectionHeading label={`${rounds.length} SAVED ROUNDS`} title="Rounds" />
+    <header className={styles.statsHead}><div><h1>Every round, card by card.</h1><p>Look back at every round you&apos;ve played. Open one to see the scorecard.</p></div></header>
+    <section className={styles.statSection} id="rounds">
+      <div><p>{rounds.length} SAVED ROUNDS</p><h2>Rounds</h2></div>
       {!golf.rounds.connected ? <p className={styles.empty}>We couldn&apos;t load your rounds right now.</p> : <RoundList rounds={rounds} />}
     </section>
   </DashboardShell>;
@@ -146,7 +145,7 @@ export function WebsiteHistory({ golf, sampleQuery }: { golf: WebsiteGolf; sampl
 /** Signed in, but the account isn't set up yet: that happens in the app. */
 export function WebsiteUnfinished({ active }: { active: DashboardArea }) {
   return <DashboardShell active={active} displayName={null}>
-    <PageIntro label="ALMOST THERE" title={<>Finish setting up<br /><em>in the app.</em></>} copy="Your account is signed in, but its setup isn't finished. Open The Maroon app to finish, then your stats and history show up here." />
+    <header className={styles.statsHead}><div><h1>Finish setting up in the app.</h1><p>Your account is signed in, but its setup isn&apos;t finished. Open the app to finish, then your stats and history show up here.</p></div></header>
   </DashboardShell>;
 }
 

@@ -14,7 +14,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   const current = await getCurrentProfile();
   if (current.status === "signed-out") redirect(demo ? "/login/email?next=%2Fdashboard%2Freplay%3Fdemo%3D1" : "/login/email?next=%2Fdashboard%2Freplay");
   if (current.status !== "ok") return <WebsiteUnfinished active="overview" />;
-  return <DashboardShell active={null} displayName={current.profile.displayName}>
+  return <DashboardShell active="replay" displayName={current.profile.displayName}>
     <HoleReplay key={demo ? "demo" : "mine"} demo={demo} />
   </DashboardShell>;
 }

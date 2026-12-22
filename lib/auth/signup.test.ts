@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ACCOUNT_EXISTS, isExistingAccount, passwordPending, signupInputFromBody, signupReply } from "./signup.ts";
+import { ACCOUNT_EXISTS, hasSocialIdentity, isExistingAccount, passwordPending, signupInputFromBody, signupReply } from "./signup.ts";
 
 test("signup input: email only (2026-11-20); passwords, player codes, names and usernames are ignored", () => {
   assert.deepEqual(signupInputFromBody({ email: " a@b.co ", password: "a long passphrase", username: "MMCADBAR", name: "Cade" }), { ok: true, input: { email: "a@b.co" } });
@@ -42,4 +42,14 @@ test("real problems are reported without revealing anything about other accounts
   assert.equal(signupReply({ code: "signup_disabled", message: "x" }).status, 403);
   assert.equal(signupReply({ status: 429, message: "slow down" }).status, 429);
   assert.deepEqual(signupReply({ message: "{}" }), { status: 503, body: { ok: false, error: "Couldn't create your account. Try again." } });
+});
+
+test("hasSocialIdentity: an Apple or Google identity on the login (owner 2026-12-21)", () => {
+  assert.equal(hasSocialIdentity({ identities: [{ provider: "email" }, { provider: "apple" }] }), true);
+  assert.equal(hasSocialIdentity({ identities: [{ provider: "google" }] }), true);
+  assert.equal(hasSocialIdentity({ identities: [{ provider: "email" }] }), false);
+  assert.equal(hasSocialIdentity({ identities: [] }), false);
+  assert.equal(hasSocialIdentity({ identities: null }), false);
+  assert.equal(hasSocialIdentity(null), false);
+  assert.equal(hasSocialIdentity(undefined), false);
 });

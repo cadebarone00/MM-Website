@@ -120,7 +120,9 @@ function useCall() {
 function Welcome({ sim }: Props) {
   useLightStatusBar();
   // The real Welcome screen (owner 2026-12-21: the sim shows exactly what the app shows).
-  return <WelcomeView ineligibleNotice={sim.notice === "ineligible"} onLogIn={() => sim.go("log-in")} onSignUp={() => sim.go("sign-up")} />;
+  // Apple / Google: always shown here; tapping one acts as if the sign-in worked and goes to the name step.
+  return <WelcomeView ineligibleNotice={sim.notice === "ineligible"} onLogIn={() => sim.go("log-in")} onSignUp={() => sim.go("sign-up")}
+    onApple={() => sim.go("name")} onGoogle={() => sim.go("name")} />;
 }
 
 function SignUp({ sim, setEmail }: Props) {

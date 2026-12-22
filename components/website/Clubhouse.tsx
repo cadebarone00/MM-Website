@@ -8,6 +8,7 @@ import type { ClubhouseEvent } from "@/lib/website/clubhouse";
 import { toParText } from "@/lib/platform/liveTv";
 import { ClubhouseIcon } from "./ClubhouseIcon";
 import { ClubhouseCareer } from "./ClubhouseCareer";
+import { DashboardNavigation } from "./DashboardShell";
 import styles from "./Clubhouse.module.css";
 const number = (v: number | null | undefined, digits = 1) => v == null ? "—" : v.toFixed(digits);
 const percent = (v: number | null) => v == null ? "—" : `${Math.round(v)}%`;
@@ -23,7 +24,7 @@ export function Clubhouse({ golf, extras, events, board, query, today }: { golf:
   return <div className={styles.page}>
     <a href="#clubhouse-main" className={styles.skip}>Skip to content</a>
     <div className={styles.backdrop} aria-hidden="true" />
-    <header className={styles.nav}><Link href={`/dashboard${query}`} className={styles.brand}><ClubhouseIcon width={32} height={32} /><span>My Clubhouse<small>BY BALATA</small></span></Link><nav aria-label="My Clubhouse"><Link href={`/dashboard${query}`} aria-current="page">Overview</Link><Link href={`/dashboard/stats${query}`}>My game</Link><Link href={`/dashboard/history${query}`}>Rounds</Link><Link href={`/dashboard/trips${query}`}>Trips</Link><Link href={`/dashboard/tournaments${query}`}>Compete</Link></nav><Link href={`/dashboard/account${query}`} className={styles.account} aria-label="Account settings"><ProfileAvatar name={golf.displayName} photoUrl={golf.avatarUrl} size={36} /></Link></header>
+    <DashboardNavigation active="overview" displayName={golf.displayName} sampleQuery={query} />
     <main id="clubhouse-main" className={styles.main}>
       <div className={styles.greeting}><div><p>YOUR GAME. YOUR PEOPLE. YOUR PLACE.</p><h1>Welcome back, {golf.displayName.split(" ")[0]}.</h1><span>A little perspective. A lot of golf ahead.</span></div><Link href={`/dashboard/trips${query}`} className={styles.action}><Flag size={15} /> Your golf trips <ArrowUpRight size={16} /></Link></div>
       {!golf.rounds.connected && <p role="status" className={styles.notice}>Your round history is unavailable right now. Refresh to try again.</p>}

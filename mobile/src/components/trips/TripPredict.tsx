@@ -34,6 +34,7 @@ import { PredictKeypadSheet } from "./PredictKeypadSheet.tsx";
 import { PredictParlayBar, useParlayBarHeight } from "./PredictParlayBar.tsx";
 import { PredictPlayerSheet } from "./PredictPlayerSheet.tsx";
 import { PredictIntro } from "./PredictIntro.tsx";
+import { usePredictMoney } from "~/lib/predictMoney.ts";
 
 /**
  * Golf → Predict in the app (website GolfTripPredict, project_specs.md Golf Trips part 2d slice 2 + "Predict follows the
@@ -326,7 +327,6 @@ const sameScope = (a: Market, b: Market) => JSON.stringify(a.span ?? null) === J
 const SCOPE_LABEL: Record<Scope, string> = { trip: "Trip", day: "Day", round: "Round" };
 
 /** Where the phone keeps the % / × choice. */
-const MONEY_STORE = "predict-money";
 
 
 /** Biggest Movers (owner 2026-12-07): the trip's biggest price moves in the last hour, refreshed when odds or bets change. */
@@ -424,9 +424,8 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
   // Someone's slips from the leaderboard (owner 2026-12-08: "click on a name … pull up that person's bet slip"), view only.
   const [viewing, setViewing] = useState<{ name: string; positions: Position[]; stats?: PnlRow } | null>(null);
   // % or × (owner 2026-12-08): the last choice is kept on the phone and used next time, on every trip.
-  const [money, setMoneyNow] = useState<"price" | "multiple">("price");
-  useEffect(() => { void AsyncStorage.getItem(MONEY_STORE).then((v) => { if (v === "price" || v === "multiple") setMoneyNow(v); }).catch(() => { /* not read: % */ }); }, []);
-  const setMoney = (v: "price" | "multiple") => { setMoneyNow(v); void AsyncStorage.setItem(MONEY_STORE, v).catch(() => { /* not saved: % next time */ }); };
+  // Shared by the whole app and kept until switched back, even after logging out (owner 2026-12-21).
+  const [money, setMoney] = usePredictMoney();
   const [bet, setBet] = useState<{ title: string; items: { label: string; pool: Pool }[]; focus?: { key: string; outcome: number } } | null>(null);
   // Only once the odds and the wallet (everyone's bets) have both loaded (owner 2026-12-04: after a reload the half-loaded
   // model-only price was sent, then the full price, so the chart showed a rise with no activity).
@@ -708,13 +707,15 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
       {/* Trip · Day · Session (owner 2026-12-08): even thirds across the row, no lines; the chosen one bright, the rest grey. */}
       {/* Owner 2026-12-13: a second glass segmented control. Day / Session are the drop-downs (owner 2026-12-08): the first
           tap picks it and shows a small red arrow, the second opens the list. */}
-      {scopes.length > 0 && <GlassSegments label="Trip, day or round" value={scope}
+      {/* The list floats over what's under it, never pushing the bets down (owner 2026-12-21). */}
+      {scopes.length > 0 && <View style={styles.scopeWrap}>
+      <GlassSegments label="Trip, day or round" value={scope}
         onPress={(sc) => { if (sc !== "trip" && scope === sc) setMenu(menu === sc ? null : sc); else { setScope(sc); setMenu(null); } }}
         items={scopes.map((sc) => ({ id: sc, expanded: sc !== "trip" && scope === sc ? menu === sc : undefined, hint: sc !== "trip" && scope === sc ? "Tap again to choose another" : undefined,
           text: <>{sc === "day" && scope === "day" ? `Day ${day}` : sc === "round" && scope === "round" ? `Round ${round + 1}` : SCOPE_LABEL[sc]}
-            {sc !== "trip" && scope === sc && <Text style={styles.sideArrow}> {menu === sc ? "▴" : "▾"}</Text>}</> }))} />}
+            {sc !== "trip" && scope === sc && <Text style={styles.sideArrow}> {menu === sc ? "▴" : "▾"}</Text>}</> }))} />
       {/* The list (owner 2026-12-08: "bet on Day 3 on Day 1"): any day or session, LIVE / UPCOMING; finished ones greyed out. */}
-      {menu && <View style={[styles.h2hMenu, glass && styles.glassClear, { marginHorizontal: gutter }]} accessibilityRole="menu">
+      {menu && <View style={[styles.h2hMenu, styles.scopeMenu, glass && styles.glassClear]} accessibilityRole="menu">
         <GlassBacking radius={MENU_RADIUS} />
         {(menu === "day" ? daysHere : roundsHere).map((n, i) => {
           const on = menu === "day" ? n === day : n === round, state = tagOf(menu, n);
@@ -724,6 +725,7 @@ export function TripPredict({ tripId, match, structure, off, sample = false, sav
             {on && <Text style={styles.h2hCheck}>✓</Text>}
           </Pressable>;
         })}
+      </View>}
       </View>}
 
       {pane && <View style={styles.paneRow} accessibilityRole="tablist">
@@ -1194,7 +1196,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   paneText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.white },
   paneTextOn: { fontFamily: fonts.bold },
   matchesSoon: { fontFamily: fonts.semibold, fontSize: 15, color: colors.white, textAlign: "center", paddingVertical: 24 },
-  // TestFlight look (website GolfTripPredict.module.css, compact pass): Spectral titles, Barlow for everything else.
+  // TestFlight look (website GolfTripPredict.module.css, compact pass): everything in Spectral, our font (owner 2026-12-21: no Barlow anywhere in Predict).
   wallet: { marginHorizontal: gutter, gap: 6 },
   walletTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   walletTitle: { fontFamily: fonts.bold, fontSize: 26, lineHeight: 30, color: colors.cream },
@@ -1204,52 +1206,55 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   moneySwitch: { marginLeft: "auto", marginHorizontal: 0 },
   glassClear: { backgroundColor: "transparent", borderColor: white(0.18) },
   walletStat: { flexDirection: "row", alignItems: "baseline", gap: 7 },
-  label: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.9, color: "rgba(220,196,149,0.85)", textTransform: "uppercase" },
-  value: { fontFamily: fonts.capsBold, fontSize: 16, color: colors.white, fontVariant: ["tabular-nums"] },
-  note: { fontFamily: fonts.capsSemibold, fontSize: 12, color: white(0.6) },
+  label: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.9, color: "rgba(220,196,149,0.85)", textTransform: "uppercase" },
+  value: { fontFamily: fonts.bold, fontSize: 16, color: colors.white, fontVariant: ["tabular-nums"] },
+  note: { fontFamily: fonts.semibold, fontSize: 12, color: white(0.6) },
   error: { marginHorizontal: gutter, fontFamily: fonts.semibold, fontSize: 13, color: colors.errorOnMaroon },
-  empty: { marginHorizontal: gutter, fontFamily: fonts.capsSemibold, fontSize: 14, color: "rgba(220,196,149,0.8)", textAlign: "center", paddingVertical: 12 },
-  tabText: { fontFamily: fonts.capsBold, fontSize: 15, letterSpacing: 0.3, color: "rgba(255,255,255,0.55)" },
+  empty: { marginHorizontal: gutter, fontFamily: fonts.semibold, fontSize: 14, color: "rgba(220,196,149,0.8)", textAlign: "center", paddingVertical: 12 },
+  tabText: { fontFamily: fonts.bold, fontSize: 15, letterSpacing: 0.3, color: "rgba(255,255,255,0.55)" },
   tabTextOn: { color: colors.cream, textShadowColor: "rgba(251,248,241,0.55)", textShadowRadius: 12, textShadowOffset: { width: 0, height: 0 } },
   tabLine: { position: "absolute", left: 0, right: 0, bottom: 0, height: 2, backgroundColor: "transparent" },
   tabLineOn: { backgroundColor: colors.avatarGold },
   // Tighter cards (owner 2026-12-07: organized, less stacked).
   card: { marginHorizontal: gutter, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: white(0.12), backgroundColor: white(0.05), gap: 4 },
   cardTitle: { fontFamily: fonts.semibold, fontSize: 17, color: colors.cream },
-  section: { marginHorizontal: gutter, marginTop: 6, fontFamily: fonts.capsBold, fontSize: 13, letterSpacing: 0.8, color: TAN },
+  section: { marginHorizontal: gutter, marginTop: 6, fontFamily: fonts.bold, fontSize: 13, letterSpacing: 0.8, color: TAN },
   movers: { gap: 10, paddingHorizontal: gutter },
   mover: { width: 150, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: white(0.14), backgroundColor: white(0.06), gap: 2 },
-  moverBet: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.4, color: white(0.55) },
-  moverName: { fontFamily: fonts.capsBold, fontSize: 14, color: colors.cream },
-  moverWhat: { fontFamily: fonts.capsSemibold, fontSize: 12, color: white(0.75) },
+  moverBet: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.4, color: white(0.55) },
+  moverName: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
+  moverWhat: { fontFamily: fonts.semibold, fontSize: 12, color: white(0.75) },
   moverRow: { flexDirection: "row", alignItems: "baseline", gap: 8, marginTop: 2 },
   moverPrice: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream, fontVariant: ["tabular-nums"] },
   moverChange: { fontFamily: fonts.bold, fontSize: 13, fontVariant: ["tabular-nums"] },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   cardInner: { gap: 6 },
-  small: { fontFamily: fonts.capsSemibold, fontSize: 12, lineHeight: 17, color: white(0.6) },
-  subhead: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 1.1, color: "rgba(220,196,149,0.85)", textTransform: "uppercase", marginTop: 6 },
+  small: { fontFamily: fonts.semibold, fontSize: 12, lineHeight: 17, color: white(0.6) },
+  subhead: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.1, color: "rgba(220,196,149,0.85)", textTransform: "uppercase", marginTop: 6 },
   outcome: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 40, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: white(0.1), backgroundColor: white(0.03) },
-  outcomeName: { flex: 1, fontFamily: fonts.capsBold, fontSize: 13, color: colors.white },
+  outcomeName: { flex: 1, fontFamily: fonts.bold, fontSize: 13, color: colors.white },
   nameSlot: { flex: 1, minWidth: 0, alignSelf: "stretch", justifyContent: "center" },
   bar: { width: "30%", height: 6, borderRadius: 999, backgroundColor: white(0.1), overflow: "hidden" },
   barFill: { height: 6, borderRadius: 999, backgroundColor: TAN },
-  price: { minWidth: 44, textAlign: "right", fontFamily: fonts.capsBold, fontSize: 15, color: colors.white, fontVariant: ["tabular-nums"] },
+  price: { minWidth: 44, textAlign: "right", fontFamily: fonts.bold, fontSize: 15, color: colors.white, fontVariant: ["tabular-nums"] },
   pair: { flexDirection: "row", gap: 8 },
   pairButton: { flex: 1, flexDirection: "row", minHeight: minTap, padding: 5, borderRadius: 10, borderWidth: 1, borderColor: white(0.2), alignItems: "center", justifyContent: "center", gap: 8 },
   pairNo: { borderColor: white(0.12) },
   yes: { borderColor: "rgba(127,211,154,0.5)", backgroundColor: "rgba(127,211,154,0.12)" },
   no: { borderColor: "rgba(255,154,154,0.45)", backgroundColor: "rgba(255,154,154,0.1)" },
-  pairLabel: { flexShrink: 1, fontFamily: fonts.capsBold, fontSize: 12, color: colors.cream, textAlign: "center" },
-  pairPrice: { fontFamily: fonts.capsBold, fontSize: 16, fontVariant: ["tabular-nums"] },
+  pairLabel: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 12, color: colors.cream, textAlign: "center" },
+  pairPrice: { fontFamily: fonts.bold, fontSize: 16, fontVariant: ["tabular-nums"] },
   lineRow: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 40 },
   h2hRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   periodSelect: { flex: 0, marginHorizontal: gutter },
-  stateTag: { fontFamily: fonts.capsBold, fontSize: 11, letterSpacing: 0.6, color: white(0.5) },
+  stateTag: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.6, color: white(0.5) },
   h2hSelect: { flex: 1, minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6, paddingHorizontal: 12, borderRadius: SELECT_RADIUS, overflow: "hidden", borderWidth: 1, borderColor: white(0.25), backgroundColor: "rgba(0,0,0,0.2)" },
   h2hSelectOpen: { borderColor: colors.goldBright },
-  h2hSelectText: { flex: 1, fontFamily: fonts.capsBold, fontSize: 13, color: colors.cream },
+  h2hSelectText: { flex: 1, fontFamily: fonts.bold, fontSize: 13, color: colors.cream },
   h2hChevron: { fontSize: 12, color: colors.goldBright },
+  // Above the bets below it; floats just under the Trip · Day · Round switch.
+  scopeWrap: { zIndex: 20, elevation: 20 },
+  scopeMenu: { position: "absolute", top: "100%", marginTop: 6, left: gutter, right: gutter, backgroundColor: `${colors.maroon900}f2`, shadowColor: "#000", shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 6 } },
   h2hMenu: { borderRadius: MENU_RADIUS, borderWidth: 1, borderColor: white(0.2), backgroundColor: "rgba(0,0,0,0.35)", overflow: "hidden" },
   h2hOption: { minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 12 },
   h2hOptionLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: white(0.15) },
@@ -1260,7 +1265,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   lineName: { flex: 1, minWidth: 0, alignSelf: "stretch", justifyContent: "center" },
   lineCell: { width: 78 },
   priceCell: { width: 54 },
-  colHead: { fontFamily: fonts.capsSemibold, fontSize: 11, letterSpacing: 0.6, color: white(0.45), textAlign: "center" },
+  colHead: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.6, color: white(0.45), textAlign: "center" },
   // Player names on the cards (owner 2026-12-07: "they sit way too high on their row"): no stretching, centered in the row.
   nameCentered: { flex: 0, textAlignVertical: "center" },
   nameInline: { flexDirection: "row", alignItems: "center", justifyContent: "flex-start", gap: 6 },
@@ -1271,20 +1276,21 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   lineArrowOff: { opacity: 0.25 },
   lineValue: { fontFamily: fonts.bold, fontSize: 15, color: "#fff", fontVariant: ["tabular-nums"] },
   priceChip: { height: 32, borderRadius: 8, borderWidth: 1, alignItems: "center", justifyContent: "center" },
-  priceText: { fontFamily: fonts.capsBold, fontSize: 13, fontVariant: ["tabular-nums"] },
+  priceText: { fontFamily: fonts.bold, fontSize: 13, fontVariant: ["tabular-nums"] },
   lineWheel: { height: 44, justifyContent: "center" },
   lineSlot: { alignItems: "center", justifyContent: "center" },
   lineNumber: { fontFamily: fonts.semibold, fontSize: 17, textAlign: "center" },
   lineNumberOn: { fontFamily: fonts.bold, fontSize: 22, color: "#fff" },
-  wheelWord: { textAlign: "center", fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 1, color: white(0.6) },
+  wheelWord: { textAlign: "center", fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 1, color: white(0.6) },
   chip: { minHeight: 36, paddingHorizontal: 10, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorder, alignItems: "center", justifyContent: "center" },
   chipText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
   switch: { flexDirection: "row", borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorderSoft, padding: 3 },
   blockHeading: { marginHorizontal: gutter, marginTop: 8, fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
-  sideArrow: { fontSize: 13, color: "#ff4d4d" },
+  // No color of its own: the same color as the words it sits in (owner 2026-12-21; was red).
+  sideArrow: { fontSize: 13 },
   underTabs: { flexDirection: "row", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.boardBorderSoft },
   underTab: { flex: 1, minHeight: 34, alignItems: "center", justifyContent: "center", paddingHorizontal: 2 },
-  liveTag: { fontFamily: fonts.capsBold, fontSize: 12, letterSpacing: 0.6, color: "#ff4d4d" },
+  liveTag: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 0.6, color: "#ff4d4d" },
   switchItem: { flex: 1, minHeight: 32, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, paddingHorizontal: 4 },
   showAll: { minHeight: 36, justifyContent: "center" },
   link: { fontFamily: fonts.semibold, fontSize: 13, color: colors.boardLink },
@@ -1297,11 +1303,11 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   moneyNames: { flex: 1, alignSelf: "stretch", alignItems: "center", justifyContent: "flex-end", gap: 1 },
   moneyBox: { alignSelf: "stretch", height: 30, alignItems: "center", justifyContent: "center", borderRadius: 8, borderWidth: 1 },
   moneyHalved: { flex: 0.7 },
-  sideTeam: { fontFamily: fonts.capsBold, fontSize: 9, lineHeight: 12, letterSpacing: 0.5, textTransform: "uppercase", color: white(0.6) },
+  sideTeam: { fontFamily: fonts.bold, fontSize: 9, lineHeight: 12, letterSpacing: 0.5, textTransform: "uppercase", color: white(0.6) },
   sidePlayer: { fontFamily: fonts.semibold, fontSize: 11, lineHeight: 14, color: colors.white },
-  moneyPrice: { fontFamily: fonts.capsBold, fontSize: 13, lineHeight: 17, color: colors.white, fontVariant: ["tabular-nums"] },
+  moneyPrice: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 17, color: colors.white, fontVariant: ["tabular-nums"] },
   moreBets: { alignSelf: "center", paddingVertical: 6, paddingHorizontal: 12 },
-  moreBetsText: { fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 0.6, color: "rgba(220,196,149,0.85)" },
+  moreBetsText: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.6, color: "rgba(220,196,149,0.85)" },
   matchHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   position: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.08)" },
   sell: { minHeight: 36, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorder, justifyContent: "center" },
@@ -1316,7 +1322,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   sheetTitle: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
   slip: { paddingHorizontal: gutter, paddingBottom: gutter, gap: 12, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: colors.maroon900, borderTopWidth: 1, borderColor: white(0.12) },
   slipGrab: { alignSelf: "center", width: 36, height: 4, borderRadius: 2, marginTop: 8, backgroundColor: white(0.3) },
-  slipBet: { flex: 1, fontFamily: fonts.capsSemibold, fontSize: 12, letterSpacing: 0.8, color: white(0.55) },
+  slipBet: { flex: 1, fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.8, color: white(0.55) },
   slipPick: { flexDirection: "row", alignItems: "center", gap: 12 },
   slipName: { flex: 1, fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
   slipPrice: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, backgroundColor: "rgba(127,211,154,0.14)", borderWidth: 1, borderColor: "rgba(127,211,154,0.5)" },
@@ -1324,10 +1330,10 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   amountBox: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 64, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1.5, borderColor: white(0.25), backgroundColor: "rgba(0,0,0,0.25)" },
   amountBoxOver: { borderColor: colors.errorOnMaroon },
   amountInput: { flex: 1, fontFamily: fonts.bold, fontSize: 32, color: colors.cream, fontVariant: ["tabular-nums"], paddingVertical: 8 },
-  amountUnit: { fontFamily: fonts.capsSemibold, fontSize: 13, color: white(0.5) },
+  amountUnit: { fontFamily: fonts.semibold, fontSize: 13, color: white(0.5) },
   quick: { flexDirection: "row", gap: 8 },
   quickChip: { flex: 1, minHeight: 38, borderRadius: 10, borderWidth: 1, borderColor: white(0.2), backgroundColor: white(0.05), alignItems: "center", justifyContent: "center" },
-  quickText: { fontFamily: fonts.capsBold, fontSize: 14, color: colors.cream },
+  quickText: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
   slipRows: { gap: 6, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, backgroundColor: white(0.05) },
   slipRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   slipLabel: { fontFamily: fonts.regular, fontSize: 14, color: white(0.6) },

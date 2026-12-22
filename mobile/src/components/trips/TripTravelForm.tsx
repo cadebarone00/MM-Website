@@ -96,7 +96,7 @@ export function TripTravelForm({ kind, item, legs, initial, defaultDay, canAssig
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView style={styles.page} edges={["bottom"]}>
         <View style={styles.top}>
-          {onBack ? <BackButton label="Back to add choices" onPress={onBack} /> : <View style={styles.back} />}
+          {onBack ? <BackButton label="Back to add choices" onPress={onBack} titleGap={0} /> : <View style={styles.back} />}
           <Text style={styles.title}>{title}</Text>
           <View style={styles.back} />
         </View>

@@ -19,7 +19,7 @@ export function WebsiteAccountActions({ signedIn }: { signedIn: boolean }) {
     <a className={styles.link} href="/login/email?next=%2Fdashboard">Sign In</a>
   </span>;
   return <span className={styles.account}>
-    <a className={styles.link} href="/dashboard">My Dashboard</a>
+    <a className={styles.link} href="/dashboard">My Clubhouse</a>
     {confirming
       ? <button type="button" className={styles.signOut} onClick={signOut} disabled={busy}>{busy ? "Signing out…" : "Sign Out"}</button>
       : <button type="button" className={styles.iconBtn} onClick={() => setConfirming(true)} aria-label="Sign out">
