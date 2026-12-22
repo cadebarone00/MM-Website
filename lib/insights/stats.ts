@@ -17,7 +17,7 @@ type Hole = Round["holes"][number];
 const SCORE_KINDS = ["eagle", "birdie", "par", "bogey", "double", "triple"] as const;
 export type ScoreKind = (typeof SCORE_KINDS)[number];
 export const SCORE_KIND_LABEL: Record<ScoreKind, string> = { eagle: "Eagle or better", birdie: "Birdie", par: "Par", bogey: "Bogey", double: "Double", triple: "Triple+" };
-export const SOURCE_LABEL: Record<string, string> = { personal: "Play rounds", trip: "Golf trips", tourney: "Tournaments", league: "Leagues", historical: "Past trips", legacy: "The Maroon (archive)" };
+export const SOURCE_LABEL: Record<string, string> = { personal: "Play rounds", trip: "Golf trips", tourney: "Tournaments", league: "Leagues", history: "Past trips", historical: "Past trips", legacy: "The Maroon (archive)" };
 
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 const avg = (values: number[]) => values.length ? sum(values) / values.length : null;
@@ -25,11 +25,12 @@ const pct = (part: number, whole: number) => whole ? (part / whole) * 100 : null
 const round1 = (n: number | null) => n === null ? null : Math.round(n * 10) / 10;
 const kindOf = (h: Hole): ScoreKind => { const d = h.strokes - h.par; return d <= -2 ? "eagle" : d === -1 ? "birdie" : d === 0 ? "par" : d === 1 ? "bogey" : d === 2 ? "double" : "triple"; };
 const toPar = (r: Round) => sum(r.holes.map((h) => h.strokes - h.par));
+const hasPar = (h: Hole) => typeof h.par === "number" && Number.isFinite(h.par) && h.par > 0;
 const tracked = (rounds: Round[], key: "fairway" | "green" | "putts") => rounds.filter((r) => r.holes.some((h) => h[key] != null));
 
 /** The rounds the filter keeps, newest first. */
 export function filterRounds(rounds: Round[], f: InsightsFilter): Round[] {
-  const kept = [...rounds].filter((r) => r.holes.length > 0 && (!f.only18 || r.holesPlayed === 18))
+  const kept = [...rounds].filter((r) => !f.only18 || r.holesPlayed === 18)
     .sort((a, b) => b.datePlayed.localeCompare(a.datePlayed) || b.id.localeCompare(a.id));
   if (f.range === "last10") return kept.slice(0, 10);
   if (f.range === "last20") return kept.slice(0, 20);
@@ -46,6 +47,9 @@ const per18 = (rounds: Round[], value: (r: Round) => number) => {
 export function insights(all: Round[], f: InsightsFilter) {
   const rounds = filterRounds(all, f);
   const holes = rounds.flatMap((r) => r.holes);
+  const parHoles = holes.filter(hasPar);
+  const parRounds = rounds.map(r => ({ ...r, holes: r.holes.filter(hasPar) }));
+  const completeParRounds = rounds.filter(r => r.holes.length === r.holesPlayed && r.holes.every(hasPar));
   const eighteens = rounds.filter((r) => r.holesPlayed === 18);
   const nines = rounds.filter((r) => r.holesPlayed === 9);
   const career18 = all.filter((r) => r.holesPlayed === 18);
@@ -61,7 +65,7 @@ export function insights(all: Round[], f: InsightsFilter) {
     handicapIndex: handicapTrend.at(-1)?.value ?? null,
     handicapChange: handicapTrend.length > 1 ? round1(handicapTrend.at(-1)!.value - handicapTrend[Math.max(0, handicapTrend.length - 6)].value) : null,
     scoringAverage: round1(avg(eighteens.map((r) => r.total))),
-    averageToPar: round1(per18(rounds, toPar)),
+    averageToPar: round1(per18(parRounds, toPar)),
     best: eighteens.length ? [...eighteens].sort((a, b) => a.total - b.total)[0] : null,
     worst: eighteens.length ? [...eighteens].sort((a, b) => b.total - a.total)[0] : null,
     lowestNine: round1(lowestNine(rounds)),
@@ -70,17 +74,17 @@ export function insights(all: Round[], f: InsightsFilter) {
   };
 
   // Scoring
-  const mix = Object.fromEntries(SCORE_KINDS.map((k) => [k, holes.filter((h) => kindOf(h) === k).length])) as Record<ScoreKind, number>;
+  const mix = Object.fromEntries(SCORE_KINDS.map((k) => [k, parHoles.filter((h) => kindOf(h) === k).length])) as Record<ScoreKind, number>;
   const byPar = ([3, 4, 5] as const).map((par) => { const on = holes.filter((h) => h.par === par); return { par, holes: on.length, averageToPar: round1(avg(on.map((h) => h.strokes - h.par))) }; });
-  const front = rounds.flatMap((r) => r.holes.filter((h) => h.number <= 9)), back = rounds.flatMap((r) => r.holes.filter((h) => h.number > 9));
-  const byHole = Array.from({ length: 18 }, (_, i) => { const on = holes.filter((h) => h.number === i + 1); return { hole: i + 1, played: on.length, averageToPar: round1(avg(on.map((h) => h.strokes - h.par))) }; });
+  const front = parHoles.filter((h) => h.number <= 9), back = parHoles.filter((h) => h.number > 9);
+  const byHole = Array.from({ length: 18 }, (_, i) => { const on = parHoles.filter((h) => h.number === i + 1); return { hole: i + 1, played: on.length, averageToPar: round1(avg(on.map((h) => h.strokes - h.par))) }; });
   let bounceChances = 0, bounceBacks = 0;
-  for (const r of rounds) for (let i = 1; i < r.holes.length; i++) if (r.holes[i - 1].strokes > r.holes[i - 1].par) { bounceChances++; if (r.holes[i].strokes < r.holes[i].par) bounceBacks++; }
+  for (const r of rounds) for (let i = 1; i < r.holes.length; i++) if (hasPar(r.holes[i - 1]) && hasPar(r.holes[i]) && r.holes[i].number === r.holes[i - 1].number + 1 && r.holes[i - 1].strokes > r.holes[i - 1].par) { bounceChances++; if (r.holes[i].strokes < r.holes[i].par) bounceBacks++; }
   const scoring = {
-    mix, holes: holes.length,
-    mixPct: Object.fromEntries(SCORE_KINDS.map((k) => [k, round1(pct(mix[k], holes.length))])) as Record<ScoreKind, number | null>,
-    birdiesPerRound: round1(per18(rounds, (r) => r.holes.filter((h) => h.strokes < h.par).length)),
-    bogeyFreeRounds: rounds.filter((r) => r.holes.every((h) => h.strokes <= h.par)).length,
+    mix, holes: parHoles.length,
+    mixPct: Object.fromEntries(SCORE_KINDS.map((k) => [k, round1(pct(mix[k], parHoles.length))])) as Record<ScoreKind, number | null>,
+    birdiesPerRound: round1(per18(parRounds, (r) => r.holes.filter((h) => h.strokes < h.par).length)),
+    bogeyFreeRounds: completeParRounds.filter((r) => r.holes.every((h) => h.strokes <= h.par)).length,
     byPar,
     frontNine: nineToPar(front), backNine: nineToPar(back),
     byHole, bounceBackPct: round1(pct(bounceBacks, bounceChances)),
@@ -111,14 +115,14 @@ export function insights(all: Round[], f: InsightsFilter) {
     girPct: round1(pct(greenHit.length, approaches.length)),
     miss: { long: missDir("up"), short: missDir("down"), left: missDir("left"), right: missDir("right") },
     girByPar: ([3, 4, 5] as const).map((par) => { const on = approaches.filter((h) => h.par === par); return { par, pct: round1(pct(on.filter((h) => h.green === "center").length, on.length)) }; }),
-    toParWithGreen: round1(avg(greenHit.map((h) => h.strokes - h.par))),
-    toParWithoutGreen: round1(avg(greenMissed.map((h) => h.strokes - h.par))),
+    toParWithGreen: round1(avg(greenHit.filter(hasPar).map((h) => h.strokes - h.par))),
+    toParWithoutGreen: round1(avg(greenMissed.filter(hasPar).map((h) => h.strokes - h.par))),
   };
 
   // Short game and putting
   const puttRounds = tracked(rounds, "putts");
   const putted = holes.filter((h) => h.putts != null);
-  const scrambles = holes.filter((h) => h.green != null && h.green !== "center");
+  const scrambles = parHoles.filter((h) => h.green != null && h.green !== "center");
   const putting = {
     rounds: puttRounds.length, holes: putted.length,
     puttsPerRound: round1(per18(puttRounds, (r) => sum(r.holes.map((h) => h.putts ?? 0)))),
@@ -136,7 +140,7 @@ export function insights(all: Round[], f: InsightsFilter) {
     handicap: handicapTrend.filter((p) => rounds.some((r) => r.datePlayed === p.date)),
     fairways: oldestFirst.flatMap((r) => { const d = r.holes.filter((h) => h.par >= 4 && h.fairway != null); return d.length ? [{ date: r.datePlayed, value: round1(pct(d.filter((h) => h.fairway === "center").length, d.length))! }] : []; }),
     greens: oldestFirst.flatMap((r) => { const g = r.holes.filter((h) => h.green != null); return g.length ? [{ date: r.datePlayed, value: round1(pct(g.filter((h) => h.green === "center").length, g.length))! }] : []; }),
-    putts: oldestFirst.flatMap((r) => r.holes.every((h) => h.putts != null) ? [{ date: r.datePlayed, value: round1(per18([r], (x) => sum(x.holes.map((h) => h.putts ?? 0))))! }] : []),
+    putts: oldestFirst.flatMap((r) => r.holes.length === r.holesPlayed && r.holes.every((h) => h.putts != null) ? [{ date: r.datePlayed, value: round1(per18([r], (x) => sum(x.holes.map((h) => h.putts ?? 0))))! }] : []),
   };
 
   // Courses, where you played
@@ -152,9 +156,9 @@ export function insights(all: Round[], f: InsightsFilter) {
   // Records
   const records = {
     best: overview.best,
-    mostBirdies: rounds.length ? [...rounds].map((r) => ({ round: r, birdies: r.holes.filter((h) => h.strokes < h.par).length })).sort((a, b) => b.birdies - a.birdies)[0] : null,
-    longestParStreak: Math.max(0, ...rounds.map((r) => { let best = 0, run = 0; for (const h of r.holes) { run = h.strokes <= h.par ? run + 1 : 0; best = Math.max(best, run); } return best; })),
-    eagles: rounds.flatMap((r) => r.holes.filter((h) => h.strokes <= h.par - 2 && h.strokes > 1).map((h) => ({ date: r.datePlayed, course: r.course.name, hole: h.number }))),
+    mostBirdies: completeParRounds.length ? completeParRounds.map((r) => ({ round: r, birdies: r.holes.filter((h) => h.strokes < h.par).length })).sort((a, b) => b.birdies - a.birdies)[0] : null,
+    longestParStreak: Math.max(0, ...rounds.map((r) => { let best = 0, run = 0, previous = 0; for (const h of r.holes) { run = hasPar(h) && h.strokes <= h.par ? (h.number === previous + 1 ? run + 1 : 1) : 0; best = Math.max(best, run); previous = h.number; } return best; })),
+    eagles: rounds.flatMap((r) => r.holes.filter((h) => hasPar(h) && h.strokes <= h.par - 2 && h.strokes > 1).map((h) => ({ date: r.datePlayed, course: r.course.name, hole: h.number }))),
     holesInOne: rounds.flatMap((r) => r.holes.filter((h) => h.strokes === 1).map((h) => ({ date: r.datePlayed, course: r.course.name, hole: h.number }))),
   };
 
@@ -170,6 +174,6 @@ function nineToPar(holes: Hole[]): number | null {
 
 /** Lowest 9-hole score: a 9-hole round, or the front or back of an 18. */
 function lowestNine(rounds: Round[]): number | null {
-  const nines = rounds.flatMap((r) => r.holesPlayed === 9 ? [r.total] : [sum(r.holes.filter((h) => h.number <= 9).map((h) => h.strokes)), sum(r.holes.filter((h) => h.number > 9).map((h) => h.strokes))]);
+  const nines = rounds.flatMap((r) => r.holesPlayed === 9 ? [r.total] : [r.holes.filter((h) => h.number >= 1 && h.number <= 9), r.holes.filter((h) => h.number >= 10 && h.number <= 18)].filter(nine => new Set(nine.map(h => h.number)).size === 9).map(nine => sum(nine.map(h => h.strokes))));
   return nines.length ? Math.min(...nines) : null;
 }

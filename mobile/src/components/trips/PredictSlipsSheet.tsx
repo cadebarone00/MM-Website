@@ -6,6 +6,7 @@ import type { PnlRow } from "@/lib/platform/predictLeaderboard";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
+import Svg, { Path } from "react-native-svg";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
@@ -19,6 +20,8 @@ export interface SlipLine { name: string; bet: string; price: number }
 export interface Slip { id: string; index: number; at?: number; lines: SlipLine[]; paid: number; payout: number; value: number; canSell: boolean; settled?: { pays: number; at: number; sold?: true } }
 
 const UP = "#2f8a4c", DOWN = "#b3261e", INK = "#2a1d17", PAPER = "#f6f1e4";
+/** The receipt's torn bottom: 24 teeth pointing down, on a 240 x 6 box stretched to the receipt's width. */
+const TEAR = `M0 0 ${Array.from({ length: 24 }, (_, i) => `L${i * 10 + 5} 6 L${i * 10 + 10} 0`).join(" ")} Z`;
 const ink = (a: number) => `rgba(42,29,23,${a})`;
 const white = (a: number) => `rgba(255,255,255,${a})`;
 const coins = (n: number) => Math.round(n).toLocaleString();
@@ -43,7 +46,7 @@ export function PredictSlipsSheet({ slips, onSell, busy, onClose, format, title 
   const shownSlips = tab === "open" ? openSlips : closedSlips;
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   return (
-    <SlideUp glass light onClose={onClose}>
+    <SlideUp glass light glow onClose={onClose}>
       <SafeAreaView style={styles.page} edges={["bottom"]}>
         <View style={styles.top}>
           {onBack && <Pressable accessibilityRole="button" accessibilityLabel="Back to the leaderboard" hitSlop={12} onPress={onBack} style={styles.back}>
@@ -81,6 +84,10 @@ export function PredictSlipsSheet({ slips, onSell, busy, onClose, format, title 
               const odds = s.lines.reduce((a, l) => a * l.price, 1);
               return (
                 <View key={s.id} style={styles.receipt} accessibilityLabel={`${parlay ? `Parlay, ${s.lines.length} legs` : "Bet"}: ${s.lines.map((l) => l.name).join(", ")}. Wager ${coins(s.paid)}, payout ${coins(s.payout)}, worth ${coins(s.value)}`}>
+                  {/* The paper, drawn under everything (owner 2026-12-21): the torn bottom is real zigzag paper, see-through
+                      between the teeth, so it looks right over the green glow (it used to paint "holes" in the sheet color). */}
+                  <View style={styles.paper} pointerEvents="none" />
+                  <Svg style={styles.tear} viewBox="0 0 240 6" preserveAspectRatio="none" pointerEvents="none"><Path d={TEAR} fill={PAPER} /></Svg>
                   <View style={styles.receiptHead}>
                     <Text style={[styles.kind, fade]}>{parlay ? `${s.lines.length}-Leg Parlay` : "Bet"}</Text>
                     <Text style={[styles.time, fade]}>{when(s.at)}</Text>
@@ -114,8 +121,6 @@ export function PredictSlipsSheet({ slips, onSell, busy, onClose, format, title 
                     onPress={() => onSell(s.index)} style={[styles.sell, (busy || locked || !s.canSell) && { opacity: 0.45 }]}>
                     <Text style={styles.sellText}>{locked ? `Sell in ${clock}` : `Sell ${coins(s.value)}`}</Text>
                   </Pressable>}</>}
-                  {/* The torn bottom edge. */}
-                  <View style={styles.tear} pointerEvents="none">{Array.from({ length: 24 }, (_, i) => <View key={i} style={styles.tooth} />)}</View>
                 </View>
               );
             })}
@@ -151,7 +156,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   faded: { color: ink(0.42) },
   empty: { marginTop: 40, textAlign: "center", fontFamily: fonts.regular, fontSize: 15, color: white(0.55) },
   list: { paddingHorizontal: gutter, paddingBottom: 40, gap: 22 },
-  receipt: { backgroundColor: PAPER, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 22, borderTopLeftRadius: 4, borderTopRightRadius: 4, overflow: "hidden" },
+  receipt: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 22, borderTopLeftRadius: 4, borderTopRightRadius: 4, overflow: "hidden" },
   receiptHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   kind: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: INK },
   time: { fontFamily: fonts.regular, fontSize: 13, color: ink(0.6) },
@@ -167,8 +172,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   sellText: { fontFamily: fonts.bold, fontSize: 14, color: INK },
   stamp: { alignSelf: "center", marginTop: 12, paddingHorizontal: 16, paddingVertical: 6, borderWidth: 2, borderRadius: 6, transform: [{ rotate: "-4deg" }] },
   stampText: { fontFamily: fonts.bold, fontSize: 16, letterSpacing: 1.5 },
-  tear: { position: "absolute", left: 0, right: 0, bottom: -6, flexDirection: "row", justifyContent: "space-between" },
-  tooth: { width: 12, height: 12, transform: [{ rotate: "45deg" }], backgroundColor: colors.maroon900 },
+  paper: { position: "absolute", left: 0, right: 0, top: 0, bottom: 6, backgroundColor: PAPER },
+  tear: { position: "absolute", left: 0, right: 0, bottom: 0, height: 6 },
 });
 
 const defaultStyles = createStyles(defaultColors);

@@ -27,6 +27,28 @@ export async function searchCourseLibrary(text: string, limit: number): Promise<
   });
 }
 
+/** Search the library's recorded city or state; this is not a radius or provider-wide search. */
+export async function searchCourseLibraryLocation(text: string, limit: number): Promise<CourseHit[]> {
+  const location = text.trim().replace(/[%_,()\\]/g, " ").replace(/\s+/g, " ").slice(0, 80);
+  if (location.length < 2) return [];
+  const db = createSupabaseServiceRoleClient();
+  const select = "id, name, address, golf_course_external_ids(provider, external_id), golf_holes(par)";
+  const [cities, states] = await Promise.all([
+    db.from("golf_courses").select(select).ilike("address->>city", `%${location}%`).order("name").limit(limit),
+    db.from("golf_courses").select(select).ilike("address->>state", location).order("name").limit(limit),
+  ]);
+  if (cities.error || states.error) throw new Error("Course location search failed");
+  const seen = new Set<string>();
+  return ([...(cities.data ?? []), ...(states.data ?? [])] as Row[]).filter(row => {
+    if (seen.has(row.id)) return false;
+    seen.add(row.id); return true;
+  }).slice(0, limit).map(row => ({
+    ref: row.golf_course_external_ids?.find(e => e.provider === "golf_course_api")?.external_id ?? libraryRef(row.id),
+    name: row.name, city: row.address?.city ?? null, state: row.address?.state ?? null,
+    par: row.golf_holes?.length === 18 ? row.golf_holes.reduce((sum, hole) => sum + hole.par, 0) : null,
+  }));
+}
+
 /** The library course for a search ref ("maroon:<id>" or an GolfCourseAPI id), or null when the library doesn't have it. */
 export async function findLibraryCourse(ref: string) {
   const library = getCourseLibrary();

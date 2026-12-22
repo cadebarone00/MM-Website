@@ -14071,6 +14071,13 @@ Owner's order: (1) electronic leaderboards, (2) the Dinah Shore 18 set, (3) the 
 - Off: the round leaves the lock screen and Dynamic Island, none start, and the server forgets this phone's Live Activity addresses so it can't push one. On: addresses sent again, shows as before.
 - If Live Activities are off in iPhone Settings, the row says Off and opens iPhone Settings instead. Hidden in Expo Go.
 
+## Predict for Pairs trips (owner 2026-12-21) — APPROVED, building
+**Side:** Server (odds model, saved card) + App (Predict screens, My Trips card)
+- Predict was off for Pairs (2026-12-08: "matchups aren't Team 1 v Team 2"). Now on: the model plays the trip out (same sims) and adds up EACH PAIR's points (match mode: win 1, halve ½, the round's matchups from Match Selection → Matchups) or each pair's best-ball total (score mode, lower wins). Rounds with no matchups yet: pairs paired at random in each sim (like 2 Teams' unpaired players).
+- Bets on a Pairs trip: **Pair Winner** (every pair, its chance to win the trip); **each round's pair-vs-pair matches** ONLY when the trip plays matchups (Scoring = Points per match; owner: "only pair vs pair if there is a competition where that would happen"); all the individual bets as now. Team-only bets (Team Spread, Point Earners, Match Margin, Team Winner as Team 1 v 2) stay off for Pairs.
+- My Trips card for a Pairs trip: my pair's last names with its win-loss record "(3-1)" (from the saved card's finished matches; "(3-1-1)" with halves), then the bar = my pair's chance to win the trip. No Proj (2 Teams only). No place / points line.
+- Not a spectator's pair: the leading pair.
+
 ## Tie breaker setting (owner 2026-12-21) — Step 1 BUILT
 **Side:** App (settings) + Server (accepts the setting)
 - Trip Settings → Competition → Team Settings: "Tie breaker" under Scoring. Indi Settings: "Tie breaker" under Format. Two choices each: Playoff (settled with extra golf) or Scorecard (decided by the scores on the card for certain holes). Never picked = Playoff.
@@ -14284,3 +14291,16 @@ First implementation: authenticated existing dashboard route, existing insight c
 - Server: `supabase/signup_gate_apple_google.sql` (hook allows email/apple/google, mode untouched); initialize clears password_pending for Apple/Google logins; website buttons need `WEBSITE_OAUTH_PROVIDERS` too (default none); /api/account/delete accepts a fresh Apple/Google ID-token proof (must be the same account) and revokes the Apple link (Node-crypto ES256 client secret, client id from the token's aud) — App Store 5.1.1(v).
 - New packages: expo-apple-authentication, expo-crypto, @react-native-google-signin/google-signin (plugin added by app.config.js only when GOOGLE_IOS_URL_SCHEME[_DEV] is set). Still to do once the owner sends the Google client ids: EAS env EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID / EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID / GOOGLE_IOS_URL_SCHEME(_DEV), then the build.
 - Final review fixes 2026-12-21: Apple key `\n` handling (test now really uses a one-line key), delete proof refused before sign-in unless the token's `sub` is one of this account's own Apple/Google ids (no stray new logins), Google-joined email accounts confirm delete with Google, Apple name saved before sign-in, revoke only for our two bundle ids. Note for the build: set EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID PER EAS PROFILE (dev build = the .dev iOS client, matching GOOGLE_IOS_URL_SCHEME_DEV). Known, accepted: a captured Google ID token could be replayed with a stolen session for ~1 hour to confirm a deletion (Google nonce check is off on iOS).
+
+## Predict green glow (owner 2026-12-21) — APPROVED + BUILT 2026-12-21 (uncommitted), not phone-checked
+**Side:** App. Predict bet boxes get a green glow from the bottom (reference right phone); the bet, Slips and Leaderboard slide-ups fade into green with frosted glass tiles (left phones); chart gets a gold line, green fill and green/red volume bars under the candles. Design: docs/superpowers/specs/2026-12-21-predict-green-glow-design.md. No server or database change.
+
+## My Clubhouse — include total-only rounds (2026-12-22)
+**Side:** Website + Server
+
+Owner requested that accepted imported rounds count wherever their recorded totals are sufficient. Include 9- and 18-hole total-only saved rounds in the existing filters, round counts, 18-hole score averages, best/worst, score trends, course and source aggregates and 9-hole low when the round itself is nine holes. Hole-dependent and to-par statistics require recorded holes and known pars, respectively. A total-only 18-hole score does not invent front/back nine totals. Handicap eligibility and the existing saved data remain unchanged. History shows an unavailable hole card rather than a fabricated even-par score. No data migration or backfill is included. Review: docs/clubhouse-review.md.
+
+## My Clubhouse Discover — first research workspace (2026-12-22)
+**Side:** Website + Server
+
+Owner approved: independent trip research, no trip creation or onboarding required, with private individual planning and a later path to create a trip. First slice: signed-in desktop course and location search, course detail and scorecards from existing providers, shortlist and optional multi-day notes kept on this browser under the signed-in profile, editable and clearable. Location results are limited to the existing course library; search by course name uses the existing provider. No invented prices, rankings, reviews, availability or bookings. Account-synced drafts, in-product map, broader destination/place discovery, drag-and-drop, and automatic handoff to app trip creation remain follow-up work. No claims of cross-device or private-encrypted storage. Review: docs/discover-review.md.

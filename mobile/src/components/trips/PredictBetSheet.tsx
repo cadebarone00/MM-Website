@@ -6,6 +6,11 @@ import { noKey, yesNoPool, type Pool } from "@/lib/platform/predictPools";
 import { STAT_LABELS, type StatKey } from "@/lib/platform/predictStats";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
+import { GlassTile, usePredictGlowColor } from "~/components/PredictGlow.tsx";
+import Svg, { Defs, LinearGradient as SvgGradient, Path, Stop } from "react-native-svg";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { LinearGradient } from "expo-linear-gradient";
+import { volumeBar } from "~/lib/predictGlow.ts";
 import { EmptyMoneyBag } from "~/components/trips/EmptyMoneyBag.tsx";
 import { apiRaw } from "~/lib/api.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
@@ -23,6 +28,14 @@ const CANDLES = 60;
 const RANGES = [["1H", 60], ["6H", 60], ["Trip", 0], ["All Time", 0]] as const;
 const SLOT_MS: Record<string, number> = { "1H": BUCKET, "6H": 6 * BUCKET };
 const white = (a: number) => `rgba(255,255,255,${a})`;
+/** Above the chart line (owner 2026-12-21). */
+const IVORY = "#fbf8f1";
+/** How strong the green is under the line and on down the sheet; the same value as hex for a plain background. */
+const UNDER_ALPHA = 0.55, UNDER_HEX = "8c";
+/** The one-line chart line: a deeper gold that reads on ivory and on green. */
+const LINE_GOLD = "#a8843f";
+/** Candles straddle ivory and green, so mid-strength colors; the price move sits on ivory, so deeper ones. */
+const CANDLE_UP = "#3fa463", CANDLE_DOWN = "#e0524a", IVORY_UP = "#2f8a4c", IVORY_DOWN = "#c0392b";
 const cents = (p: number) => `${Math.round(p * 100)}¢`;
 /** What a winning contract pays per coin: 1 ÷ price (29¢ → 3.4×). */
 const multiple = (p: number) => p <= 0 ? "—" : `${(1 / p).toFixed(1)}×`; // always one decimal (owner 2026-12-04)
@@ -219,7 +232,12 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
   const when = (t: number) => range === "All Time" ? dateOf(t) : clock(t);
   // A two-sided bet charts its Yes / Over price only (owner 2026-12-07), green when up over the range, red when down.
   const lines = useMemo(() => !lineMode || !pool ? null : matchWin ? pool.chances.map((price, i) => barsFor(i, price)) : [bars], [lineMode, matchWin, pool, bars]);
-  const lineColors = matchWin ? [teamColors?.[0] ?? UP, TIE, teamColors?.[1] ?? DOWN] : [((bars[bars.length - 1]?.c ?? 0) >= (bars[0]?.o ?? 0)) ? UP : DOWN];
+  // One line = gold (owner 2026-12-21, green glow); a match keeps its team colors.
+  const lineColors = matchWin ? [teamColors?.[0] ?? UP, TIE, teamColors?.[1] ?? DOWN] : [LINE_GOLD];
+  const glowColor = usePredictGlowColor();
+  // The dark green (maroon on Maroon Masters): text on the ivory, and the base under the chart line.
+  const mod = colors !== defaultColors, ink = colors.maroon900;
+  const insets = useSafeAreaInsets();
 
   if (!pool) return null;
   const first = bars[0]?.o ?? now, move = moveLabel(first, now, money);
@@ -227,20 +245,27 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
   const lo = Math.max(0, Math.min(...spanOf) - 0.02), hi = Math.min(1, Math.max(...spanOf) + 0.02);
   const span = Math.max(0.04, hi - lo), topV = Math.max(1, ...bars.map((b) => b.v));
   // Smaller candles (owner 2026-12-04): a shorter chart, and room for at least 30 candles across.
-  const H = 130, VOL = 24, count = lines ? Math.max(...lines.map((l) => l.length)) : bars.length;
+  const H = 130, VOL = 30, count = lines ? Math.max(...lines.map((l) => l.length)) : bars.length;
   const slot = width && count ? width / count : 0; // the candles fill the chart's width
   const body = Math.max(1, slot - 1); // candles touch, no gaps between them (owner 2026-12-04)
   const y = (p: number) => (1 - (p - lo) / span) * H;
+  const CHART_H = H + VOL + 6;
+  // Where ivory turns to green: the line (the top line on a match), or the candles' closing prices.
+  const edge = Array.from({ length: count }, (_, i) => lines ? Math.min(...lines.map((l) => (l[i] ? y(l[i].c) : H))) : bars[i] ? y(bars[i].c) : H);
+  if (!edge.length) edge.push(H);
+  const edgePts = edge.map((py, i) => [i * slot + slot / 2, py] as const);
   const tip = picked !== null ? bars[picked] : null;
   const lineTip = lines && picked !== null ? { t: lines[0][picked]?.t ?? 0, prices: lines.map((l) => l[picked]?.c), v: lines.reduce((a, l) => a + (l[picked]?.v ?? 0), 0) } : null;
 
   return (
     // A pull-down sheet (owner 2026-12-04: "easier to slide down to get out of"): drag the grab bar, the title, or the
     // page when it's scrolled to the top; a tap on the dimmed background closes it too.
-    <SlideUp glass light onClose={onClose}>
-      <SafeAreaView style={styles.page} edges={["bottom"]}>
+    // Ivory from the top of the sheet down to the chart line, the green (maroon) glow under it all the way down; dark text
+    // on the ivory; the top light gold + green, or maroon + cream on Maroon Masters (owner 2026-12-21, reference image).
+    <SlideUp surface={IVORY} light lightColors={mod ? [colors.maroon900, colors.cream] : ["#c9a86e", glowColor]} onClose={onClose}>
+      <SafeAreaView style={styles.page} edges={[]}>
         <View style={styles.top}>
-          <Text style={styles.title} numberOfLines={1}>{title}</Text>
+          <Text style={[styles.title, { color: ink }]} numberOfLines={1}>{title}</Text>
         </View>
         <ScrollView contentContainerStyle={styles.content}>
           {/* The bet at the top: the outcome, its price and the move over the range. */}
@@ -267,7 +292,7 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
               </View>)}
             </View> : <View style={styles.priceRow}>
               <Text style={styles.price}>{fmt(now)}</Text>
-              <Text style={[styles.change, { color: move.dir > 0 ? UP : move.dir < 0 ? DOWN : white(0.55) }]}>{move.text}</Text>
+              <Text style={[styles.change, { color: move.dir > 0 ? IVORY_UP : move.dir < 0 ? IVORY_DOWN : `${ink}8c` }]}>{move.text}</Text>
               {/* The model's own odds aren't shown (owner 2026-12-08): only the price. */}
               {/* Chart toggle level with the big price (owner 2026-12-04). */}
               {!isMatch && <View style={{ marginLeft: "auto", alignSelf: "center" }}>
@@ -280,11 +305,27 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
           </View>
 
           {/* Candlestick chart + volume bars. */}
-          <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: H + VOL + 6 }} accessibilityLabel={matchWin ? `Price chart. ${pool.outcomes.map((name, i) => `${i === 1 ? "Tie" : name} ${fmt(pool.chances[i])}`).join(", ")}` : `Price chart, now ${fmt(now)}`}>
+          <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: CHART_H, marginHorizontal: -gutter }} accessibilityLabel={matchWin ? `Price chart. ${pool.outcomes.map((name, i) => `${i === 1 ? "Tie" : name} ${fmt(pool.chances[i])}`).join(", ")}` : `Price chart, now ${fmt(now)}`}>
             {width > 0 && <>
+              {/* Owner 2026-12-21: ivory above the line, the green (maroon on Maroon Masters) glow below it, and that green runs
+                  on down the whole sheet behind everything under the chart. Candles split on their closing prices. */}
+              <Svg pointerEvents="none" width={width} height={CHART_H} style={StyleSheet.absoluteFill}>
+                <Defs>
+                  <SvgGradient id="predictUnder" gradientUnits="userSpaceOnUse" x1="0" y1={Math.min(...edge)} x2="0" y2={CHART_H}>
+                    <Stop offset="0" stopColor={glowColor} stopOpacity={0.95} />
+                    <Stop offset="1" stopColor={glowColor} stopOpacity={UNDER_ALPHA} />
+                  </SvgGradient>
+                </Defs>
+                {[ink, "url(#predictUnder)"].map((fill) => <Path key={fill} fill={fill} d={`M0 ${edge[0]} ${edgePts.map(([px, py]) => `L${px} ${py}`).join(" ")} L${width} ${edge[edge.length - 1]} L${width} ${CHART_H} L0 ${CHART_H} Z`} />)}
+              </Svg>
               {/* No y-axis (owner 2026-12-08): no price labels or grid lines; the price now is shown above the chart. */}
               {lines ? <>
-                {/* Yes (green) and No (red) lines, a dot on today's price; tap a column for its numbers; coins as bars. */}
+                {/* The line (gold, or each team's color on a match), a dot on today's price; tap a column for its numbers; coins as bars. */}
+                {/* The line runs edge to edge (owner 2026-12-21). */}
+                {lines.map((series, which) => series.length > 0 && <React.Fragment key={`ends-${which}`}>
+                  <Segment x1={0} y1={y(series[0].c)} x2={slot / 2} y2={y(series[0].c)} color={lineColors[which]} />
+                  <Segment x1={(series.length - 1) * slot + slot / 2} y1={y(series[series.length - 1].c)} x2={width} y2={y(series[series.length - 1].c)} color={lineColors[which]} />
+                </React.Fragment>)}
                 {lines.map((series, which) => series.slice(1).map((b, i) => (
                   <Segment key={`${which}-${b.t}`} x1={i * slot + slot / 2} y1={y(series[i].c)} x2={(i + 1) * slot + slot / 2} y2={y(b.c)} color={lineColors[which]} />
                 )))}
@@ -294,24 +335,31 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
                   const topVol = Math.max(1, ...Array.from({ length: count }, (_, j) => lines.reduce((a, l) => a + (l[j]?.v ?? 0), 0)));
                   return <Pressable key={i} accessibilityRole="button" accessibilityLabel={`Point ${i + 1}`} onPress={() => setPicked(picked === i ? null : i)}
                     style={[styles.column, { left: i * slot, width: slot, height: H + VOL }, picked === i && styles.columnOn]}>
-                    <View style={{ position: "absolute", left: (slot - body) / 2, width: body, bottom: 0, height: (v / topVol) * (VOL - 4), backgroundColor: white(0.22) }} />
+                    {(() => { const vb = volumeBar({ o: lines[0][i]?.o ?? 0, c: lines[0][i]?.c ?? 0, v }, topVol);
+                      return vb && <View style={{ position: "absolute", left: (slot - body) / 2, width: body, bottom: 0, height: vb.share * (VOL - 4), backgroundColor: vb.color }} />; })()}
                   </Pressable>;
                 })}
-              </> : bars.map((b, i) => {
+              </> : <>
+              {bars.map((b, i) => {
                 // No movement (open = close): a flat grey line (owner 2026-12-04).
-                const x = i * slot, flat = Math.abs(b.c - b.o) < 0.0005, color = flat ? FLAT : b.c > b.o ? UP : DOWN;
+                const x = i * slot, flat = Math.abs(b.c - b.o) < 0.0005, color = flat ? FLAT : b.c > b.o ? CANDLE_UP : CANDLE_DOWN;
                 const bodyTop = y(Math.max(b.o, b.c)), bodyH = Math.max(2, Math.abs(y(b.o) - y(b.c)));
                 return (
                   <Pressable key={b.t} accessibilityRole="button" accessibilityLabel={`${when(b.t)}: closed ${fmt(b.c)}`} onPress={() => setPicked(picked === i ? null : i)}
                     style={[styles.column, { left: x, width: slot, height: H + VOL }, picked === i && styles.columnOn]}>
                     <View style={{ position: "absolute", left: slot / 2 - 0.5, top: y(b.h), width: 1, height: Math.max(1, y(b.l) - y(b.h)), backgroundColor: color }} />
                     <View style={{ position: "absolute", left: (slot - body) / 2, width: body, top: bodyTop, height: bodyH, backgroundColor: color, borderRadius: 1 }} />
-                    <View style={{ position: "absolute", left: (slot - body) / 2, width: body, bottom: 0, height: (b.v / topV) * (VOL - 4), backgroundColor: white(0.22) }} />
+                    {/* Volume (owner 2026-12-21): coins bet in this candle, green up / red down. */}
+                    {(() => { const vb = volumeBar(b, topV);
+                      return vb && <View style={{ position: "absolute", left: (slot - body) / 2, width: body, bottom: 0, height: vb.share * (VOL - 4), backgroundColor: vb.color }} />; })()}
                   </Pressable>
                 );
-              })}
+              })}</>}
             </>}
           </View>
+          {/* Everything under the chart sits on the green that flows down from under the line (owner 2026-12-21). */}
+          <View style={[styles.under, { backgroundColor: ink, paddingBottom: 40 + insets.bottom }]}>
+          <LinearGradient pointerEvents="none" colors={[`${glowColor}${UNDER_HEX}`, `${glowColor}00`]} style={styles.underGlow} />
           <View style={styles.ranges}>
             <Pressable accessibilityRole="button" accessibilityLabel={`${Math.round(totalCoins)} coins bet. Open the bet log`} hitSlop={10} onPress={openLog} style={styles.coinTotal}>
               <Text style={styles.coinTotalText}><Text style={styles.coinTotalLabel}>Vol </Text>{Math.round(totalCoins).toLocaleString()}</Text>
@@ -326,7 +374,7 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
 
           {/* Kalshi wording (owner 2026-12-04): every bet is a buy — Yes or No, No = 100¢ − Yes. A two-sided bet is one row;
               a bet with several options gets a row per option. Volume = coins bet on that row (Yes and No). Sell is on Slips. */}
-          <View style={styles.list}>
+          <GlassTile style={styles.list}>
             <View style={styles.headRow}>
               <Text style={[styles.head, { flex: 1, textAlign: "left" }]}>Option</Text>
               <Text style={[styles.head, { width: 56 }]}>Volume</Text>
@@ -349,6 +397,7 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
                 </Pressable>
               </View>
             ))}
+          </GlassTile>
           </View>
         </ScrollView>
       </SafeAreaView>
@@ -357,9 +406,9 @@ export function PredictBetSheet({ tripId, title, items, sample, volume = {}, foc
           <View style={styles.logBox}>
             <Text style={styles.title} numberOfLines={1}>{title}</Text>
             {Math.round(totalCoins) === 0 ? <EmptyMoneyBag /> : <NativeScrollView style={{ flex: 1 }}>
-              {logLoading && <Text style={styles.tip}>Loading…</Text>}
+              {logLoading && <Text style={styles.logTip}>Loading…</Text>}
               {(log ?? []).map((e, i) => <View key={i} style={[styles.logRow, i > 0 && styles.logRule]}>
-                <View style={{ flex: 1, minWidth: 0 }}><Text style={styles.logName} numberOfLines={1}>{e.name}</Text><Text style={styles.tip}>{stamp(e.at)}</Text></View>
+                <View style={{ flex: 1, minWidth: 0 }}><Text style={styles.logName} numberOfLines={1}>{e.name}</Text><Text style={styles.logTip}>{stamp(e.at)}</Text></View>
                 <Text style={styles.logSide} numberOfLines={1}>{sideOf(e)}</Text>
                 <Text style={styles.logCoins}>{e.coins.toLocaleString()}</Text>
               </View>)}
@@ -424,7 +473,7 @@ function Toggle({ options, names, value, onChange, label }: { options: (string |
     {options.map((o, i) => (
       <Pressable key={i} accessibilityRole="tab" accessibilityLabel={names?.[i] ?? (typeof o === "string" ? o : undefined)} accessibilityState={{ selected: i === value }} onPress={() => onChange(i)} style={[styles.toggleItem, i === value && styles.toggleOn]}>
         {typeof o === "string" ? <Text style={[styles.toggleText, i === value && styles.toggleTextOn]}>{o}</Text>
-          : React.cloneElement(o as React.ReactElement<{ color?: string }>, { color: i === value ? colors.maroon900 : ICON })}
+          : React.cloneElement(o as React.ReactElement<{ color?: string }>, { color: i === value ? colors.cream : `${colors.maroon900}8c` })}
       </Pressable>
     ))}
   </View>;
@@ -465,24 +514,27 @@ function topOutcome(pool?: Pool): number {
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   pickRow: { gap: 18, paddingRight: gutter },
   pickItem: { minHeight: 34, justifyContent: "center", paddingBottom: 4 },
-  pickText: { fontFamily: fonts.bold, fontSize: 14, letterSpacing: 0.3, color: white(0.55) },
-  pickTextOn: { color: colors.white },
+  pickText: { fontFamily: fonts.bold, fontSize: 14, letterSpacing: 0.3, color: `${colors.maroon900}80` },
+  pickTextOn: { color: colors.maroon900 },
   pickLine: { position: "absolute", left: 0, right: 0, bottom: 0, height: 2, backgroundColor: "transparent" },
   pickLineOn: { backgroundColor: colors.avatarGold },
   page: { flex: 1 }, // SlideUp draws the background (Liquid Glass on iOS 26)
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingHorizontal: gutter, paddingTop: 4, paddingBottom: 8 },
   title: { flex: 1, fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
-  content: { paddingHorizontal: gutter, paddingBottom: 40, gap: 14 },
+  content: { flexGrow: 1, paddingHorizontal: gutter, gap: 14 },
+  // Full width, right up to the sheet's bottom edge (the green under the line carries on down).
+  underGlow: { position: "absolute", left: 0, right: 0, top: 0, height: 320 },
+  under: { flexGrow: 1, marginHorizontal: -gutter, paddingHorizontal: gutter, marginTop: -14, paddingTop: 14, gap: 14 },
   chip: { minHeight: 34, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: white(0.2), alignItems: "center", justifyContent: "center", maxWidth: 220 },
   chipOn: { backgroundColor: colors.cream, borderColor: colors.cream },
   chipText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
   chipTextOn: { color: colors.maroon900 },
-  outcome: { fontFamily: fonts.bold, fontSize: 16, letterSpacing: 0.6, color: colors.cream },
-  dropSmall: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.6, color: white(0.6) },
+  outcome: { fontFamily: fonts.bold, fontSize: 16, letterSpacing: 0.6, color: colors.maroon900 },
+  dropSmall: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.6, color: `${colors.maroon900}99` },
   dropArrow: { fontSize: 13 },
   dropTitle: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", maxWidth: "100%", paddingVertical: 4 },
   underlined: { textDecorationLine: "underline", textDecorationColor: colors.goldBright },
-  menu: { marginTop: 4, borderRadius: 10, borderWidth: 1, borderColor: white(0.2), backgroundColor: "rgba(0,0,0,0.35)", overflow: "hidden" },
+  menu: { marginTop: 4, borderRadius: 10, borderWidth: 1, borderColor: white(0.2), backgroundColor: colors.maroon900, overflow: "hidden" },
   option: { minHeight: 42, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 12 },
   optionLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: white(0.15) },
   optionPressed: { backgroundColor: white(0.08) },
@@ -493,12 +545,13 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   matchSide: { flex: 1, minWidth: 0 },
   matchTie: { flex: 0, minWidth: 56 },
   matchName: { fontFamily: fonts.bold, fontSize: 14 },
-  matchPrice: { fontFamily: fonts.bold, fontSize: 28, color: colors.cream, fontVariant: ["tabular-nums"] },
+  matchPrice: { fontFamily: fonts.bold, fontSize: 28, color: colors.maroon900, fontVariant: ["tabular-nums"] },
   priceRow: { flexDirection: "row", alignItems: "baseline", gap: 10 },
-  price: { fontFamily: fonts.bold, fontSize: 40, color: colors.cream, fontVariant: ["tabular-nums"] },
+  price: { fontFamily: fonts.bold, fontSize: 40, color: colors.maroon900, fontVariant: ["tabular-nums"] },
   change: { fontFamily: fonts.bold, fontSize: 16, fontVariant: ["tabular-nums"] },
   model: { fontFamily: fonts.semibold, fontSize: 13, color: white(0.5), fontVariant: ["tabular-nums"] },
-  tip: { fontFamily: fonts.regular, fontSize: 12, color: white(0.55), fontVariant: ["tabular-nums"] },
+  logTip: { fontFamily: fonts.regular, fontSize: 12, color: white(0.55), fontVariant: ["tabular-nums"] },
+  tip: { fontFamily: fonts.regular, fontSize: 12, color: `${colors.maroon900}8c`, fontVariant: ["tabular-nums"] },
   coinTotal: { paddingRight: 4 },
   coinTotalText: { fontFamily: fonts.semibold, fontSize: 15, color: white(0.85), fontVariant: ["tabular-nums"] },
   coinTotalLabel: { color: colors.white },
@@ -517,13 +570,14 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   axis: { position: "absolute", fontFamily: fonts.regular, fontSize: 11, color: white(0.45) },
   ranges: { flexDirection: "row", gap: 6, alignItems: "center" },
   rangeText: { fontFamily: fonts.semibold, fontSize: 11, color: white(0.7) },
-  toggle: { flexDirection: "row", padding: 2, borderRadius: 999, borderWidth: 1, borderColor: white(0.18) },
+  toggle: { flexDirection: "row", padding: 2, borderRadius: 999, borderWidth: 1, borderColor: `${colors.maroon900}33` },
   toggleItem: { minWidth: 34, height: 26, paddingHorizontal: 10, borderRadius: 999, alignItems: "center", justifyContent: "center" },
-  toggleOn: { backgroundColor: white(0.85) },
-  toggleText: { fontFamily: fonts.semibold, fontSize: 12, color: white(0.7) },
-  toggleTextOn: { color: colors.maroon900 },
+  toggleOn: { backgroundColor: colors.maroon900 },
+  toggleText: { fontFamily: fonts.semibold, fontSize: 12, color: `${colors.maroon900}b3` },
+  toggleTextOn: { color: colors.cream },
   range: { minWidth: 40, paddingHorizontal: 8, height: 24, borderRadius: 999, borderWidth: 1, borderColor: white(0.18), alignItems: "center", justifyContent: "center" }, // small time pills (owner 2026-12-04)
-  list: { gap: 2, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: white(0.15), paddingTop: 8 },
+  // A frosted tile in the green glow (owner 2026-12-21); the tile draws the edge.
+  list: { gap: 2, paddingTop: 8, paddingBottom: 6, paddingHorizontal: 12 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 46 },
   rowName: { flex: 1, fontFamily: fonts.bold, fontSize: 13, color: colors.cream },
   rowVolume: { width: 56, textAlign: "right", fontFamily: fonts.semibold, fontSize: 14, color: white(0.75), fontVariant: ["tabular-nums"] },

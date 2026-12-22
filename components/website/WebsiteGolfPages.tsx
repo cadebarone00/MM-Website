@@ -17,8 +17,8 @@ const signed = (n: number | null, digits = 1) => n === null ? "–" : `${n > 0 ?
 const num = (n: number | null, digits = 1) => n === null ? "–" : n.toFixed(digits);
 const percent = (n: number | null) => n === null ? "–" : `${Math.round(n)}%`;
 const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-const toPar = (r: ProfileHistoryRound) => r.holes.reduce((a, h) => a + h.strokes - h.par, 0);
-const toParText = (n: number) => n === 0 ? "E" : n > 0 ? `+${n}` : String(n);
+const toPar = (r: ProfileHistoryRound) => r.holes.length === r.holesPlayed && r.holes.every(h => typeof h.par === "number" && h.par > 0) ? r.holes.reduce((a, h) => a + h.strokes - h.par, 0) : null;
+const toParText = (n: number | null) => n === null ? "—" : n === 0 ? "E" : n > 0 ? `+${n}` : String(n);
 
 /** Overview (owner 2026-11-30): "Welcome back, <name>" centered, then a snapshot of your stats, then your latest rounds. */
 export function WebsiteDashboard({ golf, sampleQuery }: { golf: WebsiteGolf; sampleQuery: string }) {
@@ -179,13 +179,14 @@ function Chart({ title, points, lowerIsBetter = false }: { title: string; points
 
 /** One round's card: front and back nine with par, score and (when tracked) putts. */
 function Scorecard({ round }: { round: ProfileHistoryRound }) {
+  if (!round.holes.length) return <p className={styles.empty}>Only the round total was recorded; hole-by-hole scores are unavailable.</p>;
   const nines = [round.holes.filter((h) => h.number <= 9), round.holes.filter((h) => h.number > 9)].filter((n) => n.length);
   const putts = round.holes.some((h) => h.putts != null);
   return <div className={styles.card}>{nines.map((nine, i) => <div className={styles.tableWrap} key={i}><table className={styles.cardTable}>
     <thead><tr><th scope="row">Hole</th>{nine.map((h) => <th key={h.number}>{h.number}</th>)}<th>{i === 0 ? "Out" : "In"}</th></tr></thead>
     <tbody>
-      <tr><th scope="row">Par</th>{nine.map((h) => <td key={h.number}>{h.par}</td>)}<td>{nine.reduce((a, h) => a + h.par, 0)}</td></tr>
-      <tr><th scope="row">Score</th>{nine.map((h) => <td key={h.number} data-mark={h.strokes - h.par <= -2 ? "eagle" : h.strokes < h.par ? "birdie" : h.strokes === h.par ? undefined : h.strokes - h.par === 1 ? "bogey" : "double"}>{h.strokes}</td>)}<td><b>{nine.reduce((a, h) => a + h.strokes, 0)}</b></td></tr>
+      <tr><th scope="row">Par</th>{nine.map((h) => <td key={h.number}>{h.par ?? "—"}</td>)}<td>{nine.every(h => typeof h.par === "number" && h.par > 0) ? nine.reduce((a, h) => a + h.par, 0) : "—"}</td></tr>
+      <tr><th scope="row">Score</th>{nine.map((h) => <td key={h.number} data-mark={typeof h.par !== "number" || h.par <= 0 ? undefined : h.strokes - h.par <= -2 ? "eagle" : h.strokes < h.par ? "birdie" : h.strokes === h.par ? undefined : h.strokes - h.par === 1 ? "bogey" : "double"}>{h.strokes}</td>)}<td><b>{nine.reduce((a, h) => a + h.strokes, 0)}</b></td></tr>
       {putts && <tr><th scope="row">Putts</th>{nine.map((h) => <td key={h.number}>{h.putts ?? "–"}</td>)}<td>{nine.reduce((a, h) => a + (h.putts ?? 0), 0)}</td></tr>}
     </tbody>
   </table></div>)}</div>;

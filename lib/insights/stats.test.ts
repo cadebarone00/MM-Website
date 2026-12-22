@@ -88,3 +88,47 @@ test("the sample golfer fills every section", () => {
   assert.ok(s.records.holesInOne.length === 1 && s.records.eagles.length >= 1);
   assert.ok(s.trends.score.length > 20 && s.courses.length === 4);
 });
+
+test("total-only imported rounds count in score-based insights without inventing hole stats", () => {
+  const imported = round("imported", "2026-08-02", [], { source: "trip", holesPlayed: 18, total: 81 });
+  const nine = round("nine", "2026-08-03", [], { source: "trip", holesPlayed: 9, total: 39 });
+  const card = evenPar("card", "2026-08-01");
+  const s = insights([imported, nine, card], ALL);
+  assert.equal(s.rounds, 3);
+  assert.equal(s.overview.scoringAverage, 76.5);
+  assert.equal(s.overview.best?.total, 72);
+  assert.equal(s.overview.worst?.total, 81);
+  assert.equal(s.overview.lowestNine, 36);
+  assert.equal(s.overview.averageToPar, 0);
+  assert.equal(s.scoring.bogeyFreeRounds, 1);
+  assert.equal(s.scoring.holes, 18);
+  assert.equal(s.records.mostBirdies?.round.id, "card");
+  assert.deepEqual(s.trends.score.map(p => p.value), [72, 81]);
+  assert.equal(s.trends.putts.length, 0);
+  assert.equal(s.sources.find(c => c.name === "Golf trips")?.rounds, 2);
+  const onlyTotals = insights([imported, nine], ALL);
+  assert.equal(onlyTotals.overview.lowestNine, 39);
+  assert.equal(onlyTotals.overview.averageToPar, null);
+  assert.equal(onlyTotals.scoring.bogeyFreeRounds, 0);
+  assert.equal(onlyTotals.records.mostBirdies, null);
+  assert.equal(onlyTotals.overview.handicapIndex, null);
+  assert.equal(filterRounds([imported, nine], { ...ALL, only18: true }).length, 1);
+});
+
+test("scorecards without known hole pars do not create par-based stats", () => {
+  const unknownPar = round("no-par", "2026-08-04", pars.map((_, i) => hole(i + 1, null as unknown as number, 4, { green: "down" })));
+  const s = insights([unknownPar], ALL);
+  assert.equal(s.overview.scoringAverage, 72);
+  assert.equal(s.overview.averageToPar, null);
+  assert.equal(s.scoring.holes, 0);
+  assert.equal(s.scoring.bogeyFreeRounds, 0);
+  assert.equal(s.putting.scramblingPct, null);
+  assert.equal(s.approach.toParWithoutGreen, null);
+  assert.equal(s.records.mostBirdies, null);
+});
+
+test("ineligible imported totals leave an established handicap index unchanged", () => {
+  const eligible = [0, 1, 2, 3, 4].map(i => evenPar(`eligible-${i}`, `2026-01-0${i + 1}`, () => ({}))).map((r, i) => ({ ...r, countsForHandicap: true, differential: 8 + i }));
+  const imported = round("imported", "2026-02-01", [], { source: "trip", holesPlayed: 18, total: 79, countsForHandicap: false, differential: null });
+  assert.equal(insights([...eligible, imported], ALL).overview.handicapIndex, insights(eligible, ALL).overview.handicapIndex);
+});

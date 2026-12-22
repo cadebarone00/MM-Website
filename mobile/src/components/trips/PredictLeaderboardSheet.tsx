@@ -5,6 +5,7 @@ import type { PnlRow } from "@/lib/platform/predictLeaderboard";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { PredictPodium } from "./PredictPodium.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
+import { GlassTile } from "~/components/PredictGlow.tsx";
 import { apiRaw } from "~/lib/api.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
@@ -33,7 +34,7 @@ export function PredictLeaderboardSheet({ tripId, onClose, onPick }: { tripId: s
     return () => { live = false; };
   }, [tripId]);
   return (
-    <SlideUp glass light onClose={onClose}>
+    <SlideUp glass light glow onClose={onClose}>
       <SafeAreaView style={styles.page} edges={["bottom"]}>
         <Text style={styles.title} accessibilityRole="header">Leaderboard</Text>
         {rows === null ? <Text style={styles.empty}>Loading…</Text> : rows === "error" ? <Text style={styles.empty}>Couldn't load. Try again.</Text> : (
@@ -41,10 +42,12 @@ export function PredictLeaderboardSheet({ tripId, onClose, onPick }: { tripId: s
             <PredictPodium rows={rows} onPick={onPick} />
             {/* One table that fits the screen, no sliding (owner 2026-12-08); each row is one button, so a tap lights up the
                 whole row and opens that person's slips. */}
-            {rows.length > 3 && <View style={[styles.row, styles.head]} accessibilityElementsHidden>
+            {/* The table sits on a frosted tile in the green glow (owner 2026-12-21). */}
+            {rows.length > 3 && <GlassTile style={styles.table}>
+            <View style={[styles.row, styles.head]} accessibilityElementsHidden>
               <Text style={[styles.col, styles.pos]}>POS</Text><Text style={[styles.col, styles.nameCol]}>PLAYER</Text>
               {COLS.map(([, label]) => <Text key={label} style={[styles.col, styles.num]}>{label}</Text>)}
-            </View>}
+            </View>
             {/* The top 3 are on the podium above (owner 2026-12-17), so the table starts at 4th. */}
             {rows.slice(3).map((r) => (
               <Pressable key={r.name} accessibilityRole="button" disabled={!r.id || !onPick} onPress={() => { if (r.id) onPick?.(r.id, r.name, r); }}
@@ -60,6 +63,7 @@ export function PredictLeaderboardSheet({ tripId, onClose, onPick }: { tripId: s
                 })}
               </Pressable>
             ))}
+            </GlassTile>}
           </ScrollView>
         )}
       </SafeAreaView>
@@ -71,8 +75,9 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   page: { flex: 1 }, // SlideUp draws the background (Liquid Glass on iOS 26)
   title: { paddingHorizontal: gutter, paddingTop: 4, paddingBottom: 12, fontFamily: fonts.bold, fontSize: 24, color: colors.cream },
   list: { paddingBottom: 40 },
+  table: { marginHorizontal: 8, marginTop: 8 },
   // Edge to edge, so a row's highlight runs right across (owner 2026-12-08); every column fits, no sliding.
-  row: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: gutter },
+  row: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10 }, // inside the tile: about the same width as before
   head: { height: 28, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.3)" },
   line: { minHeight: 50, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(255,255,255,0.12)" },
   rowMe: { backgroundColor: "rgba(220,196,149,0.16)" },

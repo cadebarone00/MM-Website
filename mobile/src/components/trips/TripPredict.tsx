@@ -23,7 +23,7 @@ import { apiRaw } from "~/lib/api.ts";
 import { useTripSignal } from "~/lib/tripLive.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
-import { GoldBox } from "./GoldBox.tsx";
+import { PredictCard } from "~/components/PredictGlow.tsx";
 import { BallMarker } from "~/components/BallMarker.tsx";
 import { GlassBacking, useGlass } from "~/components/Glass.tsx";
 import { GlassSegments } from "./GlassSegments.tsx";
@@ -1099,7 +1099,7 @@ function MarketCard({ market, spread, matchAt, teamColors, pools, onPick, toggle
   const canOpen = !!onOpen && chartItems.length > 0;
   const allDecided = chartItems.length > 0 && chartItems.every((x) => x.pool.done);
   const tapStart = useRef<{ x: number; y: number; moved: boolean } | null>(null);
-  return <GoldBox style={styles.card} accessibilityLabel={def.title}>
+  return <PredictCard style={styles.card} accessibilityLabel={def.title}>
     <View style={styles.cardInner} onStartShouldSetResponder={() => canOpen} onResponderTerminationRequest={() => true}
       // Only a tap opens the chart (owner 2026-12-08: "the sliders for the spreads don't work, it just pulls up the chart"):
       // a finger that moved (a swipe on a line wheel) doesn't.
@@ -1117,7 +1117,7 @@ function MarketCard({ market, spread, matchAt, teamColors, pools, onPick, toggle
       {toggle}
       <View style={{ gap: 8, marginTop: 6 }}>{body}</View>
     </View>
-  </GoldBox>;
+  </PredictCard>;
 }
 
 // One number's width on the line wheel: room for the longest label ("+12.5") plus clear space either side (owner 2026-12-03).
