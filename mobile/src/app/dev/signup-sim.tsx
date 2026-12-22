@@ -1,14 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import DateTimePicker from "@react-native-community/datetimepicker";
-import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { SymbolView } from "expo-symbols";
-import { Animated, Easing, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { NAME_MAX, suggestUsername, usernameProblem } from "@/lib/profile/profileEdit";
 import { AuthField, AuthFrame, AuthLink, AuthMessage, AuthSmall } from "~/components/auth/AuthFrame.tsx";
-import { BalataLogo } from "~/components/BalataLogo.tsx";
 import { Button } from "~/components/Button.tsx";
 import { WelcomeView } from "~/components/auth/WelcomeView.tsx";
 import { CreatedView } from "~/components/auth/CreatedView.tsx";
@@ -385,10 +383,7 @@ const styles = StyleSheet.create({
   cards: { gap: 12 },
   page: { flex: 1, backgroundColor: colors.maroon900, paddingHorizontal: gutter },
   middle: { flex: 1, alignItems: "center", justifyContent: "center", gap: 24 },
-  bigLogo: { width: 280, height: 94 },
-  words: { alignItems: "center", gap: 6 },
   title: { fontFamily: fonts.bold, fontSize: 32, color: colors.cream },
   subtitle: { fontFamily: fonts.regular, fontSize: 17, color: colors.wizardMuted, textAlign: "center" },
   bottom: { paddingBottom: 24 },
-  hiddenView: { opacity: 0 },
 });
