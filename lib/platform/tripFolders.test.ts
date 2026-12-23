@@ -46,8 +46,21 @@ test("folders: a trip from an older server (no folderId) is its own folder", () 
 });
 
 test("folders: the Trips page drops a folder whose editions are all retired", () => {
-  const folders = groupFolders([{ ...y26, retiredAt: "x" }, trip("v", "2025-05-01", "2025-05-02", { folderId: "vegas" })], today);
+  const folders = groupFolders([{ ...y26, retiredAt: "x" }, trip("v", "2027-01-01", "2027-01-02", { folderId: "vegas" })], today);
   assert.deepEqual(tripsPageFolders(folders).map((f) => f.folderId), ["vegas"]);
+});
+
+test("folders: a trip that finished before trip folders came in stays in the Archive, off the Trips page", () => {
+  // Owner 2026-12-23: Maroon Masters 2024 + 2026 and old one-off trips go back to the Archive only.
+  const folders = groupFolders([y24, trip("v", "2025-05-01", "2025-05-02", { folderId: "vegas" }), trip("cut", "2026-12-23", "2026-12-23", { folderId: "cut" })], today);
+  assert.deepEqual(tripsPageFolders(folders).map((f) => f.folderId), ["cut"], "finished on 2026-12-23 or later stays");
+});
+
+test("card: live or upcoming wears the edition; once Final the card is just the folder name", async () => {
+  const { cardEditionName } = await import("./tripFolders.ts");
+  assert.equal(cardEditionName(y27, today), "2027", "live");
+  assert.equal(cardEditionName(y28, today), "2028", "upcoming");
+  assert.equal(cardEditionName(y27, "2027-02-01"), null, "2027 is Final: The Maroon Masters");
 });
 
 test("archive: finished and retired editions, newest first; never a live one", () => {

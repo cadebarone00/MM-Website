@@ -7,7 +7,7 @@ import { AppState, Pressable, RefreshControl, StyleSheet, View } from "react-nat
 import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import type { GolfTripSummary } from "@/lib/platform/golfTripCreate";
-import { archiveEditions, groupFolders, tripsPageFolders } from "@/lib/platform/tripFolders";
+import { archiveEditions, cardEditionName, groupFolders, tripsPageFolders } from "@/lib/platform/tripFolders";
 import type { TripCardOdds } from "@/lib/platform/tripCard";
 import { infoFromOdds, type TripCardInfo } from "@/lib/platform/tripCardInfo";
 import type { TripFinal } from "@/lib/platform/tripFinal";
@@ -88,7 +88,7 @@ export default function GolfTrips() {
               }} />)}
               {folders.map(({ folderId, folderName, front }) => {
                 const trip = front!, phase = phaseOf(trip);
-                return <TripCard key={folderId} trip={trip} phase={phase} title={folderName} edition={trip.editionName}
+                return <TripCard key={folderId} trip={trip} phase={phase} title={folderName} edition={cardEditionName(trip, today)}
                   info={load.info[trip.id] ?? infoFromOdds(load.odds[trip.id])} final={phase === "past" ? load.final[trip.id] : undefined}
                   onPress={() => router.push({ pathname: "/trips/[id]", params: { id: trip.id, name: trip.name } })} />;
               })}

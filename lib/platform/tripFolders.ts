@@ -62,9 +62,17 @@ function order(a: TripFolder, b: TripFolder, today: string): number {
   return pa === "past" ? b.front.endDate.localeCompare(a.front.endDate) : a.front.startDate.localeCompare(b.front.startDate);
 }
 
-/** Folders that show on the Trips page: every folder with a front edition (owner 2026-12-23: they stay until retired). */
+/** The day trip folders came in. Trips that finished before it (Maroon Masters 2024 + 2026, old one-offs) live in the Archive only. */
+export const TRIP_FOLDERS_START = "2026-12-23";
+
+/** Folders that show on the Trips page: live or upcoming, or Final since trip folders came in (it stays until the next edition). */
 export function tripsPageFolders(folders: TripFolder[]): TripFolder[] {
-  return folders.filter((f) => f.front !== null);
+  return folders.filter((f) => f.front !== null && f.front.endDate >= TRIP_FOLDERS_START);
+}
+
+/** The edition name the Trips card shows: "The Maroon Masters 2027" while live or upcoming, just "The Maroon Masters" once Final. */
+export function cardEditionName(front: GolfTripSummary, today: string): string | null {
+  return phaseOf(front, today) === "past" ? null : front.editionName ?? null;
 }
 
 /** The Trip Archive: every edition the viewer played that is finished or retired, newest first. */
