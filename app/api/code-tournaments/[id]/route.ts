@@ -30,7 +30,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const result = await getCodeTournament(user.id, id);
   if (result.ok && !result.value) return NextResponse.json({ ok: false, code: "not_member" }, { status: 404 });
   // The organizer also gets the watch code (none until supabase/watch_codes.sql is run) and who can watch
-  // (supabase/maroon_live_visibility.sql; before it's run, the old Public / Private switch decides).
+  // (supabase/balata_live_visibility.sql; before it's run, the old Public / Private switch decides).
   if (result.ok && result.value?.organizer === user.id) {
     const service = createSupabaseServiceRoleClient();
     const live = await service.from("code_tournaments").select("watch_code, live_visibility, live_players_can_share").eq("id", id).maybeSingle();
@@ -104,7 +104,7 @@ async function savePOST(request: Request, { params }: { params: Promise<{ id: st
       const parsed = liveSettingsFromBody(body);
       if (!parsed.ok) return badRequest();
       const saved = await setCodeTournamentLive(user.id, id, parsed.settings.visibility, parsed.settings.playersCanShare);
-      // Before supabase/maroon_live_visibility.sql is run, Public and Private still save through the old switch.
+      // Before supabase/balata_live_visibility.sql is run, Public and Private still save through the old switch.
       if (!saved.ok && saved.code === "not_installed" && parsed.settings.visibility !== "link") return reply(await setCodeTournamentPublic(user.id, id, parsed.settings.visibility === "public"), () => ({}));
       return reply(saved, () => ({}));
     }

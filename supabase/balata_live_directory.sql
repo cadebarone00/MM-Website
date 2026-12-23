@@ -1,10 +1,10 @@
--- supabase/maroon_live_directory.sql
+-- supabase/balata_live_directory.sql
 -- The Maroon Live, Step 2 (project_specs.md, "Feature: The Maroon Live"): the public directory at /tap-in. Lists every
 -- Public trip and tournament (live_visibility = 'public'): name, dates, first course, a trip's location (its destination
 -- text, e.g. "Pinehurst, NC"; owner 2026-11-22), player count and the share code that opens its live page (/tap-in/<code>).
 -- Never lodging, flights, emails or ids.
 --
--- Prerequisites: maroon_live_visibility.sql (and what it needs). Safe to run more than once.
+-- Prerequisites: balata_live_visibility.sql (and what it needs). Safe to run more than once.
 -- Undo: drop function public.list_public_live_events(text);
 
 begin;

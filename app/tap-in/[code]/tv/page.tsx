@@ -6,7 +6,7 @@ import { tapInPath } from "@/lib/platform/tapIn";
 import { KeepMaroon } from "@/components/KeepMaroon";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "TV mode | The Maroon Live", robots: { index: false, follow: false }, referrer: "no-referrer" };
+export const metadata: Metadata = { title: "TV mode | Balata Live", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 /**
  * The Maroon Live TV mode (project_specs.md, Step 4): the live link plus /tv, full screen for a big screen.

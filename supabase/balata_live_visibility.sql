@@ -1,4 +1,4 @@
--- supabase/maroon_live_visibility.sql
+-- supabase/balata_live_visibility.sql
 -- The Maroon Live, Step 1 (project_specs.md, "Feature: The Maroon Live"): who can watch an event's live site.
 --   public  = anyone can find it and watch (no sign-in)
 --   link    = not listed; anyone with the share link (the watch code) can watch

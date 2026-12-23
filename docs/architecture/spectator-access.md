@@ -27,7 +27,7 @@ Static files those pages use come from the approved asset folders (`/marketing/*
 | Score entry, tournament admin, player management | All live under `/api/golf-trips/…`, `/api/portal/…`, `/api/app/…`, `/api/platform/…`, `/api/code-tournaments/…`, `/admin`: all protected (tester or admin). |
 
 ## How the privacy of one event is kept (data side, read-only checks)
-- A code only opens an event that is **not Private**: `find_watch_code()` (`supabase/maroon_live_visibility.sql`) adds `live_visibility <> 'private'`. Public and Link-only events open by code; Private events return "missing".
+- A code only opens an event that is **not Private**: `find_watch_code()` (`supabase/balata_live_visibility.sql`) adds `live_visibility <> 'private'`. Public and Link-only events open by code; Private events return "missing".
 - The server reads as the organizer with the service-role key, then **strips** the reply (`lib/platform/watchView.ts`: `spectatorTrip`, `spectatorTournament`, `spectatorLeague`) so no emails, birthdays, invite codes or private notes leave the server. Photos only where the player shows them publicly.
 - The function is `security definer`, callable only by the service role (`revoke … from public, anon, authenticated`). A visitor cannot call it directly through Supabase.
 - Codes are 5 random characters from a 31-letter alphabet (~28 million combinations); `/api/watch/<code>` has no rate limit today (**finding S1**, below).

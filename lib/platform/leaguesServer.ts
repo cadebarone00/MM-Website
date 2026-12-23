@@ -28,12 +28,12 @@ export const createLeague = (organizer: string, name: string, course: LeagueCour
 export const findLeague = (me: string, code: string) => rpc<LeagueLookup | null>("find_league", { p_profile: me, p_code: code });
 export const joinLeague = (me: string, code: string, handicap: number | null) => rpc<string>("join_league", { p_profile: me, p_code: code, p_handicap: handicap });
 export const getLeague = (me: string, id: string) => rpc<League | null>("get_league", { p_profile: me, p_league: id });
-/** supabase/maroon_live_leagues.sql: The Maroon Live, who can watch (organizer only). */
+/** supabase/balata_live_leagues.sql: The Maroon Live, who can watch (organizer only). */
 export const setLeagueLive = (organizer: string, id: string, visibility: LiveVisibility, playersCanShare: boolean) =>
   rpc<boolean>("set_live_visibility", { p_profile: organizer, p_kind: "league", p_id: id, p_visibility: visibility, p_players_can_share: playersCanShare });
 /**
  * A member's league plus The Maroon Live: the organizer gets who can watch; the share link goes to whoever may share it
- * (lib/platform/liveVisibility.ts). Before maroon_live_leagues.sql is run there's no link and it reads as Private.
+ * (lib/platform/liveVisibility.ts). Before balata_live_leagues.sql is run there's no link and it reads as Private.
  */
 export async function withLeagueLive(league: League, me: string): Promise<League> {
   const { data, error } = await db().from("leagues").select("watch_code, live_visibility, live_players_can_share").eq("id", league.id).maybeSingle();

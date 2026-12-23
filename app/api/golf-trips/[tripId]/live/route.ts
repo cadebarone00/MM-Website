@@ -5,7 +5,7 @@ import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 
 /**
  * PATCH { visibility: "public" | "link" | "private", playersCanShare: boolean }
- * The Maroon Live, Step 1: the organizer changes who can watch the trip (supabase/maroon_live_visibility.sql).
+ * The Maroon Live, Step 1: the organizer changes who can watch the trip (supabase/balata_live_visibility.sql).
  */
 export async function PATCH(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   const { tripId } = await params;
@@ -18,7 +18,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ tr
     p_profile: view.viewer.profileId, p_kind: "trip", p_id: tripId, p_visibility: parsed.settings.visibility, p_players_can_share: parsed.settings.playersCanShare,
   });
   if (error) {
-    // supabase/maroon_live_visibility.sql not run in this database yet.
+    // supabase/balata_live_visibility.sql not run in this database yet.
     if (["PGRST202", "42883"].includes(error.code)) return NextResponse.json({ ok: false, error: "Who can watch isn't switched on yet." }, { status: 503 });
     if (error.code === "42501") return NextResponse.json({ ok: false, error: error.message }, { status: 403 });
     if (error.code === "22023") return NextResponse.json({ ok: false, error: error.message }, { status: 400 });

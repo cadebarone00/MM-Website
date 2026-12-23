@@ -1,15 +1,15 @@
--- supabase/maroon_live_leagues.sql
+-- supabase/balata_live_leagues.sql
 -- The Maroon Live, Step 3 (project_specs.md, "Feature: The Maroon Live"): leagues join the live sites.
 --   * every league gets a watch code (the share link, /tap-in/<code>), like trips and tournaments
 --   * the share link opens a league unless it's Private
 --   * the organizer changes who can watch (set_live_visibility, kind 'league')
 --   * Public leagues show in the directory (list_public_live_events)
--- Leagues already got live_visibility (default Private) and live_players_can_share from maroon_live_visibility.sql.
+-- Leagues already got live_visibility (default Private) and live_players_can_share from balata_live_visibility.sql.
 --
--- Prerequisites: leagues.sql, watch_codes.sql, maroon_live_visibility.sql, maroon_live_directory.sql. Safe to run more
+-- Prerequisites: leagues.sql, watch_codes.sql, balata_live_visibility.sql, balata_live_directory.sql. Safe to run more
 -- than once.
 -- Undo: alter table public.leagues drop column watch_code; then re-run watch_codes.sql (new_watch_code),
---       maroon_live_visibility.sql (find_watch_code, set_live_visibility) and maroon_live_directory.sql.
+--       balata_live_visibility.sql (find_watch_code, set_live_visibility) and balata_live_directory.sql.
 
 begin;
 
@@ -36,7 +36,7 @@ alter table public.leagues alter column watch_code set default public.new_watch_
 alter table public.leagues alter column watch_code set not null;
 create unique index if not exists leagues_watch_code on public.leagues (watch_code);
 
--- 3. The share link: as maroon_live_visibility.sql, plus leagues.
+-- 3. The share link: as balata_live_visibility.sql, plus leagues.
 create or replace function public.find_watch_code(p_code text)
 returns jsonb language sql stable security definer set search_path = public as $$
   with c as (select upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g')) as code)
@@ -50,7 +50,7 @@ returns jsonb language sql stable security definer set search_path = public as $
        from leagues l, c where l.watch_code = c.code and l.live_visibility <> 'private'));
 $$;
 
--- 4. Who can watch: as maroon_live_visibility.sql, plus leagues.
+-- 4. Who can watch: as balata_live_visibility.sql, plus leagues.
 create or replace function public.set_live_visibility(p_profile uuid, p_kind text, p_id uuid, p_visibility text, p_players_can_share boolean)
 returns boolean language plpgsql security definer set search_path = public as $$
 begin
@@ -80,7 +80,7 @@ begin
   return found;
 end $$;
 
--- 5. The directory: as maroon_live_directory.sql, plus Public leagues (one day, one course).
+-- 5. The directory: as balata_live_directory.sql, plus Public leagues (one day, one course).
 create or replace function public.list_public_live_events(p_query text)
 returns jsonb language sql stable security definer set search_path = public as $$
   with q as (select lower(btrim(coalesce(p_query, ''))) as words),

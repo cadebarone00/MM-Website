@@ -3,7 +3,7 @@ import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { liveEventsFrom, type LiveEvent } from "./liveDirectory.ts";
 
 /**
- * The Maroon Live directory (supabase/maroon_live_directory.sql), read with the service key: only Public events, golf
+ * The Maroon Live directory (supabase/balata_live_directory.sql), read with the service key: only Public events, golf
  * details only. "not_installed" until that file is run. Never import this from a client component.
  */
 export async function loadLiveDirectory(query: string): Promise<{ status: "ok"; events: LiveEvent[] } | { status: "not_installed" | "failed" }> {

@@ -19,7 +19,7 @@ export interface CodeTournament {
   cut?: TournamentCut | null;
   /** Shown in the Tourneys search and live feed (supabase/tournament_public.sql); new tournaments start private. */
   isPublic?: boolean;
-  /** The Maroon Live (supabase/maroon_live_visibility.sql): who can watch, and whether players get the link; sent to the organizer only. */
+  /** The Maroon Live (supabase/balata_live_visibility.sql): who can watch, and whether players get the link; sent to the organizer only. */
   liveVisibility?: LiveVisibility; livePlayersCanShare?: boolean;
   /** The organizer's Info PDF (supabase/tournament_documents.sql): a storage path, or (simulator sample) a local file's
    *  address. Adds the Info tab (players only). */

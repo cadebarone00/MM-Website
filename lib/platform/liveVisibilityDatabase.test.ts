@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { golfTripPayloadFromBody, type CreateGolfTripPayload } from "./golfTripCreate.ts";
 import { database, profile, sqlFile } from "./testDatabase.ts";
 
-// --- Database: supabase/maroon_live_visibility.sql (The Maroon Live: Public / Link only / Private) ---------------
+// --- Database: supabase/balata_live_visibility.sql (The Maroon Live: Public / Link only / Private) ---------------
 
 const TRIP_DRAFT = {
   requestId: "", tripName: "Pinehurst", destination: "Pinehurst, NC", startDate: "2027-04-22", endDate: "2027-04-26",
@@ -30,8 +30,8 @@ async function setup() {
   const oldTrip = await newTrip(db, cam);
   const pub = await newTournament(db, cam, "Open"), priv = await newTournament(db, cam, "Members");
   await db.query("select set_code_tournament_public($1, $2, true)", [cam, pub]);
-  await db.exec(sqlFile("maroon_live_visibility.sql"));
-  await db.exec(sqlFile("maroon_live_visibility.sql")); // safe to run twice
+  await db.exec(sqlFile("balata_live_visibility.sql"));
+  await db.exec(sqlFile("balata_live_visibility.sql")); // safe to run twice
   return { db, cam, stranger, oldTrip, pub, priv };
 }
 const row = async (db: Db, table: string, id: string) =>
@@ -90,12 +90,12 @@ test("signed-in apps can't call it directly (server only)", async () => {
   assert.ok(!grants.rows.some((r) => ["anon", "authenticated", "PUBLIC"].includes(r.g)));
 });
 
-// --- Database: supabase/maroon_live_directory.sql (the public directory at /tap-in) ----------------------------
+// --- Database: supabase/balata_live_directory.sql (the public directory at /tap-in) ----------------------------
 
 test("the directory lists only Public trips and tournaments, golf details only, and searches name or course", async () => {
   const { db, cam, oldTrip, pub, priv } = await setup();
-  await db.exec(sqlFile("maroon_live_directory.sql"));
-  await db.exec(sqlFile("maroon_live_directory.sql")); // safe to run twice
+  await db.exec(sqlFile("balata_live_directory.sql"));
+  await db.exec(sqlFile("balata_live_directory.sql")); // safe to run twice
   const list = async (q = "") => (await db.query<{ r: Record<string, unknown>[] }>("select list_public_live_events($1) as r", [q])).rows[0].r;
   // Before: only the public tournament (the old trip is Link only, the other tournament Private).
   assert.deepEqual((await list()).map((e) => [e.kind, e.name]), [["tournament", "Open"]]);
@@ -117,16 +117,16 @@ test("the directory lists only Public trips and tournaments, golf details only, 
   assert.equal(priv.length > 0, true);
 });
 
-// --- Database: supabase/maroon_live_leagues.sql (leagues on The Maroon Live) --------------------------------------
+// --- Database: supabase/balata_live_leagues.sql (leagues on The Maroon Live) --------------------------------------
 
 test("leagues get a share code, open only when not Private, show in the directory when Public, organizer only", async () => {
   const { db, cam, stranger } = await setup();
   const course = { name: "Stevens Park", place: null, par: Array(18).fill(4), strokeIndex: null, tee: null };
   const made = async (name: string) => (await db.query<{ r: { id: string; code: string } }>("select create_league($1, $2, $3, '2026-11-21', 'Gross', true, 5) as r", [cam, name, JSON.stringify(course)])).rows[0].r;
   const before = await made("Thursday");
-  await db.exec(sqlFile("maroon_live_directory.sql"));
-  await db.exec(sqlFile("maroon_live_leagues.sql"));
-  await db.exec(sqlFile("maroon_live_leagues.sql")); // safe to run twice
+  await db.exec(sqlFile("balata_live_directory.sql"));
+  await db.exec(sqlFile("balata_live_leagues.sql"));
+  await db.exec(sqlFile("balata_live_leagues.sql")); // safe to run twice
   const after = await made("Friday");
   const league = async (id: string) => (await db.query<{ w: string; v: string }>("select watch_code w, live_visibility v from leagues where id = $1", [id])).rows[0];
   const [a, b] = [await league(before.id), await league(after.id)];

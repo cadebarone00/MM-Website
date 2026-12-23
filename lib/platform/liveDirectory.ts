@@ -1,7 +1,7 @@
 import { tapInPath } from "./tapIn.ts";
 
 /**
- * The Maroon Live, Steps 2–3 (supabase/maroon_live_directory.sql, maroon_live_leagues.sql): the public directory at
+ * The Maroon Live, Steps 2–3 (supabase/balata_live_directory.sql, balata_live_leagues.sql): the public directory at
  * /tap-in. Public trips, tournaments and leagues, golf details only, each opening its live page.
  */
 

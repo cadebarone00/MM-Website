@@ -1,5 +1,5 @@
 /**
- * The Maroon Live, Step 1 (project_specs.md, "Feature: The Maroon Live"; supabase/maroon_live_visibility.sql): who
+ * The Maroon Live, Step 1 (project_specs.md, "Feature: The Maroon Live"; supabase/balata_live_visibility.sql): who
  * can watch an event's live site, and who gets its share link. Pure rules, used by the server and the settings screens.
  */
 
@@ -18,7 +18,7 @@ export const LIVE_VISIBILITY_COPY: Record<LiveVisibility, { label: string; detai
 export const isLiveVisibility = (value: unknown): value is LiveVisibility => typeof value === "string" && (LIVE_VISIBILITIES as readonly string[]).includes(value);
 
 /**
- * An event's saved settings. `fallback` covers a database that hasn't run maroon_live_visibility.sql yet: trips keep
+ * An event's saved settings. `fallback` covers a database that hasn't run balata_live_visibility.sql yet: trips keep
  * today's always-on link ("link"); tournaments follow their old Public / Private switch.
  */
 export function liveSettingsFrom(visibility: unknown, playersCanShare: unknown, fallback: LiveVisibility): LiveSettings {

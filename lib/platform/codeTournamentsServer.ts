@@ -48,7 +48,7 @@ export async function deleteCodeTournament(organizer: string, id: string): Promi
 export const setCodeTournamentAttest = (attester: string, id: string, round: number, player: string, hole: number, strokes: number | null, snapshot: CodeTournament) =>
   rpc<null>("set_code_tournament_attest_checked", { p_attester: attester, p_tournament: id, p_round: round, p_player: player, p_hole: hole, p_strokes: strokes, p_snapshot: snapshot });
 /** supabase/tournament_public.sql: public or private; the public ones (words in the name, course or place; a round's date). */
-/** supabase/maroon_live_visibility.sql: The Maroon Live, who can watch (organizer only; keeps is_public in step). */
+/** supabase/balata_live_visibility.sql: The Maroon Live, who can watch (organizer only; keeps is_public in step). */
 export const setCodeTournamentLive = (organizer: string, id: string, visibility: LiveVisibility, playersCanShare: boolean) =>
   rpc<boolean>("set_live_visibility", { p_profile: organizer, p_kind: "tournament", p_id: id, p_visibility: visibility, p_players_can_share: playersCanShare });
 export const setCodeTournamentPublic = (organizer: string, id: string, isPublic: boolean) =>
