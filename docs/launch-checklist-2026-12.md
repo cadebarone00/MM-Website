@@ -21,7 +21,7 @@ Source: owner's phone notes (2026-12-21) + launch blockers found in the repo.
 - [ ] Sign-in at launch = **email + Apple + Google** (owner 2026-12-21): built, owner setup in docs/apple-google-sign-in-setup.md, SQL supabase/signup_gate_apple_google.sql, new TestFlight build
 
 ### A2. Starred fixes
-- [ ] Balata Live finish *
+- [x] Balata Live finish * (2026-12-23: in-app watch screen built (Golf tab Board + Stats + 16:9 TV), SQL run by the owner, Vercel SPECTATORS_PUBLIC=on set + redeployed; watch link WC4ZGX opens signed out; directory stays signed-in until launch)
 - [ ] Predict notifications * (round 2 approved 2026-12-21, not built)
 - [x] Pairs leaderboard * (checked 2026-12-21): leaderboard (Match play PTS + W-L-H, or Total strokes TOT/THRU/TDY), Matches under it, Matchups in Settings → Match Selection, server standings, all built + tested. Fixed today: Settings → Competition → Scoring now really switches a Pairs trip between match play and score (the leaderboard was reading an old setting), and "Scores that count" is hidden for Pairs. Needs a phone check (testing list)
 - [ ] Fix trip onboarding *
