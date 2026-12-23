@@ -3,7 +3,7 @@ import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useCallback, useRef, useState, type ComponentRef } from "react";
 import { router, useFocusEffect } from "expo-router";
 import * as Haptics from "expo-haptics";
-import { SymbolView, type SFSymbol } from "expo-symbols";
+import { SymbolView } from "expo-symbols";
 import { LinearGradient } from "expo-linear-gradient";
 import { ActivityIndicator, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { Text } from "~/components/Text.tsx";
@@ -13,6 +13,9 @@ import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { GlassBacking, useGlass } from "~/components/Glass.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { apiJson } from "~/lib/api.ts";
+import { SearchRow } from "~/components/Search.tsx";
+import { courseLine, type RecentCourse } from "~/lib/courses.ts";
+import { useFavoriteCourses, useRecentCourses } from "~/lib/courseFavorites.ts";
 import { readPhoneRound } from "~/lib/roundStore.ts";
 import { colors, fonts, gutter, lift, withAlpha, radius } from "~/lib/theme.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
@@ -33,6 +36,15 @@ export default function PlayScreen() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  // Recent / Favorites under the search (owner 2026-12-23): always opens on Recent.
+  const [courseTab, setCourseTab] = useState<"recent" | "favorites">("recent");
+  const { recents, remember, forget } = useRecentCourses();
+  const { favorites } = useFavoriteCourses();
+  const openCourse = (course: RecentCourse) => {
+    remember(course);
+    router.push({ pathname: "/courses/[ref]", params: { ref: course.ref, name: course.name, city: course.city ?? "", state: course.state ?? "", par: course.par === null ? "" : String(course.par) } });
+  };
+  const shownCourses = courseTab === "recent" ? recents : favorites;
 
   useFocusEffect(useCallback(() => {
     let mounted = true;
@@ -77,11 +89,22 @@ export default function PlayScreen() {
         <PageHeader title="Tee Sheet" back tone="dark" />
       </LiftedBox>
       <View ref={searchAnchor} collapsable={false}><Pressable accessibilityRole="button" accessibilityLabel="Search courses" style={[styles.searchField, glass && styles.glassField]} onPress={() => searchAnchor.current?.measureInWindow((_x, y) => router.push({ pathname: "/courses/search", params: { for: "explore", fromPlay: "1", originY: String(y) } }))}>{glass && <GlassBacking radius={12} />}<SymbolView name="magnifyingglass" size={17} tintColor={colors.searchMuted} /><Text style={styles.searchPlaceholder}>Search courses</Text></Pressable></View>
-      {/* Owner 2026-12-17: Create a Round sits above the upcoming rounds; Find Rounds removed. */}
-      <View style={styles.grid}>
-        <PlayCard title="Create a Round" icon="plus" accent onPress={() => router.push("/rounds/new")} />
-        {/* Owner 2026-12-19: look at a course in 3D before playing it. */}
-        <PlayCard title="Scout" icon="binoculars.fill" onPress={() => router.push({ pathname: "/courses/search", params: { for: "scout" } })} />
+      {/* Owner 2026-12-23: Create a Round and Scout moved to the course page (search → course → Create Round / Scout In 3D).
+          Here: Recent / Favorites courses, then the rounds. */}
+      <View>
+        <View style={styles.courseTabs} accessibilityRole="tablist">
+          {([["recent", "Recent"], ["favorites", "Favorites"]] as const).map(([key, label]) => (
+            <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: courseTab === key }} onPress={() => { if (courseTab !== key) { void Haptics.selectionAsync().catch(() => {}); setCourseTab(key); } }} style={styles.courseTab}>
+              <Text style={[styles.courseTabText, courseTab === key && styles.courseTabTextOn]}>{label}</Text>
+              <View style={[styles.courseTabLine, courseTab === key && styles.courseTabLineOn]} />
+            </Pressable>
+          ))}
+          {courseTab === "recent" && recents.length > 0 && <Pressable accessibilityRole="button" accessibilityLabel="Clear recent courses" onPress={() => forget(null)} style={styles.clearRecent}><Text style={styles.clearRecentText}>Clear all</Text></Pressable>}
+        </View>
+        {shownCourses.length ? shownCourses.map((course) => (
+          <SearchRow key={course.id} title={courseDisplayName(course.name)} subtitle={courseLine(course)} icon={courseTab === "favorites" ? "heart.fill" : "flag"} onPress={() => openCourse(course)}
+            end={courseTab === "recent" ? <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${courseDisplayName(course.name)} from recent`} onPress={() => forget(course.id)} style={styles.removeRecent}><SymbolView name="xmark" size={14} tintColor={colors.searchMuted} /></Pressable> : undefined} />
+        )) : <Text style={styles.emptySheet}>{courseTab === "recent" ? "Courses you open show up here" : "Tap the heart on a course to save it here"}</Text>}
       </View>
         {loading ? <ActivityIndicator color={colors.goldBright} style={styles.loading} /> : <>
         {activeId && <Pressable accessibilityRole="button" style={styles.round} onPress={() => router.push({ pathname: "/rounds/[id]", params: { id: activeId } })}><Text style={styles.roundTitle}>Continue Round</Text><Text style={styles.chevron}>›</Text></Pressable>}
@@ -95,21 +118,20 @@ export default function PlayScreen() {
   </View>;
 }
 
-function PlayCard({ title, icon, onPress, accent = false, selected = false, disabled = false }: { title: string; icon: SFSymbol; onPress?: () => void; accent?: boolean; selected?: boolean; disabled?: boolean }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={disabled ? `${title}, unavailable` : title} accessibilityState={{ disabled, selected }} disabled={disabled} onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onPress?.(); }} style={({ pressed }) => [styles.cardWrap, pressed && styles.pressed]}>
-    <LiftedBox outline={accent || selected ? "gold" : "none"} corner={20} style={styles.cardShell} contentStyle={styles.cardContent}>
-      <View style={styles.iconCircle}><SymbolView name={icon} size={22} tintColor={colors.goldBright} /></View>
-      <View style={styles.cardBottom}><Text style={styles.tileTitle}>{title}</Text><Text style={styles.tileArrow}>›</Text></View>
-    </LiftedBox>
-  </Pressable>;
-}
-
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.darkBackground }, header: { paddingHorizontal: gutter }, content: { paddingHorizontal: gutter, paddingBottom: 48, gap: 14 },
   searchField: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, borderRadius: radius.control, overflow: "hidden", backgroundColor: colors.searchField }, glassField: { backgroundColor: "transparent" }, searchPlaceholder: { fontFamily: fonts.regular, fontSize: 16, color: colors.searchFaint },
   inviteCard: { padding: 16, borderRadius: radius.toast, backgroundColor: colors.wizardFill, borderWidth: 1, borderColor: colors.wizardLine, gap: 6 }, inviteActions: { flexDirection: "row", gap: 10, marginTop: 6 }, accept: { minHeight: 44, paddingHorizontal: 18, justifyContent: "center", borderRadius: 10, backgroundColor: colors.goldBright }, acceptText: { color: colors.page, fontFamily: fonts.semibold }, decline: { minHeight: 44, paddingHorizontal: 18, justifyContent: "center", borderRadius: 10, borderWidth: 1, borderColor: colors.wizardLine }, declineText: { color: colors.cream, fontFamily: fonts.semibold },
   teeSheetBox: { marginHorizontal: -gutter }, teeSheet: { paddingHorizontal: gutter, paddingBottom: 18, gap: 20 }, emptySheet: { color: colors.wizardMuted, fontFamily: fonts.regular, fontSize: 15, textAlign: "center", marginVertical: 12 },
-  grid: { flexDirection: "row", gap: 14 }, cardWrap: { flex: 1 }, cardShell: { flex: 1 }, cardContent: { minHeight: 132, padding: 17, justifyContent: "space-between" }, iconCircle: { width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: "rgba(222,190,119,0.24)", backgroundColor: withAlpha(colors.white, 0.05), alignItems: "center", justifyContent: "center" }, cardBottom: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }, tileTitle: { flex: 1, color: colors.cream, fontFamily: fonts.bold, fontSize: 19 }, tileArrow: { color: colors.goldBright, fontSize: 24 },
+  courseTabs: { flexDirection: "row", alignItems: "center", gap: 22 },
+  courseTab: { minHeight: 44, justifyContent: "center", gap: 6, paddingTop: 6 },
+  courseTabText: { fontFamily: fonts.semibold, fontSize: 16, color: withAlpha(colors.cream, 0.6) },
+  courseTabTextOn: { fontFamily: fonts.bold, color: colors.cream },
+  courseTabLine: { height: 2, borderRadius: 1, backgroundColor: "transparent" },
+  courseTabLineOn: { backgroundColor: colors.goldBright },
+  clearRecent: { marginLeft: "auto", minHeight: 44, justifyContent: "center" },
+  clearRecentText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.avatarGold },
+  removeRecent: { width: 40, height: 40, alignItems: "center", justifyContent: "center" }, cardWrap: { flex: 1 }, cardShell: { flex: 1 }, cardContent: { minHeight: 132, padding: 17, justifyContent: "space-between" }, iconCircle: { width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: "rgba(222,190,119,0.24)", backgroundColor: withAlpha(colors.white, 0.05), alignItems: "center", justifyContent: "center" }, cardBottom: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }, tileTitle: { flex: 1, color: colors.cream, fontFamily: fonts.bold, fontSize: 19 }, tileArrow: { color: colors.goldBright, fontSize: 24 },
   eyebrow: { color: colors.goldBright, fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 2 }, title: { color: colors.cream, fontFamily: fonts.bold, fontSize: 32 }, subtitle: { color: colors.wizardMuted, fontFamily: fonts.regular, fontSize: 15, marginTop: -8 },
   create: { marginTop: 12, minHeight: 56, borderRadius: radius.toast, paddingHorizontal: 20, backgroundColor: colors.goldBright, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, createText: { color: colors.page, fontFamily: fonts.bold, fontSize: 17 }, createArrow: { color: colors.page, fontSize: 26 }, pressed: { opacity: 0.8 },
   loading: { marginTop: 28 }, notice: { paddingVertical: 10 }, featured: { marginTop: 12, padding: 20, borderRadius: 18, backgroundColor: colors.wizardFill, borderWidth: 1, borderColor: colors.wizardLine, gap: 6 }, kicker: { color: colors.goldBright, fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 1.4 }, cardTitle: { color: colors.cream, fontFamily: fonts.bold, fontSize: 22 }, cardDetail: { color: colors.cream, fontFamily: fonts.regular, fontSize: 14 }, cardLink: { color: colors.goldBright, fontFamily: fonts.semibold, fontSize: 14 },

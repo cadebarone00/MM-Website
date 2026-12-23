@@ -43,6 +43,7 @@ import { TripGolf, TurnedOnRound } from "~/components/trips/TripGolf.tsx";
 import { TripPlayerLive } from "~/components/trips/TripPlayerCard.tsx";
 import { roundCompParts } from "@/lib/platform/tripTeeSheet";
 import { tripSchedule } from "@/lib/platform/tripScheduleView";
+import { roundSheetTee } from "@/lib/platform/roundBoxInfo";
 import { AreaTabBar } from "~/components/trips/AreaTabBar.tsx";
 import { TripItinerary } from "~/components/trips/TripItinerary.tsx";
 import { InvitePeople, TripTravelForm } from "~/components/trips/TripTravelForm.tsx";
@@ -210,8 +211,15 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
     const values = { ...(setupSnapshot.values as Record<string, unknown>), localCompetitionType: compTypes };
     return new Map(tripSchedule(values, setupSnapshot.basis).slots.map((slot) => [slot.number, roundCompParts(values, slot.key)]));
   }, [setupSnapshot, compTypes]);
+  // Each round's date / tee / yardage / rating / slope for the player's round sheet (owner 2026-12-23), same as Play's.
+  const teeByRound = useMemo(() => {
+    if (!setupSnapshot) return null;
+    const values = setupSnapshot.values as Record<string, unknown>;
+    return new Map(tripSchedule(values, setupSnapshot.basis).slots.map((slot) => [slot.number, roundSheetTee(values, slot.key, slot.date)]));
+  }, [setupSnapshot]);
   const playerLive = useMemo(() => members ? { tripId: id, profileIdOf: (name: string) => members.find((m) => m.displayName === name && m.invitationStatus === "accepted")?.profileId ?? null,
-    courseOf: (round: number) => draft?.[`round${round}Course`] || null, formatsOf: (round: number) => formatsByRound?.get(round) ?? null } : null, [id, members, draft, formatsByRound]);
+    courseOf: (round: number) => draft?.[`round${round}Course`] || null, formatsOf: (round: number) => formatsByRound?.get(round) ?? null,
+    teeOf: (round: number) => teeByRound?.get(round) ?? null } : null, [id, members, draft, formatsByRound, teeByRound]);
   // Predict's match bets (owner 2026-12-07): the trip's saved matches by round. Keyed on the setup so the odds don't re-run on every refresh.
   const setupJson = live ? JSON.stringify([live.setupSnapshot.values, live.setupSnapshot.basis, live.savedTrip.members.map((m) => [m.profileId, m.displayName, m.role, m.invitationStatus])]) : "";
   const predictMatches = useMemo(() => live ? savedTripMatchesByName(live.setupSnapshot.values as Record<string, unknown>, live.setupSnapshot.basis, live.savedTrip.members) : null,

@@ -93,9 +93,12 @@ type CardProps = {
   headerContent?: ReactNode;
   /** The course this round is on. Defaults to the match's. */
   course?: string | null;
-  teeDetails?: { date?: string | null; tee?: string | null; yards?: number | null; rating?: number | null; slope?: number | null };
+  /** The date / tee / yardage / rating / slope line. On a trip it's the round being played right now (from the live round). */
+  teeDetails?: TeeDetails;
   /** Each round's course (trips): the course line follows the round tab, so each tab is that round's sheet (owner 2026-12-13). */
   courseOf?: (round: number) => string | null;
+  /** Each round's date / tee / yardage / rating / slope from Trip Settings (trips, owner 2026-12-23); follows the round tab. */
+  teeOf?: (round: number) => TeeDetails | null;
   /** Each round's competition formats (trips), under the course: Indi Comp / Team Comp (owner 2026-12-13). */
   formatsOf?: (round: number) => RoundFormats | null;
   /** Event round formats when the sheet is opened from a League or Tournament live round. */
@@ -124,7 +127,17 @@ type CardProps = {
  * page; with it, a player's sheet shows their live round's per-hole stats and the round's reactions + comments.
  */
 export const TripPlayerLive = createContext<{ tripId: string; profileIdOf: (name: string) => string | null; courseOf?: (round: number) => string | null;
-  formatsOf?: (round: number) => RoundFormats | null } | null>(null);
+  formatsOf?: (round: number) => RoundFormats | null; teeOf?: (round: number) => TeeDetails | null } | null>(null);
+
+type TeeDetails = { date?: string | null; tee?: string | null; yards?: number | null; rating?: number | null; slope?: number | null };
+
+/** A trip's "YYYY-MM-DD" shown like Play's round date ("Dec 23, 2026"); a date that's already words stays as it is. */
+function sheetDate(date: string | null | undefined) {
+  if (!date) return null;
+  const when = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T12:00:00`) : /^\d{4}-\d{2}-\d{2}T/.test(date) ? new Date(date) : null;
+  if (!when || Number.isNaN(when.getTime())) return date;
+  return when.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+}
 
 /** A round's competition formats: the individual and team format (null = that comp isn't on), or left out of the comp. */
 export type RoundFormats = { indi: string | null; team: string | null; out: boolean };
@@ -141,8 +154,8 @@ export function TripPlayerCard({ onClose, ...card }: CardProps & { onClose: () =
   const username = !card.sample ? card.username : null;
   const onNamePress = username ? () => { onClose(); router.push({ pathname: "/profile/[username]", params: { username } }); } : undefined;
   return <SlideUp onClose={onClose} flushTop>
-    {trip && profileId ? <TripLiveCard tripId={trip.tripId} profileId={profileId} card={{ courseOf: trip.courseOf, formatsOf: trip.formatsOf, onNamePress, ...card }} />
-      : <TripPlayerCardBody atmosphericStats courseOf={trip?.courseOf} formatsOf={trip?.formatsOf} onNamePress={onNamePress} {...card} />}
+    {trip && profileId ? <TripLiveCard tripId={trip.tripId} profileId={profileId} card={{ courseOf: trip.courseOf, formatsOf: trip.formatsOf, teeOf: trip.teeOf, onNamePress, ...card }} />
+      : <TripPlayerCardBody atmosphericStats courseOf={trip?.courseOf} formatsOf={trip?.formatsOf} teeOf={trip?.teeOf} onNamePress={onNamePress} {...card} />}
   </SlideUp>;
 }
 
@@ -157,12 +170,14 @@ function TripLiveCard({ tripId, profileId, card }: { tripId: string; profileId: 
   // played right now. Another round (yesterday's, Round 1 while on Round 2): tags, no graph, until those scores load here.
   const commentsRound = live && shownRound === card.match.round ? { holes: live.holes, final: live.status === "final", parsKnown: live.parsKnown } : null;
   const engagementUi = useEngagementUi(engagement, !engagement.engagement, commentsRound);
-  return <TripPlayerCardBody atmosphericStats {...card} {...engagementUi} onRoundChange={setShownRound} course={live?.course || card.match.course}
+  // The round being played right now: its own tee line from the live round (owner 2026-12-23), like Play's sheet.
+  const liveTee = live ? { date: live.startedAt, tee: live.tee, yards: live.totalYards, rating: live.teeRating, slope: live.teeSlope } : card.teeDetails;
+  return <TripPlayerCardBody atmosphericStats {...card} {...engagementUi} teeDetails={liveTee} onRoundChange={setShownRound} course={live?.course || card.match.course}
     holeStats={live?.holes} statsTracking={live?.tracked} graphParsKnown={live?.parsKnown ?? false} />;
 }
 
 /** The card itself, for a sheet that's already open (the live round sheet keeps one slide-up while it loads). */
-export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stableford, holes, snapshot, tripStats, showStats, sample, sampleNumbers, solo = false, liveLine, footer, today, aboveScorecard, headerContent, course, teeDetails, courseOf, formatsOf, roundFormats, compactStatus, cardReaction, statReaction, todayLabel = "Today", atmosphericStats = false, holeStats, graphParsKnown = false, statsTracking, onRoundChange, onNamePress, onCompactChange }: CardProps) {
+export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stableford, holes, snapshot, tripStats, showStats, sample, sampleNumbers, solo = false, liveLine, footer, today, aboveScorecard, headerContent, course, teeDetails, courseOf, teeOf, compactStatus, cardReaction, statReaction, todayLabel = "Today", atmosphericStats = false, holeStats, graphParsKnown = false, statsTracking, onRoundChange, onNamePress, onCompactChange }: CardProps) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const round = match.round;
@@ -198,13 +213,16 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
   const latestHcp = Object.keys(hcps).map(Number).sort((a, b) => b - a).map((n) => tripRow ? hcps[n]?.[tripRow.profileId] : undefined).find((v) => v != null);
   // Blank until the trip's first round starts (owner 2026-12-20).
   const tripHcp = tripStats?.started === false ? null : (tripRow ? hcps[selected]?.[tripRow.profileId] : undefined) ?? latestHcp ?? numbers?.handicap ?? null;
-  const top: [string, string][] = !solo && tripStats ? [["Trip Handicap", formatHandicapIndex(tripHcp)],
-    ["Trip Average", tripRow?.scoringAvg == null || !tripRow.rounds ? "—" : String(tripRow.scoringAvg)], ["Trip Low", tripLow == null ? "—" : String(tripLow)]]
+  // Short trip labels (owner 2026-12-23): Trip Hdc, Trip Avg, Trip Low.
+  const top: [string, string][] = !solo && tripStats ? [["Trip Hdc", formatHandicapIndex(tripHcp)],
+    ["Trip Avg", tripRow?.scoringAvg == null || !tripRow.rounds ? "—" : String(tripRow.scoringAvg)], ["Trip Low", tripLow == null ? "—" : String(tripLow)]]
     : [["Handicap", formatHandicapIndex(numbers?.handicap)],
     ["Sc. Avg.", numbers?.stats?.average18 == null ? "—" : String(numbers.stats.average18)], ["Career Low", numbers?.stats?.best18 ? String(numbers.stats.best18.total) : "—"]];
+  // Side by side under the profile (owner 2026-12-23): the round on the left, the trip (Overall) on the right.
   const roundSnapshot = atmosphericStats ? <View style={[styles.snapshot, styles.snapshotLive]} accessibilityLabel="Round snapshot">
-    {!solo && <SnapshotColumn compact title="Overall" hideTitle cells={[["Position", shown.position || "—"], ["+/−", shown.total || "—"]]} />}
-    <SnapshotColumn compact title="This round" hideTitle cells={[["Tot", !teamRound && available ? roundTotal ?? "—" : "—"], ["+/−", !teamRound && available ? shown.roundScore || "—" : "—"], ["Thru", !teamRound && available ? shown.thru.replace(/^Thru\s*/i, "") || "—" : "—"]]} />
+    {/* A small header on the top left of each box (owner 2026-12-23): Round # and Trip, so you can tell them apart. */}
+    <SnapshotColumn compact title={solo ? "This round" : `Round ${selected}`} cells={[["Tot", !teamRound && available ? roundTotal ?? "—" : "—"], ["+/−", !teamRound && available ? shown.roundScore || "—" : "—"], ["Thru", !teamRound && available ? shown.thru.replace(/^Thru\s*/i, "") || "—" : "—"]]} />
+    {!solo && <SnapshotColumn compact title="Trip" cells={[["Position", shown.position || "—"], ["+/−", shown.total || "—"]]} />}
   </View> : null;
   const roundCount = Math.max(match.roundCount, round);
   // Scroll down: the big top (photo, name, numbers) tucks away and a slim bar (small photo + name, left) stays pinned;
@@ -246,9 +264,30 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
     </ScrollView>;
   // The course of the round shown: today's from the live round, any other from the trip's schedule (owner 2026-12-13).
   const shownCourseFull = (selected === round ? course || courseOf?.(round) || match.course : courseOf?.(selected) || "Course TBD") ?? "";
-  // Under the course (owner 2026-12-13): "Indi Comp" / its format, a space, "Team Comp" / its format, for the round shown.
-  const formats = roundFormats ?? formatsOf?.(selected) ?? null;
+  // The round shown's date / tee / yardage / rating / slope (owner 2026-12-23): the live round's own for the round being
+  // played, filled in from Trip Settings; any other round tab, Trip Settings'.
+  const saved = teeOf?.(selected) ?? null;
+  const fromLive = selected === round ? teeDetails : undefined;
+  const shownTee: TeeDetails = { date: fromLive?.date || saved?.date, tee: fromLive?.tee || saved?.tee, yards: fromLive?.yards ?? saved?.yards,
+    rating: fromLive?.rating ?? saved?.rating, slope: fromLive?.slope ?? saved?.slope };
+  const shownDate = sheetDate(shownTee.date);
+  const ratingSlope = [shownTee.rating != null ? shownTee.rating.toFixed(1) : null, shownTee.slope != null ? String(shownTee.slope) : null].filter(Boolean).join("/");
+  // The course line works out how much of the name fits; it starts over when its space changes width.
+  const [courseWidth, setCourseWidth] = useState(0);
   useFonts({ Spectral_500Medium_Italic });
+  // Under the three numbers, the date about 12 below them (owner 2026-12-23, comps taken out): the round's date, course,
+  // tee, yardage and rating/slope on the right, like Play's round sheet.
+  const roundInfo = atmosphericStats ? <View style={styles.roundInfoLive}>
+    <View style={styles.courseDetailsLive}>
+      {shownDate && <Text style={styles.courseDetailText}>{shownDate}</Text>}
+      <View style={styles.courseWrapLive} onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); setCourseWidth((old) => old === w ? old : w); }}>
+        {courseWidth > 0 && <OneLineCourse key={`${shownCourseFull}-${courseWidth}`} name={shownCourseFull} style={[styles.courseLine, styles.courseLineLive]} />}
+      </View>
+      {shownTee.tee && <Text style={styles.courseDetailText}>{shownTee.tee}</Text>}
+      {shownTee.yards != null && <Text style={styles.courseDetailText}>{shownTee.yards.toLocaleString()} yds</Text>}
+      {ratingSlope ? <Text style={styles.courseDetailText}>{ratingSlope}</Text> : null}
+    </View>
+  </View> : null;
   const identity = <View style={[styles.headerIdentity, atmosphericStats && styles.headerIdentityLive]}>
     {onNamePress
       ? <Pressable onPress={onNamePress} accessibilityRole="link" accessibilityLabel={`${name}, view profile`} hitSlop={8}><Text style={[styles.name, atmosphericStats && styles.liveName]} numberOfLines={1}>{name}</Text></Pressable>
@@ -256,31 +295,19 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
     <View style={[styles.topStats, atmosphericStats && styles.topStatsLive]} accessibilityLabel="Player numbers">
       {top.map(([label, value]) => <View key={label} style={{ alignItems: "flex-start", gap: 1 }}><Text style={[styles.topValue, atmosphericStats && styles.liveTopValue]}>{value}</Text><Text style={[styles.topLabel, atmosphericStats && styles.liveTopLabel]}>{label}</Text></View>)}
     </View>
-    {atmosphericStats && <View style={styles.courseDetailsLive}>
-      {teeDetails?.date && <Text style={styles.courseDetailText}>{teeDetails.date}</Text>}
-      <View style={styles.courseWrapLive}>
-        <OneLineCourse key={shownCourseFull} name={shownCourseFull} style={[styles.courseLine, styles.courseLineLive]} />
-      </View>
-      {teeDetails?.tee && <Text style={styles.courseDetailText}>{teeDetails.tee}</Text>}
-      {teeDetails?.yards != null && <Text style={styles.courseDetailText}>{teeDetails.yards.toLocaleString()} yds</Text>}
-      {teeDetails?.slope != null && teeDetails?.rating != null && <Text style={styles.courseDetailText}>{teeDetails.slope}/{teeDetails.rating.toFixed(1)}</Text>}
-    </View>}
-    {atmosphericStats && formats && <View style={styles.competitionStackLive} accessibilityLabel="Round competition formats">
-      {formats.out ? <Text style={styles.formatOut}>Not in the competition</Text> : <>
-        {formats.indi && <View style={styles.formatCol}><Text style={[styles.formatLabel, styles.leftText]}>Indi Comp</Text><Text style={[styles.formatName, styles.leftText]}>{formats.indi}</Text></View>}
-        {formats.team && <View style={styles.formatCol}><Text style={[styles.formatLabel, styles.leftText]}>Team Comp</Text><Text style={[styles.formatName, styles.leftText]}>{formats.team}</Text></View>}
-      </>}
-    </View>}
+    {roundInfo}
     {liveLine}
   </View>;
   const playerHeader = <GoldBox flushTop topGlow={false} outline="none" style={styles.headerBox}>
     <View style={[styles.header, atmosphericStats ? styles.headerLive : headerContent ? { paddingBottom: 16 } : undefined]}>
-      {atmosphericStats ? <View style={styles.profileRowLive}>
-        <View style={styles.photoSnapshotLive}>
-          <View style={styles.photoLive}><Avatar name={name} photoUrl={avatarUrl} size={120} /></View>
-          <View style={styles.snapshotSpaceLive}>{roundSnapshot}</View>
+      {atmosphericStats ? <View style={styles.headerStackLive}>
+        <View style={styles.profileRowLive}>
+          <View style={styles.photoSnapshotLive}>
+            <View style={styles.photoLive}><Avatar name={name} photoUrl={avatarUrl} size={120} /></View>
+          </View>
+          {identity}
         </View>
-        {identity}
+        <View style={styles.snapshotSpaceLive}>{roundSnapshot}</View>
       </View> : <>
         <Avatar name={name} photoUrl={avatarUrl} size={120} />
         {identity}
@@ -433,11 +460,48 @@ function Scorecard({ par, holes, stats }: { par: number[]; holes: (number | null
   </View>;
 }
 
+/**
+ * A course's scorecard in the round sheet's look (owner 2026-12-23, the course page from Play's course search): front nine
+ * over back nine, OUT / IN, in the same gold box, with the picked tee's yards, Par and Hcp instead of scores.
+ */
+/** `flush` = square corners, for a card that runs edge to edge like the round sheet's (course page, owner 2026-12-23). */
+export function CourseScorecard({ par, yards, hcp, teeName, flush = false }: { par: number[]; yards: (number | null)[]; hcp: (number | null)[]; teeName: string; flush?: boolean }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const sum = (values: (number | null | undefined)[]) => { const known = values.filter((v): v is number => typeof v === "number"); return known.length ? known.reduce((a, b) => a + b, 0) : null; };
+  const hasYards = yards.some((y) => y != null), hasHcp = hcp.some((h) => h != null);
+  const nines = par.length > 9 ? [0, 9] : [0];
+  const head = { label: "Hole", yards: teeName, par: "Par", hcp: "Hcp" } as const;
+  const keys = (["label", ...(hasYards ? ["yards" as const] : []), "par", ...(hasHcp ? ["hcp" as const] : [])] as const);
+  return <GoldBox outline="none" corner={flush ? 0 : undefined} style={styles.scorecardBox}>
+    <View style={{ gap: 12 }} accessibilityLabel={`Scorecard, ${teeName} tees`}>
+      {nines.map((start) => {
+        const end = Math.min(start + 9, par.length);
+        const cell = (key: (typeof keys)[number], i: number) => key === "label" ? String(i + 1) : key === "par" ? par[i] : key === "yards" ? yards[i] : hcp[i];
+        const total = (key: (typeof keys)[number]) => key === "label" ? (nines.length === 2 ? (start ? "IN" : "OUT") : "TOT") : key === "hcp" ? "" : sum((key === "par" ? par : yards).slice(start, end));
+        return <View key={start} accessibilityLabel={start ? "Back nine" : "Front nine"}>
+          {keys.map((key) => <View key={key} style={styles.scRow}>
+            <Text style={styles.scHead} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{head[key]}</Text>
+            {[...Array.from({ length: end - start }, (_, n) => cell(key, start + n)), total(key)].map((value, i, all) => {
+              const isTotal = i === all.length - 1;
+              const text = value == null || value === "" ? (key === "label" || isTotal ? "" : "–") : String(value);
+              return <View key={i} style={[styles.scCell, isTotal && styles.scTotal]}>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[styles.scText, key === "label" && { color: colors.avatarGold, fontSize: 13 },
+                  (key === "par" || key === "hcp") && { color: cream(0.7) }, key === "yards" && { fontSize: 13 }, isTotal && { fontFamily: fonts.bold }]}>{text}</Text>
+              </View>;
+            })}
+          </View>)}
+        </View>;
+      })}
+    </View>
+  </GoldBox>;
+}
+
 function SnapshotColumn({ title, cells, hideTitle = false, compact = false }: { title: string; cells: [string, string][]; hideTitle?: boolean; compact?: boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View style={[{ flex: 1, minWidth: 0 }, compact && styles.snapshotColumnCompact]} accessibilityLabel={`${title} snapshot`}>
-    {!hideTitle && <Text style={styles.snapTitle}>{title}</Text>}
+    {!hideTitle && <Text style={[styles.snapTitle, compact && styles.snapTitleCompact]} numberOfLines={1}>{title}</Text>}
     <View style={[styles.snapPill, compact && styles.snapPillCompact]}>{cells.map(([label, value]) => <View key={label} style={{ flex: 1, alignItems: "center" }}><Text style={[styles.snapLabel, compact && styles.snapLabelCompact]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{label}</Text><Text style={[styles.snapValue, compact && styles.snapValueCompact]}>{minusSign(value)}</Text></View>)}</View>
   </View>;
 }
@@ -565,30 +629,38 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   slimName: { flex: 1, minWidth: 0, fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
   header: { flexDirection: "row", alignItems: "center", gap: 44, paddingHorizontal: gutter, paddingVertical: 24 },
   headerLive: { flexDirection: "row", alignItems: "flex-start", gap: 0, paddingHorizontal: 6, paddingTop: 6, paddingBottom: 0 },
+  headerStackLive: { flex: 1, minWidth: 0 },
   profileRowLive: { flexDirection: "row", alignItems: "stretch" },
   photoSnapshotLive: { width: "32%", minWidth: 120, flexShrink: 0, marginLeft: 12, marginTop: 8, alignItems: "stretch" },
-  snapshotSpaceLive: { flexGrow: 1, justifyContent: "center", paddingVertical: 12 },
+  // The two gold boxes, side by side across the sheet, 16 from each edge (the header already pads 6).
+  snapshotSpaceLive: { marginHorizontal: gutter - 6, paddingTop: 12, paddingBottom: 12 },
+  // Comps (left) and the round's course details (right), one row between the profile and the gold boxes.
+  // Right of the photo, under the three numbers; ends 16 from the sheet's edge (the header already pads 6).
+  roundInfoLive: { alignSelf: "stretch", flexDirection: "row", marginTop: 12, paddingRight: gutter - 6 },
   photoLive: { width: "100%", flexShrink: 0 },
   headerIdentity: { flexShrink: 1, minWidth: 0, alignItems: "center" },
   headerIdentityLive: { flex: 1, marginLeft: 24, marginTop: 32, marginBottom: 16, alignSelf: "flex-start", alignItems: "flex-start", justifyContent: "flex-start", gap: 0, minWidth: 0 },
   liveName: { alignSelf: "stretch", textAlign: "left", fontSize: 22, lineHeight: 26 },
   courseWrap: { paddingHorizontal: gutter, paddingBottom: 16 },
-  competitionStackLive: { width: "100%", flexDirection: "row", justifyContent: "flex-start", gap: 24, marginTop: 16 },
+  // Only as wide as its words (owner 2026-12-23): Indi Comp starts at the round box's left edge, Team Comp close beside
+  // it, and the course on the right gets the rest of the row.
+  competitionStackLive: { flexShrink: 0, maxWidth: "55%", flexDirection: "row", justifyContent: "flex-start", gap: 10 },
   leftText: { textAlign: "left" },
   formatCol: { alignItems: "flex-start", flexShrink: 1 },
-  // Date, course, tees and slope / rating sit on the right (owner 2026-12-19), 16 from the edge of the sheet.
-  courseDetailsLive: { width: "100%", minWidth: 0, alignItems: "flex-end", gap: 1, marginTop: 28, paddingRight: gutter - 6 },
+  // Date, course, tees and rating / slope sit on the right (owner 2026-12-19), 16 from the edge of the sheet.
+  courseDetailsLive: { flex: 1, minWidth: 0, alignItems: "flex-end", gap: 1 },
   courseDetailText: { width: "100%", textAlign: "right", fontFamily: fonts.semibold, fontSize: 11, lineHeight: 12, color: cream(0.8) },
   courseWrapLive: { alignSelf: "stretch", height: 20, overflow: "hidden", marginTop: 2, paddingHorizontal: 0, paddingBottom: 0 },
-  formatOut: { width: "100%", textAlign: "right", fontFamily: fonts.italic, fontSize: 13, lineHeight: 17, color: withAlpha(colors.cream, 0.7) },
-  formatLabel: { textAlign: "right", fontFamily: fonts.italic, fontSize: 13, lineHeight: 17, color: withAlpha(colors.cream, 0.7) },
-  formatName: { textAlign: "right", fontFamily: fonts.semibold, fontSize: 13, lineHeight: 17, color: colors.cream },
+  formatOut: { textAlign: "right", fontFamily: fonts.italic, fontSize: 11, lineHeight: 14, color: withAlpha(colors.cream, 0.7) },
+  formatLabel: { textAlign: "right", fontFamily: fonts.italic, fontSize: 11, lineHeight: 14, color: withAlpha(colors.cream, 0.7) },
+  formatName: { textAlign: "right", fontFamily: fonts.semibold, fontSize: 11, lineHeight: 14, color: colors.cream },
   courseLine: { textAlign: "center", fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, color: colors.cream },
   courseLineLive: { textAlign: "right", fontSize: 15, lineHeight: 20 },
   cardComments: { marginTop: 14, marginHorizontal: -10, marginBottom: -4, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.cream, 0.16) },
   name: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   topStats: { flexDirection: "row", gap: 22, marginTop: 8 },
-  topStatsLive: { alignSelf: "stretch", justifyContent: "space-between", gap: 10, marginTop: 10 },
+  // The three numbers sit together on the left (owner 2026-12-23), not spread across the row.
+  topStatsLive: { alignSelf: "flex-start", justifyContent: "flex-start", gap: 20, marginTop: 10 },
   liveTopValue: { fontSize: 18, lineHeight: 24, transform: [{ translateY: 0 }] },
   liveTopLabel: { fontSize: 11, lineHeight: 14 },
   topValue: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 22, color: colors.cream },
@@ -622,10 +694,11 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   teamValue: { flexShrink: 1, textAlign: "right", fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   teamResult: { fontFamily: fonts.bold, fontSize: 16, color: colors.avatarGold },
   snapshot: { flexDirection: "row", gap: 10, marginHorizontal: gutter, marginTop: 4, marginBottom: 8 },
-  snapshotLive: { flexDirection: "column", alignSelf: "stretch", marginHorizontal: 0, marginTop: 0, marginBottom: 0, gap: 3 },
-  snapshotColumnCompact: { width: "100%", flex: 0 },
+  snapshotLive: { flexDirection: "row", alignSelf: "stretch", marginHorizontal: 0, marginTop: 0, marginBottom: 0, gap: 10 },
+  snapshotColumnCompact: { flex: 1 },
   snapDivider: { width: 1, marginTop: 28, marginBottom: 8, backgroundColor: cream(0.18) },
   snapTitle: { marginBottom: 6, fontFamily: fonts.bold, fontSize: 12, color: colors.avatarGold },
+  snapTitleCompact: { marginBottom: 4, marginLeft: 2, fontSize: 11, lineHeight: 14, textAlign: "left" },
   snapPill: { flexDirection: "row", gap: 8, paddingVertical: 12, paddingHorizontal: 8, borderRadius: radius.sheet, borderWidth: 1, borderColor: withAlpha(colors.avatarGold, 0.55) },
   snapPillCompact: { gap: 2, paddingVertical: 7, paddingHorizontal: 2, borderRadius: radius.toast },
   snapLabel: { fontFamily: fonts.semibold, fontSize: 11, color: colors.avatarGold },

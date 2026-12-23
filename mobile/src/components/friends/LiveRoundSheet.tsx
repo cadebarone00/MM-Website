@@ -22,6 +22,7 @@ import { showToast } from "~/components/Toast.tsx";
 import { useRoundSettingsSheet } from "~/components/friends/RoundSettings.tsx";
 import { compactRoundStatus } from "~/lib/compactRoundStatus.ts";
 import { useRoundSettings } from "~/lib/useRoundSettings.ts";
+import { useRoundTopBar } from "~/components/friends/RoundTopBar.tsx";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 
 /**
@@ -43,6 +44,9 @@ export function LiveRoundSheet({ profileId, onClose, expectedKey }: { profileId:
   // round, one I'm not allowed to see, or one that was never saved closes the sheet with a "This round is private" toast.
   const overKey = shown.status === "not-live" ? expectedKey ?? shown.lastKey ?? null : null;
   const saved = useSavedRound(profileId, overKey);
+  // The top bar (owner 2026-12-23): Like, Follow Round / Followers, Share, then my gear.
+  const player = state.status === "live" ? state.round.player : null;
+  const bar = useRoundTopBar({ profileId, roundKey: liveKey, username: player?.username ?? null, name: player?.name ?? "", live: true, gear: settings.settingsButton });
   const closeQuietly = shown.status === "not-live" && (saved.status === "private" || !overKey);
   const toasted = useRef(false);
   useEffect(() => {
@@ -52,11 +56,13 @@ export function LiveRoundSheet({ profileId, onClose, expectedKey }: { profileId:
     onClose();
   }, [closeQuietly, onClose]);
   if (saved.status === "saved") return <SavedRoundSheet round={saved.round} owner={saved.owner} onClose={onClose} />;
-  return <LiveRoundSheetView state={shown} event={event} engagement={engagement} settingsButton={settings.settingsButton} innerSheet={settings.innerSheet} onClose={onClose} />;
+  return <LiveRoundSheetView state={shown} event={event} engagement={engagement} topBar={bar.topBar} innerSheet={settings.innerSheet ?? bar.innerSheet} onClose={onClose} />;
 }
 
 /** The sheet for a given round + event view (the live sheet above, and the simulators with made-up ones). */
-export function LiveRoundSheetView({ state, event, engagement, ownerControls, settingsButton, innerSheet, compactTotal, onClose }: { state: WatchState; event: WatchView | null; engagement?: EngagementControls;
+export function LiveRoundSheetView({ state, event, engagement, ownerControls, settingsButton, topBar, innerSheet, compactTotal, onClose }: { state: WatchState; event: WatchView | null; engagement?: EngagementControls;
+  /** The round sheet top bar (RoundTopBar.tsx): Like, Follow, Share, gear. Takes the gear's place; hidden on the slim bar like it. */
+  topBar?: ReactNode;
   /** A saved round's page, my own round: Private round + Comments & reactions (round posts, owner 2026-12-07). */
   ownerControls?: ReactNode; settingsButton?: ReactNode; compactTotal?: number;
   /** A sheet opened from this one (e.g. Round settings). It must render inside this sheet: iOS won't show a second pop-up beside one that's open. */
@@ -72,7 +78,8 @@ export function LiveRoundSheetView({ state, event, engagement, ownerControls, se
             : { kind: "error", message: state.message }} />
         </View>
       ) : <LiveRoundProfile round={state.round} problem={state.problem} event={state.open ? event : null} engagement={engagement} ownerControls={ownerControls} compactTotal={compactTotal} onCompactChange={setCompact} />}
-      {settingsButton && !(compact && state.status === "live") && <View style={styles.settingsButton}>{settingsButton}</View>}
+      {topBar && state.status === "live" && !compact ? topBar
+        : !topBar && settingsButton && !(compact && state.status === "live") && <View style={styles.settingsButton}>{settingsButton}</View>}
       {innerSheet}
     </SlideUp>
   );

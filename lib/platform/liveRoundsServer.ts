@@ -186,7 +186,7 @@ async function friendIds(profileId: string): Promise<Set<string>> {
 }
 
 /** People blocked either way with this profile (direct_messages.sql profile_blocks). */
-async function blockedWith(profileId: string): Promise<Set<string>> {
+export async function blockedWith(profileId: string): Promise<Set<string>> {
   const [a, b] = await Promise.all([
     db().from("profile_blocks").select("blocked").eq("blocker", profileId),
     db().from("profile_blocks").select("blocker").eq("blocked", profileId),

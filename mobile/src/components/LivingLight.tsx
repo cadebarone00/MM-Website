@@ -3,15 +3,18 @@ import { Animated, Easing, StyleSheet, View, useWindowDimensions } from "react-n
 import { useFocusEffect } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Defs, Ellipse, RadialGradient, Rect, Stop } from "react-native-svg";
+import { GlowField, GLOW_FIELD_AVAILABLE } from "~/components/GlowField.tsx";
+import { GLOW_REACH_FULL, glowGlintStrength, type GlowReach } from "~/lib/glowField.ts";
 import { EDGE_GLOWS, LIGHTS, LOOP_SECONDS, glintStrength, loopPhase, sampleCenters, sampleEdgeGlowXs, sampleInput, type EdgeGlowSpec, type LightSpec } from "~/lib/livingLight.ts";
 import { useReduceMotion } from "~/lib/motion.ts";
 import { colors, withAlpha } from "~/lib/theme.ts";
 
-/** How far down the light reaches before it has faded into the page green (design points, scaled to the screen). */
-const FADE_START = 230;
-const FADE_END = 420;
+/** The glow field's green (the same green the first living light used). */
+const LIGHT_GREEN = "#2f7a57";
 
-type Light = { clock: Animated.Value; origin: { x: number; y: number } | null; width: number };
+type Light = { clock: Animated.Value; origin: { x: number; y: number } | null; width: number;
+  /** How bright a gold edge at this spot (screen points from the light layer's top-left) is at every sample of the loop. */
+  glint: (point: { x: number; y: number }) => number[] };
 const LivingLightContext = createContext<Light | null>(null);
 
 /**
@@ -19,8 +22,13 @@ const LivingLightContext = createContext<Light | null>(null);
  * light drifting behind the top of Golf Trips, Tourneys and Leagues, fading into the page green. Wrap the top bar and the
  * scroll view in it; Create / Join (ActionBox) inside it catch the light on their gold edges. One native-driver clock
  * runs it all, in step across the three tabs; still (but glowing) with Reduce Motion on.
+ *
+ * Owner 2026-12-23 (docs/superpowers/specs/2026-12-23-glow-field-light-design.md): the three ovals read as circles, so
+ * where Skia is in the build the light is one flowing glow field instead (GlowField). The ovals stay as the fallback.
  */
-export function LivingLight({ children }: { children: ReactNode }) {
+export function LivingLight({ children, reach = GLOW_REACH_FULL }: { children: ReactNode;
+  /** Where the light starts to fade and where it is gone (design points down a 320-wide screen). */
+  reach?: GlowReach }) {
   const { width } = useWindowDimensions();
   const clock = useLoopClock();
   const layer = useRef<ComponentRef<typeof View>>(null);
@@ -32,14 +40,22 @@ export function LivingLight({ children }: { children: ReactNode }) {
   }, []));
 
   const k = width / 320;
-  const value = useMemo(() => ({ clock, origin, width }), [clock, origin, width]);
+  const { start, end } = reach;
+  const value = useMemo(() => ({
+    clock, origin, width,
+    glint: (point: { x: number; y: number }) => (GLOW_FIELD_AVAILABLE ? glowGlintStrength(point, width, { start, end }) : glintStrength(point, width)),
+  }), [clock, origin, width, start, end]);
   return (
     <LivingLightContext.Provider value={value}>
       <View style={styles.fill}>
-        <View ref={layer} collapsable={false} pointerEvents="none" style={[styles.layer, { height: FADE_END * k }]}
+        <View ref={layer} collapsable={false} pointerEvents="none" style={[styles.layer, { height: end * k }]}
           onLayout={() => layer.current?.measureInWindow((x, y) => setOrigin({ x, y }))}>
-          {LIGHTS.map((light) => <DriftingLight key={light.key} light={light} clock={clock} width={width} />)}
-          <LinearGradient colors={[`${colors.darkBackground}00`, colors.darkBackground]} locations={[FADE_START / FADE_END, 1]} style={StyleSheet.absoluteFill} />
+          {GLOW_FIELD_AVAILABLE
+            ? <GlowField mode="page" reach={reach} gold={colors.gold} ivory={colors.cream} green={LIGHT_GREEN} page={colors.darkBackground} />
+            : <>
+                {LIGHTS.map((light) => <DriftingLight key={light.key} light={light} clock={clock} width={width} />)}
+                <LinearGradient colors={[`${colors.darkBackground}00`, colors.darkBackground]} locations={[start / end, 1]} style={StyleSheet.absoluteFill} />
+              </>}
         </View>
         {children}
       </View>
@@ -103,7 +119,7 @@ export function LitEdges({ radius }: { radius: number }) {
     const input = sampleInput();
     return spots.map(([x, y]) => ({
       x, y,
-      opacity: light.clock.interpolate({ inputRange: input, outputRange: glintStrength({ x: frame.x - origin.x + x, y: frame.y - origin.y + y }, light.width) }),
+      opacity: light.clock.interpolate({ inputRange: input, outputRange: light.glint({ x: frame.x - origin.x + x, y: frame.y - origin.y + y }) }),
     }));
   }, [light, origin, frame, radius]);
   if (!light) return null;
@@ -149,9 +165,16 @@ export const EDGE_GLOW_HEIGHT = 56;
 export function EdgeGlow({ gold, ivory, edge = "bottom" }: { gold: string; ivory: string;
   /** "top": the same lights along a top edge, shining down (owner 2026-12-21: Predict slide-ups, over the bet's name). */
   edge?: "top" | "bottom" }) {
+  const top = edge === "top";
+  // The glow field in a band: green is the caller's gold, so a band only ever shows the caller's two colours.
+  if (GLOW_FIELD_AVAILABLE) return <View pointerEvents="none" style={top ? styles.topBand : styles.edgeBand}><GlowField mode={top ? "top" : "bottom"} gold={gold} ivory={ivory} green={gold} page={colors.darkBackground} /></View>;
+  return <EdgeOvals gold={gold} ivory={ivory} top={top} />;
+}
+
+/** The first edge glow (two ovals sliding side to side): what shows where the glow field can't be drawn. */
+function EdgeOvals({ gold, ivory, top }: { gold: string; ivory: string; top: boolean }) {
   const clock = useLoopClock();
   const [width, setWidth] = useState(0);
-  const top = edge === "top";
   return (
     <View pointerEvents="none" style={top ? styles.topBand : styles.edgeBand} onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); if (w !== width) setWidth(w); }}>
       {width > 0 && EDGE_GLOWS.map((glow) => <EdgeLight key={glow.key} glow={glow} color={glow.key === "gold" ? gold : ivory} clock={clock} width={width} top={top} />)}

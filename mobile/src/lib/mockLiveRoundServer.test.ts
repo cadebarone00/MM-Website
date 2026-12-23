@@ -152,3 +152,25 @@ test("After the day (owner 2026-12-08): a finished round answers with its saved 
   assert.equal(JSON.parse(reply(`/api/app/live-rounds/${SIM_PLAYER.id}/saved?key=play:x`, "GET")!.text).data.status, "private");
   stop();
 });
+
+test("sim social: like toggles count", () => {
+  startMockLiveRounds({ kind: "play", mode: "mid", state: "live", friends: 2, access: "member", social: { likes: 3, follows: 8, liked: false, following: false, phase: "live", signedIn: true } });
+  const path = `/api/app/live-rounds/${SIM_PLAYER.id}/social?key=play:sim`;
+  assert.equal(body(mockLiveRoundReply(path, "GET")).data.likes, 3);
+  const liked = body(mockLiveRoundWrite(`/api/app/live-rounds/${SIM_PLAYER.id}/social`, "POST", { key: "play:sim", action: "like" }));
+  assert.equal(liked.data.likes, 4);
+  assert.equal(liked.data.liked, true);
+  const unliked = body(mockLiveRoundWrite(`/api/app/live-rounds/${SIM_PLAYER.id}/social`, "POST", { key: "play:sim", action: "unlike" }));
+  assert.equal(unliked.data.likes, 3);
+  assert.equal(body(mockLiveRoundReply(`${path}&list=follows`, "GET")).data.length, 8);
+  stopMockLiveRounds();
+});
+
+test("sim social: follow refused when phase after; not installed = 503", () => {
+  startMockLiveRounds({ kind: "play", mode: "mid", state: "live", friends: 2, access: "member", social: { likes: 0, follows: 0, liked: false, following: false, phase: "after", signedIn: true } });
+  const write = mockLiveRoundWrite(`/api/app/live-rounds/${SIM_PLAYER.id}/social`, "POST", { key: "play:sim", action: "follow" });
+  assert.equal(write!.status, 403);
+  startMockLiveRounds({ kind: "play", mode: "mid", state: "live", friends: 2, access: "member", social: "off" });
+  assert.equal(mockLiveRoundReply(`/api/app/live-rounds/${SIM_PLAYER.id}/social?key=play:sim`, "GET")!.status, 503);
+  stopMockLiveRounds();
+});

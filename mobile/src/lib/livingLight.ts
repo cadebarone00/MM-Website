@@ -5,8 +5,8 @@
  * a gold edge at a given spot is as the lights pass (Create / Join).
  */
 
-/** One full loop of every path. Every period below divides it, so the loop has no seam. */
-export const LOOP_SECONDS = 84;
+/** One full loop of every path: 7 minutes (2026-12-23, so the glow field never visibly repeats). Every period below divides it, so the loop has no seam. */
+export const LOOP_SECONDS = 420;
 /** One sample every half second, both ends included. */
 export const SAMPLES = LOOP_SECONDS * 2 + 1;
 /** Paths are designed on a 320pt-wide screen and scaled to the real width. */
@@ -84,7 +84,7 @@ export function loopPhase(nowMs: number): number {
 
 /**
  * My Performance's edge glow (owner 2026-12-21, choice A): two small lights drifting side to side along the curved bottom
- * of My Performance, on the same 84 s loop. Designed on a 340pt-wide band; `share` = how far each side of the middle it
+ * of My Performance, on the same loop. Designed on a 340pt-wide band; `share` = how far each side of the middle it
  * swings, as a share of the width.
  */
 export type EdgeGlowSpec = { key: "gold" | "ivory"; opacity: number; w: number; h: number; share: number; period: number; phase: number };

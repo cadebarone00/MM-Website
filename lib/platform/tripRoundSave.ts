@@ -20,7 +20,7 @@ export type RoundSaveInput = {
   course: RoundCourse;
   tee: string | null;
   /** Rating and slope looked up for `tee` this time, if any. */
-  teeFacts?: { rating?: number | null; slope?: number | null };
+  teeFacts?: { rating?: number | null; slope?: number | null; yards?: number | null };
   teeTimes: string[];
   startHole: 1 | 10;
   /** The trip has an individual or team competition. */
@@ -54,11 +54,13 @@ export function roundSavePatch(latest: Record<string, unknown>, basis: SetupBasi
   const field = (name: string) => ({ ...((merged[name] as object) ?? {}) });
   patch.pickedCourses = { ...field("pickedCourses"), [at]: course.ref ? { ref: course.ref, name: course.name.trim(), place: course.place, par: course.par, ...(tee ? { settings: { tees: tee } } : {}) } : { name: course.name.trim() } };
   // The tee's rating and slope go with it, for the round box (owner 2026-12-16); kept from before when not looked up this time.
-  const before = (latest.roundTees as Record<string, { tee?: string | null; rating?: number | null; slope?: number | null }> | undefined)?.[key ?? ""];
+  // Yardage too (owner 2026-12-23), for the date / course / tee line on the player's round sheet.
+  const before = (latest.roundTees as Record<string, { tee?: string | null; rating?: number | null; slope?: number | null; yards?: number | null }> | undefined)?.[key ?? ""];
   const looked = tee ? input.teeFacts : undefined;
   const rating = looked?.rating ?? (before?.tee === tee ? before?.rating : null) ?? null;
   const slope = looked?.slope ?? (before?.tee === tee ? before?.slope : null) ?? null;
-  patch.roundTees = { ...field("roundTees"), [at]: { tee, perHole: false, holeTees: {}, ...(rating != null ? { rating } : {}), ...(slope != null ? { slope } : {}) } };
+  const yards = looked?.yards ?? (before?.tee === tee ? before?.yards : null) ?? null;
+  patch.roundTees = { ...field("roundTees"), [at]: { tee, perHole: false, holeTees: {}, ...(rating != null ? { rating } : {}), ...(slope != null ? { slope } : {}), ...(yards != null ? { yards } : {}) } };
   patch.teeTimes = { ...field("teeTimes"), [at]: teeTimes };
   patch.roundStartHoles = { ...field("roundStartHoles"), [at]: startHole };
   const comps = latest.localCompetitionType as { individual?: string | null; team?: string | null } | undefined;

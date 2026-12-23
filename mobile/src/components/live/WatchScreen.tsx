@@ -12,6 +12,7 @@ import { tapInStats } from "@/lib/platform/tapInStats";
 import { tripGolfView } from "@/lib/platform/tripHome";
 import { roundCompParts } from "@/lib/platform/tripTeeSheet";
 import { tripSchedule } from "@/lib/platform/tripScheduleView";
+import { roundSheetTee } from "@/lib/platform/roundBoxInfo";
 import type { SpectatorTrip, WatchView } from "@/lib/platform/watchView";
 import { AppModal } from "~/components/AppModal.tsx";
 import { BackButton } from "~/components/BackButton.tsx";
@@ -124,6 +125,11 @@ function WatchTrip({ trip, live }: { trip: SpectatorTrip; live: boolean }) {
     formatsOf: (round: number): RoundFormats | null => {
       const slot = tripSchedule(values, trip.setup.basis).slots.find((item) => item.number === round);
       return slot ? roundCompParts(values, slot.key) : null;
+    },
+    // The round's date / tee / yardage / rating / slope line (owner 2026-12-23).
+    teeOf: (round: number) => {
+      const slot = tripSchedule(values, trip.setup.basis).slots.find((item) => item.number === round);
+      return slot ? roundSheetTee(values, slot.key, slot.date) : null;
     },
   }), [trip, values]);
   return <View style={styles.golf}><TripPlayerLive.Provider value={playerLive}>

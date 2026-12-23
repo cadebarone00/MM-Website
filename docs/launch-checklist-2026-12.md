@@ -25,6 +25,7 @@ Source: owner's phone notes (2026-12-21) + launch blockers found in the repo.
 - [ ] Predict notifications * (round 2 approved 2026-12-21, not built)
 - [x] Pairs leaderboard * (checked 2026-12-21): leaderboard (Match play PTS + W-L-H, or Total strokes TOT/THRU/TDY), Matches under it, Matchups in Settings → Match Selection, server standings, all built + tested. Fixed today: Settings → Competition → Scoring now really switches a Pairs trip between match play and score (the leaderboard was reading an old setting), and "Scores that count" is hidden for Pairs. Needs a phone check (testing list)
 - [ ] Fix trip onboarding *
+- [ ] Glow field light (2026-12-23): built with Skia + Reanimated (new native packages). Needs a new dev build to check on a phone, then goes out in the next TestFlight build
 
 ### A3. Bugs
 - [ ] Singles not showing in settings → owner: YES, Pairs trips get Singles (2 one-on-one matches, 2 points). Part of the **Pairs competition** project below; adding it alone would score wrong (Pairs matches are best ball today)

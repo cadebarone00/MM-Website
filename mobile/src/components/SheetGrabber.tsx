@@ -9,13 +9,14 @@ import { useTripColors } from "~/lib/tripModContext.ts";
  * touch first. A full-width drag strip reaches five points below the line and up to the sheet edge.
  * Tap the line, or drag the strip down, to close. Render it as the sheet's last child.
  */
-export function SheetGrabber({ drag }: { drag: ReturnType<typeof useDragToClose> }) {
+export function SheetGrabber({ drag, color }: { drag: ReturnType<typeof useDragToClose>;
+  /** The calm glass sheet's brighter, slightly bigger line (sheetLook.ts, owner 2026-12-23). */ color?: string }) {
   const tripColors = useTripColors();
   return <>
   <View {...drag.stripPanHandlers} style={styles.strip} />
   <View {...drag.handlePanHandlers} accessible accessibilityRole="button" accessibilityLabel="Close sheet" accessibilityHint="Tap or drag down to close"
     onAccessibilityTap={drag.dismiss} style={styles.zone}>
-    <View style={[styles.line, { backgroundColor: tripColors.wizardMuted }]} />
+    <View style={[styles.line, color ? [styles.lineBright, { backgroundColor: color }] : { backgroundColor: tripColors.wizardMuted }]} />
   </View>
   </>;
 }
@@ -27,4 +28,5 @@ const styles = StyleSheet.create({
   strip: { position: "absolute", top: 0, left: 0, right: 0, height: 17 },
   zone: { position: "absolute", top: 0, left: "50%", marginLeft: -22, width: 44, height: 44, alignItems: "center", paddingTop: 8 },
   line: { width: 36, height: 4, borderRadius: 2, backgroundColor: colors.wizardMuted },
+  lineBright: { width: 40, height: 5, borderRadius: 2.5 },
 });

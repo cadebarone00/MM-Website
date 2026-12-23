@@ -5,6 +5,7 @@ import { savedRoundAsLive } from "@/lib/platform/liveRoundProfile";
 import type { ProfileHistoryRound } from "@/lib/platform/playerRoundsRows";
 import type { RoundSettingsChange } from "@/lib/platform/liveRoundSettings";
 import { useRoundSettingsSheet } from "~/components/friends/RoundSettings.tsx";
+import { useRoundTopBar } from "~/components/friends/RoundTopBar.tsx";
 import { useRoundAppeal } from "~/components/friends/RoundAppeal.tsx";
 import { View } from "react-native";
 import { LiveRoundSheetView } from "~/components/friends/LiveRoundSheet.tsx";
@@ -51,7 +52,9 @@ export function SavedRoundSheet({ round, owner, onClose }: { round: ProfileHisto
   // Appeal (owner 2026-12-14): my own round from an imported trip gets an Appeal button left of the gear.
   const { appealButton, appealSheet } = useRoundAppeal(round.id, round.source, post?.isOwner === true);
   const topRight = appealButton ? <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>{appealButton}{settingsButton}</View> : settingsButton;
+  // The top bar (owner 2026-12-23): Like, Followed, Share, then Appeal + my gear.
+  const bar = useRoundTopBar({ profileId: post?.ownerId ?? "", roundKey: post?.key ?? null, username: owner.username, name: owner.name, live: false, gear: topRight });
   return <LiveRoundSheetView state={{ status: "live", round: live, problem: null, open: null }} event={null} engagement={post ? engagement : undefined}
-    settingsButton={topRight} innerSheet={appealSheet ?? innerSheet} compactTotal={round.total} onClose={onClose} />;
+    topBar={bar.topBar} innerSheet={appealSheet ?? innerSheet ?? bar.innerSheet} compactTotal={round.total} onClose={onClose} />;
 }
 

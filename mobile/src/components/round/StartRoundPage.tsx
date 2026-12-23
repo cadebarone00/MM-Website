@@ -10,7 +10,8 @@ import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { PageHeader } from "~/components/PageHeader.tsx";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { TeamEdgeGlow } from "~/components/trips/TripSelectionRoom.tsx";
-import { colors, fonts, gutter, radius, withAlpha } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, radius, withAlpha } from "~/lib/theme.ts";
+import { useTripColors } from "~/lib/tripModContext.ts";
 import { greeting } from "~/lib/startRoundData.ts";
 
 /**
@@ -48,12 +49,14 @@ export type StartRoundData = {
 const SNAPSHOT_ICON: Record<StartRoundKind, SFSymbol> = { play: "figure.golf", trip: "suitcase.fill", tourney: "trophy.fill", league: "person.3.fill", drill: "target" };
 
 /** The tee's color as a little square (common tee names; anything else is grey). */
-const TEE_COLORS: Record<string, string> = { black: "#111111", blue: "#5b8bd6", white: "#f5f2ea", red: "#c8372d", gold: colors.gold, yellow: "#e8cf3a", green: "#3f8a4f", silver: "#b9bcc2" };
+const TEE_COLORS: Record<string, string> = { black: "#111111", blue: "#5b8bd6", white: "#f5f2ea", red: "#c8372d", gold: defaultColors.gold, yellow: "#e8cf3a", green: "#3f8a4f", silver: "#b9bcc2" };
 const teeColor = (name: string) => TEE_COLORS[name.toLowerCase().match(/[a-z]+/g)?.find((w) => TEE_COLORS[w]) ?? ""] ?? "#9a9a9a";
 
 export function StartRoundPage({ data, onStart, onBack, busy = false, problem }: {
   data: StartRoundData; onStart: () => void; onBack?: () => void; busy?: boolean; problem?: string | null;
 }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const { snapshot, round, me, marking, group } = data;
   const drill = data.kind === "drill";
   // A drill uses Play's top row (back arrow + title, no greeting).
@@ -149,6 +152,8 @@ export function StartRoundPage({ data, onStart, onBack, busy = false, problem }:
  * Setup's Round Preview (owner 2026-12-16): the organizer sees exactly the card players will.
  */
 export function YourRoundBox({ round }: { round: Exclude<StartRoundData["round"], { type: "none" }> }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return (
       <LiftedBox outline="none" contentStyle={styles.box}>
         {round.type === "stroke" ? (
@@ -184,6 +189,8 @@ export function YourRoundBox({ round }: { round: Exclude<StartRoundData["round"]
 }
 
 function Side({ side, align }: { side: StartRoundSide; align: "left" | "right" }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const right = align === "right";
   return (
     <View style={styles.side}>
@@ -201,6 +208,8 @@ function Side({ side, align }: { side: StartRoundSide; align: "left" | "right" }
 }
 
 function PlayerCard({ player, dense = false }: { player: StartRoundPlayer; dense?: boolean }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
   return (
     <LiftedBox outline="none" contentStyle={[styles.box, styles.card, dense && styles.cardDense]}>
       <Avatar name={player.name} photoUrl={player.photo ?? null} size={dense ? 32 : 40} />
@@ -220,7 +229,8 @@ function PlayerCard({ player, dense = false }: { player: StartRoundPlayer; dense
   );
 }
 
-const styles = StyleSheet.create({
+// Maroon Masters (owner 2026-12-23): the whole page and its round box take the mod's maroon palette.
+const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   playStepHeading: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream, textAlign: "center", paddingBottom: 4 },
   page: { flex: 1, backgroundColor: colors.page },
   flex: { flex: 1, minWidth: 0 },
@@ -286,3 +296,5 @@ const styles = StyleSheet.create({
   startText: { fontFamily: fonts.semibold, fontSize: 17, color: colors.page },
   pressed: { opacity: 0.85 },
 });
+const defaultStyles = createStyles(defaultColors);
+const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

@@ -131,7 +131,7 @@ function SimBoard({ topInset, point, page, videoChoice, firstPlay, lock, sponsor
   const video = useBoardVideo({ source, autoPlay: firstPlay, lockSeconds: lock, active: focused });
   return (
     <>
-      <PlayBoardView topInset={topInset} header={<AppHeader onBox />} stats={{ average: 84.6, handicap: 11.2, rounds: 23 }} box={simBox(point)} onPlay={() => {}} onImport={() => {}}
+      <PlayBoardView topInset={topInset} header={<AppHeader onBox />} stats={{ average: 84.6, handicap: 11.2, rounds: 23 }} box={simBox(point)} onPlay={() => {}}
         board={simBoard(ticker)} pin={page === "auto" ? null : page} video={video} sponsors={simSponsors(sponsors)} onSkyTop={onSkyTop} skin={skin} santaKick={santaKick} />
       {videoChoice === "server" && server !== "loading" && !serverUrl && (
         <Text style={styles.note}>No video from the server for this account. You need: website deployed, board_videos.sql run, the video uploaded, and this account in The Maroon Masters 2027.</Text>

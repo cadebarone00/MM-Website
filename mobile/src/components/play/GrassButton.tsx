@@ -19,8 +19,8 @@ export function GrassButton({ label, tone, onPress, disabled = false, accessibil
   label: string; tone: "gold" | "green"; onPress: () => void; disabled?: boolean; accessibilityLabel?: string; badge?: string | null;
   /** Where the sun throws its shadow (sun.ts); defaults to a gentle midday shadow. */
   shadow?: Shadow;
-  /** Which side of the tipped row it's on (-1 left, 1 right) and the gap between the two, for the side-wall fix below. */
-  slot: -1 | 1; gap: number;
+  /** Which side of the tipped row it's on (-1 left, 0 alone in the middle, 1 right) and the gap between buttons, for the side-wall fix below. */
+  slot: -1 | 0 | 1; gap: number;
 }) {
   const look = LOOKS[tone];
   const [width, setWidth] = useState(0);

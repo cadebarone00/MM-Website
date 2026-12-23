@@ -6,6 +6,15 @@ export type RoundBoxInfo = { tee: string | null; ratingSlope: string | null; com
 
 const num = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? value : null;
 
+/** One trip round's line on the player's round sheet (owner 2026-12-23), same as Play's: date, tee, yardage, rating, slope. */
+export type RoundSheetTee = { date: string | null; tee: string | null; yards: number | null; rating: number | null; slope: number | null };
+
+/** The sheet line for the round saved under `key` on `date` ("YYYY-MM-DD"): whatever Trip Settings saved for its tee. */
+export function roundSheetTee(values: Record<string, unknown>, key: string, date: string | null): RoundSheetTee {
+  const saved = (values.roundTees as Record<string, { rating?: unknown; slope?: unknown; yards?: unknown }> | undefined)?.[key];
+  return { date: date || null, tee: roundBoxInfo(values, key).tee, yards: num(saved?.yards), rating: num(saved?.rating), slope: num(saved?.slope) };
+}
+
 export function roundBoxInfo(values: Record<string, unknown>, key: string): RoundBoxInfo {
   const saved = (values.roundTees as Record<string, { tee?: unknown; rating?: unknown; slope?: unknown }> | undefined)?.[key];
   const picked = (values.pickedCourses as Record<string, { settings?: { tees?: unknown } }> | undefined)?.[key];

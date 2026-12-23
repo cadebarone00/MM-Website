@@ -27,6 +27,9 @@ test("a new round lands in the day's next slot with the app's starting settings"
   assert.deepEqual(out.patch.roundsPerDay, { 0: 1, 1: 1, 2: 0 });
   assert.deepEqual(slot(out.patch, "pickedCourses", "1-0"), { ref: "123", name: "Indian Wells", place: "Indian Wells, CA", par: 72, settings: { tees: "Blue" } });
   assert.deepEqual(slot(out.patch, "roundTees", "1-0"), { tee: "Blue", perHole: false, holeTees: {}, rating: 71, slope: 128 });
+  // Yardage looked up with the tee is saved too (owner 2026-12-23).
+  const withYards = roundSavePatch(values, basis, input(values, { teeFacts: { rating: 71, slope: 128, yards: 6750 } }));
+  assert.equal((slot(withYards!.patch, "roundTees", "1-0") as { yards?: number }).yards, 6750);
   assert.deepEqual(slot(out.patch, "teeTimes", "1-0"), ["13:00"]);
   assert.equal(slot(out.patch, "roundStartHoles", "1-0"), 10);
   assert.deepEqual(slot(out.patch, "compFormats", "1-0"), defaultRoundComp(12));

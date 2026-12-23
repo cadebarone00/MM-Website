@@ -259,7 +259,7 @@ export default function PlayTabSimulator() {
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
           {/* Buttons do nothing here: it's a look-only simulator. */}
           <PlayBoardView key={`${ticker}-${tickerStats}`} topInset={top} header={<AppHeader onBox />} stats={newPlayer ? { average: null, handicap: null, rounds: 0 } : { average: 84.6, handicap: 11.2, rounds: 23 }}
-            box={box} onPlay={() => {}} onImport={() => {}} board={board} pin={page === "auto" ? null : page} now={simNow === null ? null : new Date(simNow)} scene={sceneFor(weather, windMph, windFrom)} onSkyTop={setSkyTop} tickerFeed={tickerFeed} skin={skin} santaKick={santaKick} />
+            box={box} onPlay={() => {}} board={board} pin={page === "auto" ? null : page} now={simNow === null ? null : new Date(simNow)} scene={sceneFor(weather, windMph, windFrom)} onSkyTop={setSkyTop} tickerFeed={tickerFeed} skin={skin} santaKick={santaKick} />
         </ScrollView>
       </View>
     </SimulatorShell>

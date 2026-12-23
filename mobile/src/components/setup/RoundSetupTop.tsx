@@ -12,8 +12,9 @@ import type { HolesChoice, ScoringCourse } from "@/lib/platform/personalRound";
 import { SCORE_TYPE_LABELS, type ScoreType } from "@/lib/platform/playerRounds";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
+import { GlassBacking, useGlass } from "~/components/Glass.tsx";
 import { WizardChoices, WizardNote } from "~/components/setup/Wizard.tsx";
-import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
+import { colors, fonts, gutter, radius, withAlpha } from "~/lib/theme.ts";
 
 /**
  * Round Setup look (project_specs.md "Round Setup look: Play + Import the same", owner 2026-12-06): Play's setup page and
@@ -21,6 +22,10 @@ import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
  *   header (round back button + CAPS title) · GOLF COURSE band with the date (✎) · course row · tee row · holes row.
  * Each row is tappable and opens our standard slide-up (grab line + X). The pages add their own rows / chevron rows below.
  */
+/** The tee drop-down's glass, tinted the lighter tile green (owner 2026-12-23). */
+const DROP_GLASS_TINT = withAlpha(colors.tripTileTop, 0.7);
+/** The ivory version (course page, owner 2026-12-23): ivory-tinted glass with dark green words. */
+const DROP_GLASS_IVORY = withAlpha(colors.cream, 0.75);
 const pick = () => { Haptics.selectionAsync().catch(() => {}); };
 
 export function SetupHeader({ title, onBack }: { title: string; onBack: () => void }) {
@@ -43,14 +48,15 @@ export function SetupBand({ title, right }: { title: string; right?: ReactNode }
 }
 
 /** One tappable row: an icon (or anything, e.g. the tee's color square), a title and an optional line under it. */
-export function SetupRow({ icon, title, detail, onPress, link = false, label, compact = false, raised = false, right }: {
+export function SetupRow({ icon, title, detail, onPress, link = false, label, compact = false, raised = false, right, line = true }: {
   icon: ReactNode; title: string; detail?: string | null; onPress: () => void; link?: boolean; label?: string; right?: ReactNode;
   /** Course + date rows (owner 2026-12-10): 40% shorter, text 2px smaller. */ compact?: boolean;
   /** Date row: icon + text sit 2px higher so they look centered (owner 2026-12-10). */ raised?: boolean;
+  /** The thin line under the row; the course page turns it off (owner 2026-12-23). */ line?: boolean;
 }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label ?? [title, detail].filter(Boolean).join(", ")} onPress={() => { pick(); onPress(); }}
-      style={({ pressed }) => [styles.row, compact && styles.rowCompact, raised && styles.rowRaised, pressed && styles.pressed]}>
+      style={({ pressed }) => [styles.row, compact && styles.rowCompact, raised && styles.rowRaised, !line && styles.rowNoLine, pressed && styles.pressed]}>
       <View style={styles.rowIcon}>{icon}</View>
       <View style={styles.rowText}>
         <Text style={[styles.rowTitle, compact && styles.rowTitleCompact, link && styles.rowLink]} numberOfLines={2}>{title}</Text>
@@ -282,34 +288,45 @@ export function TeeOptions({ course, teeIndex, onTee }: { course: ScoringCourse;
 }
 
 /**
- * Play setup's tee row: a profile-style list opens upward, bounded by the safe area and scrollable when needed.
+ * Play setup's tee row: a profile-style list opens upward (or downward, the course page), bounded by the safe area and
+ * scrollable when needed. The list is Apple Liquid Glass on phones that have it (owner 2026-12-23).
  */
-export function TeeDropdown({ course, teeIndex, onTee }: { course: ScoringCourse; teeIndex: number | null; onTee: (index: number) => void }) {
+export function TeeDropdown({ course, teeIndex, onTee, opens = "up", line = true, arrow = false, ivory = false }: {
+  course: ScoringCourse; teeIndex: number | null; onTee: (index: number) => void; opens?: "up" | "down"; line?: boolean;
+  /** A small arrow on the right showing it drops down (course page, owner 2026-12-23). */ arrow?: boolean;
+  /** The open list in ivory glass instead of green (course page, owner 2026-12-23). */ ivory?: boolean;
+}) {
   const holder = useRef<ComponentRef<typeof View>>(null);
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const [spot, setSpot] = useState<{ bottom: number; maxHeight: number } | null>(null);
+  const glass = useGlass();
+  const [spot, setSpot] = useState<{ top?: number; bottom?: number; maxHeight: number } | null>(null);
   const tee = teeIndex !== null ? course.tees[teeIndex] : undefined;
   const close = () => setSpot(null);
-  const open = () => holder.current?.measureInWindow((_x, y) => {
-    setSpot({ bottom: Math.max(0, screenHeight - y + 4), maxHeight: Math.max(0, Math.min(280, y - insets.top - 8)) });
+  const open = () => holder.current?.measureInWindow((_x, y, _w, height) => {
+    if (opens === "down") {
+      const top = y + height + 4;
+      setSpot({ top, maxHeight: Math.max(0, Math.min(280, screenHeight - top - insets.bottom - 8)) });
+    } else setSpot({ bottom: Math.max(0, screenHeight - y + 4), maxHeight: Math.max(0, Math.min(280, y - insets.top - 8)) });
   });
   return (
     <View ref={holder} collapsable={false}>
-      <SetupRow compact icon={<TeeSquare name={tee?.name} />} title={tee?.name ?? "Pick A Tee"} detail={tee ? teeLine(course, tee) : null}
-        label={tee ? `Tee: ${tee.name}. Change` : "Pick a tee"} onPress={open} />
+      <SetupRow compact line={line} icon={<TeeSquare name={tee?.name} />} title={tee?.name ?? "Pick A Tee"} detail={tee ? teeLine(course, tee) : null}
+        label={tee ? `Tee: ${tee.name}. Change` : "Pick a tee"} onPress={open}
+        right={arrow ? <SymbolView name={opens === "down" ? (spot ? "chevron.up" : "chevron.down") : (spot ? "chevron.down" : "chevron.up")} size={14} weight="semibold" tintColor={colors.wizardMuted} /> : undefined} />
       <Modal visible={spot !== null} transparent animationType="fade" onRequestClose={close}>
         <Pressable accessibilityRole="button" accessibilityLabel="Close tees" onPress={close} style={StyleSheet.absoluteFill} />
-        {spot && <View accessibilityLabel="Tees" style={[styles.dropList, { bottom: spot.bottom, maxHeight: spot.maxHeight, left: gutter, width: screenWidth - gutter * 2 }]}>
+        {spot && <View accessibilityLabel="Tees" style={[styles.dropList, ivory && styles.dropListIvory, glass && styles.dropListGlass, { top: spot.top, bottom: spot.bottom, maxHeight: spot.maxHeight, left: gutter, width: screenWidth - gutter * 2 }]}>
+          <GlassBacking radius={10} tone={ivory ? "light" : "dark"} tint={ivory ? DROP_GLASS_IVORY : DROP_GLASS_TINT} />
           <ScrollView bounces={false} contentContainerStyle={styles.dropOptions}>
             {course.tees.map((t, i) => <Pressable key={`${t.name}-${i}`} accessibilityRole="radio" accessibilityState={{ checked: teeIndex === i }}
-              onPress={() => { pick(); onTee(i); close(); }} style={[styles.dropOption, i === course.tees.length - 1 && styles.dropOptionLast]}>
+              onPress={() => { pick(); onTee(i); close(); }} style={[styles.dropOption, ivory && styles.dropOptionIvory, i === course.tees.length - 1 && styles.dropOptionLast]}>
               <TeeSquare name={t.name} />
               <View style={styles.rowText}>
-                <Text style={[styles.dropOptionText, teeIndex === i && styles.dropOptionOn]} numberOfLines={1}>{t.name}</Text>
-                <Text style={styles.dropOptionDetail} numberOfLines={1}>{teeLine(course, t)}</Text>
+                <Text style={[styles.dropOptionText, ivory && styles.dropOptionTextIvory, teeIndex === i && (ivory ? styles.dropOptionOnIvory : styles.dropOptionOn)]} numberOfLines={1}>{t.name}</Text>
+                <Text style={[styles.dropOptionDetail, ivory && styles.dropOptionDetailIvory]} numberOfLines={1}>{teeLine(course, t)}</Text>
               </View>
-              {teeIndex === i && <SymbolView name="checkmark" size={13} tintColor={colors.goldBright} />}
+              {teeIndex === i && <SymbolView name="checkmark" size={13} tintColor={ivory ? colors.sheetInk : colors.goldBright} />}
             </Pressable>)}
           </ScrollView>
         </View>}
@@ -368,11 +385,21 @@ const styles = StyleSheet.create({
   dateText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.goldBright },
   row: { minHeight: 76, flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: gutter, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.wizardLine },
   rowCompact: { minHeight: 46, paddingVertical: 8 },
+  rowNoLine: { borderBottomWidth: 0 },
   // Tee drop-down list: the profile Rounds filter list look (no outline, dark fill, rounded).
-  dropList: { position: "absolute", borderRadius: 10, backgroundColor: colors.page, overflow: "hidden" },
+  // A lighter green than the page (owner 2026-12-23) so the open list stands apart from what's behind it.
+  dropList: { position: "absolute", borderRadius: 10, backgroundColor: colors.tripTileTop, overflow: "hidden" },
+  // Liquid Glass phones: see-through, the glass behind it does the backing.
+  dropListGlass: { backgroundColor: "transparent" },
   dropOptions: { paddingHorizontal: 12 },
   dropOption: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.wizardLine },
   dropOptionLast: { borderBottomWidth: 0 },
+  // Ivory list (no glass on this phone = a solid ivory list).
+  dropListIvory: { backgroundColor: colors.cream },
+  dropOptionIvory: { borderColor: colors.sheetLineSoft },
+  dropOptionTextIvory: { color: colors.sheetInk },
+  dropOptionOnIvory: { fontFamily: fonts.bold, color: colors.sheetInk },
+  dropOptionDetailIvory: { color: colors.sheetMuted },
   dropOptionText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   dropOptionOn: { color: colors.goldBright },
   dropOptionDetail: { fontFamily: fonts.regular, fontSize: 12, color: colors.wizardMuted },

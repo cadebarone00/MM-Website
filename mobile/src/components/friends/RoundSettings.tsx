@@ -26,7 +26,7 @@ export function useRoundSettingsSheet(controls: RoundSettingsControls | null) {
   </Pressable>;
   // Opens inside the round sheet (iOS shows nothing for a second pop-up opened beside it).
   const withClose = controls.editStats ? { ...controls, editStats: () => { setOpen(false); controls.editStats!(); } } : controls;
-  const innerSheet = open ? <SlideUp onClose={() => setOpen(false)}><RoundSettingsBox controls={withClose} /></SlideUp> : null;
+  const innerSheet = open ? <SlideUp calm onClose={() => setOpen(false)}><RoundSettingsBox controls={withClose} /></SlideUp> : null;
   return { settingsButton, innerSheet };
 }
 

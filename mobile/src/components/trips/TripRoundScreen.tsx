@@ -1,4 +1,5 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
+import { parsFromScorecard } from "~/lib/tripRoundParsFill.ts";
 import type { Rundown } from "@/lib/platform/competitionLock";
 import { teamWinOf } from "@/lib/platform/teamWin";
 import { GlassSegments } from "./GlassSegments.tsx";
@@ -145,6 +146,9 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
       if (scorecard.length === 18) { setPars(scorecard); setSource("course"); setEditPars(false); }
       else { setPars(blankPars()); setSource("manual"); setEditPars(true); }
       setParsSaved(false);
+    } else {
+      // An existing round with no pars yet takes the scorecard's (owner 2026-12-23); saved pars still win when they arrive.
+      setPars((current) => { const filled = parsFromScorecard(current, scorecard); if (filled) setSource("course"); return filled ?? current; });
     }
     if (!reply.ok) setProblem("Couldn't load this course's scorecard. You can enter the pars by hand.");
   }

@@ -1,6 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { roundBoxInfo } from "./roundBoxInfo.ts";
+import { roundBoxInfo, roundSheetTee } from "./roundBoxInfo.ts";
+
+test("round sheet tee line: date, tee, yards, rating, slope from Trip Settings", () => {
+  assert.deepEqual(roundSheetTee({ roundTees: { "0-0": { tee: "Blue", perHole: false, holeTees: {}, rating: 74.1, slope: 135, yards: 6890 } } }, "0-0", "2026-12-23"),
+    { date: "2026-12-23", tee: "Blue", yards: 6890, rating: 74.1, slope: 135 });
+  // Older rounds saved before yardage: tee only from the pick, nothing else made up.
+  assert.deepEqual(roundSheetTee({ pickedCourses: { "0-0": { name: "X", settings: { tees: "White" } } } }, "0-0", ""),
+    { date: null, tee: "White", yards: null, rating: null, slope: null });
+  assert.deepEqual(roundSheetTee({ roundTees: { "0-0": { tee: "Blue", yards: "far" } } }, "0-0", null).yards, null);
+});
 
 test("comp word follows the trip, never the format", () => {
   const base = { compFormats: { "0-0": { format: "Fourball" } } };

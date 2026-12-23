@@ -41,8 +41,6 @@ import { boardSkinFor, type BoardSkin } from "~/lib/boardSkin.ts";
 const DEFAULT_SKIN = boardSkinFor(String(appTheme));
 
 // Fairway + green photo (owner 2026-12-08: more grass for On the grass). Old tee box photo kept at assets/images/tee-box.jpg.
-/** Space between the Play and Import buttons. */
-const BUTTON_GAP = 12;
 /** The Play box height (the photo / living sky fills it). */
 const BOX_H = 320;
 // The photo fills the whole box and melts into the box green only in the last few points, so real grass shows under the
@@ -152,7 +150,7 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
   const play = () => router.push("/play");
   return (
     <><PlayBoardView onSkyTop={onSkyTop} topInset={topInset} scene={weather.scene} place={weather.place} header={header} stats={{ average, handicap: profile?.modernStats?.handicapIndex, rounds: rounds === null ? null : rounds.length }} box={box}
-      onPlay={play} playHub inviteBadge={badgeText(inviteCount)} onImport={() => router.push("/rounds/import")} sponsors={sponsors} tickerFeed={tickerFeed} daily={daily} topEvent={topEvent} eventView={eventView} tripMatches={topEvent?.kind === "legacy" ? legacyBoard?.scores ?? [] : tripMatches} />
+      onPlay={play} playHub inviteBadge={badgeText(inviteCount)} sponsors={sponsors} tickerFeed={tickerFeed} daily={daily} topEvent={topEvent} eventView={eventView} tripMatches={topEvent?.kind === "legacy" ? legacyBoard?.scores ?? [] : tripMatches} />
     </>
   );
 }
@@ -161,12 +159,12 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
  * The Play tab's top: the stats box and the tee box Play banner. Draws only: the real tab and the Play tab simulator
  * (/dev/play-tab) both use it.
  */
-export function PlayBoardView({ header, stats, box, onPlay, playHub = false, inviteBadge = null, onImport, board, pin, now = null, scene = DEFAULT_SCENE, place = null, topInset = 0, onSkyTop, video = null, sponsors, tickerFeed = null, daily = null, topEvent = null, eventView = null, tripMatches = [], skin = DEFAULT_SKIN, santaKick = 0 }: {
+export function PlayBoardView({ header, stats, box, onPlay, playHub = false, inviteBadge = null, board, pin, now = null, scene = DEFAULT_SCENE, place = null, topInset = 0, onSkyTop, video = null, sponsors, tickerFeed = null, daily = null, topEvent = null, eventView = null, tripMatches = [], skin = DEFAULT_SKIN, santaKick = 0 }: {
   header: ReactNode;
   /** The scene's skin (project_specs.md "Play leaderboard skins"): the Christmas app build gets the Christmas scene. */
   skin?: BoardSkin;
   /** Simulator: bump to send Santa across right now. */
-  santaKick?: number; inviteBadge?: string | null; stats: PlayStats; box: PlayBox; onPlay: () => void; playHub?: boolean; onImport: () => void;
+  santaKick?: number; inviteBadge?: string | null; stats: PlayStats; box: PlayBox; onPlay: () => void; playHub?: boolean;
   /** My previous round + friends' recent rounds for the ticker (boardTicker.ts); null = use `board.ticker` as is. */
   tickerFeed?: TickerFeed | null;
   /** Daily Leaderboard rows (owner 2026-12-13); shown only when no Trip / League / Tourney is live. */
@@ -263,9 +261,8 @@ export function PlayBoardView({ header, stats, box, onPlay, playHub = false, inv
         </View>
         <View pointerEvents="box-none" style={styles.bannerBottom}>
           <View style={styles.buttons}>
-            {/* Play + Import painted side by side on the fairway (owner 2026-12-08). */}
-            <GrassButton badge={inviteBadge} shadow={shadow} slot={-1} gap={BUTTON_GAP} label={label} tone="gold" onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onPlay(); }} disabled={disabled} accessibilityLabel={playHub ? "Open Play" : lines ? `${label}: ${lines.title.toLowerCase()}` : "Play a round"} />
-            <GrassButton shadow={shadow} slot={1} gap={BUTTON_GAP} label="Import" tone="green" onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onImport(); }} accessibilityLabel="Import a round" />
+            {/* One wide Play button painted on the fairway under the board (owner 2026-12-23: Import removed; it lives on Profile → Rounds). */}
+            <GrassButton badge={inviteBadge} shadow={shadow} slot={0} gap={0} label={label} tone="gold" onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onPlay(); }} disabled={disabled} accessibilityLabel={playHub ? "Open Play" : lines ? `${label}: ${lines.title.toLowerCase()}` : "Play a round"} />
           </View>
         </View>
         </View>
@@ -408,8 +405,8 @@ const styles = StyleSheet.create({
   // Buttons lower in the box (owner 2026-12-08: "down more"). The row is tipped back, so its visible bottom sits ~12pt
   // above the row's own bottom: 2 padding → buttons' bottom edge ~14pt above the box's bottom line, shadows a bit lower.
   bannerBottom: { flex: 1, justifyContent: "flex-end", paddingHorizontal: 18, paddingBottom: 2, gap: 8, zIndex: 60 }, // buttons 16pt above the box bottom (owner 2026-12-08)
-  // Play + Import share ONE tipped-back patch of grass, so the two painted buttons lie parallel (owner 2026-12-08).
-  buttons: { flexDirection: "row", gap: BUTTON_GAP, transform: [{ perspective: GRASS_TILT.perspective }, { rotateX: `${GRASS_TILT.degrees}deg` }] },
+  // The Play button lies on a tipped-back patch of grass (owner 2026-12-08).
+  buttons: { flexDirection: "row", transform: [{ perspective: GRASS_TILT.perspective }, { rotateX: `${GRASS_TILT.degrees}deg` }] },
   stat: { flex: 1, alignItems: "center", gap: 4 },
   // Over the live sky now, so each carries a soft shadow to stay readable.
   statValue: { fontFamily: fonts.bold, fontSize: 25, color: colors.cream, textShadowColor: withAlpha(colors.black, 0.55), textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },

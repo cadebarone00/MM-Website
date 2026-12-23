@@ -38,7 +38,7 @@ import { StartRoundPage } from "~/components/round/StartRoundPage.tsx";
 import { playStartRoundData } from "~/lib/startRoundData.ts";
 import { attestPartner, type AttestPair } from "@/lib/platform/playAttest";
 import { Wizard, WizardChoices, WizardField, WizardNote } from "~/components/setup/Wizard.tsx";
-import { DateRow, holesFrom, Segments, SetupIcon, SetupRow, SetupSection, SetupSheet, TeeDropdown, type ScoreType } from "~/components/setup/RoundSetupTop.tsx";
+import { DateRow, holesFrom, Segments, SetupSection, SetupSheet, TeeDropdown, type ScoreType } from "~/components/setup/RoundSetupTop.tsx";
 import { apiGet, apiJson } from "~/lib/api.ts";
 import type { MyProfileReply } from "~/lib/profileTypes.ts";
 import { builtPars, readPhoneRound, savePhoneRound, takePickedCourse, type PhoneRound, type PickedCourse } from "~/lib/roundStore.ts";
@@ -482,6 +482,11 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
       <PageHeader title="Play Setup" back tone="dark" onBack={() => router.back()} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <LiftedBox outline="none" style={styles.lobby} contentStyle={styles.lobbyContent}>
+          {/* The course sits at the top of the box, name over location; tap to change it (owner 2026-12-23). */}
+          <Pressable accessibilityRole="button" accessibilityLabel={picked ? `Course: ${picked.name}. Change` : "Search for a course"} onPress={() => { if (!sim) { tap(); router.push({ pathname: "/courses/search", params: { for: "setup" } }); } }} style={({ pressed }) => [styles.boxCourse, pressed && styles.settingsTabPressed]}>
+            <Text style={[styles.boxCourseName, !picked && styles.boxCourseLink]} numberOfLines={1}>{picked ? courseDisplayName(picked.name) : "Search For A Course"}</Text>
+            {picked?.place ? <Text style={styles.pickedPlace} numberOfLines={1}>{picked.place}</Text> : null}
+          </Pressable>
           <Text style={styles.playerCount} accessibilityLabel={`${size} of 5 players`}>{size}/5</Text>
 
           <PlayersEditor tees={course && !course.custom && course.tees.length ? course.tees : undefined} myTee={form.tee} onMyTee={(t) => set({ tee: t })} myName={myName} myPhoto={myPhoto} hostNote={form.scoring === "keeper" ? "Scorekeeper" : "Host"} players={form.players} guests={form.guests} invitePlayer={invitePlayer} invitationStatus={Object.fromEntries(lobbyPlayers.map(p => [p.profileId, { status: p.status, photo: p.photo }]))} onPlayers={(players) => { const removed = form.players.filter(p => p.profileId && !players.some(next => next.profileId === p.profileId)); if (lobbyId && removed.length) { void (async () => { for (const player of removed) { const result = await apiJson("/api/app/play-lobby", { method: "POST", body: { action: "remove", id: lobbyId, profileId: player.profileId } }); if (!result.ok) { showToast(`Couldn't remove the player. ${result.error}`); return; } } set({ players, teams: [] }); })(); } else set({ players, teams: [] }); }} onGuests={(guests) => set({ guests, teams: [] })}
@@ -490,9 +495,6 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
         </LiftedBox>
         <ScrollView style={styles.flex} contentContainerStyle={styles.groupPage} keyboardShouldPersistTaps="handled" bounces={false}>
           <View style={settingsTab !== "course" && styles.hiddenSetting}>
-            <Text style={styles.settingsHeading}>Course</Text>
-            <SetupRow icon={<SetupIcon name="figure.golf" />} title={picked?.name ?? "Search For A Course"} detail={picked?.place} link={!picked} compact
-              label={picked ? `Course: ${picked.name}. Change` : "Search for a course"} onPress={() => { if (!sim) router.push({ pathname: "/courses/search", params: { for: "setup" } }); }} />
             <View style={styles.notes}>{courseNotes}</View>
             <DateRow value={dayDate(form.datePlayed)} allowFuture onChange={(date) => {
               const day = dayText(date);
@@ -778,6 +780,10 @@ const styles = StyleSheet.create({
   picked: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.gold, borderRadius: radius.control, backgroundColor: colors.wizardFill },
   pickedText: { flex: 1, minWidth: 0 },
   pickedName: { fontFamily: fonts.semibold, fontSize: 17, color: colors.cream },
+  // Course at the top of the box (owner 2026-12-23): a little smaller than the old 16pt row; room on the right for the 1/5 count.
+  boxCourse: { paddingRight: 44, paddingBottom: 12, gap: 2 },
+  boxCourseName: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
+  boxCourseLink: { color: colors.goldBright },
   pickedPlace: { fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted },
   change: { fontFamily: fonts.semibold, fontSize: 14, color: colors.gold, textDecorationLine: "underline" },
   search: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 15, borderWidth: 1, borderColor: colors.paperBorder, borderRadius: radius.control, backgroundColor: colors.paper },

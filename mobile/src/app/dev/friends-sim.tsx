@@ -58,7 +58,7 @@ export default function FriendsSimulator() {
     <SimRow label="Friends" items={COUNTS} value={friends} onChange={setFriends} />
   </>}>
     {page === "friends" ? <FriendsPage simulation={simulation} /> : <View style={{ flex: 1 }}><ScrollView>
-      <PlayBoardView topInset={top} header={<AppHeader onBox showFriends friendsBadge={friendsActivityBadge(simulation.playing, simulation.friends)} onFriends={() => setPage("friends")} />} stats={{ average: 84.6, handicap: 11.2, rounds: 23 }} box={{ status: "none" }} onPlay={() => {}} onImport={() => {}} />
+      <PlayBoardView topInset={top} header={<AppHeader onBox showFriends friendsBadge={friendsActivityBadge(simulation.playing, simulation.friends)} onFriends={() => setPage("friends")} />} stats={{ average: 84.6, handicap: 11.2, rounds: 23 }} box={{ status: "none" }} onPlay={() => {}} />
     </ScrollView></View>}
   </SimulatorShell>;
 }

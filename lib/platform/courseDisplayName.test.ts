@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { courseDisplayName } from "./courseDisplayName.ts";
+import { courseDisplayName, courseNameLines } from "./courseDisplayName.ts";
+
+test("courseNameLines: club on top, course under it", () => {
+  assert.deepEqual(courseNameLines("Mission Hills Country Club - Pete Dye Challenge"), ["Mission Hills CC", "Pete Dye Challenge"]);
+  assert.deepEqual(courseNameLines("Mission Hills Country Club Pete Dye Challenge"), ["Mission Hills CC", "Pete Dye Challenge"]);
+  assert.deepEqual(courseNameLines("PGA West Stadium Course at La Quinta"), ["PGA West Stadium", "Course at La Quinta"]);
+  assert.deepEqual(courseNameLines("Riviera"), ["Riviera"]);
+  assert.deepEqual(courseNameLines(""), [""]);
+});
 
 test("owner examples", () => {
   assert.equal(courseDisplayName("Mission Hills Country Club - Arnold Palmer Course"), "Mission Hills CC Arnold Palmer Course");

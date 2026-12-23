@@ -14342,6 +14342,15 @@ Full design: `docs/superpowers/specs/2026-12-21-ai-csuite-design.md`. Sponsorshi
 - Reduce Motion = still light; no new packages (Animated native driver + react-native-svg). Owner 2026-12-21 later: light must flow continuously across the 3 tabs, so it keeps running off-tab (native side only) and every page starts at the clock-time spot in the loop (`loopPhase`).
 - Design: `docs/superpowers/specs/2026-12-21-living-light-design.md`. Done = types + app tests pass, checked in simulator, owner checks on phone.
 
+## Glow field: the living light redone with Skia (owner 2026-12-23) — BUILT 2026-12-23 (uncommitted); needs a new dev build to see it, not phone-checked
+**Side:** App. Owner: the light is "too circular"; wants a natural continuous flow with depth that "feels alive". Picked C, Glow field, from browser mockups.
+- The three sliding ovals become one soft wash of gold, ivory and green that slowly shifts, with no shape you can point at.
+- Same places as today: top of Golf Trips, Tourneys, Leagues; Profile Created!; My Performance bottom edge; slide-up top edge. Create / Join edges still catch it.
+- On the three tabs it stays up by the title and Create / Join (owner picked "1. Just past Create / Join": fades 170 to 300 design points) and does not reach down into the cards.
+- The loop is now 7 minutes (was 84 seconds). Code: `mobile/src/lib/glowField.ts` (+ test), `mobile/src/components/GlowField.tsx` + `GlowFieldCanvas.tsx`, `LivingLight.tsx`. A build without Skia keeps the old ovals.
+- New native packages: `@shopify/react-native-skia` + Reanimated, so a new dev build and TestFlight build. Web preview keeps the old ovals.
+- Design: `docs/superpowers/specs/2026-12-23-glow-field-light-design.md`. Done = types + app tests pass, smooth on an iPhone dev build, owner checks on phone.
+
 ## Friends + Profile glass pill in the top bar (owner 2026-12-21) — BUILT 2026-12-21 (uncommitted)
 **Side:** App. The top-right Friends circle is now one glass pill: Friends (person.2.fill, keeps its badge) on the left and Profile (SF Symbol `figure.golf`, the little golfer) on the right, with a faint divider. Each half is its own tap: Friends → /profile/friends, Profile → /profile. On every main tab (AppHeader via TabTopBar). Done = types + tests pass; owner checks on phone.
 

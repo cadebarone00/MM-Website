@@ -40,9 +40,9 @@ test("an edge glints fully under the gold light and not at all far away", () => 
 
 test("every page reads the same spot in the loop from the time of day, so switching tabs doesn't restart the light", () => {
   assert.equal(loopPhase(0), 0);
-  assert.equal(loopPhase(42_000), 0.5);
-  assert.equal(loopPhase(84_000), 0);
-  assert.equal(loopPhase(84_000 * 1000 + 21_000), 0.25);
+  assert.equal(loopPhase(210_000), 0.5);
+  assert.equal(loopPhase(420_000), 0);
+  assert.equal(loopPhase(420_000 * 1000 + 105_000), 0.25);
   const now = 1_797_886_757_123;
   assert.equal(loopPhase(now), loopPhase(now));
   assert.ok(loopPhase(now) >= 0 && loopPhase(now) < 1);

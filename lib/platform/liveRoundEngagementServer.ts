@@ -76,6 +76,15 @@ export async function engagementAccess(viewerId: string, playerId: string, key: 
   return { allowed: canEngage(facts, effective), setting: effective };
 }
 
+/** The one key a round's likes / follows are saved under (round sheet top bar, 2026-12-23): same as comments. */
+export async function canonicalRoundKey(playerId: string, key: string): Promise<string> {
+  return (await discussionKeys(playerId, key)).canonical;
+}
+/** Is this round Private (owner switches on the live or saved round page)? */
+export async function roundIsPrivate(playerId: string, key: string): Promise<boolean> {
+  return (await roundSwitchOn(playerId, key).catch(() => ({ on: true, private: false }))).private;
+}
+
 /** Old saved-only discussions remain part of the same player-scoped round; new writes use the live key. */
 async function discussionKeys(playerId: string, key: string): Promise<{ canonical: string; keys: string[] }> {
   const saved = await savedRoundForKey(playerId, key);
