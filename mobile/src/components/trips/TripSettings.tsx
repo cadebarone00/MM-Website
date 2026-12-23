@@ -61,7 +61,7 @@ const APP_SECTIONS = ["General", "Competition", "Scorecards"] as const;
 const EDITORS = ["Games", "Individual Competition", "Golf Schedule and Competition", "Teams", "Skins", "Match Selection"] as const;
 // Balata Live is its own General row in the app, organizer only, right under Players (owner 2026-12-06). The website keeps its shared list.
 const APP_GENERAL_CARDS = GENERAL_CARDS.flatMap((name) => name === "Players" ? [name, "Balata Live"] : [name]);
-type Page = "Golf Schedule" | "Team Settings" | "Indi Settings" | "home" | "Players" | "Balata Live" | "Notifications" | "Scorecard View" | "Player Scoring" | "Predict" | "Delete Trip" | "History" | (typeof EDITORS)[number] | { later: string };
+type Page = "Golf Schedule" | "Team Settings" | "Indi Settings" | "home" | "Players" | "Balata Live" | "Notifications" | "Scorecard View" | "Player Scoring" | "Predict" | "Delete Trip" | "Archive" | (typeof EDITORS)[number] | { later: string };
 const BADGE: Record<MemberState, string> = { organizer: "Organizer", accepted: "Member", pending: "Invited", declined: "Declined" };
 const SCORING_FIELDS = ["Opponent's score", "Putts", "Fairway", "Greens in regulation"];
 const tipsStore = { getItem: (k: string) => { try { return SecureStore.getItem(k); } catch { return null; } }, setItem: (k: string, v: string) => { try { SecureStore.setItem(k, v); } catch { /* this visit only */ } } };
@@ -118,7 +118,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
 
   const openCard = (name: string) => {
       if (name === "Trip Tutorials") { clearSeen(TIPS_SEEN_KEY, viewer.profileId, tipsStore); showToast("Tips are back. They'll show the next time you open the trip page."); return; }
-      if (["Players", "Balata Live", "Notifications", "Scorecard View", "Player Scoring", "Predict", "Delete Trip", "History", "Golf Schedule", ...EDITORS].includes(name)) setPage(name as Page);
+      if (["Players", "Balata Live", "Notifications", "Scorecard View", "Player Scoring", "Predict", "Delete Trip", "Archive", "Golf Schedule", ...EDITORS].includes(name)) setPage(name as Page);
       else setPage({ later: name });
   };
   // Organizers get General · Competition · Scorecards tabs; players get a Trip Settings heading and the General rows.
@@ -232,7 +232,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
               onPress={setSection} label="Settings sections" style={styles.tabs} /> : <Text style={styles.playerSettingsTitle}>Trip Settings</Text>}
             {(!organizer || section === "General") && <>
               {(() => {
-                const names = [...APP_GENERAL_CARDS.filter((name) => name !== "General Settings" && name !== "Show tips again"), ...(organizer ? ["Player Scoring"] : []), "Trip Tutorials"]
+                const names = [...APP_GENERAL_CARDS.filter((name) => name !== "General Settings" && name !== "Show tips again"), ...(organizer ? ["Player Scoring"] : []), "Trip Tutorials", ...((viewer.isOwner ?? organizer) ? ["Delete Trip"] : [])]
                   .filter((name) => name !== "Watch the Golf Trips tour" && (organizer || name !== "Balata Live"));
                 return <View style={styles.settingsGroup}>{names.map((name) => <Pressable key={name} accessibilityRole="button"
                   accessibilityLabel={name === "Golf Schedule" && roundsNeedingCourse ? `${name}, ${roundsNeedingCourse} rounds need a course` : name}
@@ -282,13 +282,14 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
           {page === "Scorecard View" && <Note text={`In the app, scoring opens from the bar at the bottom of the trip page on the day of a round. ${setup.values.playerStats !== false ? "Your organizer requires stats: putts, fairways and greens on every hole." : "Stats (putts, fairways and greens) are asked for when your organizer turns Player Stats on."}`} />}
           {page === "Player Scoring" && <><PlayerScoring tripId={trip.trip.id} profileId={viewer.profileId} values={setup.values} write={setup.write} />{organizer && <TripAttesterSettings tripId={trip.trip.id} profileId={viewer.profileId} rounds={trip.rounds} scoring={scoring ?? null} onChanged={onChanged} />}</>}
           {page === "Predict" && <PredictSettings values={setup.values} write={setup.write} teamEvent={Boolean((setup.values.localCompetitionType as { team?: string | null } | undefined)?.team)} />}
-          {page === "History" && <><TripHistoryFolder tripId={trip.trip.id} onLeave={onClose} /><History values={setup.values} write={setup.write} readOnly={!organizer} /></>}
+          {page === "Archive" && <><TripHistoryFolder tripId={trip.trip.id} onLeave={onClose} /><History values={setup.values} write={setup.write} readOnly={!organizer} /></>}
           {page === "Delete Trip" && <DeleteTrip tripId={trip.trip.id} name={trip.trip.name} onDeleted={onLeft} />}
           {typeof page === "object" && <Note text={`${page.later} comes to the app in the next part of Golf Trips 2g. Until then, change it on the website's Trip Settings (or the current Balata app).`} />}
         </ScrollView></TripSettingsDetailContext.Provider>
         {page === "home" && (!organizer || section === "General") && <View style={styles.bottomButtons}>
-          <Pressable accessibilityRole="button" onPress={() => setPage("History")} style={({ pressed }) => [styles.bottomButton, pressed && { opacity: 0.8 }]}><Text style={styles.bottomText}>History</Text></Pressable>
-          {(viewer.isOwner ?? organizer) && <Pressable accessibilityRole="button" onPress={() => setPage("Delete Trip")} style={({ pressed }) => [styles.bottomButton, styles.bottomDanger, pressed && { opacity: 0.8 }]}><Text style={[styles.bottomText, styles.bottomDangerText]}>Delete Trip</Text></Pressable>}
+          {/* Owner 2026-12-23: the bottom two are Archive (every year of this trip) and Records; Delete Trip moved into the General list. */}
+          <Pressable accessibilityRole="button" onPress={() => setPage("Archive")} style={({ pressed }) => [styles.bottomButton, pressed && { opacity: 0.8 }]}><Text style={styles.bottomText}>Archive</Text></Pressable>
+          <RecordsButton tripId={trip.trip.id} />
         </View>}
       </FullScreenPage>
     </Modal>
@@ -650,7 +651,6 @@ function TripHistoryFolder({ tripId, onLeave }: { tripId: string; onLeave: () =>
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [folder, setFolder] = useState<FolderReply["folder"] | null | "failed">(null);
-  const [records, setRecords] = useState(false);
   const [adding, setAdding] = useState(false);
   const [edition, setEdition] = useState("");
   const [message, setMessage] = useState("");
@@ -673,7 +673,6 @@ function TripHistoryFolder({ tripId, onLeave }: { tripId: string; onLeave: () =>
   const front = frontEdition(folder.editions, today);
   return <>
     <Section title={folder.name}>
-      <Pressable accessibilityRole="button" onPress={() => setRecords(true)} style={[styles.small, { alignSelf: "flex-start" }]}><Text style={styles.smallText}>Records</Text></Pressable>
       {folder.editions.map((e) => <View key={e.id} style={styles.kv}>
         <Pressable accessibilityRole="button" onPress={() => { onLeave(); router.push({ pathname: "/trips/[id]", params: { id: e.id, name: e.name } }); }} style={{ flex: 1 }}>
           <Text style={styles.kvValue}>{e.editionName || e.startDate.slice(0, 4)}{e.id === front?.id ? "  (current)" : ""}{e.retiredAt ? "  (deleted)" : ""}</Text>
@@ -698,7 +697,21 @@ function TripHistoryFolder({ tripId, onLeave }: { tripId: string; onLeave: () =>
     {folder.organizer && <Pressable accessibilityRole="button" onPress={() => { onLeave(); router.push({ pathname: "/trips/new", params: { folder: folder.id } }); }} style={styles.button}>
       <Text style={styles.buttonText}>Create next edition</Text></Pressable>}
     {!!message && <Text style={styles.status} accessibilityRole="alert">{message}</Text>}
-    <TripRecords visible={records} seriesKey={folder.id} onClose={() => setRecords(false)} />
+  </>;
+}
+
+/** Trip Settings bottom button: Records for this trip's folder (every year). Before trip_folders.sql is run, the trip is its own folder. */
+function RecordsButton({ tripId }: { tripId: string }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const [seriesKey, setSeriesKey] = useState<string | null>(null);
+  const open = async () => {
+    const r = await apiRaw<FolderReply>(`/api/golf-trips/${tripId}/folder`);
+    setSeriesKey(r.status === 200 && r.body?.folder ? r.body.folder.id : tripId);
+  };
+  return <>
+    <Pressable accessibilityRole="button" onPress={() => void open()} style={({ pressed }) => [styles.bottomButton, pressed && { opacity: 0.8 }]}><Text style={styles.bottomText}>Records</Text></Pressable>
+    <TripRecords visible={seriesKey !== null} seriesKey={seriesKey ?? tripId} onClose={() => setSeriesKey(null)} />
   </>;
 }
 

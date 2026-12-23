@@ -85,3 +85,9 @@ The owner picked 1 and refined it: the Trips page card *is* the folder, and the 
 - Exact API shapes and route names under `app/api/app/*`.
 - Whether the Archive keeps name matching as a fallback for old one-edition folders. My call: no. Backfill gives each trip its own folder, and organizers group them by hand.
 - Tests: SQL tests in the style of the existing `*Database.test.ts` files, plus `lib/` unit tests for choosing the front edition.
+
+## Update (owner, 2026-12-23, after first look)
+
+- Trips that finished before trip folders came in (before 2026-12-23: Maroon Masters 2024 and 2026, old one-off trips) are NOT on the Trips page. They live in the Trip Archive, and in a folder's Archive once moved in.
+- The Trips card wears the edition only while it's live or upcoming ("The Maroon Masters 2027"). Once Final, the card says just the folder name ("The Maroon Masters") and still shows that edition's final result; it opens that edition. When the next edition is created, the card becomes "The Maroon Masters 2028".
+- Trip Settings: Delete Trip moved into the General list (owner only). The two bottom buttons are now **Archive** (the old History page: every year, Edition name, Add a past trip, Create next edition) and **Records** (the folder's records).
