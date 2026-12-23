@@ -30,6 +30,15 @@ returns boolean language sql stable security definer set search_path = public as
   select coalesce((select retired_at is not null from golf_trips where id = p_trip), false);
 $$;
 
+-- Escape hatches: account deletion (account_deletion.sql sets maroon.account_deletion) must be able to scrub a
+-- former member's name and email on retired trips, and an owner-run one-off migration can set
+-- maroon.retire_bypass = 'on' for its own transaction (select set_config('maroon.retire_bypass', 'on', true)).
+create or replace function public.retired_trip_bypass()
+returns boolean language sql stable as $$
+  select coalesce(current_setting('maroon.account_deletion', true), '') = 'on'
+      or coalesce(current_setting('maroon.retire_bypass', true), '') = 'on';
+$$;
+
 -- Row trigger for content tables: finds the row's trip (golf_trip_id, else golf_trip_round_id, else a scoring group's
 -- group_id) and refuses the write when the trip is retired. Writes made by another trigger or a foreign-key cascade
 -- (pg_trigger_depth() > 1, e.g. a deleted profile nulling profile_id) are allowed.
@@ -39,14 +48,20 @@ declare
   v_row jsonb := to_jsonb(case when tg_op = 'DELETE' then old else new end);
   v_trip uuid;
 begin
-  if pg_trigger_depth() > 1 then return case when tg_op = 'DELETE' then old else new end; end if;
-  if v_row ? 'golf_trip_id' then
-    v_trip := (v_row->>'golf_trip_id')::uuid;
-  elsif v_row ? 'golf_trip_round_id' then
+  if pg_trigger_depth() > 1 or public.retired_trip_bypass() then return case when tg_op = 'DELETE' then old else new end; end if;
+  -- Each way to the trip is tried in turn; a blank column falls through to the next.
+  v_trip := (v_row->>'golf_trip_id')::uuid;
+  if v_trip is null and v_row->>'golf_trip_round_id' is not null then
     select r.golf_trip_id into v_trip from golf_trip_rounds r where r.id = (v_row->>'golf_trip_round_id')::uuid;
-  elsif v_row ? 'group_id' then
+  end if;
+  if v_trip is null and v_row->>'group_id' is not null then
     select coalesce(g.golf_trip_id, r.golf_trip_id) into v_trip
     from scoring_groups g left join golf_trip_rounds r on r.id = g.golf_trip_round_id where g.id = (v_row->>'group_id')::uuid;
+  end if;
+  -- Presses (golf_trip_press.sql) and trip GPS shots (round_hole_shots.sql, scope 'trip') name a trip round as round_id.
+  if v_trip is null and v_row->>'round_id' is not null
+     and (tg_table_name = 'golf_trip_press_decisions' or (tg_table_name = 'round_hole_shots' and v_row->>'scope' = 'trip')) then
+    select r.golf_trip_id into v_trip from golf_trip_rounds r where r.id = (v_row->>'round_id')::uuid;
   end if;
   if v_trip is not null and public.golf_trip_is_retired(v_trip) then
     -- Organizer succession when an account is deleted (account_deletion.sql) only changes a member's role.
@@ -67,7 +82,7 @@ returns trigger language plpgsql security definer set search_path = public as $$
 declare
   v_free text[] := array['folder_id', 'edition_name', 'ownership_state', 'ownership_changed_at', 'created_by', 'updated_at'];
 begin
-  if old.retired_at is null or pg_trigger_depth() > 1 then return case when tg_op = 'DELETE' then old else new end; end if;
+  if old.retired_at is null or pg_trigger_depth() > 1 or public.retired_trip_bypass() then return case when tg_op = 'DELETE' then old else new end; end if;
   if tg_op = 'DELETE' then raise exception 'trip_retired' using errcode = 'P0001'; end if;
   if (to_jsonb(new) - v_free) is distinct from (to_jsonb(old) - v_free) then
     raise exception 'trip_retired' using errcode = 'P0001';
@@ -89,7 +104,8 @@ begin
     join information_schema.tables t on t.table_schema = c.table_schema and t.table_name = c.table_name and t.table_type = 'BASE TABLE'
     where c.table_schema = 'public' and c.table_name <> 'golf_trips'
       and (c.column_name in ('golf_trip_id', 'golf_trip_round_id')
-        or (c.column_name = 'group_id' and c.table_name in ('hole_score_entries', 'scoring_group_players')))
+        or (c.column_name = 'group_id' and c.table_name in ('hole_score_entries', 'scoring_group_players', 'scorecard_submission_revisions'))
+        or (c.column_name = 'round_id' and c.table_name in ('golf_trip_press_decisions', 'round_hole_shots')))
       and c.table_name <> all (public.retired_trip_unfrozen_tables())
   loop
     execute format('drop trigger if exists refuse_retired_trip_write on public.%I', v_table);
@@ -209,7 +225,9 @@ begin
   where t.id = p_trip and f.created_by = p_profile;
   if not found then return false; end if;
   if not exists (select 1 from golf_trips where folder_id = v_trip.folder_id and id <> p_trip) then return true; end if;
-  insert into trip_folders (name, created_by) values (left(trim(v_trip.name), 120), p_profile) returning id into v_new;
+  insert into trip_folders (name, created_by) values (left(trim(v_trip.name), 120), coalesce(
+    (select m.profile_id from golf_trip_members m where m.golf_trip_id = p_trip and m.role = 'organizer' and m.profile_id is not null limit 1), p_profile))
+  returning id into v_new;
   update golf_trips set folder_id = v_new, updated_at = now() where id = p_trip;
   return true;
 end;
@@ -254,6 +272,26 @@ begin
 end;
 $$;
 
+-- Join link (golf_trip_join_links.sql, same signature): a retired trip has no join link (null), instead of failing
+-- when the link would be refreshed.
+create or replace function public.golf_trip_join_code(p_profile uuid, p_trip uuid, p_new_code text)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_trip golf_trips;
+begin
+  if not is_golf_trip_member(p_trip, p_profile) or public.golf_trip_is_retired(p_trip) then
+    return null;
+  end if;
+  select * into v_trip from golf_trips where id = p_trip for update;
+  if v_trip.join_code is null or v_trip.join_code_expires_at is null or v_trip.join_code_expires_at <= now() + interval '5 minutes' then
+    update golf_trips set join_code = p_new_code, join_code_expires_at = now() + interval '30 minutes'
+    where id = p_trip returning * into v_trip;
+  end if;
+  return jsonb_build_object('code', v_trip.join_code, 'expiresAt', v_trip.join_code_expires_at);
+end;
+$$;
+
 -- My Trips list: every existing field, plus retiredAt and the folder (only editions I'm on are ever listed).
 create or replace function public.list_my_golf_trips(p_profile uuid)
 returns jsonb
@@ -271,6 +309,9 @@ language sql stable security definer set search_path = public as $$
   where m.profile_id = p_profile;
 $$;
 
+revoke all on function public.retired_trip_bypass() from public, anon, authenticated;
+revoke all on function public.golf_trip_join_code(uuid, uuid, text) from public, anon, authenticated;
+grant execute on function public.golf_trip_join_code(uuid, uuid, text) to service_role;
 revoke all on function public.retired_trip_unfrozen_tables() from public, anon, authenticated;
 revoke all on function public.golf_trip_is_retired(uuid) from public, anon, authenticated;
 revoke all on function public.refuse_retired_trip_write() from public, anon, authenticated;

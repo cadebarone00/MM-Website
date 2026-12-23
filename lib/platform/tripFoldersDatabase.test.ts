@@ -67,6 +67,72 @@ test("retire: account deletion paths still work on a retired trip", async () => 
   assert.equal((await db.query("select 1 from golf_trip_members where golf_trip_id=$1 and profile_id is null", [trip])).rows.length, 1);
 });
 
+test("retire: the real account deletion works for a member and the organizer of a retired trip", async () => {
+  const db = await database();
+  await db.exec("alter table auth.users add column email text, add column confirmed_at timestamptz;");
+  for (const f of ["golf_trips.sql", "golf_trip_invitations.sql", "golf_trip_flights.sql", "golf_trip_scoring.sql", "golf_trip_scoring_fix_groups.sql",
+    "golf_trip_scoring_realtime.sql", "golf_trip_scoring_offline.sql", "golf_trip_scoring_submission.sql", "player_rounds.sql",
+    "golf_trip_scoring_corrections.sql", "shared_rounds.sql", "profile_v1.sql", "profile_initialization.sql", "account_deletion.sql", "trip_folders.sql"]) await db.exec(sqlFile(f));
+  const a = await profile(db, "a"), b = await profile(db, "b");
+  const trip = await makeTrip(db, a, "Old Trip", "2024-03-01", "2024-03-03");
+  await addMember(db, trip, b);
+  await db.query("select delete_golf_trip($1,$2)", [a, trip]);
+  for (const who of [b, a]) {
+    await db.query("select request_account_deletion($1)", [who]);
+    await db.query("select execute_account_deletion($1)", [who]);
+  }
+  assert.equal((await db.query("select 1 from golf_trips where id=$1 and retired_at is not null", [trip])).rows.length, 1, "the retired trip is still there");
+});
+
+test("retire: review fixes (blank trip column, join link, migration bypass)", async () => {
+  const db = await setup();
+  await db.exec(sqlFile("golf_trip_join_links.sql"));
+  await db.exec(sqlFile("trip_folders.sql"));
+  const a = await profile(db, "a"), b = await profile(db, "b");
+  const trip = await makeTrip(db, a, "Old Trip", "2024-03-01", "2024-03-03");
+  await addMember(db, trip, b);
+  const groups = [{ players: [{ profileId: a, attesterProfileId: b, side: null }, { profileId: b, attesterProfileId: a, side: null }] }];
+  const group = (await db.query<{ v: { groups: { id: string }[] } }>("select save_trip_scoring_groups($1,$2,1,$3) v", [a, trip, JSON.stringify(groups)])).rows[0].v.groups[0].id;
+  await db.exec(`create table public.t_blank(golf_trip_id uuid, group_id uuid);
+    create trigger refuse_retired_trip_write before insert on public.t_blank for each row execute function public.refuse_retired_trip_write();`);
+  await db.query("select delete_golf_trip($1,$2)", [a, trip]);
+  await assert.rejects(db.query("insert into t_blank values (null, $1)", [group]), /trip_retired/, "a blank trip column falls through to the group");
+  assert.equal((await db.query<{ v: unknown }>("select golf_trip_join_code($1,$2,'NEWCODE1') v", [a, trip])).rows[0].v, null, "no join link for a retired trip");
+  await db.query("select set_config('maroon.retire_bypass','on',false)");
+  await db.query("update golf_trips set name='Fixed by a migration' where id=$1", [trip]);
+  await db.query("select set_config('maroon.retire_bypass','off',false)");
+  await assert.rejects(db.query("update golf_trips set name='x' where id=$1", [trip]), /trip_retired/, "the bypass is off again");
+});
+
+test("folders: a trip moved out belongs to its own organizer's new folder", async () => {
+  const db = await setup();
+  await db.exec(sqlFile("trip_folders.sql"));
+  const a = await profile(db, "a"), b = await profile(db, "b");
+  const t24 = await makeTrip(db, b, "B Trip", "2024-03-01", "2024-03-03");
+  await addMember(db, t24, a);
+  const t27 = await makeTrip(db, a, "The Maroon Masters", "2027-01-06", "2027-01-09");
+  const folder = (await db.query<{ v: { id: string; folderId: string }[] }>("select list_my_golf_trips($1) v", [a])).rows[0].v.find((r) => r.id === t27)!.folderId;
+  await db.query("select move_trip_into_folder($1,$2,$3)", [a, t24, folder]);
+  await db.query("select move_trip_out_of_folder($1,$2)", [a, t24]);
+  const owner = (await db.query<{ c: string }>("select f.created_by c from golf_trips t join trip_folders f on f.id=t.folder_id where t.id=$1", [t24])).rows[0].c;
+  assert.equal(owner, b);
+});
+
+test("retire: presses, GPS shots and card revisions on a retired trip are refused", async () => {
+  const db = await setup();
+  for (const f of ["golf_trip_scoring_realtime.sql", "golf_trip_scoring_submission.sql", "player_rounds.sql", "golf_trip_scoring_corrections.sql", "golf_trip_press.sql"]) await db.exec(sqlFile(f));
+  await db.exec("create table if not exists public.round_hole_shots(id uuid primary key default gen_random_uuid(), scope text not null, round_id uuid not null, profile_id uuid not null, hole int)");
+  await db.exec(sqlFile("trip_folders.sql"));
+  const has = async (t: string) => (await db.query("select 1 from pg_trigger g join pg_class r on r.oid=g.tgrelid where r.relname=$1 and g.tgname='refuse_retired_trip_write'", [t])).rows.length === 1;
+  for (const t of ["golf_trip_press_decisions", "round_hole_shots", "scorecard_submission_revisions"]) assert.equal(await has(t), true, t);
+  const a = await profile(db, "a");
+  const trip = await makeTrip(db, a, "Old Trip", "2024-03-01", "2024-03-03");
+  const round = (await db.query<{ id: string }>("select id from golf_trip_rounds where golf_trip_id=$1 limit 1", [trip])).rows[0].id;
+  await db.query("select delete_golf_trip($1,$2)", [a, trip]);
+  await assert.rejects(db.query("insert into round_hole_shots(scope,round_id,profile_id,hole) values('trip',$1,$2,1)", [round, a]), /trip_retired/);
+  await db.query("insert into round_hole_shots(scope,round_id,profile_id,hole) values('play',$1,$2,1)", [round, a]);
+});
+
 test("retire: every trip-linked table is frozen or a named exception", async () => {
   const db = await setup();
   await db.exec(sqlFile("trip_folders.sql"));
