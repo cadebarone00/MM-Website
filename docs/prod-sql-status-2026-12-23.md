@@ -123,3 +123,45 @@ What it reports, one row per file:
 ## Already installed: 156 files
 
 The first check found all of these files' own tables, columns and functions in production, so there is nothing to do for them. Examples are `golf_trips.sql`, `player_rounds.sql`, `invites_cleanup.sql`, `live_follows.sql`, `csuite_core.sql`, `account_bans.sql`, `app_releases.sql` and `gps_sim_rounds.sql`. The full list is the "installed" rows in `out/sql-install-results.csv`.
+
+## FINAL list after the second check (2026-12-23)
+
+The second check confirmed most "can't tell" files are live. What's NOT live and needed:
+
+**Batch 1: safe, only adds new things (no backup needed)**
+1. app_feedback.sql
+2. venue_places.sql (re-run; adds the 3 missing rating pieces)
+3. venue_place_savers.sql
+4. board_ad_schedule.sql
+5. profile_golf_bags.sql
+6. golf_trip_invite_link_member_visibility.sql
+7. golf_course_sketches.sql
+8. email_welcome_series.sql (sends nothing by itself)
+9. One line: `select cron.unschedule('push-reminders');` (an old duplicate timer; `balata-push-reminders` from push_reminders_cron.sql is the real one; reminders are de-duplicated, so nothing was ever sent twice)
+
+**Batch 2: trip scoring + attesting (back up first)** — the app's attester buttons need these
+10. golf_trip_group_initialization.sql
+11. golf_trip_attestation_setting.sql
+12. golf_trip_attestation_reader.sql
+13. golf_trip_attester_assignments.sql
+14. golf_trip_regroup.sql
+15. golf_trip_optional_attestation_submission.sql (also covers the putts rule from golf_trip_score_consistency)
+16. golf_trip_co_organizer_powers.sql (re-run so co-organizers get the new functions)
+
+**Batch 3: Tourneys** — submitting and attesting Tourney cards needs 17 and 18 today
+17. tournament_atomic_submission.sql
+18. tournament_atomic_attestation.sql
+19. tournament_score_locks.sql
+20. tournament_field_lock.sql (marks Tourney rounds that already have scores as started, which freezes their field)
+21. tournament_attestation_setting.sql
+
+**Batch 4: Leagues**
+22. league_score_operations.sql
+
+**Later**
+- trip_folders.sql: the other session's newest work (still changing), then re-run golf_trip_co_organizer_powers.sql.
+- signup_gate_apple_google.sql: right before the Apple/Google sign-in TestFlight build.
+
+**Skip:** maroon_theme_colors (old founding-tournament colour), golf_trip_score_consistency (covered by #15), every *_rollback / public_read_model_* file, live_hole_submissions, account_activation_enforcement, golf_trip_score_overrides, refund_unsettleable_mm_coin_bets. Partials join_codes / golf_trip_join_links / schema.sql are fine as they are (their missing pieces were removed on purpose).
+
+**Owner questions still open:** scoring_profile_atomic.sql (makes a League/Tourney submit fail if saving the profile copy fails: run or skip?), balata_hq_phase2.sql (turn on the HQ objectives/tasks board?).
