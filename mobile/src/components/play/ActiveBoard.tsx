@@ -8,7 +8,7 @@ import { showBoardEventBanner, type BoardEventChoice } from "@/lib/platform/boar
 import { comingUp, type DailyRow } from "@/lib/platform/dailyBoard";
 import { boardEventScores } from "@/lib/platform/boardEventScores";
 import type { WatchView } from "@/lib/platform/watchView";
-import { activeBoardAd, type BoardAds } from "@/lib/platform/boardAds";
+import { activeBoardAd, secondsToNextAdChange, type BoardAds } from "@/lib/platform/boardAds";
 import { router, useFocusEffect } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
@@ -55,6 +55,14 @@ type Upcoming = { id: string; scheduledAt: string; course: string | null; host: 
 type Look = { status: "loading" } | { status: "active"; round: Active } | { status: "upcoming"; round: Upcoming } | { status: "none" } | { status: "error"; why?: string };
 
 /** What the Play box shows: loading / error / no round / a round at some point (playBoxLook.ts). */
+
+/** Seconds from `now` (unix seconds) to the phone's next local midnight: when the event banner's "today" can change. */
+function secondsToMidnight(now: number): number {
+  const date = new Date(now * 1000);
+  const next = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
+  return (next.getTime() - date.getTime()) / 1000;
+}
+
 export type PlayBox = { status: "loading" } | { status: "error"; onRetry: () => void; why?: string } | { status: "none" } | { status: "round"; round: PlayBoxRound };
 export type PlayStats = { average: number | null; handicap: number | null | undefined; rounds: number | null };
 
@@ -107,7 +115,24 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
   const tripMatches = useBoardTripMatches(topEvent);
   const ads = useBoardAds();
   const [adClock, setAdClock] = useState(() => Date.now() / 1000);
-  useFocusEffect(useCallback(() => { const timer = setInterval(() => setAdClock(Date.now() / 1000), 1000); return () => clearInterval(timer); }, []));
+  // Wake up only when something on the side panels can change (owner 2026-12-22): the next sponsor slot, or midnight for
+  // the event banner's day. No sponsors and no event = no clock at all (it used to re-draw the whole board every second).
+  const adsRef = useRef(ads);
+  adsRef.current = ads;
+  const adKey = [...ads.left, ...ads.right].map((ad) => ad.seconds).join(",") + `|${ads.left.length}`;
+  const hasEvent = !!topEvent;
+  useFocusEffect(useCallback(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const tick = () => {
+      const now = Date.now() / 1000;
+      setAdClock(now);
+      const waits = [secondsToNextAdChange(adsRef.current.left, now), secondsToNextAdChange(adsRef.current.right, now), hasEvent ? secondsToMidnight(now) : null]
+        .filter((wait): wait is number => wait !== null);
+      if (waits.length) timer = setTimeout(tick, Math.max(0.25, Math.min(...waits)) * 1000 + 50);
+    };
+    tick();
+    return () => { if (timer) clearTimeout(timer); };
+  }, [adKey, hasEvent]));
   const teamColors = eventView?.kind === "trip" && Array.isArray(eventView.trip.setup.values.teamColors) ? eventView.trip.setup.values.teamColors : legacyBoard?.colors ?? [];
   const validColor = (value: unknown, fallback: string) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
   const baseSponsors = topEvent && showBoardEventBanner(topEvent, localDay(new Date(adClock * 1000))) ? {

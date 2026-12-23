@@ -29,3 +29,17 @@ export function activeBoardAd(ads: BoardAd[], seconds: number): BoardAd | null {
   for (const ad of ads) { if (at < ad.seconds) return ad; at -= ad.seconds; }
   return null;
 }
+
+/**
+ * Seconds until activeBoardAd's answer can next change: the next slot boundary in the loop (8s fallback panel, then each
+ * ad). Null when there are no ads, so the board needs no clock at all (owner 2026-12-22: no sponsors = no ticking).
+ */
+export function secondsToNextAdChange(ads: BoardAd[], seconds: number): number | null {
+  if (!ads.length) return null;
+  const total = 8 + ads.reduce((sum, ad) => sum + ad.seconds, 0);
+  const at = ((seconds % total) + total) % total;
+  let edge = 8;
+  if (at < edge) return edge - at;
+  for (const ad of ads) { edge += ad.seconds; if (at < edge) return edge - at; }
+  return total - at;
+}
