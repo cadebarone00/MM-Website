@@ -1,5 +1,6 @@
 import { memo, useRef, useState } from "react";
-import { KeyboardAvoidingView, PanResponder, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, PanResponder, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from "react-native-svg";

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { validateScoringAssignments, type ScoringAssignment } from "@/lib/platform/scoringAssignments";
 import { tripScoringFromJson, type TripRoundScoring, type TripScoringGroup } from "@/lib/platform/tripScoring";
 import { apiJson } from "~/lib/api.ts";

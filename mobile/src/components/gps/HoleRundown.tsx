@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import type { HoleCard } from "@/lib/platform/golfGps/shots/card";
 import type { ShotResult } from "@/lib/platform/playerRounds";
 import { stepStrokes } from "@/lib/platform/roundScoring";

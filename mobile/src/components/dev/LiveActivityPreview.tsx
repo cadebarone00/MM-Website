@@ -1,4 +1,5 @@
-import { Image, Pressable, StyleSheet, Text, View, type TextStyle } from "react-native";
+import { Image, Pressable, StyleSheet, View, type TextStyle } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { formatPoints, formatToPar, liveLeaderboard, LIVE_LOOKS, liveTeamText, matchMark, opponentLabel, pillStatus, resultTone, thruLabel } from "@/lib/notifications/format";
 import type { LiveRoundActivity } from "@/lib/notifications/types";
 import { colors, fonts, withAlpha } from "~/lib/theme.ts";

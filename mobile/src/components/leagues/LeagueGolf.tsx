@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import type { GameConfig } from "@/lib/platform/roundGames";
 import type { League } from "@/lib/platform/leagues";
 import { GroupGameView, LeaderboardView, PairsView, SkinsView, TeeTimesView } from "./LeagueViews.tsx";
@@ -27,7 +28,7 @@ export function LeagueGolf({ league, meId, isOrganizer, section, onSection, onCa
   return (
     <View>
       <View style={styles.pill} accessibilityRole="tablist" accessibilityLabel="Golf sections">
-        {sections.map((name) => <Pressable key={name} accessibilityRole="tab" accessibilityState={{ selected: tab === name }} onPress={() => onSection(name)} style={[styles.pillTab, tab === name && styles.pillTabOn]}>
+        {sections.map((name) => <Pressable key={name} accessibilityRole="tab" accessibilityState={{ selected: tab === name }} hitSlop={5} onPress={() => onSection(name)} style={[styles.pillTab, tab === name && styles.pillTabOn]}>
           <Text style={[styles.pillText, tab === name && styles.pillTextOn]} numberOfLines={1} adjustsFontSizeToFit>{name}</Text>
         </Pressable>)}
       </View>

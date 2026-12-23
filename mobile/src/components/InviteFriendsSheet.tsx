@@ -1,7 +1,8 @@
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import * as Haptics from "expo-haptics";
-import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
+import { Pressable, StyleSheet, Switch, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { minutesUntilRetry, type EventKind, type FriendInviteList, type InviteFriend } from "@/lib/platform/eventInvites";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";

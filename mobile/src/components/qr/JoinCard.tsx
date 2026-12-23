@@ -1,6 +1,7 @@
 import { BackButton } from "~/components/BackButton.tsx";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { SymbolView } from "expo-symbols";
 import type { EventQrKind, InvitableEvent } from "@/lib/platform/qrLinks";
 import { ScrollView } from "~/components/ScrollView.tsx";

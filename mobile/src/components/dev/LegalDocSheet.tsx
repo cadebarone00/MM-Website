@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { PRIVACY_TEXT, TERMS_TEXT } from "~/lib/legalDocs.ts";

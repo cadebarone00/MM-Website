@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import * as Haptics from "expo-haptics";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View, type KeyboardTypeOptions } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View, type KeyboardTypeOptions } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors, fonts, radius } from "~/lib/theme.ts";

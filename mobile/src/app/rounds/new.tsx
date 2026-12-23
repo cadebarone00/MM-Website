@@ -6,7 +6,8 @@ import * as Haptics from "expo-haptics";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
 import Svg, { Defs, Ellipse, RadialGradient, Stop } from "react-native-svg";
-import { ActivityIndicator, Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -755,7 +756,7 @@ const styles = StyleSheet.create({
   settingsTabActive: { backgroundColor: withAlpha(colors.cream, 0.06) },
   settingsTabGlass: { position: "absolute", top: 0, bottom: 0, left: 0, right: 0, borderRadius: 10, overflow: "hidden" },
   settingsTabPressed: { opacity: 0.7, transform: [{ scale: 0.97 }] },
-  settingsTabText: { fontFamily: fonts.semibold, fontSize: 15, color: withAlpha(colors.cream, 0.65) },
+  settingsTabText: { fontFamily: fonts.semibold, fontSize: 15, color: withAlpha(colors.cream, 0.7) },
   settingsTabTextActive: { fontFamily: fonts.bold, color: colors.cream },
   settingsTabGlow: { position: "absolute", bottom: 0, width: "75%", height: 5 },
   settingsHeading: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream, marginHorizontal: gutter, paddingTop: 8 },

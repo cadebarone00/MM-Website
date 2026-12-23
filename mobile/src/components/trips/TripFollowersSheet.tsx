@@ -1,5 +1,6 @@
 import { router } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { Avatar } from "~/components/Avatar.tsx";

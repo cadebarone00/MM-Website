@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { gameDef, type GameId } from "@/lib/platform/roundGames";
 import { GAME_GROUPS, playersLabel } from "@/lib/platform/roundSetupForm";
 import { colors, fonts, radius } from "~/lib/theme.ts";

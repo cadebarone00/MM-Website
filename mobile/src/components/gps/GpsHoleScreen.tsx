@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { CourseMapFeature } from "@/lib/platform/golfGps/courseMap/features";

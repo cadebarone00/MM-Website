@@ -1,7 +1,8 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { ScoreMark as SharedScoreMark } from "~/components/round/Leaderboard.tsx";
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+import { StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { GolfMatchPairing, GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
@@ -183,16 +184,16 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   markInner: { minWidth: 20, height: 20, alignItems: "center", justifyContent: "center" },
   strokeDot: { position: "absolute", top: 3, right: 2, width: 4, height: 4, borderRadius: 2, backgroundColor: colors.avatarGold },
   leadChip: { minWidth: 20, height: 20, paddingHorizontal: 3, borderRadius: 6, overflow: "hidden", backgroundColor: white(0.1), textAlign: "center", lineHeight: 20, fontFamily: fonts.bold, fontSize: 11, color: white(0.8) },
-  note: { marginTop: 6, fontFamily: fonts.semibold, fontSize: 12, lineHeight: 17, color: white(0.55) },
+  note: { marginTop: 6, fontFamily: fonts.semibold, fontSize: 12, lineHeight: 17, color: white(0.7) },
   chart: { position: "relative", overflow: "hidden" },
   grid: { position: "absolute", width: 1, backgroundColor: white(0.08) },
   midLine: { position: "absolute", height: 0, borderTopWidth: 1, borderStyle: "dashed", borderColor: white(0.35) },
   segment: { position: "absolute", height: 2, borderRadius: 1, backgroundColor: colors.avatarGold },
   dot: { position: "absolute", backgroundColor: colors.avatarGold, borderWidth: 2, borderColor: colors.page },
-  chartLabel: { position: "absolute", fontFamily: fonts.semibold, fontSize: 9, color: white(0.5) },
+  chartLabel: { position: "absolute", fontFamily: fonts.semibold, fontSize: 11, color: white(0.7) },
   chances: { flexDirection: "row", gap: 8, marginTop: 10 },
   chanceBox: { alignItems: "center", gap: 2, paddingVertical: 8, paddingHorizontal: 10, borderRadius: radius.control, backgroundColor: white(0.05) },
-  chanceLabel: { fontFamily: fonts.semibold, fontSize: 11, color: white(0.6) },
+  chanceLabel: { fontFamily: fonts.semibold, fontSize: 11, color: white(0.7) },
   chance: { fontFamily: fonts.bold, fontSize: 18, color: colors.white },
 });
 

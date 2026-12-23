@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { teeTimeLabel } from "@/lib/platform/codeTournaments";
 import {
   cardOf, gameCourse, groupOrder, leaderboard, PAIR_FORMATS, pairResults, pairsByPoints, SEGMENT_OPTIONS, skins, toParLabel, ungrouped,
@@ -214,5 +215,5 @@ const styles = StyleSheet.create({
   lineName: { flex: 1, fontFamily: fonts.semibold, fontSize: 15, color: colors.ink },
   lineValue: { fontFamily: fonts.bold, fontSize: 15, color: colors.page },
   muted: { color: colors.inkMuted, fontFamily: fonts.regular },
-  tag: { fontFamily: fonts.semibold, fontSize: 10, letterSpacing: 0.8, color: colors.gold },
+  tag: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.8, color: colors.gold },
 });

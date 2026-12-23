@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { roundStats } from "@/lib/profile/roundStats";
 import { formatHandicapIndex } from "@/lib/handicap/format";
 import { Avatar } from "~/components/Avatar.tsx";
@@ -74,6 +75,6 @@ const styles = StyleSheet.create({
   username: { fontFamily: fonts.regular, fontSize: 13, color: colors.avatarGold },
   stats: { flexDirection: "row", alignItems: "center", gap: 12 },
   stat: { alignItems: "center", gap: 4, minWidth: 30 },
-  statLabel: { fontFamily: fonts.semibold, fontSize: 10, color: colors.avatarGold },
+  statLabel: { fontFamily: fonts.semibold, fontSize: 11, color: colors.avatarGold },
   statValue: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
 });

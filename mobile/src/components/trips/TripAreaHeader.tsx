@@ -1,7 +1,8 @@
 import { BackButton } from "~/components/BackButton.tsx";
 ﻿import type { ReactNode } from "react";
 import { SymbolView } from "expo-symbols";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, spectralCapCenter } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 

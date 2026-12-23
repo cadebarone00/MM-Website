@@ -1,7 +1,8 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { apiJson } from "~/lib/api.ts";
 import { ALREADY_IN_ROUND, clearMyRoundToJoin } from "~/lib/clearMyRound.ts";
 import { inviteLine, type InviteSummary } from "~/lib/play.ts";

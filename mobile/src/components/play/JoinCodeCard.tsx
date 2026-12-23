@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { router } from "expo-router";
-import { Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from "react-native";
+import { Pressable, StyleSheet, TextInput, View, type StyleProp, type ViewStyle } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { tripJoinValueFromText } from "@/lib/platform/golfTripJoinLinks";
 import { JOIN_CODE_HINT, shownJoinCode, typedJoinCode } from "~/lib/play.ts";
 import { colors, fonts, minTap, radius } from "~/lib/theme.ts";

@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 
 /** Dev only: a sample of the standard 85% slide-up (the real iOS sheet): no X, drag down anywhere to close. */

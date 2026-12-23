@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
+import { ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { fonts } from "~/lib/theme.ts";
 
 // One number's width on the line wheel: room for the longest label ("+12.5") plus clear space either side (owner 2026-12-03).

@@ -1,7 +1,8 @@
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { SymbolView } from "expo-symbols";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import type { RibbonPost } from "@/lib/content/ribbon";
 import { assetUrl } from "~/lib/api.ts";
 import { cardAction } from "~/lib/range.ts";
@@ -33,7 +34,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.9 },
   videoTile: { alignItems: "center", justifyContent: "center", backgroundColor: colors.raised },
   text: { padding: 16, paddingBottom: 54, gap: 4 },
-  kicker: { fontFamily: fonts.semibold, fontSize: 10, letterSpacing: 1.4, color: colors.avatarGold },
+  kicker: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 1.4, color: colors.avatarGold },
   title: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 26, color: colors.cream },
   quick: { fontFamily: fonts.semibold, fontSize: 18, lineHeight: 24, color: colors.cream },
   summary: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 19, color: colors.boardInk },

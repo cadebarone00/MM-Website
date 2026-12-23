@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import type { FairwayResult, GreenResult, TripDraft } from "@/lib/platform/pastTripModel";
 import type { SheetRound } from "@/lib/platform/pastTripScoreRounds";
 import { colors, fonts, gutter, withAlpha, radius } from "~/lib/theme.ts";

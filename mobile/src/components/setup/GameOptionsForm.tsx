@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { allowsDoubles, gameDef, hasBonuses, stakeUnit, type GameId } from "@/lib/platform/roundGames";
 import { formatCompetes, type GameOptions } from "@/lib/platform/roundSetupForm";
 import { PillToggle } from "~/components/PillToggle.tsx";

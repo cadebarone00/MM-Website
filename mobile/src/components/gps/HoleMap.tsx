@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { PanResponder, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent, type PanResponderGestureState } from "react-native";
+import { PanResponder, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent, type PanResponderGestureState } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import Svg, { Circle, G, Line, Path, Text as SvgText } from "react-native-svg";
 import * as Location from "expo-location";
 import type { CourseMapFeature } from "@/lib/platform/golfGps/courseMap/features";

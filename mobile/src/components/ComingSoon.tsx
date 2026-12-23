@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 
 /** Placeholder for a tab that hasn't been rebuilt natively yet. */

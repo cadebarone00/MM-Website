@@ -8,7 +8,8 @@ import { BackButton } from "~/components/BackButton.tsx";
 import { TripAreaHeader } from "./TripAreaHeader.tsx";
 import { SimPillSlot } from "~/components/dev/SimulatorShell.tsx";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AccessibilityInfo, Alert, Animated, AppState, Easing, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { AccessibilityInfo, Alert, Animated, AppState, Easing, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import * as Haptics from "expo-haptics";
 import { ScrollView } from "~/components/ScrollView.tsx";
@@ -936,7 +937,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   boxNameLeft: { textAlign: "right" },
   boxNameRight: { textAlign: "left" },
   small: { fontFamily: fonts.regular, fontSize: 12, color: colors.boardInk },
-  empty: { fontFamily: fonts.regular, fontSize: 13, color: withAlpha(colors.white, 0.45) },
+  empty: { fontFamily: fonts.regular, fontSize: 13, color: withAlpha(colors.white, 0.62) },
   sheet: { position: "absolute", left: 0, right: 0, bottom: 0, borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card, borderTopWidth: lift.goldWidth, borderColor: lift.goldLine, backgroundColor: colors.boardTop, paddingHorizontal: gutter, paddingBottom: 24, overflow: "hidden" },
   sheetGlowLayer: { position: "absolute", left: 0, right: 0, top: 0, height: 110, overflow: "hidden" },
   sheetGlow: { position: "absolute", top: 0, bottom: 0, left: 0, right: 0 },
@@ -991,7 +992,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   statLineRule: { borderTopWidth: 1, borderTopColor: withAlpha(colors.white, 0.08) },
   statLabel: { flexShrink: 1, fontFamily: fonts.regular, fontSize: 14, color: colors.cream },
   statValue: { fontFamily: fonts.semibold, fontSize: 14, color: colors.white },
-  rowStat: { fontFamily: fonts.regular, fontSize: 11, color: withAlpha(colors.cream, 0.6) },
+  rowStat: { fontFamily: fonts.regular, fontSize: 11, color: withAlpha(colors.cream, 0.7) },
   teamTabs: { flexDirection: "row", gap: 8, marginBottom: 8 },
   teamTab: { flex: 1, minHeight: 40, justifyContent: "center", borderWidth: 1, borderColor: colors.boardBorder, borderRadius: radius.pill },
   playerColumn: { flex: 1, minWidth: 0, gap: 4 },

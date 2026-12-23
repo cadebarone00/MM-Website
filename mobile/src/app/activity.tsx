@@ -1,7 +1,8 @@
 import { useCallback, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { Pressable, RefreshControl, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { postedAgo } from "@/lib/feed/feedPosts";
@@ -87,5 +88,5 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   title: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   label: { marginTop: 2, fontFamily: fonts.regular, fontSize: 13, color: withAlpha(colors.cream, 0.65) },
-  when: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.cream, 0.5) },
+  when: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.cream, 0.62) },
 });

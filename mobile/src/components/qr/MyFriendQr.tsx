@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { QrCode } from "~/components/qr/QrCode.tsx";
 import { apiJson } from "~/lib/api.ts";
 import { colors, fonts } from "~/lib/theme.ts";

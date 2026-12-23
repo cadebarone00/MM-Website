@@ -1,6 +1,7 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { roundDay } from "@/lib/platform/golfTab";
 import type { GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
 import { GAMES, gameDef, type GameId, type GameResult } from "@/lib/platform/roundGames";

@@ -1,5 +1,6 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { toParLabel, type LiveRound } from "@/lib/platform/liveRounds";
 import { Avatar } from "~/components/Avatar.tsx";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";

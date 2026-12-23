@@ -1,7 +1,8 @@
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors, fonts, gutter } from "~/lib/theme.ts";

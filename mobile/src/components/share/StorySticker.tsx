@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { BalataLogo } from "~/components/BalataLogo.tsx";
 import { fonts } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
@@ -74,7 +75,7 @@ const styles = StyleSheet.create({
   stripeHalf: { flex: 1 },
   body: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12, alignItems: "center" },
   eyebrow: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.6, textAlign: "center" },
-  caps: { fontFamily: fonts.semibold, fontSize: 10, letterSpacing: 1.2, marginTop: 2 },
+  caps: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 1.2, marginTop: 2 },
   date: { fontFamily: fonts.regular, fontSize: 14, color: white(0.72), textAlign: "center", marginTop: 2 },
   matchRow: { flexDirection: "row", alignItems: "center", alignSelf: "stretch", marginTop: 14, gap: 10 },
   side: { flex: 1, minWidth: 0 },
@@ -88,6 +89,6 @@ const styles = StyleSheet.create({
   teamScoreLost: { color: white(0.6) },
   verdict: { fontFamily: fonts.semibold, fontSize: 15, marginTop: 10 },
   footer: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 2, marginTop: 14 },
-  footerWords: { color: white(0.75), fontFamily: fonts.regular, fontSize: 10 },
+  footerWords: { color: white(0.75), fontFamily: fonts.regular, fontSize: 11 },
   footerLogo: { width: 60, height: 20, marginHorizontal: -6, opacity: 0.85 },
 });

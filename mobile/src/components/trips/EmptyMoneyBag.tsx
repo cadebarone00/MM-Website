@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from "react";
-import { Animated, Easing, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import Svg, { Circle, Ellipse, Path } from "react-native-svg";
 import { BallMarker } from "~/components/BallMarker.tsx";
 import { colors, fonts } from "~/lib/theme.ts";

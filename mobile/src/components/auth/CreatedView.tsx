@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import * as Haptics from "expo-haptics";
-import { Animated, Easing, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BalataLogo } from "~/components/BalataLogo.tsx";
 import { Button } from "~/components/Button.tsx";

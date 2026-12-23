@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Text } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { DynamicIsland, LockScreen, type IslandMode } from "~/components/dev/LiveActivityPreview.tsx";
 import { SimButton, SimRow, SimulatorShell } from "~/components/dev/SimulatorShell.tsx";
 import { TripPage } from "~/app/trips/[id].tsx";

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import * as SecureStore from "expo-secure-store";
@@ -8,7 +9,7 @@ import { SymbolView } from "expo-symbols";
 import { coachStops } from "@/lib/platform/coachMarks";
 import { TIPS_SEEN_KEY, hasSeen, markSeen } from "@/lib/platform/tripTour";
 import { apiRaw } from "~/lib/api.ts";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius, withAlpha } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
 /** The phone's own storage, in the shape the shared seen-flags use (website: localStorage). */
@@ -166,20 +167,20 @@ function PromptSheet({ visits, onSubmit, onClose }: { visits: Visit[]; onSubmit:
   );
 }
 
-/** The rating sheet's own colors: deep golf green + gold (owner 2026-12-13), the same in both looks. */
-const GREEN = "#0F3D2C", GREEN_LIGHT = "#165239", GOLD = "#D6B879", CREAM = "#FBF8F1";
+/** The rating sheet's own colors: deep golf green + brass gold (owner 2026-12-13), the same in both looks, from the green palette tokens. */
+const GREEN = defaultColors.page, GREEN_LIGHT = defaultColors.raised, GOLD = defaultColors.gold, CREAM = defaultColors.cream;
 const rate = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" },
-  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: GREEN, borderTopWidth: 1, borderLeftWidth: 1, borderRightWidth: 1, borderColor: "rgba(214,184,121,0.55)", paddingHorizontal: gutter, paddingBottom: 34, gap: 12 },
+  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: GREEN, borderTopWidth: 1, borderLeftWidth: 1, borderRightWidth: 1, borderColor: withAlpha(GOLD, 0.55), paddingHorizontal: gutter, paddingBottom: 34, gap: 12 },
   grabZone: { alignSelf: "center", paddingVertical: 8, paddingHorizontal: 20 },
-  grabber: { width: 40, height: 5, borderRadius: 3, backgroundColor: "rgba(214,184,121,0.6)" },
+  grabber: { width: 40, height: 5, borderRadius: 3, backgroundColor: withAlpha(GOLD, 0.6) },
   title: { fontFamily: fonts.bold, fontSize: 26, lineHeight: 31, color: GOLD },
   subtitle: { marginTop: -6, fontFamily: fonts.semibold, fontSize: 18, color: CREAM },
-  placeRow: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 4, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(214,184,121,0.45)" },
+  placeRow: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 4, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(GOLD, 0.45) },
   placeName: { fontFamily: fonts.bold, fontSize: 20, color: CREAM },
-  small: { fontFamily: fonts.regular, fontSize: 14, color: "rgba(251,248,241,0.72)" },
+  small: { fontFamily: fonts.regular, fontSize: 14, color: withAlpha(CREAM, 0.72) },
   count: { fontFamily: fonts.semibold, fontSize: 14, color: GOLD },
-  field: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 50, paddingHorizontal: 14, borderRadius: radius.control, borderWidth: 1, borderColor: "rgba(214,184,121,0.6)", backgroundColor: GREEN_LIGHT },
+  field: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 50, paddingHorizontal: 14, borderRadius: radius.control, borderWidth: 1, borderColor: withAlpha(GOLD, 0.6), backgroundColor: GREEN_LIGHT },
   review: { minHeight: 76, alignItems: "flex-start", paddingTop: 14 },
   fieldText: { flex: 1, fontFamily: fonts.semibold, fontSize: 16, color: CREAM },
   soon: { opacity: 0.6 },
@@ -191,7 +192,7 @@ const rate = StyleSheet.create({
   skipText: { fontFamily: fonts.bold, fontSize: 16, color: GOLD },
   submit: { flex: 1, minHeight: minTap, borderRadius: radius.pill, backgroundColor: GOLD, alignItems: "center", justifyContent: "center" },
   submitText: { fontFamily: fonts.bold, fontSize: 16, color: GREEN },
-  error: { fontFamily: fonts.regular, fontSize: 14, color: "#FFB4A8" },
+  error: { fontFamily: fonts.regular, fontSize: 14, color: defaultColors.errorOnMaroon },
 });
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({

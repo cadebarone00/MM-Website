@@ -1,6 +1,7 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { correctionView, type TripCorrections } from "@/lib/platform/tripCorrections";

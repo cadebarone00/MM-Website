@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { minusSign } from "~/lib/playBoxLook.ts";
-import { AppState, StyleSheet, Text, View } from "react-native";
+import { AppState, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import type { CountingResult } from "@/lib/platform/countingScores";
 import type { TeamWin } from "@/lib/platform/teamWin";
 import { halves } from "@/lib/platform/bigBoard";

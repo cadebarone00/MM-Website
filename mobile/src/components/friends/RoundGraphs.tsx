@@ -1,5 +1,6 @@
 import { Fragment, useId, useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import Svg, { Defs, Line, LinearGradient, Path, Rect, Stop, Text as SvgText } from "react-native-svg";
 import type { LiveRoundHole } from "@/lib/platform/liveRounds";
 
@@ -62,10 +63,10 @@ export function RoundGraphs({ holes, parsKnown }: { holes: LiveRoundHole[]; pars
           if (h.strokes === null || !h.par) return null;
           const diff = h.strokes - h.par, size = Math.abs(diff) / extremes * barRange;
           const barY = diff > 0 ? base - size : base;
-          return <Fragment key={i}><Rect x={x(i) - barWidth / 2} y={diff === 0 ? base - 1.5 : barY} width={barWidth} height={diff === 0 ? 3 : size} rx="2.5" fill={diff < 0 ? `url(#${id}green)` : diff > 0 ? `url(#${id}red)` : GOLD} /><SvgText x={x(i)} y={diff > 0 ? barY - 7 : diff < 0 ? base + size + 13 : base - 8} textAnchor="middle" fill={INK} fontSize="9">{h.strokes}</SvgText></Fragment>;
+          return <Fragment key={i}><Rect x={x(i) - barWidth / 2} y={diff === 0 ? base - 1.5 : barY} width={barWidth} height={diff === 0 ? 3 : size} rx="2.5" fill={diff < 0 ? `url(#${id}green)` : diff > 0 ? `url(#${id}red)` : GOLD} /><SvgText x={x(i)} y={diff > 0 ? barY - 7 : diff < 0 ? base + size + 13 : base - 8} textAnchor="middle" fill={INK} fontSize="11">{h.strokes}</SvgText></Fragment>;
         })}
         {[0, 4, 8, 13, 17].map(i => <SvgText key={i} x={x(i)} y="204" textAnchor="middle" fill={MUTED} fontSize="11">{holes[i]?.hole ?? i + 1}</SvgText>)}
-        <SvgText x={(L + R) / 2} y="223" textAnchor="middle" fill={MUTED} fontSize="10">Hole</SvgText>
+        <SvgText x={(L + R) / 2} y="223" textAnchor="middle" fill={MUTED} fontSize="11">Hole</SvgText>
       </Svg>
       <View style={styles.legend}><View style={styles.legendItem}><View style={[styles.dot, { backgroundColor: GREEN }]} /><Text style={styles.legendText}>Under par</Text></View><View style={styles.legendItem}><View style={[styles.dot, { backgroundColor: GOLD }]} /><Text style={styles.legendText}>Even</Text></View><View style={styles.legendItem}><View style={[styles.dot, { backgroundColor: RED }]} /><Text style={styles.legendText}>Over par</Text></View></View>
       {graph === "scoring" && !last && <Text style={styles.note}>Score the first hole to start the line.</Text>}
@@ -91,7 +92,7 @@ const styles = StyleSheet.create({
   legend: { flexDirection: "row", justifyContent: "center", gap: 16, marginTop: 12, flexWrap: "wrap" },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 5 },
   dot: { width: 4, height: 4, borderRadius: 2 },
-  legendText: { color: MUTED, fontSize: 10 },
+  legendText: { color: MUTED, fontSize: 11 },
   note: { color: MUTED, fontSize: 11, lineHeight: 17, marginTop: 10 },
   empty: { minHeight: 180, justifyContent: "center", alignItems: "center" },
 });

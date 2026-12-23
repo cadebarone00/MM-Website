@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { LoadingScreen } from "~/components/LoadingScreen.tsx";
 import { ChristmasLanding } from "~/components/dev/ChristmasLanding.tsx";
 import { appTheme, colors, fonts, radius } from "~/lib/theme.ts";

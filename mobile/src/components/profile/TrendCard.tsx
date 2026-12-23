@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import * as Haptics from "expo-haptics";
-import { Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+import { Platform, Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { pnlTotal, TREND_STATS, trendAxis, trendBestWorst, trendPoints, type TrendMoney, type TrendPoint, type TrendRound, type TrendStat } from "@/lib/profile/roundTrend";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
@@ -130,7 +131,7 @@ const styles = StyleSheet.create({
   dot: { position: "absolute", width: 10, height: 10, borderRadius: 5, backgroundColor: colors.page, borderWidth: 2, borderColor: colors.goldBright },
   dotOn: { backgroundColor: colors.goldBright },
   tick: { position: "absolute", left: 0, right: 0, height: 16, flexDirection: "row", alignItems: "center" },
-  tickText: { width: 44, paddingRight: 6, textAlign: "right", fontFamily: fonts.regular, fontSize: 11, color: withAlpha(colors.cream, 0.6) },
+  tickText: { width: 44, paddingRight: 6, textAlign: "right", fontFamily: fonts.regular, fontSize: 11, color: withAlpha(colors.cream, 0.7) },
   grid: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: withAlpha(colors.cream, 0.15) },
   bestWorst: { flexDirection: "row", justifyContent: "space-between" },
   bwText: { fontFamily: fonts.regular, fontSize: 13, color: withAlpha(colors.cream, 0.7) },

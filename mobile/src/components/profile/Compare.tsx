@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SymbolView } from "expo-symbols";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { COMPARE_DEFAULT, COMPARE_METRICS } from "@/lib/profile/compareMetrics";
 import type { RoundStats } from "@/lib/profile/roundStats";
 import { apiJson } from "~/lib/api.ts";

@@ -1,7 +1,8 @@
 import { BackButton } from "~/components/BackButton.tsx";
 import { useState, type ReactNode } from "react";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { Avatar } from "./Avatar.tsx";
 import { GlassBacking, glassGoldTint, useGlass } from "~/components/Glass.tsx";
 import { colors, fonts, minTap, radius } from "~/lib/theme.ts";

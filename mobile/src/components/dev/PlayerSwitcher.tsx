@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
-import { Animated, PanResponder, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Animated, PanResponder, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, fonts, withAlpha, radius } from "~/lib/theme.ts";
 

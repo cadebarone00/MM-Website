@@ -4,7 +4,8 @@ import { LiftedBox } from "~/components/LiftedBox.tsx";
 import * as Haptics from "expo-haptics";
 import { SymbolView } from "expo-symbols";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Alert, LayoutAnimation, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, LayoutAnimation, PanResponder, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { playOrder, trackedStats, type TrackedStats } from "@/lib/platform/personalRound";
@@ -225,7 +226,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
             {holes.map((h) => {
               const filled = me?.strokes[h] != null;
               return (
-                <Pressable key={h} accessibilityRole="button" accessibilityLabel={`Hole ${h + 1}${holeAlert(h) ? ", game pick missing" : ""}`} accessibilityState={{ selected: h === hole }}
+                <Pressable hitSlop={1} key={h} accessibilityRole="button" accessibilityLabel={`Hole ${h + 1}${holeAlert(h) ? ", game pick missing" : ""}`} accessibilityState={{ selected: h === hole }}
                   onPress={() => go(h)} style={[styles.chip, filled && styles.chipFilled, h === hole && styles.chipActive, fillStats && missingStats.includes(h) && styles.chipStats, holeAlert(h) && styles.chipAlert, showMissing && missingScores.includes(h) && styles.chipAlert]}>
                   <Text style={[styles.chipText, filled && styles.chipTextFilled]}>{h + 1}</Text>
                 </Pressable>
@@ -259,7 +260,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
                 <Text style={styles.statRowLabel}>Putts</Text>
                 <View style={styles.putts}>
                   {PUTT_CHOICES.map((value) => (
-                    <Pressable key={value} accessibilityRole="button" accessibilityLabel={`${puttLabel(value)} putts`} accessibilityState={{ selected: myStats.putts[hole] === value }} disabled={locked}
+                    <Pressable hitSlop={2} key={value} accessibilityRole="button" accessibilityLabel={`${puttLabel(value)} putts`} accessibilityState={{ selected: myStats.putts[hole] === value }} disabled={locked}
                       onPress={() => { pick(); setStat({ putts: myStats.putts[hole] === value ? null : value }); }} style={[styles.putt, myStats.putts[hole] === value && styles.puttOn]}>
                       <Text style={[styles.puttText, myStats.putts[hole] === value && styles.puttTextOn]}>{puttLabel(value)}</Text>
                     </Pressable>
@@ -388,19 +389,19 @@ export function Compass({ label: text, value, onChange, disabled, enabled = true
   ];
   const miss = value !== null && value !== "center";
   return <View onTouchStart={onTouch} style={styles.shotScroll}><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shotChoices}>
-    {!expanded && enabled && <Pressable accessibilityRole="button" accessibilityLabel={text + " hit"} accessibilityState={{ selected: value === "center", disabled }} disabled={disabled}
+    {!expanded && enabled && <Pressable hitSlop={2} accessibilityRole="button" accessibilityLabel={text + " hit"} accessibilityState={{ selected: value === "center", disabled }} disabled={disabled}
       onPress={() => { pick(); animate(); setExpanded(false); onChange(value === "center" ? null : "center"); }} style={[styles.putt, value === "center" && styles.puttOn, disabled && styles.off]}>
       <Text style={[styles.puttText, value === "center" && styles.puttTextOn]}>{"\u2713"}</Text>
     </Pressable>}
-    {!expanded && <Pressable accessibilityRole="button" accessibilityLabel={text + (miss ? " missed " + arrows.find(item => item.direction === value)?.name : " missed") + ", choose direction"} accessibilityState={{ selected: miss, expanded, disabled }} disabled={disabled}
+    {!expanded && <Pressable hitSlop={2} accessibilityRole="button" accessibilityLabel={text + (miss ? " missed " + arrows.find(item => item.direction === value)?.name : " missed") + ", choose direction"} accessibilityState={{ selected: miss, expanded, disabled }} disabled={disabled}
       onPress={() => { pick(); animate(); setExpanded(!expanded); }} style={[styles.putt, (miss || penalty?.selected) && styles.shotMiss, disabled && styles.off]}>
       <Text style={[styles.puttText, (miss || penalty?.selected) && styles.shotMissText]}>{miss ? arrows.find(item => item.direction === value)?.symbol : "X"}</Text>
     </Pressable>}
-    {enabled && expanded && arrows.map(item => <Pressable key={item.direction} accessibilityRole="button" accessibilityLabel={text + " missed " + item.name} accessibilityState={{ selected: value === item.direction, disabled }} disabled={disabled}
+    {enabled && expanded && arrows.map(item => <Pressable hitSlop={2} key={item.direction} accessibilityRole="button" accessibilityLabel={text + " missed " + item.name} accessibilityState={{ selected: value === item.direction, disabled }} disabled={disabled}
       onPress={() => { pick(); animate(); onChange(item.direction); setExpanded(false); }} style={[styles.putt, value === item.direction && styles.shotMiss, disabled && styles.off]}>
       <Text style={[styles.puttText, value === item.direction && styles.shotMissText]}>{item.symbol}</Text>
     </Pressable>)}
-    {expanded && penalty && <Pressable accessibilityRole="button" accessibilityLabel={text + " penalty"} accessibilityState={{ selected: penalty.selected, disabled }} disabled={disabled}
+    {expanded && penalty && <Pressable hitSlop={2} accessibilityRole="button" accessibilityLabel={text + " penalty"} accessibilityState={{ selected: penalty.selected, disabled }} disabled={disabled}
       onPress={() => { pick(); animate(); penalty.onToggle(); setExpanded(false); }} style={[styles.putt, penalty.selected && styles.shotMiss, disabled && styles.off]}>
       <Text style={[styles.penText, penalty.selected && styles.shotMissText]}>PEN</Text>
     </Pressable>}
@@ -438,7 +439,7 @@ const makeScoringStyles = (theme: typeof colors) => {
   cardPillText: { fontFamily: fonts.bold, fontSize: 14, letterSpacing: 0.8, color: colors.avatarGold },
   scoreboard: { flexDirection: "row", minHeight: 94, overflow: "hidden", borderRadius: radius.control, borderWidth: 1, borderColor: colors.boardBorder, backgroundColor: colors.boardBottom, elevation: 4 },
   boardScore: { width: 82, paddingVertical: 6, alignItems: "center", justifyContent: "center", backgroundColor: colors.boardTop, borderLeftWidth: 1, borderColor: withAlpha(colors.avatarGold, 0.3) },
-  boardLabel: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 1, color: colors.avatarGold },
+  boardLabel: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: colors.avatarGold },
   boardScoreValue: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 34, color: colors.sheetNumber },
   boardThru: { fontFamily: fonts.bold, fontSize: 11, color: colors.sheetDetail },
   boardHole: { flex: 1, alignItems: "flex-start", justifyContent: "center", paddingVertical: 6, paddingLeft: 16 },
@@ -448,9 +449,9 @@ const makeScoringStyles = (theme: typeof colors) => {
   boardStats: { flexDirection: "row", alignItems: "center" },
   boardStatColumn: { minWidth: 31, paddingHorizontal: 4, alignItems: "center" },
   boardStatDivider: { borderLeftWidth: StyleSheet.hairlineWidth, borderColor: colors.tripLineFaint },
-  boardStatLabel: { fontFamily: fonts.bold, fontSize: 8, color: colors.avatarGold },
-  boardStatValue: { fontFamily: fonts.bold, fontSize: 11, color: colors.cream },
-  boardStat: { fontFamily: fonts.semibold, fontSize: 10, color: colors.tripMuted },
+  boardStatLabel: { fontFamily: fonts.bold, fontSize: 11, color: colors.avatarGold },
+  boardStatValue: { fontFamily: fonts.bold, fontSize: 13, color: colors.cream },
+  boardStat: { fontFamily: fonts.semibold, fontSize: 11, color: colors.tripMuted },
   boardPositionValue: { fontFamily: fonts.bold, fontSize: 23, color: colors.sheetNumber },
   holeHeader: { flexDirection: "row", alignItems: "center", marginTop: 6 },
   stat: { flex: 1, alignItems: "center" },
@@ -473,7 +474,7 @@ const makeScoringStyles = (theme: typeof colors) => {
   scoreCard: { width: "100%", flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
   scoreCardSolo: { width: "100%" },
   scoreLabel: { flex: 1, minWidth: 0, fontFamily: fonts.bold, fontSize: 23, letterSpacing: 0.3, color: colors.sheetInk },
-  stepper: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
+  stepper: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
   stepButton: { width: 40, height: 40, borderRadius: 10, backgroundColor: colors.control, alignItems: "center", justifyContent: "center" },
   stepText: { fontFamily: fonts.bold, fontSize: 25, lineHeight: 28, textAlign: "center", includeFontPadding: false, transform: [{ translateY: 4 }], textShadowColor: colors.sheetInk, textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 0.3, color: colors.sheetInk },
   strokes: { minWidth: 44, textAlign: "center", fontFamily: fonts.bold, fontSize: 24, color: colors.sheetInk, fontVariant: ["lining-nums", "tabular-nums"] },
@@ -511,7 +512,7 @@ const makeScoringStyles = (theme: typeof colors) => {
   penColumn: { width: 40, alignItems: "center", gap: 6 },
   penButtons: { flexDirection: "row", gap: 8 },
   penButton: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.sheetLine, backgroundColor: withAlpha(colors.white, 0.22) },
-  penText: { fontFamily: fonts.bold, fontSize: 10, color: colors.sheetInk },
+  penText: { fontFamily: fonts.bold, fontSize: 11, color: colors.sheetInk },
   hint: { textAlign: "center", fontFamily: fonts.regular, fontSize: 13, color: colors.sheetMuted },
   next: { alignSelf: "center", width: "74%", height: 46, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: colors.control },
   nextText: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },

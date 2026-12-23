@@ -1,4 +1,5 @@
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, TextInput, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { STANDARD_STABLEFORD } from "@/lib/platform/roundSetupForm";
 import { PillToggle } from "~/components/PillToggle.tsx";
 import { colors, fonts, radius } from "~/lib/theme.ts";

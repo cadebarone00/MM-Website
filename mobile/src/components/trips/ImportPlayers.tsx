@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AppleStepper } from "~/components/AppleStepper.tsx";
-import { Animated, LayoutAnimation, PanResponder, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Animated, LayoutAnimation, PanResponder, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { SymbolView } from "expo-symbols";
 import * as Haptics from "expo-haptics";
 import type { TripDraft } from "@/lib/platform/pastTripModel";
@@ -310,7 +311,7 @@ const styles = StyleSheet.create({
   list: { gap: 6 },
   card: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 6, paddingHorizontal: 7, borderRadius: radius.close, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
   cardName: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
-  cardHandle: { fontFamily: fonts.regular, fontSize: 10, color: colors.boardInk },
+  cardHandle: { fontFamily: fonts.regular, fontSize: 11, color: colors.boardInk },
   hcp: { width: 36, height: 26, paddingHorizontal: 2, paddingVertical: 0, borderRadius: 6, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.inputOnMaroon, color: colors.cream, fontFamily: fonts.regular, fontSize: 12, textAlign: "center" },
   remove: { fontFamily: fonts.bold, fontSize: 16, color: colors.errorOnMaroon },
   gap: {},

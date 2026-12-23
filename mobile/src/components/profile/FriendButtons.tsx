@@ -1,7 +1,8 @@
 import { useState } from "react";
 import * as Haptics from "expo-haptics";
 import { SymbolView } from "expo-symbols";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { befriend, friendLabel, unfriend, type Relation } from "~/lib/friends.ts";
 import { colors, fonts, radius, withAlpha } from "~/lib/theme.ts";
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { HoldMenu, holdMenusBuilt } from "~/components/HoldMenu.tsx";
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { DM_MAX_LENGTH, type DmMessage, type DmThread } from "@/lib/platform/directMessages";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { apiJson } from "~/lib/api.ts";

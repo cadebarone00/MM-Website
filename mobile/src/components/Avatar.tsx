@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Image } from "expo-image";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { initials } from "@/lib/platform/startRoundView";
 import { colors, fonts } from "~/lib/theme.ts";
 

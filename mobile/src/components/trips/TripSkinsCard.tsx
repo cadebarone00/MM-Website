@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { initialsOf, skinsTotals, type SkinsCard } from "@/lib/platform/tripSkins";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, radius, withAlpha } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
@@ -70,7 +71,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   nine: { flexDirection: "row", gap: 3 },
   hole: { flex: 1, aspectRatio: 0.8, borderRadius: 6, alignItems: "center", justifyContent: "center", backgroundColor: withAlpha(colors.white, 0.06) },
   holeWon: { backgroundColor: colors.goldBright },
-  holeNumber: { fontFamily: fonts.regular, fontSize: 9, color: colors.boardInk, opacity: 0.8 },
+  holeNumber: { fontFamily: fonts.regular, fontSize: 11, color: colors.boardInk, opacity: 0.8 },
   holeMark: { fontFamily: fonts.bold, fontSize: 12, color: colors.cream },
   holeTextWon: { color: colors.page, opacity: 1 },
   dots: { flexDirection: "row", justifyContent: "center", gap: 6 },

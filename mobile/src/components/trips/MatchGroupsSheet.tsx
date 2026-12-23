@@ -1,6 +1,7 @@
 import { useContext, useMemo, useRef, useState, type ComponentRef } from "react";
 import * as Haptics from "expo-haptics";
-import { Alert, Animated, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Animated, PanResponder, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { SheetDragContext } from "~/components/dragToClose.ts";
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { roundDay } from "@/lib/platform/golfTab";

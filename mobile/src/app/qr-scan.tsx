@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { router } from "expo-router";
 import { requireOptionalNativeModule } from "expo";
 import { SafeAreaView } from "react-native-safe-area-context";

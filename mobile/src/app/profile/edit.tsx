@@ -7,7 +7,8 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { showActionSheet } from "~/lib/actionSheet";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { RoundsVisibility } from "@/lib/platform/playerRoundsPrivacy";
@@ -386,7 +387,7 @@ const styles = StyleSheet.create({
   engagePillOn: { backgroundColor: colors.cream, borderColor: colors.cream },
   engagePillText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   engagePillTextOn: { color: colors.page },
-  engageNote: { fontFamily: fonts.regular, fontSize: 13, color: withAlpha(colors.cream, 0.6) },
+  engageNote: { fontFamily: fonts.regular, fontSize: 13, color: withAlpha(colors.cream, 0.62) },
   error: { marginTop: 12, fontFamily: fonts.regular, fontSize: 14, color: colors.errorOnMaroon },
   sheet: { flex: 1, padding: gutter, gap: 6, backgroundColor: colors.page },
   sheetTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 },

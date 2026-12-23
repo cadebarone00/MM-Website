@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { competitionRundown, locksOnTurnOn, type Rundown } from "@/lib/platform/competitionLock";

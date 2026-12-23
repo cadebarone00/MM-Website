@@ -1,7 +1,8 @@
 import { useState } from "react";
 import * as Haptics from "expo-haptics";
 import { SymbolView, type SFSymbol } from "expo-symbols";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Avatar } from "~/components/Avatar.tsx";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
@@ -227,7 +228,7 @@ const styles = StyleSheet.create({
   face: { borderRadius: 15, borderWidth: 2, borderColor: withAlpha(colors.black, 0.35) },
   faceOverlap: { marginLeft: -10 },
   more: { width: 30, height: 30, alignItems: "center", justifyContent: "center", backgroundColor: withAlpha(colors.ink, 0.85), paddingHorizontal: 3 },
-  moreText: { fontFamily: fonts.bold, fontSize: 10, color: colors.white },
+  moreText: { fontFamily: fonts.bold, fontSize: 11, color: colors.white },
   count: { flex: 1, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.8, color: colors.white },
   noticeTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   spacer: { flex: 1, minHeight: 8 },

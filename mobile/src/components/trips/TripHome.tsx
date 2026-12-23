@@ -1,12 +1,14 @@
 import { minusSign } from "~/lib/playBoxLook.ts";
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { MatchGroupsSheet } from "./MatchGroupsSheet.tsx";
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Button } from "~/components/Button.tsx";
 import { router } from "expo-router";
 import { HoldMenu, type HoldAction } from "~/components/HoldMenu.tsx";
 import { toParLabel } from "@/lib/platform/teamWin";
 import { teamStrokesLabel, type TeamStrokesShown } from "@/lib/platform/tripResults/preview";
-import { Linking, Pressable, StyleSheet, Text, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { Linking, Pressable, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
@@ -50,6 +52,9 @@ import { TeamGrip, type DropTeam } from "./TeamDrag.tsx";
 import { FadeLine, GoldBox } from "./GoldBox.tsx";
 import { teamsAreSaved } from "@/lib/platform/teamsSaved";
 import { teamPaint, type TeamPaint } from "./teamPaint.ts";
+import { ChampionBox } from "./TripArrival.tsx";
+import { arrivalView } from "~/lib/tripArrival.ts";
+import { localDate } from "@/lib/platform/liveRoundDay";
 
 /**
  * Trip Home (project_specs.md Golf Trips part 2c), drawn from the shared lib/platform/tripHome.ts view: the maroon head
@@ -105,6 +110,12 @@ export function TripHome({ view, invite, setup, basis, playerStats = false, trip
       ...(roleActionsFor?.(player.name) ?? []),
     ];
   };
+  // After the last round (owner 2026-12-22, Impeccable critique F1): the golf box shows the champions and the final score
+  // with "See results" (the Golf tab), instead of "No rounds scheduled yet".
+  const finished = useMemo(() => {
+    const a = arrivalView(view, localDate(new Date()));
+    return a.phase === "after" && view.golf.state === "none" && a.champion ? a : null;
+  }, [view]);
   return (
     <PlayerMenu.Provider value={playerActions}>
     <View>
@@ -112,7 +123,9 @@ export function TripHome({ view, invite, setup, basis, playerStats = false, trip
       <View style={styles.headSpace} />
       <BigBoard beforeLive={/* My Performance (owner 2026-12-14 from the Golf tab; 2026-12-16 above Balata Live). */
         <TripMyPerformance match={view.match} schedule={view.draft} structure={view.structure} viewerName={view.viewerName} setup={setup} basis={basis} tripStats={tripStats} showStats={playerStats} />}
-        golf={<View style={{ gap: 10 }}><TripGolfBox box={view.golf} paint={teamPaint(setup)} startRound={startRound} startReady={startRoundReady} onStartRound={onStartRound}
+        golf={finished ? <View style={{ gap: 10 }}><ChampionBox champion={finished.champion!} teams={finished.teams} />
+          <Button label="See results" variant="glass" onPress={onOpenLive} /></View>
+          : <View style={{ gap: 10 }}><TripGolfBox box={view.golf} paint={teamPaint(setup)} startRound={startRound} startReady={startRoundReady} onStartRound={onStartRound}
         scoringRound={scoringRound} onOpenScoring={onOpenScoring} onOpenMatch={(round, matchIndex) => setMatchOpen({ round, matchIndex })} suspended={suspended} gear={liveSettings} /></View>} score={null} mine={mine} onOpenMine={openMine} highlights={view.highlights} mom={view.mom} slides={view.slides} paint={teamPaint(setup)} startRound={startRoundReady ? startRound : null} onStartRound={onStartRound}
         onOpen={(slide) => slide.opens === "flights" ? onOpenFlights() : onOpenItinerary()} live={{ path: view.livePath, tripName: view.tripName, onView: onOpenLive, tripId: invite.tripId }} />
       {view.drafts && <TripHomeDrafts drafts={view.drafts} hasTeams={!!view.roster.teams} isOrganizer={view.runsTrip} onSettings={onSettings} onMatchSettings={onMatchSettings} onRoom={onRoom}
@@ -775,14 +788,14 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   points: { fontFamily: fonts.bold, fontSize: 30, color: colors.cream, fontVariant: ["tabular-nums"] },
   toWin: { width: 64, alignItems: "center" },
   teamCell: { flex: 1, textAlign: "center" },
-  toWinLabel: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.8, color: colors.boardGold },
+  toWinLabel: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.8, color: colors.boardGold },
   toWinValue: { marginTop: -2, fontFamily: fonts.bold, fontSize: 18, color: colors.goldBright },
-  toWinSmall: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.8, color: colors.boardGold },
+  toWinSmall: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.8, color: colors.boardGold },
   projectedRow: { height: 14, flexDirection: "row", alignItems: "center", justifyContent: "center" },
-  projectedLabel: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.8, color: colors.boardGold },
+  projectedLabel: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.8, color: colors.boardGold },
   projectedValue: { fontFamily: fonts.semibold, fontSize: 12, color: colors.boardInk, fontVariant: ["tabular-nums"] },
   myDay: { alignItems: "stretch", justifyContent: "center", gap: 4 },
-  myLabel: { textAlign: "center", fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.8, color: colors.boardGold },
+  myLabel: { textAlign: "center", fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.8, color: colors.boardGold },
   myRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   myName: { flex: 1, fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   myNameMe: { textAlign: "right" },
@@ -791,7 +804,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   myMain: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 32, color: colors.cream, fontVariant: ["tabular-nums"] },
   myMainAhead: { color: colors.goldBright },
   myMainBehind: { color: colors.boardInk },
-  mySub: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.8, color: colors.boardGold },
+  mySub: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.8, color: colors.boardGold },
   myFoot: { textAlign: "center", fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk },
   leader: { alignItems: "center" },
   leaderName: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },

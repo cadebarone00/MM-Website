@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { SymbolView } from "expo-symbols";
 import { Button } from "~/components/Button.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";

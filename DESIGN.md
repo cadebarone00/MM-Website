@@ -17,7 +17,6 @@ colors:
   linen-line: "#e6ddd0"
   brass-gold: "#c9a86e"
   brass-bright: "#e3c27f"
-  pale-gold: "#dcc495"
   error-red: "#a3261c"
   error-on-green: "#f2a9a0"
   live-red: "#d32f2f"
@@ -173,7 +172,7 @@ A three-part palette: deep greens, warm ivories and brass golds, with red held b
 ### Secondary
 - **Brass Gold** (#c9a86e): the main accent. Gold box edges (at 70% as `rgba(220,196,149,0.7)`), selected states, filled hole chips, toggles that are on.
 - **Bright Brass** (#e3c27f): FINAL badges, links and actions on dark (AddDateTime, checkmarks, notices), the Daily Leaderboard score column.
-- **Pale Gold** (#dcc495): avatar initials and rings (ring at 50%, fill at 12%), even-par scores on the round leaderboard, the sheet close ring.
+- Avatar initials and rings (ring at 50%, fill at 12%), even-par scores and the sheet close ring use Brass Gold too (`avatarGold` = brass since 2026-12-22).
 
 ### Neutral
 - **Ivory** (#fbf8f1): text on green, the cream page on light screens, see-through fills (`rgba(251,248,241,…)` at 0.05 to 0.35).
@@ -182,7 +181,7 @@ A three-part palette: deep greens, warm ivories and brass golds, with red held b
 - **Moss Muted** (#596a60): secondary text on light surfaces.
 
 ### Signal
-- **Score Under** (#ef4444): every under-par score, everywhere (`colors.scoreUnder`). Even par is Pale Gold (`scoreEven`), over par is white (`scoreOver`).
+- **Score Under** (#ef4444): every under-par score, everywhere (`colors.scoreUnder`). Even par is Brass Gold (`scoreEven`), over par is white (`scoreOver`).
 - **Live Text** (#ff5a5a): LIVE words and dots on a dark page (`colors.liveText`).
 - **Live Red** (#d32f2f): filled LIVE badges and the red ring round a profile photo.
 - **Error Red** (#a3261c) and **Error on Green** (#f2a9a0): danger buttons; error text on dark screens.
@@ -193,7 +192,7 @@ A three-part palette: deep greens, warm ivories and brass golds, with red held b
 ### Named Rules
 **The Brass Inlay Rule.** Gold is an edge and an accent, never a background. It outlines boxes, marks what's selected and highlights the one number that matters. If gold fills more than a chip, it's too much.
 
-**The Shared Brass Rule.** Gold and ivory are the same in every palette. A palette (the green app, the Maroon Masters mod, future team palettes) only swaps its base colours. Gold that changes with the palette is a bug.
+**The Shared Brass Rule.** Gold and ivory are the same in every palette, and there are only two golds: Brass Gold for edges and labels, Bright Brass for the one key number or action. A palette (the green app, the Maroon Masters mod, future team palettes) only swaps its base colours. Gold that changes with the palette is a bug.
 
 **The Maroon Is a Mod Rule.** Maroon appears only inside the Maroon Masters trip. Any maroon on a default Balata screen is a bug.
 
@@ -211,7 +210,7 @@ A three-part palette: deep greens, warm ivories and brass golds, with red held b
 - **Title** (600, 17): button labels, field values, list row primaries.
 - **Body** (400, 16): search text, empty and error messages, readable paragraphs.
 - **Label** (600, 14 to 15): leaderboard names, secondary rows, toast text.
-- **Caps label** (Spectral 600, 8 to 11, tracking 0.4 to 1.5): column headers and badges only, always uppercase.
+- **Caps label** (Spectral 600, 11 minimum, tracking 0.4 to 1.5): column headers and badges only, always uppercase.
 
 ### Named Rules
 **The One Voice Rule.** Readable text is Spectral, with no exceptions for "UI" text. Never set system fonts or a font weight without the Spectral family.
@@ -222,6 +221,8 @@ A three-part palette: deep greens, warm ivories and brass golds, with red held b
 
 - **Phone gutter:** everything sits 16pt from the screen edges (`gutter`). The website mirrors it with `--page-gutter: 16px`.
 - **Tap targets:** at least 44pt (`minTap`), even when the drawn shape is smaller (40pt circles inside 44pt tap areas).
+- **Text size:** nothing under 11pt. Larger Text (Dynamic Type) grows text up to 1.4× through the app's own `Text` (`mobile/src/components/Text.tsx`); boxes that hold text use `minHeight`, not a fixed height.
+- **Faded text:** small text is at least 62% ivory on the page and 70% on lifted or glass boxes, so it reads in sun.
 - **Orientation:** phone, portrait only; no tablet layout (`supportsTablet: false`). Only the toast (420) and side menu (400) cap their widths.
 - **Fixed layouts:** boards and boxes keep one size (`Card height`, `StateSlot` fixed height) so screens don't jump while loading.
 - **Headers:** PageHeader rows are 52pt; tab tops (TabTopBar / AppHeader) are 64pt.
@@ -255,7 +256,7 @@ Balata is **lifted**. Boxes sit a few points off the page with two shadows and a
 - **Close and hole chips:** 10pt (`radius.close`).
 - **Match glass boxes:** 22pt. **Sheets:** 24pt top corners; glass sheets 34pt.
 - **Buttons and toggles:** fully round pills (`radius.pill`, buttons are 52 tall with 26 corners).
-- **Avatars:** circles with a thin pale-gold ring.
+- **Avatars:** circles with a thin brass ring.
 - **Edges:** hairlines (`StyleSheet.hairlineWidth`) or 0.5 to 1pt lines. Thick borders appear only on selected chips (2pt gold).
 
 ## Components

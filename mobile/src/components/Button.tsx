@@ -1,6 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { SymbolView, type SFSymbol } from "expo-symbols";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { colors, maroonMastersColors, fonts, minTap, withAlpha } from "~/lib/theme.ts";
 import { GlassBacking, useGlass } from "~/components/Glass.tsx";
 

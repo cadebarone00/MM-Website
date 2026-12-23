@@ -1,7 +1,8 @@
 import { useState } from "react";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { router } from "expo-router";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { AuthFrame, AuthMessage, AuthSmall } from "~/components/auth/AuthFrame.tsx";
 import { Button } from "~/components/Button.tsx";
 import { apiJson } from "~/lib/api.ts";

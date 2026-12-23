@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFonts, Spectral_500Medium_Italic } from "@expo-google-fonts/spectral";
-import { Animated, PanResponder, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle } from "react-native";
+import { Animated, PanResponder, Pressable, StyleSheet, View, type StyleProp, type TextStyle } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { ScrollView } from "~/components/ScrollView.tsx";
@@ -406,7 +407,7 @@ function Scorecard({ par, holes, stats }: { par: number[]; holes: (number | null
           const mark = key === "score" && !c.total && c.score !== null && c.par !== null ? c.score - c.par : 0;
           return <View key={i} style={[styles.scCell, c.total && styles.scTotal]}>
             {mark ? <ScoreMark value={c.score!} par={c.par!} size={22} fontSize={15} color={colors.white} ringColor={cream(0.75)} />
-              : <Text style={[styles.scText, key === "label" && { color: colors.avatarGold, fontSize: 13 }, key === "par" && { color: cream(0.6) }, c.total && { fontFamily: fonts.bold }]}>{text}</Text>}
+              : <Text style={[styles.scText, key === "label" && { color: colors.avatarGold, fontSize: 13 }, key === "par" && { color: cream(0.7) }, c.total && { fontFamily: fonts.bold }]}>{text}</Text>}
           </View>;
         })}
       </View>)}
@@ -437,7 +438,7 @@ function SnapshotColumn({ title, cells, hideTitle = false, compact = false }: { 
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   return <View style={[{ flex: 1, minWidth: 0 }, compact && styles.snapshotColumnCompact]} accessibilityLabel={`${title} snapshot`}>
     {!hideTitle && <Text style={styles.snapTitle}>{title}</Text>}
-    <View style={[styles.snapPill, compact && styles.snapPillCompact]}>{cells.map(([label, value]) => <View key={label} style={{ flex: 1, alignItems: "center" }}><Text style={[styles.snapLabel, compact && styles.snapLabelCompact]}>{label}</Text><Text style={[styles.snapValue, compact && styles.snapValueCompact]}>{minusSign(value)}</Text></View>)}</View>
+    <View style={[styles.snapPill, compact && styles.snapPillCompact]}>{cells.map(([label, value]) => <View key={label} style={{ flex: 1, alignItems: "center" }}><Text style={[styles.snapLabel, compact && styles.snapLabelCompact]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{label}</Text><Text style={[styles.snapValue, compact && styles.snapValueCompact]}>{minusSign(value)}</Text></View>)}</View>
   </View>;
 }
 
@@ -589,7 +590,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   topStats: { flexDirection: "row", gap: 22, marginTop: 8 },
   topStatsLive: { alignSelf: "stretch", justifyContent: "space-between", gap: 10, marginTop: 10 },
   liveTopValue: { fontSize: 18, lineHeight: 24, transform: [{ translateY: 0 }] },
-  liveTopLabel: { fontSize: 10, lineHeight: 12 },
+  liveTopLabel: { fontSize: 11, lineHeight: 14 },
   topValue: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 22, color: colors.cream },
   topLabel: { fontFamily: fonts.semibold, fontSize: 11, color: colors.avatarGold },
   roundTabs: { gap: 10, paddingHorizontal: gutter, paddingBottom: 16 },
@@ -605,7 +606,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   statsTabs: { flexDirection: "row", marginTop: 2, marginBottom: -12, borderBottomWidth: 2, borderBottomColor: withAlpha(colors.cream, 0.18) },
   statsSelector: { marginTop: 2, marginBottom: -4 },
   statsTab: { flex: 1, height: 31, alignItems: "center", marginBottom: -2 },
-  statsTabText: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 18, letterSpacing: 0.3, color: withAlpha(colors.white, 0.55) },
+  statsTabText: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 18, letterSpacing: 0.3, color: withAlpha(colors.white, 0.7) },
   statsTabTextOn: { color: colors.cream, textShadowColor: withAlpha(colors.cream, 0.55), textShadowRadius: 12, textShadowOffset: { width: 0, height: 0 } },
   statsTabLine: { position: "absolute", left: 0, right: 0, bottom: 0, height: 2, backgroundColor: "transparent" },
   statsTabLineOn: { backgroundColor: colors.avatarGold },
@@ -616,7 +617,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   scTotal: { flex: 1.3 },
   /** Lifted the same ~2px as ScoreMark's numbers so plain and shaped scores sit on one straight line (owner 2026-12-13). */
   scText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.white, fontVariant: ["lining-nums", "tabular-nums"], transform: [{ translateY: -2 }] },
-  empty: { marginTop: 4, fontFamily: fonts.semibold, fontSize: 13, color: cream(0.65) },
+  empty: { marginTop: 4, fontFamily: fonts.semibold, fontSize: 13, color: cream(0.7) },
   teamRow: { flexDirection: "row", justifyContent: "space-between", gap: 12 },
   teamValue: { flexShrink: 1, textAlign: "right", fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   teamResult: { fontFamily: fonts.bold, fontSize: 16, color: colors.avatarGold },
@@ -628,19 +629,19 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   snapPill: { flexDirection: "row", gap: 8, paddingVertical: 12, paddingHorizontal: 8, borderRadius: radius.sheet, borderWidth: 1, borderColor: withAlpha(colors.avatarGold, 0.55) },
   snapPillCompact: { gap: 2, paddingVertical: 7, paddingHorizontal: 2, borderRadius: radius.toast },
   snapLabel: { fontFamily: fonts.semibold, fontSize: 11, color: colors.avatarGold },
-  snapLabelCompact: { fontSize: 9, lineHeight: 11 },
+  snapLabelCompact: { fontSize: 11, lineHeight: 14 },
   snapValue: { marginTop: 6, fontFamily: fonts.bold, fontSize: 22, lineHeight: 26, color: colors.cream },
   snapValueCompact: { marginTop: 1, fontSize: 16, lineHeight: 22 },
   section: { marginHorizontal: gutter, marginBottom: 24 },
   sectionTitle: { marginBottom: 8, fontFamily: fonts.bold, fontSize: 13, color: colors.avatarGold },
   tripTop: { flexDirection: "row", gap: 6 },
   tripTopCell: { flex: 1, alignItems: "center", gap: 4, paddingVertical: 10, paddingHorizontal: 2, borderRadius: radius.toast, borderWidth: 1, borderColor: cream(0.18) },
-  cellLabel: { fontFamily: fonts.semibold, fontSize: 11, color: cream(0.65) },
+  cellLabel: { fontFamily: fonts.semibold, fontSize: 11, color: cream(0.7) },
   cellValue: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 24, color: colors.cream },
   statRow: { flexDirection: "row", alignItems: "baseline", gap: 8, paddingVertical: 9, paddingHorizontal: 2, borderBottomWidth: 1, borderBottomColor: cream(0.12) },
   statName: { flex: 1, fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
   statMine: { width: 64, textAlign: "right", fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
-  statPlace: { width: 64, textAlign: "right", fontFamily: fonts.semibold, fontSize: 11, color: cream(0.6) },
+  statPlace: { width: 64, textAlign: "right", fontFamily: fonts.semibold, fontSize: 11, color: cream(0.7) },
   // A Play round's Overall · Today · effect columns (owner 2026-12-07).
   todayHead: { paddingTop: 14, borderBottomColor: cream(0.25) },
   // Reactions (owner 2026-12-07): the spot under holes 15–TOT, and the little column between a stat and Overall.
@@ -652,12 +653,12 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   sliderText: { color: defaultColors.cream, fontFamily: fonts.semibold, fontSize: 11 },
   sliderTextOn: { color: defaultColors.page },
   reactionCell: { minWidth: 52, alignItems: "flex-end", alignSelf: "center" },
-  headText: { fontFamily: fonts.semibold, fontSize: 11, color: cream(0.6) },
+  headText: { fontFamily: fonts.semibold, fontSize: 11, color: cream(0.7) },
   todayCell: { width: 58, textAlign: "right", fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
-  effectCell: { width: 58, textAlign: "right", fontFamily: fonts.bold, fontSize: 13, color: cream(0.6) },
+  effectCell: { width: 58, textAlign: "right", fontFamily: fonts.bold, fontSize: 13, color: cream(0.7) },
   openGrid: { gap: 4 },
   openTopCell: { borderRadius: 9, borderWidth: 1, borderColor: colors.avatarGold, paddingVertical: 8, paddingHorizontal: 2 },
-  note: { marginTop: 8, fontFamily: fonts.semibold, fontSize: 12, color: cream(0.55) },
+  note: { marginTop: 8, fontFamily: fonts.semibold, fontSize: 12, color: cream(0.7) },
 });
 
 const defaultStyles = createStyles(defaultColors);

@@ -1,5 +1,6 @@
 import * as Haptics from "expo-haptics";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { toggleHole } from "~/lib/setupHelpers.ts";
 import { colors, fonts } from "~/lib/theme.ts";
 
@@ -32,6 +33,6 @@ const styles = StyleSheet.create({
   hole: { width: "15.2%", alignItems: "center", gap: 2, paddingVertical: 6, borderWidth: 1, borderColor: colors.wizardLine, borderRadius: 10, backgroundColor: colors.wizardFill },
   holeOn: { backgroundColor: colors.gold, borderColor: colors.gold },
   number: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
-  par: { fontFamily: fonts.regular, fontSize: 10, color: colors.cream, opacity: 0.8 },
+  par: { fontFamily: fonts.regular, fontSize: 11, color: colors.cream, opacity: 0.8 },
   textOn: { color: colors.page, opacity: 1 },
 });

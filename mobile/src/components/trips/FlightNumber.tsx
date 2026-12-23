@@ -1,4 +1,5 @@
-import { Linking, Platform, Text, TextInput, type StyleProp, type TextStyle } from "react-native";
+import { Linking, Platform, TextInput, type StyleProp, type TextStyle } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { localNow } from "@/lib/platform/golfTripItinerary";
 import { isFlightDay } from "@/lib/platform/tripTravel";
 

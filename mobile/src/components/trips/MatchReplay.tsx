@@ -1,4 +1,5 @@
-import { StyleSheet, Text, Pressable, View } from "react-native";
+import { StyleSheet, Pressable, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import Slider from "@react-native-community/slider";
 import Svg, { Circle, Line, Path } from "react-native-svg";
 import type { MatchCard } from "@/lib/platform/matchCenter";
@@ -80,7 +81,7 @@ const styles = StyleSheet.create({
   eyebrow: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.5 },
   title: { fontFamily: fonts.semibold, fontSize: 24 }, caption: { fontFamily: fonts.semibold, fontSize: 12 },
   legend: { flexDirection: "row", gap: 12 }, axis: { flexDirection: "row", justifyContent: "space-between" },
-  baseline: { position: "absolute", top: 62, left: 3, fontFamily: fonts.semibold, fontSize: 10 },
+  baseline: { position: "absolute", top: 62, left: 3, fontFamily: fonts.semibold, fontSize: 11 },
   controls: { flexDirection: "row", gap: 8 }, control: { fontFamily: fonts.semibold, fontSize: 13 },
   button: { flex: 1, minHeight: 44, borderWidth: 1, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   strip: { flexDirection: "row", flexWrap: "wrap", gap: 4 },

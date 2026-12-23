@@ -2,7 +2,8 @@ import { useContext, useMemo, useRef, useState } from "react";
 import { SheetDragContext } from "~/components/dragToClose.ts";
 import * as Haptics from "expo-haptics";
 import { SymbolView } from "expo-symbols";
-import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, PanResponder, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { movedOrder, shuffledOrder } from "@/lib/platform/roundBoard";
 import { colors, fonts, radius } from "~/lib/theme.ts";
 

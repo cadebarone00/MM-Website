@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { LinearGradient } from "expo-linear-gradient";
 import type { GolfBox, GolfBoxSection } from "@/lib/platform/golfBox";
 import { countdownParts } from "@/lib/platform/momNotifications";
@@ -177,7 +178,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   matchRow: { flexDirection: "row", alignItems: "center", minHeight: 41 },
   middle: { width: 72, alignItems: "center" },
   middleMain: { fontFamily: fonts.bold, fontSize: 14, color: colors.white },
-  middleSub: { fontFamily: fonts.bold, fontSize: 9, letterSpacing: 1, color: colors.white },
+  middleSub: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: colors.white },
   indiRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   text: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   empty: { marginTop: 6, fontFamily: fonts.semibold, fontSize: 15, color: colors.tripLabel },

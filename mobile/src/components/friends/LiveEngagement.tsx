@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { commentsAtStop, momentTag, scrubStops, type GraphHole } from "@/lib/platform/roundCommentMoments";
 import { RoundCommentsGraph } from "~/components/friends/RoundCommentsGraph.tsx";
 import { showActionSheet } from "~/lib/actionSheet";
-import { Keyboard, LayoutAnimation, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Keyboard, LayoutAnimation, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { COMMENT_MAX, REACTIONS, topReactions, type LiveComment, type Reaction, type ReactionSummary } from "@/lib/platform/liveRoundEngagement";
 import { Avatar } from "~/components/Avatar.tsx";
@@ -85,7 +86,7 @@ export function CommentsBox({ comments, onOpen, onWrite, loading = false }: { co
 function MomentChip({ comment }: { comment: LiveComment }) {
   const styles = useStyles();
   const tag = momentTag(comment);
-  return <Text style={styles.chip} numberOfLines={1} accessibilityLabel={tag ? chipLabel(comment) : undefined}>{tag ?? ""}</Text>;
+  return <Text style={styles.chip} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} accessibilityLabel={tag ? chipLabel(comment) : undefined}>{tag ?? ""}</Text>;
 }
 const chipLabel = (c: LiveComment) => (c.phase === "pre" ? "Before the round" : c.phase === "post" ? "After the round" : `Hole ${c.hole}`);
 
@@ -238,35 +239,35 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   spot: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 26, paddingHorizontal: 8, borderRadius: 13, borderWidth: 1, borderColor: cream(0.2), backgroundColor: cream(0.06) },
   spotMine: { borderColor: colors.avatarGold },
   spotEmoji: { fontSize: 13, letterSpacing: -2 },
-  spotAdd: { fontSize: 12, color: cream(0.55) },
+  spotAdd: { fontSize: 12, color: cream(0.7) },
   spotCount: { fontFamily: fonts.semibold, fontSize: 12, color: colors.cream },
   pickerBackdrop: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.35)" },
   picker: { flexDirection: "row", gap: 4, padding: 8, borderRadius: 30, backgroundColor: colors.page, borderWidth: 1, borderColor: cream(0.2) },
   pick: { width: 48, height: 52, alignItems: "center", justifyContent: "center", borderRadius: 24 },
   pickMine: { backgroundColor: cream(0.14) },
   pickEmoji: { fontSize: 28 },
-  pickCount: { fontFamily: fonts.semibold, fontSize: 10, color: cream(0.7) },
+  pickCount: { fontFamily: fonts.semibold, fontSize: 11, color: cream(0.7) },
   // Full width like the card's other boxes (scorecard, snapshot); short.
   box: { paddingHorizontal: gutter, paddingBottom: 12, gap: 2 },
   boxHead: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 2 },
   boxTitle: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 0.6, color: colors.avatarGold },
-  boxCount: { fontFamily: fonts.semibold, fontSize: 12, color: cream(0.6) },
+  boxCount: { fontFamily: fonts.semibold, fontSize: 12, color: cream(0.7) },
   boxLines: { height: BOX_LINE * 4 },
   boxLine: { height: BOX_LINE, fontFamily: fonts.regular, fontSize: 13, lineHeight: BOX_LINE, color: colors.cream },
   boxName: { fontFamily: fonts.bold, maxWidth: 96 },
   boxRow: { height: BOX_LINE, flexDirection: "row", alignItems: "center" },
   // The hole tag: one fixed width (fits "POST") so names and comments line up whatever the tag, or with none.
-  chip: { width: 38, textAlign: "center", fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.4, color: colors.avatarGold },
+  chip: { width: 38, textAlign: "center", fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.4, color: colors.avatarGold },
   tabs: { flexDirection: "row", gap: 6, paddingHorizontal: gutter, paddingBottom: 10 },
   tab: { height: 30, paddingHorizontal: 12, borderRadius: 15, alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth, borderColor: cream(0.22) },
   tabOn: { backgroundColor: colors.avatarGold, borderColor: colors.avatarGold },
   tabText: { fontFamily: fonts.semibold, fontSize: 13, color: cream(0.75) },
   tabTextOn: { color: colors.page },
   commentHead: { flexDirection: "row", alignItems: "center" },
-  boxEmpty: { fontFamily: fonts.regular, fontSize: 13, lineHeight: BOX_LINE, color: cream(0.55) },
+  boxEmpty: { fontFamily: fonts.regular, fontSize: 13, lineHeight: BOX_LINE, color: cream(0.7) },
   sayBar: { height: 32, marginTop: 6, paddingHorizontal: 12, borderRadius: 16, overflow: "hidden", justifyContent: "center" },
   sayBarPlain: { borderWidth: StyleSheet.hairlineWidth, borderColor: cream(0.22), backgroundColor: cream(0.05) },
-  inlinePlaceholder: { fontFamily: fonts.regular, fontSize: 14, color: cream(0.5) },
+  inlinePlaceholder: { fontFamily: fonts.regular, fontSize: 14, color: cream(0.62) },
   sheet: { flex: 1, backgroundColor: colors.page },
   field: { flex: 1, minHeight: 36, maxHeight: 120, borderRadius: 18, overflow: "hidden", justifyContent: "center" },
   fieldPlain: { borderWidth: StyleSheet.hairlineWidth, borderColor: cream(0.22), backgroundColor: cream(0.05) },
@@ -277,7 +278,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   thread: { padding: gutter, gap: 14 },
   comment: { flexDirection: "row", gap: 10 },
   commentName: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
-  commentTime: { fontFamily: fonts.regular, fontSize: 12, color: cream(0.5) },
+  commentTime: { fontFamily: fonts.regular, fontSize: 12, color: cream(0.7) },
   commentBody: { marginTop: 2, fontFamily: fonts.regular, fontSize: 15, lineHeight: 20, color: colors.cream },
   problem: { paddingHorizontal: gutter, paddingBottom: 6, fontFamily: fonts.semibold, fontSize: 13, color: colors.goldBright },
   compose: { flexDirection: "row", alignItems: "flex-end", gap: 8, paddingHorizontal: gutter, paddingVertical: 10, borderTopWidth: 1, borderTopColor: cream(0.12) },

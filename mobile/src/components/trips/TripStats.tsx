@@ -1,7 +1,8 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { minusSign } from "~/lib/playBoxLook.ts";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import type { ScoreEdit } from "@/lib/platform/playerRounds";
 import { courseInsights, playerStats, PLAYER_STAT_DEFS, type HoleStat, type PlayerStat, type StretchStat, type TripRound } from "@/lib/platform/tripInsights";
 import type { TripStatsRow, TripStatsTotals } from "@/lib/platform/tripStats";
@@ -183,7 +184,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   box: { marginHorizontal: gutter, padding: 16, gap: 10, borderRadius: 20, borderWidth: 1, borderColor: withAlpha(colors.gold, 0.3), backgroundColor: colors === defaultColors ? colors.boardBottom : "#2d0a0c" },
   title: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
   muted: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.boardInk },
-  heading: { marginTop: 14, marginBottom: 6, fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.8, color: ink(0.6), textTransform: "uppercase" },
+  heading: { marginTop: 14, marginBottom: 6, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.8, color: ink(0.6), textTransform: "uppercase" },
   switch: { flexDirection: "row", gap: 4, borderRadius: radius.control, padding: 3, backgroundColor: withAlpha(colors.white, 0.06) },
   switchItem: { flex: 1, minHeight: 30, alignItems: "center", justifyContent: "center", borderRadius: 9 },
   switchText: { fontFamily: fonts.bold, fontSize: 12, color: ink(0.75) },
@@ -193,10 +194,10 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   stripe: { backgroundColor: withAlpha(colors.white, 0.04) },
   rank: { width: 20, textAlign: "right", fontFamily: fonts.semibold, fontSize: 13, color: ink(0.5) },
   rankName: { flex: 1, fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
-  rankValue: { fontFamily: fonts.bold, fontSize: 13, color: "#dcc495", fontVariant: ["tabular-nums"] },
+  rankValue: { fontFamily: fonts.bold, fontSize: 13, color: colors.avatarGold, fontVariant: ["tabular-nums"] },
   tiles: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 10 },
   tile: { width: "48%", flexGrow: 1, paddingVertical: 7, paddingHorizontal: 9, gap: 1, borderRadius: radius.close, borderLeftWidth: 3, backgroundColor: withAlpha(colors.white, 0.05) },
-  tileLabel: { fontFamily: fonts.bold, fontSize: 9, letterSpacing: 0.55, color: ink(0.6), textTransform: "uppercase" },
+  tileLabel: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.55, color: ink(0.6), textTransform: "uppercase" },
   tileMain: { fontFamily: fonts.bold, fontSize: 16, lineHeight: 18, color: colors.cream },
   tileSub: { fontFamily: fonts.semibold, fontSize: 11, color: ink(0.7) },
   parRow: { flexDirection: "row", gap: 6 },
@@ -214,7 +215,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   leaderLabel: { fontFamily: fonts.bold, fontSize: 13, color: colors.cream },
   bw: { flex: 1, flexDirection: "row", justifyContent: "space-between", gap: 4, minWidth: 0, paddingVertical: 2, paddingHorizontal: 6, borderRadius: 6, borderLeftWidth: 2, backgroundColor: withAlpha(colors.black, 0.18) },
   bwName: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 12, color: colors.cream },
-  bwValue: { fontFamily: fonts.bold, fontSize: 12, color: "#dcc495" },
+  bwValue: { fontFamily: fonts.bold, fontSize: 12, color: colors.avatarGold },
   tr: { flexDirection: "row", alignItems: "center", minHeight: 36, borderTopWidth: 1, borderTopColor: withAlpha(colors.white, 0.08) },
   th: { flex: 2, fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
   td: { flex: 1, textAlign: "center", fontFamily: fonts.semibold, fontSize: 13, color: colors.cream, fontVariant: ["tabular-nums"] },

@@ -3,7 +3,8 @@ import { useState } from "react";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { RIBBON_TABS, type RibbonTab } from "@/lib/content/ribbon";
@@ -97,7 +98,7 @@ const styles = StyleSheet.create({
   tripOpen: { position: "absolute", left: 16, bottom: 14, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: colors.homeCream },
   tripOpenText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.page },
   coursePanel: { gap: 8, padding: 18, borderRadius: radius.card, backgroundColor: colors.card },
-  caps: { fontFamily: fonts.semibold, fontSize: 10, letterSpacing: 1.4, color: colors.inkMuted },
+  caps: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 1.4, color: colors.inkMuted },
   courseTitle: { fontFamily: fonts.bold, fontSize: 24, color: colors.page },
   courseSearch: { minHeight: minTap + 6, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, borderRadius: radius.control, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.cream },
   courseSearchText: { fontFamily: fonts.regular, fontSize: 16, color: colors.inkMuted },

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { eventPreview, liveStatsRound, profileCard } from "@/lib/platform/liveRoundProfile";
 import { PAIR_FORMATS } from "@/lib/platform/leagues";
 import { roundCompParts } from "@/lib/platform/tripTeeSheet";

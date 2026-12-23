@@ -1,7 +1,8 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { ScoreMark } from "~/components/round/Leaderboard.tsx";
 import { useEffect, useRef } from "react";
-import { Animated, Easing, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { matchLeader, type BoardData, type PageId } from "~/lib/boardPages.ts";
 import { formatMatchStatus, formatMatchup, playBoxLines } from "~/lib/playBoxLook.ts";
 import { colors, fonts, withAlpha } from "~/lib/theme.ts";
@@ -260,7 +261,7 @@ function MatchPage({ match, thru, final, holes, colors: team }: { match: NonNull
 const GLOW = { textShadowColor: withAlpha(colors.white, 0.45), textShadowRadius: 6 } as const;
 const styles = StyleSheet.create({
   page: { flex: 1, alignItems: "center", justifyContent: "center", gap: 3, paddingHorizontal: 10 },
-  label: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 2, color: colors.goldBright, textShadowColor: withAlpha(colors.goldBright, 0.6), textShadowRadius: 5 },
+  label: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 2, color: colors.goldBright, textShadowColor: withAlpha(colors.goldBright, 0.6), textShadowRadius: 5 },
   liveLabel: { color: colors.liveText, textShadowColor: withAlpha(colors.liveText, 0.6), textAlign: "center" },
   finalLabel: { color: colors.goldBright },
   big: { fontFamily: fonts.bold, fontSize: 36, lineHeight: 40, color: colors.white, ...GLOW },
@@ -284,9 +285,9 @@ const styles = StyleSheet.create({
   chip: { fontFamily: fonts.semibold, fontSize: 12, color: colors.ledInk },
   // Daily Leaderboard
   daily: { gap: 0, justifyContent: "flex-start", paddingTop: 6 },
-  dailyLabel: { textAlign: "center", paddingBottom: 3 },
-  dailyHead: { height: 13, borderBottomWidth: 1, borderBottomColor: "#9b8752", borderRadius: 0 },
-  headText: { fontFamily: fonts.bold, fontSize: 8, letterSpacing: 1, color: colors.ledInk },
+  dailyLabel: { textAlign: "center", paddingBottom: 0 },
+  dailyHead: { height: 16, borderBottomWidth: 1, borderBottomColor: "#9b8752", borderRadius: 0 },
+  headText: { fontFamily: fonts.bold, fontSize: 11, lineHeight: 14, letterSpacing: 1, color: colors.ledInk },
   dailyWindow: { height: DAILY_ROW_H * DAILY_VISIBLE_ROWS, overflow: "hidden" },
   dailyRow: { height: DAILY_ROW_H, borderRadius: 0, borderBottomWidth: 1, borderBottomColor: colors.ledLine },
   dailyPos: { width: 26 },
@@ -295,7 +296,7 @@ const styles = StyleSheet.create({
   // Mini scorecard
   nine: { flexDirection: "row", gap: 2, marginTop: 4 },
   cell: { width: 22, alignItems: "center", gap: 1 },
-  cellHole: { fontFamily: fonts.semibold, fontSize: 8, color: "#8a958e" },
+  cellHole: { fontFamily: fonts.semibold, fontSize: 11, color: "#8a958e" },
   cellScore: { width: 19, height: 19, alignItems: "center", justifyContent: "center" },
   cellText: { fontFamily: fonts.bold, fontSize: 11, color: colors.white },
   cellEmpty: { color: "#5d6862" },
@@ -310,7 +311,7 @@ const styles = StyleSheet.create({
   statsRow: { flexDirection: "row", alignSelf: "stretch", marginTop: 4 },
   stat: { flex: 1, alignItems: "center", gap: 2 },
   statValue: { fontFamily: fonts.bold, fontSize: 24, color: colors.white, ...GLOW },
-  statName: { fontFamily: fonts.bold, fontSize: 9, letterSpacing: 1.5, color: colors.ledInk },
+  statName: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.5, color: colors.ledInk },
   // Match
   matchPage: { alignItems: "stretch", gap: 8, paddingHorizontal: 12 },
   matchTop: { flexDirection: "row", alignItems: "center", gap: 8 },

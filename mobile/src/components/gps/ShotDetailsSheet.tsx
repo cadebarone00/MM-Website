@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
+import { PanResponder, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { APEX_MAX_FEET, APEX_MIN_FEET, CLUBS, curveLabel, type Club } from "@/lib/platform/golfGps/shots/flight";
 import { FlightPreview } from "~/components/gps/FlightPreview.tsx";

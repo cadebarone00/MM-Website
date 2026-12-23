@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppHeader } from "~/components/AppHeader.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";

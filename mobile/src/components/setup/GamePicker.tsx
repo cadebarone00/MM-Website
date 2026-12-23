@@ -1,7 +1,8 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useEffect, useState } from "react";
 import { SymbolView } from "expo-symbols";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { gameDef, type GameId } from "@/lib/platform/roundGames";
@@ -115,7 +116,7 @@ const styles = StyleSheet.create({
   box: { width: "32%", minHeight: 44, justifyContent: "center", alignItems: "center", gap: 1, paddingHorizontal: 6, paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: withAlpha(colors.cream, 0.22), backgroundColor: withAlpha(colors.white, 0.05) },
   boxOn: { backgroundColor: colors.goldBright, borderColor: colors.goldBright },
   boxName: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream, textAlign: "center" },
-  boxNote: { fontFamily: fonts.regular, fontSize: 10, color: withAlpha(colors.cream, 0.6), textAlign: "center" },
+  boxNote: { fontFamily: fonts.regular, fontSize: 11, color: withAlpha(colors.cream, 0.7), textAlign: "center" },
   boxTextOn: { color: colors.page },
   pickRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   pick: { flex: 1, minHeight: 52, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.gold, borderRadius: radius.control, backgroundColor: colors.wizardFill },

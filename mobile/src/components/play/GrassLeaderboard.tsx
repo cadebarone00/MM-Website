@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, Easing, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Polygon } from "react-native-svg";
 import { boardHeader, boardPages, type BoardData, type PageId } from "~/lib/boardPages.ts";
@@ -191,7 +192,7 @@ const styles = StyleSheet.create({
   status: { position: "absolute", right: 8, top: 0, bottom: 0, justifyContent: "center" },
   liveRow: { flexDirection: "row", alignItems: "center", gap: 4 },
   liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.liveText },
-  statusText: { fontFamily: fonts.bold, fontSize: 9, letterSpacing: 1.5 },
+  statusText: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.5 },
   live: { color: colors.liveText },
   final: { color: colors.goldBright },
   screen: { height: 128, marginHorizontal: 5, backgroundColor: colors.ledScreen },
@@ -205,7 +206,7 @@ const styles = StyleSheet.create({
   dotOn: { backgroundColor: withAlpha(colors.white, 0.8) },
   banner: { height: 18, marginTop: 4, backgroundColor: "#0b0d0c", borderTopWidth: 1, borderTopColor: "#525b54", overflow: "hidden", justifyContent: "center" },
   track: { position: "absolute", left: 0, top: 0, bottom: 0, width: 4000, flexDirection: "row", alignItems: "center" },
-  tickerText: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 1.2, color: colors.ledTicker, textShadowColor: withAlpha(colors.ledTicker, 0.55), textShadowRadius: 4 },
+  tickerText: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.2, color: colors.ledTicker, textShadowColor: withAlpha(colors.ledTicker, 0.55), textShadowRadius: 4 },
   legs: { width: 200, height: 16, flexDirection: "row", justifyContent: "space-between" },
   leg: { width: 6, height: 16, backgroundColor: "#101310" },
   crossBar: { width: 220, height: 4, marginTop: -6, backgroundColor: "#151915" },

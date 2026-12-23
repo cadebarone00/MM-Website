@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import type { LiveDrillCard } from "@/lib/platform/liveDrills";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { Medal } from "~/components/DrillMedal.tsx";
@@ -36,6 +37,6 @@ const styles = StyleSheet.create({
   type: { color: colors.searchMuted, fontFamily: fonts.regular, fontSize: 13, lineHeight: 15 },
   medalGroup: { flexDirection: "row", alignItems: "flex-start", gap: 4 },
   pill: { borderWidth: 1, borderColor: colors.wizardLine, borderRadius: radius.chip, paddingHorizontal: 5 },
-  pillText: { fontFamily: fonts.semibold, color: colors.goldBright, fontSize: 10, lineHeight: 13, transform: [{ translateY: 1 }] },
+  pillText: { fontFamily: fonts.semibold, color: colors.goldBright, fontSize: 11, lineHeight: 14, transform: [{ translateY: 1 }] },
   score: { minWidth: 40, textAlign: "right", color: colors.cream, fontFamily: fonts.bold, fontSize: 22 },
 });

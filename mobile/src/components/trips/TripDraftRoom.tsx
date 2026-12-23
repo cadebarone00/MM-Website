@@ -1,6 +1,7 @@
 import { TripAreaHeader } from "./TripAreaHeader.tsx";
 import { useMemo, useRef, useState } from "react";
-import { Alert, Animated, PanResponder, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { Alert, Animated, PanResponder, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { teamDraftSize, teamLetter } from "@/lib/platform/teamDraft";
@@ -109,7 +110,7 @@ export function TripDraftRoom({ tripId, when, target, teamNames, onClose }: { tr
             <Text style={styles.handleText}>Players <Text style={styles.small}>{board?.available.length ?? 0} available</Text></Text>
           </View>
           <TextInput value={search} onChangeText={setSearch} placeholder="Search players" placeholderTextColor={colors.searchFaint} style={styles.search} accessibilityLabel="Search draft players" />
-          <Text style={styles.listHead}>{picking ? `${label(turn!).toUpperCase()} PICKS · PLAYER` : "PLAYER"}</Text>
+          <Text style={styles.listHead}>{picking ? `${label(turn!).toUpperCase()} PICKS` : "PLAYER"}</Text>
           <ScrollView>
             {available.map((m) => <View key={m.profileId} style={styles.row}>
               <Pressable accessibilityRole="button" accessibilityLabel={`Open ${m.name}'s profile`} onPress={() => setProfile(m.profileId)} style={styles.who}>
@@ -169,7 +170,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   slotFilled: { backgroundColor: colors.boardTop },
   spotNumber: { width: 16, fontFamily: fonts.bold, fontSize: 12, color: colors.boardGold },
   slotName: { fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
-  empty: { fontFamily: fonts.regular, fontSize: 13, color: withAlpha(colors.white, 0.4) },
+  empty: { fontFamily: fonts.regular, fontSize: 13, color: withAlpha(colors.white, 0.62) },
   sheet: { position: "absolute", left: 0, right: 0, bottom: 0, borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card, backgroundColor: colors.boardTop, borderTopWidth: 1, borderColor: colors.boardBorder, paddingHorizontal: gutter, paddingBottom: 24 },
   handle: { alignItems: "center", paddingVertical: 8, gap: 6 },
   grabber: { width: 40, height: 4, borderRadius: 2, backgroundColor: colors.boardBorder },
@@ -179,7 +180,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 54, borderTopWidth: 1, borderTopColor: withAlpha(colors.white, 0.08) },
   who: { flexDirection: "row", alignItems: "center", gap: 8, width: 130 },
   rowName: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
-  statLabel: { fontFamily: fonts.semibold, fontSize: 10, color: colors.boardGold },
+  statLabel: { fontFamily: fonts.semibold, fontSize: 11, color: colors.boardGold },
   statValue: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
   pick: { minHeight: 34, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.goldBright, justifyContent: "center" },
   pickText: { fontFamily: fonts.bold, fontSize: 14, color: colors.page },

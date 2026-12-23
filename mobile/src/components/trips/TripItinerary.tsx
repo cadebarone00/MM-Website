@@ -1,7 +1,8 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { GRABBER_SPACE } from "~/components/SheetGrabber.tsx";
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Linking, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Alert, Linking, Pressable, RefreshControl, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { ScrollView } from "~/components/ScrollView.tsx";

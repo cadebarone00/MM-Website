@@ -1,5 +1,6 @@
 import { SymbolView } from "expo-symbols";
-import { Pressable, Text } from "react-native";
+import { Pressable } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { fonts, minTap } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 

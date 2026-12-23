@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import * as Haptics from "expo-haptics";
-import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import type { FairwayResult, GreenResult, TripDraft } from "@/lib/platform/pastTripModel";
 import type { SheetRound } from "@/lib/platform/pastTripScoreRounds";
 import { colors, fonts, withAlpha, radius } from "~/lib/theme.ts";
@@ -194,7 +195,7 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: "row", gap: 18, paddingRight: 12 },
   tab: { paddingVertical: 8, borderBottomWidth: 2, borderBottomColor: "transparent" },
   tabOn: { borderBottomColor: colors.goldBright },
-  tabText: { fontFamily: fonts.semibold, fontSize: 15, color: withAlpha(colors.cream, 0.6) },
+  tabText: { fontFamily: fonts.semibold, fontSize: 15, color: withAlpha(colors.cream, 0.7) },
   tabTextOn: { fontFamily: fonts.bold, color: colors.cream },
   roundTitle: { fontFamily: fonts.semibold, fontSize: 14, color: colors.boardGold },
   sheet: { flexDirection: "row", paddingVertical: 10, borderRadius: radius.toast, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom, overflow: "hidden" },
@@ -218,7 +219,7 @@ const styles = StyleSheet.create({
   round: { borderRadius: radius.pill },
   focus: { borderWidth: 2, borderColor: colors.goldBright, backgroundColor: withAlpha(colors.avatarGold, 0.22), shadowColor: colors.goldBright, shadowOpacity: 0.9, shadowRadius: 6, shadowOffset: { width: 0, height: 0 } },
   tapBox: { alignItems: "center", justifyContent: "center" },
-  tapText: { fontFamily: fonts.bold, fontSize: 14, color: withAlpha(colors.cream, 0.6) },
+  tapText: { fontFamily: fonts.bold, fontSize: 14, color: withAlpha(colors.cream, 0.7) },
   hit: { backgroundColor: "#7ED957", borderColor: "#7ED957" },
   miss: { backgroundColor: "#E5484D", borderColor: "#E5484D" },
   hitText: { color: "#173b05" },

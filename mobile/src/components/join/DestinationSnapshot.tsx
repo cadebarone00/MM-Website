@@ -1,6 +1,7 @@
 import { Image, type ImageSource } from "expo-image";
 import { SymbolView } from "expo-symbols";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { colors, fonts, withAlpha } from "~/lib/theme.ts";
 

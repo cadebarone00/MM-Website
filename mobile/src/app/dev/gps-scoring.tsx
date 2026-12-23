@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { StyleSheet, Text } from "react-native";
+import { StyleSheet } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import type { GpsScoringCourse } from "@/lib/platform/golfGps/courseMap/gpsScoringCourse";
 import { nineHoleCourse, type PersonalRoundSetup, type ScoringCourse } from "@/lib/platform/personalRound";
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";

@@ -4,7 +4,8 @@ import { SymbolView } from "expo-symbols";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { router, useFocusEffect } from "expo-router";
-import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Alert, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { liveCard } from "@/lib/platform/liveRounds";
 import { PlayingFriendCard } from "~/components/friends/PlayingFriendCard.tsx";
 import { localDate } from "@/lib/platform/liveRoundDay";
@@ -456,7 +457,7 @@ const styles = StyleSheet.create({
   letterText: { fontFamily: fonts.bold, fontSize: 11, color: colors.avatarGold },
   score: { alignItems: "flex-end" },
   scoreText: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
-  scoreSub: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.cream, 0.55) },
+  scoreSub: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.cream, 0.7) },
   sheet: { flex: 1, backgroundColor: colors.page },
   sheetTop: { flexDirection: "row", alignItems: "center", gap: 10, padding: gutter },
   sheetTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
@@ -494,7 +495,7 @@ const styles = StyleSheet.create({
   // Same lifted box + thin gold line as the Rounds tab filters; the picked one = gold text (owner 2026-12-10).
   statsFilter: { flex: 1 },
   statsFilterInside: { minHeight: 38, alignItems: "center", justifyContent: "center" },
-  statsFilterText: { fontFamily: fonts.bold, fontSize: 12, color: withAlpha(colors.cream, 0.6) },
+  statsFilterText: { fontFamily: fonts.bold, fontSize: 12, color: withAlpha(colors.cream, 0.7) },
   statsFilterTextOn: { color: colors.avatarGold },
   statsEvents: { marginHorizontal: gutter, gap: 10 },
   statsYear: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream, marginTop: 10, marginBottom: 8 },
@@ -520,7 +521,7 @@ const styles = StyleSheet.create({
   meterValue: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
   meterTrack: { height: 10, borderRadius: 5, overflow: "hidden", backgroundColor: withAlpha(colors.cream, 0.12) },
   meterFill: { height: "100%", borderRadius: 5, backgroundColor: colors.avatarGold },
-  meterNote: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.cream, 0.6) },
+  meterNote: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.cream, 0.7) },
   putting: { flexDirection: "row", paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.cream, 0.12) },
   puttItem: { flex: 1, alignItems: "center" },
   puttLabel: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.cream, 0.7) },

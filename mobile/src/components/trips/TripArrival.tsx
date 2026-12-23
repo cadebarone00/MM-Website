@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, PanResponder, StyleSheet, Text, View } from "react-native";
+import { Animated, PanResponder, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFonts, Spectral_500Medium_Italic } from "@expo-google-fonts/spectral";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -131,7 +132,8 @@ function TeamsBox({ teams }: { teams: ArrivalTeams }) {
   );
 }
 
-function ChampionBox({ champion, teams }: { champion: string; teams: ArrivalTeams | null }) {
+/** Champions + final score (also Trip Home's golf box once the trip is over). */
+export function ChampionBox({ champion, teams }: { champion: string; teams: ArrivalTeams | null }) {
   const colors = useTripColors();
   const corner = teams?.leader ?? "left";
   return (

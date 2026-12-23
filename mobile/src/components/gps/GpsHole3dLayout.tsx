@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { Animated, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+import { Animated, Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BackButton } from "~/components/BackButton.tsx";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";

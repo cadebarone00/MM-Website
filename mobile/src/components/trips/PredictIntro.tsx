@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import * as Haptics from "expo-haptics";
@@ -16,7 +17,7 @@ import { useAuth } from "~/lib/auth.tsx";
  */
 const seenKey = (userId: string, tripId: string) => `predict-intro-seen:${userId}:${tripId}`;
 /** The wallet's coin colour (TripPredict TAN). */
-const COIN = "#dcc495"; // colors.avatarGold (shared pale gold)
+const COIN = "#c9a86e"; // colors.avatarGold (brass)
 const ROWS: { icon: SymbolViewProps["name"] | "coin"; text: string }[] = [
   { icon: "coin", text: `${STARTING_COINS.toLocaleString()} Balata Coins to start` },
   { icon: "plus.circle.fill", text: `+${ROUND_BONUS} every round` },

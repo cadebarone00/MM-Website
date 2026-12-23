@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { appealHeading, type AppealInfo } from "@/lib/platform/roundAppeals";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { Button } from "~/components/Button.tsx";
@@ -27,7 +28,7 @@ export function useRoundAppeal(roundId: string, source: string, mine: boolean) {
   if (!info) return { appealButton: null, appealSheet: null };
   const pending = info.appeal?.status === "pending";
   const appealButton = (
-    <Pressable accessibilityRole="button" accessibilityLabel={pending ? "Under appeal" : "Appeal score"} disabled={pending} onPress={() => setOpen(true)}
+    <Pressable accessibilityRole="button" accessibilityLabel={pending ? "Under appeal" : "Appeal score"} hitSlop={6} disabled={pending} onPress={() => setOpen(true)}
       style={({ pressed }) => [styles.pill, pending && styles.pillWaiting, pressed && styles.pressed]}>
       <Text style={[styles.pillText, pending && styles.pillTextWaiting]}>{pending ? "Under Appeal" : "Appeal"}</Text>
     </Pressable>

@@ -34,17 +34,18 @@ export const maroonMastersColors = {
   /** Control base: − / + buttons, hole cells, action faces (was maroon500). */
   control: "#872a2e",
   // Avatar (website ProfileAvatar.module.css): thin gold ring, faint gold fill, gold initials.
-  avatarGold: "#dcc495",
-  avatarRing: "rgba(220,196,149,0.5)",
-  avatarFill: "rgba(220,196,149,0.12)",
+  // Two golds only (owner 2026-12-22): brass #c9a86e for edges / labels, bright brass #e3c27f for the key number or action.
+  avatarGold: "#c9a86e",
+  avatarRing: "rgba(201,168,110,0.5)",
+  avatarFill: "rgba(201,168,110,0.12)",
   // Sheet close X (website SheetClose.module.css): see-through maroon rounded square.
   closeFill: "rgba(135,42,46,0.45)",
-  closeRing: "rgba(220,196,149,0.22)",
+  closeRing: "rgba(201,168,110,0.22)",
   pillOff: "#cfc6bb",
   // Standard search (website components/search/Search.module.css): solid maroon page.
   searchInk: "#f4efe6",
   searchMuted: "rgba(244,239,230,0.6)",
-  searchFaint: "rgba(244,239,230,0.5)",
+  searchFaint: "rgba(244,239,230,0.62)",
   searchField: "rgba(244,239,230,0.1)",
   searchLine: "rgba(244,239,230,0.15)",
   problem: "#9b1c1c",
@@ -52,20 +53,20 @@ export const maroonMastersColors = {
   money: { up: "#2e7d4f", down: "#a3261c" },
   // Play home (website components/platform/MobileHome.module.css).
   homeCream: "#f4efe6",
-  boardBorder: "#b99c6b",
-  boardBorderSoft: "rgba(185,156,107,0.53)",
-  boardGold: "#d7b77e",
+  boardBorder: "#c9a86e",
+  boardBorderSoft: "rgba(201,168,110,0.53)",
+  boardGold: "#c9a86e",
   boardInk: "#e5d4c7",
-  boardLink: "#f2d497",
+  boardLink: "#e3c27f",
   boardTop: "#42131c",
   boardBottom: "#2a0b12",
   paper: "#fff9ef",
-  paperBorder: "rgba(213,183,127,0.5)",
+  paperBorder: "rgba(201,168,110,0.5)",
   paperInk: "#35141a",
   paperInkSoft: "#462129",
   inviteFill: "#2b1219",
   // Golf trip page, TestFlight look (website GolfTripHome / TripBigBoard / TripMomentum / MomSection .module.css).
-  tripGold: "#edcf91",
+  tripGold: "#e3c27f",
   tripLabel: "#d4bfa9",
   tripInk: "#fff5df",
   tripMuted: "#e3d3c7",
@@ -74,8 +75,8 @@ export const maroonMastersColors = {
   tripLineFaint: "rgba(201,168,110,0.45)",
   tripFill: "rgba(255,255,255,0.05)",
   tripFillStrong: "rgba(251,248,241,0.08)",
-  tripPillLine: "rgba(220,196,149,0.6)",
-  tripPillFill: "rgba(220,196,149,0.1)",
+  tripPillLine: "rgba(201,168,110,0.6)",
+  tripPillFill: "rgba(201,168,110,0.1)",
   tripDotOff: "rgba(251,248,241,0.28)",
   /** Same red as liveText (owner 2026-12-22: one LIVE red). */
   tripLive: "#ff5a5a",
@@ -107,7 +108,7 @@ export const maroonMastersColors = {
   sheetBackdrop: "rgba(20,4,6,0.55)",
   // Score colors (DESIGN.md, owner 2026-12-22): ONE red for under par everywhere, gold for even, white for over.
   scoreUnder: "#ef4444",
-  scoreEven: "#dcc495",
+  scoreEven: "#c9a86e",
   scoreOver: "#ffffff",
   /** LIVE words and dots on a dark page (badge fills and photo rings use liveRed). */
   liveText: "#ff5a5a",
@@ -158,7 +159,7 @@ export const maroonMastersLift = {
   screenGlow: "rgba(255,244,228,0.16)",
   topHairline: "rgba(255,236,205,0.16)",
   // Kalshi-thin outlines: gold all the way round on plain boxes; the leader's corner in its team color.
-  goldLine: "rgba(220,196,149,0.7)",
+  goldLine: "rgba(201,168,110,0.7)",
   goldWidth: 0.5,
   cornerWidth: 1,
   // The leader's corner line (Kalshi): solid for the first part, then fading out near the bottom of the side and most of
@@ -208,7 +209,7 @@ export const radius = { mark: 2, chip: 8, close: 10, control: 12, toast: 14, car
  * Font sizes in use (DESIGN.md "Typography"). Many screens keep owner-tuned in-between sizes on purpose; use these for new
  * work and swap a raw number only when it's exactly equal.
  */
-export const textSize = { micro: 10, caption: 12, small: 13, label: 14, row: 15, body: 16, title: 17, lead: 20, headline: 22, display: 28, hero: 34 } as const;
+export const textSize = { micro: 11, caption: 12, small: 13, label: 14, row: 15, body: 16, title: 17, lead: 20, headline: 22, display: 28, hero: 34 } as const;
 
 /** Motion (DESIGN.md "Icons and motion"): the standard settle spring and three durations (ms). */
 export const motion = { spring: { damping: 22, stiffness: 240 }, quick: 180, base: 220, slow: 250 } as const;

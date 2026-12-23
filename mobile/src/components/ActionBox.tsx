@@ -1,5 +1,6 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { Pressable, StyleSheet, Text } from "react-native";
+import { Pressable, StyleSheet } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
 import { LitEdges } from "~/components/LivingLight.tsx";
 import { colors, fonts, radius } from "~/lib/theme.ts";

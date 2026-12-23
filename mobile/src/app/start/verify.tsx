@@ -1,7 +1,8 @@
 import React, { useRef, useState } from "react";
 import * as Linking from "expo-linking";
 import { router, useLocalSearchParams } from "expo-router";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { AuthFrame, AuthLink, AuthMessage, AuthSmall } from "~/components/auth/AuthFrame.tsx";
 import { Button } from "~/components/Button.tsx";
 import { authSend, errorOf, holdRecovery, keepLogin } from "~/lib/authApi.ts";

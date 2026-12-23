@@ -1,5 +1,6 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { toParLabel, type LiveRoundCard } from "@/lib/platform/liveRounds";
 import { dayLine } from "@/lib/platform/liveRoundDay";
 import { Avatar } from "~/components/Avatar.tsx";

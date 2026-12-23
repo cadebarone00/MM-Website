@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { PnlRow } from "@/lib/platform/predictLeaderboard";
 import { ScrollView } from "~/components/ScrollView.tsx";
@@ -82,7 +83,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   line: { minHeight: 50, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: withAlpha(colors.white, 0.12) },
   rowMe: { backgroundColor: withAlpha(colors.avatarGold, 0.16) },
   rowPressed: { backgroundColor: withAlpha(colors.white, 0.12) },
-  col: { fontFamily: fonts.bold, fontSize: 9, letterSpacing: 0.3, color: withAlpha(colors.white, 0.6) },
+  col: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.3, color: withAlpha(colors.white, 0.7) },
   pos: { width: 20, textAlign: "center" },
   nameCol: { flex: 1, minWidth: 0 },
   num: { width: 36, textAlign: "center" },
@@ -90,7 +91,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   name: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 16, color: colors.white },
   value: { fontFamily: fonts.semibold, fontSize: 12, color: colors.white, fontVariant: ["tabular-nums"] },
   pnlValue: { fontFamily: fonts.bold },
-  empty: { marginTop: 30, textAlign: "center", fontFamily: fonts.regular, fontSize: 15, color: withAlpha(colors.white, 0.6) },
+  empty: { marginTop: 30, textAlign: "center", fontFamily: fonts.regular, fontSize: 15, color: withAlpha(colors.white, 0.7) },
 });
 
 const defaultStyles = createStyles(defaultColors);

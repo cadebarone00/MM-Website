@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { colors as defaultColors, maroonMastersColors, fonts, minTap } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { FadeLine, GoldBox } from "./GoldBox.tsx";

@@ -1,6 +1,7 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useEffect, useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FLIGHT_DIRECTIONS, flightInputFromBody, flightTime, groupFlights, type FlightDirection, type GolfTripFlight } from "@/lib/platform/golfTripFlights";

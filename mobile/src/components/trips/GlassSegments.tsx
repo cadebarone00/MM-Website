@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { GlassBacking, glassGoldTint, useGlass } from "~/components/Glass.tsx";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, withAlpha, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
@@ -42,7 +43,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   itemFit: { flex: 0, paddingHorizontal: 20 },
   itemSmall: { flex: 0, minWidth: 30, minHeight: 24, paddingHorizontal: 9 },
   onPlain: { backgroundColor: withAlpha(colors.avatarGold, 0.16) },
-  text: { fontFamily: fonts.bold, fontSize: 15, letterSpacing: 0.3, color: withAlpha(colors.cream, 0.6) },
+  text: { fontFamily: fonts.bold, fontSize: 15, letterSpacing: 0.3, color: withAlpha(colors.cream, 0.7) },
   textSmall: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0 },
   textOn: { color: colors.avatarGold },
 });

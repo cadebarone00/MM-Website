@@ -287,7 +287,7 @@
       },
       {
         "name": "The Shared Brass Rule",
-        "body": "Gold and ivory are the same in every palette. A palette (the green app, the Maroon Masters mod, future team palettes) only swaps its base colours. Gold that changes with the palette is a bug.",
+        "body": "Gold and ivory are the same in every palette, and there are only two golds: Brass Gold for edges and labels, Bright Brass for the one key number or action. A palette (the green app, the Maroon Masters mod, future team palettes) only swaps its base colours. Gold that changes with the palette is a bug.",
         "section": "colors"
       },
       {
@@ -347,6 +347,6 @@
   "designMdFingerprint": {
     "algorithm": "sha256",
     "normalization": "lf-v1",
-    "digest": "5403a44117efc510c4f8c727efa5f8f8b757f719ee776d0f882d251bda94b284"
+    "digest": "ea226322d684b2bd871c076b1061aa53f0ffefb37eb83d158a55a2a6105bd375"
   }
 }

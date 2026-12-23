@@ -5,7 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { LinearGradient } from "expo-linear-gradient";
-import { Animated, AppState, Keyboard, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Animated, AppState, Keyboard, Pressable, RefreshControl, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { toParLabel, type LiveRoundCard } from "@/lib/platform/liveRounds";
@@ -244,11 +245,11 @@ export default function FriendsPage({ simulation, invite }: { simulation?: Frien
                       : group.title !== "Friends" ? <PlayingFriendCard key={f.id} friend={f} card={cardsByPlayer.get(f.id)} onPress={() => { if (invite) { chooseFriend(f); return; } if (f.username && !simulation) router.push({ pathname: "/profile/[username]", params: { username: f.username, live: cardsByPlayer.has(f.id) ? "1" : "saved" } }); }} /> : <LiftedBox key={f.id} outline="none" corner={8} style={styles.friendBox} contentStyle={styles.friendBoxContent}>
                       {row(f, undefined, <Animated.View accessibilityElementsHidden={!!invite && inviteSelection?.id === f.id} importantForAccessibility={invite && inviteSelection?.id === f.id ? "no-hide-descendants" : "auto"} style={{ width: progress.interpolate({ inputRange: [0, 1], outputRange: [122, 0] }), overflow: "hidden" }}><Animated.View style={[styles.friendStats, { width: 122, transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [0, 80] }) }] }]}>
                         <View style={group.title === "Friends" ? styles.playedColumn : undefined}>
-                          {group.title === "Friends" && <Text style={styles.friendStatLabel}>Played</Text>}
-                          <View accessible accessibilityLabel={`Last played: ${lastPlayedLabel(f.lastPlayed)}`} style={[styles.friendStat, group.title === "Friends" && styles.statFill]}><LinearGradient pointerEvents="none" colors={[colors.control, colors.raised]} style={styles.friendStatFace} /><Text style={styles.friendStatValue} numberOfLines={1}>{lastPlayedLabel(f.lastPlayed)}</Text></View>
+                          {group.title === "Friends" && <Text style={styles.friendStatLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Played</Text>}
+                          <View accessible accessibilityLabel={`Last played: ${lastPlayedLabel(f.lastPlayed)}`} style={[styles.friendStat, group.title === "Friends" && styles.statFill]}><LinearGradient pointerEvents="none" colors={[colors.control, colors.raised]} style={styles.friendStatFace} /><Text style={styles.friendStatValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{lastPlayedLabel(f.lastPlayed)}</Text></View>
                         </View>
                         <View style={group.title === "Friends" ? styles.handicapColumn : undefined}>
-                          {group.title === "Friends" && <Text style={styles.friendStatLabel}>Handicap</Text>}
+                          {group.title === "Friends" && <Text style={styles.friendStatLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>Handicap</Text>}
                           <View accessible accessibilityLabel={`Handicap: ${formatHandicapIndex(f.handicap)}`} style={[styles.friendStat, group.title === "Friends" && styles.statFill]}><LinearGradient pointerEvents="none" colors={[colors.control, colors.raised]} style={styles.friendStatFace} /><Text style={styles.friendStatValue}>{formatHandicapIndex(f.handicap)}</Text></View>
                         </View>
                       </Animated.View></Animated.View>, true)}
@@ -407,7 +408,7 @@ const styles = StyleSheet.create({
   playingHoleNumber: { alignSelf: "stretch", textAlign: "center", color: colors.cream, fontFamily: fonts.bold, fontSize: 25, lineHeight: 28 },
   teeTime: { fontSize: 14, lineHeight: 18 },
   holeNudge: { top: 4 },
-  playingHoleDetails: { textAlign: "center", color: colors.searchMuted, fontFamily: fonts.semibold, fontSize: 10 },
+  playingHoleDetails: { textAlign: "center", color: colors.searchMuted, fontFamily: fonts.semibold, fontSize: 11 },
   teePeriod: { marginTop: -2 },
   holeDetailsRow: { alignSelf: "stretch", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 3, marginTop: -2 },
   playingPerson: { flex: 1, minWidth: 0, justifyContent: "center", transform: [{ translateY: -5 }] },
@@ -416,7 +417,7 @@ const styles = StyleSheet.create({
   playingNames: { flex: 1, minWidth: 0 },
   playingName: { color: colors.cream, fontFamily: fonts.bold, fontSize: 12, lineHeight: 14 },
   playingUsername: { color: colors.avatarGold, fontFamily: fonts.semibold, fontSize: 11, lineHeight: 13 },
-  playingCourse: { position: "absolute", left: 62, right: 56, bottom: 2, color: colors.searchMuted, fontFamily: fonts.semibold, fontSize: 10, lineHeight: 12 },
+  playingCourse: { position: "absolute", left: 62, right: 56, bottom: 2, color: colors.searchMuted, fontFamily: fonts.semibold, fontSize: 11, lineHeight: 14 },
   playingScore: { right: 6, fontFamily: fonts.bold, fontSize: 22, minWidth: 40, textAlign: "right" },
   friendStats: { flexDirection: "row", gap: 4 },
   scoreUnder: { color: colors.scoreUnder },
@@ -424,11 +425,11 @@ const styles = StyleSheet.create({
   scoreOver: { color: colors.white },
   playedColumn: { width: 72 },
   handicapColumn: { width: 46 },
-  friendStatLabel: { color: colors.cream, fontFamily: fonts.semibold, fontSize: 9, textAlign: "center" },
+  friendStatLabel: { color: colors.cream, fontFamily: fonts.semibold, fontSize: 11, textAlign: "center" },
   friendStat: { minWidth: 61, alignItems: "center", justifyContent: "center", paddingHorizontal: 4, paddingVertical: 3, borderRadius: 4, backgroundColor: colors.control, ...lift.tightShadow },
   statFill: { minWidth: 0, width: "100%" },
   friendStatFace: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderRadius: 4 },
-  friendStatValue: { color: colors.cream, fontFamily: fonts.bold, fontSize: 10 },
+  friendStatValue: { color: colors.cream, fontFamily: fonts.bold, fontSize: 11 },
   heading: { marginTop: 18, marginBottom: 6, fontFamily: fonts.bold, fontSize: 16, color: colors.searchInk },
   answers: { flexDirection: "row", alignItems: "center", gap: 6 },
   accept: { minHeight: 32, paddingHorizontal: 14, justifyContent: "center", borderRadius: radius.pill, backgroundColor: colors.goldBright },

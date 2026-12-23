@@ -66,7 +66,7 @@ export function flightsSlide(summary: FlightSummary | undefined): HomeSlide {
   const next = summary?.next;
   const counts = summary ? flightCounts(summary) : "";
   const when = next ? flightTime(next.departureLocal) : counts ? "No upcoming flights" : "Add your flights";
-  return { key: "flights", title: next ? `${next.flightNumber} · ${next.departureAirport} → ${next.arrivalAirport}` : "Flights", icon: "flights",
+  return { key: "flights", title: next ? `${next.flightNumber}  ${next.departureAirport} → ${next.arrivalAirport}` : "Flights", icon: "flights",
     ariaLabel: `Flights: ${next ? `next ${next.flightNumber}` : counts || "add your flights"}`,
     kind: "Flights", status: next ? "NEXT" : undefined, live: false, when, detail: counts || undefined, opens: "flights" };
 }
@@ -81,7 +81,7 @@ export function homeSlides(itinerary: ItineraryItem[] | undefined, now: string, 
     kind: "Itinerary", live: false, when: "Nothing else coming up", detail: "See the full itinerary", opens: "itinerary" }];
   return boxes.map(({ status, item }) => {
     const live = status === "LIVE";
-    const when = live ? "In play now" : `${itineraryDay(item.startsAt)} · ${itineraryTime(item.startsAt)}`;
+    const when = live ? "In play now" : `${itineraryDay(item.startsAt)} ${itineraryTime(item.startsAt)}`;
     const kind = live ? "Golf" : ITINERARY_KIND_LABEL[item.kind];
     return { key: item.id, title: item.title, icon: item.kind, kind, status, live, when, detail: item.detail, opens: "itinerary",
       ariaLabel: `${status}: ${kind}: ${item.title}, ${when}${item.detail ? `, ${item.detail}` : ""}. Open the itinerary` };

@@ -1,6 +1,7 @@
 import { Avatar } from "~/components/Avatar.tsx";
 import * as Haptics from "expo-haptics";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { allowsDoubles, gameDef, type GameConfig, type HoleInput } from "@/lib/platform/roundGames";
 import { snakeList, toggleChoice, withSnakePutt, withVegasLeft, withDaytonaLeft, withDaytonaMiddle, withDouble, withSidePick, withWolfPick, wolfView } from "@/lib/platform/roundScoring";
 import { sideGamesOn, type SideGames } from "@/lib/platform/sideGames";

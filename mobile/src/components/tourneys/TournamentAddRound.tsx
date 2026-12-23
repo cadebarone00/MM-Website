@@ -1,6 +1,7 @@
 ﻿import { useEffect, useState } from "react";
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import type { CodeRoundSetup, CodeTournament } from "@/lib/platform/codeTournaments";
 import type { ScoringCourse } from "@/lib/platform/personalRound";
 import { apiJson } from "~/lib/api.ts";

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { sampleTripRounds } from "@/lib/dev/sampleTripRounds";
 import { rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
 import { parLabel } from "@/lib/platform/golfTab";

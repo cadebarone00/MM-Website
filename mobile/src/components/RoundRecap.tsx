@@ -4,7 +4,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useFocusEffect } from "expo-router";
 import * as Sharing from "expo-sharing";
-import { AppState, Platform, Pressable, Share, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { AppState, Platform, Pressable, Share, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { captureRef } from "react-native-view-shot";
@@ -305,7 +306,7 @@ function WinGraph({ curve, width, compact = false }: { curve: RecapWinCurve; wid
 }
 
 function Tile({ label, value }: { label: string; value: number }) {
-  return <View style={styles.tile}><Text style={styles.tileValue}>{value}</Text><Text style={styles.tileLabel} numberOfLines={1}>{label.toUpperCase()}</Text></View>;
+  return <View style={styles.tile}><Text style={styles.tileValue}>{value}</Text><Text style={styles.tileLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{label.toUpperCase()}</Text></View>;
 }
 /**
  * The stats as swipeable pages with dots under them: score counts, ball striking (only when the round recorded stats)
@@ -563,7 +564,7 @@ const styles = StyleSheet.create({
   axis: { color: colors.onMaroon, fontFamily: fonts.regular, fontSize: 11, opacity: 0.7 },
   tile: { flex: 1, alignItems: "center", paddingVertical: 6 },
   tileValue: { color: colors.cream, fontFamily: fonts.semibold, fontSize: 22 },
-  tileLabel: { color: colors.goldBright, fontFamily: fonts.semibold, fontSize: 8.5, letterSpacing: 1, marginTop: 2 },
+  tileLabel: { color: colors.goldBright, fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 1, marginTop: 2 },
   gauges: { flexDirection: "row", gap: 8, marginTop: 4 },
   gaugeSub: { color: colors.onMaroon, fontFamily: fonts.regular, fontSize: 11, opacity: 0.75 },
   gamesList: { gap: 14 },
@@ -571,7 +572,7 @@ const styles = StyleSheet.create({
   gameName: { color: colors.cream, fontFamily: fonts.semibold, fontSize: 16 },
   dollar: { fontFamily: fonts.semibold },
   gauge: { flex: 1, alignItems: "center", paddingHorizontal: 10 },
-  gaugeLabel: { color: colors.goldBright, fontFamily: fonts.semibold, fontSize: 10, letterSpacing: 1.5 },
+  gaugeLabel: { color: colors.goldBright, fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 1.5 },
   gaugeValue: { color: colors.cream, fontFamily: fonts.semibold, fontSize: 28, marginTop: 2 },
   track: { alignSelf: "stretch", height: 4, borderRadius: 2, backgroundColor: withAlpha(colors.white, 0.12), marginTop: 8, overflow: "hidden" },
   fill: { height: "100%", borderRadius: 2, backgroundColor: colors.goldBright },
@@ -592,10 +593,10 @@ const styles = StyleSheet.create({
   // The logo picture has a little empty room on its sides, so it's pulled in (−6) to sit snug against the words.
   shareFooter: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 2, marginTop: 12 },
   shareLogo: { width: 60, height: 20, marginHorizontal: -6, opacity: 0.85 },
-  shareWords: { color: colors.onMaroon, fontFamily: fonts.regular, fontSize: 10, opacity: 0.75 },
+  shareWords: { color: colors.onMaroon, fontFamily: fonts.regular, fontSize: 11, opacity: 0.75 },
   // Share picture only ("c" = compact): everything a bit smaller and tighter, so the whole picture fits in an iMessage
   // bubble without opening it. The screen itself keeps the full sizes.
-  cEyebrow: { fontSize: 10 },
+  cEyebrow: { fontSize: 11 },
   cCourse: { fontSize: 20, marginTop: 2 },
   cDate: { fontSize: 12 },
   cScoreBlock: { marginTop: 0 },

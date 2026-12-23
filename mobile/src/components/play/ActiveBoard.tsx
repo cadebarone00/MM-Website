@@ -12,7 +12,8 @@ import { activeBoardAd, type BoardAds } from "@/lib/platform/boardAds";
 import { router, useFocusEffect } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { roundStats } from "@/lib/profile/roundStats";
 import { formatHandicapIndex } from "@/lib/handicap/format";
 import { apiGet, apiJson } from "~/lib/api.ts";
@@ -110,7 +111,7 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
   const teamColors = eventView?.kind === "trip" && Array.isArray(eventView.trip.setup.values.teamColors) ? eventView.trip.setup.values.teamColors : legacyBoard?.colors ?? [];
   const validColor = (value: unknown, fallback: string) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
   const baseSponsors = topEvent && showBoardEventBanner(topEvent, localDay(new Date(adClock * 1000))) ? {
-    left: <EventBoardBanner side="left" name={topEvent.name} color={validColor(teamColors[0], "#601523")} />,
+    left: <EventBoardBanner side="left" name={topEvent.name} color={validColor(teamColors[0], colors.raised)} />,
     right: <EventBoardBanner side="right" name={topEvent.name} color={validColor(teamColors[1], colors.white)} />,
   } : balataBoardSponsors();
   const leftAd = activeBoardAd(ads.left, adClock), rightAd = activeBoardAd(ads.right, adClock);

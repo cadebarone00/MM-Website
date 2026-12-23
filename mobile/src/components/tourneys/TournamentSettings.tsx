@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Alert, Linking, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Alert, Linking, Pressable, StyleSheet, Switch, TextInput, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { shareLink, SHARE_ICON } from "~/lib/shareLink.ts";
 import { joinPath } from "@/lib/platform/codeInvites";

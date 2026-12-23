@@ -3,7 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } 
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { SymbolView } from "expo-symbols";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { Avatar } from "~/components/Avatar.tsx";
 import { GlassBacking, useGlass } from "~/components/Glass.tsx";
 import { LiftedBox } from "~/components/LiftedBox.tsx";

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 
 export type SlotState = { kind: "loading" } | { kind: "empty"; message: string } | { kind: "error"; message: string; onRetry?: () => void } | { kind: "ready" };

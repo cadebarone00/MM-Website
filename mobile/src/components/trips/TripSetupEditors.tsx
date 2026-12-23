@@ -10,7 +10,8 @@ import { teamWinOf } from "@/lib/platform/teamWin";
 import { compLocks, newCompetitionPatch, type Rundown } from "@/lib/platform/competitionLock";
 import { CompetitionRundown, rundownFor } from "./CompetitionRundown.tsx";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
-import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Switch, TextInput, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
 import { acceptedMembers } from "@/lib/platform/golfTripMembers";
@@ -1048,7 +1049,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   // Tee Sheet / Comp: copied from the trip page's Home · Golf · Venue · Itinerary tabs (trips/[id].tsx tab / tabText / tabLine).
   sectionTabs: { flexDirection: "row", marginTop: 8 },
   sectionTab: { flex: 1, height: 31, alignItems: "center", justifyContent: "flex-start" },
-  sectionTabText: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 18, letterSpacing: 0.3, color: withAlpha(colors.white, 0.55) },
+  sectionTabText: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 18, letterSpacing: 0.3, color: withAlpha(colors.white, 0.7) },
   sectionTabTextOn: { color: colors.cream, textShadowColor: withAlpha(colors.cream, 0.55), textShadowRadius: 12, textShadowOffset: { width: 0, height: 0 } },
   sectionTabLine: { position: "absolute", left: 0, right: 0, bottom: 0, height: 2, backgroundColor: "transparent" },
   sectionTabLineOn: { backgroundColor: colors.avatarGold },

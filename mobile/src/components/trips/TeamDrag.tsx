@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from "react";
-import { Animated, Dimensions, PanResponder, StyleSheet, Text, View } from "react-native";
+import { Animated, Dimensions, PanResponder, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import * as Haptics from "expo-haptics";
 import { SymbolView } from "expo-symbols";
 import type { HomeRosterPlayer } from "@/lib/platform/homeRoster";

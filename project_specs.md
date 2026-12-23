@@ -13,6 +13,22 @@
 - 2026-12-20 Trip scoring sheet shows each hole's yards (from the round's course and tee) on the hole header and the Scorecard tab.
 - **Home round card: smaller course and tee time (owner 2026-12-20, App):** 24 to 19 points.
 
+## Polish pass after the Impeccable critique and audit — BUILT 2026-12-22 (not phone-checked; Trip Home clarity items F2, F3, F5-F7, F11-F23 still open in the critique snapshot)
+**Side:** App (no Server, no SQL)
+Source: `.impeccable/critique/*triphome*` (Trip Home 25/40) and `.impeccable/audit/*project*` (12/20). Owner choices:
+1. **On-course basics:**
+   - Large text: the app's own `Text` caps Dynamic Type at 1.4×, so layouts stop clipping.
+   - Scorecard putt, penalty and hole buttons reach Apple's 44pt (hitSlop), with a wider stepper gap.
+   - Other small controls (AppleStepper, BoardVideo toggle, Appeal, lobby invite, league tabs) reach 44pt.
+   - No text under 11pt.
+   - Faded small text at least 0.62 alpha on the page and 0.7 on lifted boxes; `searchFaint` 0.62.
+   - The Sponsored label is readable on cream.
+   - The maroon literals on Play and the off-palette Extras gold are fixed.
+2. **Android Back** on trip and league pages opens the ☰ menu instead of doing nothing. iPhone keeps the edge swipe to the menu.
+3. **Two golds:** brass #c9a86e for edges and labels, bright brass #e3c27f for the one key number or action. avatarGold, boardGold, tripGold and boardLink map to those (theme.ts), and DESIGN.md is updated.
+4. **After the trip,** Trip Home's golf box shows the champions and final score with "See results" (to the Golf tab), not "No rounds scheduled yet".
+**Done looks like:** tsc and tests pass, the iOS bundle builds, both reports' items are ticked, re-run critique and audit scores; phone check by the owner.
+
 ## The Arrival: Maroon Masters landing page — BUILT 2026-12-22 (owner-approved mockup; Spectral only; weather = condition + wind, no temperature; defending champions left out, needs past-edition data; not phone-checked)
 **Side:** App (no Server, no SQL; reads data the trip page already loads)
 **What it does / who uses it:** a trip member opens The Maroon Masters. After the curtain, they see one full-screen "Arrival" page in the maroon mod (DESIGN.md: The Private Clubhouse), then tap "Enter the Clubhouse" (or swipe up) to reach Trip Home. Launch checklist A4: "Landing page when you go into the Maroon Masters".

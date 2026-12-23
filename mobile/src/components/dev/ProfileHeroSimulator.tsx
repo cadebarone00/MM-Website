@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import type { ProfileSocial } from "@/lib/profile/profileSocials";
 import { ProfileHero, type ProfileTab } from "~/components/profile/ProfileHero.tsx";
 import type { ProfileModel } from "~/lib/profileTypes.ts";

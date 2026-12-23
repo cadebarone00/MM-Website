@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import * as Haptics from "expo-haptics";
 import { SymbolView, type SFSymbol } from "expo-symbols";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import type { MyCodeTournament } from "@/lib/platform/codeTournaments";
 import { minutesUntilRetry, type EventKind, type FriendInviteList, type FriendInviteStatus } from "@/lib/platform/eventInvites";
 import type { GolfTripSummary } from "@/lib/platform/golfTripCreate";

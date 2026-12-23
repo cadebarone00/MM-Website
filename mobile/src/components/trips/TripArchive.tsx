@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { SymbolView } from "expo-symbols";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { BackButton } from "~/components/BackButton.tsx";
@@ -125,7 +126,7 @@ const styles = StyleSheet.create({
   recordNum: { fontFamily: fonts.bold, fontSize: 17, fontVariant: ["tabular-nums"], color: colors.goldBright },
   count: { alignItems: "center", minWidth: 40 },
   countNum: { fontFamily: fonts.bold, fontSize: 22, color: colors.goldBright },
-  countLabel: { fontFamily: fonts.bold, fontSize: 9, letterSpacing: 1, color: withAlpha(colors.cream, 0.6) },
+  countLabel: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: withAlpha(colors.cream, 0.7) },
   // Each past trip in its own box (owner 2026-12-20), the same look as a series' top card.
   box: { paddingVertical: 6, paddingHorizontal: gutter, borderRadius: radius.predict, borderWidth: 1, borderColor: withAlpha(colors.gold, 0.35), backgroundColor: colors.page },
   yearHead: { flexDirection: "row", alignItems: "baseline", gap: 10, paddingTop: 6, paddingBottom: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: withAlpha(colors.gold, 0.35) },

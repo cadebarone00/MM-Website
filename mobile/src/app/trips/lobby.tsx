@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BackButton } from "~/components/BackButton.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
@@ -61,7 +62,7 @@ export default function TripLobby() {
       <ScrollView contentContainerStyle={styles.content}>
         {!lobby && !error && <ActivityIndicator color={colors.cream} style={{ marginTop: 40 }} />}
         {error && <GoldBox style={styles.card}><Text style={styles.muted}>{error}</Text>
-          <Pressable accessibilityRole="button" onPress={() => void load()} style={styles.button}><Text style={styles.buttonText}>Try Again</Text></Pressable></GoldBox>}
+          <Pressable hitSlop={5} accessibilityRole="button" onPress={() => void load()} style={styles.button}><Text style={styles.buttonText}>Try Again</Text></Pressable></GoldBox>}
         {lobby && <>
           <GoldBox style={styles.card}>
             <Text style={styles.title}>{lobby.name}</Text>
@@ -77,11 +78,11 @@ export default function TripLobby() {
               {p.status === "me" || p.status === "joined"
                 ? <Text style={styles.tag}>{label[p.status]}</Text>
                 : p.hasAccount
-                  ? <Pressable accessibilityRole="button" accessibilityLabel={`Send ${p.name} this trip`} disabled={busy === p.id || p.status === "sent"} onPress={() => void send(p)}
+                  ? <Pressable hitSlop={5} accessibilityRole="button" accessibilityLabel={`Send ${p.name} this trip`} disabled={busy === p.id || p.status === "sent"} onPress={() => void send(p)}
                       style={[styles.button, p.status === "sent" && styles.sent]}>
                       {busy === p.id ? <ActivityIndicator color={colors.darkBackground} /> : <Text style={[styles.buttonText, p.status === "sent" && { color: colors.goldBright }]}>{p.status === "sent" ? "Sent" : "Send"}</Text>}
                     </Pressable>
-                  : <Pressable accessibilityRole="button" accessibilityLabel={`Text ${p.name} the invite`} onPress={() => void text(p)} style={[styles.button, styles.textButton]}>
+                  : <Pressable hitSlop={5} accessibilityRole="button" accessibilityLabel={`Text ${p.name} the invite`} onPress={() => void text(p)} style={[styles.button, styles.textButton]}>
                       <Text style={[styles.buttonText, { color: colors.goldBright }]}>Text</Text>
                     </Pressable>}
             </View>)}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { requireOptionalNativeModule } from "expo";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Slider from "@react-native-community/slider";
@@ -169,14 +170,14 @@ export function BoardVideoControls({ phase, locked, sound, played, duration, onP
   const [drag, setDrag] = useState<number | null>(null);
   if (phase === "idle") {
     return (
-      <Pressable accessibilityRole="button" accessibilityLabel="Play video" onPress={() => onPress("play")} style={({ pressed }) => [styles.pill, styles.playPill, pressed && styles.pressed]}>
+      <Pressable hitSlop={9} accessibilityRole="button" accessibilityLabel="Play video" onPress={() => onPress("play")} style={({ pressed }) => [styles.pill, styles.playPill, pressed && styles.pressed]}>
         <SymbolView name="play.fill" size={12} tintColor={colors.cream} />
         <Text style={styles.playText}>PLAY VIDEO</Text>
       </Pressable>
     );
   }
   const toggle = (
-    <Pressable accessibilityRole="button" accessibilityLabel={open ? "Hide video settings" : "Show video settings"} accessibilityState={{ expanded: open }}
+    <Pressable hitSlop={9} accessibilityRole="button" accessibilityLabel={open ? "Hide video settings" : "Show video settings"} accessibilityState={{ expanded: open }}
       onPress={() => setOpen((v) => !v)} style={({ pressed }) => [styles.pill, styles.iconPill, pressed && styles.pressed]}>
       <SymbolView name={open ? "chevron.right" : "chevron.left"} size={13} tintColor={colors.cream} />
     </Pressable>
@@ -189,7 +190,7 @@ export function BoardVideoControls({ phase, locked, sound, played, duration, onP
   return (
     <View style={styles.row}>
       <View style={[styles.pill, styles.soundPill]}>
-        <Pressable accessibilityRole="button" accessibilityLabel={quiet ? "Turn sound on" : "Turn sound off"} hitSlop={8}
+        <Pressable accessibilityRole="button" accessibilityLabel={quiet ? "Turn sound on" : "Turn sound off"} hitSlop={9}
           onPress={() => onSound(quiet ? { muted: false, volume: sound.volume || 0.5 } : { ...sound, muted: true }, true)}>
           <SymbolView name={speaker} size={15} tintColor={colors.cream} />
         </Pressable>
@@ -209,7 +210,7 @@ export function BoardVideoControls({ phase, locked, sound, played, duration, onP
       {videoButtons(phase).map((button) => {
         const off = locked > 0 && button !== "resume";
         return (
-          <Pressable key={button} accessibilityRole="button" accessibilityLabel={LABELS[button]} accessibilityState={{ disabled: off }} disabled={off}
+          <Pressable hitSlop={9} key={button} accessibilityRole="button" accessibilityLabel={LABELS[button]} accessibilityState={{ disabled: off }} disabled={off}
             onPress={() => onPress(button)} style={({ pressed }) => [styles.pill, styles.iconPill, off && styles.off, pressed && styles.pressed]}>
             <SymbolView name={ICONS[button]} size={13} tintColor={colors.cream} />
           </Pressable>
@@ -224,12 +225,12 @@ const styles = StyleSheet.create({
   row: { flex: 1, flexDirection: "row", alignItems: "center", gap: 5 },
   pill: { height: 26, borderRadius: 13, backgroundColor: "rgba(17,20,19,0.86)", borderWidth: 1, borderColor: withAlpha(colors.white, 0.14), alignItems: "center", justifyContent: "center" },
   playPill: { flexDirection: "row", gap: 5, paddingHorizontal: 11 },
-  playText: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 1.2, color: colors.cream },
+  playText: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.2, color: colors.cream },
   soundPill: { flexDirection: "row", paddingLeft: 8, paddingRight: 2 },
   volume: { width: 56, height: 26 },
   progressPill: { flex: 1, flexDirection: "row", paddingRight: 8 },
   progress: { flex: 1, height: 26 },
-  time: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.5, color: colors.cream, minWidth: 26, textAlign: "right" },
+  time: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.5, color: colors.cream, minWidth: 26, textAlign: "right" },
   iconPill: { width: 26 },
   lock: { color: colors.goldBright },
   off: { opacity: 0.4 },

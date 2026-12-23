@@ -1,7 +1,8 @@
 import { BackButton } from "~/components/BackButton.tsx";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { colors, fonts, minTap } from "~/lib/theme.ts";
 
 /** A page's top row: optional back arrow, the title, optional gear on the right. Always the same height. */

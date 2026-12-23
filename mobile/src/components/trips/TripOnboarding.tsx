@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { BackButton } from "~/components/BackButton.tsx";
 import { AppleStepper } from "~/components/AppleStepper.tsx";
 import * as Crypto from "expo-crypto";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SymbolView } from "expo-symbols";
 import { tripDates, shortTripDate } from "@/lib/platform/golfTripDraft";
@@ -453,7 +454,7 @@ const styles = StyleSheet.create({
   link: { textAlign: "center", fontFamily: fonts.semibold, fontSize: 15, color: colors.goldBright },
   summary: { fontFamily: fonts.regular, fontSize: 14, color: colors.tripLabel, textAlign: "center" },
   show: { padding: 14, gap: 6 },
-  showLabel: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 1, color: colors.tripLabel, marginBottom: 2 },
+  showLabel: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: colors.tripLabel, marginBottom: 2 },
   oddsRow: { flexDirection: "row", justifyContent: "space-between" },
   oddsTeam: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   oddsPct: { fontFamily: fonts.bold, fontSize: 16, color: colors.tripGold },
@@ -466,5 +467,5 @@ const styles = StyleSheet.create({
   lbName: { flex: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   lbScore: { fontFamily: fonts.bold, fontSize: 14, color: colors.tripInk },
   statLabel: { flex: 1, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.8, color: colors.tripLabel },
-  sample: { alignSelf: "center", fontFamily: fonts.bold, fontSize: 10, letterSpacing: 1, color: withAlpha(colors.cream, 0.45) },
+  sample: { alignSelf: "center", fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: withAlpha(colors.cream, 0.62) },
 });

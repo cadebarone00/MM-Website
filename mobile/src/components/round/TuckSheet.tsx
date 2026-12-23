@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
-import { Animated, PanResponder, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Animated, PanResponder, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SheetDragContext, type SheetDrag } from "~/components/dragToClose.ts";
 import { GlassBacking, useGlass } from "~/components/Glass.tsx";

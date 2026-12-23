@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { SymbolView } from "expo-symbols";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { SELL_HOLD_MS } from "@/lib/platform/predictBook";
 import type { PnlRow } from "@/lib/platform/predictLeaderboard";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -144,7 +145,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   back: { marginLeft: -6, marginRight: 2 },
   title: { flex: 1, fontFamily: fonts.bold, fontSize: 24, color: colors.cream },
   pnl: { alignItems: "flex-end" },
-  pnlLabel: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.6, color: white(0.5) },
+  pnlLabel: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.6, color: white(0.7) },
   pnlValue: { fontFamily: fonts.bold, fontSize: 20, fontVariant: ["tabular-nums"] },
   tabs: { flexDirection: "row", gap: 22, paddingHorizontal: gutter, paddingBottom: 12 },
   stats: { flexDirection: "row", paddingHorizontal: gutter, paddingBottom: 14, gap: 6 },
@@ -154,7 +155,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   tabText: { fontFamily: fonts.bold, fontSize: 16, color: white(0.4) },
   tabTextOn: { color: colors.white },
   faded: { color: ink(0.42) },
-  empty: { marginTop: 40, textAlign: "center", fontFamily: fonts.regular, fontSize: 15, color: white(0.55) },
+  empty: { marginTop: 40, textAlign: "center", fontFamily: fonts.regular, fontSize: 15, color: white(0.7) },
   list: { paddingHorizontal: gutter, paddingBottom: 40, gap: 22 },
   receipt: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 22, borderTopLeftRadius: 4, borderTopRightRadius: 4, overflow: "hidden" },
   receiptHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { Button } from "~/components/Button.tsx";
 import { CARD_HEIGHT, CARD_WIDTH, RoundShareCard } from "~/components/share/RoundShareCard.tsx";
 import { StorySticker } from "~/components/share/StorySticker.tsx";

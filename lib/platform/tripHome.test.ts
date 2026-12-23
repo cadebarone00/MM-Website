@@ -22,7 +22,7 @@ test("trip dates: the year once, both years across New Year, one date alone, not
 test("Flights slide: the next flight, else no upcoming flights, else add your flights", () => {
   const next = { flightNumber: "AA1234", departureAirport: "RDU", arrivalAirport: "DFW", departureLocal: "2026-04-22T06:10" };
   const withNext = flightsSlide({ next, arrivalCount: 2, returnCount: 1 } as never);
-  assert.equal(withNext.title, "AA1234 · RDU → DFW");
+  assert.equal(withNext.title, "AA1234  RDU → DFW");
   assert.equal(withNext.status, "NEXT");
   assert.equal(withNext.opens, "flights");
   const none = flightsSlide({ next: null, arrivalCount: 1, returnCount: 0 } as never);

@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { LinearGradient } from "expo-linear-gradient";
 import { colors, fonts, withAlpha, radius } from "~/lib/theme.ts";
 import { NOON_SHADOW, type Shadow } from "~/lib/sun.ts";

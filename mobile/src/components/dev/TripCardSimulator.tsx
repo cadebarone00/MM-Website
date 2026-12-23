@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { TripCard } from "~/components/trips/TripCard.tsx";
 import { COMPETITIONS, PHASES, sampleTripCard, TEAM_FORMATS, type TripCardMix } from "~/components/trips/tripCardSamples.ts";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";

@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Image } from "expo-image";
-import { PanResponder, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from "react-native";
+import { PanResponder, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import Svg, { Circle as SvgCircle, Path } from "react-native-svg";
 import { Button } from "~/components/Button.tsx";
 import { cropRect, fingerGap, fitPhoto, keepOnPhoto, startCircle, type Circle, type CropRect, type Fit, type Size } from "~/lib/photoCrop.ts";

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { AccessibilityInfo, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { AccessibilityInfo, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { router } from "expo-router";
 import { SimulatorShell, SimButton, SimPillSlot, SimRow } from "~/components/dev/SimulatorShell.tsx";
 import { FullScreenPage } from "~/components/FullScreenPage.tsx";

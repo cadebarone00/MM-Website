@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import type { GameResult } from "@/lib/platform/roundGames";
 import { cardNines, cashCell, leaderboardLines, nineTotal } from "@/lib/platform/roundBoard";
@@ -205,7 +206,7 @@ const styles = StyleSheet.create({
   yards: { fontSize: 11 },
   head: { fontFamily: fonts.semibold, fontSize: 13, color: colors.boardInk },
   headings: { flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 6 },
-  colLabel: { paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: withAlpha(colors.white, 0.3), fontFamily: fonts.semibold, fontSize: 10, letterSpacing: 1, color: colors.boardInk, textAlign: "center" },
+  colLabel: { paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: withAlpha(colors.white, 0.3), fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 1, color: colors.boardInk, textAlign: "center" },
   pos: { width: 30 },
   player: { flex: 1, minWidth: 0, textAlign: "left" },
   num: { width: 40, textAlign: "center" },

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Animated, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SheetGrabber } from "~/components/SheetGrabber.tsx";
@@ -104,7 +105,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   grabArea: { minHeight: 28, alignItems: "center", justifyContent: "center" },
   grab: { width: 36, height: 4, borderRadius: 2, backgroundColor: white(0.3) },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  title: { flex: 1, fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.8, color: white(0.55) },
+  title: { flex: 1, fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.8, color: white(0.7) },
   pick: { flexDirection: "row", alignItems: "center", gap: 12 },
   pickName: { flex: 1, fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
   pickPrice: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.close, backgroundColor: "rgba(127,211,154,0.14)", borderWidth: 1, borderColor: "rgba(127,211,154,0.5)" },
@@ -113,12 +114,12 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   legRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: white(0.1) },
   legTotal: { borderBottomWidth: 0 },
   legName: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
-  legBet: { fontFamily: fonts.regular, fontSize: 12, color: white(0.55) },
+  legBet: { fontFamily: fonts.regular, fontSize: 12, color: white(0.7) },
   legPrice: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream, fontVariant: ["tabular-nums"] },
   amount: { flexDirection: "row", alignItems: "baseline", justifyContent: "center", gap: 8, minHeight: 64, borderRadius: radius.toast, borderWidth: 1.5, borderColor: white(0.2), backgroundColor: withAlpha(colors.black, 0.25), paddingVertical: 8 },
   amountOver: { borderColor: colors.errorOnMaroon },
   amountText: { fontFamily: fonts.bold, fontSize: 36, color: colors.cream, fontVariant: ["tabular-nums"] },
-  amountUnit: { fontFamily: fonts.semibold, fontSize: 13, color: white(0.5) },
+  amountUnit: { fontFamily: fonts.semibold, fontSize: 13, color: white(0.7) },
   summary: { flexDirection: "row", justifyContent: "space-between" },
   small: { fontFamily: fonts.regular, fontSize: 14, color: white(0.7) },
   keypad: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 8 },

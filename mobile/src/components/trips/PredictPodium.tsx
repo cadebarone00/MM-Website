@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
-import { Animated, Easing, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Animated, Easing, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import Svg, { Ellipse, Line, Polygon, Rect } from "react-native-svg";
 import type { PnlRow } from "@/lib/platform/predictLeaderboard";
 import { Avatar } from "~/components/Avatar.tsx";

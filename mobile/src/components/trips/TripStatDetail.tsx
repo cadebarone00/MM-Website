@@ -1,4 +1,5 @@
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { minusSign } from "~/lib/playBoxLook.ts";
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { standoutPlays, type TripRound } from "@/lib/platform/tripInsights";

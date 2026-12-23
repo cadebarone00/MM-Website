@@ -1,6 +1,7 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useEffect, useState } from "react";
-import { Alert, Linking, Platform, Pressable, RefreshControl, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Alert, Linking, Platform, Pressable, RefreshControl, StyleSheet, Switch, TextInput, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SymbolView } from "expo-symbols";
@@ -371,7 +372,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   ratingValue: { fontFamily: fonts.bold, fontSize: 14, color: colors.avatarGold, fontVariant: ["tabular-nums"] },
   reviewSummary: { flexDirection: "row", alignItems: "center", gap: 14 },
   reviewAverage: { fontFamily: fonts.bold, fontSize: 40, color: colors.cream, fontVariant: ["tabular-nums"] },
-  noReviews: { fontSize: 9 }, // 2px smaller than the "Balata Rating" label (11)
+  noReviews: { fontSize: 11 }, // same size as the "Balata Rating" label (11): 11pt is the smallest text in the app
 });
 
 const defaultStyles = createStyles(defaultColors);

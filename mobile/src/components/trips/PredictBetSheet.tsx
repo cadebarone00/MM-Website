@@ -1,6 +1,7 @@
 import React, { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
-import { Animated, PanResponder, Pressable, ScrollView as NativeScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, PanResponder, Pressable, ScrollView as NativeScrollView, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import * as Haptics from "expo-haptics";
 import { SheetDragContext } from "~/components/dragToClose.ts";
 import { labelTops, lengthOf, pointAt, stepPath, stepPoints, type Pt } from "~/lib/predictChart.ts";
@@ -700,7 +701,7 @@ function topOutcome(pool?: Pool): number {
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   pickRow: { gap: 18, paddingRight: gutter },
   pickItem: { minHeight: 34, justifyContent: "center", paddingBottom: 4 },
-  pickText: { fontFamily: fonts.bold, fontSize: 14, letterSpacing: 0.3, color: white(0.5) },
+  pickText: { fontFamily: fonts.bold, fontSize: 14, letterSpacing: 0.3, color: white(0.7) },
   pickTextOn: { color: colors.cream },
   pickLine: { position: "absolute", left: 0, right: 0, bottom: 0, height: 2, backgroundColor: "transparent" },
   pickLineOn: { backgroundColor: colors.avatarGold },
@@ -710,7 +711,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   headBox: { alignItems: "center", gap: 2, paddingHorizontal: gutter, paddingTop: 4, paddingBottom: 10 },
   headCategory: { fontFamily: fonts.semibold, fontSize: 14, letterSpacing: 0.4, color: colors.goldBright, textAlign: "center" },
   headTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream, textAlign: "center" },
-  headWhen: { fontFamily: fonts.regular, fontSize: 13, color: white(0.55), textAlign: "center", fontVariant: ["tabular-nums"] },
+  headWhen: { fontFamily: fonts.regular, fontSize: 13, color: white(0.7), textAlign: "center", fontVariant: ["tabular-nums"] },
   content: { flexGrow: 1, paddingHorizontal: gutter, gap: 14 },
   // Full width, right up to the sheet's bottom edge (the green under the line carries on down).
   underGlow: { position: "absolute", left: 0, right: 0, top: 0, height: 320 },
@@ -720,7 +721,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   chipText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
   chipTextOn: { color: colors.page },
   outcome: { fontFamily: fonts.bold, fontSize: 16, letterSpacing: 0.6, color: colors.cream },
-  dropSmall: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.6, color: white(0.6) },
+  dropSmall: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.6, color: white(0.7) },
   dropArrow: { fontSize: 13 },
   dropTitle: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", maxWidth: "100%", paddingVertical: 4 },
   underlined: { textDecorationLine: "underline", textDecorationColor: colors.goldBright },
@@ -739,9 +740,9 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   priceRow: { flexDirection: "row", alignItems: "baseline", gap: 10 },
   price: { fontFamily: fonts.bold, fontSize: 40, color: colors.cream, fontVariant: ["tabular-nums"] },
   change: { fontFamily: fonts.bold, fontSize: 16, fontVariant: ["tabular-nums"] },
-  model: { fontFamily: fonts.semibold, fontSize: 13, color: white(0.5), fontVariant: ["tabular-nums"] },
-  logTip: { fontFamily: fonts.regular, fontSize: 12, color: white(0.55), fontVariant: ["tabular-nums"] },
-  tip: { fontFamily: fonts.regular, fontSize: 12, color: white(0.55), fontVariant: ["tabular-nums"] },
+  model: { fontFamily: fonts.semibold, fontSize: 13, color: white(0.7), fontVariant: ["tabular-nums"] },
+  logTip: { fontFamily: fonts.regular, fontSize: 12, color: white(0.7), fontVariant: ["tabular-nums"] },
+  tip: { fontFamily: fonts.regular, fontSize: 12, color: white(0.7), fontVariant: ["tabular-nums"] },
   endLabel: { position: "absolute", height: LABEL_H, justifyContent: "center" },
   endName: { fontFamily: fonts.semibold, fontSize: 13 },
   endPct: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 32, fontVariant: ["tabular-nums"] },
@@ -756,13 +757,13 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   logSide: { maxWidth: "40%", fontFamily: fonts.regular, fontSize: 13, color: colors.white },
   logCoins: { minWidth: 48, textAlign: "right", fontFamily: fonts.semibold, fontSize: 14, color: colors.white, fontVariant: ["tabular-nums"] },
   grid: { position: "absolute", left: 0, right: 0, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: white(0.12) },
-  gridText: { position: "absolute", right: 0, top: -14, fontFamily: fonts.regular, fontSize: 10, color: white(0.4) },
+  gridText: { position: "absolute", right: 0, top: -14, fontFamily: fonts.regular, fontSize: 11, color: white(0.62) },
   column: { position: "absolute", top: 0 },
   columnOn: { backgroundColor: white(0.06) },
   dot: { position: "absolute", width: 8, height: 8, borderRadius: 4 },
-  axis: { position: "absolute", fontFamily: fonts.regular, fontSize: 11, color: white(0.45) },
+  axis: { position: "absolute", fontFamily: fonts.regular, fontSize: 11, color: white(0.62) },
   ranges: { flexDirection: "row", gap: 6, alignItems: "center" },
-  rangeText: { fontFamily: fonts.semibold, fontSize: 13, color: white(0.55) },
+  rangeText: { fontFamily: fonts.semibold, fontSize: 13, color: white(0.7) },
   rangeTextOn: { color: colors.cream },
   rangeTabs: { flexDirection: "row", gap: 14, alignItems: "center" },
   rangeTab: { alignItems: "center", gap: 4, paddingTop: 4 },
@@ -780,19 +781,19 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   rowName: { flex: 1, fontFamily: fonts.bold, fontSize: 13, color: colors.cream },
   rowVolume: { width: 56, textAlign: "right", fontFamily: fonts.semibold, fontSize: 14, color: white(0.75), fontVariant: ["tabular-nums"] },
   headRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingBottom: 4 },
-  head: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.6, color: white(0.45), textAlign: "right" },
+  head: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.6, color: white(0.7), textAlign: "right" },
   // Team Head to Head (owner 2026-12-22, Kalshi look): price boxes with the line on top, the price under it.
   h2hHead: { width: 78, textAlign: "center" },
   h2hRow: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 58 },
   h2hTieRow: { minHeight: 44 },
-  h2hTieName: { color: white(0.6), fontSize: 12 },
+  h2hTieName: { color: white(0.7), fontSize: 12 },
   h2hCell: { width: 78, minHeight: 46, borderRadius: radius.close, borderWidth: 1, borderColor: white(0.16), backgroundColor: white(0.05), alignItems: "center", justifyContent: "center", paddingHorizontal: 4, gap: 1 },
   h2hCellEmpty: { borderColor: "transparent", backgroundColor: "transparent" },
   h2hLine: { fontFamily: fonts.semibold, fontSize: 12, color: white(0.7), fontVariant: ["tabular-nums"] },
   h2hPrice: { fontFamily: fonts.bold, fontSize: 15, color: UP, fontVariant: ["tabular-nums"] },
   h2hBox: { gap: 6, paddingVertical: 12, paddingHorizontal: 12 },
   h2hBoxTitle: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream },
-  h2hWheelWord: { textAlign: "center", fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 1, color: white(0.6) },
+  h2hWheelWord: { textAlign: "center", fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 1, color: white(0.7) },
   h2hPair: { flexDirection: "row", gap: 10 },
   // Solid boxes with just the price (owner 2026-12-04: no words): Yes green, No red.
   yesButton: { width: 74, height: 38, borderRadius: 9, backgroundColor: "#2f8f55", alignItems: "center", justifyContent: "center" },

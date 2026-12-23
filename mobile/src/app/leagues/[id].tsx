@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { useMenuEdgeSwipe } from "~/lib/menuEdgeSwipe.ts";
 import { SymbolView } from "expo-symbols";
-import { Alert, Animated, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { Alert, Animated, Pressable, RefreshControl, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { cardOf, groupOrder, leaderboard, type League, type LeagueGroup } from "@/lib/platform/leagues";
@@ -70,7 +71,7 @@ export default function LeagueScreen() {
   if (!league || meId === null) {
     return (
       <SafeAreaView style={styles.page} edges={["top"]} {...menuSwipe}>
-        <NoSwipeBack />
+        <NoSwipeBack onBack={() => setMenuOpen(true)} />
         <View style={[styles.gutter, styles.header]}><MenuButton onPress={() => setMenuOpen(true)} /><Text style={styles.headerTitle} numberOfLines={1}>League</Text></View>
         <PlayMenu visible={menuOpen} onClose={() => setMenuOpen(false)} exit={{ label: "Exit League", onPress: () => { setMenuOpen(false); router.back(); } }} />
         <View style={styles.gutter}><StateSlot height={240} tone="dark" state={problem ? { kind: "error", message: problem, onRetry: () => void load() } : { kind: "loading" }} /></View>
@@ -114,7 +115,7 @@ export default function LeagueScreen() {
 
   return (
     <View style={styles.page} {...menuSwipe}>
-      <NoSwipeBack />
+      <NoSwipeBack onBack={() => setMenuOpen(true)} />
       <SafeAreaView edges={["top"]}>
         <View style={styles.gutter}>
           <Animated.View style={[styles.header, { height: headerHeight, opacity: headerOpacity }]}>

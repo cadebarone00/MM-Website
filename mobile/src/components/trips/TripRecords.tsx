@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View, type ScrollView as NativeScrollView } from "react-native";
+import { Pressable, StyleSheet, View, type ScrollView as NativeScrollView } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { SymbolView } from "expo-symbols";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { BackButton } from "~/components/BackButton.tsx";

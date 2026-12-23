@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { useMessageBadge } from "~/lib/useMessages.ts";
 import { colors, fonts, withAlpha } from "~/lib/theme.ts";
 

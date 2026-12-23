@@ -4,7 +4,8 @@ import { useRef, useState, type ComponentRef, type ReactNode } from "react";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import * as Haptics from "expo-haptics";
 import { SymbolView, type SFSymbol } from "expo-symbols";
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { HolesChoice, ScoringCourse } from "@/lib/platform/personalRound";
@@ -349,7 +350,7 @@ const styles = StyleSheet.create({
   segmentSoon: { opacity: 0.45 },
   segmentText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
   segmentTextOn: { color: colors.page },
-  soon: { fontFamily: fonts.bold, fontSize: 9, letterSpacing: 0.8, color: colors.wizardMuted },
+  soon: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.8, color: colors.wizardMuted },
   card: { marginHorizontal: gutter, marginTop: 12, padding: 16, gap: 4, borderRadius: radius.card, borderWidth: 1, borderColor: colors.wizardLine, backgroundColor: colors.wizardFill },
   cardCourse: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
   cardLine: { height: StyleSheet.hairlineWidth, backgroundColor: colors.wizardLine, marginVertical: 10 },

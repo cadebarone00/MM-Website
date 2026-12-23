@@ -1,7 +1,8 @@
 import { useCallback, useState } from "react";
 import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
-import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { postedAgo, type AppFeedPost } from "@/lib/feed/feedPosts";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { apiJson } from "~/lib/api.ts";
@@ -69,13 +70,13 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.bold, fontSize: 24, color: colors.cream, marginHorizontal: gutter },
   quiet: { fontFamily: fonts.regular, fontSize: 14, color: colors.boardInk, marginHorizontal: gutter },
   post: { overflow: "hidden" },
-  picture: { width: "100%", aspectRatio: 1, backgroundColor: "#25070d" },
+  picture: { width: "100%", aspectRatio: 1, backgroundColor: colors.boardBottom },
   words: { padding: 16, gap: 8, backgroundColor: colors.cream },
   postTitle: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 23, color: colors.fairway800 },
   postBody: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.fairway500 },
   button: { minHeight: 42, marginTop: 4, borderRadius: radius.control, borderWidth: 1, borderColor: colors.fairway800, alignItems: "center", justifyContent: "center", paddingHorizontal: 12 },
   buttonText: { fontFamily: fonts.bold, fontSize: 14, color: colors.fairway800 },
   footer: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  sponsored: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.8, color: colors.goldOnCream, textTransform: "uppercase" },
+  sponsored: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.8, color: colors.inkMuted, textTransform: "uppercase" },
   when: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.4, color: colors.fairway500, opacity: 0.7, textTransform: "uppercase" },
 });

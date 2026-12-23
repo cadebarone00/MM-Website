@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { SIDE_GAMES, sideHoles, sideStandings, sideTally, sideWinners, type SideDistance, type SideKind } from "@/lib/platform/tripSideGames";
 import { showActionSheet } from "~/lib/actionSheet.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, radius, withAlpha } from "~/lib/theme.ts";

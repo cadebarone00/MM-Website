@@ -1,4 +1,5 @@
-import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FullWindowOverlay } from "react-native-screens";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, radius } from "~/lib/theme.ts";
@@ -53,7 +54,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   head: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: gutter },
   title: { flex: 1, fontFamily: fonts.bold, fontSize: 13, letterSpacing: 0.8, color: colors.cream },
   odds: { fontFamily: fonts.bold, fontSize: 16, color: "#bff0cd", fontVariant: ["tabular-nums"] },
-  clear: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.6, color: white(0.55) },
+  clear: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.6, color: white(0.7) },
   place: { minHeight: 34, paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: colors.goldBright, justifyContent: "center" },
   placeText: { fontFamily: fonts.bold, fontSize: 14, color: colors.page },
   note: { paddingHorizontal: gutter, fontFamily: fonts.regular, fontSize: 13, color: "#ffb4b4" },
@@ -61,7 +62,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 30 },
   rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: white(0.12) },
   rowText: { flex: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
-  rowBet: { fontFamily: fonts.regular, fontSize: 12, color: white(0.5) },
+  rowBet: { fontFamily: fonts.regular, fontSize: 12, color: white(0.7) },
   rowPrice: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream, fontVariant: ["tabular-nums"] },
   remove: { fontFamily: fonts.bold, fontSize: 18, color: white(0.55) },
 });

@@ -2,7 +2,8 @@ import { Image } from "expo-image";
 import { useDarkStatusBar } from "~/lib/statusBar.ts";
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { RibbonBlock } from "@/lib/content/ribbon";
@@ -88,7 +89,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: gutter, paddingBottom: 56, gap: 12 },
   missing: { padding: gutter, fontFamily: fonts.regular, fontSize: 16, color: colors.inkMuted },
   cover: { height: 220, borderRadius: radius.card, overflow: "hidden", backgroundColor: colors.page },
-  kicker: { marginTop: 4, fontFamily: fonts.semibold, fontSize: 10, letterSpacing: 1.4, color: colors.inkMuted },
+  kicker: { marginTop: 4, fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 1.4, color: colors.inkMuted },
   title: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 33, color: colors.ink },
   quick: { fontFamily: fonts.semibold, fontSize: 22, lineHeight: 29, color: colors.ink },
   summary: { fontFamily: fonts.regular, fontSize: 18, lineHeight: 26, color: colors.inkMuted },

@@ -1,4 +1,5 @@
-﻿import { Pressable, StyleSheet, Text, View } from "react-native";
+﻿import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { ScoreMark } from "~/components/round/Leaderboard.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { scorecardOverview, statPercent, statTotals } from "@/lib/platform/scorecardOverview";

@@ -1,5 +1,6 @@
 ﻿import { useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import * as DocumentPicker from "expo-document-picker";
 import type { CodeTournament, TournamentDocKind } from "@/lib/platform/codeTournaments";
 import { apiJson } from "~/lib/api.ts";

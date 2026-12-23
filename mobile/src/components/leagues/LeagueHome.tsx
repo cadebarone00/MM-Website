@@ -1,6 +1,7 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { Pressable, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { leaderboard, PAIR_FORMATS, skins, toParLabel, type League } from "@/lib/platform/leagues";
 import { tapInPath } from "@/lib/platform/tapIn";
@@ -166,7 +167,7 @@ const styles = StyleSheet.create({
   slideKind: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.1, textTransform: "uppercase", color: colors.tripLabel },
   slideStatus: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.1, textTransform: "uppercase", color: colors.tripGold },
   slideWhen: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 19, color: colors.cream },
-  slideDetail: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.cream, 0.65) },
+  slideDetail: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.cream, 0.7) },
   dots: { height: 16, marginTop: 8, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.tripDotOff },
   dotOn: { width: 18, backgroundColor: colors.tripGold },
@@ -184,7 +185,7 @@ const styles = StyleSheet.create({
   player: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: withAlpha(colors.white, 0.08) },
   playerNumber: { width: 18, fontFamily: fonts.bold, fontSize: 13, color: colors.avatarGold, fontVariant: ["tabular-nums"] },
   playerName: { fontFamily: fonts.bold, fontSize: 15, color: colors.white },
-  handicap: { fontFamily: fonts.semibold, fontSize: 12, color: withAlpha(colors.white, 0.6) },
+  handicap: { fontFamily: fonts.semibold, fontSize: 12, color: withAlpha(colors.white, 0.7) },
   compCard: { marginTop: 12, gap: 8 },
   fact: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 12 },
   factLabel: { fontFamily: fonts.bold, fontSize: 12, lineHeight: 16, letterSpacing: 1.4, textTransform: "uppercase", color: colors.tripLabel },

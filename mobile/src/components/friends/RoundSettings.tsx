@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { SymbolView } from "expo-symbols";
 import type { RoundSettings, RoundSettingsChange } from "@/lib/platform/liveRoundSettings";
 import { SlideUp } from "~/components/SlideUp.tsx";

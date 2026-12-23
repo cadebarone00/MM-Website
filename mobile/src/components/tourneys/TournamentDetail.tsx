@@ -1,6 +1,7 @@
 ﻿import { useState } from "react";
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
-import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { cutStatus, roundTeeSheet, teeTimeLabel, tournamentPreview, type CodeTournament } from "@/lib/platform/codeTournaments";
 import { rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
 import { colors, fonts, radius } from "~/lib/theme.ts";

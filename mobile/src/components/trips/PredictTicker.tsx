@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { FullWindowOverlay } from "react-native-screens";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Polyline } from "react-native-svg";
@@ -86,7 +87,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   title: { height: TITLE_H, paddingHorizontal: 16, fontFamily: fonts.bold, fontSize: 14, color: withAlpha(colors.avatarGold, 0.95), textAlignVertical: "center" },
   card: { width: CARD_W, height: CARDS_H - 16, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, borderWidth: 1, borderColor: withAlpha(colors.avatarGold, 0.35), backgroundColor: withAlpha(colors.black, 0.25), justifyContent: "space-between" },
   top: { flexDirection: "row", alignItems: "center", gap: 6 },
-  bet: { flex: 1, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.5, color: withAlpha(colors.white, 0.65) },
+  bet: { flex: 1, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.5, color: withAlpha(colors.white, 0.7) },
   move: { fontFamily: fonts.bold, fontSize: 13, fontVariant: ["tabular-nums"] },
   who: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
   what: { fontFamily: fonts.semibold, fontSize: 12, color: withAlpha(colors.white, 0.7) },

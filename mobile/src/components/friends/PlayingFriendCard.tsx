@@ -1,5 +1,6 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { toParLabel, type LiveRoundCard } from "@/lib/platform/liveRounds";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { Avatar } from "~/components/Avatar.tsx";
@@ -47,7 +48,7 @@ const styles = StyleSheet.create({
   playingHoleNumber: { alignSelf: "stretch", textAlign: "center", color: colors.cream, fontFamily: fonts.bold, fontSize: 25, lineHeight: 28 },
   teeTime: { fontSize: 14, lineHeight: 18 },
   holeNudge: { top: 4 },
-  playingHoleDetails: { textAlign: "center", color: colors.searchMuted, fontFamily: fonts.semibold, fontSize: 10 },
+  playingHoleDetails: { textAlign: "center", color: colors.searchMuted, fontFamily: fonts.semibold, fontSize: 11 },
   teePeriod: { marginTop: -2 },
   holeDetailsRow: { alignSelf: "stretch", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 3, marginTop: -2 },
   playingPerson: { flex: 1, minWidth: 0, justifyContent: "center", transform: [{ translateY: -5 }] },
@@ -56,7 +57,7 @@ const styles = StyleSheet.create({
   playingNames: { flex: 1, minWidth: 0 },
   playingName: { color: colors.cream, fontFamily: fonts.bold, fontSize: 12, lineHeight: 14 },
   playingUsername: { color: colors.avatarGold, fontFamily: fonts.semibold, fontSize: 11, lineHeight: 13 },
-  playingCourse: { position: "absolute", left: 62, right: 56, bottom: 2, color: colors.searchMuted, fontFamily: fonts.semibold, fontSize: 10, lineHeight: 12 },
+  playingCourse: { position: "absolute", left: 62, right: 56, bottom: 2, color: colors.searchMuted, fontFamily: fonts.semibold, fontSize: 11, lineHeight: 14 },
   playingScore: { right: 6, fontFamily: fonts.bold, fontSize: 22, minWidth: 40, textAlign: "right" },
   scoreUnder: { color: colors.scoreUnder },
   scoreEven: { color: colors.goldBright },

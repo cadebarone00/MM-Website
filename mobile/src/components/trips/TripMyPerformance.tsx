@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { LinearGradient } from "expo-linear-gradient";
 import { resolveGolfFormat } from "@/lib/platform/formats";
@@ -106,7 +107,7 @@ export function TripMyPerformance({ match, schedule, structure, viewerName, setu
                   <Text style={styles.time} numberOfLines={1}>{player?.teeTime || ownSide?.teeTime || "TBD"}</Text>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={styles.course} numberOfLines={1}>{course}</Text>
-                    <Text style={styles.matchup} numberOfLines={2}>{matchup === "No match assigned" ? `${format} · ${matchup}` : matchup}</Text>
+                    <Text style={styles.matchup} numberOfLines={2}>{matchup === "No match assigned" ? `${format}, ${matchup}` : matchup}</Text>
                   </View>
                 </View>;
               }) : <Text style={styles.matchup}>Round not set</Text>}
@@ -137,9 +138,9 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   profile: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 14 },
   identity: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minWidth: 0 },
   name: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
-  username: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.white, 0.6) },
+  username: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.white, 0.7) },
   summary: { flexDirection: "row", gap: 8 },
-  statLabel: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.8, color: colors.boardGold, textTransform: "uppercase" },
+  statLabel: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.8, color: colors.boardGold, textTransform: "uppercase" },
   statValue: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   // Full width of the screen, no outline: just the fade and its curved bottom corners.
   fade: { marginHorizontal: -gutter, marginTop: 12, paddingHorizontal: gutter, paddingBottom: 18, borderBottomLeftRadius: 36, borderBottomRightRadius: 36, overflow: "hidden" },

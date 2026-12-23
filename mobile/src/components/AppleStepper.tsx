@@ -13,7 +13,7 @@ export function AppleStepper({ label, onMinus, onPlus, minusDisabled = false, pl
   const press = (go: () => void) => () => { void Haptics.selectionAsync().catch(() => undefined); go(); };
   const half = (sign: "minus" | "plus", off: boolean, go: () => void) =>
     <Pressable accessibilityRole="button" accessibilityLabel={`${sign === "minus" ? "Less" : "More"} ${label}`} accessibilityState={{ disabled: disabled || off }}
-      disabled={disabled || off} onPress={press(go)} style={({ pressed }) => [styles.half, small && styles.halfSmall, pressed && styles.pressed]}>
+      disabled={disabled || off} hitSlop={small ? { top: 8, bottom: 8 } : { top: 6, bottom: 6 }} onPress={press(go)} style={({ pressed }) => [styles.half, small && styles.halfSmall, pressed && styles.pressed]}>
       <SymbolView name={sign} size={small ? 13 : 15} weight="semibold" tintColor={disabled || off ? DIM : colors.cream} />
     </Pressable>;
   return <View style={[styles.pill, small && styles.pillSmall, disabled && styles.dim, style]}>

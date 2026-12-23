@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { LinearGradient } from "expo-linear-gradient";
 import { recapSummary } from "@/lib/platform/roundRecap";
 import { BalataLogo } from "~/components/BalataLogo.tsx";
@@ -66,7 +67,7 @@ const styles = StyleSheet.create({
   eyebrow: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.6, marginBottom: 2 },
   course: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 32, color: "#ffffff" },
   date: { fontFamily: fonts.regular, fontSize: 14, color: white(0.72), marginTop: 4 },
-  caps: { fontFamily: fonts.semibold, fontSize: 10, letterSpacing: 1.2, marginTop: 2 },
+  caps: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 1.2, marginTop: 2 },
   middle: { flex: 1, justifyContent: "center" },
   circle: { alignSelf: "center", width: 128, height: 128, borderRadius: 64, borderWidth: 1.5, backgroundColor: white(0.08), alignItems: "center", justifyContent: "center" },
   total: { fontFamily: fonts.bold, fontSize: 52, lineHeight: 58, color: "#ffffff" },
@@ -77,9 +78,9 @@ const styles = StyleSheet.create({
   count: { flex: 1, alignItems: "center" },
   countValue: { fontFamily: fonts.bold, fontSize: 24, color: "#ffffff" },
   countZero: { color: white(0.35) },
-  countLabel: { fontFamily: fonts.semibold, fontSize: 9, letterSpacing: 1, color: white(0.6) },
+  countLabel: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 1, color: white(0.7) },
   matchLine: { fontFamily: fonts.semibold, fontSize: 16, marginTop: 12, textAlign: "center" },
   bottom: { alignItems: "center" },
   logo: { width: 150, height: 50 },
-  site: { fontFamily: fonts.regular, fontSize: 11, color: white(0.6), marginTop: -2 },
+  site: { fontFamily: fonts.regular, fontSize: 11, color: white(0.7), marginTop: -2 },
 });

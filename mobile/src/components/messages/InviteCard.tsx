@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { router } from "expo-router";
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import type { DmInviteCard } from "@/lib/platform/directMessages";
 import { EVENT_KIND_LABEL } from "@/lib/platform/eventInvites";
 import { appealHeading } from "@/lib/platform/roundAppeals";

@@ -2,7 +2,8 @@ import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useState, type ReactNode } from "react";
 import DateTimePicker from "@react-native-community/datetimepicker";
-import { Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { FullScreenPage } from "~/components/FullScreenPage.tsx";
 import { InviteFriends } from "~/components/InviteFriendsSheet.tsx";
@@ -72,7 +73,7 @@ export function LeagueSettings({ open, onClose, league, isOrganizer, problem, on
       <FullScreenPage style={styles.page}>
         <TripAreaHeader title={page === "home" ? "League Settings" : page} backLabel={page === "home" ? "Back to league" : "Back to settings"} onBack={page === "home" ? close : () => setPage("home")} />
         {page === "home" && isOrganizer && <View style={styles.tabs} accessibilityRole="tablist" accessibilityLabel="Settings sections">
-          {SECTIONS.map((name) => <Pressable key={name} accessibilityRole="tab" accessibilityState={{ selected: section === name }} onPress={() => setSection(name)}
+          {SECTIONS.map((name) => <Pressable key={name} accessibilityRole="tab" accessibilityState={{ selected: section === name }} hitSlop={5} onPress={() => setSection(name)}
             style={[styles.tab, section === name && styles.tabOn]}><Text style={[styles.tabText, section === name && styles.tabTextOn]}>{name}</Text></Pressable>)}
         </View>}
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">

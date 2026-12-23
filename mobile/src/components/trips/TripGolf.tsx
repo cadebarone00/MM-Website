@@ -1,6 +1,7 @@
 import { pointsPerGame } from "@/lib/platform/teamCardStats";
 import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
-import { AppState, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { AppState, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { useTripLive } from "~/lib/tripLive.ts";
@@ -278,9 +279,9 @@ function Leaderboard({ match, byToday, tripStats, showStats, sample, winMarkets 
       </View>}
       <View style={styles.lbHead} accessibilityElementsHidden>
         <Text style={[styles.lbCol, styles.lbPos]}>POS</Text><Text style={[styles.lbCol, { flex: 1, textAlign: "left", paddingLeft: 38 }]}>PLAYER</Text>
-        {showNet && <Text style={[styles.lbCol, styles.lbHcp]}>HCP</Text>}
+        {showNet && <Text style={[styles.lbCol, styles.lbHcp]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>HCP</Text>}
         <Text style={[styles.lbCol, styles.lbNum]}>{stableford ? "PTS" : "TOT"}</Text>
-        {skins && <Text style={[styles.lbCol, styles.lbSkins]}>SKINS</Text>}
+        {skins && <Text style={[styles.lbCol, styles.lbSkins]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>SKINS</Text>}
         <Text style={[styles.lbCol, styles.lbNum]} numberOfLines={1}>THRU</Text><Text style={[styles.lbCol, styles.lbNum]}>TDY</Text>
       </View>
       {rows.map(({ position, golfer, total, thru, today, netTotal, netToday, pointsTotal, pointsToday, inContention }, rowIndex) => {
@@ -694,7 +695,7 @@ function Matches({ full, match, course, format, roundStarted, showStats, predict
     <MatchesStarting.Provider value={starting}>
     <View style={{ gap: 10, marginTop: 12 }}>
       {scoring === "Both" && <View style={styles.matchScoring}><GrossNetPill net={net} onNet={setNet} /></View>}
-      {scoring === "Net" && <View style={styles.matchScoring}><Text style={[styles.netLabel, { fontSize: 9 }]}>NET SCORING</Text></View>}
+      {scoring === "Net" && <View style={styles.matchScoring}><Text style={[styles.netLabel, { fontSize: 11 }]}>NET SCORING</Text></View>}
       {!!sitOut && <Text style={styles.sitOutLine} accessibilityRole="summary">{sitOut}</Text>}
       {views.map((view, i) =>
         // What each box shows comes from lib/platform/matchBoxView.ts (also the match slide-up's top box).
@@ -938,8 +939,8 @@ function Empty({ text }: { text: string }) {
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   scroll: { paddingBottom: 48 },
   section: { marginTop: 14 },
-  username: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.white, 0.6) },
-  statLabel: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.8, color: colors.boardGold, textTransform: "uppercase" },
+  username: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.white, 0.7) },
+  statLabel: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.8, color: colors.boardGold, textTransform: "uppercase" },
   statValue: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   navRow: { flexDirection: "row", alignItems: "center", marginTop: 12, marginHorizontal: gutter, gap: 8 },
   switch: { flexDirection: "row", marginHorizontal: gutter, marginTop: 10, padding: 3, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.avatarRing },
@@ -952,7 +953,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   // Pairs: the Matches / Groups heading under the pairs leaderboard, and a Score trip's group boxes (owner 2026-12-16).
   pairsMatchesTitle: { marginHorizontal: gutter, marginTop: 22, fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1.2, color: colors.boardGold },
   pairsGroup: { marginHorizontal: gutter, padding: 12, gap: 8, borderRadius: radius.control, borderWidth: 1, borderColor: withAlpha(colors.white, 0.14), backgroundColor: withAlpha(colors.white, 0.05) },
-  pairsGroupHead: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 1, color: colors.boardGold },
+  pairsGroupHead: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: colors.boardGold },
   pairsGroupRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   roundCourse: { marginTop: 6, fontFamily: fonts.semibold, fontSize: 15, color: colors.cream, textAlign: "center", paddingHorizontal: gutter },
   roundFormat: { fontFamily: fonts.regular, fontSize: 13, color: colors.avatarGold },
@@ -961,7 +962,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   noticeText: { fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk },
   row: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 8, borderTopWidth: 1, borderTopColor: withAlpha(colors.white, 0.08) },
   headRow: { borderTopWidth: 0, paddingVertical: 4 },
-  colLabel: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.8, color: colors.boardGold },
+  colLabel: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.8, color: colors.boardGold },
   pos: { width: 30 },
   num: { width: 38, textAlign: "center" },
   num2: { width: 38, textAlign: "center", fontFamily: fonts.bold, fontSize: 14, color: colors.cream, fontVariant: ["tabular-nums"] },
@@ -996,13 +997,13 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   matchFace: { borderRadius: 15, borderWidth: 2, borderColor: withAlpha(colors.black, 0.35) },
   matchFaceOverlap: { marginLeft: -10 },
   matchMore: { width: 30, height: 30, alignItems: "center", justifyContent: "center", backgroundColor: (colors.darkBackground as string) === maroonMastersColors.darkBackground ? "rgba(20,4,6,0.85)" : "rgba(3,16,11,0.85)", paddingHorizontal: 3 },
-  matchMoreText: { fontFamily: fonts.bold, fontSize: 10, color: colors.white },
+  matchMoreText: { fontFamily: fonts.bold, fontSize: 11, color: colors.white },
   matchCommentCount: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.8, color: colors.white },
   matchTeams: { flexDirection: "row", gap: 12, paddingHorizontal: 12, marginTop: 4 },
-  matchTeam: { flex: 1, fontFamily: fonts.bold, fontSize: 9, letterSpacing: 1, color: colors.tripLabel, textTransform: "uppercase" },
+  matchTeam: { flex: 1, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: colors.tripLabel, textTransform: "uppercase" },
   matchBoxCourse: { marginTop: 8, paddingHorizontal: 14, textAlign: "center", fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, color: colors.cream },
   matchBoxFormat: { paddingHorizontal: 14, marginBottom: 6, textAlign: "center", fontFamily: fonts.regular, fontSize: 13, color: colors.avatarGold },
-  matchNumber: { alignSelf: "center", fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.6, color: colors.tripGold },
+  matchNumber: { alignSelf: "center", fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.6, color: colors.tripGold },
   matchRow: { flexDirection: "row", alignItems: "center", minHeight: 41, paddingHorizontal: 10 },
   matchHalf: { flex: 1, flexDirection: "row", alignItems: "center", gap: 4, minWidth: 0 },
   // Nudged down 2px: with their tight lineHeight the names sat a touch above the match score / middle value.
@@ -1014,7 +1015,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   matchMiddleFinal: { width: 26 },
   matchMiddlePast: { width: 10 },
   matchAbove: { position: "absolute", bottom: "100%", left: -12, right: -12, marginBottom: 1, textAlign: "center" },
-  matchThru: { fontFamily: fonts.bold, fontSize: 9, letterSpacing: 1, color: colors.white },
+  matchThru: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: colors.white },
   matchStatus: { fontFamily: fonts.bold, fontSize: 14, color: colors.white },
   winTeamBox: { paddingTop: 0 },
   winCompact: { paddingTop: 0, paddingBottom: 6, gap: 3, borderBottomWidth: 0 },
@@ -1023,7 +1024,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   roundStatsLeft: { paddingRight: 8, marginRight: 8, borderRightWidth: 1, borderRightColor: withAlpha(colors.gold, 0.5) },
   // Label and number as tight as a pair of names on the match box (their gap 1).
   roundStat: { alignItems: "center", gap: 1, minWidth: 0 },
-  roundStatLabel: { fontFamily: fonts.bold, fontSize: 9, letterSpacing: 1.1, color: colors.tripLabel },
+  roundStatLabel: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.1, color: colors.tripLabel },
   roundStatValue: { fontFamily: fonts.bold, fontSize: 14, minHeight: 17, color: colors.tripInk },
   // 16px under the Team / Indi pills (owner 2026-12-01).
   leaderboard: { marginHorizontal: gutter, marginTop: 16, paddingBottom: 5 },
@@ -1034,7 +1035,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   netLabel: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: colors.avatarGold },
   // Labels sit 6px above the line (owner 2026-12-01).
   lbHead: { flexDirection: "row", alignItems: "flex-end", gap: 8, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: withAlpha(colors.white, 0.3) },
-  lbCol: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.6, color: withAlpha(colors.white, 0.6), textAlign: "center" },
+  lbCol: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.6, color: withAlpha(colors.white, 0.7), textAlign: "center" },
   lbPos: { width: 30, textAlign: "center" },
   lbNum: { width: 34, textAlign: "center" },
   lbHcp: { width: 28, textAlign: "center" },
@@ -1048,23 +1049,23 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   pairRounds: { paddingLeft: 38, paddingBottom: 10, gap: 2 },
   lbRank: { fontFamily: fonts.bold, fontSize: 13, color: colors.page },
   lbName: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 19, color: colors.white },
-  lbUser: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.white, 0.6) },
+  lbUser: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.white, 0.7) },
   lbWin: { fontFamily: fonts.regular, fontSize: 12, color: colors.goldBright },
   lbValue: { fontFamily: fonts.semibold, fontSize: 15, color: colors.white, fontVariant: ["tabular-nums"] },
   slider: { flexDirection: "row", width: 132, padding: 2, borderRadius: radius.control, borderWidth: 1, borderColor: withAlpha(colors.gold, 0.6), backgroundColor: colors.page },
   sliderTab: { flex: 1, minHeight: 26, borderRadius: 9, borderWidth: 1, borderColor: "transparent", alignItems: "center", justifyContent: "center" },
   sliderTabOn: { borderColor: withAlpha(colors.avatarGold, 0.8), backgroundColor: withAlpha(colors.avatarGold, 0.1) },
-  sliderText: { fontFamily: fonts.bold, fontSize: 11, color: withAlpha(colors.cream, 0.6) },
+  sliderText: { fontFamily: fonts.bold, fontSize: 11, color: withAlpha(colors.cream, 0.7) },
   sliderTextOn: { color: colors.cream },
   matchScoring: { marginHorizontal: gutter, alignItems: "flex-start" },
   pillSwitch: { flexDirection: "row", padding: 1, borderRadius: radius.pill, borderWidth: 1, borderColor: withAlpha(colors.white, 0.2) },
   pillSwitchTab: { minHeight: 26, paddingHorizontal: 12, borderRadius: radius.pill, justifyContent: "center" },
   pillSwitchOn: { backgroundColor: colors.cream },
-  pillSwitchText: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.6, color: withAlpha(colors.white, 0.7) },
+  pillSwitchText: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.6, color: withAlpha(colors.white, 0.7) },
   pillSwitchTextOn: { color: colors.page },
   boardTabs: { marginTop: 12 },
   cardCell: { flex: 1, alignItems: "center", gap: 2 },
-  cardHole: { fontFamily: fonts.semibold, fontSize: 10, color: colors.boardGold },
+  cardHole: { fontFamily: fonts.semibold, fontSize: 11, color: colors.boardGold },
   cardPar: { fontFamily: fonts.regular, fontSize: 12, color: colors.boardInk },
   cardScore: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream, minHeight: 20 },
   matchResult: { fontFamily: fonts.bold, fontSize: 14, color: colors.goldBright },
@@ -1074,7 +1075,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   teamTop: { flexDirection: "row", alignItems: "center", paddingTop: 10, paddingHorizontal: 14 },
   teamScores: { flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingBottom: 4 },
   projectedRow: { height: 14, marginBottom: 4, flexDirection: "row", alignItems: "center", justifyContent: "center" },
-  projectedLabel: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.8, color: colors.tripLabel },
+  projectedLabel: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.8, color: colors.tripLabel },
   projectedValue: { fontFamily: fonts.semibold, fontSize: 12, color: colors.tripInk, fontVariant: ["tabular-nums"] },
   toWinGap: { width: 80 },
   // Half the big team numbers (32 → 16), the same font; TODAY uses the TO WIN label's font (owner 2026-12-21).
@@ -1092,7 +1093,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   toWinPart: { width: 80, alignItems: "center" },
   // TO WIN + RETAIN side by side: the big numbers' gap widens with it so names and numbers stay lined up.
   toWinWide: { width: 140 },
-  toWinLabel: { fontFamily: fonts.bold, fontSize: 9, letterSpacing: 1.1, color: colors.tripLabel },
+  toWinLabel: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.1, color: colors.tripLabel },
   popup: { position: "absolute", left: gutter, right: gutter, borderRadius: 20, overflow: "hidden", padding: 16, gap: 12 },
   popupGlass: { borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.cream, 0.22) },
   popupSolid: { borderWidth: 1, borderColor: withAlpha(colors.cream, 0.18) },
@@ -1110,7 +1111,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   teamStats: { flexDirection: "row", paddingTop: 4, paddingBottom: 12, paddingHorizontal: 14 },
   teamStatsSide: { flex: 1, flexDirection: "row", justifyContent: "space-around" },
   teamStatsLeft: { borderRightWidth: 1, borderRightColor: withAlpha(colors.gold, 0.35) },
-  teamStatLabel: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.4, color: withAlpha(colors.white, 0.6) },
+  teamStatLabel: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.4, color: withAlpha(colors.white, 0.7) },
   draftLine: { marginHorizontal: gutter, marginTop: 14, paddingVertical: 24, gap: 8, alignItems: "center", borderTopWidth: 1, borderTopColor: withAlpha(colors.avatarGold, 0.33) },
   draftTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream, textAlign: "center" },
   draftSub: { fontFamily: fonts.semibold, fontSize: 14, color: colors.avatarGold, textAlign: "center" },

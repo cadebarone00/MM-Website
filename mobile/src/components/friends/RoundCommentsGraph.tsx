@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
-import { PanResponder, StyleSheet, Text, View } from "react-native";
+import { PanResponder, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import Svg, { Circle, Line, Text as SvgText } from "react-native-svg";
 import type { LiveComment } from "@/lib/platform/liveRoundEngagement";
 import { graphPoints, holeMarkers, lineSegments, stopLabel, type GraphHole, type Stop } from "@/lib/platform/roundCommentMoments";
@@ -71,9 +72,9 @@ export function RoundCommentsGraph({ holes, comments, stops, stopIndex, onStop }
         {width > 0 && <>
           <Svg width={width} height={ROUND_GRAPH_HEIGHT}>
             {[high, 0, low].map((v, i) => <Line key={`g${i}`} x1={LEFT} x2={right} y1={y(v)} y2={y(v)} stroke={GRID} strokeWidth={v === 0 ? 1.4 : 0.7} />)}
-            {[high, 0, low].map((v, i) => <SvgText key={`a${i}`} x={LEFT - 7} y={y(v) + 4} textAnchor="end" fill={MUTED} fontSize="10">{signed(v)}</SvgText>)}
+            {[high, 0, low].map((v, i) => <SvgText key={`a${i}`} x={LEFT - 7} y={y(v) + 4} textAnchor="end" fill={MUTED} fontSize="11">{signed(v)}</SvgText>)}
             {segments.map((s, i) => <Line key={`s${i}`} x1={x(s.x1)} y1={y(s.y1)} x2={x(s.x2)} y2={y(s.y2)} stroke={tone[s.tone]} strokeWidth={2.4} strokeLinecap="round" />)}
-            {numbered.map((i) => <SvgText key={`n${i}`} x={x(i)} y={BOTTOM + 22} textAnchor="middle" fill={MUTED} fontSize="10">{holes[i].hole}</SvgText>)}
+            {numbered.map((i) => <SvgText key={`n${i}`} x={x(i)} y={BOTTOM + 22} textAnchor="middle" fill={MUTED} fontSize="11">{holes[i].hole}</SvgText>)}
             {current && <>
               <Line x1={lineX} x2={lineX} y1={TOP - 6} y2={BOTTOM + 6} stroke={colors.avatarGold} strokeWidth={1.5} />
               <Circle cx={lineX} cy={BOTTOM + 6} r={5} fill={colors.avatarGold} />
@@ -100,6 +101,6 @@ const styles = StyleSheet.create({
   wrap: { height: ROUND_GRAPH_HEIGHT, paddingHorizontal: gutter },
   plot: { flex: 1 },
   marker: { position: "absolute", flexDirection: "row", alignItems: "flex-start" },
-  markerCount: { marginLeft: 1, marginTop: -4, fontFamily: fonts.semibold, fontSize: 9 },
+  markerCount: { marginLeft: 1, marginTop: -4, fontFamily: fonts.semibold, fontSize: 11 },
   label: { position: "absolute", top: 2, width: LABEL_W, textAlign: "center", fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.4 },
 });

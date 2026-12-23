@@ -1,7 +1,8 @@
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { SymbolView } from "expo-symbols";
-import { Pressable, StyleSheet, Text, TextInput, View, Keyboard } from "react-native";
+import { Pressable, StyleSheet, TextInput, View, Keyboard } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import FriendsPage from "~/app/profile/friends.tsx";
 import type { RoundGuest, RoundPlayer } from "@/lib/platform/personalRound";
 import { MAX_ROUND_PLAYERS } from "@/lib/platform/roundSetupForm";

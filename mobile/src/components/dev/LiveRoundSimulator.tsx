@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { buildLiveRound, liveCard, sortCards, type LiveRoundKind } from "@/lib/platform/liveRounds";
 import { KINDS, MODES, sample, type Mode } from "~/lib/liveRoundSamples.ts";

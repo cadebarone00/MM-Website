@@ -12,7 +12,8 @@ import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { useTripCurtain, useTripCurtainPhase } from "~/components/TripCurtain.tsx";
 import { isRepeatTripVisit } from "~/lib/tripCurtain.ts";
 import { useMenuEdgeSwipe } from "~/lib/menuEdgeSwipe.ts";
-import { Animated, Linking, Platform, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { Animated, Linking, Platform, Pressable, RefreshControl, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { GlassBacking, useGlass } from "~/components/Glass.tsx";
 import { mapsUrl } from "~/lib/mapsUrl.ts";
@@ -351,7 +352,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
     // with no Predict or Games. The gear opens the Lobby for the person who imported it.
     const past = state.data.savedTrip.trip;
     return <SafeAreaView style={styles.page} edges={["top"]} {...menuSwipe}>
-      <NoSwipeBack />
+      <NoSwipeBack onBack={() => setMenuOpen(true)} />
       <View style={styles.gutter} onLayout={(e) => setHeaderBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
         <View style={styles.bar}>
           <GlassCircle label="Open Menu" expanded={menuOpen} onPress={() => setMenuOpen(true)}>
@@ -376,7 +377,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
 
   return (
     <TripModContext.Provider value={maroonMod}><SafeAreaView style={[styles.page, maroonMod && { backgroundColor: maroonMastersColors.page }]} edges={["top"]} {...menuSwipe}>
-      {live && <NoSwipeBack />}
+      {live && <NoSwipeBack onBack={() => setMenuOpen(true)} />}
       <View style={styles.gutter} onLayout={(e) => setHeaderBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
         {live ? (
           <>

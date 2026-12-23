@@ -8,7 +8,8 @@ import { AddDateTime } from "~/components/AddDateTime.tsx";
 import { useEffect, useRef, useState } from "react";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { SymbolView } from "expo-symbols";
-import { Alert, Animated, Easing, Pressable, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { Alert, Animated, Easing, Pressable, StyleSheet, Switch, TextInput, useWindowDimensions, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -594,7 +595,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   setupTabs: { flexDirection: "row", marginTop: 14, marginBottom: 4, marginHorizontal: gutter, padding: 4, borderRadius: radius.toast, backgroundColor: (colors.darkBackground as string) === maroonMastersColors.darkBackground ? "rgba(20,4,6,0.20)" : "rgba(3,16,11,0.20)", borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.cream, 0.18) },
   setupTab: { flex: 1, alignItems: "center", justifyContent: "center", minHeight: 49, borderRadius: radius.close, overflow: "hidden" },
   setupTabOn: { backgroundColor: withAlpha(colors.cream, 0.06) },
-  setupTabText: { fontFamily: fonts.semibold, fontSize: 15, color: withAlpha(colors.cream, 0.65) },
+  setupTabText: { fontFamily: fonts.semibold, fontSize: 15, color: withAlpha(colors.cream, 0.7) },
   setupTabTextOn: { fontFamily: fonts.bold, color: colors.cream },
   setupTabLine: { position: "absolute", bottom: 0, width: "60%", height: 2, borderRadius: 1, backgroundColor: colors.goldBright, opacity: 0.6 },
   tabHeading: { marginHorizontal: gutter, marginBottom: 4, fontFamily: fonts.bold, fontSize: 18, color: colors.cream },

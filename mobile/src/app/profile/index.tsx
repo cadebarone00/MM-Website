@@ -1,7 +1,8 @@
 import { useCallback, useState } from "react";
 import { BackButton } from "~/components/BackButton.tsx";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { Pressable, RefreshControl, StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { ProfileBag } from "~/components/profile/ProfileBag.tsx";

@@ -1,6 +1,7 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useState } from "react";
-import { StyleSheet, Text, View, type StyleProp, type TextStyle } from "react-native";
+import { StyleSheet, View, type StyleProp, type TextStyle } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { courseShortName } from "@/lib/platform/courseShortName";
 
 /** Keep the full name when it fits; use the shared short-name rules in tighter spaces. */

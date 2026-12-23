@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { SymbolView } from "expo-symbols";
-import { Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Switch, TextInput, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { colors, fonts, minTap } from "~/lib/theme.ts";
 
 /** Settings building blocks (maroon page): a titled group, a tappable row, a password box and small notes. */

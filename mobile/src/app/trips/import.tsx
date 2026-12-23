@@ -7,7 +7,8 @@ import { GlassSegments } from "~/components/trips/GlassSegments.tsx";
 import Svg, { Path } from "react-native-svg";
 import { toParLabel } from "@/lib/platform/teamWin";
 import { router, Stack } from "expo-router";
-import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Switch, TextInput, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { ScrollView as RNScrollView } from "react-native";
@@ -636,7 +637,7 @@ const styles = StyleSheet.create({
   boardWon: { fontFamily: fonts.bold, color: colors.cream },
   boardMid: { minWidth: 72, alignItems: "center" },
   boardResult: { fontFamily: fonts.bold, fontSize: 15, color: colors.goldBright, letterSpacing: 0.5 },
-  boardHint: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 1, color: colors.boardInk },
+  boardHint: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: colors.boardInk },
   boardFoot: { borderBottomWidth: 0, paddingBottom: 0 },
   countSide: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8 },
   countScore: { minWidth: 26, textAlign: "center", fontFamily: fonts.regular, fontSize: 14, color: colors.boardInk, fontVariant: ["tabular-nums"] },
@@ -711,17 +712,17 @@ const styles = StyleSheet.create({
   versus: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   versusSide: { flex: 1, gap: 6, minWidth: 0 },
   vsDot: { alignSelf: "center", width: 30, height: 30, borderRadius: 15, marginTop: 14, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: withAlpha(colors.gold, 0.5) },
-  vs: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.5, color: colors.boardGold },
+  vs: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.5, color: colors.boardGold },
   mRoundHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 10 },
   mRound: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
   mFormat: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.goldBright },
   mCourse: { fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk, marginTop: -4 },
   mHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  mNumber: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: withAlpha(colors.cream, 0.6) },
+  mNumber: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: withAlpha(colors.cream, 0.7) },
   mForfeit: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: colors.errorOnMaroon },
   mFlag: { flexDirection: "row", alignItems: "center", gap: 5, paddingVertical: 4, paddingHorizontal: 8, borderRadius: radius.chip },
   mFlagOn: { backgroundColor: colors.goldBright },
-  mFlagText: { fontFamily: fonts.semibold, fontSize: 12, color: withAlpha(colors.cream, 0.55) },
+  mFlagText: { fontFamily: fonts.semibold, fontSize: 12, color: withAlpha(colors.cream, 0.7) },
   mFlagTextOn: { color: colors.page },
   mSideBar: { height: 3, borderRadius: 2 },
   mSideName: { fontFamily: fonts.bold, fontSize: 13, textAlign: "center" },

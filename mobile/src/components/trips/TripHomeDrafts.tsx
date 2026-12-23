@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SymbolView } from "expo-symbols";
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { countdownParts } from "@/lib/platform/momNotifications";
 import type { DraftCountdown, HomeDrafts } from "@/lib/platform/tripHomeDrafts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
@@ -171,7 +172,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   colon: { fontFamily: fonts.bold, fontSize: 22, color: colors.boardGold, marginHorizontal: 4, marginBottom: 14 },
   unit: { alignItems: "center", minWidth: 50 },
   digits: { fontFamily: fonts.bold, fontSize: 26, color: colors.cream, fontVariant: ["tabular-nums"] },
-  unitLabel: { fontFamily: fonts.semibold, fontSize: 10, letterSpacing: 0.8, color: colors.boardGold, textTransform: "uppercase" },
+  unitLabel: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.8, color: colors.boardGold, textTransform: "uppercase" },
   dots: { flexDirection: "row", justifyContent: "center", gap: 6, marginTop: 8 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.boardInk },
   dotOn: { width: 16, backgroundColor: colors.avatarGold },

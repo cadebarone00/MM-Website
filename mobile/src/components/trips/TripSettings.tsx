@@ -2,7 +2,8 @@ import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useEffect, useState } from "react";
 import { PREDICT_DISCLAIMER } from "@/lib/platform/predictBets";
-import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Switch, Text, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Switch, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import * as Clipboard from "expo-clipboard";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { shareLink, SHARE_ICON } from "~/lib/shareLink.ts";
@@ -690,7 +691,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   restoreGlassText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   compBox: { flex: 1 },
   compInside: { minHeight: 76, paddingTop: 7, paddingBottom: 12, paddingHorizontal: 10, alignItems: "center", justifyContent: "space-between" },
-  compTitle: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.6, color: colors.tripGold },
+  compTitle: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.6, color: colors.tripGold },
   compValue: { fontFamily: fonts.bold, fontSize: 16, color: colors.white },
   compOff: { color: colors.boardInk },
   page: { flex: 1, backgroundColor: colors.page },
@@ -800,13 +801,13 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   memberTop: { flexDirection: "row", alignItems: "center", gap: 8 },
   memberUsername: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 14, color: colors.boardInk },
   removePill: { minHeight: 24, paddingHorizontal: 8, borderRadius: radius.pill, borderWidth: 1, justifyContent: "center" },
-  removePillText: { fontFamily: fonts.semibold, fontSize: 9 },
+  removePillText: { fontFamily: fonts.semibold, fontSize: 11 },
   dropdown: { alignSelf: "flex-start", borderRadius: 6, borderWidth: 1, borderColor: colors.boardBorder, backgroundColor: withAlpha(colors.black, 0.18), overflow: "hidden" },
   dropdownRow: { paddingVertical: 8, paddingHorizontal: 12 },
   dropdownDivider: { borderTopWidth: 1, borderTopColor: colors.boardBorder },
   dropdownText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.cream },
   memberName: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
-  badge: { fontFamily: fonts.semibold, fontSize: 10, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
+  badge: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
   row: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
   small: { minHeight: 34, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.boardBorder, justifyContent: "center" },
   shareInline: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },

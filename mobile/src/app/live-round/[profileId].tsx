@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import { showToast } from "~/components/Toast.tsx";
 import { router, useLocalSearchParams } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LiveRoundView } from "~/components/friends/LiveRoundView.tsx";
