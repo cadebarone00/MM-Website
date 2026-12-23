@@ -10,6 +10,7 @@ import { apiGet, apiRaw } from "~/lib/api.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
+import { showToast } from "~/components/Toast.tsx";
 
 export default function Live() {
   useLightStatusBar();
@@ -40,21 +41,33 @@ export default function Live() {
     </ScrollView>
   </SafeAreaView>;
 }
-/** Follow / Following on a trip (owner 2026-12-16, project_specs.md "Balata Live — Follow"). Hidden on my own trip or before it's switched on. */
+/**
+ * Follow / Following on a trip (owner 2026-12-16, project_specs.md "Balata Live — Follow"). Hidden on my own trip or before
+ * it's switched on. Signed out or a failed follow shows a toast (owner 2026-12-22).
+ */
+type FollowState = { following: boolean; member: boolean; signedIn: boolean };
 function FollowPill({ code }: { code: string }) {
-  const [state, setState] = useState<{ following: boolean; member: boolean } | null>(null);
+  const [state, setState] = useState<FollowState | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let active = true;
-    void apiRaw<{ ok: boolean; following: boolean; member: boolean }>(`/api/watch/${code}/follow`).then(r => { if (active && r.status === 200 && r.body?.ok) setState(r.body); });
+    void apiRaw<{ ok: boolean } & FollowState>(`/api/watch/${code}/follow`).then(r => {
+      if (!active) return;
+      if (r.status === 200 && r.body?.ok) setState({ following: r.body.following, member: r.body.member, signedIn: r.body.signedIn !== false });
+      // Not logged in on this phone: the pill still shows, and tapping it says to log in.
+      else if (r.status === 401) setState({ following: false, member: false, signedIn: false });
+    });
     return () => { active = false; };
   }, [code]);
   if (!state || state.member) return null;
   const toggle = async () => {
+    if (!state.signedIn) { showToast("Log in to follow."); return; }
     setBusy(true);
-    const r = await apiRaw<{ ok: boolean; following: boolean; member: boolean }>(`/api/watch/${code}/follow`, { method: state.following ? "DELETE" : "POST" });
+    const r = await apiRaw<{ ok: boolean } & FollowState>(`/api/watch/${code}/follow`, { method: state.following ? "DELETE" : "POST" });
     setBusy(false);
-    if (r.status === 200 && r.body?.ok) setState(r.body);
+    if (r.status === 200 && r.body?.ok) setState({ following: r.body.following, member: r.body.member, signedIn: true });
+    else if (r.status === 401) { setState({ ...state, signedIn: false }); showToast("Log in to follow."); }
+    else showToast(state.following ? "Couldn't unfollow. Try again." : "Couldn't follow. Try again.");
   };
   return <Pressable accessibilityRole="button" accessibilityState={{ selected: state.following, busy }} disabled={busy} onPress={() => void toggle()}
     style={({ pressed }) => [styles.follow, state.following && styles.following, pressed && { opacity: 0.75 }]}>

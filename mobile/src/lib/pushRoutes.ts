@@ -15,7 +15,7 @@ export type PushRoute =
   | { pathname: "/rounds/[id]"; params: { id: string } }
   | { pathname: "/rounds/new"; params: { lobbyId: string } }
   | { pathname: "/tourneys"; params: { open: string } }
-  | { pathname: "/golf-trips" | "/profile" | "/tourneys" | "/leagues" | "/invites" | "/messages" | "/rounds/new" | "/" };
+  | { pathname: "/golf-trips" | "/profile" | "/tourneys" | "/leagues" | "/invites" | "/messages" | "/rounds/new" | "/live" | "/" };
 
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
 
@@ -60,6 +60,9 @@ export function pushRoute(link: unknown): PushRoute {
   // A friend's Tourney / League invite (spec "Invite friends …"): the Invites page, with Accept / Decline.
   // A Play round invite (owner 2026-11-30): the Invites page (Join / Decline).
   if (parts[0] === "invites") return { pathname: "/invites" };
+  // A Balata Live follow push (owner 2026-12-22): the app's Balata Live list. Website watch links (/balata-live/<code>,
+  // /tap-in/<code>, /watch/<code>) open the same list until the app has its own watch screen.
+  if (parts[0] === "live" || parts[0] === "balata-live" || parts[0] === "tap-in" || parts[0] === "watch") return { pathname: "/live" };
   // A direct message (spec "Feature: Messages"): that chat (/messages/<other person's profile id>).
   if (parts[0] === "messages") return parts[1] && ID.test(parts[1]) ? { pathname: "/messages/[id]", params: { id: parts[1] } } : { pathname: "/messages" };
   return { pathname: "/" };

@@ -20,6 +20,14 @@ test("notification links open the matching app screen", () => {
   assert.deepEqual(pushRoute("/tournaments/x"), { pathname: "/tourneys" });
 });
 
+test("a Balata Live follow push opens the app's Balata Live list", () => {
+  assert.deepEqual(pushRoute("/live"), { pathname: "/live" });
+  assert.deepEqual(pushRoute("/live/"), { pathname: "/live" });
+  assert.deepEqual(pushRoute("/balata-live/W2ABCD"), { pathname: "/live" });
+  assert.deepEqual(pushRoute("/watch/W2ABCD"), { pathname: "/live" });
+  assert.deepEqual(pushRoute("/live-round/"), { pathname: "/profile/friends", params: { tab: "playing" } }, "live-round is still its own page");
+});
+
 test("anything else opens Play", () => {
   for (const link of ["https://evil.example", "//evil.example", "", null, 7, "/nowhere", "/"]) assert.deepEqual(pushRoute(link), { pathname: "/" });
 });

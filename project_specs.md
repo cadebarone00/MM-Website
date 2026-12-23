@@ -9934,7 +9934,15 @@ Most of the rules are already shared (`tripBuilderSteps.ts`: step order, skipped
 
 **Done when (slice 1):** each section above works on the phone and matches the website; a setting changed on the phone shows on the website; players can't change organizer settings; app tests, type checks, iPhone build and website tests pass.
 
-### Balata Live stays in the app (owner request 2026-11-25) — AWAITING APPROVAL
+### Balata Live stays in the app (owner request 2026-11-25) — APPROVED 2026-12-22 (mockup of the watch screen first, then build)
+**Owner decisions 2026-12-22 ("make sure Balata Live is good to go"):**
+- Tapping a Live / Upcoming / Past row in the app opens the event inside the app: read-only, refreshing on its own. Trips use the Golf tab look, tourneys use the existing spectator view, leagues open the web page for now. A visual mockup comes first.
+- The `/balata-live` directory stays signed-in only until launch. Shared event links (`/balata-live/W…`) open for anyone once Vercel `SPECTATORS_PUBLIC=on`.
+- A signed-out Follow on the website says "Follow in the Balata app" (get-the-app link) instead of linking to the closed sign-up.
+- Follow pushes go live with wording set 1 (followRoundStarted "{Trip} is underway / Round {Round} just started at {Course}. Follow along live.", followRoundFinal "{Trip}: Round {Round} is final / See the results from {Course}.", followTripFinal "{Trip} is final / See who won on Balata Live."). A push tap opens the event in the app.
+- The app's Follow pill shows a toast when following fails or the person is signed out.
+- **Watch screen (owner mockup review 2026-12-22, v2):** the real Golf tab UI (TripGolf in spectator mode, the same components as inside a trip, not a look-alike) with only two sections, **Board** and **Stats**. Above it is a **16:9 TV player** showing the event's live TV board (the website's `/balata-live/<code>/tv`), with a full-screen button. Full screen fills the phone with the TV drawn sideways (the app is portrait-locked; true auto-rotate needs a native build, after launch). At the top are the event name, the round, a LIVE badge, Follow (trips) and Share. Trips and tourneys get this; leagues open the web page for now.
+- Owner steps: run maroon_live_visibility.sql → maroon_live_directory.sql → maroon_live_leagues.sql → live_follows.sql in Supabase; set Vercel SPECTATORS_PUBLIC=on and redeploy; open a watch link signed out to check.
 **Side:** App. No new tables, SQL or server routes (the app uses the website's existing `/api/live` and `/api/watch/<code>` with the app login). The website is unchanged: on the website, Balata Live keeps opening the website's pages.
 
 **What changes and why.** In the app, two places still send people to the website:

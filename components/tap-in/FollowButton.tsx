@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { followCountLabel } from "@/lib/platform/liveFollows";
 import styles from "./FollowButton.module.css";
 
@@ -9,9 +8,12 @@ type State = { following: boolean; count: number; signedIn: boolean; member: boo
 
 /**
  * Balata Live → Follow (project_specs.md "Balata Live — Follow", owner 2026-12-16). Following needs an account: signed out,
- * tapping Follow saves nothing and shows "Create an account to follow". Hidden for the event's own members, a Private
- * event, or before live_follows.sql is run.
+ * tapping Follow saves nothing and shows "Follow in the Balata app" (owner 2026-12-22: sign-up is closed until launch, so it
+ * points at the get-the-app link, GetBalataButton's NEXT_PUBLIC_GET_APP_URL, else the site's "Get the app" link). Hidden for
+ * the event's own members, a Private event, or before live_follows.sql is run.
  */
+const GET_APP_HREF = process.env.NEXT_PUBLIC_GET_APP_URL || "/#download";
+
 export function FollowButton({ code }: { code: string }) {
   const [state, setState] = useState<State | null>(null);
   const [busy, setBusy] = useState(false);
@@ -40,7 +42,7 @@ export function FollowButton({ code }: { code: string }) {
     <button type="button" className={styles.button} aria-pressed={state.following} disabled={busy} onClick={() => void toggle()}>
       {state.following ? "Following" : "Follow"}{count && <span className={styles.count}>{count}</span>}
     </button>
-    {askAccount && !state.signedIn && <Link href="/signup" prefetch={false} className={styles.nudge}>Create an account to follow</Link>}
+    {askAccount && !state.signedIn && <a href={GET_APP_HREF} className={styles.nudge}>Follow in the Balata app</a>}
     {!!note && <p className={styles.note} role="status">{note}</p>}
   </div>;
 }

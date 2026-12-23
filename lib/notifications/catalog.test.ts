@@ -33,10 +33,13 @@ test("every type has an icon, at least one surface and a safe same-app tap link 
   }
 });
 
-test("written types have 3 wordings that fill completely and fit the push limits with long names", () => {
+// Types the owner gave one chosen wording: every send uses it (Balata Live follow pushes, wording set 1, owner 2026-12-22).
+const ONE_WORDING = new Set(["followRoundStarted", "followRoundFinal", "followTripFinal"]);
+
+test("written types have 3 wordings (or the owner's one chosen wording) that fill completely and fit the push limits with long names", () => {
   for (const entry of NOTIFICATION_CATALOG) {
     if (!entry.wording) { assert.ok(entry.sheetCategories?.length, `${entry.kind} needs wording or sheet categories`); continue; }
-    assert.equal(entry.wording.length, 3, entry.kind);
+    assert.equal(entry.wording.length, ONE_WORDING.has(entry.kind) ? 1 : 3, entry.kind);
     for (const { title, body } of entry.wording) {
       for (const blank of blanksIn(title + body)) assert.ok(blank in CATALOG_SAMPLE_VALUES, `${entry.kind}: no sample for {${blank}}`);
       const longTitle = fillBlanks(title, CATALOG_LONG_VALUES), longBody = fillBlanks(body, CATALOG_LONG_VALUES);
@@ -50,7 +53,7 @@ test("written types have 3 wordings that fill completely and fit the push limits
 });
 
 test("historical wording is approved; new Play reminder wording remains pending review", () => {
-  const pending = new Set(["playTeeReminder", "playInviteReminder", "testimonialAsk", "followRoundStarted", "followRoundFinal", "followTripFinal"]);
+  const pending = new Set(["playTeeReminder", "playInviteReminder", "testimonialAsk"]);
   for (const entry of NOTIFICATION_CATALOG) assert.equal(entry.approved, entry.wording !== null && !pending.has(entry.kind), entry.kind);
 });
 
@@ -58,6 +61,10 @@ test("pickWording picks one of the type's own versions, never the last one, and 
   for (const entry of NOTIFICATION_CATALOG) {
     const kind = entry.kind as NotificationKind;
     if (!entry.wording) { assert.equal(pickWording(kind), null, kind); continue; }
+    if (entry.wording.length === 1) {
+      for (const last of [undefined, null, 1]) assert.deepEqual(pickWording(kind, last), { version: 1, wording: entry.wording[0] }, kind);
+      continue;
+    }
     for (const last of [undefined, null, 1, 2, 3]) {
       const seen = new Set<number>();
       for (let i = 0; i < 300; i++) {
@@ -81,6 +88,20 @@ test("fillBlanks fills known blanks and leaves unknown ones visible", () => {
   assert.equal(fillBlanks("{Player} joined {Trip}", { Player: "Cam", Trip: "Desert Classic" }), "Cam joined Desert Classic");
   assert.equal(fillBlanks("Hi {Nobody}", {}), "Hi {Nobody}");
   assert.deepEqual(blanksIn("{Trip ID} and {Round}"), ["Trip ID", "Round"]);
+});
+
+test("Balata Live follow pushes send the owner's wording set 1 and open Balata Live (owner 2026-12-22)", () => {
+  const want = {
+    followRoundStarted: { title: "{Trip} is underway", body: "Round {Round} just started at {Course}. Follow along live." },
+    followRoundFinal: { title: "{Trip}: Round {Round} is final", body: "See the results from {Course}." },
+    followTripFinal: { title: "{Trip} is final", body: "See who won on Balata Live." },
+  } as const;
+  for (const [kind, wording] of Object.entries(want) as [NotificationKind, { title: string; body: string }][]) {
+    const entry = catalogEntry(kind);
+    assert.equal(entry.approved, true, kind);
+    assert.equal(entry.link, "/live", kind);
+    assert.deepEqual(pickWording(kind, 1)!.wording, wording, kind);
+  }
 });
 
 test("tourney and league friend invites open the chat with the inviter under the Invites & requests switch", () => {
