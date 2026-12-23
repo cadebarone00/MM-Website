@@ -116,7 +116,7 @@ test("actual GET routes support cookie and bearer auth with allowlisted DTOs and
       assert.equal(response.headers.get("access-control-allow-origin"), null);
       const body = await response.json();
       assert.equal(body.trips[0].id, T);
-      assert.deepEqual(Object.keys(body.trips[0]).sort(), ["id", "name", "destination", "startDate", "endDate", "status", "expectedTravelerCount", "memberCount", "role"].sort());
+      assert.deepEqual(Object.keys(body.trips[0]).sort(), ["id", "name", "destination", "startDate", "endDate", "status", "expectedTravelerCount", "memberCount", "role", "retiredAt"].sort());
       const opened = await open(req);
       assert.equal(opened.status, 200);
       const detailBody = await opened.json();
