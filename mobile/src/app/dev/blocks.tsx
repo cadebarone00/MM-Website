@@ -152,6 +152,10 @@ export default function BuildingBlocks() {
           <Text style={styles.body}>Score a made-up round and open your live sheet. Switch between Play, Trip, Tourney and League, with attesting and stats on or off. Comments and reactions stay in the simulator.</Text>
           <Button label="Open Player live round simulator" variant="dark" onPress={() => router.push("/dev/player-live-round")} />
         </Section>
+        <Section title="Balata Live watch screen">
+          <Text style={styles.body}>The watch screen for a made-up trip in Round 2: the TV player box, then the real Golf tab with only Board and Stats. The TV board itself only plays on a real event.</Text>
+          <Button label="Open Balata Live watch" variant="dark" onPress={() => router.push("/dev/live-watch")} />
+        </Section>
         <Section title="Play tab: during a round">
           <Text style={styles.body}>The real top of the Play tab with a made-up round. Tap SIM to switch Play, Trip, League or Tourney, the point in the round (before tee off, mid-round, waiting to attest, finished today), match play, hole and score.</Text>
           <Button label="Open Play tab simulator" variant="dark" onPress={() => router.push("/dev/play-tab")} />

@@ -74,7 +74,9 @@ type Slot = GolfTripSection | "Predict";
  * Everything is worked out by the website's shared lib/ code. Match details, player and team cards: slice 1b; Games,
  * Stats and Predict (Predict's wallet on the account): slice 2.
  */
-export function TripGolf({ match: source, schedule, structure, viewerName, roundLive, playerStats, predict, games, notice, spectator = false, tripStats, setup, basis, sample = false, onMatchSelection, selectionRounds, predictMatches, predictTeamStrokes, countingRounds, openBet, teams = null, manager = false }: {
+export function TripGolf({ match: source, schedule, structure, viewerName, roundLive, playerStats, predict, games, notice, spectator = false, watching = false, tripStats, setup, basis, sample = false, onMatchSelection, selectionRounds, predictMatches, predictTeamStrokes, countingRounds, openBet, teams = null, manager = false }: {
+  /** With `spectator`: Balata Live's watch screen (owner 2026-12-22) — the normal section pill with only Board and Stats, then Team / Indi. */
+  watching?: boolean;
   /** An imported past trip's Counting Scores rounds (a live trip loads its own from the server). */
   countingRounds?: CountingRoundView[];
   /** A tapped Predict notification: open Predict on this bet. */
@@ -116,7 +118,7 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
   const noComp = !structure.individual && !structure.team;
   const teamOnly = structure.team && !structure.individual;
   const both = structure.individual && structure.team;
-  const sections = golfSections(structure, playerStats || spectator).filter((s) => !(teamOnly && s.id === "Overview") && !(spectator && s.id === "Games")).map((s) => s.id === "Competition" ? { ...s, label: "Board" } : s);
+  const sections = golfSections(structure, playerStats || spectator).filter((s) => !(teamOnly && s.id === "Overview") && !(spectator && s.id === "Games")).map((s) => s.id === "Competition" || (watching && s.id === "Overview") ? { ...s, label: "Board" } : s);
   const slots: { id: Slot; label: string }[] = [...sections, ...(predictOn && !noComp ? [{ id: "Predict" as const, label: "Predict" }] : [])];
   const pillTabs = slots.filter(({ id }) => !(both && id === "Competition"));
   // Which section is open (Board / Games / Stats / Predict) and, on Board, which leaderboard (Team or Indi) are kept apart:
@@ -200,16 +202,16 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
     <PastTrip.Provider value={spectator}>
     <ScrollView onScroll={tripScroll} scrollEventThrottle={16} contentContainerStyle={styles.scroll}>
       {/* Board · Games · Stats · Predict (owner 2026-12-14): a slider only, like Team / Indi; the golf day moved to Home → My Performance. */}
-      {!spectator && <GlassSegments label="Golf sections" style={styles.boardTabs} value={(pillTabs.find(({ id }) => id === "Overview" || id === "Competition" ? boardActive : id === area)?.id ?? pillTabs[0]?.id) as Slot}
+      {(!spectator || watching) && <GlassSegments label="Golf sections" style={styles.boardTabs} value={(pillTabs.find(({ id }) => id === "Overview" || id === "Competition" ? boardActive : id === area)?.id ?? pillTabs[0]?.id) as Slot}
         onPress={openSection} items={pillTabs.map(({ id, label }) => ({ id, text: label }))} />}
       {notice && <View style={styles.notice} accessibilityRole="summary"><Text style={styles.noticeText}>{notice}</Text></View>}
 
       {/* Team / Indi: two even pills reaching the 16px gutter (owner 2026-11-29), the chosen one gold like the Board / Predict pills. */}
       {/* Team / Indi (owner 2026-12-13): the same glass segmented control as the section pill above. */}
-      {both && boardActive && !spectator && <GlassSegments role="radio" label="Leaderboard type" style={styles.boardTabs} value={active as "Competition" | "Overview"} onPress={setBoard}
+      {both && boardActive && (!spectator || watching) && <GlassSegments role="radio" label="Leaderboard type" style={styles.boardTabs} value={active as "Competition" | "Overview"} onPress={setBoard}
         items={[{ id: "Competition", text: "Team" }, { id: "Overview", text: "Indi" }]} />}
       {/* A past trip (owner 2026-12-14): one pill only — Team · Indi · Stats — with no Board / Stats pill above it. */}
-      {spectator && <GlassSegments role="radio" label="Leaderboard type" style={styles.boardTabs} value={(area === "Stats" ? "Stats" : active) as "Competition" | "Overview" | "Stats"}
+      {spectator && !watching && <GlassSegments role="radio" label="Leaderboard type" style={styles.boardTabs} value={(area === "Stats" ? "Stats" : active) as "Competition" | "Overview" | "Stats"}
         onPress={(id) => { if (id === "Stats") setArea("Stats"); else { setBoard(id); setArea("Board"); } }}
         items={[...(structure.team ? [{ id: "Competition" as const, text: "Team" }] : []), ...(structure.individual || noComp ? [{ id: "Overview" as const, text: "Indi" }] : []),
           ...(sections.some((x) => x.id === "Stats") ? [{ id: "Stats" as const, text: "Stats" }] : [])]} />}

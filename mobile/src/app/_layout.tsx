@@ -53,6 +53,7 @@ function Screens() {
           <Stack.Screen name="range" />
           <Stack.Screen name="invites" />
           <Stack.Screen name="live" />
+          <Stack.Screen name="live/[code]" />
           <Stack.Screen name="range/trip" options={sheetOptions} />
           <Stack.Screen name="range/post/[id]" />
           {/* Profile (project_specs.md "Expo app Step 3 — Profile"). */}
@@ -124,6 +125,7 @@ function Screens() {
             <Stack.Screen name="dev/signup-sim" />
             <Stack.Screen name="dev/photo-sim" />
             <Stack.Screen name="dev/testimonial-ask" />
+            <Stack.Screen name="dev/live-watch" />
           </Stack.Protected>
         </Stack.Protected>
         {/* Sign up + onboarding (project_specs.md "Expo app Step 4"). */}

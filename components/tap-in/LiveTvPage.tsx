@@ -31,7 +31,9 @@ const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${St
  * on a big screen); `layout: "phone"` = the phone's TV mode, a 16×9 TV screen with Full screen, the stats under it.
  * `start` (the dev simulator's Conditionals): stats panel open / already full screen.
  */
-export function LiveTvPage({ code, show, interactive = false, sample, layout = "screen", controls, withStats = false, start, below = false, statsSlot, statsOpen, onStatsOpen }: { code: string; show: TvShow; interactive?: boolean;
+export function LiveTvPage({ code, show, interactive = false, sample, layout = "screen", controls, withStats = false, start, below = false, embed = false, statsSlot, statsOpen, onStatsOpen }: { code: string; show: TvShow; interactive?: boolean;
+  /** The Balata app's 16:9 TV player (`?embed=1`, owner 2026-12-22): always the big-screen board, scaled to the small frame. */
+  embed?: boolean;
   sample?: WatchView | "missing"; layout?: "screen" | "phone"; controls?: ReactNode; withStats?: boolean; start?: { statsOpen?: boolean; full?: boolean };
   /** A computer: the board plays in the box under the event's header (LiveHeader) instead of taking the whole screen. */
   below?: boolean;
@@ -68,7 +70,7 @@ export function LiveTvPage({ code, show, interactive = false, sample, layout = "
   }, [view]);
   const preview = useMemo(() => { try { return interactive && view ? previewFromWatch(view, localToday()) : null; } catch { return null; } }, [interactive, view]);
   const names = useMemo(() => new Set(preview?.leaderboard.map((e) => e.golfer.name) ?? []), [preview]);
-  const surface = narrow ? "mobile" : "desktop";
+  const surface = narrow && !embed ? "mobile" : "desktop";
   // Stats insights: trips only for now (tournaments and leagues have no stats yet), so nothing for them.
   const stats = withStats && view?.kind === "trip" ? <TvStatsLeaders stats={tapInStats(view.trip)} roster={board.data?.individual?.map((row) => row.name) ?? []} /> : null;
   if (layout === "phone") return <PhoneTv data={board.data} problem={problem ?? (board.error ? "Couldn't show this event. Trying again…" : null)} show={show} controls={controls} stats={stats} startFull={start?.full} />;
