@@ -15,6 +15,8 @@ const summary = (trip: GolfTripSummary) => ({
   status: trip.status, expectedTravelerCount: trip.expectedTravelerCount, memberCount: trip.memberCount, role: trip.role,
   // Deleted by the organizer = retired: read-only, Archive only (supabase/trip_folders.sql). Null before that file is run.
   retiredAt: trip.retiredAt ?? null,
+  // Trip folder + edition (trip_folders.sql); undefined before it's run, and the app then treats each trip as its own folder.
+  folderId: trip.folderId, folderName: trip.folderName, editionName: trip.editionName, folderOrganizer: trip.folderOrganizer,
 });
 
 export async function golfTripListResponse(request: Request): Promise<Response> {

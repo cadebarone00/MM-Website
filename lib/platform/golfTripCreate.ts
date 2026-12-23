@@ -182,6 +182,10 @@ export interface GolfTripSummary {
   expectedTravelerCount: number | null; memberCount: number; role: GolfTripRole;
   /** Set when the organizer deleted (retired) the trip: read-only, Trip Archive only. Missing on older servers. */
   retiredAt?: string | null;
+  /** Trip folder (supabase/trip_folders.sql): the overarching trip this edition belongs to. Missing on older servers. */
+  folderId?: string; folderName?: string; editionName?: string | null;
+  /** The viewer made the folder, so they can add years and create the next edition. */
+  folderOrganizer?: boolean;
 }
 
 export interface SavedGolfTrip {
@@ -195,6 +199,8 @@ export interface SavedGolfTrip {
     watch_code?: string | null;
     /** Stable eight-character identifier, distinct from invitation and watch codes. */
     trip_code?: string | null;
+    /** Set when the organizer deleted (retired) it: read-only (supabase/trip_folders.sql). Missing before that file is run. */
+    retired_at?: string | null;
     /** The Maroon Live: who can watch, and whether players get the link (supabase/balata_live_visibility.sql); missing before that file is run. */
     live_visibility?: string | null; live_players_can_share?: boolean | null;
     /** Made by Golf Trips → Import past trip (supabase/golf_trip_import.sql); missing before that file is run. */
