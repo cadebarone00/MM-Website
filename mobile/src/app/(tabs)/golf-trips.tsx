@@ -6,7 +6,8 @@ import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { AppState, Pressable, RefreshControl, StyleSheet, View } from "react-native";
 import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
-import { splitGolfTrips, type GolfTripSummary } from "@/lib/platform/golfTripCreate";
+import type { GolfTripSummary } from "@/lib/platform/golfTripCreate";
+import { archiveEditions, groupFolders, tripsPageFolders } from "@/lib/platform/tripFolders";
 import type { TripCardOdds } from "@/lib/platform/tripCard";
 import { infoFromOdds, type TripCardInfo } from "@/lib/platform/tripCardInfo";
 import type { TripFinal } from "@/lib/platform/tripFinal";
@@ -58,9 +59,11 @@ export default function GolfTrips() {
   const refresh = async () => { setRefreshing(true); await fetchTrips(); setRefreshing(false); };
 
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
-  const { upcoming, past } = load.status === "ok" ? splitGolfTrips(load.trips, today) : { upcoming: [], past: [] };
-  const liveTrips = upcoming.filter(trip => trip.startDate <= today);
-  const upcomingTrips = upcoming.filter(trip => trip.startDate > today);
+  // Trip folders (owner 2026-12-23): one card per folder wearing its front edition (live, else upcoming, else the latest
+  // Final, which stays until the next edition or until it's deleted). The Archive holds every finished or deleted edition.
+  const folders = load.status === "ok" ? tripsPageFolders(groupFolders(load.trips, today)) : [];
+  const past = load.status === "ok" ? archiveEditions(load.trips, today) : [];
+  const phaseOf = (trip: GolfTripSummary) => trip.endDate < today ? "past" as const : trip.startDate > today ? "upcoming" as const : "live" as const;
 
   return (
     <View style={styles.page} {...menuSwipe}>
@@ -82,10 +85,13 @@ export default function GolfTrips() {
                 void fetchTrips();
                 if (tripId) router.push({ pathname: "/trips/[id]", params: { id: tripId, name: invite.name } });
               }} />)}
-              {[...liveTrips.map(trip => [trip, "live"] as const), ...upcomingTrips.map(trip => [trip, "upcoming"] as const)]
-                .map(([trip, phase]) => <TripCard key={trip.id} trip={trip} phase={phase} info={load.info[trip.id] ?? infoFromOdds(load.odds[trip.id])}
-                  onPress={() => router.push({ pathname: "/trips/[id]", params: { id: trip.id, name: trip.name } })} />)}
-              {!liveTrips.length && !upcomingTrips.length && !invites.length && <Text style={styles.emptyText}>{past.length ? "No upcoming trips" : "No trips yet"}</Text>}
+              {folders.map(({ folderId, folderName, front }) => {
+                const trip = front!, phase = phaseOf(trip);
+                return <TripCard key={folderId} trip={trip} phase={phase} title={folderName} edition={trip.editionName}
+                  info={load.info[trip.id] ?? infoFromOdds(load.odds[trip.id])} final={phase === "past" ? load.final[trip.id] : undefined}
+                  onPress={() => router.push({ pathname: "/trips/[id]", params: { id: trip.id, name: trip.name } })} />;
+              })}
+              {!folders.length && !invites.length && <Text style={styles.emptyText}>{past.length ? "No upcoming trips" : "No trips yet"}</Text>}
               {past.length > 0 && (
                 <Pressable accessibilityRole="button" accessibilityLabel={`Trip Archive, ${past.length} trips`} onPress={() => setArchiveOpen(true)} style={({ pressed }) => [styles.archive, pressed && styles.pressed]}>
                   <SymbolView name="archivebox.fill" size={20} tintColor={colors.goldBright} />

@@ -5,6 +5,7 @@ import { SymbolView } from "expo-symbols";
 import type { GolfTripSummary } from "@/lib/platform/golfTripCreate";
 import type { TripCardInfo } from "@/lib/platform/tripCardInfo";
 import { finalScoreText, type TripFinal } from "@/lib/platform/tripFinal";
+import { folderCardTitle } from "@/lib/platform/tripFolders";
 import { cardLines, cardMeta, type CardLine, type TripPhase } from "~/lib/tripCardLayout.ts";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
 import { teamPaint, type TeamPaint } from "./teamPaint.ts";
@@ -24,19 +25,22 @@ const FLAG: Record<TripPhase, string> = { live: colors.tripLive, upcoming: color
 
 const pct = (p: number) => `${Math.round(p * 100)}%`;
 
-export function TripCard({ trip, phase, info, final, onPress }: { trip: GolfTripSummary; phase: TripPhase; info: TripCardInfo | undefined; /** A finished trip's result: shown instead of the odds lines. */ final?: TripFinal; onPress: () => void }) {
+export function TripCard({ trip, phase, info, final, onPress, title, edition }: { trip: GolfTripSummary; phase: TripPhase; info: TripCardInfo | undefined; /** A finished trip's result: shown instead of the odds lines. */ final?: TripFinal; onPress: () => void;
+  /** Trip folders (owner 2026-12-23): the folder's name shown in place of the trip's own name, and this edition's name beside it. */
+  title?: string; edition?: string | null }) {
   // Owner 2026-11-30: no LIVE / PLANNING / FINAL pill (the flag color says that): joined / players the trip is for.
   const total = trip.expectedTravelerCount ?? trip.memberCount;
   const meta = cardMeta(trip.destination, info);
   const lines = final ? [] : cardLines(info, phase);
   const paint = teamPaint(info?.teamColors ? { teamColors: info.teamColors } : undefined);
+  const name = folderCardTitle(title ?? trip.name, edition);
 
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${trip.name}. ${meta}. ${final ? finalLabel(final) : `${trip.memberCount} of ${total} players joined`}`} onPress={onPress} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${name}. ${meta}. ${final ? finalLabel(final) : `${trip.memberCount} of ${total} players joined`}`} onPress={onPress} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
       <View style={styles.badge}><SymbolView name="flag.fill" size={12} tintColor={FLAG[phase]} /></View>
       <View style={styles.body}>
         <View style={styles.topRow}>
-          <Text style={styles.name} numberOfLines={1}>{trip.name}</Text>
+          <Text style={styles.name} numberOfLines={1}>{name}</Text>
           <View style={styles.pill} accessible accessibilityLabel={`${trip.memberCount} of ${total} players joined`}>
             <Text style={styles.pillText}>{trip.memberCount}/{total}</Text>
           </View>
