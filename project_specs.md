@@ -53,7 +53,7 @@ Source: `.impeccable/critique/*triphome*` (Trip Home 25/40) and `.impeccable/aud
 4. **After the trip,** Trip Home's golf box shows the champions and final score with "See results" (to the Golf tab), not "No rounds scheduled yet".
 **Done looks like:** tsc and tests pass, the iOS bundle builds, both reports' items are ticked, re-run critique and audit scores; phone check by the owner.
 
-## The Arrival: Maroon Masters landing page — BUILT 2026-12-22 (owner-approved mockup; Spectral only; weather = condition + wind, no temperature; defending champions left out, needs past-edition data; not phone-checked)
+## The Arrival: Maroon Masters landing page — REMOVED 2026-12-22 (owner: no landing page; the curtain shows the trip name with its year, e.g. "The Maroon Masters 2027", then the trip loads)
 **Side:** App (no Server, no SQL; reads data the trip page already loads)
 **What it does / who uses it:** a trip member opens The Maroon Masters. After the curtain, they see one full-screen "Arrival" page in the maroon mod (DESIGN.md: The Private Clubhouse), then tap "Enter the Clubhouse" (or swipe up) to reach Trip Home. Launch checklist A4: "Landing page when you go into the Maroon Masters".
 **Defaults (owner can change at review):**

@@ -104,7 +104,6 @@ function Screens() {
             <Stack.Screen name="dev/sheet" options={sheetOptions} />
             <Stack.Screen name="dev/trip" />
             <Stack.Screen name="dev/trip-onboarding" />
-            <Stack.Screen name="dev/arrival" />
             <Stack.Screen name="dev/round-moments" />
             <Stack.Screen name="dev/depth" />
             <Stack.Screen name="dev/match-selection" />

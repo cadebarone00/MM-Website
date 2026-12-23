@@ -37,7 +37,7 @@ Source: owner's phone notes (2026-12-21) + launch blockers found in the repo.
 - [x] "Turn on notifications" goes to iPhone Settings: smarter turned-off check + new "Turn on notifications" button type for HQ announcements (2026-12-21, needs phone check)
 
 ### A4. Needed for Palm Springs
-- [~] Landing page when you go into the Maroon Masters: "The Arrival" built + pushed 2026-12-22 (51454946); needs a phone check (Building blocks → Arrival simulator, then open the real trip)
+- [x] Landing page when you go into the Maroon Masters: owner 2026-12-22 = just the curtain with "The Maroon Masters 2027", then the trip loads (The Arrival page removed)
 - [x] Reminders + "not set up right" warning (2026-12-21): starting-soon reminders already existed; NEW "Round not set up" push to organizer + co-organizers the night before (6–8 PM) and ~1 hour before the first tee time when the course, tee times, groups or teams are missing (matches / invites already have their own reminders). Needs website deploy
 - [x] Spectator `/balata-live` links open to the public: code fixed 2026-12-21 (old lock now obeys it); owner sets Vercel `SPECTATORS_PUBLIC=on` + deploys, then opens a watch link signed out
 - [ ] Test the live round stuff (two phones)

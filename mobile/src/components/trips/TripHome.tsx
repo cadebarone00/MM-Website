@@ -54,7 +54,7 @@ import { TeamGrip, type DropTeam } from "./TeamDrag.tsx";
 import { FadeLine, GoldBox } from "./GoldBox.tsx";
 import { teamsAreSaved } from "@/lib/platform/teamsSaved";
 import { teamPaint, type TeamPaint } from "./teamPaint.ts";
-import { ChampionBox } from "./TripArrival.tsx";
+import { ChampionBox } from "./TripChampionBox.tsx";
 import { arrivalView } from "~/lib/tripArrival.ts";
 import { localDate } from "@/lib/platform/liveRoundDay";
 

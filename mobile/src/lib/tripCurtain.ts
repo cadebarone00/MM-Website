@@ -17,6 +17,16 @@ export type CurtainEvent =
 
 export const IDLE: CurtainState = { phase: "idle" };
 
+/**
+ * The name on the entry curtain (owner 2026-12-22: the loading screen is the trip's name, e.g. "The Maroon Masters 2027",
+ * then it loads in). Adds the year from the trip's start date when the name doesn't already end in one.
+ */
+export function curtainTitle(name: string, startDate?: string | null): string {
+  const trimmed = name.trim();
+  const year = /^(\d{4})-/.exec(startDate ?? "")?.[1];
+  return !year || /\b(19|20)\d{2}$/.test(trimmed) ? trimmed : `${trimmed} ${year}`;
+}
+
 /** True when this trip is already open lower in the stack (e.g. a notification tap inside the trip): no curtain then. */
 export function isRepeatTripVisit(routes: readonly { name: string; params?: object }[] | undefined, id: string): boolean {
   return (routes ?? []).filter((r) => r.name === "trips/[id]" && (r.params as { id?: string } | undefined)?.id === id).length > 1;
