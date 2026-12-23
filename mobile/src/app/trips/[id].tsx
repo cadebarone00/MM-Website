@@ -157,6 +157,8 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
   useLightStatusBar();
   const { state, refreshing, reload } = useTripPage(id);
   const live = state.kind === "live" ? state.data : null;
+  // Deleted by the organizer = retired (owner 2026-12-23): read-only, no Trip Settings (supabase/trip_folders.sql).
+  const retired = Boolean(live?.savedTrip.trip.retired_at);
   const maroonMod = tripModForCode(live?.savedTrip.trip.trip_code) === "maroon-masters";
   const behindCurtain = useModCurtain(id, state, live, maroonMod, curtainOn);
   const momentum = useTripMomentum(live ? id : null);
@@ -373,10 +375,11 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
               </Pressable>
               {/* Trip simulator only: its SIM pill sits here, in the header row (nothing in the real app). */}
               <SimPillSlot />
-              <GlassCapsule>
+              {!retired && <GlassCapsule>
                 <HeaderIcon icon="gearshape" label="Trip settings" onPress={settings} />
-              </GlassCapsule>
+              </GlassCapsule>}
             </View>
+            {retired && <Text style={styles.retiredNote} accessibilityRole="text">Deleted by the organizer. Saved read-only.</Text>}
           </>
         ) : <PageHeader title={title} back onBack={() => router.back()} tone="dark" />}
       </View>
@@ -561,6 +564,7 @@ const styles = StyleSheet.create({
   titleMenuRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   titleMenuLink: { textDecorationLine: "underline" },
   titleMenuText: { flex: 1, fontFamily: fonts.regular, fontSize: 15, color: colors.cream },
+  retiredNote: { marginTop: 6, fontFamily: fonts.regular, fontSize: 13, color: withAlpha(colors.cream, 0.7), textAlign: "center" },
   barTitle: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 22, letterSpacing: -0.4, color: colors.white, ...spectralCapCenter(22) },
   headerIcon: { width: minTap, height: minTap, alignItems: "center", justifyContent: "center" },
   glassCircle: { width: 40, height: 40, borderRadius: 20, overflow: "hidden", alignItems: "center", justifyContent: "center", gap: 4 },

@@ -42,6 +42,7 @@ Source: owner's phone notes (2026-12-21) + launch blockers found in the repo.
 - [x] Spectator `/balata-live` links open to the public: code fixed 2026-12-21 (old lock now obeys it); owner sets Vercel `SPECTATORS_PUBLIC=on` + deploys, then opens a watch link signed out
 - [ ] Test the live round stuff (two phones)
 - [ ] Notification run-through (every type, on a real phone)
+- [ ] Trip folders (built 2026-12-23, docs/superpowers/specs/2026-12-23-trip-folders-editions-design.md). Owner: run `supabase/trip_folders.sql` once in the Supabase SQL editor. It puts every trip in its own folder, makes Delete keep the trip read-only in everyone's Archive instead of erasing it, and adds Trip History. Then in the app: open Maroon Masters 2027 → Trip Settings → General, rename it "The Maroon Masters"; Trip Settings → History → Edition name "2027" → Save; History → Choose from your Trip Archive → add 2024, then 2026. Needs website deploy + a new app build.
 
 ### A5. Release machinery
 - [x] **Release notes, automatic** (2026-12-21): every Expo build lands in HQ → Releases with its changes since the last build; tick up to 5 lines for players' one-time What's new. Owner setup: run `supabase/app_releases.sql`, Vercel `EAS_WEBHOOK_SECRET` + `GITHUB_RELEASES_TOKEN`, then `eas webhook:create` (see project_specs.md "Releases")
