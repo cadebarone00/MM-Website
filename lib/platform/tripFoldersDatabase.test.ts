@@ -86,3 +86,132 @@ test("retire: rerunning trip_folders.sql is safe", async () => {
   await db.exec(sqlFile("trip_folders.sql"));
   await db.exec(sqlFile("trip_folders.sql"));
 });
+
+// --- Folders and editions ----------------------------------------------------------------------------------------
+type Listed = { id: string; name: string; folderId: string; folderName: string; editionName: string | null; folderOrganizer: boolean; retiredAt: string | null };
+const list = async (db: PGlite, who: string) => (await db.query<{ v: Listed[] }>("select list_my_golf_trips($1) v", [who])).rows[0].v;
+const bool = async (db: PGlite, sql: string, params: unknown[]) => (await db.query<{ v: boolean }>(sql + " v", params)).rows[0].v;
+const into = (db: PGlite, who: string, trip: string, folder: string) => bool(db, "select move_trip_into_folder($1,$2,$3)", [who, trip, folder]);
+const outOf = (db: PGlite, who: string, trip: string) => bool(db, "select move_trip_out_of_folder($1,$2)", [who, trip]);
+const folderOf = async (db: PGlite, who: string, trip: string) => (await list(db, who)).find((r) => r.id === trip)!.folderId;
+
+test("folders: trips made before the file run each get their own folder and a year edition name", async () => {
+  const db = await setup();
+  const a = await profile(db, "a");
+  const t1 = await makeTrip(db, a, "Maroon Masters 2024", "2024-03-01", "2024-03-03");
+  const t2 = await makeTrip(db, a, "Bama Boys", "2026-03-01", "2026-03-03");
+  await db.exec(sqlFile("trip_folders.sql"));
+  const rows = await list(db, a);
+  const one = rows.find((r) => r.id === t1)!, two = rows.find((r) => r.id === t2)!;
+  assert.notEqual(one.folderId, two.folderId);
+  assert.equal(one.folderName, "Maroon Masters 2024");
+  assert.equal(one.editionName, "2024");
+  assert.equal(two.editionName, "2026");
+  assert.equal(one.folderOrganizer, true);
+});
+
+test("folders: a trip made after the file run gets a folder too", async () => {
+  const db = await setup();
+  await db.exec(sqlFile("trip_folders.sql"));
+  const a = await profile(db, "a");
+  const t = await makeTrip(db, a, "Vegas", "2027-05-01", "2027-05-03");
+  const row = (await list(db, a)).find((r) => r.id === t)!;
+  assert.ok(row.folderId);
+  assert.equal(row.folderName, "Vegas");
+  assert.equal(row.editionName, "2027");
+});
+
+test("folders: only the folder organizer creates the next edition inside it", async () => {
+  const db = await setup();
+  await db.exec(sqlFile("trip_folders.sql"));
+  const a = await profile(db, "a"), b = await profile(db, "b");
+  const t27 = await makeTrip(db, a, "The Maroon Masters", "2027-01-06", "2027-01-09");
+  const folder = await folderOf(db, a, t27);
+  const p = golfTripPayloadFromBody({ requestId: randomUUID(), tripName: "The Maroon Masters", destination: "Palm Springs", startDate: "2028-01-05", endDate: "2028-01-08",
+    playerCount: "2", yourName: "A", yourEmail: "a@example.com", golfDays: "1", day1Date: "2028-01-05", day1Rounds: "1", round1Course: "", includesTournament: "no",
+    knowsLodging: "no", knowsFlights: "no", knowsTransportation: "no" });
+  assert.ok(p.ok);
+  await assert.rejects(db.query("select create_golf_trip_in_folder($1,$2,$3)", [b, JSON.stringify(p.payload), folder]), /folder_not_yours/);
+  const t28 = (await db.query<{ v: { tripId: string } }>("select create_golf_trip_in_folder($1,$2,$3) v", [a, JSON.stringify(p.payload), folder])).rows[0].v.tripId;
+  const rows = await list(db, a);
+  assert.equal(rows.find((r) => r.id === t28)!.folderId, folder);
+  assert.equal(rows.find((r) => r.id === t28)!.editionName, "2028");
+  assert.equal((await db.query("select 1 from trip_folders")).rows.length, 1, "no stray empty folder");
+});
+
+test("folders: the organizer moves past trips in and out; privacy holds", async () => {
+  const db = await setup();
+  await db.exec(sqlFile("trip_folders.sql"));
+  const a = await profile(db, "a"), jake = await profile(db, "jake"), c = await profile(db, "c");
+  const t24 = await makeTrip(db, a, "Maroon Masters 2024", "2024-03-01", "2024-03-03");
+  const t26 = await makeTrip(db, a, "Maroon 26", "2026-03-01", "2026-03-03");
+  const t27 = await makeTrip(db, a, "The Maroon Masters", "2027-01-06", "2027-01-09");
+  const upcoming = await makeTrip(db, a, "Later", "2099-01-01", "2099-01-02");
+  const strangers = await makeTrip(db, c, "Not mine", "2023-01-01", "2023-01-02");
+  await addMember(db, t24, jake);
+  const folder = await folderOf(db, a, t27);
+  const old24 = await folderOf(db, a, t24);
+
+  assert.equal(await into(db, jake, t24, folder), false, "only the folder organizer");
+  assert.equal(await into(db, a, upcoming, folder), false, "an upcoming trip is not in the Archive");
+  assert.equal(await into(db, a, strangers, folder), false, "a trip you are not in");
+  assert.equal(await into(db, a, t24, folder), true);
+  assert.equal(await into(db, a, t24, folder), true, "again is a harmless no-op");
+  assert.equal(await into(db, a, t26, folder), true);
+  assert.equal((await db.query("select 1 from trip_folders where id=$1", [old24])).rows.length, 0, "the emptied old folder is removed");
+
+  const mine = await list(db, a);
+  assert.deepEqual(new Set(mine.filter((r) => r.folderId === folder).map((r) => r.id)), new Set([t24, t26, t27]));
+  const jakes = await list(db, jake);
+  assert.equal(jakes.length, 1, "Jake sees only the year he played");
+  assert.equal(jakes[0].folderName, "The Maroon Masters");
+  assert.equal(jakes[0].folderOrganizer, false);
+
+  assert.equal(await outOf(db, jake, t26), false, "only the folder organizer moves out");
+  assert.equal(await outOf(db, a, t26), true);
+  const moved = (await list(db, a)).find((r) => r.id === t26)!;
+  assert.notEqual(moved.folderId, folder);
+  assert.equal(moved.folderName, "Maroon 26");
+  assert.equal(await outOf(db, a, t26), true, "the only edition: no change");
+  assert.equal(await folderOf(db, a, t26), moved.folderId);
+});
+
+test("folders: Trip name renames the folder; edition name is per edition", async () => {
+  const db = await setup();
+  await db.exec(sqlFile("golf_trip_details.sql"));
+  await db.exec(sqlFile("trip_folders.sql"));
+  const a = await profile(db, "a"), b = await profile(db, "b");
+  // b organized 2024 (a played in it); a's folder holds it now.
+  const t24 = await makeTrip(db, b, "Maroon Masters 2024", "2024-03-01", "2024-03-03");
+  await addMember(db, t24, a);
+  const t27 = await makeTrip(db, a, "Maroon Masters 2027", "2027-01-06", "2027-01-09");
+  const folder = await folderOf(db, a, t27);
+  assert.equal(await into(db, a, t24, folder), true);
+
+  const details = (who: string, trip: string, name: string, place: string) =>
+    db.query("select update_golf_trip_details($1,$2,$3,$4,null,null,null,'no')", [who, trip, name, place]);
+  await details(b, t24, "Hijacked", "Scottsdale");
+  let rows = await list(db, a);
+  assert.equal(rows.find((r) => r.id === t27)!.folderName, "Maroon Masters 2027", "an edition organizer who is not the folder organizer cannot rename the folder");
+  assert.equal((await db.query<{ d: string }>("select destination d from golf_trips where id=$1", [t24])).rows[0].d, "Scottsdale", "other details still save");
+  await details(b, t24, "Maroon Masters 2024", "Palm Springs");
+  await details(a, t27, "The Maroon Masters", "Palm Springs");
+  rows = await list(db, a);
+  assert.equal(rows.find((r) => r.id === t24)!.folderName, "The Maroon Masters", "every edition shows the new folder name");
+  assert.equal(rows.find((r) => r.id === t24)!.name, "Maroon Masters 2024", "older editions keep their own name");
+
+  assert.equal(await bool(db, "select set_trip_edition_name($1,$2,$3)", [a, t27, "  2027  "]), true);
+  assert.equal((await list(db, a)).find((r) => r.id === t27)!.editionName, "2027");
+  assert.equal(await bool(db, "select set_trip_edition_name($1,$2,$3)", [a, t24, "x"]), false, "members who are not organizers cannot");
+  assert.equal(await bool(db, "select set_trip_edition_name($1,$2,$3)", [a, t27, "   "]), false, "blank is refused");
+});
+
+test("folders: a retired trip can still be moved into a folder", async () => {
+  const db = await setup();
+  await db.exec(sqlFile("trip_folders.sql"));
+  const a = await profile(db, "a");
+  const old = await makeTrip(db, a, "Old", "2025-03-01", "2025-03-03");
+  const t27 = await makeTrip(db, a, "The Maroon Masters", "2027-01-06", "2027-01-09");
+  await db.query("select delete_golf_trip($1,$2)", [a, old]);
+  assert.equal(await into(db, a, old, await folderOf(db, a, t27)), true);
+});

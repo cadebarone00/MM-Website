@@ -111,7 +111,150 @@ begin
 end;
 $$;
 
--- My Trips list, now with retiredAt (every existing field kept).
+-- Part 2, Folders: a yearly trip is one folder ("The Maroon Masters") holding its editions (2024, 2026, 2027).
+-- Every trip is an edition in exactly one folder; a trip on its own is a folder with one edition. The folder's
+-- organizer is the person who made it (created_by). Members only ever see editions they're an accepted member of.
+
+create table if not exists public.trip_folders (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (length(trim(name)) between 1 and 120),
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.trip_folders enable row level security;
+revoke all on public.trip_folders from public, anon, authenticated;
+
+alter table public.golf_trips add column if not exists folder_id uuid references public.trip_folders(id);
+alter table public.golf_trips add column if not exists edition_name text;
+create index if not exists golf_trips_folder_id_idx on public.golf_trips(folder_id);
+
+-- Every new trip (create, import) gets its own folder named after it, and its start year as edition name.
+create or replace function public.assign_trip_folder()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.folder_id is null then
+    insert into trip_folders (name, created_by) values (left(trim(new.name), 120), new.created_by) returning id into new.folder_id;
+  end if;
+  new.edition_name := coalesce(nullif(trim(new.edition_name), ''), to_char(new.start_date, 'YYYY'));
+  return new;
+end;
+$$;
+drop trigger if exists assign_trip_folder on public.golf_trips;
+create trigger assign_trip_folder before insert on public.golf_trips for each row execute function public.assign_trip_folder();
+
+-- Backfill: every existing trip without a folder gets its own (reruns touch nothing already done).
+do $$
+declare v_trip record; v_folder uuid;
+begin
+  for v_trip in select id, name, created_by, start_date from golf_trips where folder_id is null loop
+    insert into trip_folders (name, created_by) values (left(trim(v_trip.name), 120), v_trip.created_by) returning id into v_folder;
+    update golf_trips set folder_id = v_folder, edition_name = coalesce(nullif(trim(edition_name), ''), to_char(v_trip.start_date, 'YYYY'))
+      where id = v_trip.id;
+  end loop;
+end;
+$$;
+alter table public.golf_trips alter column folder_id set not null;
+
+-- Removes a folder once nothing is in it.
+create or replace function public.drop_empty_trip_folder(p_folder uuid)
+returns void language sql security definer set search_path = public as $$
+  delete from trip_folders f where f.id = p_folder and not exists (select 1 from golf_trips t where t.folder_id = f.id);
+$$;
+
+-- The organizer creates the next edition inside their folder (Trip History → Create next edition).
+create or replace function public.create_golf_trip_in_folder(p_profile uuid, p_input jsonb, p_folder uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_reply jsonb; v_trip uuid; v_old uuid;
+begin
+  if not exists (select 1 from trip_folders where id = p_folder and created_by = p_profile) then
+    raise exception 'folder_not_yours' using errcode = '42501';
+  end if;
+  v_reply := public.create_golf_trip(p_profile, p_input);
+  v_trip := (v_reply->>'tripId')::uuid;
+  select folder_id into v_old from golf_trips where id = v_trip;
+  if v_old is distinct from p_folder then
+    update golf_trips set folder_id = p_folder where id = v_trip;
+    perform public.drop_empty_trip_folder(v_old);
+  end if;
+  return v_reply;
+end;
+$$;
+
+-- Trip History → Add a past trip: any trip from the folder organizer's own Archive (finished or retired, and they're
+-- an accepted member). True when moved or already there.
+create or replace function public.move_trip_into_folder(p_profile uuid, p_trip uuid, p_folder uuid)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare v_old uuid;
+begin
+  if not exists (select 1 from trip_folders where id = p_folder and created_by = p_profile) then return false; end if;
+  select t.folder_id into v_old from golf_trips t
+  where t.id = p_trip and (t.end_date < current_date or t.retired_at is not null)
+    and exists (select 1 from golf_trip_members m where m.golf_trip_id = t.id and m.profile_id = p_profile and m.invitation_status = 'accepted');
+  if not found then return false; end if;
+  if v_old = p_folder then return true; end if;
+  update golf_trips set folder_id = p_folder, updated_at = now() where id = p_trip;
+  perform public.drop_empty_trip_folder(v_old);
+  return true;
+end;
+$$;
+
+-- Trip History → Remove from history: the trip gets a folder of its own, named after it. The folder organizer only.
+-- True when moved or already alone.
+create or replace function public.move_trip_out_of_folder(p_profile uuid, p_trip uuid)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare v_trip record; v_new uuid;
+begin
+  select t.id, t.name, t.folder_id into v_trip from golf_trips t join trip_folders f on f.id = t.folder_id
+  where t.id = p_trip and f.created_by = p_profile;
+  if not found then return false; end if;
+  if not exists (select 1 from golf_trips where folder_id = v_trip.folder_id and id <> p_trip) then return true; end if;
+  insert into trip_folders (name, created_by) values (left(trim(v_trip.name), 120), p_profile) returning id into v_new;
+  update golf_trips set folder_id = v_new, updated_at = now() where id = p_trip;
+  return true;
+end;
+$$;
+
+-- Trip Settings → Edition name: this one year's label ("2027"). The trip's organizer; 1 to 40 characters.
+create or replace function public.set_trip_edition_name(p_profile uuid, p_trip uuid, p_edition text)
+returns boolean language plpgsql security definer set search_path = public as $$
+begin
+  if length(trim(coalesce(p_edition, ''))) not between 1 and 40 then return false; end if;
+  update golf_trips t set edition_name = trim(p_edition), updated_at = now()
+  where t.id = p_trip and exists (select 1 from golf_trip_members m where m.golf_trip_id = t.id and m.profile_id = p_profile
+      and m.role = 'organizer' and m.invitation_status = 'accepted');
+  return found;
+end;
+$$;
+
+-- Trip Settings → General (golf_trip_details.sql, same signature): Trip name now also renames the FOLDER, shared by
+-- every edition, when the caller is the folder's organizer. This edition's own name follows it; older editions keep theirs.
+create or replace function public.update_golf_trip_details(
+  p_profile uuid, p_trip uuid, p_name text, p_destination text,
+  p_latitude double precision, p_longitude double precision, p_place_id text, p_flight_plan text
+) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from golf_trip_members where golf_trip_id = p_trip and profile_id = p_profile
+      and role = 'organizer' and invitation_status = 'accepted') then
+    raise exception 'Only the organizer can change trip details.' using errcode = '42501';
+  end if;
+  if length(trim(coalesce(p_name, ''))) not between 1 and 120 or length(trim(coalesce(p_destination, ''))) not between 1 and 200
+    or p_flight_plan not in ('yes', 'no', 'undecided') or (p_latitude is null) <> (p_longitude is null) then
+    raise exception 'Invalid trip details.' using errcode = '22023';
+  end if;
+  update golf_trips set name = trim(p_name), destination = trim(p_destination),
+    latitude = p_latitude, longitude = p_longitude, external_place_id = nullif(trim(p_place_id), ''),
+    flight_plan = p_flight_plan, updated_at = now()
+    where id = p_trip;
+  if not found then return false; end if;
+  update trip_folders f set name = trim(p_name), updated_at = now()
+  from golf_trips t where t.id = p_trip and f.id = t.folder_id and f.created_by = p_profile;
+  return true;
+end;
+$$;
+
+-- My Trips list: every existing field, plus retiredAt and the folder (only editions I'm on are ever listed).
 create or replace function public.list_my_golf_trips(p_profile uuid)
 returns jsonb
 language sql stable security definer set search_path = public as $$
@@ -120,9 +263,11 @@ language sql stable security definer set search_path = public as $$
       'status', t.status, 'expectedTravelerCount', t.expected_traveler_count,
       'memberCount', (select count(*) from golf_trip_members x where x.golf_trip_id = t.id and x.profile_id is not null and x.invitation_status = 'accepted'),
       'role', m.role,
-      'retiredAt', t.retired_at
+      'retiredAt', t.retired_at,
+      'folderId', t.folder_id, 'folderName', coalesce(f.name, t.name), 'editionName', t.edition_name,
+      'folderOrganizer', coalesce(f.created_by = p_profile, false)
     ) order by t.start_date, t.created_at), '[]'::jsonb)
-  from golf_trip_members m join golf_trips t on t.id = m.golf_trip_id
+  from golf_trip_members m join golf_trips t on t.id = m.golf_trip_id left join trip_folders f on f.id = t.folder_id
   where m.profile_id = p_profile;
 $$;
 
@@ -132,7 +277,19 @@ revoke all on function public.refuse_retired_trip_write() from public, anon, aut
 revoke all on function public.refuse_retired_trip_change() from public, anon, authenticated;
 revoke all on function public.delete_golf_trip(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.list_my_golf_trips(uuid) from public, anon, authenticated;
+revoke all on function public.assign_trip_folder() from public, anon, authenticated;
+revoke all on function public.drop_empty_trip_folder(uuid) from public, anon, authenticated;
+revoke all on function public.create_golf_trip_in_folder(uuid, jsonb, uuid) from public, anon, authenticated;
+revoke all on function public.move_trip_into_folder(uuid, uuid, uuid) from public, anon, authenticated;
+revoke all on function public.move_trip_out_of_folder(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.set_trip_edition_name(uuid, uuid, text) from public, anon, authenticated;
+revoke all on function public.update_golf_trip_details(uuid, uuid, text, text, double precision, double precision, text, text) from public, anon, authenticated;
 grant execute on function public.delete_golf_trip(uuid, uuid) to service_role;
 grant execute on function public.list_my_golf_trips(uuid) to service_role;
+grant execute on function public.create_golf_trip_in_folder(uuid, jsonb, uuid) to service_role;
+grant execute on function public.move_trip_into_folder(uuid, uuid, uuid) to service_role;
+grant execute on function public.move_trip_out_of_folder(uuid, uuid) to service_role;
+grant execute on function public.set_trip_edition_name(uuid, uuid, text) to service_role;
+grant execute on function public.update_golf_trip_details(uuid, uuid, text, text, double precision, double precision, text, text) to service_role;
 
 commit;
