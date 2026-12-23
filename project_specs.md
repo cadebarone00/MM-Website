@@ -13,30 +13,6 @@
 - 2026-12-20 Trip scoring sheet shows each hole's yards (from the round's course and tee) on the hole header and the Scorecard tab.
 - **Home round card: smaller course and tee time (owner 2026-12-20, App):** 24 to 19 points.
 
-## Trip Home clarity (Impeccable critique follow-up) — BUILT 2026-12-22 (not phone-checked; Balata Live viewer loads the web page, which needs SPECTATORS_PUBLIC=on in Vercel)
-**Side:** App (no Server, no SQL). Source: `.impeccable/critique/*triphome*` findings.
-Owner choices:
-1. **One carousel:** only Coming Up (plans) swipes.
-   - Match Selection shows only the next card.
-   - My Performance becomes the whole-trip golf schedule, stacked top to bottom (no swiping). Today is marked, past days show their result, and today's row is short (the golf box is the snapshot). Your TOT, POS and PTS sit at the top.
-2. **Balata Live row:** the share arrow shares the follow link. Tapping the row opens the trip's Balata Live page inside the app (in-app browser to the web page for now; the native in-app Balata Live is the separate "Balata Live finish" project).
-3. **Organizer tools fold** once Round 1 starts: team pencils, drag grips, Lock Teams and the invite row go behind one "Edit teams" button.
-4. **Also from the critique:**
-   - Status shows as text, not a faded button (F7).
-   - The dead Mock Draft button goes (F11).
-   - Chevrons on the trip name and the Match Selection title (F12).
-   - Roster VoiceOver says roles (F15).
-   - "Pts Ern" becomes "PTS", plus one hint line under Match Selection (F17).
-   - Mid-page living light removed from My Performance (F18).
-   - Roster rows sit in one lifted box (F19).
-   - The lead haptic follows the match leader (F20).
-   - No empty Drafts section (F22).
-   - "Up next at 1:40 PM" with AM/PM (F23).
-   - minHeight instead of fixed heights (F8).
-   - 44pt dots, copy button and gear (F10).
-   - The two Share buttons are labelled by what they share (F6).
-**Done looks like:** tsc and tests pass; the iOS bundle builds; Trip Home looks right in the Trip simulator (before, during and after); owner phone check.
-
 ## Polish pass after the Impeccable critique and audit — BUILT 2026-12-22 (not phone-checked; Trip Home clarity items F2, F3, F5-F7, F11-F23 still open in the critique snapshot)
 **Side:** App (no Server, no SQL)
 Source: `.impeccable/critique/*triphome*` (Trip Home 25/40) and `.impeccable/audit/*project*` (12/20). Owner choices:

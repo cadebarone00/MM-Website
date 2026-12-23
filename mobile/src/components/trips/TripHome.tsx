@@ -39,8 +39,6 @@ import { mineTap, myGlow, type MySnapshot } from "@/lib/platform/mySnapshot";
 import { roundTeamNames } from "@/lib/platform/matchTeamNames";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import { TripHomeDrafts } from "./TripHomeDrafts.tsx";
-import { BalataLiveViewer } from "./BalataLiveViewer.tsx";
-import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { TripGolfBox } from "./TripGolfBox.tsx";
 import { TripFollowersSheet } from "./TripFollowersSheet.tsx";
 import { useTripFollowers } from "~/lib/useTripFollowers.ts";
@@ -100,22 +98,6 @@ export function TripHome({ view, invite, setup, basis, playerStats = false, trip
     else if (tap === "golf") onOpenLive();
     else if (view.viewerName) setPicked(view.viewerName);
   };
-  // The Balata Live row opens the trip's live page inside the app (owner 2026-12-22); no live link = the Golf tab as before.
-  const [liveOpen, setLiveOpen] = useState(false);
-  // Organizer tools fold once Round 1 has started (owner 2026-12-22): a live or finished round, any score in, or a
-  // round date already gone by. Before that nothing changes.
-  const today = localDate(new Date());
-  const roundOneStarted = view.roundLive || view.golf.phase !== "before" || view.mom.afterRound > 0
-    || view.match.leaderboard.some((row) => row.holes.some((strokes) => strokes !== null))
-    || view.rounds.some((round) => !!round.date && round.date < today) || !!view.drafts?.match?.rounds.some((round) => round.played);
-  // The lead haptic (Impeccable critique F20): only when the golf box's match leader turns to my side, not on first open.
-  const golfMatch = view.golf.sections.find((section) => section.kind === "match");
-  const iLead = golfMatch?.kind === "match" && !!golfMatch.view.leader && !!view.viewerName && golfMatch.view[golfMatch.view.leader].names.includes(view.viewerName);
-  const ledBefore = useRef(iLead);
-  useEffect(() => {
-    if (iLead && !ledBefore.current) tapLead();
-    ledBefore.current = iLead;
-  }, [iLead]);
   const openPairing = matchOpen ? view.match.matches.filter((p) => (p.round ?? view.match.round) === matchOpen.round)[matchOpen.matchIndex] : undefined;
   // Press and hold a player (spec "Golf Trip Home, Apple look", Phase 3): Apple's menu.
   const playerActions = (player: HomeRosterPlayer): HoldAction[] => {
@@ -145,15 +127,13 @@ export function TripHome({ view, invite, setup, basis, playerStats = false, trip
           <Button label="See results" variant="glass" onPress={onOpenLive} /></View>
           : <View style={{ gap: 10 }}><TripGolfBox box={view.golf} paint={teamPaint(setup)} startRound={startRound} startReady={startRoundReady} onStartRound={onStartRound}
         scoringRound={scoringRound} onOpenScoring={onOpenScoring} onOpenMatch={(round, matchIndex) => setMatchOpen({ round, matchIndex })} suspended={suspended} gear={liveSettings} /></View>} score={null} mine={mine} onOpenMine={openMine} highlights={view.highlights} mom={view.mom} slides={view.slides} paint={teamPaint(setup)} startRound={startRoundReady ? startRound : null} onStartRound={onStartRound}
-        onOpen={(slide) => slide.opens === "flights" ? onOpenFlights() : onOpenItinerary()} live={{ path: view.livePath, tripName: view.tripName, onView: view.livePath ? () => setLiveOpen(true) : onOpenLive, tripId: invite.tripId }} />
-      {liveOpen && view.livePath && <BalataLiveViewer livePath={view.livePath} onClose={() => setLiveOpen(false)} />}
+        onOpen={(slide) => slide.opens === "flights" ? onOpenFlights() : onOpenItinerary()} live={{ path: view.livePath, tripName: view.tripName, onView: onOpenLive, tripId: invite.tripId }} />
       {view.drafts && <TripHomeDrafts drafts={view.drafts} hasTeams={!!view.roster.teams} isOrganizer={view.runsTrip} onSettings={onSettings} onMatchSettings={onMatchSettings} onRoom={onRoom}
         onGroup={invite.tripId ? () => setGrouping(true) : undefined} />}
       {grouping && invite.tripId && view.drafts?.match && <MatchGroupsSheet tripId={invite.tripId} onClose={() => setGrouping(false)}
         rounds={view.drafts.match.rounds.map((r) => ({ key: r.key, number: r.number, course: r.course, date: r.date, box: r.box, locked: !!(r.played || r.locked || r.live), format: r.format }))} />}
       <Roster players={view.roster.players} teams={view.roster.slots} unassigned={view.roster.unassigned} allotted={view.roster.allotted} onPick={setPicked} onPlace={view.runsTrip && view.roster.slots?.length === 2 ? onPlace : undefined} onEditTeam={view.runsTrip && view.roster.slots?.length === 2 ? onEditTeam : undefined} paint={teamPaint(setup)}
         onLock={view.runsTrip && view.roster.slots?.length === 2 && (!setup?.teamSelection || setup.teamSelection === "Manual") ? onLockTeams : undefined} locked={teamsAreSaved(setup)}
-        fold={view.runsTrip && roundOneStarted}
         invite={!view.roster.showInvite ? null : invite.state.status === "hidden" ? (invite.tripId ? <InviteFriends kind="trip" id={invite.tripId} /> : null)
           : <InviteBox state={invite.state} fresh={invite.fresh} tripName={view.tripName} tripId={invite.tripId} />} />
       {picked && <HomePlayerCard key={picked} match={view.match} name={picked} showStats={playerStats} tripStats={tripStats} onClose={() => setPicked(null)} />}
@@ -220,13 +200,12 @@ export function BigBoard({ golf, beforeLive, score, mine = null, onOpenMine, str
     if (next !== index) tapLight();
     setShown({ listKey, index: next });
   };
-  // A stronger tap when a team takes the lead while you're watching (not when the page first opens). With the golf box
-  // (Trip Home) the page plays it instead, only when the match leader turns to the viewer's side (F20).
+  // A stronger tap when a team takes the lead while you're watching (not when the page first opens).
   const glow = mine ? myGlow(mine, paint) : boardGlow(score, paint, strokes);
   const leader = glow?.corner ?? null;
   const lastLeader = useRef(leader);
   useEffect(() => {
-    if (!golf && leader && lastLeader.current !== leader) tapLead();
+    if (leader && lastLeader.current !== leader) tapLead();
     lastLeader.current = leader;
   }, [leader]);
   const [note, setNote] = useState("");
@@ -262,13 +241,10 @@ export function BigBoard({ golf, beforeLive, score, mine = null, onOpenMine, str
         </View>
       </GoldBox>
       {/* One dot per plan (the current one long and gold); the row keeps its height even with one plan. */}
-      {/* Each dot is a 44pt-tall tap (Impeccable critique F10); the mark stays 6pt. */}
       <View style={styles.dots} accessibilityRole="tablist">
         {slides.map((slide, position) => (
           <Pressable key={slide.key} accessibilityRole="tab" accessibilityState={{ selected: position === index }} accessibilityLabel={`Plan ${position + 1}: ${slide.title}`}
-            hitSlop={{ left: 4, right: 4 }} onPress={() => goTo(position)} style={styles.dotTap}>
-            <View style={[styles.dot, position === index && slides.length > 1 && styles.dotOn]} />
-          </Pressable>
+            hitSlop={8} onPress={() => goTo(position)} style={[styles.dot, position === index && slides.length > 1 && styles.dotOn]} />
         ))}
       </View>
       {/* Balata Live under the plans (owner 2026-12-13), one box (owner 2026-12-16; our gold-line box, not glass): Balata Live on top (tap opens it; the
@@ -276,19 +252,18 @@ export function BigBoard({ golf, beforeLive, score, mine = null, onOpenMine, str
       {beforeLive ? <View style={{ marginHorizontal: -gutter }}>{beforeLive}</View> : null}
       {live && <GoldBox style={styles.liveBox}>
         <View style={styles.liveHeader}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Open Balata Live" onPress={live.onView} style={({ pressed }) => [styles.stripSlide, { flex: 1, minHeight: 56 }, pressed && { opacity: 0.7 }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="View Balata Live" onPress={live.onView} style={({ pressed }) => [styles.stripSlide, { flex: 1, height: 56 }, pressed && { opacity: 0.7 }]}>
           <SymbolView name="dot.radiowaves.left.and.right" size={17} tintColor={colors.tripLive} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={styles.stripTitle} numberOfLines={1}>Balata Live</Text>
-            <Text style={styles.slideDetail} numberOfLines={1}>Watch the live board</Text>
+            <Text style={styles.slideDetail} numberOfLines={1}>Invite others to follow along</Text>
           </View>
         </Pressable>
         {live.tripId ? <LiveFollowers tripId={live.tripId} /> : null}
         <View style={styles.stripSplit} />
-        {/* Labelled by what it shares (Impeccable critique F6): the follow link, not the trip invite. */}
-        <Pressable accessibilityRole="button" accessibilityLabel="Share live link" disabled={!liveUrl} onPress={() => void share()} hitSlop={6}
+        <Pressable accessibilityRole="button" accessibilityLabel="Share Balata Live link" disabled={!liveUrl} onPress={() => void share()} hitSlop={6}
           style={({ pressed }) => [styles.liveShare, !liveUrl && { opacity: 0.4 }, pressed && { opacity: 0.7 }]}>
-          <SymbolView name="dot.radiowaves.left.and.right" size={18} tintColor={colors.tripGold} />
+          <SymbolView name={SHARE_ICON} size={18} tintColor={colors.tripGold} />
         </Pressable>
         </View>
       </GoldBox>}
@@ -549,7 +524,7 @@ function CopyButton({ label, icon, disabled, onPress, accessibilityLabel }: { la
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const glass = useGlass();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} disabled={disabled} onPress={onPress} hitSlop={4}
+    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} disabled={disabled} onPress={onPress}
       style={({ pressed }) => [styles.copy, glass && styles.glassClear, !label && styles.copySquare, disabled && { opacity: 0.45 }, pressed && { opacity: 0.8 }]}>
       <GlassBacking radius={9} tone="light" tint="rgba(251,248,241,0.82)" />
       <SymbolView name={icon} size={15} tintColor={colors.page} />
@@ -577,7 +552,7 @@ function InviteBox({ state, fresh, tripName, tripId }: { tripId?: string | null;
     <View style={styles.inviteRow}>
     <View style={[styles.inviteBox, styles.inviteHalf]} accessibilityLabel="Invite players">
       <Text style={styles.inviteLink} numberOfLines={1} selectable>{text}</Text>
-      <CopyButton label={failed ? "Hold link to copy" : "Invite to trip"} icon="person.badge.plus" accessibilityLabel="Invite to trip"
+      <CopyButton label={failed ? "Hold link to copy" : "Share"} icon={SHARE_ICON} accessibilityLabel="Share Trip link"
         disabled={state.status !== "ok"} onPress={() => void share()} />
     </View>
     {tripId && <InviteFriends kind="trip" id={tripId} Box={InviteHalf} trigger={(open) => <Pressable accessibilityRole="search" accessibilityLabel="Search players to invite" onPress={open} style={({ pressed }) => [styles.inviteBox, styles.inviteHalf, pressed && { opacity: 0.7 }]}>
@@ -596,7 +571,7 @@ function PlayerRow({ player, index, onPick, half = false, gripped = false }: { p
   const roles = homeRosterRoles(player), username = shownUsername(player.name, player.username);
   return (
     <HoldMenu actions={actionsFor(player)}>
-    <Pressable style={({ pressed }) => [styles.player, half && styles.playerHalf, gripped && { paddingRight: half ? 24 : 40 }, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={[player.name, roles, username, "trip profile"].filter(Boolean).join(", ")} accessibilityHint="Press and hold for more" onPress={() => onPick(player.name)}>
+    <Pressable style={({ pressed }) => [styles.player, half && styles.playerHalf, gripped && { paddingRight: half ? 24 : 40 }, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={`${player.name} trip profile`} accessibilityHint="Press and hold for more" onPress={() => onPick(player.name)}>
       {!half && <Text style={styles.playerNumber}>{index + 1}</Text>}
       <Avatar name={player.name} photoUrl={player.avatarUrl} size={26} />
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -634,15 +609,9 @@ function OpenRow({ index, half = false }: { index: number; half?: boolean }) {
   );
 }
 
-function Roster({ players, teams: savedTeams, unassigned: savedUnassigned, allotted, invite: givenInvite, onPick, onPlace: givenPlace, onEditTeam: givenEditTeam, onLock: givenLock, locked, paint, fold = false }: {
-  /** Organizer, once Round 1 has started (owner 2026-12-22): the team tools wait behind one "Edit teams" button. */ fold?: boolean; onLock?: (lock: boolean) => Promise<boolean>; locked: boolean; onPlace?: (name: string, team: DropTeam) => Promise<boolean>; onEditTeam?: (team: 0 | 1, edit: TeamEdit) => Promise<boolean>; paint: [TeamPaint, TeamPaint]; players: HomeRosterPlayer[]; teams: HomeTeamSlots[] | null; unassigned: HomeRosterPlayer[]; allotted: number | null; invite: React.ReactNode; onPick: (name: string) => void }) {
+function Roster({ players, teams: savedTeams, unassigned: savedUnassigned, allotted, invite, onPick, onPlace, onEditTeam, onLock, locked, paint }: { onLock?: (lock: boolean) => Promise<boolean>; locked: boolean; onPlace?: (name: string, team: DropTeam) => Promise<boolean>; onEditTeam?: (team: 0 | 1, edit: TeamEdit) => Promise<boolean>; paint: [TeamPaint, TeamPaint]; players: HomeRosterPlayer[]; teams: HomeTeamSlots[] | null; unassigned: HomeRosterPlayer[]; allotted: number | null; invite: React.ReactNode; onPick: (name: string) => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
-  // Folded: pencils, drag grips, Lock Teams and the invite row hide until "Edit teams" is tapped (for this visit).
-  const [unfolded, setUnfolded] = useState(false);
-  const folded = fold && !unfolded && !!savedTeams;
-  const onPlace = folded ? undefined : givenPlace, onEditTeam = folded ? undefined : givenEditTeam, onLock = folded ? undefined : givenLock;
-  const invite = folded ? null : givenInvite;
   // Just dragged: shown in the new place straight away, until the saved trip says the same (or the save fails).
   const [moved, setMoved] = useState<Record<string, DropTeam>>({});
   const savedSpots = JSON.stringify(Object.fromEntries([...savedUnassigned.map((p) => [p.name, null]), ...(savedTeams ?? []).flatMap((team, t) => team.players.map((p) => [p.name, t]))]));
@@ -668,14 +637,9 @@ function Roster({ players, teams: savedTeams, unassigned: savedUnassigned, allot
       {onPlace && <TeamGrip player={player} from={from} teams={drops} onPlace={(team) => void place(player.name, team)} />}
     </View>;
     return (
-      <Section title="Teams" right={folded ? <Pressable accessibilityRole="button" accessibilityLabel="Edit teams" onPress={() => setUnfolded(true)}
-          style={({ pressed }) => [styles.editTeams, pressed && { opacity: 0.7 }]}>
-          <SymbolView name="pencil" size={13} tintColor={colors.goldBright} /><Text style={styles.editTeamsText}>Edit teams</Text>
-        </Pressable> : undefined}>
+      <Section title="Teams">
         {invite}
-        {/* The rows sit in one lifted box (Impeccable critique F19). */}
-        <LiftedBox style={styles.rosterBox} contentStyle={styles.rosterInside}>
-        {unassigned.length > 0 && <View style={{ marginBottom: 12 }}><Text style={styles.teamLabel}>Not yet on a team</Text>
+        {unassigned.length > 0 && <View style={{ marginTop: 12 }}><Text style={styles.teamLabel}>Not yet on a team</Text>
           {sortHomeRoster(unassigned).map((player, index) => row(player, index, null))}
         </View>}
         <View style={styles.teamColumns}>
@@ -685,7 +649,6 @@ function Roster({ players, teams: savedTeams, unassigned: savedUnassigned, allot
           {Array.from({ length: team.open }, (_, n) => <OpenRow key={`open-${n}`} index={team.players.length + n} half />)}
         </View>)}
         </View>
-        </LiftedBox>
         {/* Organizer / co-organizers, once everyone is on a team (owner 2026-12-20). Locked: nobody can be dragged until Unlock. */}
         {onLock && (locked || (!unassigned.length && teams.every((team) => team.players.length > 0))) && <Pressable accessibilityRole="button" disabled={locking || Object.keys(moved).length > 0}
           onPress={() => { setLocking(true); void onLock(!locked).finally(() => setLocking(false)); }} style={({ pressed }) => [styles.lockTeams, (pressed || locking) && { opacity: 0.6 }]}>
@@ -700,7 +663,7 @@ function Roster({ players, teams: savedTeams, unassigned: savedUnassigned, allot
     <Section title="Players" right={<Text style={styles.count} accessibilityLabel={allotted ? `${players.length} of ${allotted} players joined` : `${players.length} players joined`}>
       {allotted ? `${players.length}/${allotted}` : players.length}</Text>}>
       {invite}
-      {sorted.length ? <LiftedBox style={styles.rosterBox} contentStyle={styles.rosterInside}>{sorted.map((p, n) => <PlayerRow key={p.name} player={p} index={n} onPick={onPick} />)}</LiftedBox>
+      {sorted.length ? <View style={{ marginTop: 10 }}>{sorted.map((p, n) => <PlayerRow key={p.name} player={p} index={n} onPick={onPick} />)}</View>
         : <Text style={styles.muted}>Players show up here as they join the trip.</Text>}
     </Section>
   );
@@ -780,14 +743,14 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   boardWrap: { paddingHorizontal: gutter, marginTop: 23 },
   golfSpot: { marginBottom: 8 },
   hero: { height: BOARD_TOP + 18, justifyContent: "center" },
-  strip: { minHeight: 68, marginTop: 6, flexDirection: "row", alignItems: "center", borderRadius: STRIP_RADIUS, overflow: "hidden" },
+  strip: { height: 68, marginTop: 6, flexDirection: "row", alignItems: "center", borderRadius: STRIP_RADIUS, overflow: "hidden" },
   stripPlain: { backgroundColor: withAlpha(colors.white, 0.06), borderWidth: StyleSheet.hairlineWidth, borderColor: colors.tripLineFaint },
-  stripSlide: { minHeight: 68, flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 14, paddingRight: 10 },
+  stripSlide: { height: 68, flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 14, paddingRight: 10 },
   stripTitle: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 19, color: colors.cream },
   stripSplit: { width: StyleSheet.hairlineWidth, alignSelf: "stretch", marginVertical: 12, backgroundColor: colors.tripLineFaint },
   liveBox: { marginTop: 14, borderRadius: STRIP_RADIUS, overflow: "hidden" },
-  liveHeader: { minHeight: 56, flexDirection: "row", alignItems: "center" },
-  followers: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 6, paddingRight: 10 },
+  liveHeader: { height: 56, flexDirection: "row", alignItems: "center" },
+  followers: { height: 56, flexDirection: "row", alignItems: "center", gap: 6, paddingRight: 10 },
   faces: { flexDirection: "row" },
   face: { borderRadius: 13, borderWidth: 1, borderColor: colors.page },
   followCount: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
@@ -802,9 +765,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   slideDetail: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.cream, 0.65) },
   slideTitle: { height: 36, paddingHorizontal: 48, paddingBottom: 4, textAlign: "center", textAlignVertical: "center", lineHeight: 32, fontFamily: fonts.bold, fontSize: 15, color: colors.tripInk },
   arrow: { position: "absolute", bottom: 6, width: 32, height: 32, borderRadius: 16, backgroundColor: colors.tripFillStrong, alignItems: "center", justifyContent: "center" },
-  // 44 tall for the taps, pulled in top and bottom so the plans and what's under them sit where they did (16 tall, 8 above).
-  dots: { height: minTap, marginTop: 8 - (minTap - 16) / 2, marginBottom: -(minTap - 16) / 2, alignSelf: "center", flexDirection: "row", justifyContent: "center", alignItems: "center" },
-  dotTap: { height: minTap, paddingHorizontal: 3, justifyContent: "center" },
+  dots: { height: 16, marginTop: 8, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.tripDotOff },
   dotOn: { width: 18, backgroundColor: colors.tripGold },
   center: { alignItems: "center", justifyContent: "center" },
@@ -861,10 +822,10 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   liveView: { fontFamily: fonts.semibold, fontSize: 13, color: colors.avatarGold },
   liveText: { marginTop: 6, fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.cream },
   inviteRow: { marginTop: 10, flexDirection: "row", alignItems: "center", gap: 8 },
-  inviteBox: { height: 44, paddingLeft: 12, paddingRight: 4, borderRadius: radius.control, borderWidth: 1, borderColor: withAlpha(colors.avatarGold, 0.35), backgroundColor: colors.tripFill },
+  inviteBox: { height: 42, paddingLeft: 12, paddingRight: 4, borderRadius: radius.control, borderWidth: 1, borderColor: withAlpha(colors.avatarGold, 0.35), backgroundColor: colors.tripFill },
   inviteHalf: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 8 },
   inviteLink: { flex: 1, minWidth: 0, fontFamily: fonts.semibold, fontSize: 13, color: withAlpha(colors.cream, 0.8) },
-  copy: { height: 36, paddingHorizontal: 12, borderRadius: 9, backgroundColor: colors.cream, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
+  copy: { height: 34, paddingHorizontal: 12, borderRadius: 9, backgroundColor: colors.cream, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   copyText: { fontFamily: fonts.bold, fontSize: 13, color: colors.page },
   srNote: { marginTop: 6, fontFamily: fonts.regular, fontSize: 12, color: colors.boardInk },
   section: { paddingHorizontal: gutter, marginTop: 28 },
@@ -873,12 +834,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   count: { fontFamily: fonts.bold, fontSize: 14, color: colors.avatarGold, fontVariant: ["tabular-nums"] },
   muted: { marginTop: 8, fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.boardInk },
   // Teams side by side (owner 2026-12-20); a trip with more than two wraps, two to a line.
-  teamColumns: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 16 },
+  teamColumns: { marginTop: 12, flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 16 },
   teamColumn: { width: "48%" },
-  rosterBox: { marginTop: 12 },
-  rosterInside: { paddingHorizontal: 12, paddingVertical: 6 },
-  editTeams: { minHeight: minTap, flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 8 },
-  editTeamsText: { fontFamily: fonts.bold, fontSize: 14, color: colors.goldBright },
   lockTeams: { marginTop: 16, minHeight: minTap, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: radius.control, borderWidth: 1, borderColor: colors.goldBright },
   lockTeamsText: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   playerHalf: { gap: 8 },

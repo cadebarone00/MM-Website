@@ -44,7 +44,7 @@ export function TripGolfBox({ box, paint, startRound, startReady, onStartRound, 
       <Text style={styles.label}>GOLF</Text>
       <Text style={styles.empty}>No rounds scheduled yet</Text>
       <View style={styles.line} />
-      <StatusLine text="Waiting for the organizer to add rounds" />
+      <GoldButton label="Start Round" accessibilityLabel="Start Round. No rounds scheduled yet" />
     </LiftedBox>
   );
   return (
@@ -131,29 +131,25 @@ function DraftCountdown({ target }: { target: number }) {
 
 /**
  * The golf box's bottom button (owner 2026-12-16: "gold but give it some depth"): our gold with light across the top,
- * shade at the bottom, a thin bright top edge and a soft shadow under it; pressing pushes it down a little. Only when it
- * does something (Impeccable critique F7): a status is a StatusLine instead.
+ * shade at the bottom, a thin bright top edge and a soft shadow under it; pressing pushes it down a little. Off = the
+ * same gold, faded (waiting for the organizer).
  */
-function GoldButton({ label, onPress, accessibilityLabel }: { label: string; onPress: () => void; accessibilityLabel?: string }) {
+function GoldButton({ label, onPress, accessibilityLabel }: { label: string; onPress?: () => void; accessibilityLabel?: string }) {
   const styles = useTripColors() === defaultColors ? defaultStyles : modStyles;
-  const face = (pressed: boolean) => <View style={styles.buttonFace}>
+  const off = !onPress;
+  const face = (pressed: boolean) => <View style={[styles.buttonFace, off && styles.buttonOff]}>
     <LinearGradient pointerEvents="none" colors={["rgba(255,255,255,0.42)", "rgba(255,255,255,0.08)", "rgba(0,0,0,0)", "rgba(0,0,0,0.22)"]} locations={[0, 0.45, 0.55, 1]} style={StyleSheet.absoluteFill} />
     <View pointerEvents="none" style={styles.buttonEdge} />
     <Text style={[styles.buttonText, pressed && { opacity: 0.9 }]}>{label}</Text>
   </View>;
+  if (off) return <View accessibilityRole="button" accessibilityState={{ disabled: true }} accessibilityLabel={accessibilityLabel ?? label} style={[styles.button, styles.buttonShadowOff]}>{face(false)}</View>;
   return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} onPress={onPress}
     style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}>{({ pressed }) => face(pressed)}</Pressable>;
 }
 
-/** A status in the button's place (F7): a plain cream line, the button's height so the box never changes size. */
-function StatusLine({ text }: { text: string }) {
-  const styles = useTripColors() === defaultColors ? defaultStyles : modStyles;
-  return <View style={styles.statusLine}><Text style={styles.statusText} numberOfLines={2}>{text}</Text></View>;
-}
-
 function StartRow({ box, startRound, startReady, onStartRound, scoringRound, onOpenScoring, suspended }: { box: GolfBox; startRound: number | null; startReady: boolean; onStartRound?: () => void; scoringRound: number | null; onOpenScoring?: () => void; suspended: string | null }) {
   const styles = useTripColors() === defaultColors ? defaultStyles : modStyles;
-  // Always a button (or its status line) + a note line under it (the note line keeps its space even when empty: one fixed size).
+  // Always a button + a note line under it (the note line keeps its space even when empty: one fixed size).
   // Play suspended (Step 5a) takes the note line on round day, in gold.
   const row = (button: ReactNode, note = "") => <><View style={styles.line} />{button}
     {suspended && box.state === "today" ? <Text style={[styles.waiting, styles.suspended]} accessibilityLiveRegion="polite">{`Play suspended: ${suspended}`}</Text>
@@ -161,10 +157,10 @@ function StartRow({ box, startRound, startReady, onStartRound, scoringRound, onO
       : <Text style={styles.waiting}>{note || " "}</Text>}</>;
   if (box.state === "today" && onOpenScoring && scoringRound === box.round) return row(<GoldButton label="Open Scorecard" onPress={onOpenScoring} />);
   if (box.state === "today" && startReady && onStartRound && startRound === box.round) return row(<GoldButton label="Start Round" accessibilityLabel={`Start round ${box.round}`} onPress={onStartRound} />);
-  if (box.state === "next") return row(<StatusLine text="Start Round opens on round day" />);
-  if (box.phase === "final") return row(<StatusLine text="Round complete" />);
-  if (box.phase === "live") return row(<StatusLine text="Round in progress" />);
-  return row(<StatusLine text="Waiting for the organizer to start" />);
+  if (box.state === "next") return row(<GoldButton label="Start Round" accessibilityLabel="Start Round. Opens on round day" />, "Opens on round day");
+  if (box.phase === "final") return row(<GoldButton label="Round Complete" />);
+  if (box.phase === "live") return row(<GoldButton label="Round in Progress" />);
+  return row(<GoldButton label="Start Round" accessibilityLabel="Start Round. Waiting for the organizer to start" />, "Waiting for the organizer to start");
 }
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
@@ -194,8 +190,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   buttonPressed: { transform: [{ translateY: 2 }], shadowOpacity: 0.25, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
   buttonEdge: { position: "absolute", top: 1, left: 14, right: 14, height: StyleSheet.hairlineWidth * 2, borderRadius: 1, backgroundColor: withAlpha(colors.white, 0.65) },
   buttonText: { fontFamily: fonts.bold, fontSize: 15, color: colors.page, textShadowColor: withAlpha(colors.white, 0.35), textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 0 },
-  statusLine: { minHeight: minTap, alignItems: "center", justifyContent: "center" },
-  statusText: { textAlign: "center", fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
+  buttonOff: { opacity: 0.45 },
+  buttonShadowOff: { backgroundColor: "transparent", shadowOpacity: 0.15, elevation: 0 },
   waiting: { marginTop: 8, textAlign: "center", fontFamily: fonts.regular, fontSize: 12, color: colors.tripLabel },
   suspended: { fontFamily: fonts.bold, color: colors.tripGold },
 });

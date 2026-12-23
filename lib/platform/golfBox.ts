@@ -10,7 +10,6 @@ import { matchBoxView, type MatchBoxView } from "./matchBoxView.ts";
 import { matchDraftStatus } from "./matchDraftStatus.ts";
 import { competitionMatchOffset } from "./competitionMatchNumber.ts";
 import { withHoleStandings } from "./matchCenter.ts";
-import { teeTimeLabel } from "./golfTab.ts";
 import { roundCompParts } from "./tripTeeSheet.ts";
 import { tripSchedule } from "./tripScheduleView.ts";
 import type { SetupBasis } from "./savedTripSetup.ts";
@@ -32,7 +31,7 @@ export type GolfBox = {
   /** "HH:mm" or null (TBD). */ teeTime: string | null;
   phase: "before" | "live" | "final";
   sections: GolfBoxSection[];
-  /** Round Moments (owner 2026-12-16): the note under the button, e.g. "Up next at 1:40 PM" between rounds, or
+  /** Round Moments (owner 2026-12-16): the note under the button, e.g. "Up next at 1:40" between rounds, or
    *  "Round 2 is live. It opens when you submit Round 1." Null = the button's own note. */
   note?: string | null;
 };
@@ -75,7 +74,7 @@ export function golfBox(input: GolfBoxInput): GolfBox {
   // Between Rounds on the same day: an earlier round today is done, this one hasn't started.
   const between = pick?.phase === "before" && todays.some((r) => r.round.number < round.number && r.phase === "final");
   const note = waiting ? `Round ${round.number + 1} is live. It opens when you submit Round ${round.number}.`
-    : between ? (tee ? `Up next at ${teeTimeLabel(tee)}` : "Up next") : null;
+    : between ? (tee ? `Up next at ${clock(tee)}` : "Up next") : null;
   return {
     note,
     state: pick ? "today" : "next", round: round.number, course: round.course, date: round.date,
@@ -84,6 +83,9 @@ export function golfBox(input: GolfBoxInput): GolfBox {
     sections: sectionsFor(round.number, values, basis, board, input.started && round.number === board.round, input.myTeam ?? "", viewerName),
   };
 }
+
+/** "13:40" → "1:40". */
+const clock = (hhmm: string) => { const [h, mm] = hhmm.split(":").map(Number); return `${h % 12 || 12}:${String(mm).padStart(2, "0")}`; };
 
 const phaseOf = ({ match, own }: { match: MySnapshot | null; own: MySnapshot | null }) => match?.phase ?? own?.phase ?? "before";
 
