@@ -1,7 +1,7 @@
 import { ModalScrollLock } from "@/components/ModalScrollLock";
 import { getSeasonCatalog } from "@/lib/data/seasonCatalog";
 import type { Metadata, Viewport } from "next";
-import { spectral, barlow, barlowCondensed } from "@/lib/fonts/brand";
+import { spectral } from "@/lib/fonts/brand";
 import "@/lib/fonts/fallbacks.css";
 import "@/app/globals.css";
 import "@/app/color-schemes.css";
@@ -26,7 +26,7 @@ export default async function PrivateRootLayout({ children }: Readonly<{ childre
   const [cookieStore, requestHeaders] = await Promise.all([cookies(), headers()]);
   const publicEditorial = requestHeaders.get("x-balata-public-editorial") === "1";
   const catalog = publicEditorial ? null : await getSeasonCatalog();
-  return <html lang="en" className={`${spectral.variable} ${barlow.variable} ${barlowCondensed.variable}`} data-mode={appMode(cookieStore.get(MODE_COOKIE)?.value) === "light" ? "light" : undefined} data-scheme={schemeAttribute(colorScheme(cookieStore.get(SCHEME_COOKIE)?.value))}>
+  return <html lang="en" className={spectral.variable} data-mode={appMode(cookieStore.get(MODE_COOKIE)?.value) === "light" ? "light" : undefined} data-scheme={schemeAttribute(colorScheme(cookieStore.get(SCHEME_COOKIE)?.value))}>
     <body className="min-h-screen bg-cream-50 font-sans text-ink-900 antialiased">
       <ModalScrollLock />
       <ColorSchemeSync />

@@ -201,7 +201,7 @@ A three-part palette: deep greens, warm ivories and brass golds, with red held b
 ## Typography
 
 **Brand font:** Spectral (`Spectral_400Regular`, `_600SemiBold`, `_700Bold`, `_500Medium_Italic` in the app; `--font-spectral` on the website), fallback Georgia. It reads like an engraved member's card and carries names, scores, headings, buttons and body text alike.
-**Caps labels:** Spectral too (owner 2026-12-22: Barlow retired in the app). Tiny all-caps labels such as TOT, THRU, TO WIN and LIVE use `fonts.semibold` / `fonts.bold` with a little letter-spacing.
+**Caps labels:** Spectral too (owner 2026-12-22: Barlow retired in the app and on the website). Tiny all-caps labels such as TOT, THRU, TO WIN and LIVE use `fonts.semibold` / `fonts.bold` with a little letter-spacing.
 
 ### Hierarchy
 - **Display** (700, 34/40): the hole number on the scoring sheet. The auth step titles use 600 at 30.
@@ -325,7 +325,7 @@ Balata is **lifted**. Boxes sit a few points off the page with two shadows and a
 ### Website
 - **Marketing / coming-soon** (`components/marketing/MarketingWebsite.module.css`):
   - Fixed green / ivory / gold: `#123c2d`, `#fbf8f1`, `#c9a86e`.
-  - Spectral body 16/1.65 with Barlow Condensed eyebrows. The hero h1 is `clamp(46px,5vw,76px)`.
+  - Spectral throughout (body 16/1.65, labels too; Barlow retired 2026-12-22). The hero h1 is `clamp(46px,5vw,76px)`.
   - Square-cornered buttons (gold fill or gold outline) with a 3pt gold focus ring.
 - **Player dashboard / Clubhouse:**
   - The coastal links photo under a green scrim.

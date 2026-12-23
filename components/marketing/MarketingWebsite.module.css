@@ -223,7 +223,7 @@
 .download .eyebrow,.pageIntro .eyebrow{color:var(--balata-gold)}
 @media(max-width:760px){.heroOverlay{background:linear-gradient(180deg,#102a20ed,#123c2d99 55%,#102a20ed)}}
 
-/* The app uses Spectral for headings and reading text; Barlow is for compact labels. */
+/* Spectral everywhere, labels included (owner 2026-12-22). */
 .website h1,.website h2,.website h3{font-weight:700;letter-spacing:-.02em}
 .hero h1{font-weight:700}
 .header nav,.eyebrow,.ribbon,.explore,.store,.featureTop span,.storyMark p,.heroProductCaption,.footerBottom,.chipNav,.cta{font-family:var(--font-barlow-condensed,Arial),Arial,sans-serif}

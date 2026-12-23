@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
-import { spectral, barlow, barlowCondensed } from "@/lib/fonts/brand";
+import { spectral } from "@/lib/fonts/brand";
 import { ModalScrollLock } from "@/components/ModalScrollLock";
 import { AppShell } from "@/components/app/AppShell";
 import "@/lib/fonts/fallbacks.css";
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "The Maroon" };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", maximumScale: 1, userScalable: false };
 
 export default function AppRootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en" className={`${spectral.variable} ${barlow.variable} ${barlowCondensed.variable}`}>
+  return <html lang="en" className={spectral.variable}>
     <body className="min-h-screen bg-cream-50 font-sans text-ink-900 antialiased">
       <ModalScrollLock />
       <Suspense><AppShell>{children}</AppShell></Suspense>
