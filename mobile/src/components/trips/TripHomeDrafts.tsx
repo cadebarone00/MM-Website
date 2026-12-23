@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { SymbolView } from "expo-symbols";
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "~/components/Text.tsx";
 import { countdownParts } from "@/lib/platform/momNotifications";
 import type { DraftCountdown, HomeDrafts } from "@/lib/platform/tripHomeDrafts";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius, withAlpha } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { GoldBox } from "./GoldBox.tsx";
 import { MatchSelectionBoard } from "./MatchSelectionBoard.tsx";
@@ -17,17 +17,14 @@ const zoneName = () => { try { return new Intl.DateTimeFormat("en-US", { timeZon
  * Trip Home → Drafts (project_specs.md Golf Trips part 2c): the Team Draft and Match Selection cards from the shared
  * lib/platform/tripHomeDrafts.ts. The Draft / Selection rooms open Golf Trips part 2e; organizer links open Settings (2g).
  */
-export function TripHomeDrafts({ drafts, hasTeams, isOrganizer, onSettings, onMatchSettings, onRoom, onGroup }: {
+export function TripHomeDrafts({ drafts, isOrganizer, onSettings, onMatchSettings, onRoom, onGroup }: {
   /** Gear next to Match Selection (owner 2026-12-16, organizer only): group rounds into selections. */ onGroup?: () => void;
-  drafts: HomeDrafts; hasTeams: boolean; isOrganizer: boolean; onSettings: () => void; /** Straight to Settings → Match Selection (owner 2026-12-15). */ onMatchSettings?: () => void; onRoom: (which: "draft" | "selection" | "mock", roundKey?: string) => void;
+  drafts: HomeDrafts; /** Unused since F22 (no empty Drafts section); kept for callers. */ hasTeams?: boolean; isOrganizer: boolean; onSettings: () => void; /** Straight to Settings → Match Selection (owner 2026-12-15). */ onMatchSettings?: () => void; onRoom: (which: "draft" | "selection" | "mock", roundKey?: string) => void;
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const { team, match } = drafts;
-  const { width } = useWindowDimensions();
-  const [page, setPage] = useState(0);
-  const cardWidth = width - gutter * 2;
-  // Owner 2026-12-16: the cards in round order; the slider opens on the round coming up.
+  // Owner 2026-12-16: the cards in round order. Owner 2026-12-22 (one carousel): only the round coming up shows, no slider.
   const ordered = match?.next ? [...match.rounds].sort((a, b) => a.number - b.number) : [];
   // Boxes (2026-12-05 spec): one card per Match Selection box, titled with all of its rounds.
   const seen = new Set<string>();
@@ -39,9 +36,12 @@ export function TripHomeDrafts({ drafts, hasTeams, isOrganizer, onSettings, onMa
   const upcoming = Math.max(0, rounds.findIndex((r) => !done(r)));
   // Owner 2026-12-16: Match Selection stays on Home until every round's matches are picked (or it's been played).
   const allDone = rounds.length > 0 && rounds.every(done);
-  const slider = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  useEffect(() => { slider.current?.scrollTo({ x: upcoming * cardWidth, animated: false }); setPage(upcoming); }, [upcoming, cardWidth]);
+  // The next card: the first one still to pick that hasn't been played (else the first still to pick).
+  const ahead = rounds.findIndex((r) => !done(r) && !played(r));
+  const nextCard = rounds[ahead >= 0 ? ahead : upcoming];
   const boxTitle = (r: (typeof ordered)[number]) => { const all = inBox(r).map((x) => x.number).sort((a, b) => a - b); return all.length > 1 ? `Rounds ${all.slice(0, -1).join(", ")} & ${all[all.length - 1]}` : undefined; };
+  // No drafts: nothing at all (Impeccable critique F22), not an empty "No drafts coming up" section.
+  if (!team && !(match && !allDone)) return null;
   return (
     <View accessibilityLabel="Drafts">
       {team && <Block title="Team Draft">
@@ -51,29 +51,28 @@ export function TripHomeDrafts({ drafts, hasTeams, isOrganizer, onSettings, onMa
       </Block>}
       {match && !allDone && <Block title="Match Selection" onPress={isOrganizer ? onMatchSettings ?? onSettings : undefined} onGear={isOrganizer && match.next ? onGroup : undefined}>
         {match.noRounds && <Status text="Add match-play rounds to set up match selection." action={isOrganizer ? "Set up rounds" : undefined} onPress={onMatchSettings ?? onSettings} />}
-        {match.next && <View>
-          <ScrollView ref={slider} contentOffset={{ x: upcoming * cardWidth, y: 0 }} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={(event) => setPage(Math.round(event.nativeEvent.contentOffset.x / cardWidth))} accessibilityLabel="Match selection rounds">
-            {rounds.map((round) => {
-              const canOpen = !played(round) && (round.key !== match.next?.key || match.next.canOpen);
-              const all = inBox(round);
-              if (played(round)) return <View key={round.key} style={{ width: cardWidth, gap: 8, opacity: 0.4 }} accessibilityLabel={`Round ${round.number}, played`}>
-                <View style={styles.boardInset}><MatchSelectionBoard outlined title={boxTitle(round)} number={round.number} course={round.course} format={round.format} when={null} target={null} /></View>
-              </View>;
-              return <View key={round.key} style={{ width: cardWidth, gap: 8 }}>
-                <View style={styles.boardInset}><MatchSelectionBoard outlined title={boxTitle(round)} number={round.number} course={round.course} format={round.format} when={null} target={null} onOpen={canOpen ? () => onRoom("selection", round.key) : undefined} /></View>
-                {round.key === match.next?.key && !!match.next.blocked && <Text style={styles.muted}>{match.next.blocked}</Text>}
-                {/* Owner 2026-12-16: picked → a plain "Matches Selected" note; the organizer started it → one gold "Match Selection Starting" button for everyone. */}
-                {all.every((r) => r.selected) ? <Text style={styles.selectedNote}>Matches Selected</Text>
-                  : all.some((r) => r.live) ? <Pressable accessibilityRole="button" onPress={() => onRoom("selection", round.key)} style={({ pressed }) => [styles.room, styles.liveRoom, pressed && { opacity: 0.8 }]}><Text style={[styles.roomText, { color: colors.page }]}>Match Selection Starting</Text></Pressable>
-                  : !all.every((r) => r.locked) && <View style={styles.rooms}><Room label="Mock Selection" onPress={() => onRoom("mock", round.key)} /><Room label="Selection Room" onPress={() => onRoom("selection", round.key)} disabled={!canOpen} /></View>}
-              </View>;
-            })}
-          </ScrollView>
-          {rounds.length > 1 && <View style={styles.dots}>{rounds.map((round, index) => <View key={round.key} accessibilityLabel={`Round ${round.number}${index === page ? ", selected" : ""}`} style={[styles.dot, index === page && styles.dotOn]} />)}</View>}
-        </View>}
+        {match.next && nextCard && (() => {
+          const round = nextCard;
+          const canOpen = !played(round) && (round.key !== match.next?.key || match.next.canOpen);
+          const all = inBox(round);
+          if (played(round)) return <View style={{ gap: 8, opacity: 0.4 }} accessibilityLabel={`Round ${round.number}, played`}>
+            <View style={styles.boardInset}><MatchSelectionBoard outlined title={boxTitle(round)} number={round.number} course={round.course} format={round.format} when={null} target={null} /></View>
+          </View>;
+          return <View style={{ gap: 8 }}>
+            <View style={styles.boardInset}><MatchSelectionBoard outlined title={boxTitle(round)} number={round.number} course={round.course} format={round.format} when={null} target={null} onOpen={canOpen ? () => onRoom("selection", round.key) : undefined} /></View>
+            {round.key === match.next?.key && !!match.next.blocked && <Text style={styles.muted}>{match.next.blocked}</Text>}
+            {/* Owner 2026-12-16: picked → a plain "Matches Selected" note; the organizer started it → one gold "Match Selection Starting" button for everyone. */}
+            {all.every((r) => r.selected) ? <Text style={styles.selectedNote}>Matches Selected</Text>
+              : all.some((r) => r.live) ? <Pressable accessibilityRole="button" onPress={() => onRoom("selection", round.key)} style={({ pressed }) => [styles.room, styles.liveRoom, pressed && { opacity: 0.8 }]}><Text style={[styles.roomText, { color: colors.page }]}>Match Selection Starting</Text></Pressable>
+              : !all.every((r) => r.locked) && <>
+                <View style={styles.rooms}><Room label="Mock Selection" onPress={() => onRoom("mock", round.key)} /><Room label="Selection Room" onPress={() => onRoom("selection", round.key)} disabled={!canOpen} /></View>
+                {/* One hint line (Impeccable critique F17): what the two buttons are for. */}
+                <Text style={styles.hint}>Practice picks first, or go to the real room when it opens.</Text>
+              </>}
+          </View>;
+        })()}
         {match.status && <Status text={match.status.text} action={isOrganizer ? "Match settings" : undefined} onPress={onMatchSettings ?? onSettings} />}
       </Block>}
-      {drafts.noDrafts && !hasTeams && <Block title="Drafts"><Text style={styles.muted}>No drafts coming up</Text></Block>}
     </View>
   );
 }
@@ -82,11 +81,13 @@ function Block({ title, children, onPress, onGear }: { title: string; children: 
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   // `onPress` (Match Selection, organizer): tapping the title opens that menu in Settings.
-  const heading = onPress ? <Pressable accessibilityRole="button" accessibilityLabel={`${title} settings`} onPress={onPress} hitSlop={8}><Text style={styles.blockTitle}>{title}</Text></Pressable>
+  // A chevron after the title says it opens (Impeccable critique F12).
+  const heading = onPress ? <Pressable accessibilityRole="button" accessibilityLabel={`${title} settings`} onPress={onPress} hitSlop={8} style={styles.blockHead}>
+    <Text style={styles.blockTitle}>{title}</Text><SymbolView name="chevron.right" size={13} weight="semibold" tintColor={colors.tripLabel} /></Pressable>
     : <Text style={styles.blockTitle} accessibilityRole="header">{title}</Text>;
   return <View style={styles.block}>
     {onGear ? <View style={styles.blockHead}>{heading}
-      <Pressable accessibilityRole="button" accessibilityLabel="Group rounds" onPress={onGear} hitSlop={10}><SymbolView name="gearshape" size={18} tintColor={colors.goldBright} /></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Group rounds" onPress={onGear} hitSlop={13}><SymbolView name="gearshape" size={18} tintColor={colors.goldBright} /></Pressable>
     </View> : heading}
     <View style={{ gap: 10, marginTop: 10 }}>{children}</View></View>;
 }
@@ -145,7 +146,6 @@ function DraftStrip({ heading, format, countdown, selected = false, blocked = nu
       )}
       {!!blocked && <Text style={styles.muted} accessibilityLiveRegion="polite">{blocked}</Text>}
       <View style={styles.rooms}>
-        <Room label={heading ? "Mock Selection" : "Mock Draft"} onPress={() => {}} disabled />
         <Room label={room} onPress={onRoom} disabled={canOpen === undefined ? !!blocked : !canOpen} />
       </View>
     </GoldBox>
@@ -173,9 +173,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   unit: { alignItems: "center", minWidth: 50 },
   digits: { fontFamily: fonts.bold, fontSize: 26, color: colors.cream, fontVariant: ["tabular-nums"] },
   unitLabel: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.8, color: colors.boardGold, textTransform: "uppercase" },
-  dots: { flexDirection: "row", justifyContent: "center", gap: 6, marginTop: 8 },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.boardInk },
-  dotOn: { width: 16, backgroundColor: colors.avatarGold },
+  hint: { marginHorizontal: 18, textAlign: "center", fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: withAlpha(colors.cream, 0.8) },
   boardInset: { marginHorizontal: 10 },
   // Inset from the card edges (owner 2026-12-16): side by side cards no longer touch while sliding.
   rooms: { flexDirection: "row", gap: 10, marginTop: 4, marginHorizontal: 18 },

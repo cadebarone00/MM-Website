@@ -387,8 +387,10 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
               </GlassCircle>
               <Pressable accessibilityRole="button" accessibilityLabel={`${title}, trip details`} accessibilityState={{ expanded: titleOpen }}
                 onPress={() => setTitleOpen((open) => !open)} style={({ pressed }) => [styles.titleButton, pressed && { opacity: 0.6 }]}>
-                {/* No chevron (owner 2026-12-14): the whole name gets the room. It shrinks a little to fit, and only shows "…" if it still can't. */}
+                {/* The name shrinks a little to fit, and only shows "…" if it still can't. A small chevron after it says it opens
+                    (owner 2026-12-22, Impeccable critique F12; was none from 2026-12-14). */}
                 <Text style={styles.barTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} accessibilityRole="header">{title}</Text>
+                <SymbolView name="chevron.down" size={12} weight="semibold" tintColor={withAlpha(colors.cream, 0.7)} />
               </Pressable>
               {/* Trip simulator only: its SIM pill sits here, in the header row (nothing in the real app). */}
               <SimPillSlot />

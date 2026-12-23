@@ -132,5 +132,5 @@ test("two rounds today: Post Round holds 60 min after I submit, then Up next wit
   const hold = at("2027-04-23T12:30:00");
   assert.deepEqual([hold.round, hold.phase, hold.note], [2, "final", null], "Post Round");
   const after = at("2027-04-23T13:05:00");
-  assert.deepEqual([after.round, after.phase, after.note], [3, "before", "Up next at 1:40"], "Between Rounds");
+  assert.deepEqual([after.round, after.phase, after.note], [3, "before", "Up next at 1:40 PM"], "Between Rounds");
 });

@@ -1,31 +1,33 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { useMemo, useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "~/components/Text.tsx";
-import { ScrollView } from "~/components/ScrollView.tsx";
-import { LinearGradient } from "expo-linear-gradient";
 import { resolveGolfFormat } from "@/lib/platform/formats";
-import { golfDayAssignment, golfDayDateLabel, golfDayMatchNames, golfDayRounds, golfDaySummary } from "@/lib/platform/golfDay";
+import { golfDayAssignment, golfDayMatchNames, golfDayRounds, golfDaySummary } from "@/lib/platform/golfDay";
 import { rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
-import { parLabel } from "@/lib/platform/golfTab";
-import { plannedRounds, type GolfTripDraft } from "@/lib/platform/golfTripDraft";
+import { parLabel, teeTimeLabel } from "@/lib/platform/golfTab";
+import { plannedRounds, shortTripDate, type GolfTripDraft } from "@/lib/platform/golfTripDraft";
 import type { CompetitionStructure } from "@/lib/platform/golfTripNavigation";
 import { matchScoring, type GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
 import { courseOverviewName } from "@/lib/platform/courseShortName";
+import { localDate } from "@/lib/platform/liveRoundDay";
+import { matchBoxView } from "@/lib/platform/matchBoxView";
+import { withHoleStandings } from "@/lib/platform/matchCenter";
 import { shownUsername } from "@/lib/platform/playerUsername";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import { tripSchedule } from "@/lib/platform/tripScheduleView";
 import { roundFormatLine } from "@/lib/platform/tripTeeSheet";
 import { Avatar } from "~/components/Avatar.tsx";
-import { EdgeGlow } from "~/components/LivingLight.tsx";
+import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, withAlpha } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { TripPlayerCard } from "./TripPlayerCard.tsx";
 import type { TripStatsView } from "./TripStats.tsx";
 
 /**
- * My Performance on Trip Home (owner 2026-12-14), under Balata Live and above Match Selection. It is what used to ride in
- * the Golf tab's slide-down box: you (photo, name, @username, TOT · POS · points earned), then your day (date, and each
- * round's tee time · course / match). Tap you for your trip card.
+ * My Performance on Trip Home (owner 2026-12-14), above Balata Live. Owner 2026-12-22 (Trip Home clarity, one carousel):
+ * one calm lifted box, no swiping. On top you (photo, name, @username) with TOT, POS and PTS; under it the whole trip's
+ * golf, one short row per round, top to bottom: date, tee time, course, match or format. Today's row is marked and kept
+ * to one line (the golf box above is the snapshot); played rounds show their result. Tap you for your trip card.
  */
 export function TripMyPerformance({ match, schedule, structure, viewerName, setup, basis, tripStats, showStats }: {
   match: GolfMatchPreview; schedule: GolfTripDraft; structure: CompetitionStructure; viewerName: string | null;
@@ -36,10 +38,10 @@ export function TripMyPerformance({ match, schedule, structure, viewerName, setu
   const [profileOpen, setProfileOpen] = useState(false);
   const slotKeys = useMemo(() => setup && basis ? new Map(tripSchedule(setup, basis).slots.map((slot) => [slot.number, slot.key])) : null, [setup, basis]);
   const formatOf = (round: number) => { const key = slotKeys?.get(round); return key && setup ? roundFormatLine(setup, key) : null; };
-  // One page per golf day (rounds that share a day). A trip with no planned rounds is one page: the shown round.
-  const days = useMemo(() => {
+  // Every golf round of the trip, in order. A trip with no planned rounds is the shown round (and its day).
+  const rounds = useMemo(() => {
     const planned = plannedRounds(schedule);
-    if (!planned.length) return [{ key: "day", dayNumber: 0, date: match.roundDate, rounds: golfDayRounds(match, schedule) }];
+    if (!planned.length) return golfDayRounds(match, schedule).map((round) => ({ round, date: round.roundDate ?? match.roundDate }));
     const roundOf = (r: (typeof planned)[number]): GolfMatchPreview => {
       if (r.number === match.round) return match;
       const snapshot = match.roundStandings?.find((x) => x.round === r.number && (x.standingsRound === undefined || x.standingsRound === r.number));
@@ -47,35 +49,34 @@ export function TripMyPerformance({ match, schedule, structure, viewerName, setu
         format: schedule[`round${r.number}Format`] || snapshot?.format || "Format not set", formatDef: undefined,
         matches: match.matches.filter((p) => p.round === r.number), leaderboard: snapshot?.leaderboard ?? [] };
     };
-    const byDay = new Map<number, typeof planned>();
-    for (const r of planned) byDay.set(r.dayNumber, [...(byDay.get(r.dayNumber) ?? []), r]);
-    return [...byDay.entries()].sort((a, b) => a[0] - b[0]).map(([dayNumber, list]) => ({ key: `day${dayNumber}`, dayNumber, date: list[0].date, rounds: list.map(roundOf) }));
+    return planned.map((r) => ({ round: roundOf(r), date: r.date }));
   }, [match, schedule]);
-  const startDay = Math.max(0, days.findIndex((d) => d.rounds.some((r) => r.round === match.round)));
-  const [dayIndex, setDayIndex] = useState(startDay);
-  const track = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const { width } = useWindowDimensions();
-  const [pageWidth, setPageWidth] = useState(width - gutter * 4);
-  // The measured width settles after the first draw: stay on the same day.
-  useEffect(() => { track.current?.scrollTo({ x: dayIndex * pageWidth, animated: false }); }, [pageWidth]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Every page is as tall as the fullest day, and never shorter than two rounds, so the box never changes size.
-  const slots = Math.max(2, ...days.map((d) => d.rounds.length));
-  const pageHeight = DATE_HEIGHT + slots * (ROUND_HEIGHT + ROUND_GAP);
+  const today = localDate(new Date());
   const summary = golfDaySummary(match, viewerName, structure, false);
   const me = golfDayAssignment(match, viewerName, false).player;
   const stableford = resolveGolfFormat(match.formatDef?.key ?? match.format).scoringMethod === "stableford";
   const net = matchScoring(match) === "Net";
   const row = rankLeaderboard(match.leaderboard, { net, stableford }).find((entry) => entry.golfer.name === viewerName);
+  // A played round's result: my match's ("Won 3&2", "Lost 1 UP", "Halved"), else my score that round, else "Played".
+  const resultOf = (round: GolfMatchPreview) => {
+    const { pairing, ownSide, sides } = golfDayAssignment(withHoleStandings(round), viewerName, false);
+    if (pairing) {
+      const view = matchBoxView(pairing, { net, roundStarted: true, predictOn: false, showStats: false });
+      if (view.status.kind === "final") {
+        if (!view.leader) return "Halved";
+        const mine = sides[0] === ownSide ? "left" : "right";
+        return `${view.leader === mine ? "Won" : "Lost"} ${view[view.leader].score}`.trim();
+      }
+    }
+    const entry = rankLeaderboard(round.leaderboard, { net, stableford }).find((e) => e.golfer.name === viewerName);
+    const score = entry ? (net ? entry.netToday : entry.today).trim() : "";
+    return score ? parLabel(score) : "Played";
+  };
   return (
     <View style={styles.block} accessibilityLabel="My Performance">
       <Text style={styles.title} accessibilityRole="header">My Performance</Text>
-      {/* No box (owner 2026-12-14): from the name down to the bottom of the tee times the page fades into a lighter maroon,
-          and the fade ends in curved bottom corners that run off into the sides of the phone. */}
-      <View style={styles.fade}>
-      <LinearGradient pointerEvents="none" colors={[withAlpha(colors.gold, 0), withAlpha(colors.gold, 0.16)]} style={StyleSheet.absoluteFill} />
-      {/* Living light along the curved bottom (owner 2026-12-21, choice A): small gold + ivory lights drift side to side,
-          glowing up from the edge behind the dots. The fade clips it to the curve. Gold is the same in Balata and Maroon Masters. */}
-      <EdgeGlow gold={colors.gold} ivory={colors.cream} />
+      {/* One calm lifted box (owner 2026-12-22, Impeccable critique F18: no living light mid-page). */}
+      <LiftedBox style={styles.box} contentStyle={styles.inside}>
       {(viewerName || summary) && <View style={styles.profile}>
         {viewerName && <Pressable accessibilityRole="button" accessibilityLabel="Open your trip profile" onPress={() => setProfileOpen(true)} style={styles.identity}>
           <Avatar name={viewerName} photoUrl={me?.avatarUrl} size={36} />
@@ -84,42 +85,47 @@ export function TripMyPerformance({ match, schedule, structure, viewerName, setu
         {summary && <View style={styles.summary} accessibilityLabel="Your trip standings">
           <Stat label="TOT" value={summary.total} />
           {structure.individual && <Stat label="POS" value={summary.position.split("/")[0].trim()} />}
-          {structure.team && <Stat label="Pts Ern" value={summary.points == null ? "—" : String(summary.points)} />}
+          {structure.team && <Stat label="PTS" value={summary.points == null ? "—" : String(summary.points)} />}
         </View>}
       </View>}
       {profileOpen && viewerName && <TripPlayerCard match={match} name={viewerName} avatarUrl={row?.golfer.avatarUrl ?? me?.avatarUrl} username={row?.golfer.username ?? me?.username}
         net={net} stableford={stableford} holes={row?.holes ?? Array<null>(18).fill(null)} tripStats={tripStats} showStats={showStats} sample={false}
         snapshot={row ? { position: row.position, total: stableford && row.pointsTotal !== undefined ? `${row.pointsTotal} PTS` : parLabel(net ? row.netTotal : row.total),
           roundScore: parLabel(net ? row.netToday : row.today), thru: row.thru } : { position: "", total: "", roundScore: "", thru: "" }} onClose={() => setProfileOpen(false)} />}
-      {/* The golf schedule (owner 2026-12-14): one box, one golf day per page; slide to the next day. Same size for 1 or 2 rounds. */}
-      <View style={styles.dayInside}>
-        <View onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); if (w && w !== pageWidth) setPageWidth(w); }}>
-          <ScrollView ref={track} horizontal pagingEnabled showsHorizontalScrollIndicator={false} contentOffset={{ x: startDay * pageWidth, y: 0 }}
-            onMomentumScrollEnd={(e) => setDayIndex(Math.round(e.nativeEvent.contentOffset.x / pageWidth))} accessibilityLabel="Golf schedule by day">
-            {days.map((day) => <View key={day.key} style={[styles.page, { width: pageWidth, height: pageHeight }]}>
-              <Text style={styles.date} numberOfLines={1}>{golfDayDateLabel(day.date)}</Text>
-              {day.rounds.length ? day.rounds.map((round) => {
-                const { player, ownSide } = golfDayAssignment(round, viewerName, false);
-                const course = courseOverviewName(player?.course || ownSide?.course || round.course || "Course not set", round.course);
-                const format = formatOf(round.round) || round.format || "Format not set";
-                const matchup = golfDayMatchNames(round, viewerName);
-                return <View key={round.round} accessibilityLabel={`Round ${round.round} overview`} style={styles.round}>
-                  <Text style={styles.time} numberOfLines={1}>{player?.teeTime || ownSide?.teeTime || "TBD"}</Text>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={styles.course} numberOfLines={1}>{course}</Text>
-                    <Text style={styles.matchup} numberOfLines={2}>{matchup === "No match assigned" ? `${format}, ${matchup}` : matchup}</Text>
-                  </View>
-                </View>;
-              }) : <Text style={styles.matchup}>Round not set</Text>}
-            </View>)}
-          </ScrollView>
-        </View>
-        {/* One dot per day; the row keeps its height even with one day. */}
-        <View style={styles.dots} accessibilityRole="tablist">
-          {days.length > 1 && days.map((day, i) => <View key={day.key} style={[styles.dot, i === dayIndex && styles.dotOn]} />)}
-        </View>
+      {/* The whole trip's golf, stacked (owner 2026-12-22): one row per round. */}
+      <View accessibilityLabel="Golf schedule">
+        {rounds.map(({ round, date }) => {
+          const { player, ownSide } = golfDayAssignment(round, viewerName, false);
+          const course = courseOverviewName(player?.course || ownSide?.course || round.course || "Course not set", round.course);
+          const format = formatOf(round.round) || round.format || "Format not set";
+          const matchup = golfDayMatchNames(round, viewerName);
+          const detail = matchup === "No match assigned" ? `${format}, ${matchup}` : matchup;
+          const rawTee = player?.teeTime || ownSide?.teeTime || "";
+          const tee = rawTee ? teeTimeLabel(rawTee) : "TBD";
+          const dated = !!date && /^\d{4}-\d{2}-\d{2}$/.test(date);
+          const isToday = dated && date === today;
+          const past = dated ? date < today : round.round < match.round;
+          const when = dated ? shortTripDate(date) : `Round ${round.round}`;
+          if (isToday) return <View key={round.round} style={[styles.round, styles.today]} accessibilityLabel={`Today, round ${round.round}. ${tee}. ${course}`}>
+            <Text style={styles.todayMark}>TODAY</Text>
+            <Text style={[styles.time, { minWidth: 62 }]} numberOfLines={1}>{tee}</Text>
+            <Text style={[styles.course, { flex: 1 }]} numberOfLines={1}>{course}</Text>
+          </View>;
+          const result = past ? resultOf(round) : null;
+          return <View key={round.round} style={styles.round} accessibilityLabel={`Round ${round.round}, ${when}. ${past ? `${course}. ${detail}. ${result}` : `${tee}. ${course}. ${detail}`}`}>
+            <View style={styles.whenCol}>
+              <Text style={[styles.date, past && styles.dim]} numberOfLines={1}>{when}</Text>
+              {!past && <Text style={styles.time} numberOfLines={1}>{tee}</Text>}
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={[styles.course, past && styles.dim]} numberOfLines={1}>{course}</Text>
+              <Text style={styles.matchup} numberOfLines={1}>{detail}</Text>
+            </View>
+            {result && <Text style={styles.result} numberOfLines={1}>{result}</Text>}
+          </View>;
+        })}
       </View>
-      </View>
+      </LiftedBox>
     </View>
   );
 }
@@ -130,31 +136,30 @@ function Stat({ label, value }: { label: string; value: string }) {
   return <View style={{ alignItems: "center", minWidth: 44 }}><Text style={styles.statLabel}>{label}</Text><Text style={styles.statValue}>{value}</Text></View>;
 }
 
-const DATE_HEIGHT = 28, ROUND_HEIGHT = 54, ROUND_GAP = 8;
-
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   block: { paddingHorizontal: gutter, marginTop: 28 },
   title: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
-  profile: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 14 },
-  identity: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minWidth: 0 },
+  box: { marginTop: 12 },
+  inside: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 4 },
+  profile: { flexDirection: "row", alignItems: "center", gap: 10, paddingBottom: 10 },
+  identity: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minWidth: 0, minHeight: 44 },
   name: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   username: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.white, 0.7) },
   summary: { flexDirection: "row", gap: 8 },
   statLabel: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.8, color: colors.boardGold, textTransform: "uppercase" },
   statValue: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
-  // Full width of the screen, no outline: just the fade and its curved bottom corners.
-  fade: { marginHorizontal: -gutter, marginTop: 12, paddingHorizontal: gutter, paddingBottom: 18, borderBottomLeftRadius: 36, borderBottomRightRadius: 36, overflow: "hidden" },
-  dayInside: { marginTop: 12 },
-  page: { gap: ROUND_GAP },
-  // Our font (Spectral), not the small all-caps label type.
-  date: { height: DATE_HEIGHT - ROUND_GAP, fontFamily: fonts.bold, fontSize: 16, lineHeight: 20, color: colors.boardGold },
-  round: { height: ROUND_HEIGHT, flexDirection: "row", alignItems: "flex-start", gap: 12 },
-  dots: { height: 8, marginTop: 6, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 5 },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: withAlpha(colors.cream, 0.3) },
-  dotOn: { width: 16, backgroundColor: colors.boardGold },
-  time: { width: 70, fontFamily: fonts.bold, fontSize: 15, lineHeight: 20, color: colors.avatarGold, fontVariant: ["tabular-nums"] },
+  // One short row per round, a faint line between them.
+  round: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.tripLineFaint },
+  // Today: one line, lightly lit in gold edge to edge.
+  today: { minHeight: 44, marginHorizontal: -14, paddingHorizontal: 14, backgroundColor: withAlpha(colors.gold, 0.1) },
+  todayMark: { width: 58, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.8, color: colors.goldBright },
+  whenCol: { width: 82 },
+  date: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 17, color: colors.boardGold },
+  time: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 17, color: colors.avatarGold, fontVariant: ["tabular-nums"] },
   course: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, color: colors.cream },
-  matchup: { fontFamily: fonts.regular, fontSize: 13, color: colors.boardInk },
+  matchup: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 17, color: colors.boardInk },
+  dim: { opacity: 0.8 },
+  result: { maxWidth: 96, fontFamily: fonts.bold, fontSize: 14, color: colors.cream, fontVariant: ["tabular-nums"] },
 });
 
 const defaultStyles = createStyles(defaultColors);
