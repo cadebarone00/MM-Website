@@ -13,6 +13,8 @@ const failure = (status: number, code: string, error: string) => Response.json({
 const summary = (trip: GolfTripSummary) => ({
   id: trip.id, name: trip.name, destination: trip.destination, startDate: trip.startDate, endDate: trip.endDate,
   status: trip.status, expectedTravelerCount: trip.expectedTravelerCount, memberCount: trip.memberCount, role: trip.role,
+  // Deleted by the organizer = retired: read-only, Archive only (supabase/trip_folders.sql). Null before that file is run.
+  retiredAt: trip.retiredAt ?? null,
 });
 
 export async function golfTripListResponse(request: Request): Promise<Response> {

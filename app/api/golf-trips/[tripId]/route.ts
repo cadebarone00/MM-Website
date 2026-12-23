@@ -11,9 +11,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ trip
 }
 
 /**
- * Delete Golf Trip (Trip Settings → Organizer): removes the whole trip, its members and rounds. Only the
- * trip's organizer can; players keep their own accounts. A missing trip and someone else's trip get the
- * same 404, so a stranger learns nothing.
+ * Delete Golf Trip (Trip Settings → Organizer). Once supabase/trip_folders.sql is run this RETIRES the trip (owner
+ * 2026-12-23): it leaves everyone's Trips page and stays read-only in every member's Trip Archive with every score;
+ * nothing is erased. Only the trip's organizer can. A missing trip, someone else's trip and an already-retired
+ * trip get the same 404, so a stranger learns nothing.
  */
 async function saveDELETE(_request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   const current = await getCurrentProfile();

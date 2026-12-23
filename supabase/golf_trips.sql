@@ -229,6 +229,7 @@ language sql stable security definer set search_path = public as $$
   where m.profile_id = p_profile;
 $$;
 
+-- NOTE (2026-12-23): supabase/trip_folders.sql replaces this with Retire (nothing erased). Kept here for older databases.
 -- Delete a whole trip. Only the trip's organizer can. Its members and rounds go with it (on delete cascade);
 -- players' own accounts (profiles) are never touched. Returns false when the trip doesn't exist or this person
 -- isn't its organizer, so a stranger can't tell the two apart.

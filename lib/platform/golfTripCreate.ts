@@ -180,6 +180,8 @@ export interface GolfTripViewer { profileId: string; memberId: string; role: Gol
 export interface GolfTripSummary {
   id: string; name: string; destination: string; startDate: string; endDate: string; status: string;
   expectedTravelerCount: number | null; memberCount: number; role: GolfTripRole;
+  /** Set when the organizer deleted (retired) the trip: read-only, Trip Archive only. Missing on older servers. */
+  retiredAt?: string | null;
 }
 
 export interface SavedGolfTrip {

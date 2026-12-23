@@ -14409,3 +14409,11 @@ Owner requested that accepted imported rounds count wherever their recorded tota
 **Side:** Website + Server
 
 Owner approved: independent trip research, no trip creation or onboarding required, with private individual planning and a later path to create a trip. First slice: signed-in desktop course and location search, course detail and scorecards from existing providers, shortlist and optional multi-day notes kept on this browser under the signed-in profile, editable and clearable. Location results are limited to the existing course library; search by course name uses the existing provider. No invented prices, rankings, reviews, availability or bookings. The optional OpenStreetMap-based map plots library results with recorded coordinates; manual non-course plans and clipboard copying are supported. Account-synced drafts, broader map coverage and destination/place discovery, drag-and-drop, and automatic handoff to app trip creation remain follow-up work. No claims of cross-device or private-encrypted storage. Review: docs/discover-review.md.
+
+## Round sheet Share + Follow Round + Like + round alerts (2026-12-23) — APPROVED 2026-12-23, not built
+**Side:** App + Server. Full spec: docs/superpowers/specs/2026-12-23-round-sheet-share-follow-like-design.md
+
+## Trip folders and editions (2026-12-23) — DRAFT, waiting for owner approval
+**Side:** App + Server
+
+A yearly trip becomes one folder (for example "The Maroon Masters") holding its editions (2024, 2026, 2027), like a dynasty league's seasons. The Trips page card is the folder, with today's look, showing the front edition: live, then upcoming, then the latest Final. The organizer creates the next edition and can move trips from their Archive into the folder's Trip History and back out. You only see the editions you played. Trip name = folder name; new Edition name setting. Delete becomes Retire: the edition leaves Trips and stays read-only in every member's Archive, never erased. Full design: docs/superpowers/specs/2026-12-23-trip-folders-editions-design.md. Replaces the name-matching series in "Trips screen: Trip Archive with trip series" once built.
