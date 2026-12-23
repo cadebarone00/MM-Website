@@ -164,4 +164,4 @@ The second check confirmed most "can't tell" files are live. What's NOT live and
 
 **Skip:** maroon_theme_colors (old founding-tournament colour), golf_trip_score_consistency (covered by #15), every *_rollback / public_read_model_* file, live_hole_submissions, account_activation_enforcement, golf_trip_score_overrides, refund_unsettleable_mm_coin_bets. Partials join_codes / golf_trip_join_links / schema.sql are fine as they are (their missing pieces were removed on purpose).
 
-**Owner questions still open:** scoring_profile_atomic.sql (makes a League/Tourney submit fail if saving the profile copy fails: run or skip?), balata_hq_phase2.sql (turn on the HQ objectives/tasks board?).
+**Owner answers (2026-12-23):** skip scoring_profile_atomic.sql (a profile-copy hiccup must never block a card submit); balata_hq_phase2.sql waits until after the App Store submission. Batch 1 handed to the owner as one paste (out/sql-batch-1.sql).
