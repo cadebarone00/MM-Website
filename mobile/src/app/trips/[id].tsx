@@ -2,6 +2,10 @@ import { pressMatchesFor } from "@/lib/platform/tripPressSetup";
 import { savedTeamStrokes, savedTripMatchesByName } from "@/lib/platform/predictFromSaved";
 import { liveTripStats, tripStarted } from "@/lib/platform/liveTripStats";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { localDate } from "@/lib/platform/liveRoundDay";
+import { TripArrival } from "~/components/trips/TripArrival.tsx";
+import { arrivalKey, arrivalView, shouldShowArrival } from "~/lib/tripArrival.ts";
 import { decodeBetKey } from "@/lib/platform/predictBetLink";
 import { emptyTripStats } from "~/components/trips/TripStats.tsx";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
@@ -188,6 +192,22 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
     return () => { active = false; };
   }, [id, live, settingsOpen]);
   const view = useMemo(() => live ? tripHomeView(live, now, momentum.events, coCaptains, coOrganizers) : null, [live, now, momentum.events, coCaptains, coOrganizers]);
+  // The Arrival (owner 2026-12-22): on The Maroon Masters, the first open each day shows the Arrival page under the curtain,
+  // so the curtain opens onto it; "Enter the Clubhouse" (or swipe up) goes on to Trip Home. Remembered on the phone.
+  const [arrivalOpen, setArrivalOpen] = useState(false);
+  const arrivalChecked = useRef(false);
+  const viewReady = !!view;
+  useEffect(() => {
+    if (!maroonMod || !viewReady || !curtainOn || arrivalChecked.current) return;
+    arrivalChecked.current = true;
+    const today = localDate(new Date());
+    void AsyncStorage.getItem(arrivalKey(id)).then((seen) => {
+      if (!shouldShowArrival(seen, today)) return;
+      setArrivalOpen(true);
+      void AsyncStorage.setItem(arrivalKey(id), today).catch(() => {});
+    }).catch(() => {});
+  }, [maroonMod, viewReady, curtainOn, id]);
+  const arrival = useMemo(() => arrivalOpen && view ? arrivalView(view, localDate(new Date())) : null, [arrivalOpen, view]);
   // Balata Press round (owner 2026-12-17): today's Press matches, so the scorecard asks Bank or Press.
   const pressMatches = useMemo(() => {
     if (!live?.scoring) return [];
@@ -474,6 +494,8 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
           onOpenScorecard={() => { setStartOpen(false); setOpenFor(seated?.roundId ?? null); }} />}
         <RoundRecapFor roundId={recapRound} extra={recapExtra} onClose={() => setRecapRound(null)} />
       </>}
+      {arrival && view && <TripArrival view={arrival} lat={Number(view.draft.destinationLatitude) || null} lon={Number(view.draft.destinationLongitude) || null}
+        onEnter={() => setArrivalOpen(false)} />}
       {/* First visit: the trip stays under a plain green page until the entry curtains have shut over it. */}
       {behindCurtain && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.darkBackground }]} />}
     </SafeAreaView></TripModContext.Provider>

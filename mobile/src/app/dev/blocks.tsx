@@ -91,6 +91,10 @@ export default function BuildingBlocks() {
           <Text style={styles.body}>The real trip page on a made-up trip: every tab, Golf Schedule, Trip Settings, Start round. Changes are pretend. Tap SIM (top right) for the controls.</Text>
           <Button label="Open Trip simulator" variant="dark" onPress={() => router.push("/dev/trip")} />
         </Section>
+        <Section title="Arrival simulator">
+          <Text style={styles.body}>The Maroon Masters landing page right after the curtain: before the trip, a round day, and after the last round, in maroon or Balata green. Made-up data.</Text>
+          <Button label="Open Arrival simulator" variant="dark" onPress={() => router.push("/dev/arrival")} />
+        </Section>
         <Section title="Trip onboarding simulator">
           <Text style={styles.body}>Every Create a Trip page, start to finish: name, place and dates, what's next, rounds, competition, flights, hotel, rental car, then Create Trip and the invite link. Type anything: nothing is saved and no trip is made. Tap SIM to jump to a page or start over.</Text>
           <Button label="Open Trip onboarding simulator" variant="dark" onPress={() => router.push("/dev/trip-onboarding")} />

@@ -13,6 +13,23 @@
 - 2026-12-20 Trip scoring sheet shows each hole's yards (from the round's course and tee) on the hole header and the Scorecard tab.
 - **Home round card: smaller course and tee time (owner 2026-12-20, App):** 24 to 19 points.
 
+## The Arrival: Maroon Masters landing page — BUILT 2026-12-22 (owner-approved mockup; Spectral only; weather = condition + wind, no temperature; defending champions left out, needs past-edition data; not phone-checked)
+**Side:** App (no Server, no SQL; reads data the trip page already loads)
+**What it does / who uses it:** a trip member opens The Maroon Masters. After the curtain, they see one full-screen "Arrival" page in the maroon mod (DESIGN.md: The Private Clubhouse), then tap "Enter the Clubhouse" (or swipe up) to reach Trip Home. Launch checklist A4: "Landing page when you go into the Maroon Masters".
+**Defaults (owner can change at review):**
+- Shows the first time the trip is opened each day; later opens that day go straight to Trip Home.
+- Maroon Masters only for now (tripModForCode = maroon-masters). Other trips later if wanted.
+- No new photos; maroon, brass and ivory with the living light.
+**What's on it, top to bottom:**
+1. "The Maroon Masters" with 2027, "Palm Springs" and the trip dates.
+2. Where we are: before the trip a countdown in days; during it "Round 2 of 4", today's course and the member's tee time.
+3. The standings in one line: two teams and the score. Before Round 1: last edition's winner as "Defending champions" (if there is a past edition).
+4. Your day: the member's group or match and who they play with.
+5. The day's weather at the course (existing NWS weather).
+6. "Enter the Clubhouse" (Button glass). Plus an optional "Watch the 2024 hype" link (existing board video).
+**Files (planned):** `mobile/src/components/trips/TripArrival.tsx` (new), `mobile/src/lib/tripArrival.ts` (new: when to show + what to show, with tests), `app/trips/[id].tsx` (show it after the curtain), a Trip simulator control so every state can be previewed.
+**Done looks like:** a mockup approved by the owner; then it's built to match; tests for the once-a-day rule and the before / during / after states; the simulator shows each state; tsc and tests pass; checked on a phone.
+
 ## Design clean-up: make the app match DESIGN.md — BUILT 2026-12-22 uncommitted (all 4 phases; under par = #ef4444; status per item in docs/design-inconsistencies.md; not phone-checked yet)
 **Side:** App + Website (no Server, no SQL)
 **What it does / who uses it:** players see one consistent Balata look. The fixes come from `docs/design-inconsistencies.md` (owner 2026-12-22: "just start fixing it all"). The look is not redesigned: `DESIGN.md` is the target, and the match-box leader glow stays exactly as it is.
