@@ -2,14 +2,17 @@ import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useEffect, useState } from "react";
 import { PREDICT_DISCLAIMER } from "@/lib/platform/predictBets";
-import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Switch, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Switch, TextInput, View } from "react-native";
+import { router } from "expo-router";
+import { frontEdition } from "@/lib/platform/tripFolders";
+import { TripRecords } from "./TripRecords.tsx";
 import { Text } from "~/components/Text.tsx";
 import * as Clipboard from "expo-clipboard";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { shareLink, SHARE_ICON } from "~/lib/shareLink.ts";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import * as SecureStore from "expo-secure-store";
-import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
+import type { GolfTripSummary, SavedGolfTrip } from "@/lib/platform/golfTripCreate";
 import type { GolfTripDraft } from "@/lib/platform/golfTripDraft";
 import { golfTripJoinPath } from "@/lib/platform/golfTripJoinLinks";
 import { acceptedMembers, memberState, type MemberState } from "@/lib/platform/golfTripMembers";
@@ -279,7 +282,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
           {page === "Scorecard View" && <Note text={`In the app, scoring opens from the bar at the bottom of the trip page on the day of a round. ${setup.values.playerStats !== false ? "Your organizer requires stats: putts, fairways and greens on every hole." : "Stats (putts, fairways and greens) are asked for when your organizer turns Player Stats on."}`} />}
           {page === "Player Scoring" && <><PlayerScoring tripId={trip.trip.id} profileId={viewer.profileId} values={setup.values} write={setup.write} />{organizer && <TripAttesterSettings tripId={trip.trip.id} profileId={viewer.profileId} rounds={trip.rounds} scoring={scoring ?? null} onChanged={onChanged} />}</>}
           {page === "Predict" && <PredictSettings values={setup.values} write={setup.write} teamEvent={Boolean((setup.values.localCompetitionType as { team?: string | null } | undefined)?.team)} />}
-          {page === "History" && <History values={setup.values} write={setup.write} readOnly={!organizer} />}
+          {page === "History" && <><TripHistoryFolder tripId={trip.trip.id} onLeave={onClose} /><History values={setup.values} write={setup.write} readOnly={!organizer} /></>}
           {page === "Delete Trip" && <DeleteTrip tripId={trip.trip.id} name={trip.trip.name} onDeleted={onLeft} />}
           {typeof page === "object" && <Note text={`${page.later} comes to the app in the next part of Golf Trips 2g. Until then, change it on the website's Trip Settings (or the current Balata app).`} />}
         </ScrollView></TripSettingsDetailContext.Provider>
@@ -637,13 +640,75 @@ function History({ values, write, readOnly }: { values: Record<string, unknown>;
   </>;
 }
 
+type FolderReply = { folder?: { id: string; name: string; organizer: boolean; editions: GolfTripSummary[]; canAdd: GolfTripSummary[] } };
+/**
+ * Trip History (owner 2026-12-23, docs/superpowers/specs/2026-12-23-trip-folders-editions-design.md): every year of this trip
+ * the viewer played, Records for the folder, and for the folder's organizer: Edition name, Add a past trip, Remove from
+ * history and Create next edition. The server checks every rule again (supabase/trip_folders.sql).
+ */
+function TripHistoryFolder({ tripId, onLeave }: { tripId: string; onLeave: () => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const [folder, setFolder] = useState<FolderReply["folder"] | null | "failed">(null);
+  const [records, setRecords] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [edition, setEdition] = useState("");
+  const [message, setMessage] = useState("");
+  const load = async () => {
+    const r = await apiRaw<FolderReply>(`/api/golf-trips/${tripId}/folder`);
+    if (r.status === 200 && r.body?.folder) { setFolder(r.body.folder); setEdition(r.body.folder.editions.find((e) => e.id === tripId)?.editionName ?? ""); }
+    else setFolder("failed");
+  };
+  useEffect(() => { void load(); }, [tripId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const send = async (method: "POST" | "DELETE" | "PATCH", body: object, failText: string) => {
+    setMessage("");
+    const r = await apiRaw<{ ok?: boolean; error?: string }>(`/api/golf-trips/${tripId}/folder`, { method, body });
+    if (r.status === 200 && r.body?.ok) { await load(); return true; }
+    setMessage(r.status === 0 ? "You're offline. Nothing changed." : r.body?.error ?? failText);
+    return false;
+  };
+  if (folder === null) return <Note text="Loading Trip History…" />;
+  if (folder === "failed" || !folder) return <Note text="Trip History couldn't load. Try again later." />;
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
+  const front = frontEdition(folder.editions, today);
+  return <>
+    <Section title={folder.name}>
+      <Pressable accessibilityRole="button" onPress={() => setRecords(true)} style={[styles.small, { alignSelf: "flex-start" }]}><Text style={styles.smallText}>Records</Text></Pressable>
+      {folder.editions.map((e) => <View key={e.id} style={styles.kv}>
+        <Pressable accessibilityRole="button" onPress={() => { onLeave(); router.push({ pathname: "/trips/[id]", params: { id: e.id, name: e.name } }); }} style={{ flex: 1 }}>
+          <Text style={styles.kvValue}>{e.editionName || e.startDate.slice(0, 4)}{e.id === front?.id ? "  (current)" : ""}{e.retiredAt ? "  (deleted)" : ""}</Text>
+          <Text style={styles.muted}>{e.name}</Text>
+        </Pressable>
+        {folder.organizer && e.id !== front?.id && <Pressable accessibilityRole="button" onPress={() => Alert.alert(`Remove ${e.editionName || e.name} from history?`, "It becomes its own trip again. Nothing is deleted.", [{ text: "Keep", style: "cancel" },
+          { text: "Remove", style: "destructive", onPress: () => void send("DELETE", { tripId: e.id }, "Couldn't remove it. Try again.") }])} style={[styles.small, { borderColor: colors.errorOnMaroon }]}>
+          <Text style={[styles.smallText, styles.bad]}>Remove</Text></Pressable>}
+      </View>)}
+    </Section>
+    {folder.organizer && <Section title="Edition name">
+      <TextInput value={edition} onChangeText={setEdition} maxLength={40} placeholder="2027" placeholderTextColor={colors.searchFaint} style={styles.input} accessibilityLabel="Edition name" />
+      <Pressable accessibilityRole="button" onPress={() => void send("PATCH", { editionName: edition }, "Couldn't save the edition name. Try again.")} style={[styles.small, { alignSelf: "flex-start" }]}><Text style={styles.smallText}>Save</Text></Pressable>
+      <Note text="This year's name. The Trip name in General is shared by every year." />
+    </Section>}
+    {folder.organizer && <Section title="Add a past trip">
+      {!adding ? <Pressable accessibilityRole="button" onPress={() => setAdding(true)} style={[styles.small, { alignSelf: "flex-start" }]}><Text style={styles.smallText}>Choose from your Trip Archive</Text></Pressable>
+        : folder.canAdd.length === 0 ? <Note text="No trips in your Trip Archive to add." />
+        : folder.canAdd.map((t) => <Pressable key={t.id} accessibilityRole="button" onPress={() => void send("POST", { tripId: t.id }, "Couldn't add it. Try again.").then((ok) => ok && setAdding(false))} style={styles.kv}>
+          <Text style={styles.kvValue}>{t.name}</Text><Text style={styles.muted}>{t.startDate.slice(0, 4)}</Text></Pressable>)}
+    </Section>}
+    {folder.organizer && <Pressable accessibilityRole="button" onPress={() => { onLeave(); router.push({ pathname: "/trips/new", params: { folder: folder.id } }); }} style={styles.button}>
+      <Text style={styles.buttonText}>Create next edition</Text></Pressable>}
+    {!!message && <Text style={styles.status} accessibilityRole="alert">{message}</Text>}
+    <TripRecords visible={records} seriesKey={folder.id} onClose={() => setRecords(false)} />
+  </>;
+}
+
 function DeleteTrip({ tripId, name, onDeleted }: { tripId: string; name: string; onDeleted: () => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  // Owner 2026-12-08: no words, just the one pop-up before it's deleted.
-  const remove = () => Alert.alert(`Delete ${name}?`, undefined, [
+  // Owner 2026-12-23: Delete retires the trip; the pop-up says what that means.
+  const remove = () => Alert.alert(`Delete ${name}?`, "It leaves everyone's Trips page and is saved read-only in each player's Trip Archive, with every score. Nobody can edit it again.", [
     { text: "Cancel", style: "cancel" },
     { text: "Delete", style: "destructive", onPress: async () => {
       setBusy(true);

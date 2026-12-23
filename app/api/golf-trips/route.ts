@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/profile/currentProfile";
-import { golfTripCreateFailure, golfTripPayloadFromBody, golfTripUrl } from "@/lib/platform/golfTripCreate";
+import { golfTripCreateFailure, golfTripPayloadFromBody, golfTripUrl, isGolfTripId } from "@/lib/platform/golfTripCreate";
 import { golfTripListResponse } from "@/lib/platform/golfTripReadApi";
 import { tripCoursePicks } from "@/lib/platform/tripCreateCourses";
 import { prepareTripCourses } from "@/lib/platform/tripCreateCoursesServer";
@@ -35,7 +35,13 @@ export async function POST(request: Request) {
   }
 
   const service = createSupabaseServiceRoleClient();
-  const { data, error } = await service.rpc("create_golf_trip", { p_profile: current.profile.profileId, p_input: parsed.payload });
+  // Trip History → Create next edition (owner 2026-12-23): { folderId } makes the new trip a year inside that folder.
+  const folderId = (body as { folderId?: unknown }).folderId;
+  const inFolder = typeof folderId === "string" && isGolfTripId(folderId) ? folderId : null;
+  const { data, error } = inFolder
+    ? await service.rpc("create_golf_trip_in_folder", { p_profile: current.profile.profileId, p_input: parsed.payload, p_folder: inFolder })
+    : await service.rpc("create_golf_trip", { p_profile: current.profile.profileId, p_input: parsed.payload });
+  if (error?.message === "folder_not_yours") return NextResponse.json({ ok: false, error: "Only this trip's organizer can add a new year." }, { status: 403 });
   const tripId = (data as { tripId?: unknown } | null)?.tripId;
   if (error || typeof tripId !== "string") {
     const failure = golfTripCreateFailure(error ?? {});

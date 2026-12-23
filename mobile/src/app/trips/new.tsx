@@ -27,7 +27,7 @@ export default function NewTrip() {
   useLightStatusBar();
   const { session } = useAuth();
   const account = session?.user.id ?? "";
-  const params = useLocalSearchParams<{ plan?: string; tier?: string }>();
+  const params = useLocalSearchParams<{ plan?: string; tier?: string; folder?: string }>();
   const { trip: featured } = usePlayData();
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
 
@@ -60,7 +60,7 @@ export default function NewTrip() {
       primary={last ? "Start planning" : "Next"} onPrimary={() => last ? seenAndStart() : setPhase({ kind: "tour", index: phase.index + 1 })}
       secondary="Skip" onSecondary={seenAndStart} />;
   }
-  return <TripOnboarding profileId={account || "me"} displayName="You" onExit={() => router.back()}
+  return <TripOnboarding profileId={account || "me"} displayName="You" folderId={params.folder || undefined} onExit={() => router.back()}
     onCreated={(id, name) => router.replace({ pathname: "/trips/[id]", params: { id, name } })} />;
 }
 

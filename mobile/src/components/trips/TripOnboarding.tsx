@@ -58,8 +58,9 @@ const parse = <T,>(text: string | undefined, fallback: T): T => { try { return t
 const SIM_BASICS: Basics = { tripName: "Scottsdale Weekend", destination: "Scottsdale, AZ", destinationPlaceId: "", destinationLatitude: "", destinationLongitude: "",
   startDate: "2027-04-22", endDate: "2027-04-25", playerCount: "8" };
 
-export function TripOnboarding({ simulate = false, simStart, profileId, displayName, onExit, onCreated }: {
+export function TripOnboarding({ simulate = false, simStart, profileId, displayName, onExit, onCreated, folderId }: {
   simulate?: boolean; profileId: string; displayName: string;
+  /** Trip History → Create next edition (owner 2026-12-23): the new trip is a year inside this folder. */ folderId?: string;
   /** Simulator only: open on this page (past the first one, with a made-up name, place and dates). */ simStart?: OnboardingStep;
   /** Back from the first page (or Done in the simulator). */ onExit: () => void;
   /** Go to my trip (not called in the simulator). */ onCreated: (tripId: string, tripName: string) => void;
@@ -173,7 +174,7 @@ export function TripOnboarding({ simulate = false, simStart, profileId, displayN
     </Page>
   );
 
-  return <Invite simulate={simulate} basics={basics} plans={plans} invites={invites} onBack={back} onDone={(tripId) => {
+  return <Invite folderId={folderId} simulate={simulate} basics={basics} plans={plans} invites={invites} onBack={back} onDone={(tripId) => {
     if (simulate || !tripId) { onExit(); return; }
     onCreated(tripId, basics.tripName.trim());
   }} />;
@@ -224,7 +225,7 @@ export function Timeline() {
 }
 
 /** The last page: what the trip gets (sample visuals), Create Trip, then the invite link. */
-function Invite({ simulate, basics, plans, invites, onBack, onDone }: { simulate: boolean; basics: Basics; plans: PlanAdd[]; invites: InvitePick[]; onBack: () => void; onDone: (tripId: string | null) => void }) {
+function Invite({ simulate, basics, plans, invites, onBack, onDone, folderId }: { folderId?: string; simulate: boolean; basics: Basics; plans: PlanAdd[]; invites: InvitePick[]; onBack: () => void; onDone: (tripId: string | null) => void }) {
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [made, setMade] = useState<{ tripId: string | null; link: string | null; warnings: string[] } | null>(null);
@@ -233,7 +234,7 @@ function Invite({ simulate, basics, plans, invites, onBack, onDone }: { simulate
   const create = async () => {
     setCreating(true); setError(null);
     if (simulate) { await new Promise((r) => setTimeout(r, 700)); setMade({ tripId: null, link: "https://www.balatagolfapp.com/join/SIMULATOR", warnings: [] }); setCreating(false); return; }
-    const result = await createTrip(basics, plans, invites);
+    const result = await createTrip(basics, plans, invites, folderId);
     setCreating(false);
     if (!result.ok) { setError(result.error); return; }
     clearTripDraft();
@@ -294,7 +295,7 @@ export function Showcase() {
  * Create Trip: the trip, then its settings (the draft), then confirmed pars, then the flights / hotel / car on my
  * itinerary, then the picked players' invites and the invite link. A part that fails doesn't undo the trip: it comes back as a warning.
  */
-async function createTrip(basics: Basics, plans: PlanAdd[], invites: InvitePick[]): Promise<{ ok: true; tripId: string; link: string | null; warnings: string[] } | { ok: false; error: string }> {
+async function createTrip(basics: Basics, plans: PlanAdd[], invites: InvitePick[], folderId?: string): Promise<{ ok: true; tripId: string; link: string | null; warnings: string[] } | { ok: false; error: string }> {
   const state = draftTripState();
   const answers = tripDraft();
   const requestId = answers.requestId || Crypto.randomUUID();
@@ -302,7 +303,7 @@ async function createTrip(basics: Basics, plans: PlanAdd[], invites: InvitePick[
   const has = (kind: TravelKind) => plans.some((p) => p.kind === kind);
   const body = { ...basics, tripName: basics.tripName.trim(), destination: basics.destination.trim(), requestId, golfSkipped: "1", golfDays: "0",
     competing: state && competitionIsOn(state.values) ? "yes" : "no", knowsFlights: has("flight") ? "yes" : "undecided", knowsLodging: has("lodging") ? "yes" : "undecided",
-    knowsTransportation: has("ride") ? "yes" : "undecided" };
+    knowsTransportation: has("ride") ? "yes" : "undecided", ...(folderId ? { folderId } : {}) };
   const reply = await apiJson<{ tripId?: string }>("/api/golf-trips", { method: "POST", body });
   if (!reply.ok || !reply.body.tripId) {
     return { ok: false, error: !reply.ok && reply.code === null ? "Couldn't reach the server. Check your connection and try again. Your answers are still here."
