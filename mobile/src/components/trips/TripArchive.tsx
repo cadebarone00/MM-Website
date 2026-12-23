@@ -9,7 +9,8 @@ import { ScrollView } from "~/components/ScrollView.tsx";
 import { TripCard } from "~/components/trips/TripCard.tsx";
 import { TripRecords } from "~/components/trips/TripRecords.tsx";
 import { tripDateRange, type GolfTripSummary } from "@/lib/platform/golfTripCreate";
-import { groupTripSeries, type TripSeries } from "@/lib/platform/tripSeries";
+import { groupFolders } from "@/lib/platform/tripFolders";
+import type { TripSeries } from "@/lib/platform/tripSeries";
 import type { TripCardInfo } from "@/lib/platform/tripCardInfo";
 import { seriesTeamRecord, type TripFinal } from "@/lib/platform/tripFinal";
 import { colors, fonts, gutter, withAlpha, radius } from "~/lib/theme.ts";
@@ -23,7 +24,11 @@ export function TripArchive({ visible, trips, infoOf, finalOf, onOpenTrip, onClo
   finalOf: (trip: GolfTripSummary) => TripFinal | undefined;
   onOpenTrip: (trip: GolfTripSummary) => void; onClose: () => void;
 }) {
-  const series = useMemo(() => groupTripSeries(trips), [trips]);
+  // Trip folders (owner 2026-12-23): editions group by their real folder, not by matching names.
+  const series = useMemo(() => groupFolders(trips, "9999-12-31").map((f): TripSeries => {
+    const years = f.editions.map((t) => Number(t.startDate.slice(0, 4)));
+    return { key: f.folderId, name: f.folderName, trips: f.editions, firstYear: Math.min(...years), lastYear: Math.max(...years) };
+  }), [trips]);
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [records, setRecords] = useState(false);
   const open = series.find(s => s.key === openKey && s.trips.length > 1) ?? null;

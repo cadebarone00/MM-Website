@@ -16,7 +16,7 @@ import { resultsInputFromTrip } from "./tripResults/fromTrip";
 import { tripResults } from "./tripResults/index";
 import { getTripRoundScoring } from "./tripScoringServer";
 import type { TripRoundScoring } from "./tripScoring";
-import { groupTripSeries } from "./tripSeries";
+import { recordSeries } from "./tripFolders";
 
 const headers = { "Cache-Control": "private, no-store", Vary: "Authorization, Cookie" };
 const failure = (status: number, code: string, error: string) => Response.json({ ok: false, code, error }, { status, headers });
@@ -45,7 +45,8 @@ export async function readTripRecords(current: CurrentProfile, seriesKey: string
   const result = await getUserGolfTripsForProfile(current);
   if (result.status !== "ok") throw new Error("the trips list could not be read");
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" }); // the app's own past / upcoming split
-  const groups = groupTripSeries(result.trips.filter((t) => t.startDate <= today)).sort((a, b) => b.trips.length - a.trips.length);
+  // Records belong to the trip folder (owner 2026-12-23): the key is the folderId, only years the viewer played.
+  const groups = recordSeries(result.trips, today);
   const yearsOf = (trips: GolfTripSummary[]) => [...new Set(trips.map((t) => Number(t.startDate.slice(0, 4))))];
   const series = groups.map((g) => ({ key: g.key, name: g.name, years: yearsOf(g.trips) }));
   const picked = groups.find((g) => g.key === seriesKey) ?? groups[0];
