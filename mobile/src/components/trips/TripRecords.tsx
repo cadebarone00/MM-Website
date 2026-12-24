@@ -8,11 +8,14 @@ import { ScoreMark } from "~/components/round/Leaderboard.tsx";
 import { FullScreenPage } from "~/components/FullScreenPage.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
+import { GlassBacking, useGlass } from "~/components/Glass.tsx";
+import { groupRecords, holderLines, type HolderLine, type ShownLine } from "@/lib/platform/tripRecords/groups";
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { SECTIONS, toParText, type RecordRow, type TripRecord } from "@/lib/platform/tripRecords/records";
 import { holders, whoName, type ProofCard, type ProofMatch, type RecordsReply, type RecordsView } from "@/lib/platform/tripRecords/view";
 import { apiJson } from "~/lib/api.ts";
-import { colors, fonts, gutter, minTap, withAlpha, radius } from "~/lib/theme.ts";
+import { colors, fonts, gutter, maroonMastersColors, minTap, withAlpha, radius } from "~/lib/theme.ts";
+import { TripModContext, useMaroonMastersMod } from "~/lib/tripModContext.ts";
 
 /**
  * Trip Archive → a trip folder → Records (project_specs.md "Trip Records in the Trip Archive", owner 2026-12-20): that
@@ -62,9 +65,12 @@ export function RecordsPage({ reply, folder, year, failed, onRetry, onYear, onCl
   const kinds = SECTIONS.filter((name) => view?.records.some((r) => r.section === name));
   const record = page && "record" in page ? view?.records.find((r) => r.id === page.record) : undefined;
   const title = !page ? folder?.name ?? "Records" : "record" in page ? record?.name ?? "Record" : view ? whoName(view, page.player) : "";
+  // Maroon Masters mod (owner 2026-12-23): inside the trip it's known at once; from the Trip Archive the reply says so.
+  const maroon = useMaroonMastersMod() || reply?.mod === "maroon-masters";
 
   return (
-    <FullScreenPage style={styles.page}>
+    <TripModContext.Provider value={maroon}>
+    <FullScreenPage style={[styles.page, maroon && { backgroundColor: maroonMastersColors.page }]}>
       <View style={styles.top}>
         <BackButton onPress={back} />
         <View pointerEvents="none" style={styles.titleBox}>
@@ -81,8 +87,13 @@ export function RecordsPage({ reply, folder, year, failed, onRetry, onYear, onCl
         ) : (
           <>
             <Tabs items={kinds.map((name) => ({ id: name, label: name }))} on={kind} onPick={setKind} />
-            <ScrollView key={kind} contentContainerStyle={styles.rows}>
-              {view.records.filter((r) => r.section === kind).map((r) => <RecordLine key={r.id} view={view} record={r} allTime={year === null} onPress={() => go({ record: r.id })} />)}
+            {/* Similar records share a glass box (owner 2026-12-23, lib/platform/tripRecords/groups.ts). */}
+            <ScrollView key={kind} contentContainerStyle={styles.list}>
+              {groupRecords(kind, view.records).map((g) => (
+                <Box key={g.title} title={g.title}>
+                  {g.lines.map((l, i) => <PairLine key={l.left.id} view={view} line={l} allTime={year === null} last={i === g.lines.length - 1} onRecord={(id) => go({ record: id })} />)}
+                </Box>
+              ))}
             </ScrollView>
           </>
         )}
@@ -91,6 +102,7 @@ export function RecordsPage({ reply, folder, year, failed, onRetry, onYear, onCl
       {view && record && <RecordDetail key={`${pages.length}${record.id}`} view={view} record={record} allTime={year === null} onPlayer={(who) => go({ player: who })} />}
       {view && page && "player" in page && <PlayerDetail key={`${pages.length}${page.player}`} view={view} who={page.player} allTime={year === null} onRecord={(id) => go({ record: id })} />}
     </FullScreenPage>
+    </TripModContext.Provider>
   );
 }
 
@@ -112,7 +124,7 @@ function Tabs({ items, on, onPick }: { items: { id: string; label: string }[]; o
 /** What a record's scorecard shows: a scoring record the full card with circles and squares; a stat only the hole and its number. */
 type CardKind = "score" | "stat" | "putts";
 const cardKind = (record: TripRecord): CardKind =>
-  record.section === "Putting" || /^streak\.(no3Putt|onePutts)|^feat\.(putts25|cleanTrip)$/.test(record.id) ? "putts"
+  record.section === "Putting" || /^streak\.(no3Putt|onePutts|threePutts)|^feat\.(putts25|cleanTrip)$/.test(record.id) ? "putts"
     : record.id !== "tee.grinder" && (record.section === "Tee and Greens" || /^streak\.(fairways|greens)|^feat\.(allGreens|allFairways)$/.test(record.id)) ? "stat" : "score";
 
 const tripOf = (view: RecordsView, id?: string) => view.trips.find((t) => t.id === id);
@@ -127,23 +139,58 @@ function rowPlace(view: RecordsView, row: RecordRow, allTime: boolean): string {
   return [allTime && trip ? String(trip.year) : null, row.round ? `Round ${row.round}` : null, row.who.length && row.course ? courseDisplayName(row.course) : null, row.who.length ? spot(row.holes) : null].filter(Boolean).join(", ");
 }
 
-/** One record on the list: its name, who holds it, the number and the year. */
-function RecordLine({ view, record, allTime, onPress }: { view: RecordsView; record: TripRecord; allTime: boolean; onPress: () => void }) {
-  const held = holders(record), first = held[0];
-  const names = [...new Set(held.map((r) => rowName(view, record, r)))];
-  const who = !first || record.each ? null : record.feat && record.total > 1 ? `First: ${names[0]}` : record.tied > record.rows.length ? `${record.tied} Times` : names.length > 2 ? `${names.length} Tied` : names.join(", ");
-  const value = !first ? "Unclaimed" : record.each ? `${record.total}` : record.feat && record.total > 1 ? `${record.total} Times` : first.text;
-  const isNew = held.some((r) => tripOf(view, r.trip)?.live), when = held.length === 1 && allTime ? tripOf(view, first!.trip)?.year : undefined;
+/** A glass box of similar records with its small gold title. */
+function Box({ title, children }: { title: string; children: ReactNode }) {
+  const glass = useGlass();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={[record.name, value, who, when].filter(Boolean).join(", ")} disabled={!first} onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-      <View style={styles.rowText}>
-        <Text style={styles.rowName}>{record.name}</Text>
-        {who && <Text style={styles.rowMeta} numberOfLines={1}>{who}</Text>}
+    <View style={[styles.box, glass && styles.boxGlass]}>
+      <GlassBacking radius={radius.card} />
+      <Text accessibilityRole="header" style={styles.boxTitle}>{title}</Text>
+      {children}
+    </View>
+  );
+}
+
+/**
+ * One line of a box (owner 2026-12-23): a record and its opposite side by side, the good one on the left, split by a thin
+ * line. Both halves take the taller one's height, so nothing shifts. A record with no opposite takes the full width.
+ */
+function PairLine({ view, line, allTime, last, onRecord }: { view: RecordsView; line: ShownLine; allTime: boolean; last?: boolean; onRecord: (id: string) => void }) {
+  return (
+    <View style={[styles.pair, last && styles.rowLast]}>
+      <RecordHalf view={view} record={line.left} allTime={allTime} wide={!line.right} onPress={() => onRecord(line.left.id)} />
+      {line.right && <>
+        <View style={styles.divider} />
+        <RecordHalf view={view} record={line.right} allTime={allTime} onPress={() => onRecord(line.right!.id)} />
+      </>}
+    </View>
+  );
+}
+
+/**
+ * One record read like a leaderboard: its name and number on one line ("Lowest Round 66"); under it who holds it, one per
+ * line, name on the left and the year on the right (up to 3; 4 or more as "# Tied"; NEW for the live trip).
+ */
+function RecordHalf({ view, record, allTime, wide, onPress }: { view: RecordsView; record: TripRecord; allTime: boolean; wide?: boolean; onPress: () => void }) {
+  const held = holders(record), first = held[0];
+  const value = !first ? "Unclaimed" : record.each ? `${record.total}` : record.feat && record.total > 1 ? `${record.total} Times` : first.text;
+  const of = (r: RecordRow) => ({ name: rowName(view, record, r), year: tripOf(view, r.trip)?.year ?? null, live: !!tripOf(view, r.trip)?.live });
+  const lines: HolderLine[] = !first || record.each ? []
+    : record.feat && record.total > 1 ? holderLines([of(first)], { tied: 1, shown: 1, allTime }).map((l) => ({ ...l, name: `First: ${l.name}` }))
+    : holderLines(held.map(of), { tied: record.tied, shown: record.rows.length, allTime });
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={[record.name, value, ...lines.map((l) => [l.name, l.isNew ? "New" : l.when].filter(Boolean).join(" "))].join(", ")}
+      disabled={!first} onPress={onPress} style={({ pressed }) => [styles.half, wide && styles.halfWide, pressed && styles.pressed]}>
+      <View style={styles.halfTop}>
+        <Text style={[styles.halfName, wide && styles.halfNameWide]} numberOfLines={2}>{record.name}</Text>
+        <Text style={first ? [styles.halfValue, wide && styles.halfValueWide] : styles.unclaimed}>{value}</Text>
       </View>
-      <View style={styles.rowRight}>
-        <Text style={first ? styles.rowValue : styles.unclaimed}>{value}</Text>
-        {isNew ? <Text style={styles.isNew}>NEW</Text> : when ? <Text style={styles.rowMeta}>{when}</Text> : null}
-      </View>
+      {lines.map((l) => (
+        <View key={l.name} style={styles.holderLine}>
+          <Text style={styles.holderName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{l.name}</Text>
+          {l.isNew ? <Text style={styles.isNew}>NEW</Text> : l.when ? <Text style={styles.holderYear} numberOfLines={1}>{l.when}</Text> : null}
+        </View>
+      ))}
     </Pressable>
   );
 }
@@ -281,7 +328,7 @@ function PlayerDetail({ view, who, allTime, onRecord }: { view: RecordsView; who
       </View>
       {held.length > 0 && <View style={styles.section}>
         <View style={styles.sectionHead}><Text style={styles.sectionName}>Records Held</Text><Text style={styles.sectionCount}>{held.length}</Text></View>
-        {held.map((r) => <RecordLine key={r.id} view={view} record={r} allTime={allTime} onPress={() => onRecord(r.id)} />)}
+        {held.map((r, i) => <PairLine key={r.id} view={view} line={{ left: r, right: null }} allTime={allTime} last={i === held.length - 1} onRecord={onRecord} />)}
       </View>}
     </ScrollView>
   );
@@ -303,20 +350,34 @@ const styles = StyleSheet.create({
   tabText: { fontFamily: fonts.semibold, fontSize: 16, color: muted },
   tabTextOn: { color: colors.goldBright },
   list: { paddingHorizontal: gutter, paddingTop: 14, paddingBottom: 48, gap: 10 },
-  rows: { paddingBottom: 48 },
+  box: { borderRadius: radius.card, borderWidth: 1, borderColor: withAlpha(colors.gold, 0.4), backgroundColor: withAlpha(colors.white, 0.04), overflow: "hidden" },
+  boxGlass: { backgroundColor: "transparent" },
+  boxTitle: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 2, fontFamily: fonts.semibold, fontSize: 13, letterSpacing: 1.2, textTransform: "uppercase", color: colors.goldBright },
   pressed: { opacity: 0.7 },
   section: { borderRadius: radius.card, borderWidth: 1, borderColor: withAlpha(colors.gold, 0.4), backgroundColor: withAlpha(colors.white, 0.04), overflow: "hidden" },
   sectionHead: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, paddingHorizontal: 16 },
   sectionName: { flex: 1, fontFamily: fonts.bold, fontSize: 19, color: colors.cream },
   sectionCount: { fontFamily: fonts.semibold, fontSize: 15, color: muted },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 58, paddingVertical: 9, paddingHorizontal: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: faint },
+  pair: { flexDirection: "row", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: faint },
+  rowLast: { borderBottomWidth: 0 },
+  divider: { width: StyleSheet.hairlineWidth, marginVertical: 10, backgroundColor: faint },
+  half: { flex: 1, minWidth: 0, minHeight: 64, gap: 3, paddingVertical: 11, paddingHorizontal: 12 },
+  halfWide: { paddingHorizontal: 16 },
+  halfTop: { flexDirection: "row", alignItems: "flex-start", gap: 8, marginBottom: 1 },
+  halfName: { flex: 1, minWidth: 0, fontFamily: fonts.semibold, fontSize: 14, lineHeight: 19, color: colors.cream },
+  halfNameWide: { fontSize: 16, lineHeight: 22 },
+  halfValue: { flexShrink: 1, maxWidth: "55%", textAlign: "right", fontFamily: fonts.bold, fontSize: 18, lineHeight: 21, fontVariant: ["tabular-nums"], color: colors.goldBright },
+  halfValueWide: { fontSize: 20, lineHeight: 24 },
+  holderLine: { flexDirection: "row", alignItems: "baseline", gap: 6 },
+  holderName: { flexShrink: 1, flexGrow: 1, fontFamily: fonts.regular, fontSize: 14, color: colors.cream },
+  holderYear: { fontFamily: fonts.regular, fontSize: 13, fontVariant: ["tabular-nums"], color: muted },
   detailRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, paddingVertical: 10, paddingHorizontal: 16 },
   rowText: { flex: 1, minWidth: 0, gap: 1 },
   rowName: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
   rowMeta: { fontFamily: fonts.regular, fontSize: 14, color: muted },
   rowRight: { alignItems: "flex-end", maxWidth: "45%" },
   rowValue: { fontFamily: fonts.bold, fontSize: 19, textAlign: "right", fontVariant: ["tabular-nums"], color: colors.goldBright },
-  unclaimed: { fontFamily: fonts.semibold, fontSize: 15, color: colors.gold },
+  unclaimed: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 21, color: colors.gold },
   isNew: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: colors.goldBright },
   more: { textAlign: "center", fontFamily: fonts.regular, fontSize: 15, color: muted },
   place: { width: 24, fontFamily: fonts.bold, fontSize: 18, color: muted },

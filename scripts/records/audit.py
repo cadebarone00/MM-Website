@@ -94,37 +94,41 @@ def compute(T):
     R = lambda c, v, sub=0: (v, sub, (c["who"],), c["y"], c["r"])
     grp = lambda xs, f: {k: [x for x in xs if f(x) == k] for k in dict.fromkeys(map(f, xs))}
     # Round
-    put("round.low", -1, [R(c, c["tot"]) for c in F]); put("round.toPar", -1, [R(c, c["tp"]) for c in F]); put("round.high", 1, [R(c, c["tot"]) for c in F])
+    put("round.low", -1, [R(c, c["tot"]) for c in F]); put("round.toPar", -1, [R(c, c["tp"]) for c in F]); put("round.high", 1, [R(c, c["tot"]) for c in F]); put("round.toParHigh", 1, [R(c, c["tp"]) for c in F])
     nine = lambda c, b: sum(h["s"] for h in c["h"] if (h["n"] > 9) == b); nineo = lambda c, b: sum(h["o"] for h in c["h"] if (h["n"] > 9) == b)
-    put("round.front", -1, [R(c, nine(c, False)) for c in F]); put("round.back", -1, [R(c, nine(c, True)) for c in F]); put("round.nineHole", -1, [R(c, c["tp"]) for c in N])
+    for suffix, way in (("", -1), ("High", 1)): put("round.front" + suffix, way, [R(c, nine(c, False)) for c in F]); put("round.back" + suffix, way, [R(c, nine(c, True)) for c in F]); put("round.nineHole" + suffix, way, [R(c, c["tp"]) for c in N])
     cnt = lambda c, f: sum(1 for h in c["h"] if f(h["o"]))
-    for i, way, f in [("birdies", 1, lambda o: o < 0), ("pars", 1, lambda o: o == 0), ("bogeys", 1, lambda o: o == 1), ("fewestBogeys", -1, lambda o: o > 0), ("doubles", 1, lambda o: o > 1), ("fewestDoubles", -1, lambda o: o > 1)]: put("round." + i, way, [R(c, cnt(c, f)) for c in F])
+    for i, way, f in [("birdies", 1, lambda o: o < 0), ("fewestBirdies", -1, lambda o: o < 0), ("pars", 1, lambda o: o == 0), ("fewestPars", -1, lambda o: o == 0), ("bogeys", 1, lambda o: o == 1), ("fewestBogeys", -1, lambda o: o > 0), ("doubles", 1, lambda o: o > 1), ("fewestDoubles", -1, lambda o: o > 1)]: put("round." + i, way, [R(c, cnt(c, f)) for c in F])
     put("round.comeback", 1, [R(c, nineo(c, False) - nineo(c, True)) for c in F if nineo(c, False) > nineo(c, True)]); put("round.collapse", 1, [R(c, nineo(c, True) - nineo(c, False)) for c in F if nineo(c, False) < nineo(c, True)])
-    put("round.start", -1, [R(c, sum(h["o"] for h in c["h"][:3])) for c in F]); put("round.finish", -1, [R(c, sum(h["o"] for h in c["h"][15:])) for c in F])
-    for k in (3, 6): put(f"round.stretch{k}", -1, [R(c, min(sum(h["o"] for h in c["h"][i:i + k]) for i in range(19 - k))) for c in F])
+    for suffix, way in (("", -1), ("Worst", 1)): put("round.start" + suffix, way, [R(c, sum(h["o"] for h in c["h"][:3])) for c in F]); put("round.finish" + suffix, way, [R(c, sum(h["o"] for h in c["h"][15:])) for c in F])
+    for k in (3, 6): put(f"round.stretch{k}", -1, [R(c, min(sum(h["o"] for h in c["h"][i:i + k]) for i in range(19 - k))) for c in F]); put(f"round.stretch{k}Worst", 1, [R(c, max(sum(h["o"] for h in c["h"][i:i + k]) for i in range(19 - k))) for c in F])
     for i, way in (("fewestKinds", -1), ("mostKinds", 1)): put("round." + i, way, [R(c, len({h["s"] for h in c["h"]})) for c in F])
-    for p in (3, 4, 5): put(f"round.par{p}s", -1, [R(c, sum(h["o"] for h in c["h"] if h["par"] == p)) for c in F if sum(h["par"] == p for h in c["h"]) > 1])
+    for p in (3, 4, 5):
+        for suffix, way in (("", -1), ("Worst", 1)): put(f"round.par{p}s{suffix}", way, [R(c, sum(h["o"] for h in c["h"] if h["par"] == p)) for c in F if sum(h["par"] == p for h in c["h"]) > 1])
     # Holes
     X = [(c, h) for c in C for h in c["h"]]
-    for p in (3, 4, 5): put(f"hole.low{p}", -1, [R(c, h["s"]) for c, h in X if h["par"] == p])
-    put("hole.high", 1, [R(c, h["s"]) for c, h in X]); put("hole.blowup", 1, [R(c, h["o"]) for c, h in X if h["o"] > 0])
+    for p in (3, 4, 5): put(f"hole.low{p}", -1, [R(c, h["s"]) for c, h in X if h["par"] == p]); put(f"hole.high{p}", 1, [R(c, h["s"]) for c, h in X if h["par"] == p])
+    put("hole.high", 1, [R(c, h["s"]) for c, h in X]); put("hole.blowup", 1, [R(c, h["o"]) for c, h in X if h["o"] > 0]); put("hole.bestToPar", -1, [R(c, h["o"]) for c, h in X if h["o"] < 0])
     G = grp(X, lambda x: (x[0]["k"], x[1]["n"])); W = lambda v, sub=0, who=(): (v, sub, tuple(sorted(who)), None, None)
     avg = lambda l: Fr(sum(l), len(l)); big = {k: [h["o"] for _, h in l] for k, l in G.items()}
     put("hole.hardest", 1, [W(avg(l)) for l in big.values() if len(l) > 3]); put("hole.easiest", -1, [W(avg(l)) for l in big.values() if len(l) > 3])
     put("hole.mostBirdied", 1, [W(sum(o < 0 for o in l)) for l in big.values() if min(l) < 0]); put("hole.neverBirdied", 1, [W(len(l)) for l in big.values() if len(l) > 7 and min(l) >= 0])
-    put("hole.owned", -1, [W(avg([h["o"] for c, h in l if c["who"] == w]), sum(c["who"] == w for c, _ in l), [w]) for l in G.values() for w in {c["who"] for c, _ in l} if sum(c["who"] == w for c, _ in l) > 1])
+    ho = [W(avg([h["o"] for c, h in l if c["who"] == w]), sum(c["who"] == w for c, _ in l), [w]) for l in G.values() for w in {c["who"] for c, _ in l} if sum(c["who"] == w for c, _ in l) > 1]; put("hole.owned", -1, ho); put("hole.ownedWorst", 1, ho)
     # Streaks: as strings of y / n, longest run of y
     run = lambda s: max(map(len, s.split("n")), default=0); yn = lambda v: "y" if v else "n"
-    tests = dict(birdies=lambda h: yn(h["o"] < 0), pars=lambda h: yn(h["o"] < 1), bogeys=lambda h: yn(h["o"] > 0), noDouble=lambda h: yn(h["o"] < 2), no3Putt=lambda h: yn(h["pu"] is not None and h["pu"] < 3), onePutts=lambda h: yn(h["pu"] is not None and h["pu"] < 2), fairways=lambda h: "" if h["par"] == 3 else yn(h["fw"]), greens=lambda h: yn(h["gir"]))
+    tests = dict(birdies=lambda h: yn(h["o"] < 0), pars=lambda h: yn(h["o"] < 1), bogeys=lambda h: yn(h["o"] > 0), noDouble=lambda h: yn(h["o"] < 2), no3Putt=lambda h: yn(h["pu"] is not None and h["pu"] < 3), onePutts=lambda h: yn(h["pu"] is not None and h["pu"] < 2), fairways=lambda h: "" if h["par"] == 3 else yn(h["fw"]), greens=lambda h: yn(h["gir"]),
+                 doubles=lambda h: yn(h["o"] > 1), noBirdie=lambda h: yn(h["o"] >= 0), threePutts=lambda h: yn(h["pu"] is not None and h["pu"] > 2), fairwaysMissed=lambda h: "" if h["par"] == 3 else yn(h["fw"] is False), greensMissed=lambda h: yn(h["gir"] is False))
     for k, f in tests.items():
         put("streak." + k, 1, [R(c, v) for c in C for v in [run("".join(map(f, c["h"])))] if v > 1])
         put(f"streak.{k}Trip", 1, [(v, 0, (w,), y, None) for (y, w), l in grp(C, lambda c: (c["y"], c["who"])).items() for v in [run("".join(f(h) for c in l for h in c["h"]))] if v > 1])
     for u in (80, 90): put(f"streak.under{u}", 1, [W(v, 0, [w]) for w, l in grp(F, lambda c: c["who"]).items() for v in [run("".join(yn(c["tot"] < u) for c in l))] if v > 1])
     side = lambda m, w: 0 if w in m["a"] else 1 if w in m["b"] else None; res = lambda m, w: "h" if m["win"] == "halved" else "w" if m["win"] == side(m, w) else "l"
     MS = {w: [m for m in M if side(m, w) is not None] for w in P}
-    for k, ok in (("won", "w"), ("unbeaten", "wh"), ("lost", "l")): put("streak." + k, 1, [W(v, 0, [w]) for w in P for v in [run("".join(yn(res(m, w) in ok) for m in MS[w]))] if v > 1])
+    for k, ok in (("won", "w"), ("unbeaten", "wh"), ("lost", "l"), ("winless", "lh")): put("streak." + k, 1, [W(v, 0, [w]) for w in P for v in [run("".join(yn(res(m, w) in ok) for m in MS[w]))] if v > 1])
     wins = lambda t, w: t["win"] is not None and t["team"].get(w) == t["win"]
     put("streak.teamYears", 1, [W(v, 0, [w]) for w in P for v in [run("".join(yn(wins(t, w)) for t in T))] if v])
+    loses = lambda t, w: t["win"] is not None and w in t["team"] and t["team"][w] in (0, 1) and t["team"][w] != t["win"]
+    put("streak.teamYearsLost", 1, [W(v, 0, [w]) for w in P for v in [run("".join(yn(loses(t, w)) for t in T))] if v])
     for k, f in tests.items():
         for (y, w), l in grp(C, lambda c: (c["y"], c["who"])).items():
             marks = [(f(h), c["r"], h["n"]) for c in l for h in c["h"] if f(h)]; line = "".join(m[0] for m in marks); best = run(line)
@@ -137,20 +141,24 @@ def compute(T):
     Dk = lambda c: [h for h in D(c) if h["fw"] is not None]; Gk = lambda c: [h for h in c["h"] if h["gir"] is not None]
     for nm_, ks, good in (("fairwayPct", Dk, lambda h: h["fw"]), ("greenPct", Gk, lambda h: h["gir"])):
         need = 40 if nm_ == "fairwayPct" else 54
-        put(f"tee.{nm_}Trip", 1, [(Fr(sum(bool(good(h)) for c in l for h in ks(c)), sum(len(ks(c)) for c in l)), 0, (w,), y, None) for (y, w), l in tripwho.items() if sum(len(ks(c)) > 0 for c in l) > 2])
-        put(f"tee.{nm_}", 1, [W(Fr(sum(bool(good(h)) for c in l for h in ks(c)), sum(len(ks(c)) for c in l)), 0, [w]) for w, l in whos.items() if sum(len(ks(c)) for c in l) >= need])
+        for suffix, way in (("", 1), ("Worst", -1)):
+            put(f"tee.{nm_}Trip{suffix}", way, [(Fr(sum(bool(good(h)) for c in l for h in ks(c)), sum(len(ks(c)) for c in l)), 0, (w,), y, None) for (y, w), l in tripwho.items() if sum(len(ks(c)) > 0 for c in l) > 2])
+            put(f"tee.{nm_}{suffix}", way, [W(Fr(sum(bool(good(h)) for c in l for h in ks(c)), sum(len(ks(c)) for c in l)), 0, [w]) for w, l in whos.items() if sum(len(ks(c)) for c in l) >= need])
     put("tee.grinder", -1, [R(c, c["tot"]) for c in FG if hg(c) < 5]); ms_ = lambda c: [h["o"] < 1 for h in c["h"] if h["gir"] is False]
-    put("tee.scrambles", 1, [R(c, sum(ms_(c))) for c in FG if any(ms_(c))]); put("tee.scramblePct", 1, [W(Fr(sum(sum(ms_(c)) for c in l), sum(len(ms_(c)) for c in l)), 0, [w]) for w, l in whos.items() if sum(len(ms_(c)) for c in l) >= 20])
+    put("tee.scrambles", 1, [R(c, sum(ms_(c))) for c in FG if any(ms_(c))])
+    for suffix, way in (("", 1), ("Worst", -1)): put("tee.scramblePct" + suffix, way, [W(Fr(sum(sum(ms_(c)) for c in l), sum(len(ms_(c)) for c in l)), 0, [w]) for w, l in whos.items() if sum(len(ms_(c)) for c in l) >= 20])
     # Putting
     FP = [c for c in F if all(h["pu"] is not None for h in c["h"])]; pt = lambda c: sum(h["pu"] for h in c["h"])
     put("putt.fewest", -1, [R(c, pt(c)) for c in FP]); put("putt.most", 1, [R(c, pt(c)) for c in FP]); put("putt.ones", 1, [R(c, sum(h["pu"] == 1 for h in c["h"])) for c in FP]); put("putt.threes", 1, [R(c, sum(h["pu"] > 2 for h in c["h"])) for c in FP])
     put("putt.hole", 1, [R(c, h["pu"]) for c, h in X if (h["pu"] or 0) > 2]); tot = lambda L, f: [W(v, 0, [w]) for w, l in grp(L, lambda c: c["who"]).items() for v in [sum(map(f, l))] if v]
     put("putt.zeros", 1, tot(C, lambda c: sum(h["pu"] == 0 for h in c["h"]))); put("putt.cleanRounds", 1, tot(FP, lambda c: int(max(h["pu"] for h in c["h"]) < 3)))
-    put("putt.avgTrip", -1, [(avg([pt(c) for c in l]), 0, (w,), y, None) for (y, w), l in grp(FP, lambda c: (c["y"], c["who"])).items() if len(l) > 2]); put("putt.avg", -1, [W(avg([pt(c) for c in l]), 0, [w]) for w, l in grp(FP, lambda c: c["who"]).items() if len(l) > 2])
-    put("putt.onGreens", -1, [W(avg(v), 0, [w]) for w, l in whos.items() for v in [[h["pu"] for c in l for h in c["h"] if h["gir"] and h["pu"] is not None]] if len(v) > 19])
+    for suffix, way in (("", -1), ("Worst", 1)):
+        put("putt.avgTrip" + suffix, way, [(avg([pt(c) for c in l]), 0, (w,), y, None) for (y, w), l in grp(FP, lambda c: (c["y"], c["who"])).items() if len(l) > 2]); put("putt.avg" + suffix, way, [W(avg([pt(c) for c in l]), 0, [w]) for w, l in grp(FP, lambda c: c["who"]).items() if len(l) > 2])
+        put("putt.onGreens" + suffix, way, [W(avg(v), 0, [w]) for w, l in whos.items() for v in [[h["pu"] for c in l for h in c["h"] if h["gir"] and h["pu"] is not None]] if len(v) > 19])
     # One trip
     fin = {t["y"]: {w: [t["cards"][(n, w)]["tp"] for n in t["own"]] for w in t["names"] if all((n, w) in t["cards"] for n in t["own"])} for t in T}
-    put("trip.toPar", -1, [(sum(v), 0, (w,), y, None) for y, d in fin.items() for w, v in d.items()])
+    put("trip.toPar", -1, [(sum(v), 0, (w,), y, None) for y, d in fin.items() for w, v in d.items()]); put("trip.toParHigh", 1, [(sum(v), 0, (w,), y, None) for y, d in fin.items() for w, v in d.items()])
+    for i, f in (("fewestBirdies", lambda o: o < 0), ("fewestPars", lambda o: o == 0)): put("trip." + i, -1, [(sum(cnt(t["cards"][(n, w)], f) for n in t["own"]), 0, (w,), t["y"], None) for t in T for w in fin[t["y"]]])
     ch = {t["y"]: [w for w in t["names"] if t["place"][w] == 1] for t in T}
     sole = [(t, ch[t["y"]][0]) for t in T if len(ch[t["y"]]) == 1 and ch[t["y"]][0] in fin[t["y"]]]; marg = lambda t, w: sorted(sum(v) for k, v in fin[t["y"]].items() if k != w)[0] - sum(fin[t["y"]][w])
     for i, way in (("margin", 1), ("closest", -1)): put("trip." + i, way, [(marg(t, w), 0, (w,), t["y"], None) for t, w in sole])
@@ -158,27 +166,32 @@ def compute(T):
     rec = lambda l, w: tuple("".join(res(m, w) for m in l).count(x) for x in "wlh"); pc = lambda r: Fr(2 * r[0] + r[2], 2 * sum(r))
     TR = [(t, w, rec(l, w)) for t in T for w in t["names"] for l in [[m for m in t["ms"] if side(m, w) is not None]] if l]
     put("trip.matchPoints", 1, [(r[0] + Fr(r[2], 2), 0, (w,), t["y"], None) for t, w, r in TR]); put("trip.matchRecord", 1, [(pc(r), r[0], (w,), t["y"], None) for t, w, r in TR if sum(r) > 2])
+    put("trip.fewestMatchPoints", -1, [(r[0] + Fr(r[2], 2), 0, (w,), t["y"], None) for t, w, r in TR if sum(r) > 2]); put("trip.matchRecordWorst", -1, [(pc(r), r[1], (w,), t["y"], None) for t, w, r in TR if sum(r) > 2])
     seq = [(l[i], l[i + 1]) for l in tripwho.values() for i in range(len(l) - 1)]; put("trip.improve", 1, [R(b, a["tp"] - b["tp"]) for a, b in seq if a["tp"] > b["tp"]]); put("trip.drop", 1, [R(b, b["tp"] - a["tp"]) for a, b in seq if a["tp"] < b["tp"]])
-    put("trip.steady", -1, [(max(v) - min(v), len(v), (w,), y, None) for (y, w), l in tripwho.items() for v in [[c["tp"] for c in l]] if len(v) > 2])
+    for i, way in (("steady", -1), ("unsteady", 1)): put("trip." + i, way, [(max(v) - min(v), len(v), (w,), y, None) for (y, w), l in tripwho.items() for v in [[c["tp"] for c in l]] if len(v) > 2])
     back = {t["y"]: [sum(fin[t["y"]][w][: k + 1]) - min(sum(v[: k + 1]) for v in fin[t["y"]].values()) for k in range(len(t["own"]) - 1)] for t, w in sole}
     put("trip.comeback", 1, [(max(back[t["y"]]), 0, (w,), t["y"], None) for t, w in sole if max(back[t["y"]]) > 0]); put("trip.championWorst", 1, [R(c, c["tp"]) for t, w in sole for c in [max((t["cards"][(n, w)] for n in t["own"] if t["cards"][(n, w)]["size"] == 18), key=lambda c: c["tp"])]])
     # Career
     put("career.trips", 1, [W(sum(w in t["names"] for t in T), 0, [w]) for w in P]); put("career.rounds", 1, tot(C, lambda c: 1)); put("career.holes", 1, tot(C, lambda c: c["size"])); put("career.strokes", 1, tot(C, lambda c: c["tot"]))
     av = lambda f, need=3: [W(avg([f(c) for c in l]), 0, [w]) for w, l in whos.items() if len(l) >= need]
-    put("career.average", -1, av(lambda c: c["tot"])); put("career.toPar", -1, av(lambda c: c["tp"])); put("career.birdieRate", 1, av(lambda c: cnt(c, lambda o: o < 0)))
-    for p in (3, 4, 5): put(f"career.par{p}", -1, [W(avg(v), 0, [w]) for w, l in whos.items() for v in [[h["s"] for c in l for h in c["h"] if h["par"] == p]] if len(v) > 11])
+    put("career.birdieRate", 1, av(lambda c: cnt(c, lambda o: o < 0))); put("career.doubleRate", 1, av(lambda c: cnt(c, lambda o: o > 1)))
+    for suffix, way in (("", -1), ("Worst", 1)):
+        put("career.average" + suffix, way, av(lambda c: c["tot"])); put("career.toPar" + suffix, way, av(lambda c: c["tp"]))
+        for p in (3, 4, 5): put(f"career.par{p}{suffix}", way, [W(avg(v), 0, [w]) for w, l in whos.items() for v in [[h["s"] for c in l for h in c["h"] if h["par"] == p]] if len(v) > 11])
     for i, f in (("eagles", lambda o: o < -1), ("birdies", lambda o: o < 0), ("pars", lambda o: o == 0), ("bogeys", lambda o: o == 1), ("doubles", lambda o: o > 1)): put("career." + i, 1, tot(C, lambda c, f=f: cnt(c, f)))
     bb = {w: [b["o"] < 0 for c in l for a, b in zip(c["h"], c["h"][1:]) if a["o"] > 0] for w, l in grp(C, lambda c: c["who"]).items()}; put("career.bounceBack", 1, [W(Fr(sum(v), len(v)), 0, [w]) for w, v in bb.items() if len(v) > 9])
     for u in (80, 90): put(f"career.under{u}", 1, tot(F, lambda c, u=u: int(c["tot"] < u)))
     for i, f in (("titles", lambda p, t: p == 1), ("seconds", lambda p, t: p == 2), ("top3", lambda p, t: p < 4), ("last", lambda p, t: p == max(t["place"].values()))): put("career." + i, 1, [W(v, 0, [w]) for w in P for v in [sum(f(t["place"][w], t) for t in T if w in t["place"])] if v])
-    ta = {w: [(t["y"], avg(v)) for t in T for v in [[c["tp"] for c in F if c["y"] == t["y"] and c["who"] == w]] if len(v) > 2] for w in P}; put("career.improved", 1, [(a[1] - b[1], 0, (w,), b[0], None) for w, l in ta.items() for a, b in zip(l, l[1:]) if b[1] < a[1]])
+    ta = {w: [(t["y"], avg(v)) for t in T for v in [[c["tp"] for c in F if c["y"] == t["y"] and c["who"] == w]] if len(v) > 2] for w in P}; put("career.improved", 1, [(a[1] - b[1], 0, (w,), b[0], None) for w, l in ta.items() for a, b in zip(l, l[1:]) if b[1] < a[1]]); put("career.declined", 1, [(b[1] - a[1], 0, (w,), b[0], None) for w, l in ta.items() for a, b in zip(l, l[1:]) if b[1] > a[1]])
     # Matches
     RC = {w: rec(MS[w], w) for w in P}; some = lambda f: [W(v, 0, [w]) for w in P for v in [f(RC[w])] if v]
-    put("match.wins", 1, some(lambda r: r[0])); put("match.losses", 1, some(lambda r: r[1])); put("match.halves", 1, some(lambda r: r[2])); put("match.points", 1, some(lambda r: r[0] + Fr(r[2], 2))); put("match.pct", 1, [W(pc(r), r[0], [w]) for w, r in RC.items() if sum(r) > 4])
-    for i, f in (("singles", "Singles"), ("fourball", "Fourball"), ("altShot", "Alternate Shot")): put("match." + i, 1, [W(pc(r), r[0], [w]) for w in P for r in [rec([m for m in MS[w] if m["f"] == f], w)] if sum(r) > 1])
+    put("match.wins", 1, some(lambda r: r[0])); put("match.losses", 1, some(lambda r: r[1])); put("match.halves", 1, some(lambda r: r[2])); put("match.points", 1, some(lambda r: r[0] + Fr(r[2], 2))); put("match.pct", 1, [W(pc(r), r[0], [w]) for w, r in RC.items() if sum(r) > 4]); put("match.pctWorst", -1, [W(pc(r), r[1], [w]) for w, r in RC.items() if sum(r) > 4])
+    for i, f in (("singles", "Singles"), ("fourball", "Fourball"), ("altShot", "Alternate Shot")):
+        put("match." + i, 1, [W(pc(r), r[0], [w]) for w in P for r in [rec([m for m in MS[w] if m["f"] == f], w)] if sum(r) > 1]); put("match." + i + "Worst", -1, [W(pc(r), r[1], [w]) for w in P for r in [rec([m for m in MS[w] if m["f"] == f], w)] if sum(r) > 1])
     U = [m for m in M if m["up"]]; S = lambda m, win: m["a"] if (m["win"] == 0) == win else m["b"]; MR = lambda m, v, w: (v, 0, tuple(sorted(w)), m["y"], m["r"])
     put("match.biggestWin", 1, [MR(m, m["up"] * 100 + m["left"], S(m, True)) for m in U]); put("match.biggestLoss", 1, [MR(m, m["up"] * 100 + m["left"], S(m, False)) for m in U]); put("match.earliest", 1, [MR(m, m["left"], S(m, True)) for m in U if m["left"]])
     put("match.on18", 1, [W(v, 0, [w]) for w in P for v in [sum(w in S(m, True) for m in U if not m["left"])] if v]); dn = lambda m: max([0] + [-v if m["win"] == 0 else v for v in m["prog"]]); put("match.comeback", 1, [MR(m, dn(m), S(m, True)) for m in M if m["prog"] and m["win"] != "halved" and dn(m)])
+    put("match.lostOn18", 1, [W(v, 0, [w]) for w in P for v in [sum(w in S(m, False) for m in U if not m["left"])] if v]); put("match.blownLead", 1, [MR(m, dn(m), S(m, False)) for m in M if m["prog"] and m["win"] != "halved" and dn(m)])
     # Partners and rivals
     pairs = defaultdict(list)
     for m in M:
@@ -197,7 +210,7 @@ def compute(T):
     put("team.points", 1, [(t["tots"][s] / sum(t["tots"]), 0, tm(t, s), t["y"], None) for t in T for s in (0, 1)]); gap = lambda t: abs(t["tots"][0] - t["tots"][1]) / sum(t["tots"]); put("team.biggest", 1, [(gap(t), 0, tm(t, t["win"]), t["y"], None) for t in TW]); put("team.closest", -1, [(gap(t), 0, tm(t, t["win"]) if t["win"] is not None else tuple(sorted(t["tn"])), t["y"], None) for t in T])
     low = {t["y"]: min(sum((t["tp"][r][t["win"]] - t["tp"][r][1 - t["win"]] for r in sorted(t["tp"])[:k]), Fr(0)) for k in range(len(t["tp"]) + 1)) for t in TW}; put("team.comeback", 1, [(-low[t["y"]] / sum(t["tots"]), 0, tm(t, t["win"]), t["y"], None) for t in TW if low[t["y"]] < 0])
     nm = lambda t, r: sum(m["r"] == r for m in t["ms"]); put("team.session", 1, [(abs(p[0] - p[1]) / Fr(p[0] + p[1]), nm(t, r), tm(t, int(p[1] > p[0])), t["y"], r) for t in T for r, p in t["tp"].items() if nm(t, r) > 1 and p[0] != p[1]])
-    sh = lambda f: [MR(m, sum(v) - sum(m["pars"]), w) for m in M if m["f"] == f and m["A"] for v, w in ((m["A"], m["a"]), (m["B"], m["b"]))]; put("team.bestBall", -1, sh("Fourball")); put("team.altShot", -1, sh("Alternate Shot"))
+    sh = lambda f: [MR(m, sum(v) - sum(m["pars"]), w) for m in M if m["f"] == f and m["A"] for v, w in ((m["A"], m["a"]), (m["B"], m["b"]))]; put("team.bestBall", -1, sh("Fourball")); put("team.altShot", -1, sh("Alternate Shot")); put("team.bestBallHigh", 1, sh("Fourball")); put("team.altShotHigh", 1, sh("Alternate Shot"))
     # Courses and field
     K = grp(F, lambda c: c["k"]); put("course.low", 0, [(lo, 0, tuple(sorted({c["who"] for c in l if c["tot"] == lo})), None, None) for l in K.values() for lo in [min(c["tot"] for c in l)]])
     ka = [W(avg([c["tp"] for c in l])) for l in K.values() if len(l) > 3]; put("course.hardest", 1, ka); put("course.easiest", -1, ka); rk = defaultdict(int)
@@ -206,8 +219,8 @@ def compute(T):
     put("course.most", 1, [W(v) for v in rk.values()]); st = defaultdict(list)
     for c in C:
         for i in range(c["size"] - 2): st[(c["k"], i)].append(sum(h["o"] for h in c["h"][i:i + 3]))
-    sa = [W(avg(v)) for v in st.values() if len(v) > 3]; put("course.hardStretch", 1, sa); put("course.easyStretch", -1, sa); put("course.owned", -1, [W(avg(v), len(v), [w]) for l in K.values() for w in {c["who"] for c in l} for v in [[c["tp"] for c in l if c["who"] == w]] if len(v) > 1])
-    FL = [(y, r, l) for (y, r), l in grp(F, lambda c: (c["y"], c["r"])).items() if len(l) > 3]; fr = lambda f: [(f(l), 0, (), y, r) for y, r, l in FL]; put("field.best", -1, fr(lambda l: avg([c["tp"] for c in l]))); put("field.worst", 1, fr(lambda l: avg([c["tp"] for c in l]))); put("field.birdies", 1, fr(lambda l: sum(cnt(c, lambda o: o < 0) for c in l)))
+    sa = [W(avg(v)) for v in st.values() if len(v) > 3]; put("course.hardStretch", 1, sa); put("course.easyStretch", -1, sa); co = [W(avg(v), len(v), [w]) for l in K.values() for w in {c["who"] for c in l} for v in [[c["tp"] for c in l if c["who"] == w]] if len(v) > 1]; put("course.owned", -1, co); put("course.ownedWorst", 1, co)
+    FL = [(y, r, l) for (y, r), l in grp(F, lambda c: (c["y"], c["r"])).items() if len(l) > 3]; fr = lambda f: [(f(l), 0, (), y, r) for y, r, l in FL]; put("field.best", -1, fr(lambda l: avg([c["tp"] for c in l]))); put("field.worst", 1, fr(lambda l: avg([c["tp"] for c in l]))); put("field.birdies", 1, fr(lambda l: sum(cnt(c, lambda o: o < 0) for c in l))); put("field.doubles", 1, fr(lambda l: sum(cnt(c, lambda o: o > 1) for c in l)))
     put("field.tied", 1, [(len(w), 0, tuple(sorted(w)), y, r) for y, r, l in FL for w in [[c["who"] for c in l if c["tot"] == min(d["tot"] for d in l)]] if len(w) > 1])
     # Milestones
     ft = lambda i, rows: put("feat." + i, 0, rows); fh = lambda i, f: ft(i, [R(c, 1) for c, h in X if f(h)]); fc = lambda i, f, L=F: ft(i, [R(c, 1) for c in L if f(c)]); ov = lambda c: [h["o"] for h in c["h"]]

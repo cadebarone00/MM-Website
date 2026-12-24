@@ -35,7 +35,7 @@ export function ImportedTrip({ data }: { data: ImportedTripData }) {
         // Stats under each match (owner 2026-12-17): on when the import kept any stats; per round as recorded.
         playerStats={!!view.tripStats} predict={{ on: false, off: [] }} games={null} spectator tripStats={view.tripStats ?? undefined} countingRounds={view.countingRounds}
         // The teams' colors picked when importing (owner 2026-12-14).
-        setup={{ ...(view.teamColors ? { teamColors: view.teamColors } : {}), ...(view.roundStats ? { roundStats: view.roundStats } : {}) }} />
+        setup={{ ...(view.teamColors ? { teamColors: view.teamColors } : {}), ...(view.teamNames ? { teamNames: view.teamNames } : {}), ...(view.roundStats ? { roundStats: view.roundStats } : {}) }} />
         : <Text style={styles.muted}>This past trip's results couldn't be loaded. Pull down on Golf Trips and open it again.</Text>}
     </TripPlayerLive.Provider></View>
   );

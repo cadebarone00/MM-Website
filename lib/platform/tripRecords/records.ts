@@ -73,14 +73,24 @@ export function tripRecords(input: RecTrip[]): TripRecord[] {
   const R = "Round";
   rank(R, "round.low", "Lowest Round", "low", perCard(full, (c, hs) => on(c, strokes(hs), String(strokes(hs)))));
   rank(R, "round.toPar", "Lowest To Par", "low", perCard(full, (c, hs) => on(c, over(hs), toParText(over(hs)))));
-  if (cards.some((c) => c.handicap !== null)) rank(R, "round.net", "Lowest Net Round", "low", perCard(full, (c, hs) => c.handicap === null ? null : on(c, strokes(hs) - c.handicap, String(strokes(hs) - c.handicap))));
+  // Each record's opposite (owner 2026-12-23): the same cards and rule, sorted the other way.
+  rank(R, "round.toParHigh", "Highest To Par", "high", perCard(full, (c, hs) => on(c, over(hs), toParText(over(hs)))));
+  const net = (c: RecCard, hs: Scored[]) => c.handicap === null ? null : on(c, strokes(hs) - c.handicap, String(strokes(hs) - c.handicap));
+  if (cards.some((c) => c.handicap !== null)) { rank(R, "round.net", "Lowest Net Round", "low", perCard(full, net)); rank(R, "round.netHigh", "Highest Net Round", "high", perCard(full, net)); }
   const front = (hs: Scored[]) => hs.filter((h) => h.n <= 9), back = (hs: Scored[]) => hs.filter((h) => h.n > 9);
-  rank(R, "round.front", "Lowest Front Nine", "low", perCard(full, (c, hs) => on(c, strokes(front(hs)), String(strokes(front(hs))), front(hs))));
-  rank(R, "round.back", "Lowest Back Nine", "low", perCard(full, (c, hs) => on(c, strokes(back(hs)), String(strokes(back(hs))), back(hs))));
-  rank(R, "round.nineHole", "Lowest 9-Hole Round", "low", perCard(cards.filter((c) => c.size === 9 && complete(c)), (c, hs) => on(c, over(hs), `${strokes(hs)} (${toParText(over(hs))})`)));
+  const frontRow = (c: RecCard, hs: Scored[]) => on(c, strokes(front(hs)), String(strokes(front(hs))), front(hs)), backRow = (c: RecCard, hs: Scored[]) => on(c, strokes(back(hs)), String(strokes(back(hs))), back(hs));
+  rank(R, "round.front", "Lowest Front Nine", "low", perCard(full, frontRow));
+  rank(R, "round.frontHigh", "Highest Front Nine", "high", perCard(full, frontRow));
+  rank(R, "round.back", "Lowest Back Nine", "low", perCard(full, backRow));
+  rank(R, "round.backHigh", "Highest Back Nine", "high", perCard(full, backRow));
+  const nines_ = cards.filter((c) => c.size === 9 && complete(c)), nineRow = (c: RecCard, hs: Scored[]) => on(c, over(hs), `${strokes(hs)} (${toParText(over(hs))})`);
+  rank(R, "round.nineHole", "Lowest 9-Hole Round", "low", perCard(nines_, nineRow));
+  rank(R, "round.nineHoleHigh", "Highest 9-Hole Round", "high", perCard(nines_, nineRow));
   rank(R, "round.high", "Highest Round", "high", perCard(full, (c, hs) => on(c, strokes(hs), String(strokes(hs)))));
   rank(R, "round.birdies", "Most Birdies", "high", perCard(full, count(birdie)));
+  rank(R, "round.fewestBirdies", "Fewest Birdies", "low", perCard(full, count(birdie)));
   rank(R, "round.pars", "Most Pars", "high", perCard(full, count((h) => d(h) === 0)));
+  rank(R, "round.fewestPars", "Fewest Pars", "low", perCard(full, count((h) => d(h) === 0)));
   rank(R, "round.bogeys", "Most Bogeys", "high", perCard(full, count(bogey)));
   rank(R, "round.fewestBogeys", "Fewest Bogeys or Worse", "low", perCard(full, count((h) => d(h) >= 1)));
   rank(R, "round.doubles", "Most Doubles or Worse", "high", perCard(full, count(double)));
@@ -90,21 +100,30 @@ export function tripRecords(input: RecTrip[]): TripRecord[] {
   rank(R, "round.comeback", "Best Back Nine Turnaround", "high", perCard(full, (c, hs) => swing(hs) > 0 ? on(c, swing(hs), nines(hs)) : null));
   rank(R, "round.collapse", "Biggest Back Nine Collapse", "high", perCard(full, (c, hs) => swing(hs) < 0 ? on(c, -swing(hs), nines(hs)) : null));
   const lowRun = (size: number) => (c: RecCard, hs: Scored[]) => { let best: Scored[] = []; for (let i = 0; i + size <= hs.length; i++) { const part = hs.slice(i, i + size); if (!best.length || over(part) < over(best)) best = part; } return best.length ? on(c, over(best), toParText(over(best)), best) : null; };
-  rank(R, "round.start", "Best Start, First 3 Holes", "low", perCard(full, (c, hs) => on(c, over(hs.slice(0, 3)), toParText(over(hs.slice(0, 3))), hs.slice(0, 3))));
-  rank(R, "round.finish", "Best Finish, Last 3 Holes", "low", perCard(full, (c, hs) => on(c, over(hs.slice(-3)), toParText(over(hs.slice(-3))), hs.slice(-3))));
+  const highRun = (size: number) => (c: RecCard, hs: Scored[]) => { let worst: Scored[] = []; for (let i = 0; i + size <= hs.length; i++) { const part = hs.slice(i, i + size); if (!worst.length || over(part) > over(worst)) worst = part; } return worst.length ? on(c, over(worst), toParText(over(worst)), worst) : null; };
+  const first3 = (c: RecCard, hs: Scored[]) => on(c, over(hs.slice(0, 3)), toParText(over(hs.slice(0, 3))), hs.slice(0, 3)), last3 = (c: RecCard, hs: Scored[]) => on(c, over(hs.slice(-3)), toParText(over(hs.slice(-3))), hs.slice(-3));
+  rank(R, "round.start", "Best Start, First 3 Holes", "low", perCard(full, first3));
+  rank(R, "round.startWorst", "Worst Start, First 3 Holes", "high", perCard(full, first3));
+  rank(R, "round.finish", "Best Finish, Last 3 Holes", "low", perCard(full, last3));
+  rank(R, "round.finishWorst", "Worst Finish, Last 3 Holes", "high", perCard(full, last3));
   rank(R, "round.stretch3", "Best 3-Hole Stretch", "low", perCard(full, lowRun(3)));
+  rank(R, "round.stretch3Worst", "Worst 3-Hole Stretch", "high", perCard(full, highRun(3)));
   rank(R, "round.stretch6", "Best 6-Hole Stretch", "low", perCard(full, lowRun(6)));
+  rank(R, "round.stretch6Worst", "Worst 6-Hole Stretch", "high", perCard(full, highRun(6)));
   const kinds = (hs: Scored[]) => new Set(hs.map((h) => h.strokes)).size;
   rank(R, "round.fewestKinds", "Fewest Different Scores on a Card", "low", perCard(full, (c, hs) => on(c, kinds(hs), String(kinds(hs)))));
   rank(R, "round.mostKinds", "Most Different Scores on a Card", "high", perCard(full, (c, hs) => on(c, kinds(hs), String(kinds(hs)))));
-  for (const par of [3, 4, 5]) rank(R, `round.par${par}s`, `Best on Par ${par}s`, "low", perCard(full, (c, hs) => { const got = hs.filter((h) => h.par === par); return got.length >= 2 ? on(c, over(got), toParText(over(got)), got) : null; }));
+  for (const par of [3, 4, 5]) for (const [way, id, name] of [["low", `round.par${par}s`, `Best on Par ${par}s`], ["high", `round.par${par}sWorst`, `Worst on Par ${par}s`]] as const)
+    rank(R, id, name, way, perCard(full, (c, hs) => { const got = hs.filter((h) => h.par === par); return got.length >= 2 ? on(c, over(got), toParText(over(got)), got) : null; }));
 
   // ---------------------------------------------------------------- Holes
   const H = "Holes";
   const holesOf = cards.flatMap((c) => scored(c).map((h) => ({ c, h })));
-  for (const par of [3, 4, 5]) rank(H, `hole.low${par}`, `Lowest Score on a Par ${par}`, "low", holesOf.filter((x) => x.h.par === par).map(({ c, h }) => on(c, h.strokes, String(h.strokes), [h])));
+  for (const par of [3, 4, 5]) for (const [way, id, name] of [["low", `hole.low${par}`, `Lowest Score on a Par ${par}`], ["high", `hole.high${par}`, `Highest Score on a Par ${par}`]] as const)
+    rank(H, id, name, way, holesOf.filter((x) => x.h.par === par).map(({ c, h }) => on(c, h.strokes, String(h.strokes), [h])));
   rank(H, "hole.high", "Highest Score on a Hole", "high", holesOf.map(({ c, h }) => on(c, h.strokes, String(h.strokes), [h])));
   rank(H, "hole.blowup", "Biggest Blow-Up To Par", "high", holesOf.filter((x) => d(x.h) > 0).map(({ c, h }) => on(c, d(h), toParText(d(h)), [h])));
+  rank(H, "hole.bestToPar", "Best Score To Par on a Hole", "low", holesOf.filter((x) => d(x.h) < 0).map(({ c, h }) => on(c, d(h), toParText(d(h)), [h])));
   const spots = [...by(holesOf, ({ c, h }) => `${c.courseKey}#${h.n}#${h.par}`).values()];
   const spot = (list: typeof holesOf, value: number, text: string, sub?: number): RecordRow => ({ value, text, who: [], course: list[0].c.course, holes: [list[0].h.n], cards: list.map((x) => x.c.id), ...(sub === undefined ? {} : { sub }) });
   const mean = (list: typeof holesOf) => sum(list.map((x) => d(x.h))) / list.length;
@@ -113,8 +132,10 @@ export function tripRecords(input: RecTrip[]): TripRecord[] {
   rank(H, "hole.easiest", "Easiest Hole", "low", played4.map((l) => spot(l, mean(l), avgPar(mean(l)))));
   rank(H, "hole.mostBirdied", "Most Birdied Hole", "high", spots.flatMap((l) => { const n = l.filter((x) => birdie(x.h)).length; return n ? [spot(l, n, String(n))] : []; }));
   rank(H, "hole.neverBirdied", "Never Birdied", "high", spots.filter((l) => l.length >= 8 && !l.some((x) => birdie(x.h))).map((l) => ({ ...spot(l, l.length, `0/${l.length}`), cards: undefined })));
-  rank(H, "hole.owned", "Best Average on One Hole", "low", spots.flatMap((l) => [...by(l, (x) => x.c.who)].filter(([, mine]) => mine.length >= 2)
-    .map(([who, mine]) => ({ ...spot(mine, mean(mine), avgPar(mean(mine)), mine.length), who: [who], cards: mine.map((x) => x.c.id) }))));
+  const ownedHoles = spots.flatMap((l) => [...by(l, (x) => x.c.who)].filter(([, mine]) => mine.length >= 2)
+    .map(([who, mine]) => ({ ...spot(mine, mean(mine), avgPar(mean(mine)), mine.length), who: [who], cards: mine.map((x) => x.c.id) })));
+  rank(H, "hole.owned", "Best Average on One Hole", "low", ownedHoles);
+  rank(H, "hole.ownedWorst", "Worst Average on One Hole", "high", ownedHoles);
 
   // ---------------------------------------------------------------- Streaks (inside a round, then across a trip's rounds)
   const S = "Streaks";
@@ -127,6 +148,11 @@ export function tripRecords(input: RecTrip[]): TripRecord[] {
     ["onePutts", "1-Putts or Better in a Row", (h) => h.putts === null ? null : h.putts <= 1],
     ["fairways", "Fairways in a Row", (h) => h.par !== null && h.par <= 3 ? "skip" : h.fairway === null ? null : h.fairway === "center"],
     ["greens", "Greens in a Row", (h) => h.gir],
+    // The opposites: the bad thing in a row, stopping the same way as its partner.
+    ["doubles", "Doubles or Worse in a Row", on_((v) => v >= 2)], ["noBirdie", "Holes Without a Birdie", on_((v) => v >= 0)],
+    ["threePutts", "3-Putts or Worse in a Row", (h) => h.putts === null ? null : h.putts >= 3],
+    ["fairwaysMissed", "Fairways Missed in a Row", (h) => h.par !== null && h.par <= 3 ? "skip" : h.fairway === null ? null : h.fairway !== "center"],
+    ["greensMissed", "Greens Missed in a Row", (h) => h.gir === null ? null : !h.gir],
   ];
   const longest = (list: RecCard[], test: Test) => {
     let best: { c: RecCard; h: RecHole }[] = [], run: typeof best = [];
@@ -143,10 +169,12 @@ export function tripRecords(input: RecTrip[]): TripRecord[] {
   const sideIn = (m: RecMatch, who: Person): Side | null => m.sides[0].includes(who) ? 0 : m.sides[1].includes(who) ? 1 : null;
   const resultFor = (m: RecMatch, who: Person) => m.winner === "halved" ? "h" : m.winner === sideIn(m, who) ? "w" : "l";
   const matchesOf = new Map(people.map((who) => [who, matches.filter((m) => sideIn(m, who) !== null)]));
-  for (const [key, name, ok] of [["won", "Matches Won in a Row", "w"], ["unbeaten", "Matches Unbeaten in a Row", "wh"], ["lost", "Matches Lost in a Row", "l"]] as const)
+  for (const [key, name, ok] of [["won", "Matches Won in a Row", "w"], ["unbeaten", "Matches Unbeaten in a Row", "wh"], ["lost", "Matches Lost in a Row", "l"], ["winless", "Matches Without a Win in a Row", "lh"]] as const)
     rank(S, `streak.${key}`, name, "high", people.map((who) => { const run = runOf(matchesOf.get(who)!, (m) => ok.includes(resultFor(m, who))); return run.length >= 2 ? { value: run.length, text: String(run.length), who: [who], matches: run.map((m) => m.id) } : null; }));
   const wonTeam = (t: RecTrip, who: Person) => !!t.teams && (t.teams.winner === 0 || t.teams.winner === 1) && t.sideOf[who] === t.teams.winner;
-  rank(S, "streak.teamYears", "Years in a Row on the Winning Team", "high", people.map((who) => { const run = runOf(over_, (t) => wonTeam(t, who)); return run.length ? { value: run.length, text: String(run.length), who: [who], parts: run.map((t) => ({ trip: t.id, text: t.teams!.names[t.sideOf[who]!] })) } : null; }));
+  const lostTeam = (t: RecTrip, who: Person) => !!t.teams && (t.teams.winner === 0 || t.teams.winner === 1) && (t.sideOf[who] === 0 || t.sideOf[who] === 1) && t.sideOf[who] !== t.teams.winner;
+  for (const [id, name, ok] of [["streak.teamYears", "Years in a Row on the Winning Team", wonTeam], ["streak.teamYearsLost", "Years in a Row on the Losing Team", lostTeam]] as const)
+    rank(S, id, name, "high", people.map((who) => { const run = runOf(over_, (t) => ok(t, who)); return run.length ? { value: run.length, text: String(run.length), who: [who], parts: run.map((t) => ({ trip: t.id, text: t.teams!.names[t.sideOf[who]!] })) } : null; }));
 
   // ---------------------------------------------------------------- shared career / one-trip numbers
   type Part = [number, number]; // [amount, out of]; out of 0 = nothing tracked
@@ -174,15 +202,21 @@ export function tripRecords(input: RecTrip[]): TripRecord[] {
   const fwPart = (c: RecCard): Part => { const known = drives(c).filter((h) => h.fairway !== null); return [known.filter((h) => h.fairway === "center").length, known.length]; };
   const girPart = (c: RecCard): Part => { const known = c.holes.filter((h) => h.gir !== null); return [known.filter((h) => h.gir).length, known.length]; };
   perTrip(T, "tee.fairwayPctTrip", "Best Fairway %, Trip", "high", full, 3, fwPart, pct);
+  perTrip(T, "tee.fairwayPctTripWorst", "Worst Fairway %, Trip", "low", full, 3, fwPart, pct);
   career(T, "tee.fairwayPct", "Best Fairway %, Career", "high", full, 40, fwPart, pct, true);
+  career(T, "tee.fairwayPctWorst", "Worst Fairway %, Career", "low", full, 40, fwPart, pct, true);
   perTrip(T, "tee.greenPctTrip", "Best Greens %, Trip", "high", full, 3, girPart, pct);
+  perTrip(T, "tee.greenPctTripWorst", "Worst Greens %, Trip", "low", full, 3, girPart, pct);
   career(T, "tee.greenPct", "Best Greens %, Career", "high", full, 54, girPart, pct, true);
+  career(T, "tee.greenPctWorst", "Worst Greens %, Career", "low", full, 54, girPart, pct, true);
   // Older trips saved only hit or missed, not the side: these show once a trip has tracked it.
   if (full.some((c) => drives(c).some((h) => h.fairway === "left" || h.fairway === "right"))) for (const side of ["left", "right"] as const) rank(T, `tee.miss${side}`, side === "left" ? "Most Drives Missed Left" : "Most Drives Missed Right", "high", allDrives.map((c) => { const miss = drives(c).filter((h) => h.fairway === side); return miss.length ? on(c, miss.length, String(miss.length), miss) : null; }));
   rank(T, "tee.grinder", "Best Round With Under 5 Greens", "low", allGreens.filter((c) => greens(c).length < 5).map((c) => on(c, strokes(scored(c)), `${strokes(scored(c))} (${greens(c).length} greens)`)));
   const missed = (c: RecCard) => scored(c).filter((h) => h.gir === false);
   rank(T, "tee.scrambles", "Most Up and Downs", "high", allGreens.map((c) => { const saved = missed(c).filter(parOrBetter); return saved.length ? on(c, saved.length, `${saved.length} of ${missed(c).length}`, saved) : null; }));
-  career(T, "tee.scramblePct", "Best Scrambling %, Career", "high", full, 20, (c) => [missed(c).filter(parOrBetter).length, missed(c).length], pct, true);
+  const scramble = (c: RecCard): Part => [missed(c).filter(parOrBetter).length, missed(c).length];
+  career(T, "tee.scramblePct", "Best Scrambling %, Career", "high", full, 20, scramble, pct, true);
+  career(T, "tee.scramblePctWorst", "Worst Scrambling %, Career", "low", full, 20, scramble, pct, true);
 
   // ---------------------------------------------------------------- Putting
   const P = "Putting";
@@ -196,9 +230,13 @@ export function tripRecords(input: RecTrip[]): TripRecord[] {
   rank(P, "putt.hole", "Most Putts on One Hole", "high", cards.flatMap((c) => c.holes.filter((h) => h.putts !== null && h.putts >= 3).map((h) => on(c, h.putts!, String(h.putts), [h]))));
   career(P, "putt.zeros", "Most Holes With No Putt, Career", "high", cards, 0, (c) => [c.holes.filter((h) => h.putts === 0).length, 0], whole, false);
   career(P, "putt.cleanRounds", "Most Rounds With No 3-Putt, Career", "high", putted, 0, (c) => [c.holes.every((h) => h.putts! <= 2) ? 1 : 0, 0], whole, false);
-  perTrip(P, "putt.avgTrip", "Best Putting Average, Trip", "low", putted, 3, (c) => [putts(c), 1], one);
-  career(P, "putt.avg", "Best Putting Average, Career", "low", putted, 3, (c) => [putts(c), 1], one, true);
-  career(P, "putt.onGreens", "Best Putting on Greens Hit, Career", "low", full, 20, (c) => { const list = c.holes.filter((h) => h.gir && h.putts !== null); return [sum(list.map((h) => h.putts!)), list.length]; }, (v) => v.toFixed(2), true);
+  const perRound = (c: RecCard): Part => [putts(c), 1], onGreen = (c: RecCard): Part => { const list = c.holes.filter((h) => h.gir && h.putts !== null); return [sum(list.map((h) => h.putts!)), list.length]; };
+  perTrip(P, "putt.avgTrip", "Best Putting Average, Trip", "low", putted, 3, perRound, one);
+  perTrip(P, "putt.avgTripWorst", "Worst Putting Average, Trip", "high", putted, 3, perRound, one);
+  career(P, "putt.avg", "Best Putting Average, Career", "low", putted, 3, perRound, one, true);
+  career(P, "putt.avgWorst", "Worst Putting Average, Career", "high", putted, 3, perRound, one, true);
+  career(P, "putt.onGreens", "Best Putting on Greens Hit, Career", "low", full, 20, onGreen, (v) => v.toFixed(2), true);
+  career(P, "putt.onGreensWorst", "Worst Putting on Greens Hit, Career", "high", full, 20, onGreen, (v) => v.toFixed(2), true);
 
   // ---------------------------------------------------------------- One Trip
   const O = "One Trip";
@@ -211,6 +249,10 @@ export function tripRecords(input: RecTrip[]): TripRecord[] {
   const runs = [...finishers.values()].flat();
   const trip = (r: { t: RecTrip; who: Person }, value: number, text: string, list?: RecCard[]): RecordRow => ({ value, text, who: [r.who], trip: r.t.id, ...(list ? { cards: list.map((c) => c.id) } : {}) });
   rank(O, "trip.toPar", "Lowest Trip To Par", "low", runs.map((r) => trip(r, r.toPar, toParText(r.toPar), r.cards)));
+  rank(O, "trip.toParHigh", "Highest Trip To Par", "high", runs.map((r) => trip(r, r.toPar, toParText(r.toPar), r.cards)));
+  // Fewest needs a whole trip, so only finishers count (else a player who left after one round would "win").
+  for (const [id, name, pick] of [["trip.fewestBirdies", "Fewest Birdies", birdie], ["trip.fewestPars", "Fewest Pars", (h: Scored) => d(h) === 0]] as const)
+    rank(O, id, name, "low", runs.map((r) => { const n = sum(r.cards.map((c) => scored(c).filter(pick).length)); return trip(r, n, String(n), r.cards); }));
   const championsOf = (t: RecTrip) => t.places ? t.people.filter((p) => t.places![p] === 1) : [];
   const titles = over_.flatMap((t) => { const c = championsOf(t), who = c.length === 1 && t.grossTitle ? finishers.get(t.id)!.find((r) => r.who === c[0]) : undefined; const rest = finishers.get(t.id)!.filter((r) => r.who !== c[0]); return who && rest.length ? [{ ...who, win: Math.min(...rest.map((r) => r.toPar)) - who.toPar }] : []; });
   rank(O, "trip.margin", "Biggest Winning Margin", "high", titles.map((w) => trip(w, w.win, `${w.win} Shots`)));
@@ -221,12 +263,16 @@ export function tripRecords(input: RecTrip[]): TripRecord[] {
   const wl = (list: RecMatch[], who: Person): WL => ({ w: list.filter((m) => resultFor(m, who) === "w").length, l: list.filter((m) => resultFor(m, who) === "l").length, h: list.filter((m) => resultFor(m, who) === "h").length });
   const inTrip = trips.flatMap((t) => t.people.flatMap((who) => { const list = matchesOf.get(who)!.filter((m) => m.trip === t.id); return list.length ? [{ t, who, n: list.length, r: wl(list, who), ids: list.map((m) => m.id) }] : []; }));
   rank(O, "trip.matchPoints", "Most Match Points", "high", inTrip.map((x) => ({ ...trip(x, x.r.w + x.r.h / 2, `${x.r.w + x.r.h / 2}`), matches: x.ids })));
+  rank(O, "trip.fewestMatchPoints", "Fewest Match Points", "low", inTrip.filter((x) => x.n >= 3).map((x) => ({ ...trip(x, x.r.w + x.r.h / 2, `${x.r.w + x.r.h / 2}`), matches: x.ids })));
   rank(O, "trip.matchRecord", "Best Match Record", "high", inTrip.filter((x) => x.n >= 3).map((x) => ({ ...trip(x, wlPct(x.r), wlText(x.r)), sub: x.r.w, matches: x.ids })));
+  rank(O, "trip.matchRecordWorst", "Worst Match Record", "low", inTrip.filter((x) => x.n >= 3).map((x) => ({ ...trip(x, wlPct(x.r), wlText(x.r)), sub: x.r.l, matches: x.ids })));
   const eighteens = [...by(full, (c) => `${c.trip}|${c.who}`).values()];
   const jump = (way: 1 | -1) => eighteens.flatMap((l) => l.slice(1).map((c, i) => { const was = over(scored(l[i])), now = over(scored(c)), by_ = (was - now) * way; return by_ > 0 ? { ...on(c, by_, `${toParText(was)} to ${toParText(now)}`), cards: [l[i].id, c.id] } : null; }));
   rank(O, "trip.improve", "Biggest Round to Round Improvement", "high", jump(1));
   rank(O, "trip.drop", "Biggest Round to Round Drop", "high", jump(-1));
-  rank(O, "trip.steady", "Most Consistent", "low", eighteens.filter((l) => l.length >= 3).map((l) => { const v = l.map((c) => over(scored(c))), gap = Math.max(...v) - Math.min(...v); return { value: gap, text: `${toParText(Math.min(...v))} to ${toParText(Math.max(...v))}`, who: [l[0].who], trip: l[0].trip, sub: l.length, cards: l.map((c) => c.id) }; }));
+  const spread = eighteens.filter((l) => l.length >= 3).map((l) => { const v = l.map((c) => over(scored(c))), gap = Math.max(...v) - Math.min(...v); return { value: gap, text: `${toParText(Math.min(...v))} to ${toParText(Math.max(...v))}`, who: [l[0].who], trip: l[0].trip, sub: l.length, cards: l.map((c) => c.id) }; });
+  rank(O, "trip.steady", "Most Consistent", "low", spread);
+  rank(O, "trip.unsteady", "Least Consistent", "high", spread);
   /** A champion's shots behind the leader after each round but the last (finishers only). */
   const behind = (w: (typeof titles)[number]) => w.cards.slice(0, -1).map((_, k) => { const total = (r: Run) => sum(r.cards.slice(0, k + 1).map((c) => over(scored(c)))); return total(w) - Math.min(...finishers.get(w.t.id)!.map(total)); });
   rank(O, "trip.comeback", "Biggest Comeback by a Champion", "high", titles.map((w) => { const most = Math.max(...behind(w)); return most > 0 ? trip(w, most, `${most} Back`) : null; }));
@@ -240,9 +286,12 @@ export function tripRecords(input: RecTrip[]): TripRecord[] {
   career(C, "career.rounds", "Most Rounds", "high", cards, 0, () => [1, 0], whole, false);
   career(C, "career.holes", "Most Holes", "high", cards, 0, (c) => [scored(c).length, 0], whole, false);
   career(C, "career.strokes", "Most Strokes", "high", cards, 0, (c) => [strokes(scored(c)), 0], whole, false);
-  career(C, "career.average", "Best Scoring Average", "low", full, 3, (c) => [strokes(scored(c)), 1], one, true);
-  career(C, "career.toPar", "Best Average To Par", "low", full, 3, (c) => [over(scored(c)), 1], (v) => v > 0 ? `+${v.toFixed(1)}` : v.toFixed(1), true);
-  for (const par of [3, 4, 5]) career(C, `career.par${par}`, `Best Par ${par} Average`, "low", full, 12, (c) => { const list = scored(c).filter((h) => h.par === par); return [strokes(list), list.length]; }, (v) => v.toFixed(2), true);
+  const toParAvg = (v: number) => v > 0 ? `+${v.toFixed(1)}` : v.toFixed(1);
+  for (const [suffix, best, way] of [["", "Best", "low"], ["Worst", "Worst", "high"]] as const) {
+    career(C, `career.average${suffix}`, `${best} Scoring Average`, way, full, 3, (c) => [strokes(scored(c)), 1], one, true);
+    career(C, `career.toPar${suffix}`, `${best} Average To Par`, way, full, 3, (c) => [over(scored(c)), 1], toParAvg, true);
+    for (const par of [3, 4, 5]) career(C, `career.par${par}${suffix}`, `${best} Par ${par} Average`, way, full, 12, (c) => { const list = scored(c).filter((h) => h.par === par); return [strokes(list), list.length]; }, (v) => v.toFixed(2), true);
+  }
   const careerCount = (id: string, name: string, pick: (h: Scored) => boolean) => career(C, id, name, "high", cards, 0, (c) => [scored(c).filter(pick).length, 0], whole, false);
   careerCount("career.eagles", "Most Eagles", (h) => d(h) <= -2);
   careerCount("career.birdies", "Most Birdies", birdie);
@@ -250,6 +299,7 @@ export function tripRecords(input: RecTrip[]): TripRecord[] {
   careerCount("career.bogeys", "Most Bogeys", bogey);
   careerCount("career.doubles", "Most Doubles or Worse", double);
   career(C, "career.birdieRate", "Birdies per Round", "high", full, 3, (c) => [scored(c).filter(birdie).length, 1], (v) => v.toFixed(2), true);
+  career(C, "career.doubleRate", "Doubles or Worse per Round", "high", full, 3, (c) => [scored(c).filter(double).length, 1], (v) => v.toFixed(2), true);
   career(C, "career.bounceBack", "Best Bounce Back %", "high", cards, 10, (c) => { let chances = 0, backs = 0; c.holes.forEach((h, i) => { const a = got(h), b = c.holes[i + 1] ? got(c.holes[i + 1]) : null; if (a !== null && b !== null && a >= 1) { chances++; if (b <= -1) backs++; } }); return [backs, chances]; }, pct, true);
   for (const under of [80, 90]) career(C, `career.under${under}`, `Most Rounds Under ${under}`, "high", full, 0, (c) => [strokes(scored(c)) < under ? 1 : 0, 0], whole, false);
   const placed = (id: string, name: string, ok: (place: number, t: RecTrip) => boolean) => simple(id, name, "high", (who) => { const list = over_.filter((t) => t.places?.[who] !== undefined && ok(t.places[who], t)); return list.length ? { ...many(list.length, who)!, parts: list.map((t) => ({ trip: t.id, text: `#${t.places![who]}` })) } : null; });
@@ -258,7 +308,10 @@ export function tripRecords(input: RecTrip[]): TripRecord[] {
   placed("career.top3", "Most Top 3 Finishes", (p) => p <= 3);
   placed("career.last", "Most Last Places", (p, t) => p > 1 && p === Math.max(...Object.values(t.places!)));
   const tripAvg = (t: RecTrip, who: Person) => { const l = t.cards.filter((c) => c.who === who && full18(c)); return l.length >= 3 ? sum(l.map((c) => over(scored(c)))) / l.length : null; };
-  rank(C, "career.improved", "Most Improved Trip to Trip", "high", people.flatMap((who) => { const list = trips.flatMap((t) => { const avg = tripAvg(t, who); return avg === null ? [] : [{ t, avg }]; }); return list.slice(1).map(({ t, avg }, i) => avg < list[i].avg ? { value: list[i].avg - avg, text: `${(list[i].avg - avg).toFixed(1)} Shots`, who: [who], trip: t.id, parts: [list[i], { t, avg }].map((x) => ({ trip: x.t.id, text: `+${x.avg.toFixed(1)}`.replace("+-", "-") })) } : null); }));
+  /** Trip to trip: way 1 = the average went down (improved), -1 = it went up (declined). */
+  const tripToTrip = (way: 1 | -1) => people.flatMap((who) => { const list = trips.flatMap((t) => { const avg = tripAvg(t, who); return avg === null ? [] : [{ t, avg }]; }); return list.slice(1).map(({ t, avg }, i) => { const gap = (list[i].avg - avg) * way; return gap > 0 ? { value: gap, text: `${gap.toFixed(1)} Shots`, who: [who], trip: t.id, parts: [list[i], { t, avg }].map((x) => ({ trip: x.t.id, text: `+${x.avg.toFixed(1)}`.replace("+-", "-") })) } : null; }); });
+  rank(C, "career.improved", "Most Improved Trip to Trip", "high", tripToTrip(1));
+  rank(C, "career.declined", "Biggest Decline Trip to Trip", "high", tripToTrip(-1));
 
   // ---------------------------------------------------------------- Matches
   const M = "Matches";
@@ -266,11 +319,12 @@ export function tripRecords(input: RecTrip[]): TripRecord[] {
   const wlParts = (who: Person, list: Match2[]) => [...by(list, (m) => m.trip)].map(([t, l]) => ({ trip: t, text: wlText(wl(l, who)) }));
   simple("match.wins", "Most Wins", "high", (who) => { const r = record(who); return r.w ? { ...many(r.w, who)!, parts: wlParts(who, matchesOf.get(who)!) } : null; }, M);
   simple("match.pct", "Best Win %", "high", (who) => { const l = matchesOf.get(who)!, r = record(who); return l.length >= 5 ? { value: wlPct(r), text: `${pct(wlPct(r))} (${wlText(r)})`, who: [who], sub: r.w, parts: wlParts(who, l) } : null; }, M);
+  simple("match.pctWorst", "Worst Win %", "low", (who) => { const l = matchesOf.get(who)!, r = record(who); return l.length >= 5 ? { value: wlPct(r), text: `${pct(wlPct(r))} (${wlText(r)})`, who: [who], sub: r.l, parts: wlParts(who, l) } : null; }, M);
   simple("match.halves", "Most Halves", "high", (who) => many(record(who).h, who), M);
   simple("match.losses", "Most Losses", "high", (who) => many(record(who).l, who), M);
   simple("match.points", "Most Match Points", "high", (who) => { const r = record(who), v = r.w + r.h / 2; return v ? { value: v, text: String(v), who: [who], parts: wlParts(who, matchesOf.get(who)!) } : null; }, M);
-  for (const [key, format] of [["singles", "Singles"], ["fourball", "Fourball"], ["altShot", "Alternate Shot"]] as const)
-    simple(`match.${key}`, `Best ${format} Record`, "high", (who) => { const l = matchesOf.get(who)!.filter((m) => m.format === format), r = wl(l, who); return l.length >= 2 ? { value: wlPct(r), text: wlText(r), who: [who], sub: r.w, parts: wlParts(who, l) } : null; }, M);
+  for (const [key, format] of [["singles", "Singles"], ["fourball", "Fourball"], ["altShot", "Alternate Shot"]] as const) for (const worst of [false, true])
+    simple(`match.${key}${worst ? "Worst" : ""}`, `${worst ? "Worst" : "Best"} ${format} Record`, worst ? "low" : "high", (who) => { const l = matchesOf.get(who)!.filter((m) => m.format === format), r = wl(l, who); return l.length >= 2 ? { value: wlPct(r), text: wlText(r), who: [who], sub: worst ? r.l : r.w, parts: wlParts(who, l) } : null; }, M);
   const winnersOf = (m: RecMatch) => m.winner === "halved" ? [] : m.sides[m.winner], losersOf = (m: RecMatch) => m.winner === "halved" ? [] : m.sides[m.winner === 0 ? 1 : 0];
   const courseOf = (m: RecMatch) => tripOf.get(m.trip)!.rounds.find((r) => r.number === m.round)?.course;
   const ofMatch = (m: RecMatch, value: number, text: string, who: Person[]): RecordRow => ({ value, text, who, trip: m.trip, round: m.round, course: courseOf(m), match: m.id });
@@ -278,8 +332,10 @@ export function tripRecords(input: RecTrip[]): TripRecord[] {
   rank(M, "match.biggestWin", "Biggest Win", "high", margins.map((m) => ofMatch(m, m.margin!.up * 100 + m.margin!.left, marginText(m.margin!), winnersOf(m))));
   rank(M, "match.biggestLoss", "Biggest Loss", "high", margins.map((m) => ofMatch(m, m.margin!.up * 100 + m.margin!.left, marginText(m.margin!), losersOf(m))));
   simple("match.on18", "Most Matches Won on 18", "high", (who) => { const won = margins.filter((m) => m.margin!.left === 0 && winnersOf(m).includes(who)), row = many(won.length, who); return row && { ...row, matches: won.map((m) => m.id) }; }, M);
+  simple("match.lostOn18", "Most Matches Lost on 18", "high", (who) => { const lost = margins.filter((m) => m.margin!.left === 0 && losersOf(m).includes(who)), row = many(lost.length, who); return row && { ...row, matches: lost.map((m) => m.id) }; }, M);
   const deficit = (m: RecMatch) => { let lead = 0, worst = 0; for (const h of m.holes!) { lead += m.winner === 0 ? h.won : -h.won; worst = Math.min(worst, lead); } return -worst; };
   rank(M, "match.comeback", "Biggest Comeback in a Match", "high", matches.filter((m) => m.holes && m.winner !== "halved").map((m) => deficit(m) > 0 ? ofMatch(m, deficit(m), `${deficit(m)} Down`, winnersOf(m)) : null));
+  rank(M, "match.blownLead", "Biggest Blown Lead in a Match", "high", matches.filter((m) => m.holes && m.winner !== "halved").map((m) => deficit(m) > 0 ? ofMatch(m, deficit(m), `${deficit(m)} Up`, losersOf(m)) : null));
   rank(M, "match.earliest", "Earliest Finish", "high", margins.filter((m) => m.margin!.left > 0).map((m) => ofMatch(m, m.margin!.left, `${m.margin!.left} Holes Left`.replace("1 Holes", "1 Hole"), winnersOf(m))));
 
   // ---------------------------------------------------------------- Partners and Rivals
@@ -315,8 +371,12 @@ export function tripRecords(input: RecTrip[]): TripRecord[] {
   rank(TM, "team.comeback", "Biggest Team Comeback", "high", decidedTrips.map((t) => { const s = t.teams!.winner as Side; let gap = 0, worst = 0, at = 0; for (const r of t.teams!.rounds) { gap += r.points[s] - r.points[s ? 0 : 1]; if (gap < worst - EPS) { worst = gap; at = r.round; } } return worst < 0 ? teamRow(t, s, share(t, -worst), `${-worst} Back After Round ${at}`) : null; }));
   rank(TM, "team.session", "Best Team Round", "high", pointTrips.flatMap((t) => t.teams!.rounds.filter((r) => matches.filter((m) => m.trip === t.id && m.round === r.round).length >= 2).map((r) => { const s: Side = r.points[1] > r.points[0] ? 1 : 0, gap = Math.abs(r.points[0] - r.points[1]); return gap ? teamRow(t, s, gap / sum(r.points), score(r.points), { round: r.round, sub: matches.filter((m) => m.trip === t.id && m.round === r.round).length }) : null; })));
   const cardAt = new Map(cards.map((c) => [`${c.trip}:${c.round}:${c.who}`, c]));
-  rank(TM, "team.bestBall", "Lowest Best Ball", "low", matches.filter((m) => m.format === "Fourball" && !m.forfeit).flatMap((m) => m.sides.map((side) => { const two = side.map((who) => cardAt.get(`${m.trip}:${m.round}:${who}`)); if (two.length !== 2 || !two.every((c): c is RecCard => !!c && full18(c))) return null; const best = two[0].holes.map((h) => Math.min(h.strokes!, two[1].holes.find((x) => x.n === h.n)!.strokes!)), par = sum(two[0].holes.map((h) => h.par!)); return { ...ofMatch(m, sum(best) - par, `${sum(best)} (${toParText(sum(best) - par)})`, side), cards: two.map((c) => c.id) }; })));
-  rank(TM, "team.altShot", "Lowest Alternate Shot Round", "low", matches.filter((m) => m.format === "Alternate Shot" && m.shared?.length === 18).flatMap((m) => m.sides.map((side, s) => { const total = sum(m.shared!.map((h) => h.scores[s])), par = sum(m.shared!.map((h) => h.par)); return ofMatch(m, total - par, `${total} (${toParText(total - par)})`, side); })));
+  const bestBalls = matches.filter((m) => m.format === "Fourball" && !m.forfeit).flatMap((m) => m.sides.map((side) => { const two = side.map((who) => cardAt.get(`${m.trip}:${m.round}:${who}`)); if (two.length !== 2 || !two.every((c): c is RecCard => !!c && full18(c))) return null; const best = two[0].holes.map((h) => Math.min(h.strokes!, two[1].holes.find((x) => x.n === h.n)!.strokes!)), par = sum(two[0].holes.map((h) => h.par!)); return { ...ofMatch(m, sum(best) - par, `${sum(best)} (${toParText(sum(best) - par)})`, side), cards: two.map((c) => c.id) }; }));
+  rank(TM, "team.bestBall", "Lowest Best Ball", "low", bestBalls);
+  rank(TM, "team.bestBallHigh", "Highest Best Ball", "high", bestBalls);
+  const altShots = matches.filter((m) => m.format === "Alternate Shot" && m.shared?.length === 18).flatMap((m) => m.sides.map((side, s) => { const total = sum(m.shared!.map((h) => h.scores[s])), par = sum(m.shared!.map((h) => h.par)); return ofMatch(m, total - par, `${total} (${toParText(total - par)})`, side); }));
+  rank(TM, "team.altShot", "Lowest Alternate Shot Round", "low", altShots);
+  rank(TM, "team.altShotHigh", "Highest Alternate Shot Round", "high", altShots);
 
   // ---------------------------------------------------------------- Courses
   const K = "Courses";
@@ -329,7 +389,9 @@ export function tripRecords(input: RecTrip[]): TripRecord[] {
   rank(K, "course.most", "Most Played Course", "high", [...by(trips.flatMap((t) => t.rounds.filter((r) => t.cards.some((c) => c.round === r.number) || t.matches.some((m) => m.round === r.number))), (r) => r.courseKey).values()].map((l) => ({ value: l.length, text: `${l.length} Rounds`.replace(/^1 Rounds/, "1 Round"), who: [], course: l[0].course })));
   const stretches = [...by(cards.filter(complete).flatMap((c) => { const hs = [...scored(c)].sort((a, b) => a.n - b.n); return hs.slice(0, -2).map((_, i) => ({ c, part: hs.slice(i, i + 3) })); }), (x) => `${x.c.courseKey}#${x.part[0].n}`).values()].filter((l) => l.length >= 4).map((l) => ({ l, avg: sum(l.map((x) => over(x.part))) / l.length }));
   for (const [key, name, way] of [["hardStretch", "Hardest 3-Hole Stretch", "high"], ["easyStretch", "Easiest 3-Hole Stretch", "low"]] as const) rank(K, `course.${key}`, name, way, stretches.map(({ l, avg }) => ({ value: avg, text: avgPar(avg), who: [], course: l[0].c.course, holes: l[0].part.map((h) => h.n) })));
-  rank(K, "course.owned", "Best Average at One Course", "low", byCourse.flatMap((l) => [...by(l, (c) => c.who)].filter(([, mine]) => mine.length >= 2).map(([who, mine]) => ({ ...courseRow(mine, average(mine), avgPar(average(mine))), who: [who], sub: mine.length, cards: mine.map((c) => c.id) }))));
+  const ownedCourses = byCourse.flatMap((l) => [...by(l, (c) => c.who)].filter(([, mine]) => mine.length >= 2).map(([who, mine]) => ({ ...courseRow(mine, average(mine), avgPar(average(mine))), who: [who], sub: mine.length, cards: mine.map((c) => c.id) })));
+  rank(K, "course.owned", "Best Average at One Course", "low", ownedCourses);
+  rank(K, "course.ownedWorst", "Worst Average at One Course", "high", ownedCourses);
 
   // ---------------------------------------------------------------- Field
   const F = "Field";
@@ -339,6 +401,8 @@ export function tripRecords(input: RecTrip[]): TripRecord[] {
   rank(F, "field.worst", "Toughest Day", "high", fields.map((l) => fieldRow(l, average(l), avgPar(average(l)))));
   const fieldBirdies = (l: RecCard[]) => sum(l.map((c) => scored(c).filter(birdie).length));
   rank(F, "field.birdies", "Most Birdies by the Group", "high", fields.map((l) => fieldRow(l, fieldBirdies(l), String(fieldBirdies(l)))));
+  const fieldDoubles = (l: RecCard[]) => sum(l.map((c) => scored(c).filter(double).length));
+  rank(F, "field.doubles", "Most Doubles or Worse by the Group", "high", fields.map((l) => fieldRow(l, fieldDoubles(l), String(fieldDoubles(l)))));
   rank(F, "field.tied", "Most Tied for Low Round", "high", fields.map((l) => { const low = Math.min(...l.map((c) => strokes(scored(c)))), t = l.filter((c) => strokes(scored(c)) === low); return t.length >= 2 ? { ...fieldRow(t, t.length, `${t.length} at ${low}`), who: t.map((c) => c.who) } : null; }));
 
   // ---------------------------------------------------------------- Milestones

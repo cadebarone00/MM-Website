@@ -17,6 +17,7 @@ import { tripResults } from "./tripResults/index";
 import { getTripRoundScoring } from "./tripScoringServer";
 import type { TripRoundScoring } from "./tripScoring";
 import { recordSeries } from "./tripFolders";
+import { tripModForCode, type TripMod } from "./tripMods";
 
 const headers = { "Cache-Control": "private, no-store", Vary: "Authorization, Cookie" };
 const failure = (status: number, code: string, error: string) => Response.json({ ok: false, code, error }, { status, headers });
@@ -51,9 +52,19 @@ export async function readTripRecords(current: CurrentProfile, seriesKey: string
   const series = groups.map((g) => ({ key: g.key, name: g.name, years: yearsOf(g.trips) }));
   const picked = groups.find((g) => g.key === seriesKey) ?? groups[0];
   if (!picked) return { series, key: null, year: null, view: null };
-  const trips = samePeople(await readRecTrips(current, picked.trips, today));
+  // The folder's mod (owner 2026-12-23): any of my trips in this folder carrying one (Maroon Masters) dresses its records.
+  const inFolder = result.trips.filter((t) => (t.folderId ?? t.id) === picked.key).map((t) => t.id);
+  const [read, mod] = await Promise.all([readRecTrips(current, picked.trips, today), folderMod(inFolder)]);
+  const trips = samePeople(read);
   const year = yearsOf(picked.trips).includes(asked) ? asked : null;
-  return { series, key: picked.key, year, view: recordsView(trips, year) };
+  return { series, key: picked.key, year, view: recordsView(trips, year), mod };
+}
+
+/** A look only: a failed read just means the normal colors. */
+async function folderMod(ids: string[]): Promise<TripMod | null> {
+  const { data, error } = await createSupabaseServiceRoleClient().from("golf_trips").select("trip_code").in("id", ids);
+  if (error) return null;
+  return (data as { trip_code: string | null }[]).map((row) => tripModForCode(row.trip_code)).find(Boolean) ?? null;
 }
 
 async function readRecTrips(current: CurrentProfile, trips: GolfTripSummary[], today: string): Promise<RecTrip[]> {

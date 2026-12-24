@@ -174,3 +174,123 @@ test("live trip: shotgun order, fix rules, and half-played cards", () => {
   const halfway = live({ a: [...PARS.slice(0, 9), ...Array(9).fill(null)], c: PARS }, []);
   assert.deepEqual([halfway.cards, halfway.matches], [[], []]);
 });
+
+// ---- Opposites (docs/superpowers/specs/2026-12-23-records-opposites-design.md): worked out by hand
+test("round opposites: worst first", () => {
+  const t = trip({ cards: [card("a", 1, flat()), card("b", 1, at(0, { 1: 1, 18: -1 })), card("c", 1, flat(1)),
+    card("d", 2, flat().slice(0, 9), { size: 9 }), card("d", 3, flat(1).slice(0, 9), { size: 9 })] });
+  assert.deepEqual(short(t, "round.toParHigh"), ["c +18", "a E", "b E"]);
+  assert.deepEqual(short(t, "round.frontHigh"), ["c 45", "b 37", "a 36"]);
+  assert.deepEqual(short(t, "round.backHigh"), ["c 45", "a 36", "b 35"]);
+  assert.deepEqual(short(t, "round.nineHoleHigh"), ["d 45 (+9)", "d 36 (E)"]);
+  assert.deepEqual(short(t, "round.fewestBirdies"), ["a 0", "c 0", "b 1"]);
+  assert.deepEqual(short(t, "round.fewestPars"), ["c 0", "b 16", "a 18"]);
+  assert.deepEqual(short(t, "round.startWorst"), ["c +3", "b +1", "a E"]);
+  assert.deepEqual(short(t, "round.finishWorst"), ["c +3", "a E", "b -1"]);
+  assert.deepEqual(rec(t, "round.stretch3Worst").rows.map((r) => [r.who[0], r.text, r.holes]), [["c", "+3", [1, 2, 3]], ["b", "+1", [1, 2, 3]], ["a", "E", [1, 2, 3]]]);
+  assert.deepEqual(short(t, "round.stretch6Worst")[0], "c +6");
+  assert.deepEqual(short(t, "round.par3sWorst"), ["c +4", "a E", "b E"]);
+  assert.deepEqual(short(t, "round.par5sWorst"), ["c +4", "a E", "b E"]);
+});
+
+test("hole opposites", () => {
+  const t = trip({ cards: [card("a", 1, at(0, { 1: -2, 4: 2 })), card("a", 2, at(0, { 1: -2 })), card("b", 1, flat()), card("b", 2, flat())] });
+  assert.equal(short(t, "hole.high3")[0], "a 5");
+  assert.equal(rec(t, "hole.high4").rows[0].value, 4);
+  assert.deepEqual(short(t, "hole.bestToPar"), ["a -2", "a -2"]);
+  const worst = rec(t, "hole.ownedWorst").rows[0];
+  assert.deepEqual([worst.who, worst.text, worst.holes], [["a"], "+1.00", [4]]); // a played the 4th at +2 and E
+});
+
+test("streak opposites stop where their partners stop", () => {
+  const c = card("c", 1, flat());
+  c.holes.forEach((h, i) => { h.fairway = i < 5 ? "left" : "center"; h.gir = i < 15; });
+  const t = trip({ cards: [card("a", 1, at(0, { 3: 2, 4: 2, 5: 2 })), card("b", 1, flat(), { putts: 3 }), c] });
+  assert.deepEqual(rec(t, "streak.doubles").rows[0].holes, [3, 4, 5]);
+  assert.equal(rec(t, "streak.doublesTrip").rows[0].value, 3);
+  assert.equal(rec(t, "streak.noBirdie").rows[0].value, 18);
+  assert.deepEqual(short(t, "streak.threePutts"), ["b 18"]);
+  assert.deepEqual(short(t, "streak.threePuttsTrip"), ["b 18"]);
+  assert.deepEqual(rec(t, "streak.fairwaysMissed").rows[0].holes, [1, 2, 3, 5]); // the par 3 4th is skipped
+  assert.deepEqual(rec(t, "streak.greensMissed").rows[0].holes, [16, 17, 18]);
+  assert.equal(rec(t, "streak.greensMissedTrip").rows[0].value, 3);
+});
+
+test("tee and putting opposites keep their partners' minimums", () => {
+  const tracked = (r: number) => { const c = card("a", r, flat(), { putts: 2 }); let fw = 0; c.holes.forEach((h, i) => { if (h.par! > 3) h.fairway = fw++ < 7 ? "center" : "left"; h.gir = i < 9; }); return c; };
+  const t = trip({ cards: [1, 2, 3].flatMap((r) => [tracked(r), card("b", r, flat(), { putts: 1 })]) });
+  assert.deepEqual(short(t, "putt.avgTripWorst"), ["a 36.0", "b 18.0"]);
+  assert.deepEqual(short(t, "putt.avgWorst"), ["a 36.0", "b 18.0"]);
+  assert.deepEqual(rec(trip({ cards: [card("a", 1, flat(), { putts: 2 })] }), "putt.avgWorst").rows, []); // under 3 rounds
+  assert.deepEqual(short(t, "tee.fairwayPctTripWorst"), ["a 50%"]);
+  assert.deepEqual(short(t, "tee.greenPctTripWorst"), ["a 50%"]);
+  assert.deepEqual(short(t, "tee.fairwayPctWorst"), ["a 50%"]); // 42 drives: over the 40 needed
+  assert.deepEqual(short(t, "tee.greenPctWorst"), ["a 50%"]); // 54 greens: just enough
+  assert.deepEqual(rec(trip({ cards: [tracked(1), tracked(2)] }), "tee.greenPctWorst").rows, []); // 36 greens: not enough
+  assert.ok(rec(t, "tee.scramblePctWorst"));
+  assert.ok(rec(t, "putt.onGreensWorst"));
+});
+
+const rounds3 = (format = "Stroke Play") => [1, 2, 3].map((number) => ({ number, date: null, course: "Home", courseKey: "home", format, size: 18 as const, own: true }));
+test("one-trip opposites: finishers only", () => {
+  const t = trip({ rounds: rounds3(), cards: [1, 2, 3].flatMap((r) => [card("a", r, at(0, { 1: -1 })), card("b", r, r === 3 ? flat(3) : flat())]) });
+  assert.deepEqual(short(t, "trip.toParHigh"), ["b +54", "a -3"]);
+  assert.deepEqual(short(t, "trip.fewestBirdies"), ["b 0", "a 3"]);
+  assert.deepEqual(short(t, "trip.fewestPars"), ["b 36", "a 51"]);
+  assert.deepEqual(short(t, "trip.unsteady"), ["b E to +54", "a -1 to -1"]);
+  assert.equal(rec(trip({ ...t, over: false }), "trip.fewestBirdies").total, 0); // a trip still being played
+});
+
+test("match opposites: worst first", () => {
+  const m = (r: number, w: 0 | 1 | "halved", margin: RecMatch["margin"]) => match(r, ["a"], ["c"], w, margin);
+  const blown = { ...m(2, 1, { up: 1, left: 0 }), holes: ([1, 1, -1, -1, -1, -1] as const).map((won, i) => ({ n: i + 1, won })) }; // a went 2 up and lost
+  const t = trip({ rounds: rounds3("Singles"), matches: [m(1, "halved", null), blown, m(3, 0, { up: 1, left: 0 })] });
+  assert.deepEqual(short(t, "streak.winless"), ["a 2"]);
+  assert.deepEqual(short(t, "match.lostOn18"), ["a 1", "c 1"]);
+  assert.deepEqual(short(t, "match.blownLead"), ["a 2 Up"]);
+  assert.deepEqual(short(t, "trip.fewestMatchPoints"), ["a 1.5", "c 1.5"]);
+  assert.deepEqual(short(t, "trip.matchRecordWorst"), ["a 1-1-1", "c 1-1-1"]);
+  assert.deepEqual(short(t, "match.singlesWorst"), ["a 1-1-1", "c 1-1-1"]);
+  const five = trip({ matches: [1, 2, 3, 4, 5].map((r) => match(r, ["a"], ["c"], r === 1 ? 0 : 1, { up: 1, left: 0 })) });
+  assert.deepEqual(rec(five, "match.pctWorst").rows.map((r) => [r.who[0], r.value]), [["a", 0.2], ["c", 0.8]]);
+});
+
+test("career opposites", () => {
+  const year = (id: string, y: number, a: number) => trip({ id, year: y, start: `${y}-01-01`, cards: [1, 2, 3].flatMap((r) => [card("a", r, at(0, { 1: a }), { trip: id }), card("b", r, at(0, { 1: 2, 2: 2 }), { trip: id })]) });
+  const t = [year("t1", 2024, 1), year("t2", 2025, 3)];
+  assert.deepEqual(short(t, "career.declined"), ["a 2.0 Shots"]);
+  assert.deepEqual(short(t, "career.averageWorst"), ["b 76.0", "a 74.0"]);
+  assert.deepEqual(short(t, "career.toParWorst"), ["b +4.0", "a +2.0"]);
+  assert.deepEqual(short(t, "career.doubleRate"), ["b 2.00", "a 0.50"]);
+  assert.deepEqual(short(t, "career.par4Worst"), ["a 4.20", "b 4.20"]); // 10 par 4s a card: b one 6 a card, a a 5 then a 7
+});
+
+test("team, course and field opposites", () => {
+  const four = trip({ cards: [card("a", 1, flat()), card("b", 1, flat()), card("c", 1, flat(1)), card("d", 1, flat(1))], matches: [match(1, ["a", "b"], ["c", "d"], 0, { up: 10, left: 8 })] });
+  assert.deepEqual(short(four, "team.bestBallHigh"), ["c+d 90 (+18)", "a+b 72 (E)"]);
+  const field = trip({ cards: [card("a", 1, at(0, { 1: 2 })), card("b", 1, at(0, { 1: 2, 2: 3 })), card("c", 1, flat()), card("d", 1, flat())] });
+  assert.deepEqual(rec(field, "field.doubles").rows.map((r) => r.text), ["3"]);
+  const home = trip({ cards: [card("a", 1, at(0, { 1: 2 })), card("a", 2, at(0, { 1: 2, 2: 2 })), card("b", 1, flat()), card("b", 2, flat())] });
+  assert.deepEqual(rec(home, "course.ownedWorst").rows.map((r) => [r.who[0], r.text]), [["a", "+3.00"], ["b", "E"]]);
+  assert.ok(rec(four, "team.altShotHigh"));
+});
+
+test("losing-team years: a trip the player missed or with no teams breaks the run", () => {
+  const teams = (winner: 0 | 1) => ({ names: ["Red", "Blue"] as [string, string], totals: [1, 2] as [number, number], winner, byStrokes: false, rounds: [] });
+  const y = (id: string, year: number, over: Partial<RecTrip>) => trip({ id, year, start: `${year}-01-01`, teams: teams(1), ...over });
+  const t = [y("t1", 2023, {}), y("t2", 2024, {}), y("t3", 2025, { people: ["b", "c", "d"], sideOf: { b: 0, c: 1, d: 1 } }), y("t4", 2026, { teams: null }), y("t5", 2027, {})];
+  assert.deepEqual(short(t, "streak.teamYearsLost"), ["b 3", "a 2"]); // a sat out 2025; nobody "lost" 2026
+  assert.deepEqual(short(t, "streak.teamYears"), ["c 3", "d 3"]);
+});
+
+test("the other worst records, by hand", () => {
+  const t = trip({ cards: [card("a", 1, at(0, { 1: 1, 2: 2, 4: 1 })), card("b", 1, flat())] });
+  assert.deepEqual(short(t, "round.par4sWorst"), ["a +1", "b E"]);
+  assert.deepEqual(short(t, "hole.high5")[0], "a 7");
+  const net = trip({ cards: [{ ...card("a", 1, flat()), handicap: 10 }, { ...card("b", 1, flat(1)), handicap: 20 }] });
+  assert.deepEqual(short(net, "round.netHigh"), ["b 70", "a 62"]);
+  const career = trip({ cards: [1, 2].flatMap((r) => [card("a", r, at(0, { 4: 1, 2: 1 })), card("b", r, flat())]) });
+  assert.deepEqual(rec(career, "career.par3Worst").rows, []); // 8 par 3s each: under the 12 needed
+  const four = trip({ matches: [1, 2].map((r) => match(r, ["a", "b"], ["c", "d"], 1, { up: 1, left: 0 })) });
+  assert.deepEqual(rec(four, "match.fourballWorst").rows.map((r) => [r.who[0], r.text]), [["a", "0-2"], ["b", "0-2"], ["c", "2-0"], ["d", "2-0"]]);
+});

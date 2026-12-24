@@ -252,7 +252,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
               onPress={setSection} label="Settings sections" style={styles.tabs} /> : <Text style={styles.playerSettingsTitle}>Trip Settings</Text>}
             {(!organizer || section === "General") && <>
               {(() => {
-                const names = [...APP_GENERAL_CARDS.filter((name) => name !== "General Settings" && name !== "Show tips again"), ...(organizer ? ["Player Scoring"] : []), "Trip Tutorials", ...((viewer.isOwner ?? organizer) ? ["Delete Trip"] : [])]
+                const names = [...APP_GENERAL_CARDS.filter((name) => name !== "General Settings" && name !== "Show tips again"), ...(organizer ? ["Player Scoring"] : []), "Trip Tutorials", ...(viewer.isOwner === true ? ["Delete Trip"] : [])]
                   .filter((name) => name !== "Watch the Golf Trips tour" && (organizer || name !== "Balata Live"));
                 return <View style={styles.settingsGroup}>{names.map((name) => <Pressable key={name} accessibilityRole="button"
                   accessibilityLabel={name === "Golf Schedule" && roundsNeedingCourse ? `${name}, ${roundsNeedingCourse} rounds need a course` : name}
@@ -302,7 +302,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
           {page === "Scorecard View" && <Note text={`In the app, scoring opens from the bar at the bottom of the trip page on the day of a round. ${setup.values.playerStats !== false ? "Your organizer requires stats: putts, fairways and greens on every hole." : "Stats (putts, fairways and greens) are asked for when your organizer turns Player Stats on."}`} />}
           {page === "Player Scoring" && <><PlayerScoring tripId={trip.trip.id} profileId={viewer.profileId} values={setup.values} write={setup.write} />{organizer && <TripAttesterSettings tripId={trip.trip.id} profileId={viewer.profileId} rounds={trip.rounds} scoring={scoring ?? null} onChanged={onChanged} />}</>}
           {page === "Predict" && <PredictSettings values={setup.values} write={setup.write} teamEvent={Boolean((setup.values.localCompetitionType as { team?: string | null } | undefined)?.team)} />}
-          {page === "Delete Trip" && <DeleteTrip tripId={trip.trip.id} name={trip.trip.name} onDeleted={onLeft} />}
+          {page === "Delete Trip" && viewer.isOwner === true && <DeleteTrip tripId={trip.trip.id} name={trip.trip.name} onDeleted={onLeft} />}
           {typeof page === "object" && <Note text={`${page.later} comes to the app in the next part of Golf Trips 2g. Until then, change it on the website's Trip Settings (or the current Balata app).`} />}
         </ScrollView></TripSettingsDetailContext.Provider>}
         {page === "home" && (!organizer || section === "General") && <View style={styles.bottomButtons}>

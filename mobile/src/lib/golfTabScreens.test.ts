@@ -70,7 +70,7 @@ test("team colors: picked colors come through, unpicked fall back to the default
   assert.equal(left.glow, "#b13b50");
   assert.equal(right.base, "#f7f3ea");
   const [a, b] = teamPaint({});
-  assert.equal(a.glow, "#dcc495");
-  assert.equal(b.glow, "#e89a9a");
-  assert.equal(teamPaint({ teamColors: ["not-a-color", null] })[0].glow, "#dcc495");
+  // Owner 2026-12-24: unpicked = Maroon and White, the same two Settings and the import show (they were gold / rose, so they looked flipped).
+  assert.deepEqual([a, b], teamPaint({ teamColors: ["maroon", "white"] }));
+  assert.equal(teamPaint({ teamColors: ["not-a-color", null] })[0].glow, "#b13b50");
 });

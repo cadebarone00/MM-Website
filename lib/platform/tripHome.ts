@@ -90,7 +90,7 @@ export function homeSlides(itinerary: ItineraryItem[] | undefined, now: string, 
 
 /** The trip page data the Home tab needs (lib/platform/tripPageData.ts, status "live"). */
 export type TripHomeData = {
-  savedTrip: SavedGolfTrip; viewer: { profileId: string; isOrganizer: boolean };
+  savedTrip: SavedGolfTrip; viewer: { profileId: string; isOrganizer: boolean; /** The one true organizer (not a co-organizer): the only one who can delete the trip. */ isOwner?: boolean };
   setupSnapshot: TripSetupSnapshot; planSnapshot: SavedTravelSnapshot; flightSummary: FlightSummary;
   /** corrections: requests + submission history for the round (null until golf_trip_scoring_corrections.sql is installed). */
   scoring: { profileId: string; scoring: TripRoundScoring; corrections?: TripCorrections | null } | null;

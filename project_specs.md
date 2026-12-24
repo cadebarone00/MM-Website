@@ -30,7 +30,7 @@ Source: `.impeccable/critique/*triphome*` (Trip Home 25/40) and `.impeccable/aud
 4. **After the trip,** Trip Home's golf box shows the champions and final score with "See results" (to the Golf tab), not "No rounds scheduled yet".
 **Done looks like:** tsc and tests pass, the iOS bundle builds, both reports' items are ticked, re-run critique and audit scores; phone check by the owner.
 
-## The Arrival: Maroon Masters landing page — REMOVED 2026-12-22 (owner: no landing page; the curtain shows the trip name with its year, e.g. "The Maroon Masters 2027", then the trip loads)
+## The Arrival: Maroon Masters landing page — REMOVED 2026-12-22 (owner: no landing page; the curtain shows the trip name, e.g. "The Maroon Masters", then the trip loads; 2026-12-24 owner: just the name in big gold Spectral, no "Welcome to", no year)
 **Side:** App (no Server, no SQL; reads data the trip page already loads)
 **What it does / who uses it:** a trip member opens The Maroon Masters. After the curtain, they see one full-screen "Arrival" page in the maroon mod (DESIGN.md: The Private Clubhouse), then tap "Enter the Clubhouse" (or swipe up) to reach Trip Home. Launch checklist A4: "Landing page when you go into the Maroon Masters".
 **Defaults (owner can change at review):**
@@ -14432,6 +14432,16 @@ A yearly trip becomes one folder (for example "The Maroon Masters") holding its 
 
 Trip Settings top shows the edition (e.g. "2027") under the trip name; the Edit pop-up gets an Edition field between Name and Location (saved by Save). Trip Settings → Archive becomes: folder name centered at top, one box per edition newest first (tap opens it, long-press removes, organizer), and two fixed bottom buttons for the organizer: Create Future Trip (top) and Import Old Trip (menu: Import with scores = the Import past trip form, landing in this folder; Already in the app = pick from Trip Archive). The Edition name box, Remove buttons and old pastTrips list go away. No SQL. Full design: docs/superpowers/specs/2026-12-23-trip-archive-page-design.md.
 
+## Records page in the Maroon Masters mod (2026-12-23) — APPROVED by owner
+**Side:** App + small Server change. Spec: docs/superpowers/specs/2026-12-23-records-maroon-mod-design.md. The Records page turns
+maroon when its folder holds the Maroon Masters trip (reply carries `mod`; inside the trip it also uses the trip's mod). Only the
+page color swaps. First step of the owner's Records redesign.
+
+## Records grouped into glass boxes + leaderboard rows (2026-12-23) — APPROVED + BUILT (uncommitted)
+**Side:** App + shared list. Spec: docs/superpowers/specs/2026-12-23-records-grouped-boxes-design.md. Every Records tab is a stack
+of glass boxes of similar records (lib/platform/tripRecords/groups.ts); each row = record name, big number left, holder(s) right
+with the year under (4+ tied = "# Tied"). Step 2 of the owner's Records redesign.
+
 ## Edit an imported trip's rounds: format + points (2026-12-24) — APPROVED by owner, BUILT + pushed
 **Side:** App + Server + one SQL file. Full design: docs/superpowers/specs/2026-12-24-imported-trip-round-settings-design.md.
 The importer (trip organizer) gets an Edit results screen in the app for an imported trip: per round Format (only within
@@ -14439,8 +14449,23 @@ the same kind, owner picked A), Points per match, Nassau on/off + Front/Back/Ove
 fixes. Save re-works totals, standings and champion and records the change. The Import past trip form gets the same point
 fields. Done = organizer can change it on the phone and the totals update; others can't; owner runs the SQL; TestFlight build.
 
+## Records side by side with their opposites (2026-12-23) — APPROVED 2026-12-24 + BUILT (uncommitted)
+**Side:** App (mobile/) + shared record math (lib/platform/tripRecords/) + the checker (scripts/records/audit.py). No SQL.
+Full design: docs/superpowers/specs/2026-12-23-records-opposites-design.md; plan docs/superpowers/plans/2026-12-24-records-opposites.md.
+Each box line = a record and its opposite side by side (good left, bad right; e.g. Lowest Round | Highest Round). 62 new
+"opposite" records fill the gaps (Highest Front Nine, Fewest Birdies, Worst Putting Average, Biggest Blown Lead...), each
+worked out in records.ts AND audit.py. Each half: name + number on one line, then up to 3 holders (name left, year right;
+4+ = "# Tied"; NEW for the live trip). No opposite = full width; Milestones two to a line. Done = tests + audit 0 differences
++ mobile typecheck; needs the next TestFlight build to see on the phone.
+
 ## Maroon look on every Maroon Masters year (2026-12-24) — APPROVED by owner (option A), BUILT
 **Side:** App + Server. A trip wears the Maroon Masters mod when its own trip code is assigned (lib/platform/tripMods.ts)
 or any trip in the same trip folder is (lib/platform/tripModServer.ts tripModOf, sent as `mod` in the trip page data).
 Played and imported years both get the maroon colors; the curtain stays on the trip that owns the Mod only (owner picked A).
 No SQL. Done = 2024 / 2026 / 2027 open maroon in the app; other trips unchanged; needs the next TestFlight build.
+
+## Team colors when none were picked (2026-12-24, owner bug) — BUILT (uncommitted)
+**Side:** App + Server (shared lib/platform/teamPaint.ts). No SQL.
+Owner: "the Maroon team shows white and the White team shows maroon, on all the trips." Settings and the import show Team A as
+Maroon and Team B as White when nothing is picked, but the Golf tab fell back to gold / rose. Now: a picked color, else a color
+the team is named after ("Maroon", "Team White"), else Maroon (A) and White (B). Archive trips pass their team names in.

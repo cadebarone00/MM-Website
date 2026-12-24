@@ -14,7 +14,11 @@ export interface RecordsView {
 export interface ProofCard { who: Person; trip: string; round: number; course: string; holes: [n: number, par: number | null, strokes: number | null, putts: number | null][] }
 export interface ProofMatch { trip: string; round: number; course: string; format: string; sides: [Person[], Person[]]; winner: 0 | 1 | "halved"; result: string }
 export interface RecordsSeries { key: string; name: string; years: number[] }
-export interface RecordsReply { series: RecordsSeries[]; key: string | null; year: number | null; view: RecordsView | null }
+export interface RecordsReply {
+  series: RecordsSeries[]; key: string | null; year: number | null; view: RecordsView | null;
+  /** The folder's look (lib/platform/tripMods.ts); missing on older servers = normal colors. */
+  mod?: "maroon-masters" | null;
+}
 
 /** `trips`: one series, people already matched across years. */
 export function recordsView(trips: RecTrip[], year: number | null): RecordsView {

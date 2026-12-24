@@ -141,7 +141,7 @@ function CurtainLayer({ state, dispatch }: { state: State; dispatch: (e: Paramet
       <Animated.View style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: page, opacity: backdrop }]}>
         {state.words && (
           <View style={styles.words} accessibilityRole="header" accessibilityLiveRegion="polite">
-            <Text style={styles.top}>{state.words.top}</Text>
+            {state.words.top ? <Text style={styles.top}>{state.words.top}</Text> : null}
             {state.words.title ? <Text style={styles.title}>{state.words.title}</Text> : null}
           </View>
         )}
