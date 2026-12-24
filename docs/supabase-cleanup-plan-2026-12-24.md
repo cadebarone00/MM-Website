@@ -112,3 +112,6 @@ Each draft says "Success" and ends with a check query. If anything shows an erro
 ## Owner answers (2026-12-24)
 - The old Maroon season site and broadcast are RETIRED: stop the every-page season load in the root layout and the every-minute season-calendar-handoff timer. The old tables stay until the post-launch drop batch.
 - Course map history: trim to the newest 20 versions per shape plus the last 90 days (draft 4) is approved.
+
+## Hot-spot result (2026-12-24)
+About 70 million requests had been counted since the database started: 66,685,098 failed (rolled back) and 14.3 million committed. The three trip tables were each read about 66.7 million times, which matches the failures, so it was one failing action retried in a loop. Its reads match save_golf_trip_setup or a similar trip action. Re-running the check about 5 minutes later showed 0 new failures and about 3,000 normal commits, so the loop has STOPPED (an old bug, likely the Dec 16 Predict overload). No live loop; nothing to chase. The speed fixes below still apply.
