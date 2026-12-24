@@ -31,3 +31,18 @@ test("a draft with mistakes answers each problem with its walkthrough step; noth
   assert.equal((await readImportRequest(json({ action: "create", draft: tripDraft(), me: "Nobody", requestId: ID }), TODAY)).ok, false);
   assert.equal((await readImportRequest(form({ file: new File(["a,b"], "t.csv"), action: "preview" }), TODAY)).ok, false);
 });
+
+test("a folder id comes through on create; anything else is no folder", async () => {
+  const withFolder = await readImportRequest(json({ action: "create", draft: tripDraft(), me: "Riley Foster", requestId: ID, folderId: ID }), TODAY);
+  assert.ok(withFolder.ok);
+  assert.equal(withFolder.folderId, ID);
+  const junk = await readImportRequest(json({ action: "create", draft: tripDraft(), me: "Riley Foster", requestId: ID, folderId: "nope" }), TODAY);
+  assert.ok(junk.ok);
+  assert.equal(junk.folderId, null);
+  const none = await readImportRequest(json({ action: "create", draft: tripDraft(), me: "Riley Foster", requestId: ID }), TODAY);
+  assert.ok(none.ok);
+  assert.equal(none.folderId, null);
+  const sheet = await readImportRequest(form({ file: template("past-trip-team"), action: "create", me: "Riley Foster", requestId: ID, folderId: ID }), TODAY);
+  assert.ok(sheet.ok);
+  assert.equal(sheet.folderId, ID);
+});

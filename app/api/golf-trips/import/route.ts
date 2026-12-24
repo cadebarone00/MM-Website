@@ -34,9 +34,17 @@ export async function POST(request: Request) {
     console.error("import_golf_trip failed:", error?.message ?? "no trip id returned");
     return fail(500, "We couldn't save the trip. Try again.");
   }
+  // Archive → Import Old Trip (owner 2026-12-23): put it straight into that trip's folder. The trip is saved either way;
+  // move_trip_into_folder checks the folder is the importer's, so a refusal just leaves it in their Archive.
+  let addedToFolder: boolean | undefined;
+  if (read.folderId) {
+    const moved = await db.rpc("move_trip_into_folder", { p_profile: current.profile.profileId, p_trip: tripId, p_folder: read.folderId });
+    if (moved.error) console.error("move_trip_into_folder after import failed:", moved.error.message);
+    addedToFolder = !moved.error && moved.data === true;
+  }
   // Imported rounds landed on a profile (owner 2026-12-15): re-work the odds of every trip this player is on.
   refreshPredictOddsForPlayerAfter(current.profile.profileId);
   // Every player with an account gets their invite straight away (owner 2026-12-19); the Lobby's Send can resend.
   await sendImportedTripInvites(current.profile.profileId, tripId).catch((e) => console.error(e instanceof Error ? e.message : e));
-  return NextResponse.json({ ok: true, tripId, url: golfTripUrl(tripId) }, { status: 201 });
+  return NextResponse.json({ ok: true, tripId, url: golfTripUrl(tripId), ...(addedToFolder === undefined ? {} : { addedToFolder }) }, { status: 201 });
 }
