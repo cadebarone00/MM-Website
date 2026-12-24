@@ -108,3 +108,7 @@ Recommendation: **remove none on their own.** They total about 1 MB, so there's 
 7. **Batch D, only after your answers:** draft 4 (course map history), then Unsure 1 and 2 (old season website and broadcast: code first, then tables and the `season-calendar-handoff` timer), and the access-rule tidy (draft 1 part 3).
 
 Each draft says "Success" and ends with a check query. If anything shows an error, stop and send the error text before running the next one.
+
+## Owner answers (2026-12-24)
+- The old Maroon season site and broadcast are RETIRED: stop the every-page season load in the root layout and the every-minute season-calendar-handoff timer. The old tables stay until the post-launch drop batch.
+- Course map history: trim to the newest 20 versions per shape plus the last 90 days (draft 4) is approved.
