@@ -25,12 +25,14 @@ trips, editable afterwards, plus the format.
   Scramble / Shamble switch among themselves (2 v 2); Singles stays Singles (1 v 1). Stroke Play, Stableford and
   Counting Scores can't change format. The saved matches and scores stay exactly as they are.
 - Points per match: 0.5 to 10 in half steps. Nassau points: each 0 to 10 in half steps. Default Nassau split =
-  half / half / full of the points per match (the live-trip rule, nassauPointsOf).
+  half / half / full of the points per match (the live-trip rule, nassauPointsOf), each half rounded up to a half point (1½ a match = 1 / 1 / 1½).
 - Counting Scores rounds stay worth exactly 1 point (live-trip rule); Stroke Play and Stableford rounds have no
   points fields.
 - A forfeit gives the winner the match's full value: points per match, or the sum of the three Nassau points.
 - Older imported trips with no saved points read as today: Regular = 1, "nassau" = ½ / ½ / 1. Nothing changes until
   someone saves.
+- Most match points (individual): a round with its own points counts them; older rounds stay 1 a match.
+- Built: scores and hole pars are still fixed on the website; the app screen does rounds + match winners (my call).
 - Two phones editing at once: the existing revision check refuses the second save ("Someone else just changed these
   results").
 

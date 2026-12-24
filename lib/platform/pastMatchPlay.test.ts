@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { matchPlay, matchPoints, strokesByHole } from "./pastMatchPlay.ts";
+import { matchPlay, matchPoints, pointsLabel, strokesByHole } from "./pastMatchPlay.ts";
 
 const fours = (changes: Record<number, number> = {}) => Array.from({ length: 18 }, (_, h) => changes[h] ?? 4);
 
@@ -39,4 +39,8 @@ test("match points use the round's own values (owner 2026-12-24)", () => {
   assert.deepEqual(matchPoints({ winner: 1, nassau: [0, 1, 1] }, true, { perMatch: 2, nassau: [1, 1, 2] }), [1, 3]);
   assert.deepEqual(matchPoints({ winner: 0, result: "Forfeit" }, true, { perMatch: 2, nassau: [1, 1, 2] }), [4, 0]);
   assert.deepEqual(matchPoints({ winner: 1, result: "Forfeit" }, false, { perMatch: 3, nassau: null }), [0, 3]);
+});
+
+test("points labels show halves and quarters", () => {
+  assert.deepEqual([0, 0.25, 0.5, 0.75, 1, 1.25, 2.5, 3.75].map(pointsLabel), ["0", "¼", "½", "¾", "1", "1¼", "2½", "3¾"]);
 });

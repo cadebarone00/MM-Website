@@ -38,3 +38,15 @@ test("Nassau on sends each match's parts; missing parts are caught first; Nassau
   // A hole-by-hole trip works its parts out itself.
   assert.equal(missingNassau({ ...t, remember: "holes" }, rounds, editStart(t).matches), null);
 });
+
+test("review fix: what the screen shows is what's saved: a Nassau split always goes with a points change", () => {
+  const t = trip(), { rounds, matches } = editStart(t);
+  rounds[2] = { ...rounds[2], perMatch: 2 }; // the split still shows ½ / ½ / 1
+  assert.deepEqual(editChanges(t, rounds, matches).rounds, [{ round: 2, pointsPerMatch: 2, nassauPoints: [0.5, 0.5, 1] }]);
+  // Nassau switched on sends the split shown, never a quarter-point default.
+  const odd = trip(); odd.rounds[0].pointsPerMatch = 1.5;
+  const s = editStart(odd);
+  assert.deepEqual(s.rounds[1].split, [1, 1, 1.5]);
+  s.rounds[1] = { ...s.rounds[1], nassau: true };
+  assert.deepEqual(editChanges(odd, s.rounds, s.matches).rounds, [{ round: 1, nassau: true, nassauPoints: [1, 1, 1.5] }]);
+});

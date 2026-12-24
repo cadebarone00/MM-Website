@@ -54,6 +54,12 @@ export function strokesByHole(strokes: number, strokeIndex: (number | null)[] | 
 /** Points a match gives each side: Regular 1 (½ each when halved); Nassau 1 for each part. */
 /** Nassau parts' worth as a share of a match's points (owner 2026-12-14): Front ½, Back ½, Overall 1 — 2 a match. */
 export const NASSAU_WEIGHTS = [0.5, 0.5, 1] as const;
+/** Points as the app shows them: 2½, ¾, 1¼ (halved matches can split a half point). */
+export function pointsLabel(n: number): string {
+  const whole = Math.floor(n + 1e-9), rest = Math.round((n - whole) * 4) / 4;
+  const frac = rest === 0.25 ? "¼" : rest === 0.5 ? "½" : rest === 0.75 ? "¾" : "";
+  return `${whole || !frac ? whole : ""}${frac}`;
+}
 /** A round's point values (owner 2026-12-24): points a match, and the Nassau parts' points (null = not Nassau). */
 export interface PointValues { perMatch: number; nassau: readonly [number, number, number] | null }
 export function matchPoints(m: { winner: MatchWinner; nassau?: [MatchWinner, MatchWinner, MatchWinner]; result?: string }, nassauRound = false, values?: PointValues): [number, number] {

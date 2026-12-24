@@ -6,7 +6,7 @@ import { tripStats } from "./tripStats.ts";
 import type { TripStatsView } from "@/components/platform/GolfTripStats";
 import { COUNTING, countingRound, DEFAULT_PAST_COUNT, ownBall, pastTripResults, roundPointValues, type ImportedTrip, type PastRound, type PastScore, type PastTripResults } from "./pastTripModel.ts";
 import type { CountingResult } from "./countingScores.ts";
-import { matchPoints } from "./pastMatchPlay.ts";
+import { matchPoints, pointsLabel } from "./pastMatchPlay.ts";
 
 /**
  * An imported past trip (golf_trip_imported_results) in the shapes Golf Trip Home already draws for a live trip:
@@ -136,7 +136,7 @@ export function importedTripView(trip: ImportedTrip, members: SavedGolfTrip["mem
     if (free.length !== size) return m.sides;
     return empty === 0 ? [free, m.sides[1]] : [m.sides[0], free];
   };
-  const halves = (n: number) => { const whole = Math.floor(n), half = n - whole >= 0.5; return `${whole || !half ? whole : ""}${half ? "½" : ""}`; };
+  const halves = pointsLabel;
   const matches: GolfMatchPairing[] = trip.matches.map((m) => {
     const round = rounds.find((r) => r.number === m.round);
     const course = round?.course ?? "";

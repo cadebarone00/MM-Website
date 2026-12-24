@@ -6,7 +6,8 @@ export type RoundEdit = { format: PastFormat; perMatch: number; nassau: boolean;
 /** One match: its winner, and its Front / Back / Overall winners for a Nassau round (null = not picked yet). */
 export type MatchEdit = { winner: MatchWinner; parts: (MatchWinner | null)[] };
 
-const defaultSplit = (perMatch: number): [number, number, number] => [perMatch / 2, perMatch / 2, perMatch];
+/** The default split for a points value (roundPointValues' rule, halves only). */
+export const defaultSplit = (perMatch: number): [number, number, number] => [...roundPointValues({ points: "nassau", pointsPerMatch: perMatch }).nassau!];
 const sameList = (a: readonly unknown[], b: readonly unknown[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 /** The screen's starting values: what the trip has saved. */
@@ -27,7 +28,8 @@ export function editChanges(trip: ImportedTrip, rounds: Record<number, RoundEdit
     if (now.format !== r.format) c.format = now.format;
     if (now.perMatch !== before.perMatch) c.pointsPerMatch = now.perMatch;
     if (now.nassau !== (before.nassau !== null)) c.nassau = now.nassau;
-    if (now.nassau && !sameList(now.split, before.nassau ?? defaultSplit(now.perMatch))) c.nassauPoints = now.split;
+    // What the screen shows is what's saved (review 2026-12-24): any Nassau change sends the split shown.
+    if (now.nassau && (c.pointsPerMatch !== undefined || c.nassau || !sameList(now.split, before.nassau ?? defaultSplit(before.perMatch)))) c.nassauPoints = now.split;
     return Object.keys(c).length > 1 ? [c] : [];
   });
   const matchChanges: MatchChange[] = trip.matches.flatMap((m, index) => {

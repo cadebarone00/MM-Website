@@ -423,3 +423,19 @@ test("round changes as the server receives them", () => {
   assert.deepEqual(sameKindFormats("Singles"), ["Singles"]);
   assert.deepEqual(sameKindFormats("Stableford"), ["Stableford"]);
 });
+
+test("review fixes: the default split stays in halves; Most match points uses a round's own points; Scramble holes go when it becomes Fourball", () => {
+  assert.deepEqual(roundPointValues({ points: "nassau", pointsPerMatch: 1.5 }), { perMatch: 1.5, nassau: [1, 1, 1.5] });
+  assert.deepEqual(roundPointValues({ points: "nassau" }), { perMatch: 1, nassau: [0.5, 0.5, 1] }, "older trips unchanged");
+  const d = teamDraft(); d.kind = "both"; d.method = "Most match points"; d.rounds.forEach((r) => { r.par = 72; });
+  const before = pastTripResults(checkDraft(d, TODAY).trip!).players.find((p) => p.player === "d")!.matchPoints;
+  assert.equal(before, 1, "an older round: 1 a match");
+  d.rounds[1].pointsPerMatch = 3;
+  const lines = pastTripResults(checkDraft(d, TODAY).trip!).players;
+  assert.equal(lines.find((p) => p.player === "d")!.matchPoints, 3);
+  assert.equal(lines.find((p) => p.player === "a")!.matchPoints, 1 + 1.5, "Fourball win (1) + halved Singles worth 3");
+  const s = teamDraft(); s.rounds[0].format = "Scramble";
+  s.matches[0].sideHoles = [Array(18).fill(4), Array(18).fill(5)];
+  const saved = applyResultChanges(checkDraft(s, TODAY).trip!, { ...noScores, rounds: [{ round: 1, format: "Fourball" }] }, owner, TODAY);
+  assert.ok(saved.ok && saved.trip.matches[0].sideHoles === undefined);
+});

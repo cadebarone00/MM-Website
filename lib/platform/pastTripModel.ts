@@ -70,8 +70,8 @@ export const MAX_PLAYERS = 64, MAX_ROUNDS = 62, MAX_TRIP_DAYS = 31;
 /** A round's point values (owner 2026-12-24, the live-trip rule nassauPointsOf): points a match, and the Nassau parts
  *  (null when the round isn't Nassau; a 9-hole round never is). Older rounds: 1 a match, Nassau ½ / ½ / 1. */
 export function roundPointValues(r: { points?: "nassau"; pointsPerMatch?: number; nassauPoints?: [number, number, number]; holes?: 9 }): PointValues {
-  const perMatch = r.pointsPerMatch ?? 1;
-  return { perMatch, nassau: r.points === "nassau" && r.holes !== 9 ? r.nassauPoints ?? [perMatch / 2, perMatch / 2, perMatch] : null };
+  const perMatch = r.pointsPerMatch ?? 1, half = Math.ceil(perMatch) / 2; // halves only: 1½ a match = 1 / 1 / 1½
+  return { perMatch, nassau: r.points === "nassau" && r.holes !== 9 ? r.nassauPoints ?? [half, half, perMatch] : null };
 }
 const halfSteps = (n: unknown, low: number, high: number) => typeof n === "number" && Number.isFinite(n) && n >= low && n <= high && Number.isInteger(n * 2);
 
@@ -110,16 +110,20 @@ export function pastTripResults(trip: ImportedTrip): PastTripResults {
     // The team-only trip records every match; with an individual winner, only own-ball matches count for the player.
     const counted = trip.matches.filter((m) => !solo || ownBall(formatOf(m.round) ?? "Alternate Shot"));
     const record = { won: 0, lost: 0, halved: 0 };
+    let weighted = 0;
     for (const m of counted) {
       const side = m.sides[0].includes(p.id) ? 0 : m.sides[1].includes(p.id) ? 1 : null;
       if (side === null) continue;
       if (m.winner === "halved") record.halved++; else if (m.winner === side) record.won++; else record.lost++;
+      // A round with its own points (owner 2026-12-24) counts them for Most match points; older rounds stay 1 a match.
+      const r = trip.rounds.find((x) => x.number === m.round);
+      if (r && (r.pointsPerMatch !== undefined || r.nassauPoints !== undefined)) { const values = roundPointValues(r); weighted += matchPoints(m, values.nassau !== null, values)[side] - (m.winner === "halved" ? 0.5 : m.winner === side ? 1 : 0); }
     }
     const mine = trip.scores.filter((s) => s.player === p.id);
     const strokes = mine.filter((s) => formatOf(s.round) !== "Stableford"), points = mine.filter((s) => formatOf(s.round) === "Stableford");
     const gross = strokes.length ? strokes.reduce((sum, s) => sum + s.total, 0) : null;
     return { player: p.id, name: p.name, team: p.team, rounds: mine.length, gross, net: gross === null ? null : gross - strokes.reduce((n, s) => n + (trip.rounds.find((r) => r.number === s.round)?.holes === 9 ? 0.5 : 1), 0) * (p.handicap ?? 0),
-      stableford: points.length ? points.reduce((sum, s) => sum + s.total, 0) : null, ...record, matchPoints: record.won + record.halved / 2, place: null };
+      stableford: points.length ? points.reduce((sum, s) => sum + s.total, 0) : null, ...record, matchPoints: record.won + record.halved / 2 + weighted, place: null };
   });
   if (solo && trip.method) {
     const [key, low] = ({ "Lowest net total": ["net", true], "Lowest gross total": ["gross", true], "Most Stableford points": ["stableford", false], "Most match points": ["matchPoints", false] } as const)[trip.method];
@@ -565,6 +569,8 @@ export function applyResultChanges(trip: ImportedTrip, changes: ResultChanges, e
     if (c.format !== undefined && c.format !== r.format) {
       if (!sameKindFormats(r.format).includes(c.format)) return { ok: false, error: `Round ${c.round} can't switch to ${c.format}. Only formats with the same players a side can.` };
       r.format = c.format;
+      // Own ball (Fourball) plays off players' cards, so a shared ball's per-side holes go.
+      if (ownBall(c.format)) draft.matches.filter((m) => m.round === r.number).forEach((m) => { delete m.sideHoles; });
     }
     const pointsChange = c.pointsPerMatch !== undefined || c.nassau !== undefined || c.nassauPoints !== undefined;
     if (pointsChange && !isMatchRound(trip.kind, r.format)) return { ok: false, error: `Round ${c.round} has no matches, so it has no points to set.` };

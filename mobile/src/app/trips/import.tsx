@@ -340,7 +340,7 @@ export default function ImportTrip() {
             {((kind !== "individual" && draft.teamWinBy === "points") || (kind !== "team" && draft.method === "Most match points")) && <>
               <PointsRow label="Points Per Match" value={draft.pointsPerMatch ?? 1} min={0.5} onChange={(v) => update((d) => { if (v === 1) delete d.pointsPerMatch; else d.pointsPerMatch = v; })} />
               {draft.nassau && (["Front 9", "Back 9", "Overall"] as const).map((part, k) => {
-                const per = draft.pointsPerMatch ?? 1, split = draft.nassauPoints ?? [per / 2, per / 2, per];
+                const split = draft.nassauPoints ?? roundPointValues({ points: "nassau", pointsPerMatch: draft.pointsPerMatch }).nassau!;
                 return <PointsRow key={part} label={`${part} Points`} value={split[k]} min={0}
                   onChange={(v) => update((d) => { d.nassauPoints = split.map((x, j) => j === k ? v : x) as [number, number, number]; })} />;
               })}

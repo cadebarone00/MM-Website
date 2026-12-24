@@ -249,11 +249,14 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
   const [menuOpen, setMenuOpen] = useState(false);
   // Imported trip → Lobby in the menu (owner 2026-12-14), only for the person who imported it (the lobby answers 200).
   const [canLobby, setCanLobby] = useState(false);
+  const [canEditResults, setCanEditResults] = useState(false);
   const importedId = state.kind === "imported" ? state.data.savedTrip.trip.id : null;
   useEffect(() => {
     if (!importedId) return;
     let live = true;
     void apiRaw<{ ok?: boolean }>(`/api/golf-trips/${importedId}/lobby`).then((r) => { if (live) setCanLobby(r.status === 200 && !!r.body?.ok); });
+    // Edit Results only for the person who can save it (owner 2026-12-24: the trip's own organizer).
+    void apiRaw<{ ok?: boolean; canEdit?: boolean }>(`/api/golf-trips/${importedId}/imported-results`).then((r) => { if (live) setCanEditResults(r.status === 200 && r.body?.canEdit === true); });
     return () => { live = false; };
   }, [importedId]);
   const [scoringOpen, setScoringOpen] = useState(false);
@@ -363,7 +366,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
       <PlayMenu visible={menuOpen} onClose={() => setMenuOpen(false)}
         tripShortcuts={canLobby && importedId ? [{ label: "Lobby", icon: "people-outline", card: true, onPress: () => { setMenuOpen(false); router.push({ pathname: "/trips/lobby", params: { id: importedId, name: state.name } }); } },
           // Edit Results (owner 2026-12-24): each round's format, points and Nassau, and match winners.
-          { label: "Edit Results", icon: "square.and.pencil", card: true, onPress: () => { setMenuOpen(false); router.push({ pathname: "/trips/edit-results", params: { id: importedId, name: state.name } }); } }] : undefined}
+          ...(!canEditResults ? [] : [{ label: "Edit Results", icon: "square.and.pencil" as const, card: true, onPress: () => { setMenuOpen(false); router.push({ pathname: "/trips/edit-results", params: { id: importedId, name: state.name } }); } }])] : undefined}
         exit={{ label: "Exit Trip", onPress: () => { setMenuOpen(false); router.back(); } }} />
     </SafeAreaView>;
   }

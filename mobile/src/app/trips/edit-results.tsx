@@ -12,13 +12,12 @@ import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
 import { useLightStatusBar } from "~/lib/statusBar.ts";
 import { isMatchRound, sameKindFormats, type ImportedTrip } from "@/lib/platform/pastTripModel";
 import type { MatchWinner } from "@/lib/platform/pastMatchPlay";
-import { editChanges, editStart, missingNassau, type MatchEdit, type RoundEdit } from "~/lib/importedResultsEdit.ts";
+import { defaultSplit, editChanges, editStart, missingNassau, type MatchEdit, type RoundEdit } from "~/lib/importedResultsEdit.ts";
+import { pointsLabel } from "@/lib/platform/pastMatchPlay";
 
 type Loaded = { trip: ImportedTrip; revision: number; canEdit: boolean };
 const PARTS = ["Front 9", "Back 9", "Overall"] as const;
 
-/** 1.5 → "1½", 0.5 → "½", 2 → "2". */
-const halves = (n: number) => { const whole = Math.floor(n), half = n - whole >= 0.5; return `${whole || !half ? whole : ""}${half ? "½" : ""}`; };
 const sameSplit = (a: readonly number[], b: readonly number[]) => a.every((x, i) => x === b[i]);
 
 /**
@@ -100,7 +99,7 @@ export default function EditResults() {
               <Text style={[styles.chipText, edit.format === f && styles.chipTextOn]}>{f}</Text></Pressable>)}</View>
               : <Text style={styles.value}>{edit.format}</Text>}
             {matchRound && <>
-              <Stepper label="Points per match" value={edit.perMatch} min={0.5} onChange={(v) => setRound(r.number, { perMatch: v, ...(Number.isInteger(v) && sameSplit(edit.split, [edit.perMatch / 2, edit.perMatch / 2, edit.perMatch]) ? { split: [v / 2, v / 2, v] } : {}) })} />
+              <Stepper label="Points per match" value={edit.perMatch} min={0.5} onChange={(v) => setRound(r.number, { perMatch: v, ...(sameSplit(edit.split, defaultSplit(edit.perMatch)) ? { split: defaultSplit(v) } : {}) })} />
               {r.holes !== 9 && <View style={styles.row}>
                 <Text style={styles.rowLabel}>Nassau</Text>
                 <Switch value={edit.nassau} trackColor={{ true: colors.goldBright }} accessibilityLabel={`Round ${r.number} Nassau`}
@@ -143,7 +142,7 @@ function Stepper({ label, value, min, onChange }: { label: string; value: number
   return <View style={styles.row}>
     <Text style={styles.rowLabel}>{label}</Text>
     <Pressable hitSlop={6} accessibilityRole="button" accessibilityLabel={`Less ${label}`} disabled={value <= min} onPress={() => step(-0.5)} style={[styles.stepButton, value <= min && { opacity: 0.35 }]}><Text style={styles.stepText}>−</Text></Pressable>
-    <Text style={styles.stepValue} accessibilityLabel={`${label} ${value}`}>{halves(value)}</Text>
+    <Text style={styles.stepValue} accessibilityLabel={`${label} ${value}`}>{pointsLabel(value)}</Text>
     <Pressable hitSlop={6} accessibilityRole="button" accessibilityLabel={`More ${label}`} disabled={value >= 10} onPress={() => step(0.5)} style={[styles.stepButton, value >= 10 && { opacity: 0.35 }]}><Text style={styles.stepText}>+</Text></Pressable>
   </View>;
 }
