@@ -104,8 +104,9 @@ export function plannedBetPushes(input: { key: string; outcome: number; spend: n
     const about = betAbout(key, outcome, input.outcomes, input.baseOutcomes);
     if (about) skip = [about.player];
     if (about && about.player !== bettor) {
-      if (spend >= WHALE_COINS) plan.whale = { to: about.player, pick: about.pick };
       const worse = worseForMe(key, outcome, about.player, input.outcomes, input.baseOutcomes);
+      // Whale and Bets Against You on one pick: only Bets Against You (owner 2026-12-24: no doubles).
+      if (spend >= WHALE_COINS && !(worse && spend >= AGAINST_COINS)) plan.whale = { to: about.player, pick: about.pick };
       if (worse && spend >= AGAINST_COINS) plan.against = { to: about.player, words: about.pick.replace(/^on you /, "") };
       // Whale and Underdog on one pick: only Whale.
       if (!worse && !plan.whale && spend >= AGAINST_COINS && price <= UNDERDOG_PRICE) plan.underdog = { to: about.player, pick: about.pick };

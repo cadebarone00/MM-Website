@@ -97,7 +97,9 @@ async function savePOST(request: Request, { params }: { params: Promise<{ tripId
     if (error) return refused(error);
     const started = savedDraftFromJson(data) ?? loaded.draft;
     notifyOnClock(loaded, started);
-    pushDraftLive(loaded.tripId, loaded.members.map(member => member.profileId as string), loaded.viewer.profileId);
+    const startedBoard = draftBoardFor(loaded.members, loaded.setup.captains, loaded.setup.settings, started.picks);
+    const onClock = startedBoard.turn === null ? null : draftCaptainsFor(loaded.setup.captains, loaded.members, startedBoard.teamCount)[startedBoard.turn] ?? null;
+    pushDraftLive(loaded.tripId, loaded.members.map(member => member.profileId as string), loaded.viewer.profileId, onClock);
     return answer(loaded, started);
   }
 

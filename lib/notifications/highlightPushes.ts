@@ -4,7 +4,7 @@ import { BUILT_IN_HIGHLIGHTS } from "@/lib/highlights/builtIn";
 import { activeConfigFromJson } from "@/lib/highlights/configRows";
 import type { HighlightConfig } from "@/lib/highlights/types";
 import { detectionSetup } from "@/lib/highlights/detect/roundPars";
-import { runShadow } from "@/lib/highlights/detect/shadow";
+import { momentRank, runShadow } from "@/lib/highlights/detect/shadow";
 import { competitionProfile, type CompetitionSetup } from "@/lib/highlights/engine/competition";
 import { validSetup } from "@/lib/platform/savedTripSetup";
 import { tripRoundMatches } from "@/lib/platform/tripRoundMatches";
@@ -113,15 +113,29 @@ async function sendHighlights(tripId: string, scoring: TripRoundScoring, profile
   const { pars, startHoles } = detectionSetup(scoring);
   const report = runShadow({ detection: { tripId, scoring, pars, course: null, startHoles, matches, team, leaderboard, trip }, config: active.config, configVersion: active.version, competition: competitionProfile(setup), members });
   const now = Date.now();
-  let sent = 0;
+  // 1. The fresh moments this save found that nobody has claimed yet (each moment goes out once).
+  const claimed: { moment: (typeof report.moments)[number]; rows: typeof report.rows }[] = [];
   for (const moment of report.moments) {
     if (!(now - Date.parse(moment.at) <= RECENT_MS)) continue; // only fresh moments (never a backlog the first time)
     const rows = report.rows.filter((r) => r.moment.key === moment.key && r.outcome === "delivered" && r.alert && !r.alert.draft);
     if (!rows.length) continue;
     const { error: taken } = await db().from("push_reminders_sent").insert({ key: `hl:${moment.key}`.slice(0, 200) });
-    if (taken) continue;
-    const alert = rows[0].alert!;
-    const result = await sendPush({ to: rows.map((r) => r.recipient), kind: "highlight", values: { "Trip ID": tripId }, groupId: tripId, words: { title: alert.title, body: alert.body } });
+    if (!taken) claimed.push({ moment, rows });
+  }
+  // 2. Owner 2026-12-24: one score sends each person at most ONE Big Moment, the biggest. The others stay in the trip's
+  //    history (they're claimed above, so they never go out later either).
+  const order = (a: (typeof claimed)[number], b: (typeof claimed)[number]) => {
+    const [x, y] = [momentRank(active.config, a.moment), momentRank(active.config, b.moment)];
+    return x[0] - y[0] || x[1] - y[1] || x[2].localeCompare(y[2]);
+  };
+  const told = new Set<string>();
+  let sent = 0;
+  for (const { rows } of [...claimed].sort(order)) {
+    const fresh = rows.filter((r) => !told.has(r.recipient));
+    if (!fresh.length) continue;
+    fresh.forEach((r) => told.add(r.recipient));
+    const alert = fresh[0].alert!;
+    const result = await sendPush({ to: fresh.map((r) => r.recipient), kind: "highlight", values: { "Trip ID": tripId }, groupId: tripId, words: { title: alert.title, body: alert.body } });
     if (result.status === "ok") sent += result.sent;
   }
   return sent;

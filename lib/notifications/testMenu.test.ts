@@ -10,7 +10,7 @@ test("the menu lists the app's types and every highlight trigger", () => {
   assert.ok(ids.includes("catalog:teeTime"));
   assert.ok(!ids.includes("catalog:highlight"), "sheet types come through the highlights");
   assert.ok(ids.includes("hl:HL-001-C01"));
-  assert.equal(ids.filter((id) => id.startsWith("hl:")).length, 88, "every trigger in the sheet");
+  assert.equal(ids.filter((id) => id.startsWith("hl:")).length, 77, "every trigger in the sheet but the 11 retired ones (owner 2026-12-24)");
   assert.equal(menu.find((g) => g.title === "Friend requests")?.items[0].versions, 3);
 });
 

@@ -54,9 +54,8 @@ export function pushFollowersGroupStarted(tripId: string, groupId: string) {
   });
 }
 
-/** A round is final: followers hear it; the trip's last round also says the trip is final. */
-export async function notifyFollowersRoundFinal(tripId: string, roundNumber: number, course: string) {
-  await notifyFollowers(tripId, "followRoundFinal", { Round: roundNumber, Course: course }, `round:${roundNumber}:final`);
-  const { data } = await db().from("golf_trip_rounds").select("round_number").eq("golf_trip_id", tripId).order("round_number", { ascending: false }).limit(1).maybeSingle();
-  if ((data as { round_number?: number } | null)?.round_number === roundNumber) await notifyFollowers(tripId, "followTripFinal", {}, "trip:final");
+/** A round is final: followers hear it; the trip's last round says only that the trip is final (owner 2026-12-24: no doubles). */
+export async function notifyFollowersRoundFinal(tripId: string, roundNumber: number, course: string, lastRound: boolean) {
+  if (lastRound) await notifyFollowers(tripId, "followTripFinal", {}, "trip:final");
+  else await notifyFollowers(tripId, "followRoundFinal", { Round: roundNumber, Course: course }, `round:${roundNumber}:final`);
 }

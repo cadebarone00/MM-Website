@@ -88,6 +88,12 @@ export const NOTIFICATION_CATALOG = [
     { title: "We're live at {Course}", body: "Round {Round} is on. Start your round when you tee off." },
     { title: "Round {Round} has started", body: "The organizer turned it on. Press Start when you're ready." },
   ] },
+  // Owner 2026-12-24 (no doubles): replaces the "Final round begins" Big Moment; the last round of a 2+ round trip.
+  { kind: "finalRoundLive", name: "Final round is live", switch: "scoresPosted", icon: "trophy", audience: "Everyone playing the round (not the organizer who turned it on)", trigger: "The organizer turns on the trip's last round (trips with 2+ rounds)", link: `${TRIP}#golf`, surfaces: ALL, approved: true, wording: [
+    { title: "Final round is live", body: "Today a winner is crowned at {Course}. Press Start when you tee off." },
+    { title: "Round {Round} is the last one", body: "We're live at {Course}. Someone lifts the trophy today." },
+    { title: "It all comes down to today", body: "The final round is on at {Course}. Press Start when you're ready." },
+  ] },
   { kind: "groupDone", name: "Your group is done", switch: "scoresPosted", icon: "clipboardCheck", audience: "Everyone in the group", trigger: "The last card in my group is submitted", link: `${TRIP}#golf`, surfaces: ALL, approved: true, wording: [
     { title: "Your group is done", body: "Round {Round} at {Course} is in. See how you finished." },
     { title: "Cards are in ✅", body: "Everyone in your group submitted Round {Round}." },

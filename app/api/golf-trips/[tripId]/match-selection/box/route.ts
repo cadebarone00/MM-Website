@@ -83,9 +83,10 @@ async function handle(loaded: Loaded, action: Record<string, unknown> | null) {
     // "Your match(es) are set" (owner 2026-12-06): the organizer's final Confirm (Manual or a finished selection).
     const confirmed = out.state as BoxState | null;
     // Owner 2026-12-20: whoever just went on the clock (a start, a submit, a lock, a timer) hears it.
-    if (!error) pushSelectionClocks(loaded.tripId, newClocks(boxClocks(loaded, loaded.state), boxClocks(loaded, confirmed)), loaded.captains);
-    // Owner 2026-12-16: the organizer's Start (or Randomize) tells everyone on the trip.
-    if (!error && (action?.action === "start" || action?.action === "randomize")) pushMatchDraftLive(loaded.tripId, loaded.memberIds, loaded.viewer.profileId);
+    const justOnClock = newClocks(boxClocks(loaded, loaded.state), boxClocks(loaded, confirmed));
+    if (!error) pushSelectionClocks(loaded.tripId, justOnClock, loaded.captains);
+    // Owner 2026-12-16: the organizer's Start (or Randomize) tells everyone on the trip (but whoever is on the clock).
+    if (!error && (action?.action === "start" || action?.action === "randomize")) pushMatchDraftLive(loaded.tripId, loaded.memberIds, loaded.viewer.profileId, justOnClock.map((c) => c.team), loaded.captains);
     // Owner 2026-12-17: new matchups → Predict works out their odds and match bets straight away (not at the next score).
     if (!error && action?.action === "confirm" && confirmed?.confirmedAt) { refreshPredictOddsAfter(loaded.tripId, async () => loaded.view, true); refreshTripCardOddsAfter(loaded.tripId, true); }
     if (!error && action?.action === "confirm" && confirmed?.confirmedAt) pushMatchesSet(loaded.tripId, loaded.session.rounds.map(round => ({ key: round.key, number: round.number, spots: confirmed.spots.filter(spot => spot.round === round.key) })));

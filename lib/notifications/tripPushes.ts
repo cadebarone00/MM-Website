@@ -68,9 +68,12 @@ export function pushPastTripInvite(tripId: string, organizerId: string, inviteeI
   });
 }
 
-/** Team Draft started (owner 2026-12-15): everyone in the draft hears it's live, except the organizer who started it. */
-export function pushDraftLive(tripId: string, playerIds: string[], actorId: string) {
-  const to = [...new Set(playerIds)].filter((id) => id !== actorId);
+/**
+ * Team Draft started (owner 2026-12-15): everyone in the draft hears it's live, except the organizer who started it and
+ * the captain on the clock, who hears "You're on the clock" instead (owner 2026-12-24: no doubles).
+ */
+export function pushDraftLive(tripId: string, playerIds: string[], actorId: string, onClock: string | null = null) {
+  const to = [...new Set(playerIds)].filter((id) => id !== actorId && id !== onClock);
   if (!to.length) return;
   quietly(async () => sendPush({ to, kind: "draftLive", values: { Trip: await tripName(tripId), "Trip ID": tripId }, groupId: tripId }));
 }
@@ -87,11 +90,19 @@ export function pushMarkerSet(tripId: string, marker: HoleMarker, pinSetters: st
   }));
 }
 
-/** Match selection started (owner 2026-12-16): everyone on the trip but the organizer who started it. */
-export function pushMatchDraftLive(tripId: string, leaderIds: (string | null)[], actorId: string) {
-  const to = [...new Set(leaderIds.filter((id): id is string => !!id))].filter((id) => id !== actorId);
-  if (!to.length) return;
-  quietly(async () => sendPush({ to, kind: "matchDraftLive", values: { Trip: await tripName(tripId), "Trip ID": tripId }, groupId: tripId }));
+/**
+ * Match selection started (owner 2026-12-16): everyone on the trip but the organizer who started it, and (owner
+ * 2026-12-24: no doubles) the captain and co-captains of a team that just went on the clock, who hear "On the clock".
+ */
+export function pushMatchDraftLive(tripId: string, leaderIds: (string | null)[], actorId: string, clockTeams: number[] = [], captains: (string | null)[] = []) {
+  const everyone = [...new Set(leaderIds.filter((id): id is string => !!id))].filter((id) => id !== actorId);
+  if (!everyone.length) return;
+  quietly(async () => {
+    const coCaptains = clockTeams.length ? (await loadCoCaptains(tripId)) ?? [] : [];
+    const onClock = new Set([...clockTeams.map((t) => captains[t]), ...coCaptains.filter((c) => clockTeams.includes(c.team)).map((c) => c.profileId)]);
+    const to = everyone.filter((id) => !onClock.has(id));
+    if (to.length) await sendPush({ to, kind: "matchDraftLive", values: { Trip: await tripName(tripId), "Trip ID": tripId }, groupId: tripId });
+  });
 }
 
 /** Match Selection (owner 2026-12-20): each team that just went on the clock — its captain and co-captains. Once per turn. */
@@ -141,22 +152,22 @@ export function pushCardSubmitted(groupId: string, golferId: string) {
     const base = { Player: who.get(golferId) ?? "A golfer", Round: round.number, Course: round.course, "Trip ID": round.tripId };
     const waiting = all.filter((p) => p.group_id === groupId && p.profile_id !== golferId && !p.submitted_at).map((p) => p.profile_id);
     if (waiting.length) await sendPush({ to: waiting, kind: "opponentSubmitted", values: base, groupId: round.tripId });
-    // Round Moments Step 4: my whole group is in → "Your group is done" (once per group).
+    // Round Moments Step 4: my whole group is in → "Your group is done" (once per group). Owner 2026-12-24 (no doubles):
+    // not for the round's last group, whose news is "Round N is final"; on the trip's last round only "The trip is final".
+    const roundDone = all.length > 0 && all.every((p) => p.submitted_at);
     const group = all.filter((p) => p.group_id === groupId);
-    if (approved("groupDone") && group.length && group.every((p) => p.submitted_at) && await claimOnce(`group-done:${groupId}`)) {
+    if (approved("groupDone") && group.length && group.every((p) => p.submitted_at) && await claimOnce(`group-done:${groupId}`) && !roundDone) {
       await sendPush({ to: group.map((p) => p.profile_id), kind: "groupDone", values: base, groupId: round.tripId });
     }
-    if (all.length && all.every((p) => p.submitted_at)) {
+    if (roundDone) {
       const { data: members } = await db().from("golf_trip_members").select("profile_id").eq("golf_trip_id", round.tripId).eq("invitation_status", "accepted");
       const everyone = ((members ?? []) as { profile_id: string | null }[]).flatMap((m) => (m.profile_id ? [m.profile_id] : []));
-      await sendPush({ to: everyone, kind: "roundFinal", values: base, groupId: round.tripId });
-      await notifyFollowersRoundFinal(round.tripId, round.number, round.course); // Balata Live followers (owner 2026-12-16)
-      // The trip's last round is final → "The trip is final" (once per trip).
       const last = await db().from("golf_trip_rounds").select("round_number").eq("golf_trip_id", round.tripId).order("round_number", { ascending: false }).limit(1).maybeSingle();
-      const lastNumber = (last.data as { round_number: number } | null)?.round_number;
-      if (approved("tripFinal") && !last.error && lastNumber === round.number && await claimOnce(`trip-final:${round.tripId}`)) {
-        await sendPush({ to: everyone, kind: "tripFinal", values: { ...base, Trip: await tripName(round.tripId) }, groupId: round.tripId });
-      }
+      const lastRound = !last.error && (last.data as { round_number: number } | null)?.round_number === round.number;
+      if (lastRound && approved("tripFinal")) {
+        if (await claimOnce(`trip-final:${round.tripId}`)) await sendPush({ to: everyone, kind: "tripFinal", values: { ...base, Trip: await tripName(round.tripId) }, groupId: round.tripId });
+      } else await sendPush({ to: everyone, kind: "roundFinal", values: base, groupId: round.tripId });
+      await notifyFollowersRoundFinal(round.tripId, round.number, round.course, lastRound); // Balata Live followers (owner 2026-12-16)
     }
   });
 }
@@ -191,7 +202,8 @@ type MomentRow = { id: string; golf_trip_id: string; actor_id: string | null; ca
  * saves (that trip) and by the 5-minute timer as a backup (every trip). Returns how many phones got one.
  */
 /** Since the Highlights engine went live (part 6e, owner decision 2026-11-27) it sends these; the old alerts would double up. */
-const ENGINE_COVERS = new Set<string>(["hole_in_one", "birdie_2", "birdie_3", "birdie_4"]);
+// early_match_win (owner 2026-12-24): "Big win" / "Match clinched" say it, so the old "That was quick!" would double up.
+const ENGINE_COVERS = new Set<string>(["hole_in_one", "birdie_2", "birdie_3", "birdie_4", "early_match_win"]);
 
 export async function sendMoments(tripId?: string): Promise<number> {
   const since = new Date(Date.now() - 20 * 60_000).toISOString();
@@ -263,7 +275,10 @@ export function pushRoundLive(tripId: string, roundNumber: number) {
     }
     to = [...new Set(to)].filter((id) => id !== r.turned_on_by);
     if (!to.length || !await claimOnce(`round-live:${tripId}:${roundNumber}`)) return;
-    await sendPush({ to, kind: "roundLive", values: { Round: roundNumber, Course: r.course_name ?? "the course", "Trip ID": tripId }, groupId: tripId });
+    // The trip's last round (2+ rounds) gets its own wording (owner 2026-12-24: replaces the "Final round begins" Big Moment).
+    const last = await db().from("golf_trip_rounds").select("round_number").eq("golf_trip_id", tripId).order("round_number", { ascending: false }).limit(1).maybeSingle();
+    const finalRound = roundNumber > 1 && (last.data as { round_number: number } | null)?.round_number === roundNumber;
+    await sendPush({ to, kind: finalRound ? "finalRoundLive" : "roundLive", values: { Round: roundNumber, Course: r.course_name ?? "the course", "Trip ID": tripId }, groupId: tripId });
   });
 }
 

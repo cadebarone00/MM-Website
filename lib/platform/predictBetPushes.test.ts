@@ -6,8 +6,12 @@ import { againstSummary, betAbout, copycatOf, plannedBetPushes } from "./predict
 const plain = { price: 0.5, payout: 1000, coinsBefore: 100_000 };
 
 test("whale (owner 2026-12-08): 200+ coins on a bet about one player tells that player, in plain words", () => {
-  assert.deepEqual(plannedBetPushes({ key: "roundScore:1:Cade:71.5", outcome: 0, spend: 500, bettor: "Cam", outcomes: ["Cade over 71.5", "Cade under 71.5"], ...plain }).whale,
-    { to: "Cade", pick: "on you to shoot over 71.5" });
+  assert.deepEqual(plannedBetPushes({ key: "roundScore:1:Cade:71.5", outcome: 1, spend: 500, bettor: "Cam", outcomes: ["Cade over 71.5", "Cade under 71.5"], ...plain }).whale,
+    { to: "Cade", pick: "on you to shoot under 71.5" });
+  // Owner 2026-12-24 (no doubles): 200+ against you is "Bets against you" only, never also a whale.
+  const against = plannedBetPushes({ key: "roundScore:1:Cade:71.5", outcome: 0, spend: 500, bettor: "Cam", outcomes: ["Cade over 71.5", "Cade under 71.5"], ...plain });
+  assert.equal(against.whale, undefined);
+  assert.equal(against.against?.to, "Cade");
   assert.equal(plannedBetPushes({ key: "roundScore:1:Cade:71.5", outcome: 0, spend: 199, bettor: "Cam", ...plain }).whale, undefined, "under 200: no whale");
   assert.deepEqual(plannedBetPushes({ key: "roundScore:1:Cam:71.5", outcome: 1, spend: 500, bettor: "Cam", ...plain }), {}, "never about your own bet on yourself");
   assert.equal(betAbout("tripStats:putts:Cade:30.5", 1, ["Cade over 30.5 putts", "Cade under 30.5 putts"])?.pick, "on you to have under 30.5 putts");

@@ -11,6 +11,7 @@ import { detectMatchMoments } from "./matchMoments.ts";
 import { detectTeamMoments } from "./teamMoments.ts";
 import { detectLeaderboardMoments } from "./leaderboardMoments.ts";
 import { detectTripMoments } from "./tripMoments.ts";
+import { isRetiredRule, SKIP_WHEN_TRIP_FINAL } from "../retired.ts";
 
 /**
  * H5B SHADOW MODE — test only. Runs the TypeScript detectors over a round and decides, per trip member, what WOULD be
@@ -66,6 +67,16 @@ export interface ShadowReport {
   state: ShadowState;
 }
 
+/**
+ * How big a moment is, for "one Big Moment per score" (owner 2026-12-24): lower sorts first. Big Plays before Balanced
+ * before All, then the higher tier (5 birdies beats 3), then the earlier moment.
+ */
+export function momentRank(config: HighlightConfig, moment: DetectedMoment): [number, number, string] {
+  const rule = config.rules.find((r) => r.id === moment.ruleId);
+  const level: AlertLevel = (rule && ruleProfile(rule)?.alertLevel) || "all";
+  return [{ "big-plays": 0, balanced: 1, all: 2 }[level], -(moment.tier ?? 0), moment.at];
+}
+
 const eventOf = (tripId: string, moment: DetectedMoment): AlertEvent => ({ tripId, ruleId: moment.ruleId, tier: moment.tier, values: moment.values, key: moment.key, format: moment.format ?? null, sides: moment.sides ?? null });
 const hash = (text: string) => [...text].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 17);
 
@@ -73,13 +84,17 @@ export function runShadow(input: ShadowInput): ShadowReport {
   const previous = input.previous ?? EMPTY_SHADOW_STATE;
   const scored = detectRoundMoments(input.detection);
   const d = input.detection;
-  const moments = [
+  const found = [
     ...scored.moments,
     ...(d.matches?.length ? detectMatchMoments({ tripId: d.tripId, scoring: d.scoring, matches: d.matches, startHoles: d.startHoles, course: d.course }) : []),
     ...(d.team ? detectTeamMoments(d.team) : []),
     ...(d.leaderboard ? detectLeaderboardMoments(d.leaderboard) : []),
     ...(d.trip ? detectTripMoments(d.trip) : []),
   ].sort((a, b) => a.at.localeCompare(b.at) || a.key.localeCompare(b.key));
+  // Owner 2026-12-24: no doubles. Retired rules never send (a real notification says it), and when the trip just
+  // finished (HL-045 found) the champion moments stay quiet too, because Trip final goes out.
+  const tripFinished = found.some((m) => m.ruleId === "HL-045");
+  const moments = found.filter((m) => !isRetiredRule(m.ruleId) && !(tripFinished && SKIP_WHEN_TRIP_FINAL.has(m.ruleId)));
   const notes = scored.notes;
   const keys = moments.map((m) => m.key);
   const { withdraw: withdrawn, add } = reconcile(previous.active, keys);

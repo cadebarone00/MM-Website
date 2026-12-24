@@ -92,9 +92,27 @@ test("end to end with the built-in sheet: first birdie of the trip becomes a rea
     config: BUILT_IN_HIGHLIGHTS!, configVersion: null, competition: competitionProfile(setupFor("individual-only", false)),
     members: ["a", "b", "c"].map((id) => ({ id, name: id.toUpperCase() })),
   });
-  for (const rule of ["HL-046", "HL-040"]) {
+  for (const rule of ["HL-046"]) {
     const delivered = report.rows.filter((r) => r.moment.ruleId === rule && r.outcome === "delivered");
     assert.ok(delivered.length > 0, `${rule}: ${JSON.stringify(report.rows.filter((r) => r.moment.ruleId === rule).map((r) => r.reason))}`);
     assert.doesNotMatch(`${delivered[0].alert!.title} ${delivered[0].alert!.body}`, /\{/);
   }
+  // Owner 2026-12-24 (no doubles): "Trip begins" is retired, Round is live says it.
+  assert.equal(report.moments.filter((m) => m.ruleId === "HL-040").length, 0, "HL-040 retired");
+});
+
+test("no doubles (owner 2026-12-24): the trip's last card sends no Trip finished / champion Big Moment", async () => {
+  const { runShadow } = await import("./shadow.ts");
+  const { BUILT_IN_HIGHLIGHTS } = await import("../builtIn.ts");
+  const { competitionProfile, setupFor } = await import("../engine/competition.ts");
+  const base = buildScoring(players(3), { a: card(Array(18).fill(-1)), b: card(even(18)), c: card(even(18)) }, { roundNumber: 1 });
+  const scoring = { ...base, groups: base.groups.map((g) => ({ ...g, players: g.players.map((p) => ({ ...p, submittedAt: new Date().toISOString() })) })) };
+  // The detector itself still finds "Trip finished" (that's how the engine knows the trip is done).
+  assert.ok(detectTripMoments({ tripId: "t", rounds: [{ roundNumber: 1, scoring, pars: PARS_72 }], finalRound: 1, names }).some((m) => m.ruleId === "HL-045"));
+  const report = runShadow({
+    detection: { tripId: "t", scoring: buildScoring([], {}), pars: null, course: null, trip: { tripId: "t", rounds: [{ roundNumber: 1, scoring, pars: PARS_72 }], finalRound: 1, names } },
+    config: BUILT_IN_HIGHLIGHTS!, configVersion: null, competition: competitionProfile(setupFor("individual-only", false)),
+    members: ["a", "b", "c"].map((id) => ({ id, name: id.toUpperCase() })),
+  });
+  for (const rule of ["HL-040", "HL-042", "HL-043", "HL-045", "HL-027", "HL-039"]) assert.equal(report.moments.filter((m) => m.ruleId === rule).length, 0, rule);
 });

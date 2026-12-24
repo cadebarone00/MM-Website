@@ -24,6 +24,15 @@ import { sendDayWinners } from "./predictDayWinnerServer.ts";
  */
 const db = () => createSupabaseServiceRoleClient();
 const MISSING = new Set(["42P01", "PGRST205", "42703", "PGRST204"]);
+/** The trip's organizer and co-organizers (who hear "Round not set up"). */
+async function tripLeads(tripId: string): Promise<string[]> {
+  const coOrganizers = await db().from("golf_trip_co_organizers").select("member_id").eq("golf_trip_id", tripId);
+  const coIds = new Set(((coOrganizers.data ?? []) as { member_id: string }[]).map((c) => c.member_id));
+  const memberRows = await db().from("golf_trip_members").select("id, profile_id, role").eq("golf_trip_id", tripId);
+  return ((memberRows.data ?? []) as { id: string; profile_id: string | null; role: string }[])
+    .filter((m) => m.profile_id && (m.role === "organizer" || coIds.has(m.id))).map((m) => m.profile_id as string);
+}
+
 export type ReminderRun = { status: "ok"; trips: number; sent: number } | { status: "not_installed" } | { status: "failed" };
 
 type TripRow = { id: string; name: string; time_zone: string | null };
@@ -155,6 +164,11 @@ export async function runReminders(now = new Date()): Promise<ReminderRun> {
       const result = await sendPush({ to: players, kind: "startRound", values: { Round: due.round, Course: due.course, Time: due.time, Trip: trip.name, "Trip ID": trip.id }, groupId: trip.id });
       if (result.status === "ok") sent += result.sent;
     }
+    // Not set up right (owner 2026-12-21), worked out first: the night before, "Matches not picked" folds into it for the
+    // organizers it goes to (owner 2026-12-24: one 6 PM message, not two).
+    const setupDue = catalogEntry("setupCheck").approved ? dueSetupChecks(trip.id, values, setup.basis as never, placeIds, nowLocal) : [];
+    const setupTonight = new Set(setupDue.filter((c) => c.when === "tomorrow").map((c) => c.round));
+    const foldedMatches = new Set<number>();
     // Matches not picked (owner 2026-12-16): the captains, co-captains and organizer, the night before and 3 hours out.
     const matchReminders = dueMatchReminders(trip.id, values, setup.basis as never, nowLocal);
     if (matchReminders.length) {
@@ -162,9 +176,13 @@ export async function runReminders(now = new Date()): Promise<ReminderRun> {
       const coCaptains = (await loadCoCaptains(trip.id).catch(() => null)) ?? [];
       const organizers = tripMembers.filter((m) => m.role === "organizer" && m.profile_id).map((m) => m.profile_id as string);
       const leaders = [...new Set([...captains, ...coCaptains.map((c) => c.profileId), ...organizers].filter((id): id is string => !!id && everyone.includes(id)))];
+      const setupLeads = setupTonight.size ? await tripLeads(trip.id) : [];
       for (const due of matchReminders) {
-        if (!leaders.length || !await claim(due.key)) continue;
-        const result = await sendPush({ to: leaders, kind: "matchesNotSet", values: { Round: String(due.round), Course: due.course, When: due.when, Trip: trip.name, "Trip ID": trip.id }, groupId: trip.id });
+        const folded = due.when === "tomorrow" && setupTonight.has(due.round);
+        if (folded) foldedMatches.add(due.round);
+        const to = folded ? leaders.filter((id) => !setupLeads.includes(id)) : leaders;
+        if (!await claim(due.key) || !to.length) continue;
+        const result = await sendPush({ to, kind: "matchesNotSet", values: { Round: String(due.round), Course: due.course, When: due.when, Trip: trip.name, "Trip ID": trip.id }, groupId: trip.id });
         if (result.status === "ok") sent += result.sent;
       }
     }
@@ -221,16 +239,12 @@ export async function runReminders(now = new Date()): Promise<ReminderRun> {
       }
     }
     // Not set up right (owner 2026-12-21): the night before and ~1 hour before the first tee time, organizers + co-organizers.
-    const setupDue = catalogEntry("setupCheck").approved ? dueSetupChecks(trip.id, values, setup.basis as never, placeIds, nowLocal) : [];
     if (setupDue.length) {
-      const coOrganizers = await db().from("golf_trip_co_organizers").select("member_id").eq("golf_trip_id", trip.id);
-      const coIds = new Set(((coOrganizers.data ?? []) as { member_id: string }[]).map((c) => c.member_id));
-      const memberRows = await db().from("golf_trip_members").select("id, profile_id, role").eq("golf_trip_id", trip.id);
-      const leads = ((memberRows.data ?? []) as { id: string; profile_id: string | null; role: string }[])
-        .filter((m) => m.profile_id && (m.role === "organizer" || coIds.has(m.id))).map((m) => m.profile_id as string);
+      const leads = await tripLeads(trip.id);
       for (const check of setupDue) {
         if (!leads.length || !await claim(check.key)) continue;
-        const result = await sendPush({ to: leads, kind: "setupCheck", values: { Round: check.round, Missing: setupGapsText(check.gaps), Count: check.gaps.length, Trip: trip.name, "Trip ID": trip.id }, groupId: trip.id });
+        const gaps = check.when === "tomorrow" && foldedMatches.has(check.round) ? [...check.gaps, "matches not picked"] : check.gaps;
+        const result = await sendPush({ to: leads, kind: "setupCheck", values: { Round: check.round, Missing: setupGapsText(gaps), Count: gaps.length, Trip: trip.name, "Trip ID": trip.id }, groupId: trip.id });
         if (result.status === "ok") sent += result.sent;
       }
     }

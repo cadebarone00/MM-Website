@@ -51,13 +51,19 @@ export function pushMatchesSet(tripId: string, rounds: { key: string; number: nu
   });
 }
 
-/** The teams were saved (Save Teams, or the Team Draft confirmed): each player hears their team. Once per set of teams. */
-export function pushTeamsSet(tripId: string, values: Record<string, unknown>, memberIds: string[]) {
+/**
+ * The teams were saved (Save Teams, or the Team Draft confirmed): each player hears their team. Once per set of teams.
+ * `skip`: players who hear "You're the captain of {Team}" from the same save instead (owner 2026-12-24: no doubles).
+ */
+export function pushTeamsSet(tripId: string, values: Record<string, unknown>, memberIds: string[], skip: string[] = []) {
   run(async () => {
     const teams = savedTeams(values, memberIds).filter((t) => t.players.length);
     if (!teams.length || !await claim(`teams-set:${tripId}:${short(JSON.stringify(teams))}`)) return;
     const trip = await tripName(tripId);
-    for (const team of teams) await sendPush({ to: team.players, kind: "teamsSet", values: { Team: team.name, Trip: trip, "Trip ID": tripId }, groupId: tripId });
+    for (const team of teams) {
+      const to = team.players.filter((id) => !skip.includes(id));
+      if (to.length) await sendPush({ to, kind: "teamsSet", values: { Team: team.name, Trip: trip, "Trip ID": tripId }, groupId: tripId });
+    }
   });
 }
 

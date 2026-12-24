@@ -68,6 +68,17 @@ function cardLink(round: LiveRound): string {
   }
 }
 
+/** True when the player's live trip group has everyone else's card in (so "Your group is waiting" covers them). */
+async function groupWaitingOn(playerId: string, now: Date): Promise<boolean> {
+  const since = new Date(now.getTime() - ROUND_WINDOW_MS).toISOString();
+  const mine = await db().from("scoring_group_players").select("group_id, scoring_groups!inner(started_at)").eq("profile_id", playerId).is("submitted_at", null).gte("scoring_groups.started_at", since).limit(5);
+  const groupIds = ((mine.data ?? []) as { group_id: string }[]).map((r) => r.group_id);
+  if (mine.error || !groupIds.length) return false;
+  const all = await db().from("scoring_group_players").select("group_id, profile_id, submitted_at").in("group_id", groupIds);
+  const rows = (all.data ?? []) as { group_id: string; profile_id: string; submitted_at: string | null }[];
+  return groupIds.some((g) => { const others = rows.filter((r) => r.group_id === g && r.profile_id !== playerId); return others.length > 0 && others.every((r) => r.submitted_at); });
+}
+
 export async function sendCardReminders(now = new Date()): Promise<number> {
   let sent = 0;
   for (const playerId of await candidates(now)) {
@@ -76,7 +87,10 @@ export async function sendCardReminders(now = new Date()): Promise<number> {
     const base = `card:${round.kind}:${round.sourceId}:${playerId}`;
     if (await claim(`${base}:seen`)) continue; // just noticed: remind in 30 minutes if it's still open
     const first = await seenAt(`${base}:seen`);
-    if (!first || !cardReminderDue(first, now) || !await claim(`${base}:sent`)) continue;
+    if (!first || !cardReminderDue(first, now)) continue;
+    // A trip player the rest of the group is waiting on hears "Your group is waiting" instead (owner 2026-12-24: no doubles).
+    if (round.kind === "trip" && await groupWaitingOn(playerId, now)) continue;
+    if (!await claim(`${base}:sent`)) continue;
     const result = await sendPush({ to: [playerId], kind: "cardReminder", values: { Course: round.course }, link: cardLink(round) });
     if (result.status === "ok") sent += result.sent;
   }

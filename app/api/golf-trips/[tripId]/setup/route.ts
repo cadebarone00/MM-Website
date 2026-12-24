@@ -71,7 +71,7 @@ function notifyTeams(tripId: string, memberIds: string[], before: Record<string,
   if (!teamsAreSaved(before)) {
     const last = before?.lockedTeams as Record<string, number> | undefined;
     if (last && Object.keys(last).length) pushTeamsChanged(tripId, planTeamChange(last, teamMap(after, memberIds)), after, actorId ?? "");
-    else pushTeamsSet(tripId, after, memberIds);
+    else pushTeamsSet(tripId, after, memberIds, newCaptains(before, after).map((c) => c.profileId));
   }
   for (const captain of newCaptains(before, after)) pushTeamRole(tripId, captain.profileId, captain.team, "captain", after);
   // Trip roles (owner 2026-12-17): a captain removed or replaced hears it.

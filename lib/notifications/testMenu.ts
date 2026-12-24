@@ -5,6 +5,7 @@
  *   hl:<conditional>   every highlight in the sheet (published or built-in), per trigger, sample names filled in
  */
 import type { HighlightConfig } from "@/lib/highlights/types";
+import { isRetiredRule } from "@/lib/highlights/retired";
 import { renderTemplate, SAMPLE_VALUES } from "@/lib/highlights/template";
 import { CATALOG_SAMPLE_VALUES, fillBlanks, NOTIFICATION_CATALOG, NOTIFICATION_SWITCHES, type CatalogEntry } from "./catalog.ts";
 
@@ -23,6 +24,7 @@ export function testMenu(config: HighlightConfig | null): TestGroup[] {
     add(switchLabel(entry.switch), { id: `catalog:${entry.kind}`, label: entry.name, note: entry.trigger, versions: entry.wording.length });
   }
   for (const rule of config?.rules ?? []) {
+    if (isRetiredRule(rule.id)) continue; // never sent (owner 2026-12-24: a real notification already says it)
     for (const conditional of rule.conditionals) {
       const live = conditional.variations.filter((v) => v.headline.trim() || v.body.trim());
       if (!live.length) continue;

@@ -14469,3 +14469,19 @@ No SQL. Done = 2024 / 2026 / 2027 open maroon in the app; other trips unchanged;
 Owner: "the Maroon team shows white and the White team shows maroon, on all the trips." Settings and the import show Team A as
 Maroon and Team B as White when nothing is picked, but the Golf tab fell back to gold / rose. Now: a picked color, else a color
 the team is named after ("Maroon", "Team White"), else Maroon (A) and White (B). Archive trips pass their team names in.
+
+## Notification clean-up: no doubles, one push per moment (2026-12-24) — APPROVED by owner
+**Side:** Server
+Owner: "I don't want two notifications sending back to back for the same thing … if something triggers two notifications for different but similar things, group them."
+Retired (never send, hidden from the admin test list, lib/highlights/retired.ts): Big Moments HL-040 Trip begins, HL-042 Round completed, HL-043 Final round begins, HL-045 Trip finished; Travel rules TR-011 Golf round tomorrow, TR-012 Golf round soon, TR-013 Tee time change, TR-014 Pairings, TR-019 Activity changed, TR-020 Organizer announcement, TR-021 Event cancelled (the real notifications already cover each one). The old SQL momentum "That was quick!" (early_match_win) no longer sends (Big win / Match clinched do).
+Grouped:
+- Last card of a round: Round final only (no "Your group is done" for the last group). On the trip's last round: Trip final only (no Round final, no Champion / Title clinched Big Moment that same save). Balata Live followers: Followed trip final only on the last round.
+- Round is live on the final round uses its own wording ("Final round is live", new type finalRoundLive).
+- First team save: a new captain hears only "You're the captain of {Team}" (not also "Teams are set").
+- Draft / Match Selection start: whoever is on the clock hears only "You're on the clock" (not also "Draft has started").
+- Night before: "Matches not picked" folds into "Round not set up" when both are due for the same organizer.
+- A trip player whose group is waiting on them gets "Your group is waiting", not also "Submit your card".
+- Predict: a 200+ coin pick against you sends "Bets against you" only, never also "Whale bet".
+- Big Moments: one score save sends each person at most ONE Big Moment, the biggest (Big Plays first, then the higher tier); the rest stay in the trip's history.
+Forwarded to the other session (their work): Round alerts never double a Big Moment for a trip mate; 59 Watch beats PR Watch beats Running hot; the old Settings "Asked to be organizer" offer duplicates the Penalty Area hand-off.
+Not done yet: the winner's name inside "Trip final" (needs the trip results engine), so it still says "see who won".
