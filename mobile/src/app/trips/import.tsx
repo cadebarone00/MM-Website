@@ -6,7 +6,7 @@ import { TEAM_COLORS, teamColor } from "@/lib/platform/teamColors";
 import { GlassSegments } from "~/components/trips/GlassSegments.tsx";
 import Svg, { Path } from "react-native-svg";
 import { toParLabel } from "@/lib/platform/teamWin";
-import { router, Stack } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Switch, TextInput, View } from "react-native";
 import { Text } from "~/components/Text.tsx";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
@@ -79,6 +79,8 @@ function stepsFor(draft: TripDraft): Step[] {
  */
 export default function ImportTrip() {
   useLightStatusBar();
+  // Trip Settings → Archive → Import Old Trip (owner 2026-12-23): the trip folder this import lands in.
+  const { folder } = useLocalSearchParams<{ folder?: string }>();
   const [draft, setDraft] = useState<TripDraft>(emptyDraft);
   const [loaded, setLoaded] = useState(false);
   const [step, setStep] = useState<Step>("kind");
@@ -203,9 +205,12 @@ export default function ImportTrip() {
   const startOver = () => Alert.alert("Start over?", "Everything you've entered for this trip is cleared.", [{ text: "Keep going", style: "cancel" }, { text: "Start over", style: "destructive", onPress: () => { setDraft(emptyDraft()); setTried({}); setSummary(null); setMe(""); go("kind"); } }]);
   const addTrip = async () => {
     setBusy(true); setError("");
-    const r = await apiRaw<{ ok?: boolean; tripId?: string; error?: string; draftProblems?: { message: string }[] }>("/api/golf-trips/import", { method: "POST", body: { action: "create", draft, me, requestId: Crypto.randomUUID() } });
+    const r = await apiRaw<{ ok?: boolean; tripId?: string; addedToFolder?: boolean; error?: string; draftProblems?: { message: string }[] }>("/api/golf-trips/import", { method: "POST", body: { action: "create", draft, me, requestId: Crypto.randomUUID(), ...(folder ? { folderId: folder } : {}) } });
     setBusy(false);
-    if ((r.status === 200 || r.status === 201) && r.body?.ok && r.body.tripId) { await AsyncStorage.removeItem(STORAGE).catch(() => {}); router.replace({ pathname: "/trips/lobby", params: { id: r.body.tripId, name: draft.name } }); return; }
+    if ((r.status === 200 || r.status === 201) && r.body?.ok && r.body.tripId) {
+      await AsyncStorage.removeItem(STORAGE).catch(() => {});
+      if (r.body.addedToFolder === false) showToast("Saved, but not added to this trip. Add it with Already in the app.");
+      router.replace({ pathname: "/trips/lobby", params: { id: r.body.tripId, name: draft.name } }); return; }
     showToast("Couldn't add the trip. " + (r.status === 0 ? "We couldn't reach the server. Check your connection and try again." : r.body?.draftProblems?.[0]?.message ?? r.body?.error ?? "We couldn't save the trip. Try again."));
   };
   const kind = draft.kind, team = kind !== null && kind !== "individual";
