@@ -1,4 +1,5 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
+import { matchPoints as sharedMatchPoints } from "@/lib/platform/pastMatchPlay";
 import { SymbolView } from "expo-symbols";
 import { AppleStepper } from "~/components/AppleStepper.tsx";
 import React, { Fragment, useEffect, useMemo, useState } from "react";
@@ -15,7 +16,7 @@ import { ScrollView as RNScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
-import { COUNTING, DEFAULT_PAST_COUNT, checkDraft, teamByStrokes, draftMatchResult, forfeitWinnerOf, emptyDraft, handicapsShown, formatsFor, hasRoundScores, importSummary, isMatchRound, ownBall, playersPerSide,
+import { COUNTING, DEFAULT_PAST_COUNT, checkDraft, teamByStrokes, draftMatchResult, forfeitWinnerOf, emptyDraft, handicapsShown, formatsFor, hasRoundScores, importSummary, isMatchRound, ownBall, playersPerSide, roundPointValues,
   type DraftStep, type ImportSummary, type PastFormat, type PastTeamWinBy, type PastTripKind, type TripDraft, type WinnerMethod } from "@/lib/platform/pastTripModel";
 import { apiGet, apiJson, apiRaw } from "~/lib/api.ts";
 import type { MyProfileReply } from "~/lib/profileTypes.ts";
@@ -222,6 +223,21 @@ export default function ImportTrip() {
     if (draft.rounds.every((r) => (r.points === "nassau") === want(r))) return;
     update((d) => { for (const r of d.rounds) { if (want(r)) r.points = "nassau"; else delete r.points; } });
   }, [draft.nassau, draft.rounds, draft.teamWinBy, draft.method, kind]); // eslint-disable-line react-hooks/exhaustive-deps -- update is stable enough here
+  // Points per match and the Nassau split (owner 2026-12-24) go on every match round, like the Nassau switch; a single
+  // round can be changed later in Edit Results.
+  useEffect(() => {
+    if (!kind) return;
+    const per = draft.pointsPerMatch, split = draft.nassauPoints;
+    const match = (r: TripDraft["rounds"][number]) => !!r.format && isMatchRound(kind, r.format);
+    const wantPer = (r: TripDraft["rounds"][number]) => match(r) && per !== undefined && per !== 1 ? per : undefined;
+    const wantSplit = (r: TripDraft["rounds"][number]) => match(r) && r.points === "nassau" && r.holes !== 9 && split ? split : undefined;
+    if (draft.rounds.every((r) => r.pointsPerMatch === wantPer(r) && JSON.stringify(r.nassauPoints) === JSON.stringify(wantSplit(r)))) return;
+    update((d) => { for (const r of d.rounds) {
+      const p = wantPer(r), sp = wantSplit(r);
+      if (p === undefined) delete r.pointsPerMatch; else r.pointsPerMatch = p;
+      if (sp === undefined) delete r.nassauPoints; else r.nassauPoints = [...sp];
+    } });
+  }, [draft.pointsPerMatch, draft.nassauPoints, draft.rounds, kind]); // eslint-disable-line react-hooks/exhaustive-deps -- update is stable enough here
   // Matches page (owner 2026-12-09: "the app has to do the math for how many matches there are per round"): each match
   // round gets one card per pairing it can hold — the smaller team ÷ players a side (everyone ÷ 2 for an individual
   // trip's Singles). Cards already filled in stay; extra empty ones go. No add / remove (owner 2026-12-14): Forfeit Match instead.
@@ -316,10 +332,19 @@ export default function ImportTrip() {
               </View>}</>}
             {/* Points (owner 2026-12-14): Regular or Nassau here, for every match round; no separate Points page. */}
             {((kind !== "individual" && draft.teamWinBy === "points") || (kind !== "team" && draft.method === "Most match points")) && <View style={styles.questionRow}>
-              <Text style={[styles.value, { flex: 1 }]}>{draft.nassau ? "Nassau: Front, Back, Overall" : "Regular: 1 Point A Match"}</Text>
+              <Text style={[styles.value, { flex: 1 }]}>{draft.nassau ? "Nassau: Front, Back, Overall" : `Regular: ${pts(draft.pointsPerMatch ?? 1)} Point${(draft.pointsPerMatch ?? 1) === 1 ? "" : "s"} A Match`}</Text>
               <Text style={styles.statsSmall}>Nassau</Text>
               <Switch style={styles.smallSwitch} value={draft.nassau === true} trackColor={{ true: colors.goldBright }} accessibilityLabel="Nassau"
                 onValueChange={(on) => update((d) => { d.nassau = on; })} /></View>}
+            {/* Points per match and the Nassau split (owner 2026-12-24), in halves from 0.5 (0 for a Nassau part) to 10. */}
+            {((kind !== "individual" && draft.teamWinBy === "points") || (kind !== "team" && draft.method === "Most match points")) && <>
+              <PointsRow label="Points Per Match" value={draft.pointsPerMatch ?? 1} min={0.5} onChange={(v) => update((d) => { if (v === 1) delete d.pointsPerMatch; else d.pointsPerMatch = v; })} />
+              {draft.nassau && (["Front 9", "Back 9", "Overall"] as const).map((part, k) => {
+                const per = draft.pointsPerMatch ?? 1, split = draft.nassauPoints ?? [per / 2, per / 2, per];
+                return <PointsRow key={part} label={`${part} Points`} value={split[k]} min={0}
+                  onChange={(v) => update((d) => { d.nassauPoints = split.map((x, j) => j === k ? v : x) as [number, number, number]; })} />;
+              })}
+            </>}
           </>}
 
           {step === "rounds" && kind && <>
@@ -793,14 +818,20 @@ function HoleGrid({ label, values, count, onChange }: { label: string; values: (
  * each side's (shared-ball formats) — and the result the app works out from them. A match missing a hole can still be
  * finished by picking who won.
  */
-/** A match's points for each side: 1 a match (½ each halved); Nassau Front ½, Back ½, Overall 1 (owner 2026-12-14). */
-function matchPoints(result: ReturnType<typeof draftMatchResult>, nassauRound = false): [number, number] {
+/** A match's points for each side, by the round's own points (owner 2026-12-24; the shared rule, lib/platform/pastMatchPlay). */
+function matchPoints(result: ReturnType<typeof draftMatchResult>, round: TripDraft["rounds"][number] | undefined): [number, number] {
   if (!result) return [0, 0];
-  // A forfeit gives the side that didn't forfeit the full match: all 2 points in a Nassau round.
-  if (result.result === "Forfeit" && result.winner !== "halved") { const full = nassauRound ? 2 : 1; return result.winner === 0 ? [full, 0] : [0, full]; }
-  const parts = result.nassau ?? [result.winner];
-  return parts.reduce<[number, number]>((t, w, k) => { const v = result.nassau ? [0.5, 0.5, 1][k] : 1;
-    return w === "halved" ? [t[0] + v / 2, t[1] + v / 2] : w === 0 ? [t[0] + v, t[1]] : [t[0], t[1] + v]; }, [0, 0]);
+  const values = roundPointValues(round ?? {});
+  return sharedMatchPoints(result, values.nassau !== null, values);
+}
+/** One points row on How Was It Won? (owner 2026-12-24): − / + in halves up to 10. */
+function PointsRow({ label, value, min, onChange }: { label: string; value: number; min: number; onChange: (v: number) => void }) {
+  return <View style={styles.countRow}>
+    <Text style={[styles.value, { flex: 1 }]}>{label}</Text>
+    <Text style={styles.countValue} accessibilityLiveRegion="polite">{pts(value)}</Text>
+    <AppleStepper label={label.toLowerCase()} minusDisabled={value <= min} plusDisabled={value >= 10}
+      onMinus={() => onChange(Math.max(min, value - 0.5))} onPlus={() => onChange(Math.min(10, value + 0.5))} />
+  </View>;
 }
 const pts = (n: number) => { const whole = Math.floor(n), rest = n - whole; return `${whole || rest === 0 ? whole : ""}${rest === 0.25 ? "¼" : rest === 0.5 ? "½" : rest === 0.75 ? "¾" : ""}`; };
 const sideColor = (draft: TripDraft, s: 0 | 1) => (teamColor(draft.teamColors?.[s]) ?? teamColor(s === 0 ? "maroon" : "white"))?.onDark ?? colors.goldBright;
@@ -1011,7 +1042,7 @@ function ResultPencil({ text, toward }: { text: string; toward: "left" | "right"
 
 /** Team totals across every match round (or one round), like the top of a scoreboard. */
 function ResultsTotals({ draft, round }: { draft: TripDraft; round: number | null }) {
-  const fromMatches = draft.matches.filter((m) => round === null || m.round === round).reduce<[number, number]>((t, m) => { const p = matchPoints(draftMatchResult(draft, m), draft.rounds.find((r) => r.number === m.round)?.points === "nassau"); return [t[0] + p[0], t[1] + p[1]]; }, [0, 0]);
+  const fromMatches = draft.matches.filter((m) => round === null || m.round === round).reduce<[number, number]>((t, m) => { const p = matchPoints(draftMatchResult(draft, m), draft.rounds.find((r) => r.number === m.round)); return [t[0] + p[0], t[1] + p[1]]; }, [0, 0]);
   // Counting Scores rounds add their point too (owner 2026-12-14).
   const total = draft.rounds.filter((r) => r.format === COUNTING && (round === null || r.number === round)).reduce<[number, number]>((t, r) => { const p = countingBoard(draft, r).points; return [t[0] + p[0], t[1] + p[1]]; }, fromMatches);
   return <GoldBox style={styles.card}>
@@ -1031,7 +1062,7 @@ function MatchHoles({ round, team, teamNames, draft }: { round: TripDraft["round
   const name = (id: string) => draft.players.find((p) => p.id === id)?.name.trim() || "Player";
   const sideName = (m: TripDraft["matches"][number], s: 0 | 1) => m.sides[s].map(name).join(" & ") || (m.forfeit !== undefined ? "Forfeited" : team ? teamNames[s].trim() || `Team ${s + 1}` : `Player ${s + 1}`);
   const matches = draft.matches.filter((m) => m.round === round.number);
-  const roundPts = matches.reduce<[number, number]>((t, m) => { const p = matchPoints(draftMatchResult(draft, m), draft.rounds.find((r) => r.number === m.round)?.points === "nassau"); return [t[0] + p[0], t[1] + p[1]]; }, [0, 0]);
+  const roundPts = matches.reduce<[number, number]>((t, m) => { const p = matchPoints(draftMatchResult(draft, m), draft.rounds.find((r) => r.number === m.round)); return [t[0] + p[0], t[1] + p[1]]; }, [0, 0]);
   return <GoldBox style={styles.card}>
     <Text style={styles.cardTitle}>Round {round.number} · {FORMAT_LABEL[format]}{round.points === "nassau" ? " · Nassau" : ""}</Text>
     {team && <View style={styles.boardHead}>
@@ -1039,7 +1070,7 @@ function MatchHoles({ round, team, teamNames, draft }: { round: TripDraft["round
     </View>}
     {matches.map((m) => {
       const result = draftMatchResult(draft, m);
-      const p = matchPoints(result, round.points === "nassau");
+      const p = matchPoints(result, round);
       const won = (s: 0 | 1) => !!result && p[s] > p[1 - s];
       const middle = !result ? "—" : result.nassau ? `${pts(p[0])}–${pts(p[1])}` : result.winner === "halved" ? "AS" : (result.result ?? "WON").toUpperCase();
       return <View key={m.id} style={styles.boardRow}>

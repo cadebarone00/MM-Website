@@ -245,6 +245,8 @@ export interface TripDraft {
   handicaps?: boolean; teamHandicaps?: boolean;
   /** Nassau for every 18-hole match round (owner 2026-12-14: one switch on How Was It Won?). Missing = per round, as before. */
   nassau?: boolean;
+  /** Points per match and the Nassau split for every match round (owner 2026-12-24: set beside the Nassau switch). App only; each round keeps its own copy. */
+  pointsPerMatch?: number; nassauPoints?: [number, number, number];
   /** I took my own card off (owner 2026-12-14: I didn't play), so I'm not added back. App only. */ skipMe?: true;
   /** `profileId` / `username` / `photoUrl`: an account picked from search (owner 2026-12-09); only `profileId` is saved. */
   players: { id: string; name: string; handicap: number | null; team: 0 | 1 | null; profileId?: string; username?: string | null; photoUrl?: string | null }[];
