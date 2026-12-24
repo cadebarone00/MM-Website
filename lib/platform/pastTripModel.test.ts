@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sheetRounds } from "./pastTripScoreRounds.ts";
-import { applyResultChanges, checkDraft, draftFromJson, emptyDraft, pastTripResults, type TripDraft } from "./pastTripModel.ts";
+import { applyResultChanges, checkDraft, draftFromJson, emptyDraft, pastTripResults, roundPointValues, type TripDraft } from "./pastTripModel.ts";
 
 const TODAY = "2026-11-09";
 
@@ -321,4 +321,34 @@ test("forfeit (owner 2026-12-14): both players in a forfeited match keep a score
   d.matches[2] = { id: "m3", round: 2, sides: [["b"], ["d"]], winner: null, forfeit: 0 };
   const r2 = sheetRounds(d).find((r) => r.number === 2)!;
   assert.deepEqual(r2.rows.map((x) => x.key).sort(), ["a", "b", "c", "d"]);
+});
+
+test("round points (owner 2026-12-24): points per match and the Nassau split count, are checked and are kept", () => {
+  const d = teamDraft();
+  d.rounds[0].pointsPerMatch = 2; // the Fourball is worth 2
+  const { trip, problems } = checkDraft(d, TODAY);
+  assert.deepEqual(problems, []);
+  assert.equal(trip!.rounds[0].pointsPerMatch, 2);
+  assert.equal(trip!.rounds[1].pointsPerMatch, undefined, "1 a match is the default, not saved");
+  assert.deepEqual(pastTripResults(trip!).teamTotals, [2.5, 1.5]);
+  assert.deepEqual(roundPointValues(trip!.rounds[0]), { perMatch: 2, nassau: null });
+  assert.deepEqual(roundPointValues({ points: "nassau" }), { perMatch: 1, nassau: [0.5, 0.5, 1] });
+  assert.deepEqual(roundPointValues({ points: "nassau", pointsPerMatch: 2 }), { perMatch: 2, nassau: [1, 1, 2] });
+  assert.deepEqual(roundPointValues({ points: "nassau", holes: 9 }), { perMatch: 1, nassau: null });
+  for (const bad of [0.3, 0, 11]) {
+    const x = teamDraft(); x.rounds[0].pointsPerMatch = bad;
+    assert.ok(checkDraft(x, TODAY).problems.some((p) => p.message === "Round 1: points per match should be 0.5 to 10, in halves."), String(bad));
+  }
+  const n = teamDraft();
+  n.rounds[1].points = "nassau"; n.rounds[1].nassauPoints = [1, 1, 3];
+  n.matches[1].nassau = ["halved", "halved", "halved"]; n.matches[2].nassau = [1, 1, 1];
+  const nt = checkDraft(n, TODAY);
+  assert.deepEqual(nt.problems, []);
+  assert.deepEqual(nt.trip!.rounds[1].nassauPoints, [1, 1, 3]);
+  assert.deepEqual(pastTripResults(nt.trip!).teamTotals, [1 + 2.5, 2.5 + 5]);
+  const zero = teamDraft(); zero.rounds[1].points = "nassau"; zero.rounds[1].nassauPoints = [0, 0, 0];
+  zero.matches[1].nassau = [0, 0, 0]; zero.matches[2].nassau = [0, 0, 0];
+  assert.ok(checkDraft(zero, TODAY).problems.some((p) => p.message === "Round 2: the Nassau points should be 0 to 10 each, in halves, and not all 0."));
+  assert.ok(draftFromJson(JSON.parse(JSON.stringify(n))));
+  assert.equal(draftFromJson({ ...n, rounds: [{ ...n.rounds[0], nassauPoints: [1, 2] }] }), null);
 });

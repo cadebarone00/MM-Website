@@ -32,3 +32,11 @@ test("a forfeit gives the side that didn't forfeit the full match (owner 2026-12
   assert.deepEqual(matchPoints({ winner: 1, result: "Forfeit" }), [0, 1]);
   assert.deepEqual(matchPoints({ winner: 0, result: "Forfeit" }, true), [2, 0], "Nassau round: front ½ + back ½ + overall 1");
 });
+
+test("match points use the round's own values (owner 2026-12-24)", () => {
+  assert.deepEqual(matchPoints({ winner: 0 }, false, { perMatch: 2, nassau: null }), [2, 0]);
+  assert.deepEqual(matchPoints({ winner: "halved" }, false, { perMatch: 2, nassau: null }), [1, 1]);
+  assert.deepEqual(matchPoints({ winner: 1, nassau: [0, 1, 1] }, true, { perMatch: 2, nassau: [1, 1, 2] }), [1, 3]);
+  assert.deepEqual(matchPoints({ winner: 0, result: "Forfeit" }, true, { perMatch: 2, nassau: [1, 1, 2] }), [4, 0]);
+  assert.deepEqual(matchPoints({ winner: 1, result: "Forfeit" }, false, { perMatch: 3, nassau: null }), [0, 3]);
+});

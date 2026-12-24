@@ -1,5 +1,5 @@
 import { PAST_TRIP_KINDS, type PastTripKind } from "./pastTripTemplates.ts";
-import { matchPlay, matchPoints, strokesByHole, type MatchWinner } from "./pastMatchPlay.ts";
+import { matchPlay, matchPoints, strokesByHole, type MatchWinner, type PointValues } from "./pastMatchPlay.ts";
 export { PAST_TRIP_KINDS, pastTripTemplate, type PastTripKind } from "./pastTripTemplates.ts";
 
 /**
@@ -37,6 +37,8 @@ export type GreenResult = "center" | "right";
 export interface PastRound { number: number; date: string | null; course: string; format: PastFormat; par: number | null; holePars?: (number | null)[] | null; count?: number; holes?: 9;
   /** false = stats were off for this round (owner 2026-12-09): no putts / fairways / greens kept or shown. */ stats?: false;
   /** "nassau" = Front 9 ½, Back 9 ½, Overall 1 (owner 2026-12-14); absent = Regular (1 a match). */ points?: "nassau";
+  /** Points a match is worth (owner 2026-12-24); absent = 1. */ pointsPerMatch?: number;
+  /** A Nassau round's Front / Back / Overall points (owner 2026-12-24); absent = half / half / full of pointsPerMatch. */ nassauPoints?: [number, number, number];
   /** The course's hole handicaps (1 = hardest), for net match play. */ strokeIndex?: (number | null)[] | null }
 /** `nassau`: each part's winner (Front 9, Back 9, Overall). `result`: "2 & 1" when worked out from hole scores. `sideHoles`: a shared-ball match's score per hole for each side. */
 export interface PastMatch { round: number; sides: [string[], string[]]; winner: 0 | 1 | "halved"; nassau?: [MatchWinner, MatchWinner, MatchWinner]; result?: string; sideHoles?: [(number | null)[], (number | null)[]] }
@@ -65,6 +67,14 @@ export const MAX_PLAYERS = 64, MAX_ROUNDS = 62, MAX_TRIP_DAYS = 31;
 
 // ---------------------------------------------------------------- results (the same rules as the template's Results sheet)
 
+/** A round's point values (owner 2026-12-24, the live-trip rule nassauPointsOf): points a match, and the Nassau parts
+ *  (null when the round isn't Nassau; a 9-hole round never is). Older rounds: 1 a match, Nassau ½ / ½ / 1. */
+export function roundPointValues(r: { points?: "nassau"; pointsPerMatch?: number; nassauPoints?: [number, number, number]; holes?: 9 }): PointValues {
+  const perMatch = r.pointsPerMatch ?? 1;
+  return { perMatch, nassau: r.points === "nassau" && r.holes !== 9 ? r.nassauPoints ?? [perMatch / 2, perMatch / 2, perMatch] : null };
+}
+const halfSteps = (n: unknown, low: number, high: number) => typeof n === "number" && Number.isFinite(n) && n >= low && n <= high && Number.isInteger(n * 2);
+
 export interface TeamRound { round: number; points: [number, number] }
 export interface PlayerLine {
   player: string; name: string; team: 0 | 1 | null; rounds: number; gross: number | null; net: number | null; stableford: number | null;
@@ -84,7 +94,8 @@ export function pastTripResults(trip: ImportedTrip): PastTripResults {
   const teamRounds = team ? trip.rounds.filter((r) => TEAM_FORMATS.includes(r.format)).map((r) => {
     const points: [number, number] = [0, 0];
     for (const m of trip.matches.filter((x) => x.round === r.number)) {
-      const got = matchPoints(m, r.points === "nassau"); points[0] += got[0]; points[1] += got[1]; // Nassau: Front ½, Back ½, Overall 1
+      const values = roundPointValues(r);
+      const got = matchPoints(m, values.nassau !== null, values); points[0] += got[0]; points[1] += got[1]; // the round's own points (Nassau: Front, Back, Overall)
     }
     return { round: r.number, points };
   }).concat(trip.rounds.filter((r) => r.format === COUNTING).map((r) => countingRound(trip, r))).sort((a, b) => a.round - b.round) : [];
@@ -237,7 +248,7 @@ export interface TripDraft {
   /** I took my own card off (owner 2026-12-14: I didn't play), so I'm not added back. App only. */ skipMe?: true;
   /** `profileId` / `username` / `photoUrl`: an account picked from search (owner 2026-12-09); only `profileId` is saved. */
   players: { id: string; name: string; handicap: number | null; team: 0 | 1 | null; profileId?: string; username?: string | null; photoUrl?: string | null }[];
-  rounds: { number: number; date: string | null; course: string; format: PastFormat | null; par: number | null; holePars?: (number | null)[] | null; count?: number | null; holes?: 9; stats?: false; points?: "nassau"; strokeIndex?: (number | null)[] | null }[];
+  rounds: { number: number; date: string | null; course: string; format: PastFormat | null; par: number | null; holePars?: (number | null)[] | null; count?: number | null; holes?: 9; stats?: false; points?: "nassau"; pointsPerMatch?: number; nassauPoints?: [number, number, number]; strokeIndex?: (number | null)[] | null }[];
   /** `forfeit` (owner 2026-12-14): 0 / 1 = that side forfeited (both sides keep their names), the other side wins;
    *  true = Forfeit Match tapped but the side not picked yet (or an older draft with the forfeiting side left empty). */
   matches: { id: string; round: number; sides: [string[], string[]]; winner: 0 | 1 | "halved" | null; forfeit?: true | 0 | 1; nassau?: (MatchWinner | null)[]; sideHoles?: [(number | null)[], (number | null)[]] }[];
@@ -355,6 +366,9 @@ export function checkDraft(draft: TripDraft, today: string): { trip: ImportedTri
     const known = holePars.filter((h): h is number => h !== null);
     if (known.length === holeCount && r.par !== null && known.reduce((a, b) => a + b, 0) !== r.par) flag("rounds", `${label}: the hole pars add up to ${known.reduce((a, b) => a + b, 0)}, not ${r.par}.`);
     if (r.format === COUNTING && r.count != null && (!Number.isInteger(r.count) || r.count < 1 || r.count > MAX_PLAYERS)) flag("rounds", `${label}: scores that count should be 1 or more.`);
+    // Round points (owner 2026-12-24): 0.5 to 10 a match, Nassau parts 0 to 10 each, all in halves.
+    if (r.pointsPerMatch !== undefined && !halfSteps(r.pointsPerMatch, 0.5, 10)) flag("rounds", `${label}: points per match should be 0.5 to 10, in halves.`);
+    if (r.nassauPoints !== undefined && !(Array.isArray(r.nassauPoints) && r.nassauPoints.length === 3 && r.nassauPoints.every((n) => halfSteps(n, 0, 10)) && r.nassauPoints.some((n) => n > 0))) flag("rounds", `${label}: the Nassau points should be 0 to 10 each, in halves, and not all 0.`);
   });
   // A Counting Scores round needs at least one score on each team; so does every own-ball round when the team wins on strokes.
   if (team) for (const r of draft.rounds.filter((x) => x.format === COUNTING || (strokes && !!x.format && ownBall(x.format)))) {
@@ -388,7 +402,7 @@ export function checkDraft(draft: TripDraft, today: string): { trip: ImportedTri
       if (draft.matches.some((o, j) => j < i && o.round === m.round && [...o.sides[0], ...o.sides[1]].includes(id))) flag("matches", `${label}: ${player(id)?.name.trim() ?? "a player"} is already in a match in round ${m.round}.`);
     }
     if (forfeit) { if (winnerByForfeit !== null) decided.set(m.id, { winner: winnerByForfeit, result: "Forfeit" }); return; }
-    const nassau = r.points === "nassau" && r.holes !== 9;
+    const nassau = roundPointValues(r).nassau !== null;
     const fromHoles = remember === "holes" ? matchFromHoles(draft, m, r, player) : null;
     if (fromHoles) { decided.set(m.id, fromHoles); return; }
     // Hole by hole (owner 2026-12-12): the winner is only ever worked out from the holes, never picked.
@@ -452,7 +466,10 @@ export function checkDraft(draft: TripDraft, today: string): { trip: ImportedTri
       return { number: r.number, date: r.date, course: r.course.trim().slice(0, 200), format: r.format as PastFormat,
         par: r.par ?? (known.length === (r.holes === 9 ? 9 : 18) ? known.reduce((a, b) => a + b, 0) : null), holePars, ...(r.format === COUNTING ? { count: r.count ?? DEFAULT_PAST_COUNT } : {}),
         ...(r.holes === 9 ? { holes: 9 as const } : {}), ...(r.stats === false ? { stats: false as const } : {}),
-        ...(r.points === "nassau" && r.holes !== 9 && !onlyWinner ? { points: "nassau" as const } : {}), ...(r.strokeIndex?.some((x) => x != null) ? { strokeIndex: r.strokeIndex } : {}) };
+        ...(r.points === "nassau" && r.holes !== 9 && !onlyWinner ? { points: "nassau" as const } : {}), ...(r.strokeIndex?.some((x) => x != null) ? { strokeIndex: r.strokeIndex } : {}),
+        // Round points (owner 2026-12-24): kept on match rounds only; 1 a match and the default Nassau split aren't saved.
+        ...(!onlyWinner && isMatchRound(kind, r.format as PastFormat) && r.pointsPerMatch !== undefined && r.pointsPerMatch !== 1 ? { pointsPerMatch: r.pointsPerMatch } : {}),
+        ...(!onlyWinner && isMatchRound(kind, r.format as PastFormat) && r.points === "nassau" && r.holes !== 9 && r.nassauPoints ? { nassauPoints: [...r.nassauPoints] as [number, number, number] } : {}) };
     }),
     matches: onlyWinner ? [] : draft.matches.map((m) => { const d = decided.get(m.id)!;
       return { round: m.round, sides: m.sides, winner: d.winner, ...(d.nassau ? { nassau: d.nassau } : {}), ...(d.result ? { result: d.result } : {}), ...(m.sideHoles ? { sideHoles: m.sideHoles } : {}) }; }),
@@ -486,7 +503,7 @@ export function draftFromJson(value: unknown): TripDraft | null {
   const eighteen = (x: unknown, each: (y: unknown) => boolean) => x === undefined || x === null || (Array.isArray(x) && x.length === 18 && x.every(each));
   const shot = (allowed: string[]) => (y: unknown) => y === null || (typeof y === "string" && allowed.includes(y));
   if (!v.rounds!.every((r) => r && Number.isInteger(r.number) && (r.date === null || str(r.date)) && str(r.course) && (r.format === null || str(r.format)) && num(r.par) && eighteen(r.holePars, num) && (r.count === undefined || num(r.count)) && (r.holes === undefined || r.holes === 9) && (r.stats === undefined || r.stats === false)
-    && (r.points === undefined || r.points === "nassau") && (r.strokeIndex == null || (Array.isArray(r.strokeIndex) && r.strokeIndex.length <= 18 && r.strokeIndex.every(num))))) return null;
+    && (r.points === undefined || r.points === "nassau") && (r.pointsPerMatch === undefined || num(r.pointsPerMatch)) && (r.nassauPoints === undefined || (Array.isArray(r.nassauPoints) && r.nassauPoints.length === 3 && r.nassauPoints.every(num))) && (r.strokeIndex == null || (Array.isArray(r.strokeIndex) && r.strokeIndex.length <= 18 && r.strokeIndex.every(num))))) return null;
   const winnerish = (w: unknown) => [0, 1, "halved", null].includes(w as never);
   if (!v.matches!.every((m) => m && str(m.id) && Number.isInteger(m.round) && Array.isArray(m.sides) && m.sides.length === 2 && m.sides.every((s) => Array.isArray(s) && s.length <= 4 && s.every(str)) && winnerish(m.winner)
     && (m.nassau === undefined || (Array.isArray(m.nassau) && m.nassau.length <= 3 && m.nassau.every(winnerish)))
