@@ -14483,5 +14483,5 @@ Grouped:
 - A trip player whose group is waiting on them gets "Your group is waiting", not also "Submit your card".
 - Predict: a 200+ coin pick against you sends "Bets against you" only, never also "Whale bet".
 - Big Moments: one score save sends each person at most ONE Big Moment, the biggest (Big Plays first, then the higher tier); the rest stay in the trip's history.
-Forwarded to the other session (their work): Round alerts never double a Big Moment for a trip mate; 59 Watch beats PR Watch beats Running hot; the old Settings "Asked to be organizer" offer duplicates the Penalty Area hand-off.
+Round alerts (done 2026-12-24, in the Round alerts files): trip mates never get a Big Moment twice (already built), 59 Watch beats PR Watch (already built), and no Running hot while a 59 / PR Watch is on (added). The old "Asked to be organizer" stays: it is the delete-account hand-off (accepted in Settings), never sent for the same moment as the Penalty Area hand-off; folding it into the Penalty Area flow is an after-launch job.
 Not done yet: the winner's name inside "Trip final" (needs the trip results engine), so it still says "see who won".

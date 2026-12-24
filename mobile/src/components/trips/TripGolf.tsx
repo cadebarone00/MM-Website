@@ -17,7 +17,8 @@ import type { Market, TeamStrokesSetup, TripMatch } from "@/lib/platform/predict
 import { byStrokes, teamWinOf, toParLabel } from "@/lib/platform/teamWin";
 import { halves } from "@/lib/platform/bigBoard";
 import { roundStatsOn } from "@/lib/platform/tripHome";
-import { matchDraftStatus } from "@/lib/platform/matchDraftStatus";
+import { matchDraftRounds, type MatchDraftRound } from "@/lib/platform/matchDraft";
+import { plannedMatchBoxes } from "@/lib/platform/plannedMatchBoxes";
 import { competitionMatchOffset } from "@/lib/platform/competitionMatchNumber";
 import { resolveGolfFormat } from "@/lib/platform/formats";
 import { rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
@@ -137,6 +138,9 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
 
   // Rounds: a pill per round; an earlier round shows its own saved standings and matches.
   const rounds = useMemo(() => plannedRounds(schedule), [schedule]);
+  const configuredMatches = useMemo(() => setup ? matchDraftRounds(setup, rounds.map((r) => ({
+    ...r, course: schedule[`round${r.number}Course`] || "", format: schedule[`round${r.number}Format`],
+  })), source.leaderboard.length).filter((r) => !r.groups) : [], [setup, rounds, schedule, source.leaderboard.length]);
   // Today's points (owner 2026-12-21): the rounds on the same day as the round being played now.
   const todayRounds = useMemo(() => {
     const day = rounds.find((r) => r.number === source.round)?.dayNumber;
@@ -239,7 +243,7 @@ export function TripGolf({ match: source, schedule, structure, viewerName, round
       {active === "Overview" && (teamOnly ? <TeeSheet match={match} /> : noComp && setup?.inAppScoring === false ? null : <Leaderboard match={leaderboardMatch} byToday={noComp} tripStats={tripStats} showStats={statsHere} sample={sample} winMarkets={winMarkets} />)}
       {active === "Competition" && !isPairs && countingHere && <CountingScoresCard view={counting.find((r) => r.round === match.round) ?? null} teamNames={[source.sides[0].name, source.sides[1].name]} count={countOf(countingHere)} />}
       {active === "Competition" && pairsByScore && <PairsGroups setup={setup} slotKey={slotKeys?.get(match.round) ?? null} round={match.round} standings={pairs} />}
-      {active === "Competition" && (isPairs ? !pairsByScore : !countingHere) && <Matches pairs={isPairs} full={source} match={match} course={schedule[`round${match.round}Course`] || match.course || null} format={teamFormatOf(match.round) || schedule[`round${match.round}Format`] || match.format || null} roundStarted={roundLive && match.round === source.round} showStats={statsHere} predictOn={predictOn} paint={isPairs ? pairsPaint : paint} setup={setup} onMatchSelection={selectionRounds?.includes(match.round) ? onMatchSelection : undefined} />}
+      {active === "Competition" && (isPairs ? !pairsByScore : !countingHere) && <Matches configured={isPairs || spectator ? [] : configuredMatches} pairs={isPairs} full={source} match={match} course={schedule[`round${match.round}Course`] || match.course || null} format={teamFormatOf(match.round) || schedule[`round${match.round}Format`] || match.format || null} roundStarted={roundLive && match.round === source.round} showStats={statsHere} predictOn={predictOn} paint={isPairs ? pairsPaint : paint} setup={setup} onMatchSelection={selectionRounds?.includes(match.round) ? onMatchSelection : undefined} />}
       {active === "Games" && games && <View style={styles.section}><TripGames match={source} saved={games} roundLive={roundLive} manager={manager} sideGames={sideGamesOn(setup)} sideOnRound={(n, kind) => sideGameOnRound(setup, kind, slotKeys?.get(n) ?? null)}
         rounds={rounds.map((r) => ({ number: r.number, date: r.date, course: schedule[`round${r.number}Course`] || undefined, comp: roundComp(r.number) }))} /></View>}
       {/* Live trips have no recorded-round stats yet (same as the website); imported trips bring theirs in part 2g. */}
@@ -667,7 +671,7 @@ const MatchesStarting = createContext(false);
 const PastTrip = createContext(false);
 
 /** The round's matches: Match n, each side and its score, the status (tee time / THRU / final) in the middle. */
-function Matches({ full, match, course, format, roundStarted, showStats, predictOn, paint, setup, onMatchSelection, pairs = false }: { /** A Pairs trip: each side is a pair, not a team. */ pairs?: boolean; full: GolfMatchPreview; match: GolfMatchPreview; /** The round's course and format line, as the round header shows them. */ course: string | null; format: string | null; roundStarted: boolean; showStats: boolean; predictOn: boolean; paint: [TeamPaint, TeamPaint]; setup?: Record<string, unknown>; onMatchSelection?: (round: number) => void }) {
+function Matches({ configured, full, match, course, format, roundStarted, showStats, predictOn, paint, setup, onMatchSelection, pairs = false }: { configured: MatchDraftRound[]; /** A Pairs trip: each side is a pair, not a team. */ pairs?: boolean; full: GolfMatchPreview; match: GolfMatchPreview; /** The round's course and format line, as the round header shows them. */ course: string | null; format: string | null; roundStarted: boolean; showStats: boolean; predictOn: boolean; paint: [TeamPaint, TeamPaint]; setup?: Record<string, unknown>; onMatchSelection?: (round: number) => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [net, setNet] = useState(false);
@@ -677,7 +681,8 @@ function Matches({ full, match, course, format, roundStarted, showStats, predict
   const scored = withHoleStandings({ ...full, matches: full.matches });
   const pairings = scored.matches.filter((p) => (p.round ?? full.round) === match.round);
   const original = full.matches.filter((p) => (p.round ?? full.round) === match.round);
-  const offset = competitionMatchOffset(full, match.round);
+  const pending = !pairings.length ? plannedMatchBoxes(configured.find((r) => r.number === match.round)) : [];
+  const offset = competitionMatchOffset(full, match.round) + configured.filter((r) => r.number < match.round && !full.matches.some((p) => (p.round ?? full.round) === r.number)).reduce((sum, r) => sum + plannedMatchBoxes(r).length, 0);
   // The two teams (one rule for the Golf tab and Home's match slide-up): lib/platform/matchTeamNames.ts.
   const teamNames = roundTeamNames({ ...scored, sides: match.sides }, match.round);
   // Trip results engine: team players in no match this round ("1 Maroon player sits out").
@@ -685,24 +690,25 @@ function Matches({ full, match, course, format, roundStarted, showStats, predict
   // Pairs: the slide-up names each side by its pair's first names ("Parker / Reese"), not Team 1 / Team 2.
   const pairNames = (pairing: GolfMatchPairing): [string, string] => [pairing.left, pairing.right].map((side) =>
     (side && "golfers" in side ? side.golfers.map((g) => g.name.split(" ")[0]).join(" / ") : "") || side?.name || "Pair") as [string, string];
-  const views = pairings.map((pairing) => matchBoxView(pairing, { net: showNet, roundStarted, predictOn, showStats }));
+  const views = pairings.length ? pairings.map((pairing) => matchBoxView(pairing, { net: showNet, roundStarted, predictOn, showStats })) : pending;
   const starting = useContext(TurnedOnRound) === match.round;
   // The bottom row (owner 2026-12-16): each side's FWY % / GIR % / PPG from this round's leaderboard, a team's players
   // averaged. Player Stats off for the round = the labels with no numbers.
   const sideStatsOf = (view: MatchBoxView): [MatchSideStats, MatchSideStats] | null =>
     showStats ? [matchSideStats(view.left.names, match.leaderboard), matchSideStats(view.right.names, match.leaderboard)] : null;
   if (!pairings.length && pairs) return <Empty text="Matchups will show here" />;
-  if (!pairings.length) return setup ? <MatchDraftLine setup={setup} match={match} onOpen={onMatchSelection ? () => onMatchSelection(match.round) : undefined} /> : <Empty text="Your matchups will show here" />;
+  if (!views.length) return setup ? <MatchDraftLine match={match} onOpen={onMatchSelection ? () => onMatchSelection(match.round) : undefined} /> : <Empty text="Your matchups will show here" />;
   return (
-    <MatchesStarting.Provider value={starting}>
+    <MatchesStarting.Provider value={starting && !pending.length}>
     <View style={{ gap: 10, marginTop: 12 }}>
+      {!pairs && setup && configured.some((r) => r.number === match.round) && <MatchDraftLine match={match} onOpen={onMatchSelection ? () => onMatchSelection(match.round) : undefined} />}
       {scoring === "Both" && <View style={styles.matchScoring}><GrossNetPill net={net} onNet={setNet} /></View>}
       {scoring === "Net" && <View style={styles.matchScoring}><Text style={[styles.netLabel, { fontSize: 11 }]}>NET SCORING</Text></View>}
-      {!!sitOut && <Text style={styles.sitOutLine} accessibilityRole="summary">{sitOut}</Text>}
+      {!pending.length && !!sitOut && <Text style={styles.sitOutLine} accessibilityRole="summary">{sitOut}</Text>}
       {views.map((view, i) =>
         // What each box shows comes from lib/platform/matchBoxView.ts (also the match slide-up's top box).
-        <MatchCard key={i} number={offset + i + 1} status={view.status} leader={view.leader} paint={paint} onPress={() => setOpened(i)}
-          left={view.left} right={view.right} winPct={view.winPct} stats={view.stats} sideStats={sideStatsOf(view)} />)}
+        <MatchCard key={i} number={offset + i + 1} status={view.status} leader={view.leader} paint={paint} onPress={pending.length ? undefined : () => setOpened(i)}
+          left={view.left} right={view.right} winPct={view.winPct} stats={view.stats} sideStats={pending.length ? null : sideStatsOf(view)} />)}
       {opened !== null && original[opened] && <MatchSheet match={full} pairing={original[opened]} number={offset + opened + 1} net={showNet} teamNames={pairs ? pairNames(original[opened]) : teamNames}
         paint={paint} predictOn={predictOn} showStats={showStats} roundStarted={roundStarted} course={course} format={format} onClose={() => setOpened(null)} />}
     </View>
@@ -721,7 +727,7 @@ const MATCH_TITLE_HALF = 26;
  */
 export function MatchCard({ number, status, leader, paint, left, right, winPct, stats, onPress, lifted = true, sideStats }: {
   number: number; status: ReturnType<typeof pairingStatus>; leader: "left" | "right" | null; paint: [TeamPaint, TeamPaint];
-  left: MatchCardSide; right: MatchCardSide; winPct: number | null; stats: [GolfMatchSide | undefined, GolfMatchSide | undefined] | null; onPress: () => void;
+  left: MatchCardSide; right: MatchCardSide; winPct: number | null; stats: [GolfMatchSide | undefined, GolfMatchSide | undefined] | null; onPress?: () => void;
   /** Lifted look (project_specs.md "Lifted boxes + corner glow", owner approved 2026-11-29). false = the old flat box, kept for /dev/depth's comparison. */
   lifted?: boolean;
   /**
@@ -737,7 +743,7 @@ export function MatchCard({ number, status, leader, paint, left, right, winPct, 
   const body = <MatchCardBody number={number} status={status} leader={leader} paint={paint} left={left} right={right} winPct={winPct} stats={glassRow ? null : stats} />;
   const glow = leader ? { color: paint[leader === "left" ? 0 : 1].glow, corner: leader } : null;
   if (lifted && glassRow) return (
-    <Pressable style={styles.matchCardLifted} accessibilityRole="button" accessibilityLabel={`Open match ${number}`} onPress={onPress}>
+    <Pressable style={styles.matchCardLifted} disabled={!onPress} accessibilityRole={onPress ? "button" : undefined} accessibilityLabel={onPress ? `Open match ${number}` : `Match ${number}, players TBD`} onPress={onPress}>
       <LiftedBox glass corner={MATCH_GLASS_CORNER} topStop={MATCH_TITLE_HALF} glow={glow} contentStyle={styles.matchCardInside}>
         {body}
         <MatchStatsRow stats={sideStats} />
@@ -745,12 +751,12 @@ export function MatchCard({ number, status, leader, paint, left, right, winPct, 
     </Pressable>
   );
   if (lifted) return (
-    <Pressable style={styles.matchCardLifted} accessibilityRole="button" accessibilityLabel={`Open match ${number}`} onPress={onPress}>
+    <Pressable style={styles.matchCardLifted} disabled={!onPress} accessibilityRole={onPress ? "button" : undefined} accessibilityLabel={onPress ? `Open match ${number}` : `Match ${number}, players TBD`} onPress={onPress}>
       <LiftedBox outline="none" topStop={MATCH_TITLE_HALF} glow={glow} contentStyle={styles.matchCardInside}>{body}</LiftedBox>
     </Pressable>
   );
   return (
-    <Pressable style={styles.matchCard} accessibilityRole="button" accessibilityLabel={`Open match ${number}`} onPress={onPress}>
+    <Pressable style={styles.matchCard} disabled={!onPress} accessibilityRole={onPress ? "button" : undefined} accessibilityLabel={onPress ? `Open match ${number}` : `Match ${number}, players TBD`} onPress={onPress}>
       {leader && <LinearGradient pointerEvents="none" colors={[glowOf(paint[leader === "left" ? 0 : 1].glow), "transparent"]}
         start={{ x: leader === "left" ? 0 : 1, y: 0 }} end={{ x: leader === "left" ? 0.55 : 0.45, y: 0.85 }} style={StyleSheet.absoluteFill} />}
       {body}
@@ -920,12 +926,10 @@ export function MatchCardHalf({ side, align, leading }: { side: MatchCardSide; a
   );
 }
 
-/** No matches in this round yet (website MatchDraftStatus): its Match Draft and a countdown, or "No Match Draft has been set." */
-function MatchDraftLine({ setup, match, onOpen }: { setup: Record<string, unknown>; match: GolfMatchPreview; onOpen?: () => void }) {
+/** Keep selection above the round's planned and assigned match boxes. */
+function MatchDraftLine({ match, onOpen }: { match: GolfMatchPreview; onOpen?: () => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
-  const draft = matchDraftStatus(setup, match.round);
-  const when = draft ? new Date(draft.target).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null;
   return <View style={{ marginHorizontal: gutter, marginTop: 14, gap: 10 }}>
     <Text style={styles.draftTitle}>Match Selection</Text>
     <MatchSelectionBoard number={match.round} course={match.course} format={match.format} when={null} target={null} onOpen={onOpen} />
