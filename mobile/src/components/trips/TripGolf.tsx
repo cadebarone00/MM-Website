@@ -1,4 +1,4 @@
-import { pointsPerGame } from "@/lib/platform/teamCardStats";
+import { playerBoardStats, pointsPerGame } from "@/lib/platform/teamCardStats";
 import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { AppState, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Text } from "~/components/Text.tsx";
@@ -167,6 +167,8 @@ export function TripGolf({ tripName, match: source, schedule, structure, viewerN
     return (setup?.compFormats as Record<string, RoundCompSettings> | undefined)?.[key] ?? null;
   };
   const [chosenRound, setChosenRound] = useState<number | null>(null);
+  // The team board's open pop-up (owner 2026-12-24): the page grows to this length so you can scroll down to its end.
+  const [popupRoom, setPopupRoom] = useState(0);
   const selected = rounds.find((r) => r.number === chosenRound) ?? rounds.find((r) => r.number === source.round);
   const match = useMemo(() => {
     if (!selected || selected.number === source.round) return source;
@@ -206,7 +208,7 @@ export function TripGolf({ tripName, match: source, schedule, structure, viewerN
 
   return (
     <PastTrip.Provider value={spectator}>
-    <ScrollView onScroll={tripScroll} scrollEventThrottle={16} contentContainerStyle={styles.scroll}>
+    <ScrollView onScroll={tripScroll} scrollEventThrottle={16} contentContainerStyle={[styles.scroll, popupRoom > 0 && { minHeight: popupRoom }]}>
       {/* Board · Games · Stats · Predict (owner 2026-12-14): a slider only, like Team / Indi; the golf day moved to Home → My Performance. */}
       {(!spectator || watching) && <GlassSegments label="Golf sections" style={styles.boardTabs} value={(pillTabs.find(({ id }) => id === "Overview" || id === "Competition" ? boardActive : id === area)?.id ?? pillTabs[0]?.id) as Slot}
         onPress={openSection} items={pillTabs.map(({ id, label }) => ({ id, text: label }))} />}
@@ -223,7 +225,7 @@ export function TripGolf({ tripName, match: source, schedule, structure, viewerN
           ...(sections.some((x) => x.id === "Stats") ? [{ id: "Stats" as const, text: "Stats" }] : [])]} />}
 
       {active === "Competition" && isPairs && <PairsLeaderboard standings={pairs} avatarOf={(name) => source.leaderboard.find((e) => e.golfer.name === name)?.golfer.avatarUrl ?? null} />}
-      {active === "Competition" && structure.team && !isPairs && <TeamSummary match={match} all={source} teams={teams} predictOn={predictOn} showStats={statsHere} paint={paint} extra={hasCounting && !source.teamResult ? countingPoints : undefined} strokes={strokesWin ? engineStrokes ?? teamStrokes ?? { win: strokesWin, total: [null, null] } : undefined} todayRounds={todayRounds} projectedFinal={projectedFinal} retain={setup?.teamTieBreaker === "retain"} />}
+      {active === "Competition" && structure.team && !isPairs && <TeamSummary onPopupRoom={setPopupRoom} match={match} all={source} teams={teams} predictOn={predictOn} showStats={statsHere} paint={paint} extra={hasCounting && !source.teamResult ? countingPoints : undefined} strokes={strokesWin ? engineStrokes ?? teamStrokes ?? { win: strokesWin, total: [null, null] } : undefined} todayRounds={todayRounds} projectedFinal={projectedFinal} retain={setup?.teamTieBreaker === "retain"} />}
       {/* Pairs (owner 2026-12-16): the leaderboard on top, then Matches: the same round slider, course and format as 2 Teams. */}
       {active === "Competition" && isPairs && rounds.length > 0 && <Text style={styles.pairsMatchesTitle} accessibilityRole="header">{pairsByScore ? "Groups" : "Matches"}</Text>}
       {active === "Competition" && rounds.length > 0 && <View style={styles.rounds}>
@@ -489,7 +491,7 @@ function TeeSheet({ match }: { match: GolfMatchPreview }) {
 /** The two teams, their points (from the organizer's round settings) and TO WIN between them. */
 /** `extra`: points won outside matches (Counting Scores rounds, owner 2026-12-08), added to each team. */
 /** `strokes` (owner 2026-12-10): the team comp is won on strokes — each team's total to par, lower leads, no points. */
-export function TeamSummary({ match, all = match, teams = null, predictOn, showStats, paint, extra, strokes, todayRounds, projectedFinal = null, retain = false }: { match: GolfMatchPreview; /** The whole trip's data (the Projected line follows every round's live matches, not just the shown round's). */ all?: GolfMatchPreview; teams?: TeamRoster[] | null; predictOn: boolean; showStats: boolean; paint: [TeamPaint, TeamPaint]; extra?: [number, number];
+export function TeamSummary({ match, all = match, teams = null, predictOn, showStats, paint, extra, strokes, todayRounds, projectedFinal = null, retain = false, onPopupRoom }: { /** The page length the open pop-up needs, from the top of the page (0 = closed). The page grows to it so you can scroll to the pop-up's end. */ onPopupRoom?: (height: number) => void; match: GolfMatchPreview; /** The whole trip's data (the Projected line follows every round's live matches, not just the shown round's). */ all?: GolfMatchPreview; teams?: TeamRoster[] | null; predictOn: boolean; showStats: boolean; paint: [TeamPaint, TeamPaint]; extra?: [number, number];
   strokes?: TeamStrokesShown; /** The rounds on the same day as the round being played (Today's points, owner 2026-12-21). */ todayRounds?: number[];
   /** PROJECTED (owner 2026-12-21): each team's points when the whole competition is over, from Predict (null = Predict off). */ projectedFinal?: [number, number] | null;
   /** Tie breaker = Retain (owner 2026-12-21): RETAIN beside TO WIN, the points that keep it for last year's winner (a tie). */ retain?: boolean }) {
@@ -499,15 +501,22 @@ export function TeamSummary({ match, all = match, teams = null, predictOn, showS
   const team = teamPoints(match);
   // Tapping the box (owner 2026-12-13): a glass pop-up under it, like the trip name's, with each team's players and the
   // points they've earned, best first. Tap anywhere to close.
-  const box = useRef<ComponentRef<typeof View>>(null);
-  const [open, setOpen] = useState<{ top: number; bottom: number } | null>(null);
-  const show = () => box.current?.measureInWindow((_x, y, _w, h) => setOpen({ top: y, bottom: y + h }));
+  // Owner 2026-12-24: the pop-up hangs off the board on the page itself (not a window over it), so scrolling moves the
+  // whole screen and you can scroll down to read a long list. `onPopupRoom` asks the page for enough length to reach its end.
+  const [open, setOpen] = useState(false);
+  const [boardBottom, setBoardBottom] = useState(0);
+  const [popupHeight, setPopupHeight] = useState(0);
+  const room = open && popupHeight ? boardBottom + 8 + popupHeight + 40 : 0;
+  useEffect(() => { onPopupRoom?.(room); }, [room, onPopupRoom]);
+  useEffect(() => () => onPopupRoom?.(0), [onPopupRoom]);
+  const show = () => setOpen(true);
   // Owner 2026-12-17: real numbers. PPG = points ÷ finished matches (whole trip); FWY / GIR come from the scored holes.
   const finished = all.matches.filter((m) => !!m.result).length;
   const allPoints = teamPoints(all);
   const teamStats = (side: GolfMatchSide): [string, string | undefined][] => {
     const i = side === left ? 0 : 1;
-    return [["PPG", allPoints ? pointsPerGame(allPoints.points[i], finished) : "—"], ["FWY", side.fairwayPct || "—"], ["GIR", side.greenPct || "—"]];
+    // Owner 2026-12-24: same order as the match boxes. FWY outside, GIR middle, PPG inside (the right side is mirrored).
+    return [["FWY", side.fairwayPct || "—"], ["GIR", side.greenPct || "—"], ["PPG", allPoints ? pointsPerGame(allPoints.points[i], finished) : "—"]];
   };
   const score = (i: 0 | 1) => strokes ? toParLabel(strokes.total[i]) : team ? halves(team.points[i] + (extra?.[i] ?? 0)) : match.sides[i].score || "—";
   // PROJECTED (owner 2026-12-21): Predict's average final points for the whole competition (not "if live matches end now").
@@ -517,7 +526,8 @@ export function TeamSummary({ match, all = match, teams = null, predictOn, showS
   const today = !strokes && team && todayRounds ? dayTeamPoints(all, todayRounds) : null;
   const projected = live ? `${halves(live[0])}–${halves(live[1])}` : "";
   return (
-    <Pressable ref={box} onPress={() => { if (!strokes) show(); }} accessibilityRole="button" accessibilityState={{ expanded: !!open }} accessibilityLabel={strokes ? "Team strokes" : "Points by player"}>
+    <Pressable onPress={() => { if (!strokes) show(); }} onLayout={(e) => setBoardBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)} style={open && styles.popupHost}
+      accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={strokes ? "Team strokes" : "Points by player"}>
     {/* Both team corners glow in their colors throughout the trip, including before play and when tied. */}
     <LiftedBox glow={{ color: paint[0].glow, corner: "left" }} secondGlow={{ color: paint[1].glow, corner: "right" }} topStop={36} style={styles.teamBoxLifted}>
       <View style={styles.teamTop} accessibilityLabel="Tournament standings">
@@ -562,7 +572,7 @@ export function TeamSummary({ match, all = match, teams = null, predictOn, showS
         })}
       </View>}
     </LiftedBox>
-    {open && <TeamPointsPopup match={match} teams={teams} paint={paint} scores={[score(0), score(1)]} anchor={open} onClose={() => setOpen(null)}
+    {open && <TeamPointsPopup match={match} all={all} showStats={showStats} teams={teams} paint={paint} scores={[score(0), score(1)]} onHeight={setPopupHeight} onClose={() => setOpen(false)}
       finished={!!team && team.available > 0 && team.points[0] + team.points[1] >= team.available} />}
     </Pressable>
   );
@@ -576,51 +586,71 @@ export type TeamRoster = { name: string; players: { name: string; avatarUrl?: st
  * the board, each team side by side in its color with its score, then every player on it (no points yet = 0) with the
  * match points they've earned, best first. Players found only in the matches (no roster) still show on their side.
  */
-function TeamPointsPopup({ match, teams, paint, scores, anchor, finished, onClose }: { match: GolfMatchPreview; teams: TeamRoster[] | null; paint: [TeamPaint, TeamPaint];
-  scores: [string, string]; anchor: { top: number; bottom: number }; /** Every team point is decided: Share shows (spec "Integrations pack"). */ finished: boolean; onClose: () => void }) {
+type BoardStat = "pts" | "fwy" | "gir" | "ppg";
+/** The pop-up's selector: id, the tab's words, the spoken name. */
+const BOARD_STATS: [BoardStat, string, string][] = [["pts", "Pts Ern", "points earned"], ["fwy", "FWY", "fairways hit"], ["gir", "GIR", "greens in regulation"], ["ppg", "PPG", "points per game"]];
+
+function TeamPointsPopup({ match, all, showStats, teams, paint, scores, onHeight, finished, onClose }: { /** The pop-up's height once laid out (the page makes room for it). */ onHeight: (height: number) => void; match: GolfMatchPreview; /** The whole trip (FWY / GIR / PPG count every round). */ all: GolfMatchPreview; /** Player Stats on: FWY and GIR are in the selector. */ showStats: boolean; teams: TeamRoster[] | null; paint: [TeamPaint, TeamPaint];
+  scores: [string, string]; /** Every team point is decided: Share shows (spec "Integrations pack"). */ finished: boolean; onClose: () => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const glass = useGlass();
-  const { height } = useWindowDimensions();
   const earned = playerPoints(withHoleStandings(match));
+  // The selector (owner 2026-12-24): Pts Ern / FWY / GIR / PPG, each list best first, so the leader of each stat is on
+  // top. FWY / GIR / PPG are whole-trip numbers like the board's own row; FWY and GIR only with Player Stats on.
+  const [stat, setStat] = useState<BoardStat>("pts");
+  const tabs = BOARD_STATS.filter(([id]) => showStats || (id !== "fwy" && id !== "gir"));
+  const tripStats = useMemo(() => playerBoardStats(all), [all]);
+  const tripPoints = useMemo(() => playerPoints(withHoleStandings(all)), [all]);
+  const valueOf = (name: string): number | null => {
+    if (stat === "pts") return earned.find((e) => e.name === name)?.points ?? 0;
+    const row = tripStats.get(name);
+    if (stat === "ppg") return row?.games ? (tripPoints.find((e) => e.name === name)?.points ?? 0) / row.games : null;
+    return row?.[stat] ?? null;
+  };
+  const shown = (value: number | null) => value === null ? "—" : stat === "pts" ? halves(value) : stat === "ppg" ? value.toFixed(2) : `${Math.round(value)}%`;
   const avatars = new Map(teams?.flatMap((t) => t.players.map((p) => [p.name, p.avatarUrl ?? null] as const)) ?? []);
   const columns = ([0, 1] as const).map((i) => {
     const side = i ? "right" : "left";
     const names = new Set([...(teams?.[i]?.players.map((p) => p.name) ?? []), ...earned.filter((e) => e.side === side && !teams?.some((t) => t.players.some((p) => p.name === e.name))).map((e) => e.name)]);
-    const rows = [...names].map((name) => ({ name, points: earned.find((e) => e.name === name)?.points ?? 0 }))
-      .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+    const rows = [...names].map((name) => ({ name, value: valueOf(name) }))
+      .sort((a, b) => (b.value ?? -1) - (a.value ?? -1) || a.name.localeCompare(b.name));
     return { name: teams?.[i]?.name || match.sides[i].name, rows };
   });
+  const statName = BOARD_STATS.find(([id]) => id === stat)![2];
   const story = useStoryShare();
   const shareStandings = () => story.share({
     kind: "standings", eyebrow: "Team competition", scores, winner: scoreWinner(scores),
     teams: [{ name: columns[0].name, color: paint[0].onDark, base: paint[0].base }, { name: columns[1].name, color: paint[1].onDark, base: paint[1].base }],
   });
-  // Under the board when it fits, otherwise over it.
-  const room = height - anchor.bottom - 40;
-  const top = room >= 220 ? anchor.bottom + 8 : Math.max(60, anchor.top);
-  return <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-    <Pressable accessibilityRole="button" accessibilityLabel="Close points by player" onPress={onClose} style={StyleSheet.absoluteFill}>
-      <View style={[styles.popup, { top, maxHeight: height - top - 40 }, glass ? styles.popupGlass : [styles.popupSolid, { backgroundColor: colors.page }]]}>
+  // Owner 2026-12-24: the box hangs right under the board, on the page, as long as its players need. It moves with the
+  // page when you scroll (no scrolling of its own). Tap it, the board or anywhere on the page around it to close.
+  return <>
+      <Pressable accessibilityRole="button" accessibilityLabel="Close points by player" onPress={onClose} style={styles.popupBackdrop} />
+      <Pressable onPress={onClose} onLayout={(e) => onHeight(e.nativeEvent.layout.height)} style={[styles.popup, styles.popupHang, glass ? styles.popupGlass : [styles.popupSolid, { backgroundColor: colors.page }]]}>
         <GlassBacking radius={20} />
+        {/* Predict's Overall / Matches look (owner 2026-12-24): plain words, a gold line under the chosen one. */}
+        <View style={styles.popupTabs} accessibilityRole="tablist" accessibilityLabel="Stat">
+          {tabs.map(([id, label, name]) => <Pressable key={id} accessibilityRole="tab" accessibilityLabel={name} accessibilityState={{ selected: stat === id }} onPress={() => setStat(id)} hitSlop={8}
+            style={[styles.popupTab, stat === id && styles.popupTabOn]}><Text style={[styles.popupTabText, stat === id && styles.popupTabTextOn]}>{label}</Text></Pressable>)}
+        </View>
         <View style={styles.popupColumns}>
-          {columns.map((team, i) => <View key={i} style={{ flex: 1, minWidth: 0 }} accessibilityLabel={`${team.name}: ${scores[i]} points`}>
+          {columns.map((team, i) => <View key={i} style={{ flex: 1, minWidth: 0 }} accessibilityLabel={team.name}>
+            {/* Owner 2026-12-24: no team total up here any more (the board already shows it); the selector took its place. */}
             <View style={[styles.popupTeamHead, { borderBottomColor: paint[i].onDark }]}>
               <Text style={[styles.popupTeam, { color: paint[i].onDark }]} numberOfLines={1}>{team.name}</Text>
-              <Text style={styles.popupTeamScore}>{scores[i]}</Text>
             </View>
-            {team.rows.length ? team.rows.map((row) => <View key={row.name} style={styles.popupRow} accessibilityLabel={`${row.name}, ${halves(row.points)} points`}>
+            {team.rows.length ? team.rows.map((row) => <View key={row.name} style={styles.popupRow} accessibilityLabel={`${row.name}, ${statName} ${row.value === null ? "none yet" : shown(row.value)}`}>
               <Avatar name={row.name} photoUrl={avatars.get(row.name) ?? null} size={24} />
               <Text style={styles.popupName} numberOfLines={1}>{row.name}</Text>
-              <Text style={[styles.popupPoints, row.points === 0 && styles.popupZero]}>{halves(row.points)}</Text>
+              <Text style={[styles.popupPoints, !row.value && styles.popupZero]}>{shown(row.value)}</Text>
             </View>) : <Text style={styles.muted}>No players yet</Text>}
           </View>)}
         </View>
         {finished && <Button label="Share final standings" icon={SHARE_ICON} variant="primary" disabled={story.busy} onPress={shareStandings} style={{ marginTop: 12 }} />}
-      </View>
+      </Pressable>
       {story.element}
-    </Pressable>
-  </Modal>;
+  </>;
 }
 
 /**
@@ -703,7 +733,8 @@ function Matches({ configured, full, match, course, format, roundStarted, showSt
   return (
     <MatchesStarting.Provider value={starting && !pending.length}>
     <View style={{ gap: 10, marginTop: 12 }}>
-      {!pairs && setup && configured.some((r) => r.number === match.round) && <MatchDraftLine match={match} onMock={onMatchSelection ? () => onMatchSelection(match.round, true) : undefined} onOpen={onMatchSelection ? () => onMatchSelection(match.round) : undefined} />}
+      {/* Owner 2026-12-24: once the round's matches are picked, the Match Selection box goes away and only the match boxes stay. */}
+      {!pairs && setup && !pairings.length && configured.some((r) => r.number === match.round) && <MatchDraftLine match={match} onMock={onMatchSelection ? () => onMatchSelection(match.round, true) : undefined} onOpen={onMatchSelection ? () => onMatchSelection(match.round) : undefined} />}
       {scoring === "Both" && <View style={styles.matchScoring}><GrossNetPill net={net} onNet={setNet} /></View>}
       {scoring === "Net" && <View style={styles.matchScoring}><Text style={[styles.netLabel, { fontSize: 11 }]}>NET SCORING</Text></View>}
       {!pending.length && !!sitOut && <Text style={styles.sitOutLine} accessibilityRole="summary">{sitOut}</Text>}
@@ -1109,7 +1140,18 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   popupColumns: { flexDirection: "row", gap: 14 },
   popupTeamHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 6, paddingBottom: 6, marginBottom: 4, borderBottomWidth: 2 },
   popupTeam: { flex: 1, fontFamily: fonts.bold, fontSize: 16 },
-  popupTeamScore: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream, fontVariant: ["tabular-nums"] },
+  // The open board sits over the rest of the page so its pop-up covers the boxes under it.
+  popupHost: { zIndex: 20 },
+  // Hangs just under the board, on the page (scrolls with it), as long as it needs.
+  popupHang: { top: "100%", marginTop: 8 },
+  // See-through catcher over the page around the pop-up: a tap there closes it; scrolling still moves the page.
+  popupBackdrop: { position: "absolute", left: 0, right: 0, top: -4000, bottom: -4000 },
+  // The stat selector across the pop-up's top: Predict's Overall / Matches tabs (TripPredict paneRow / paneTab).
+  popupTabs: { flexDirection: "row", alignSelf: "center", gap: 24 },
+  popupTab: { paddingVertical: 6, paddingHorizontal: 2, borderBottomWidth: 2, borderBottomColor: "transparent", alignItems: "center" },
+  popupTabOn: { borderBottomColor: colors.goldBright },
+  popupTabText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.white },
+  popupTabTextOn: { fontFamily: fonts.bold },
   popupRow: { flexDirection: "row", alignItems: "center", gap: 7, minHeight: 34 },
   popupName: { flex: 1, minWidth: 0, fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   popupPoints: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream, fontVariant: ["tabular-nums"] },

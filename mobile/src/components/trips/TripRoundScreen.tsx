@@ -42,9 +42,10 @@ import { showToast } from "~/components/Toast.tsx";
 
 /**
  * Golf Schedule → ＋ Add Round, or tap a round's box (project_specs.md "Golf Schedule — Add Round + a round screen",
- * 2026-11-29). Organizer only. Play's setup look: date, course (search), tees, the scorecard's 18 pars (check, edit or
- * type), starting hole, tee times, format and skins, then Save round. One save writes every setting of the round
- * (useTripSetup.writeMany), then the pars are confirmed (round-pars), so the round is ready to start. Delete round for a
+ * 2026-11-29). Organizer only. Play's setup look: date, course (search), tees, the course's scorecard (to look at),
+ * starting hole, tee times, format and skins, then Save round. One save writes every setting of the round
+ * (useTripSetup.writeMany). Owner rule 2026-12-24: the pars come from the course's scorecard by themselves (the server
+ * copies them on every save); only a course with no scorecard on file has its pars typed here. Delete round for a
  * round that hasn't started. A started round is locked (organizer can unlock in Trip Settings).
  */
 type WriteMany = (patch: Record<string, unknown>) => Promise<boolean>;
@@ -87,6 +88,7 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
   const [source, setSource] = useState<"course" | "manual">("course");
   const [parsSaved, setParsSaved] = useState(false); // the round already has confirmed pars, unchanged
   const [editPars, setEditPars] = useState(false);
+  const [cardMissing, setCardMissing] = useState(false); // the picked course loaded, and it has no 18-hole scorecard on file
   const [startHole, setStartHole] = useState<1 | 10>(key && (values.roundStartHoles as Record<string, number> | undefined)?.[key] === 10 ? 10 : 1);
   const [teeTimes, setTeeTimes] = useState<string[]>(slot?.teeTimes ?? []);
   // The round's team comp is changed right here on the Comp tab and saved with the round (owner 2026-12-16, replacing the
@@ -122,7 +124,7 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
 
   /** A course's tees + scorecard pars. `fresh` = just picked: use its pars (else keep the round's saved ones). */
   async function loadCourse(ref: string, fresh: boolean) {
-    setTees(null);
+    setTees(null); setCardMissing(false);
     const [reply, scoringCourse] = await Promise.all([
       apiJson<{ course?: Preview }>(`/api/courses/${encodeURIComponent(ref)}`),
       apiJson<{ course?: { tees?: { name: string; rating: number | null; slope: number | null }[] } }>(`/api/rounds/course/${encodeURIComponent(ref)}`),
@@ -135,6 +137,7 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
     const names = (preview?.teeSets ?? []).map((t) => t.name).filter(Boolean);
     const scorecard = [...(preview?.scorecard ?? [])].sort((a, b) => a.number - b.number).map((h) => h.par);
     setTees(names);
+    setCardMissing(reply.ok && scorecard.length !== 18);
     const byTee: Record<string, number[]> = {};
     if (scorecard.length === 18) for (const name of names.length ? names : [""]) byTee[name] = scorecard;
     setCard(byTee);
@@ -150,7 +153,7 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
       // An existing round with no pars yet takes the scorecard's (owner 2026-12-23); saved pars still win when they arrive.
       setPars((current) => { const filled = parsFromScorecard(current, scorecard); if (filled) setSource("course"); return filled ?? current; });
     }
-    if (!reply.ok) setProblem("Couldn't load this course's scorecard. You can enter the pars by hand.");
+    if (!reply.ok) setProblem("Couldn't load this course's scorecard right now. The round can still be saved.");
   }
 
   // Picking a course (owner 2026-12-16, like Play): the round's settings pull up from the bottom.
@@ -173,13 +176,16 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
   };
 
   const parsComplete = pars.every((p) => p !== null && p >= 3 && p <= 6);
+  // Owner rule 2026-12-24: pars come from the course's scorecard by themselves (the server copies them when the round
+  // saves). Only a course with no scorecard on file (typed by hand, or its card has no 18 holes) has pars to type.
+  const typedCard = !!course && (!course.ref || cardMissing);
   // Save button (owner 2026-11-30, same as Trip Settings): grey "Saved" when nothing changed, gold "Save" once something
   // has. A new round always has something to save; an existing one compares against how it opened, plus its pars.
   const current = JSON.stringify({ day, ref: course?.ref ?? null, name: course?.name ?? null, tee, startHole, teeTimes, compDraft, inComp, skins, drive, pin });
   const [opened] = useState(current);
   const [parsChecked, setParsChecked] = useState(!slot); // the saved-pars check has answered (no "Save" flash while it loads)
-  const dirty = !slot || current !== opened || (parsChecked && !parsSaved);
-  const canSave = !locked && dirty && day !== null && !!course?.name.trim() && parsComplete && !busy;
+  const dirty = !slot || current !== opened || (parsChecked && !parsSaved && typedCard);
+  const canSave = !locked && dirty && day !== null && !!course?.name.trim() && (parsComplete || !typedCard) && !busy;
   // Trip builder (owner 2026-12-16): no Save button; leaving the page saves the round. A round that can't be saved yet
   // (no course, pars missing) asks to keep editing or discard.
   const autoSave = tripId === DRAFT_TRIP_ID;
@@ -217,15 +223,15 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
     if (noRoom) { setBusy(null); setProblem("That day already has 2 rounds. Pick another day."); return false; }
     if (!ok) { setBusy(null); setProblem("Couldn't save the round. Check your connection and try again."); return false; }
 
-    // 2. Its pars (the round must be saved first: the server checks course pars against the saved course + tees).
-    if (!parsSaved) {
-      setBusy("Saving the pars…");
+    // 2. A course with a scorecard: the server already copied its pars with the save above; this only hands it the same
+    //    card sooner and never stops the save. A course typed by hand: the pars typed here are the only ones there are.
+    if (!parsSaved && parsComplete) {
       const number = tripSchedule(savedValues, basis).slots.find((s) => s.key === target)?.number;
       const confirm = (from: "course" | "manual") => apiRaw<{ ok?: boolean; error?: string }>(`/api/golf-trips/${encodeURIComponent(tripId)}/round-pars`,
         { method: "POST", body: { action: "confirm", round: number, source: from, pars } });
       let reply = await confirm(course.ref ? source : "manual");
       if (reply.status === 409 && source === "course") reply = await confirm("manual"); // scorecard didn't match exactly: keep these pars as typed
-      if (reply.status !== 200) { setBusy(null); setProblem(`The round saved, but its pars didn't: ${reply.body?.error ?? "try again"}.`); return false; }
+      if (reply.status !== 200 && typedCard) { setBusy(null); setProblem(`The round saved, but its scorecard didn't: ${reply.body?.error ?? "try again"}.`); return false; }
     }
     setBusy(null);
     onSaved();
@@ -305,7 +311,7 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
             title={tees === null ? "Loading tees…" : tee ?? (tees.length ? "Pick tees" : "No tees listed")} subtitle={teeLine || undefined} placeholder={!tee} />}
           <Row icon="flag.checkered" onPress={locked ? undefined : () => setSheet("holes")} title={`18 Holes  |  Starting Hole ${startHole}`} />
           {course && <Row icon="tablecells" onPress={() => setSheet("scorecard")} title="Scorecard"
-            subtitle={parsSaved ? `Pars confirmed · Par ${parTotal}` : parsComplete ? `Par ${parTotal}` : "Enter the pars"} accent={!parsComplete} />}
+            subtitle={parsComplete ? `Par ${parTotal}` : typedCard ? "Type the scorecard" : undefined} accent={typedCard && !parsComplete} />}
             <View style={styles.sections}>{slot && !locked && !locks?.lockable && <Pressable accessibilityRole="button" onPress={remove} style={styles.sectionRow}><Text style={styles.deleteText}>DELETE ROUND</Text></Pressable>}</View>
           </>}
           {tab === "tees" && <View style={styles.sections}>
@@ -373,7 +379,7 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
         </Animated.View>
         <View style={styles.foot}>
           {problem && <Text style={styles.problem}>{problem}</Text>}
-          {!locked && !parsComplete && course && <Text style={styles.hint}>Enter all 18 pars on the scorecard to save.</Text>}
+          {!locked && !parsComplete && typedCard && <Text style={styles.hint}>This course has no scorecard on file. Type each hole's par on the Scorecard to save.</Text>}
         </View>
         <SafeAreaView edges={["bottom"]} />
       </>}
@@ -407,7 +413,7 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
         </ScrollView>
       </Modal>}
       {sheet === "scorecard" && course && <ScorecardSheet course={courseDisplayName(course.name)} tee={tee} pars={pars} yards={tee ? yards[tee] ?? null : null} confirmed={parsSaved}
-        editing={editPars && !locked} canEdit={!locked} onEdit={() => setEditPars(true)} onPar={setPar} onClose={() => setSheet(null)} />}
+        editing={editPars && !locked && typedCard} canEdit={!locked && typedCard} onEdit={() => setEditPars(true)} onPar={setPar} onClose={() => setSheet(null)} />}
     </SafeAreaView>
   </Modal>;
 }
@@ -508,13 +514,13 @@ function ScorecardSheet({ course, tee, pars, yards, confirmed, editing, canEdit,
             <Text style={styles.sheetTitle}>Scorecard</Text>
             <Text style={styles.rowSub} numberOfLines={1}>{[course, tee ? `${tee} tees` : null].filter(Boolean).join(" · ")}</Text>
           </View>
-          {canEdit && !editing && <Pressable accessibilityRole="button" onPress={onEdit}><Text style={styles.link}>Edit pars</Text></Pressable>}
+          {canEdit && !editing && <Pressable accessibilityRole="button" onPress={onEdit}><Text style={styles.link}>Type scorecard</Text></Pressable>}
           <SheetClose onPress={onClose} />
         </View>
         <ScrollView contentContainerStyle={styles.shortBody} keyboardShouldPersistTaps="handled">
           {nine(0, "OUT")}
           {nine(9, "IN")}
-          <Text style={styles.muted}>Total par {sum(pars, 0, 18) ?? "—"}{hasYards ? ` · ${sum(yards!, 0, 18) ?? "—"} yds` : ""}{confirmed ? " · Confirmed" : ""}</Text>
+          <Text style={styles.muted}>Total par {sum(pars, 0, 18) ?? "—"}{hasYards ? ` · ${sum(yards!, 0, 18) ?? "—"} yds` : ""}</Text>
         </ScrollView>
         <SheetGrabber drag={drag} />
       </Animated.View>
@@ -578,7 +584,7 @@ function CourseSearch({ onPick, onByHand, onCancel }: { onPick: (c: CourseResult
         </> : null)
         : recents.length ? <>{recents.map((c) => <SearchRow key={c.id} title={c.name} subtitle={courseLine(c)} icon="flag" onPress={() => choose(c)} />)}</>
         : <SearchNote>Search for the round's course by name, club or city.</SearchNote>}
-      {words.length >= 2 && search.status !== "loading" && <SearchRow title={`Enter “${words}” by hand`} subtitle="Type its 18 pars from the scorecard" icon="plus" onPress={() => onByHand(words)} />}
+      {words.length >= 2 && search.status !== "loading" && <SearchRow title={`Enter “${words}” by hand`} subtitle="No scorecard on file, so you type it once" icon="plus" onPress={() => onByHand(words)} />}
     </ScrollView>
   </>;
 }

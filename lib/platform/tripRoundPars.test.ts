@@ -3,7 +3,7 @@ import test from "node:test";
 import type { GolfCourse } from "./golfGps/domain";
 import { setupPlan, type SetupBasis } from "./savedTripSetup.ts";
 import type { SavedGolfTrip } from "./golfTripCreate.ts";
-import { coursePars, parsFromForm, roundCoursePick, roundSlotKeys, startHolesOf, tripRoundParsFromJson, validTripPars } from "./tripRoundPars.ts";
+import { coursePars, parsFromForm, roundCoursePick, roundParsOutOfDate, roundSlotKeys, roundTeeLabel, startHolesOf, tripRoundParsFromJson, validTripPars } from "./tripRoundPars.ts";
 import { tripScoringFromJson } from "./tripScoring.ts";
 import { detectionSetup, parsForDetection, snapshotFromTripPars } from "../highlights/detect/roundPars.ts";
 import { classifyHole } from "../golf/holeResult.ts";
@@ -30,6 +30,25 @@ test("course pars come through scoringCourse(), with a tee's own par applied hol
   assert.deepEqual(coursePars("og-1", course(), { tee: "Junior", perHole: false, holeTees: {} }), { ok: false, reason: "tee-par" }, "never stores a par 7");
   assert.deepEqual(coursePars("og-1", course(PAR.slice(0, 9)), null), { ok: false, reason: "no-scorecard" }, "a 9-hole card is not stretched to 18");
   assert.deepEqual(coursePars("og-1", course(PAR.map((p, i) => (i === 4 ? 2 : p))), null), { ok: false, reason: "no-scorecard" });
+});
+
+test("a round's pars follow its course by themselves: filled when missing or when the course or tee changed", () => {
+  const blue = { tee: "Blue", perHole: false, holeTees: {} };
+  const pick = { ref: "og-1", tees: blue };
+  assert.equal(roundParsOutOfDate({ hasPars: false, courseRef: null, tee: null }, pick), true, "a course is picked, the round has no pars yet");
+  assert.equal(roundParsOutOfDate({ hasPars: true, courseRef: "og-1", tee: "Blue" }, pick), false, "same course, same tee: nothing to do");
+  assert.equal(roundParsOutOfDate({ hasPars: true, courseRef: "og-2", tee: "Blue" }, pick), true, "the course changed");
+  assert.equal(roundParsOutOfDate({ hasPars: true, courseRef: "og-1", tee: "Red" }, pick), true, "the tee changed (a tee can play a hole to another par)");
+  assert.equal(roundParsOutOfDate({ hasPars: true, courseRef: "og-1", tee: null }, { ref: "og-1", tees: null }), false, "no tee picked, none saved");
+  assert.equal(roundParsOutOfDate({ hasPars: true, courseRef: null, tee: null }, pick), true, "pars typed by hand, then a real course picked: the scorecard wins");
+  assert.equal(roundParsOutOfDate({ hasPars: false, courseRef: null, tee: null }, null), false, "no course, or a course typed by hand: nothing to read");
+  assert.equal(roundParsOutOfDate({ hasPars: true, courseRef: null, tee: null }, null), false, "a hand-typed course keeps what was typed");
+  // The tee label is the one coursePars() saves, so a filled round is never seen as out of date again.
+  const mixed = { tee: "Blue", perHole: true, holeTees: { 1: "Red" } };
+  const filled = coursePars("og-1", course(), mixed);
+  assert.ok(filled.ok); assert.equal(filled.tee, roundTeeLabel(mixed)); assert.equal(roundTeeLabel(mixed), "Red / Blue");
+  assert.equal(roundParsOutOfDate({ hasPars: true, courseRef: "og-1", tee: filled.tee }, { ref: "og-1", tees: mixed }), false);
+  assert.equal(roundTeeLabel(null), null); assert.equal(roundTeeLabel(blue), "Blue");
 });
 
 test("the saved snapshot is read strictly: anything off is no pars at all", () => {

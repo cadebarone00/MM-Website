@@ -1,3 +1,6 @@
+- 2026-12-24 Predict stats: Greens, Fairways and Putts each have only their own box (most / fewest, with each player's line inside as its Total part), like Birdies. The combined "Greens, Fairways & Putts" lines box no longer shows those three; it keeps only 3-Putts and is named "3-Putts" (no most / fewest bet exists for 3-putts) (owner, App).
+- 2026-12-24 Predict most / fewest bets (Birdies, Doubles Or Worse, Greens, Fairways, Putts), app only: one pick page per stat. Under the chart and the Trip / Day / Round tabs: "Total <stat>" (gold title; pick the player; words that follow the wheel, e.g. "Collin Ross over 2.5 birdies"; the wheel; Yes | No), then "Most and Fewest" (its switch and the list of players). The chart follows what was last touched. The round-only Birdies and Doubles line boxes are folded into these pages. Not done (needs the server's odds run): whole-trip Birdies and Doubles lines, so their Trip tab shows only Most and Fewest. The "Greens, Fairways & Putts" line boxes stay for now (they also hold 3-Putts) (owner, App).
+- 2026-12-24 Predict: the Point Earner box loses its Highest / Lowest switch (a No on a player does the Lowest job), is named Points Earned, and moves from Team to Individual (it shows there even on a team-only trip). The Lowest Point Earner bet is no longer offered; bets already placed on it stay on Slips and still pay out. Pick page list heading reads Option, Vol, Yes, No (owner, App).
 - 2026-12-24 Predict pick page chart: a bet with several choices opens on its lines together (top 3, or the teams and Tie). Tap a choice's name under the chart (a player, a team, Tie) and the chart shows just that one, with the Line / Candles switch and a drop-down to change the choice; "‹ Top 3" (or "‹ All lines") goes back. Opened from Biggest Movers or a notification, it starts on that pick (owner, App).
 - 2026-12-24 Predict pick page chart: a pick-one bet with three or more choices (Individual Winner, Most Points, stat leaders, match margins…) charts its top 3 choices by price as three lines, like Team Winner's Maroon / White / Tie. A choice that climbs into the top 3 replaces the one that dropped out. Colours go by rank: bright brass, the trip's bright colour, ivory. Every choice is still listed under the chart (owner, App).
 - 2026-12-24 Predict bet screen: the top is centered: the kind of bet ("Team Winner"), under it its round or day ("Round 3", "Day 2") or the trip's name for a whole-trip bet ("The Maroon Masters"), then the pick and its price. A small YES | NO switch sits just above the coins available and flips which side is bought (a two-sided bet's No is its other side) (owner, App).
@@ -10321,7 +10324,7 @@ Signed-in players can paste a first-party tournament page link or path and open 
 
 ### Golf → Board checklist
 1. **Section switch** (Board · Games · Stats · Predict): sits in a dark tray with rounded bottom corners that runs edge to edge; the words are Barlow; the chosen one gets a gold outlined pill (gold text), the others grey. A small handle tab hangs under the tray's middle (it still collapses / opens the golf-day board). Replaces the cream pill switch.
-2. **Team board:** one box, gold border, gold glow on the left team's side and rose glow on the right; team names (Spectral bold, cream) top left and right, **TO WIN** (small caps) + 12½ (gold) in the middle, big scores (0 / 0) under the names, the win chance (50%) centered with a thin bar under it, then a line and a stats row: PPG · FWY · GIR on each side (small letter-spaced caps).
+2. **Team board:** one box, gold border, gold glow on the left team's side and rose glow on the right; team names (Spectral bold, cream) top left and right, **TO WIN** (small caps) + 12½ (gold) in the middle, big scores (0 / 0) under the names, the win chance (50%) centered with a thin bar under it, then a line and a stats row on each side (small letter-spaced caps), in the match boxes' order (owner 2026-12-24): FWY on the outside, GIR in the middle, PPG on the inside, the right side mirrored. **Tap the board → pop-up (owner 2026-12-24):** a selector across the top, **Pts Ern / FWY / GIR / PPG**, then the two teams side by side with each player and that stat's number, best first, so each stat's leader is on top. No team total at the top of the pop-up any more (the board shows it). FWY and GIR = the player's whole trip (hit = center, fairways skip par 3s); PPG = their points ÷ their finished matches; nothing yet = "—", listed last. Player Stats off = the selector is Pts Ern / PPG only. The selector looks like Predict → Team's Overall / Matches tabs (plain words, gold line under the chosen one). The pop-up is as long as its players need, never cut off. It hangs under the board on the page itself (not a window on top): scrolling moves the whole screen, the pop-up with it, and the page grows long enough to reach the pop-up's last row. Tap the pop-up, the board or the page around it to close.
 3. **Rounds:** plain words "Round 1 … Round 4" in Barlow, the chosen one gold, others grey (no pills); under them the course (Spectral, cream, centered) and the format in gold; then a thin line.
 4. **No matches yet:** "No Match Draft has been set." (Spectral bold, centered) and "Ask Your Organizer" (gold, Barlow) under it.
 
@@ -14532,3 +14535,25 @@ Grouped:
 - Big Moments: one score save sends each person at most ONE Big Moment, the biggest (Big Plays first, then the higher tier); the rest stay in the trip's history.
 Round alerts (done 2026-12-24, in the Round alerts files): trip mates never get a Big Moment twice (already built), 59 Watch beats PR Watch (already built), and no Running hot while a 59 / PR Watch is on (added). The old "Asked to be organizer" stays: it is the delete-account hand-off (accepted in Settings), never sent for the same moment as the Penalty Area hand-off; folding it into the Penalty Area flow is an after-launch job.
 Not done yet: the winner's name inside "Trip final" (needs the trip results engine), so it still says "see who won".
+
+## Pars come from the course scorecard by themselves (owner 2026-12-24) — BUILT, not deployed
+
+**Side:** Server (+ small App and Website wording changes)
+
+Owner rule: nobody "saves pars" or "confirms pars". A round has a course, so it has that course's scorecard. Full stop.
+
+- **What changed:** the server copies a round's 18 pars from its course + tee by itself (`fillRoundPars` in
+  `lib/platform/tripRoundParsServer.ts`; the rule is `roundParsOutOfDate` in `lib/platform/tripRoundPars.ts`).
+  It runs after every Trip Settings save (the course or tee may have changed), and as a repair when a round with no pars
+  is read (the trip page, one round's scores, the organizer's round screen).
+- **Still kept under the hood:** the copy on the round (`golf_trip_rounds.momentum_pars`), so scoring never waits on a
+  course lookup and a played round keeps the pars it was played with. Pars still lock at the round's first score.
+- **The one exception:** a course typed by hand (or one with no 18-hole scorecard on file) has nothing to read, so its
+  scorecard is typed once on the round screen.
+- **Removed wording:** "Pars confirmed", "Edit pars", "Saving the pars…", "Enter all 18 pars…", "Confirm pars",
+  "Use course pars", and the website's "Set round pars for birdie alerts" box. A scorecard course can always be saved.
+- **Player round sheet:** a round still to come shows its course's card (pars, blank scores), including the round the
+  sheet opens on before the trip starts.
+- **No SQL.** Needs a website deploy for the server part; the app wording needs the next app build.
+- **Done looks like:** pick a course for a round anywhere (app, website, trip builder) and its card shows on the round
+  sheet with no other step; old rounds that had a course but a blank card fill in the first time they are opened.

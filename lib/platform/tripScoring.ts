@@ -40,7 +40,7 @@ export function playerStarted(group: Pick<TripScoringGroup, "startedAt" | "playe
  * so a round can't start without them (owner rule 2026-11-29): the Start round screen waits and the server refuses.
  */
 export const parsReady = (scoring: Pick<TripRoundScoring, "pars">) => (scoring.pars?.pars?.length ?? 0) === 18;
-export const NO_COURSE_YET = "Pick this round's course in Trip Settings first. Scoring needs its pars.";
+export const NO_COURSE_YET = "Pick this round's course in Trip Settings first.";
 export interface HoleScoreEntry {
   scoredProfileId: string; enteredByProfileId: string; hole: number; strokes: number | null; putts: number | null;
   fairway: ShotResult | null; green: ShotResult | null; penaltyFairway: boolean; penaltyGreen: boolean; clientUpdatedAt: string; version: number;

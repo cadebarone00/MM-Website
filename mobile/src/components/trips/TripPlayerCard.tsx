@@ -13,6 +13,9 @@ import { courseNameSteps } from "@/lib/platform/courseShortName";
 import { rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
 import { normalizeCompetitor, type GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
 import { nonIndividualRound } from "@/lib/platform/nonIndividualRound";
+import { matchCard, type MatchCard } from "@/lib/platform/matchCenter";
+import { roundTeamNames } from "@/lib/platform/matchTeamNames";
+import { teamPaint, type TeamPaint } from "@/lib/platform/teamPaint";
 import { realEighteen } from "@/lib/platform/tripStats";
 import { PLAYER_STAT_DEFS, playerStats, type TripRound } from "@/lib/platform/tripInsights";
 import { compareStats, type StatComparison } from "@/lib/platform/liveRoundProfile";
@@ -28,7 +31,8 @@ import { useRoundTopBar } from "~/components/friends/RoundTopBar.tsx";
 import { useEngagement } from "~/lib/useEngagement.ts";
 import { GlassSegments } from "./GlassSegments.tsx";
 import { useWatchRound } from "~/lib/useWatchRound.ts";
-import { apiGet } from "~/lib/api.ts";
+import { apiGet, apiRaw } from "~/lib/api.ts";
+import { tripScoringFromJson } from "@/lib/platform/tripScoring";
 import type { MyProfileReply, ProfileModel } from "~/lib/profileTypes.ts";
 import { colors as defaultColors, lift as defaultLift, maroonMastersColors, maroonMastersLift, fonts, gutter, radius, withAlpha } from "~/lib/theme.ts";
 import { useMaroonMastersMod, useTripColors } from "~/lib/tripModContext.ts";
@@ -128,6 +132,7 @@ type CardProps = {
  * page; with it, a player's sheet shows their live round's per-hole stats and the round's reactions + comments.
  */
 export const TripPlayerLive = createContext<{ tripId: string; profileIdOf: (name: string) => string | null; courseOf?: (round: number) => string | null;
+  /** The two teams' colors (left, right), for the Match page's card. */ paint?: [TeamPaint, TeamPaint];
   formatsOf?: (round: number) => RoundFormats | null; teeOf?: (round: number) => TeeDetails | null } | null>(null);
 
 type TeeDetails = { date?: string | null; tee?: string | null; yards?: number | null; rating?: number | null; slope?: number | null };
@@ -184,6 +189,36 @@ function TripLiveCard({ tripId, profileId, card }: { tripId: string; profileId: 
   </>;
 }
 
+const NO_PARS: null[] = Array<null>(18).fill(null);
+const DEFAULT_MATCH_PAINT = teamPaint(undefined);
+/** The Card page before it has been measured: the stats switch row (25.6 + 5) and two nines of three 30pt rows, 12 apart. */
+const CARD_PAGE_HEIGHT = 223;
+
+/** From the photo's left edge to the sheet's 16pt gutter (2) plus the gap between the photo and the words beside it (24). */
+const PHOTO_TO_COURSE = 26;
+
+/**
+ * The pars of a trip round that isn't the one on screen and has no scores yet (a round still to come). They are saved
+ * with the round when the organizer picks its course, so any trip member can read them. Null = not a trip, no round
+ * asked for, or that round has no course / pars yet. Each round is asked for once while the sheet is open.
+ */
+function useUpcomingRoundPar(roundNumber: number | null): number[] | null {
+  const tripId = useContext(TripPlayerLive)?.tripId ?? null;
+  const [pars, setPars] = useState<Record<string, number[] | null>>({});
+  const key = tripId && roundNumber ? `${tripId}:${roundNumber}` : null;
+  const known = key ? key in pars : true;
+  useEffect(() => {
+    if (!key || known) return;
+    let on = true;
+    void apiRaw<{ scoring?: unknown }>(`/api/golf-trips/${encodeURIComponent(tripId!)}/scoring?round=${roundNumber}`).then(({ status, body }) => {
+      const found = status >= 200 && status < 300 ? tripScoringFromJson(body?.scoring)?.pars?.pars : null;
+      if (on) setPars((old) => ({ ...old, [key]: found?.length === 18 ? found : null }));
+    }).catch(() => { if (on) setPars((old) => ({ ...old, [key]: null })); });
+    return () => { on = false; };
+  }, [key, known, tripId, roundNumber]);
+  return key ? pars[key] ?? null : null;
+}
+
 /** The card itself, for a sheet that's already open (the live round sheet keeps one slide-up while it loads). */
 export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stableford, holes, snapshot, tripStats, showStats, sample, sampleNumbers, solo = false, liveLine, footer, today, aboveScorecard, headerContent, course, teeDetails, courseOf, teeOf, compactStatus, cardReaction, statReaction, todayLabel = "Today", atmosphericStats = false, holeStats, graphParsKnown = false, statsTracking, onRoundChange, onNamePress, onCompactChange }: CardProps) {
   const colors = useTripColors();
@@ -200,6 +235,19 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
   const pairing = !solo ? match.matches.find(p => (p.round ?? round) === selected && [p.left, p.right].some(side => side && normalizeCompetitor(side).golfers.some(g => g.name === name))) : undefined;
   const skins = !solo ? match.skins?.find(g => g.round === selected && (!g.players || g.players.includes(name))) : undefined;
   // Card · Match · Games (owner 2026-12-13): Match is always there between them (blank when this round has no match).
+  // The Match page's card: each side's score on every hole (a pair's better ball) and who is up after it, from the same
+  // hole scores as the Card page. A round with no pars in hand yet still lays out its 18 boxes.
+  const matchPaint = useContext(TripPlayerLive)?.paint ?? DEFAULT_MATCH_PAINT;
+  const [cardHeight, setCardHeight] = useState(CARD_PAGE_HEIGHT);
+  const matchView = useMemo(() => {
+    if (!pairing) return null;
+    const known = shownPar.length > 0 && shownPar.every((p): p is number => typeof p === "number");
+    const par = known ? shownPar as number[] : Array<number>(18).fill(0);
+    const leaderboard = selected === round ? match.leaderboard : past?.leaderboard ?? [];
+    return matchCard({ ...match, round: selected, par, leaderboard }, pairing, net && known);
+  }, [pairing, shownPar, selected, round, match, past, net]);
+  const mySide: "left" | "right" = pairing?.right && normalizeCompetitor(pairing.right).golfers.some((g) => g.name === name) ? "right" : "left";
+  const matchNames = useMemo(() => roundTeamNames(match, selected), [match, selected]);
   const cardPages: ("Card" | "Match" | "Games")[] = ["Card", ...(pairing || (atmosphericStats && !solo) ? ["Match" as const] : []), ...(skins ? ["Games" as const] : [])];
   const shownCardPage = cardPages.includes(cardPage) ? cardPage : "Card";
   const past = match.roundStandings?.find((item) => item.round === selected && (item.standingsRound ?? item.round) === selected);
@@ -208,6 +256,12 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
   const shown: Snapshot = selected !== round && pastRow
     ? { position: pastRow.position, total: parLabel(net ? pastRow.netTotal : pastRow.total), roundScore: parLabel(net ? pastRow.netToday : pastRow.today), thru: pastRow.thru } : snapshot;
   // This round's strokes so far (owner 2026-12-08: the TOT column moved to the snapshot; it counts up as holes go in).
+  // A round that hasn't been played yet (owner 2026-12-24): once its course is picked, the card shows that course's pars.
+  // That goes for the round the sheet opens on too, when the trip hasn't started and no pars came with the page.
+  const hasPar = match.par.some((p) => p != null);
+  const upcomingPar = useUpcomingRoundPar(!sample && !past && (selected !== round || !hasPar) ? selected : null);
+  // While that course's card loads, the boxes stay and are empty (owner 2026-12-24): never another round's pars.
+  const shownPar = selected === round ? (hasPar ? match.par : upcomingPar ?? match.par) : past?.par ?? upcomingPar ?? NO_PARS;
   const cardHoles = selected === round ? holes : pastRow?.holes ?? Array<null>(18).fill(null);
   const played = cardHoles.filter((h): h is number => typeof h === "number");
   const roundTotal = played.length ? String(played.reduce((a, b) => a + b, 0)) : null;
@@ -283,13 +337,18 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
   const ratingSlope = [shownTee.rating != null ? shownTee.rating.toFixed(1) : null, shownTee.slope != null ? String(shownTee.slope) : null].filter(Boolean).join("/");
   // The course line works out how much of the name fits; it starts over when its space changes width.
   const [courseWidth, setCourseWidth] = useState(0);
+  // A trip sheet (owner 2026-12-24): the gold boxes sit under the photo row now, so the space under the photo is free and
+  // the course name runs the whole width of the sheet, from 16 off the left edge. Only when the date line is there: it
+  // is what pushes the course line down below the photo. A Play round keeps its box under the photo, so no extra room.
+  const [photoWidth, setPhotoWidth] = useState(0);
+  const courseReach = !solo && shownDate && photoWidth ? { marginLeft: -(photoWidth + PHOTO_TO_COURSE) } : null;
   useFonts({ Spectral_500Medium_Italic });
   // Under the three numbers, the date about 12 below them (owner 2026-12-23, comps taken out): the round's date, course,
   // tee, yardage and rating/slope on the right, like Play's round sheet.
   const roundInfo = atmosphericStats ? <View style={styles.roundInfoLive}>
     <View style={styles.courseDetailsLive}>
       {shownDate && <Text style={styles.courseDetailText}>{shownDate}</Text>}
-      <View style={styles.courseWrapLive} onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); setCourseWidth((old) => old === w ? old : w); }}>
+      <View style={[styles.courseWrapLive, courseReach]} onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); setCourseWidth((old) => old === w ? old : w); }}>
         {courseWidth > 0 && <OneLineCourse key={`${shownCourseFull}-${courseWidth}`} name={shownCourseFull} style={[styles.courseLine, styles.courseLineLive]} />}
       </View>
       {shownTee.tee && <Text style={styles.courseDetailText}>{shownTee.tee}</Text>}
@@ -311,7 +370,7 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
     <View style={[styles.header, atmosphericStats ? styles.headerLive : headerContent ? { paddingBottom: 16 } : undefined]}>
       {atmosphericStats ? <View style={styles.headerStackLive}>
         <View style={styles.profileRowLive}>
-          <View style={styles.photoSnapshotLive}>
+          <View style={styles.photoSnapshotLive} onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); setPhotoWidth((old) => old === w ? old : w); }}>
             <View style={styles.photoLive}><Avatar name={name} photoUrl={avatarUrl} size={120} /></View>
             {solo && <View style={styles.snapshotUnderPhoto}>{roundSnapshot}</View>}
           </View>
@@ -345,7 +404,7 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
           {atmosphericStats && !solo && roundTabs}
           {atmosphericStats && cardPages.length > 1 && <View style={styles.statsTabs} accessibilityRole="tablist" accessibilityLabel="Round card sections">{cardPages.map(tab => <Pressable key={tab} accessibilityRole="tab" accessibilityState={{ selected: shownCardPage === tab }} onPress={() => setCardPage(tab)} style={styles.statsTab}><Text style={[styles.statsTabText, shownCardPage === tab && styles.statsTabTextOn]}>{tab}</Text><View style={[styles.statsTabLine, shownCardPage === tab && styles.statsTabLineOn]} /></Pressable>)}</View>}
           <GoldBox outline="none" corner={atmosphericStats ? 0 : undefined} style={[styles.scorecardBox, atmosphericStats && { paddingTop: 8 }]}>
-            {(!atmosphericStats || shownCardPage === "Card") && <>
+            {(!atmosphericStats || shownCardPage === "Card") && <View onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); setCardHeight((old) => old === h ? old : h); }}>
             {(atmosphericStats || cardReaction) && <View style={styles.cardReaction}>
               {atmosphericStats && (trackingOff ? <View style={styles.statsOffPill} accessibilityLabel="Stats off"><Text style={styles.sliderTextOn}>Stats Off</Text></View> : <StatsSlider value={statsVisible} onChange={setStatsVisible} />)}
               <View style={{ flex: 1 }} />
@@ -358,10 +417,11 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
               <View style={styles.teamRow}><Text style={styles.snapLabel}>Competitors</Text><Text style={styles.teamValue}>{teamRound.competitors.join(" & ") || "Not assigned"}</Text></View>
               <Text style={styles.teamResult}>{teamRound.result}</Text>
             </View> : <>
-              <Scorecard par={selected === round ? match.par : past?.par ?? match.par} holes={cardHoles} stats={atmosphericStats && !trackingOff && statsVisible ? (selected === round && holeStats?.length ? holeStats : blankStats(selected === round ? match.par : past?.par ?? match.par)) : undefined} />
+              <Scorecard keepEmpty par={shownPar} holes={cardHoles} stats={atmosphericStats && !trackingOff && statsVisible ? (selected === round && holeStats?.length ? holeStats : blankStats(shownPar)) : undefined} />
             </>}
-            </>}
-            {atmosphericStats && shownCardPage === "Match" && pairing && <View style={{ gap: 8 }}><Text style={styles.sectionTitle}>Match</Text><Text style={styles.teamValue}>{normalizeCompetitor(pairing.left).golfers.map(g => g.name).join(" & ")} {pairing.right ? `vs ${normalizeCompetitor(pairing.right).golfers.map(g => g.name).join(" & ")}` : ""}</Text><Text style={styles.teamResult}>{pairing.result || (pairing.gross ? pairing.gross.leader === null ? "All square" : `${pairing.gross.leader === "left" ? normalizeCompetitor(pairing.left).name : pairing.right ? normalizeCompetitor(pairing.right).name : ""} ${pairing.gross.up} up` : "Not started")}</Text></View>}
+            </View>}
+            {/* The Match page (owner 2026-12-24): the match's own card, exactly as tall as the Card page so nothing moves when you switch. */}
+            {atmosphericStats && shownCardPage === "Match" && <MatchScorecard height={cardHeight} card={matchView} names={matchNames} paint={matchPaint} mine={mySide} />}
             {atmosphericStats && shownCardPage === "Games" && skins && <View style={{ gap: 8 }}><Text style={styles.sectionTitle}>Skins</Text><Text style={styles.teamValue}>{skins.net ? "Net scoring" : "Gross scoring"}</Text></View>}
             {/* Comments attached to the card (owner 2026-12-13), every live round sheet. */}
             {atmosphericStats && headerContent ? <View style={styles.cardComments}>{headerContent}</View> : null}
@@ -422,22 +482,71 @@ function StatsSurface({ atmospheric, children }: { atmospheric: boolean; childre
 /** Front nine over back nine, 10 columns each so they line up (OUT, then IN; the total is in the snapshot, owner
  *  2026-12-08); birdies circled, bogeys boxed. Slightly larger type to use the room the TOT column left. */
 /** Stats on with no stats yet (owner 2026-12-13): the rows still open, every hole blank. */
-const blankStats = (par: number[]): LiveRoundHole[] => par.map((p, i) => ({ hole: i + 1, par: p, yards: null, strokes: null, putts: null, fairway: null, green: null }));
+/**
+ * The Match page's card (owner 2026-12-24), `height` tall (the Card page's height, so switching pages moves nothing).
+ * Each nine has four rows: Hole, the player's own side and its score on every hole, the match (a box in the color of the
+ * side that is up, with how many up in gold; AS when level), then the other side. `card` null = this round has no match
+ * for the player: the same boxes, empty.
+ */
+function MatchScorecard({ height, card, names, paint, mine }: { height: number; card: MatchCard | null; names: [string, string]; paint: [TeamPaint, TeamPaint]; mine: "left" | "right" }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const other = mine === "left" ? "right" : "left";
+  const index = (side: "left" | "right") => side === "left" ? 0 : 1;
+  const total = (side: "left" | "right", start: number) => {
+    const scores = Array.from({ length: 9 }, (_, i) => card?.holes[start + i]?.[side] ?? null);
+    return scores.every((v) => v !== null) ? (scores as number[]).reduce((a, b) => a + b, 0) : null;
+  };
+  const sideRow = (side: "left" | "right", start: number) => <View style={[styles.scRow, styles.matchCardRow]}>
+    <Text style={[styles.scHead, { color: paint[index(side)].onDark }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{card ? names[index(side)] : ""}</Text>
+    {Array.from({ length: 9 }, (_, i) => <View key={i} style={styles.scCell}><Text style={styles.scText}>{card?.holes[start + i]?.[side] ?? ""}</Text></View>)}
+    <View style={[styles.scCell, styles.scTotal]}><Text style={[styles.scText, { fontFamily: fonts.bold }]}>{total(side, start) ?? ""}</Text></View>
+  </View>;
+  const nine = (start: number) => <View style={{ flex: 1 }} accessibilityLabel={start === 0 ? "Front nine" : "Back nine"}>
+    <View style={[styles.scRow, styles.matchCardRow]}>
+      <Text style={styles.scHead}>Hole</Text>
+      {Array.from({ length: 9 }, (_, i) => <View key={i} style={styles.scCell}><Text style={[styles.scText, { color: colors.avatarGold, fontSize: 13 }]}>{start + i + 1}</Text></View>)}
+      <View style={[styles.scCell, styles.scTotal]}><Text style={[styles.scText, { color: colors.avatarGold, fontSize: 13, fontFamily: fonts.bold }]}>{start === 0 ? "OUT" : "IN"}</Text></View>
+    </View>
+    {sideRow(mine, start)}
+    <View style={[styles.scRow, styles.matchCardRow]}>
+      <Text style={styles.scHead}>Match</Text>
+      {Array.from({ length: 9 }, (_, i) => {
+        const lead = card?.holes[start + i]?.lead ?? null;
+        const up = lead === null || lead === 0 ? null : paint[lead > 0 ? 0 : 1];
+        return <View key={i} style={styles.scCell}>
+          {lead !== null && <View style={[styles.matchUp, up && { backgroundColor: up.base }]} accessibilityLabel={lead === 0 ? "All square" : `${names[lead > 0 ? 0 : 1]} ${Math.abs(lead)} up`}>
+            <Text style={up ? styles.matchUpText : styles.matchLevelText}>{lead === 0 ? "AS" : Math.abs(lead)}</Text>
+          </View>}
+        </View>;
+      })}
+      <View style={[styles.scCell, styles.scTotal]} />
+    </View>
+    {sideRow(other, start)}
+  </View>;
+  return <View style={{ height, gap: 12 }} accessibilityLabel="Match scorecard">{nine(0)}{nine(9)}</View>;
+}
+
+const blankStats = (par: (number | null)[]): LiveRoundHole[] => par.map((p, i) => ({ hole: i + 1, par: p ?? 0, yards: null, strokes: null, putts: null, fairway: null, green: null }));
 
 /**
  * THE trip scorecard (the player sheet's; also a record's drop-down, owner 2026-12-24). `lit` = hole numbers outlined in
  * gold (the holes that set a record); `putts` adds a Putts row. A nine with no par (a 9-hole card) is left off.
  */
-export function Scorecard({ par, holes, stats, lit, putts }: { par: (number | null)[]; holes: (number | null)[]; stats?: LiveRoundHole[]; lit?: number[]; putts?: (number | null)[] }) {
+export function Scorecard({ par, holes, stats, lit, putts, keepEmpty = false }: { par: (number | null)[]; holes: (number | null)[]; stats?: LiveRoundHole[]; lit?: number[]; putts?: (number | null)[];
+  /** No pars in hand yet (they are still loading): keep both nines on screen with empty boxes, so the card never goes away and comes back (owner 2026-12-24). */ keepEmpty?: boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const sum = (values: (number | null | undefined)[]) => { const played = values.filter((v): v is number => typeof v === "number"); return played.length ? played.reduce((a, b) => a + b, 0) : null; };
   type Column = { label: string; par: number | null; score: number | null; putts: number | null; total?: boolean; lit?: boolean };
   const nine = (start: number): Column[] => Array.from({ length: 9 }, (_, i) => ({ label: String(start + i + 1), par: par[start + i] ?? null, score: holes[start + i] ?? null, putts: putts?.[start + i] ?? null, lit: !!lit?.includes(start + i + 1) }));
-  const rows: Column[][] = [
+  const both: Column[][] = [
     [...nine(0), { label: "OUT", par: sum(par.slice(0, 9)), score: sum(holes.slice(0, 9)), putts: sum(putts?.slice(0, 9) ?? []), total: true }],
     [...nine(9), { label: "IN", par: sum(par.slice(9, 18)), score: sum(holes.slice(9, 18)), putts: sum(putts?.slice(9, 18) ?? []), total: true }],
-  ].filter((columns) => columns.some((c) => !c.total && c.par !== null));
+  ];
+  // A nine with no pars is a nine that isn't played (a 9-hole round), so it is left out.
+  const withPars = both.filter((columns) => columns.some((c) => !c.total && c.par !== null));
+  const rows = withPars.length || !keepEmpty ? withPars : both;
   const keys = ["label", "par", "score", ...(putts ? ["putts" as const] : [])] as const;
   const head = { label: "Hole", par: "Par", score: "Score", putts: "Putts" } as const;
   return <View style={{ gap: 12 }} accessibilityLabel="Scorecard">
@@ -651,7 +760,10 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   profileRowLive: { flexDirection: "row", alignItems: "stretch" },
   photoSnapshotLive: { width: "32%", minWidth: 120, flexShrink: 0, marginLeft: 12, marginTop: 8, alignItems: "stretch" },
   // The two gold boxes, side by side across the sheet, 16 from each edge (the header already pads 6).
-  snapshotSpaceLive: { marginHorizontal: gutter - 6, paddingTop: 12, paddingBottom: 12 },
+  // Tight under the date / course / tee / rating block (owner 2026-12-24): the gold boxes start 12 below its last line.
+  // The words beside the photo end 16 above this row and each box's "Round n" / "Trip" header takes 18, so the row is
+  // pulled up 22 (16 - 22 + 18 = 12). That leaves the headers nearly level with the rating / slope line, a little below it.
+  snapshotSpaceLive: { marginHorizontal: gutter - 6, marginTop: -22, paddingBottom: 12 },
   // A Play round's one box, under the photo and as wide as it (owner 2026-12-24).
   snapshotUnderPhoto: { marginTop: 10 },
   snapshotSoloEnd: { height: 12 },
@@ -670,7 +782,9 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   formatCol: { alignItems: "flex-start", flexShrink: 1 },
   // Date, course, tees and rating / slope sit on the right (owner 2026-12-19), 16 from the edge of the sheet.
   courseDetailsLive: { flex: 1, minWidth: 0, alignItems: "flex-end", gap: 1 },
-  courseDetailText: { width: "100%", textAlign: "right", fontFamily: fonts.semibold, fontSize: 11, lineHeight: 12, color: cream(0.8) },
+  // Each line is 15 tall so the tops and tails of the letters aren't shaved off (owner 2026-12-24; 12 was too tight for
+  // this font). The -1.5 above and below keeps every line exactly where it was: 12 of room each, nothing moves.
+  courseDetailText: { width: "100%", textAlign: "right", fontFamily: fonts.semibold, fontSize: 11, lineHeight: 15, marginVertical: -1.5, color: cream(0.8) },
   courseWrapLive: { alignSelf: "stretch", height: 20, overflow: "hidden", marginTop: 2, paddingHorizontal: 0, paddingBottom: 0 },
   formatOut: { textAlign: "right", fontFamily: fonts.italic, fontSize: 11, lineHeight: 14, color: withAlpha(colors.cream, 0.7) },
   formatLabel: { textAlign: "right", fontFamily: fonts.italic, fontSize: 11, lineHeight: 14, color: withAlpha(colors.cream, 0.7) },
@@ -705,6 +819,11 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   statsTabLineOn: { backgroundColor: colors.avatarGold },
   graphsEmpty: { marginHorizontal: gutter, marginBottom: 24, color: colors.wizardMuted, fontFamily: fonts.regular, fontSize: 14 },
   scRow: { flexDirection: "row", alignItems: "center", minHeight: 30 },
+  // The Match page's rows share the Card page's height between them (four rows a nine instead of three).
+  matchCardRow: { flex: 1, minHeight: 0 },
+  matchUp: { width: 22, height: 22, borderRadius: 5, alignItems: "center", justifyContent: "center" },
+  matchUpText: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 16, color: colors.gold, fontVariant: ["lining-nums", "tabular-nums"] },
+  matchLevelText: { fontFamily: fonts.semibold, fontSize: 10, lineHeight: 13, color: cream(0.6) },
   scHead: { width: 48, fontFamily: fonts.semibold, fontSize: 13, color: colors.white },
   scCell: { flex: 1, alignItems: "center", justifyContent: "center", minWidth: 0 },
   scTotal: { flex: 1.3 },

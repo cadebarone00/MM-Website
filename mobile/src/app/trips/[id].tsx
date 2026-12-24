@@ -224,7 +224,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
   }, [setupSnapshot]);
   const playerLive = useMemo(() => members ? { tripId: id, profileIdOf: (name: string) => members.find((m) => m.displayName === name && m.invitationStatus === "accepted")?.profileId ?? null,
     courseOf: (round: number) => draft?.[`round${round}Course`] || null, formatsOf: (round: number) => formatsByRound?.get(round) ?? null,
-    teeOf: (round: number) => teeByRound?.get(round) ?? null } : null, [id, members, draft, formatsByRound, teeByRound]);
+    teeOf: (round: number) => teeByRound?.get(round) ?? null, paint: teamPaint(setupSnapshot?.values as Record<string, unknown> | undefined) } : null, [id, members, draft, formatsByRound, teeByRound, setupSnapshot]);
   // Predict's match bets (owner 2026-12-07): the trip's saved matches by round. Keyed on the setup so the odds don't re-run on every refresh.
   const setupJson = live ? JSON.stringify([live.setupSnapshot.values, live.setupSnapshot.basis, live.savedTrip.members.map((m) => [m.profileId, m.displayName, m.role, m.invitationStatus])]) : "";
   const predictMatches = useMemo(() => live ? savedTripMatchesByName(live.setupSnapshot.values as Record<string, unknown>, live.setupSnapshot.basis, live.savedTrip.members) : null,

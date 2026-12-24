@@ -5,6 +5,8 @@ import { holeEntriesFromBody, holeOpsFromBody } from "@/lib/platform/tripScoring
 import { checkTripScoringWriteScope, getTripRoundScoring, saveTripHoleOps, saveTripHoleScores } from "@/lib/platform/tripScoringServer";
 import { pushHighlights } from "@/lib/notifications/highlightPushes";
 import { notifyRoundChanged } from "@/lib/platform/tripLiveSignal";
+import { getGolfTripForProfile } from "@/lib/platform/golfTripsServer";
+import { fillMissingRoundPars } from "@/lib/platform/tripRoundParsServer";
 import { pushMoments } from "@/lib/notifications/tripPushes";
 import { pushIslands } from "@/lib/notifications/islandPushServer";
 import { pushRoundAlerts } from "@/lib/notifications/roundAlertPushes";
@@ -86,9 +88,17 @@ export async function GET(request: Request, { params }: { params: Promise<{ trip
     const { tripId } = await params;
     const round = Number(new URL(request.url).searchParams.get("round"));
     if (!isGolfTripId(tripId) || !Number.isInteger(round) || round < 1 || round > 62) return NextResponse.json({ ok: false, error: "Round not found." }, { status: 404 });
-    const scoring = await getTripRoundScoring(current.profile.profileId, tripId, round);
+    let scoring = await getTripRoundScoring(current.profile.profileId, tripId, round);
     if (scoring === "failed") return NextResponse.json({ ok: false, error: "Couldn't load scores." }, { status: 500 });
     if (!scoring) return NextResponse.json({ ok: false, error: "Round not found." }, { status: 404 });
+    // A round with a course but no pars yet (set up before pars filled themselves in, owner 2026-12-24): fill them now.
+    if (scoring.pars === null && !scoring.entries.length) {
+      const trip = await getGolfTripForProfile(tripId, current).catch(() => null);
+      if (trip?.status === "ok" && await fillMissingRoundPars(trip.trip, scoring)) {
+        const again = await getTripRoundScoring(current.profile.profileId, tripId, round);
+        if (again && again !== "failed") scoring = again;
+      }
+    }
     return NextResponse.json({ ok: true, scoring }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ ok: false, error: "Couldn't load scores." }, { status: 500 });

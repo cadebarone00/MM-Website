@@ -8,8 +8,9 @@ import { AppSelect } from "@/components/platform/AppSelect";
 
 /**
  * H5C Part 1 — Trip Settings → a round → Course Yardage, under the tee boxes (saved trips, organizer only).
- * Round pars: loaded from the round's course + tee (Use course pars), or typed by hand when the course has no scorecard.
- * Nothing is saved until the organizer taps Confirm pars; pars lock at the round's first score. Shotgun: each scoring
+ * The round's scorecard. Owner rule 2026-12-24: the pars come from the round's course + tee by themselves (the server
+ * copies them); they are only typed here, once, when the course has no scorecard on file. Locked at the round's first
+ * score. Shotgun: each scoring
  * group's starting hole, until that group has a score. Always the same size (18 boxes, fixed status lines).
  */
 interface Load {
@@ -20,18 +21,17 @@ const BLANK = Array<string>(18).fill("");
 const HOLES = Array.from({ length: 18 }, (_, i) => i + 1);
 
 function courseStatus(course: RoundCourseLoad): string {
-  if (course.status === "no-course") return "Pick this round's course (Edit, above) to load its pars, or enter them by hand.";
+  if (course.status === "no-course") return "Pick this round's course (Edit, above) and its scorecard shows here. A course typed by hand has none, so type it below.";
   const where = `${course.name}${course.tee ? ` · ${course.tee}` : ""}`;
-  if (course.status === "ok") return `Course scorecard: ${where}.`;
-  if (course.status === "no-scorecard") return `${where} has no 18-hole scorecard on file. Enter the pars from the card.`;
-  if (course.status === "tee-par") return `${where}: a tee's par is outside 3–6. Enter the pars from the card.`;
-  return `${where}: the scorecard couldn't be loaded right now. Try again, or enter the pars by hand.`;
+  if (course.status === "ok") return `From the course scorecard: ${where}.`;
+  if (course.status === "no-scorecard") return `${where} has no 18-hole scorecard on file. Type it from the card below.`;
+  if (course.status === "tee-par") return `${where}: a tee's par is outside 3–6. Type the scorecard below.`;
+  return `${where}: the scorecard couldn't be loaded right now. It fills in by itself once it can be.`;
 }
 
 export function TripRoundPars({ tripId, roundNumber }: { tripId: string; roundNumber: number }) {
   const [load, setLoad] = useState<Load | "loading" | "unavailable">("loading");
   const [form, setForm] = useState<string[]>(BLANK);
-  const [fromCourse, setFromCourse] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -45,7 +45,6 @@ export function TripRoundPars({ tripId, roundNumber }: { tripId: string; roundNu
         if (!response.ok) { setLoad("unavailable"); return; }
         setLoad(body);
         setForm(body.snapshot ? body.snapshot.pars.map(String) : BLANK);
-        setFromCourse(body.snapshot?.source === "course");
       })
       .catch((error: Error) => { if (error.name !== "AbortError") setLoad("unavailable"); });
     return () => controller.abort();
@@ -65,32 +64,32 @@ export function TripRoundPars({ tripId, roundNumber }: { tripId: string; roundNu
 
   const ready = typeof load === "object" ? load : null;
   const locked = Boolean(ready && (ready.scored || ready.snapshot?.lockedAt));
-  const canEdit = Boolean(ready?.installed) && !locked && !busy;
+  // Only a course with no scorecard on file is typed: any other course's card is read by the server, never entered.
+  const typed = Boolean(ready && (ready.course.status === "no-course" || ready.course.status === "no-scorecard" || ready.course.status === "tee-par"));
+  const canEdit = Boolean(ready?.installed) && !locked && !busy && typed;
   const snapshot = ready?.snapshot ?? null;
-  const status = load === "loading" ? "Loading round pars…"
-    : load === "unavailable" ? "Round pars aren't available right now."
-    : !load.installed ? "Round pars need the latest database update (golf_trip_round_pars.sql)."
-    : snapshot ? `Confirmed${snapshot.source === "course" ? ` from ${snapshot.courseName ?? "the course"}${snapshot.tee ? ` · ${snapshot.tee}` : ""}` : " (entered by hand)"}${snapshot.confirmedBy ? ` by ${snapshot.confirmedBy}` : ""}.${locked ? " Locked: scoring has started." : ""}`
-    : `Not confirmed yet: scorecards show plain numbers and only hole-in-ones can be highlighted.${locked ? " Scoring has started, so pars can't be added." : ""}`;
+  const status = load === "loading" ? "Loading the scorecard…"
+    : load === "unavailable" ? "The scorecard isn't available right now."
+    : !load.installed ? "Scorecards need the latest database update (golf_trip_round_pars.sql)."
+    : locked ? "Locked: scoring has started." : snapshot?.source === "manual" && typed ? "Typed by hand." : "";
   const courseLine = ready ? courseStatus(ready.course) : "";
-  const coursePars = ready?.course.status === "ok" ? ready.course.pars : null;
 
   return <section className={styles.panel} aria-label={`Round ${roundNumber} pars`}>
-    <h4>Round pars</h4>
+    <h4>Scorecard</h4>
     <p className={styles.status} role="status">{status}<br />{courseLine}</p>
     <div className={styles.grid}>
       {HOLES.map((hole) => <label key={hole}>{hole}
         <input type="number" inputMode="numeric" min={3} max={6} aria-label={`Par for hole ${hole}`} value={form[hole - 1]} disabled={!canEdit}
-          onChange={(event) => { const value = event.target.value; setForm((current) => current.map((v, i) => i === hole - 1 ? value : v)); setFromCourse(false); }} />
+          onChange={(event) => { const value = event.target.value; setForm((current) => current.map((v, i) => i === hole - 1 ? value : v)); }} />
       </label>)}
     </div>
     <div className={styles.actions}>
-      <button type="button" disabled={!canEdit || !coursePars} onClick={() => { if (coursePars) { setForm(coursePars.map(String)); setFromCourse(true); setMessage("Check them against the card, then confirm."); } }}>Use course pars</button>
+      {/* Always there so the panel keeps its size; it only does something for a course with no scorecard on file. */}
       <button type="button" className={styles.primary} disabled={!canEdit} onClick={() => {
         const checked = parsFromForm(form);
         if (!checked.ok) { setMessage(checked.error); return; }
-        void post({ action: "confirm", pars: checked.pars, source: fromCourse ? "course" : "manual" }, "Round pars confirmed.");
-      }}>Confirm pars</button>
+        void post({ action: "confirm", pars: checked.pars, source: "manual" }, "Scorecard saved.");
+      }}>Save typed scorecard</button>
     </div>
     <p className={styles.message} role="alert">{message}</p>
     {ready && ready.groups.length > 0 && <>

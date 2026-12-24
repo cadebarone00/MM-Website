@@ -4,6 +4,7 @@ import { refreshPredictOddsAfter } from "@/lib/platform/predictOddsServer";
 import { getGolfTrip } from "@/lib/platform/golfTripsServer";
 import { canEditTripSetup } from "@/lib/platform/golfTripCoOrganizersServer";
 import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
+import { fillRoundPars, forgetRoundParsAttempts } from "@/lib/platform/tripRoundParsServer";
 import { setupForViewer, setupPlan, validSetup } from "@/lib/platform/savedTripSetup";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { teamsAreSaved } from "@/lib/platform/teamsSaved";
@@ -56,6 +57,10 @@ async function savePUT(request: Request, { params }: { params: Promise<{ tripId:
       p_basis: snapshot.basis, p_arrival: plan.arrival, p_departure: plan.departure, p_capacity: plan.capacity, p_rounds: plan.rounds,
     });
     if (error) { const refusal = setupDatabaseRefusal(error.code, error.message); return NextResponse.json(refusal.body, { status: refusal.status }); }
+    // Owner rule 2026-12-24: a round's pars come from its course's scorecard by themselves. The course or tee of a round
+    // may have just changed, so the server copies the pars now (it reads the settings just saved, not this request's copy).
+    forgetRoundParsAttempts(tripId);
+    await fillRoundPars(view.trip);
     notifyTeams(tripId, memberIds, before, body.values, view.viewer.profileId);
     void recordTeeChanges(tripId, before ?? {}, body.values, snapshot.basis).catch(() => undefined); // "Tee time changed" (Round Moments A5)
     // Teams, formats, matches… changed: Predict's odds are worked out again (the member's own view of the trip, already loaded).

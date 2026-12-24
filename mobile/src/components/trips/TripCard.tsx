@@ -222,7 +222,7 @@ const styles = StyleSheet.create({
   projSide: { flexDirection: "row", alignItems: "baseline", gap: 5 },
   projSideRight: { flexDirection: "row-reverse" },
   // Gold and a little smaller than the points (owner 2026-12-21: 17 → 14).
-  proj: { fontFamily: fonts.semibold, fontSize: 14, color: colors.tripGold, fontVariant: ["tabular-nums"] },
+  proj: { fontFamily: fonts.semibold, fontSize: 11, color: colors.tripGold, fontVariant: ["tabular-nums"] },
   sideBox: { width: 78, justifyContent: "center" },
   wideBox: { flex: 1, width: undefined },
   points: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },

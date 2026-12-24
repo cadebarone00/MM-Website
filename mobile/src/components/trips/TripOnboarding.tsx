@@ -312,7 +312,9 @@ async function createTrip(basics: Basics, plans: PlanAdd[], invites: InvitePick[
   const tripId = reply.body.tripId;
   const warnings: string[] = [];
   if (state && !(await saveSetup(tripId, state.values))) warnings.push("Your golf schedule and competition didn't save. Add them in Trip Settings.");
-  if (state?.pars.length && !(await savePars(tripId, state.pars))) warnings.push("Some rounds' pars didn't save. Check them in the Golf Schedule.");
+  // Owner rule 2026-12-24: a course's pars come from its scorecard by themselves (the server copied them with the setup
+  // save above). Only a course typed by hand has a typed scorecard that can fail to save.
+  if (state?.pars.length && !(await savePars(tripId, state.pars))) warnings.push("A course you typed by hand didn't keep its scorecard. Add it in the Golf Schedule.");
   if (plans.length && !(await savePlans(tripId, plans))) warnings.push("Your flights, hotel or car didn't save. Add them in the trip's Itinerary.");
   const missed = await sendInvites(tripId, invites);
   if (missed.length) warnings.push(`Couldn't invite ${missed.join(", ")}. Invite them in Trip Settings → Players.`);
@@ -347,7 +349,7 @@ async function savePars(tripId: string, pars: DraftParsConfirm[]): Promise<boole
   let ok = true;
   for (const body of pars) {
     const reply = await apiRaw<{ ok?: boolean }>(`/api/golf-trips/${tripId}/round-pars`, { method: "POST", body });
-    if (reply.status !== 200) ok = false;
+    if (reply.status !== 200 && body.source !== "course") ok = false;
   }
   return ok;
 }

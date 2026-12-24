@@ -1,5 +1,4 @@
 "use client";
-import { TripMomentumPars } from "./TripMomentumPars";
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { TripAlertScope } from './useTripMomentum';
@@ -51,7 +50,6 @@ export function GolfTripNotifications({scope}:{scope?:TripAlertScope}) {
   <p>Big-play alerts show the golfer’s name and the cause on your lock screen.</p>
   <button type="button" className={styles.action} disabled={!scope||!supported||!ready||busy} onClick={()=>void save(prefs?null:{scores:false,milestones:true})}>{busy?'Saving…':prefs?'Turn off push alerts':'Enable push alerts'}</button>
   {prefs && <section className={styles.category} aria-label="Round alert preferences">{([{key:'milestones',label:'Big moments'},{key:'scores',label:'Every score update'}] as const).map(item=><div className={styles.row} key={item.key}><span className={styles.label}>{item.label}</span><button type="button" role="switch" disabled={busy} aria-checked={prefs[item.key]} aria-label={item.label} className={toggleStyles.toggle} onClick={()=>void save({...prefs,[item.key]:!prefs[item.key]})}><span className={toggleStyles.track} data-on={prefs[item.key]}><span className={toggleStyles.thumb}/></span><span>{prefs[item.key]?'On':'Off'}</span></button></div>)}</section>}
-  {scope?.isOrganizer && <TripMomentumPars scope={scope} />}
   <p role="status">{message || (scope&&!supported?'To receive alerts on iPhone or iPad, add The Maroon to your Home Screen and open it there. Use a supported browser on other devices.':!scope?'Open a saved trip to set up round alerts.':'Big moments: attested holes in one, 2–4 consecutive birdies and matches won before hole 16. Score updates include corrections.')}</p>
  </div>;
 }

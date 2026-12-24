@@ -3,7 +3,7 @@ import { isAppOrigin } from "@/lib/app/appCors";
 import { getGolfTrip } from "@/lib/platform/golfTripsServer";
 import { canEditTripSetup } from "@/lib/platform/golfTripCoOrganizersServer";
 import { parsFromForm } from "@/lib/platform/tripRoundPars";
-import { confirmRoundPars, loadRoundCoursePars, setGroupStartHole } from "@/lib/platform/tripRoundParsServer";
+import { confirmRoundPars, fillRoundPars, loadRoundCoursePars, setGroupStartHole } from "@/lib/platform/tripRoundParsServer";
 import { getTripRoundScoring } from "@/lib/platform/tripScoringServer";
 import { signalsTrip } from "@/lib/platform/tripLiveSignal";
 
@@ -35,6 +35,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ trip
   if (!view) return NextResponse.json({ error: "Trip not found." }, { status: 404, headers });
   const round = roundOf(Number(new URL(request.url).searchParams.get("round")), view.trip.rounds.length);
   if (!round) return NextResponse.json({ error: "Round not found." }, { status: 404, headers });
+  // Owner rule 2026-12-24: the round's pars follow its course by themselves, so they are brought up to date before reading.
+  await fillRoundPars(view.trip, [round]);
   const [course, scoring] = await Promise.all([loadRoundCoursePars(view.trip, round), getTripRoundScoring(view.viewer.profileId, tripId, round)]);
   const live = scoring && scoring !== "failed" ? scoring : null;
   return NextResponse.json({

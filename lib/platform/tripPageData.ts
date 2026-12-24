@@ -6,6 +6,7 @@ import { getGolfTrip, getImportedTrip, getMyGolfTripFlights } from "./golfTripsS
 import { importedTripView, type ImportedTripView } from "./importedTripPresentation";
 import { getScorecardCorrections, getTripRoundScoring, loadLiveTripScoring, loadPlayedTripRound, tripToday } from "./tripScoringServer";
 import { roundsToLoad } from "./tripPlayedRounds";
+import { fillMissingRoundPars } from "./tripRoundParsServer";
 import { boardTripNetInputs } from "./boardTripNetServer";
 import type { BoardNetInputs } from "./boardTripMatches";
 import { flightSummary, type GolfTripFlight } from "./golfTripFlights";
@@ -74,7 +75,10 @@ export async function loadTripPageData(tripId: string, askedRound?: number, opts
   const mine = await getMyGolfTripFlights(tripId);
   // Scoring: today's round, its playing groups and this golfer's saved scores (none when no round is today or
   // golf_trip_scoring.sql isn't installed yet; the page loads either way).
-  const live = askedRound !== undefined && Number.isInteger(askedRound) && askedRound >= 1 ? await loadPlayedTripRound(view.trip, askedRound) : await loadLiveTripScoring(view.trip);
+  const loadRound = () => askedRound !== undefined && Number.isInteger(askedRound) && askedRound >= 1 ? loadPlayedTripRound(view.trip, askedRound) : loadLiveTripScoring(view.trip);
+  let live = await loadRound();
+  // A round with a course but no pars yet (set up before pars filled themselves in, owner 2026-12-24): fill them now.
+  if (live.status === "ok" && await fillMissingRoundPars(view.trip, live.scoring)) live = await loadRound();
   // Corrections + submission history for the same round (none until golf_trip_scoring_corrections.sql is installed).
   const corrections = live.status === "ok" ? await getScorecardCorrections(live.profileId, tripId, live.scoring.roundNumber) : null;
   // Every played round's hole scores (one failing round is skipped, never fails the page) + the net inputs.

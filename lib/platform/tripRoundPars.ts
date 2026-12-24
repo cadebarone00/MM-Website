@@ -74,10 +74,33 @@ export function coursePars(ref: string, course: GolfCourse, tees: RoundTeeChoice
     return (tee && holes[i]?.tees.find((t) => t.name === tee)?.par) || par;
   });
   if (!validTripPars(pars)) return { ok: false, reason: "tee-par" };
-  const named = tees?.perHole ? [...new Set(Array.from({ length: HOLES }, (_, i) => teeFor(i + 1)).filter(Boolean))] : [tees?.tee ?? null].filter(Boolean);
+  const named = roundTeeNames(tees);
   // One tee for the whole round: its rating + slope, so the round can count toward handicap (mixed tees have no single rating).
   const rated = named.length === 1 ? scoring.tees.find((t) => t.name === named[0]) : undefined;
-  return { ok: true, pars, tee: named.length ? named.join(" / ") : null, rating: rated?.rating ?? null, slope: rated?.slope ?? null };
+  return { ok: true, pars, tee: roundTeeLabel(tees), rating: rated?.rating ?? null, slope: rated?.slope ?? null };
+}
+
+/** The tees a round plays, in hole order, each once: one tee for the round, or one per hole. */
+function roundTeeNames(tees: RoundTeeChoice | null): string[] {
+  const teeFor = (number: number) => (tees?.perHole ? tees.holeTees[number] ?? tees.tee : tees?.tee) ?? null;
+  return (tees?.perHole ? [...new Set(Array.from({ length: HOLES }, (_, i) => teeFor(i + 1)))] : [tees?.tee ?? null]).filter((t): t is string => !!t);
+}
+/** How a round's tees are written on its saved pars ("Blue", "Red / Blue"); null = no tee picked. */
+export function roundTeeLabel(tees: RoundTeeChoice | null): string | null {
+  const named = roundTeeNames(tees);
+  return named.length ? named.join(" / ") : null;
+}
+
+/**
+ * Owner rule 2026-12-24: a round's pars come from its course's scorecard by themselves; nobody "saves pars". The copy
+ * kept on the round (so scoring never waits on a course lookup, and a played round keeps the pars it was played with)
+ * is filled in by the server whenever this says it is missing or belongs to another course or tee.
+ * `saved` = what the round holds now; `pick` = the course + tees Trip Settings has for it (null = none, or typed by hand:
+ * there is no scorecard to read, so whatever was typed stays).
+ */
+export function roundParsOutOfDate(saved: { hasPars: boolean; courseRef: string | null; tee: string | null }, pick: { ref: string; tees: RoundTeeChoice | null } | null): boolean {
+  if (!pick) return false;
+  return !saved.hasPars || saved.courseRef !== pick.ref || (saved.tee ?? null) !== roundTeeLabel(pick.tees);
 }
 
 /**

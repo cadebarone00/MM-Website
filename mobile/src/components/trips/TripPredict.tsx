@@ -32,7 +32,7 @@ import { GlassBacking, useGlass } from "~/components/Glass.tsx";
 import { GlassSegments } from "./GlassSegments.tsx";
 import { LineWheel } from "./LineWheel.tsx";
 import { bestFirst, groupBets, periodLabel, periodTag, startsText, tagLabel, type BetGroup, type PeriodMarket, type PeriodScope } from "~/lib/predictPeriods.ts";
-import type { HeadToHeadInfo, SheetPeriod } from "./PredictBetSheet.tsx";
+import type { HeadToHeadInfo, SheetPeriod, TotalInfo } from "./PredictBetSheet.tsx";
 import { moveLabel, notePrices, PredictBetSheet } from "./PredictBetSheet.tsx";
 import { PredictSlipsSheet, type Slip } from "./PredictSlipsSheet.tsx";
 import type { PnlRow } from "@/lib/platform/predictLeaderboard";
@@ -41,6 +41,7 @@ import { PredictParlayBar, useParlayBarHeight } from "./PredictParlayBar.tsx";
 import { PredictPlayerSheet } from "./PredictPlayerSheet.tsx";
 import { PredictIntro } from "./PredictIntro.tsx";
 import { usePredictMoney } from "~/lib/predictMoney.ts";
+import { placeText } from "~/lib/predictPlace.ts";
 import { showToast } from "~/components/Toast.tsx";
 
 /**
@@ -307,7 +308,7 @@ type BetPage = { title: string; items: { label: string; pool: Pool }[]; h2h?: He
  * A bet's pick page, from the bet alone (owner 2026-12-24: the page also opens days and rounds whose card isn't on screen).
  * `matchAt`: one match of a match bet. `spread`: Team Winner's spread bet. A player Head To Head card passes its own pool.
  */
-function betPageOf(market: Market, pools: Map<string, Pool>, opts: { spread?: Market; matchAt?: number; title?: string } = {}): BetPage {
+function betPageOf(market: Market, pools: Map<string, Pool>, opts: { spread?: Market; matchAt?: number; title?: string; /** A stat lines bet: only these stats (the rest have their own boxes). */ onlyStats?: StatKey[] } = {}): BetPage {
   const def = betDef(market.bet), bet = marketKey(market);
   const spreadMarket = market.kind === "spread" ? market : opts.spread?.kind === "spread" ? opts.spread : null;
   const hasSpread = !!spreadMarket && spreadMarket.lines.length > 0;
@@ -315,13 +316,13 @@ function betPageOf(market: Market, pools: Map<string, Pool>, opts: { spread?: Ma
   // Team Winner with its spread: its pick page has the Team table, Spread and Points boxes (owner 2026-12-22, then named
   // "Team Head to Head"; owner 2026-12-24: "name this one Team Winner again").
   const headToHead = market.bet === "teamWinner" && market.kind === "outcomes" && hasSpread;
-  const title = one ? `Match ${opts.matchAt! + 1}` : headToHead ? "Team Winner" : hasSpread && market.kind === "outcomes" ? `${opts.title ?? def.title} & Spread` : opts.title ?? def.title;
+  const title = one ? `Match ${opts.matchAt! + 1}` : headToHead ? (market.pointsTotal !== undefined ? "Team Winner & Points" : "Team Winner") : hasSpread && market.kind === "outcomes" ? `${opts.title ?? BOX_TITLE[market.bet] ?? def.title} & Spread` : opts.title ?? BOX_TITLE[market.bet] ?? (market.kind === "statLines" && opts.onlyStats?.length ? opts.onlyStats.map((k) => STAT_LABELS[k]).join(" & ") : def.title);
   // What its bet page needs for the Kalshi-style table, the Spread box and the Points box.
   const h2h: HeadToHeadInfo | undefined = headToHead && spreadMarket && market.kind === "outcomes" ? { spreadKey: marketKey(spreadMarket), spreads: spreadMarket.lines.map((l) => l.spread),
     defaultSpread: spreadMarket.defaultSpread, teams: spreadMarket.teams, total: market.pointsTotal, projectedA: market.expected?.[0] } : undefined;
   const oneBase = one && market.kind === "matches" ? `${bet}:${market.round}:${opts.matchAt}` : null;
   const items = market.kind === "headToHead" ? []
-    : headlineKeys(market).filter((key) => !oneBase || key === oneBase || key.startsWith(`${oneBase}:`)).flatMap((key) => { const pool = pools.get(key); return pool ? [{ label: chartLabel(market, pool, def.title), pool }] : []; });
+    : headlineKeys(market).filter((key) => (!oneBase || key === oneBase || key.startsWith(`${oneBase}:`)) && (market.kind !== "statLines" || !opts.onlyStats || opts.onlyStats.some((k) => key.includes(`:${k}:`)))).flatMap((key) => { const pool = pools.get(key); return pool ? [{ label: chartLabel(market, pool, def.title), pool }] : []; });
   return { title, items, h2h };
 }
 
@@ -334,7 +335,28 @@ type Grouped = PeriodMarket & { m: Market };
 type OpenedBet = { title: string; category?: string; when?: string; h2h?: HeadToHeadInfo; items: { label: string; pool: Pool }[]; focus?: { key: string; outcome: number };
   /** The bet's group (its bet id) and the period it opens on. */ group?: string; at?: { scope: PeriodScope; n: number };
   /** Opened from its own card: that period shows exactly what the card had picked (Gross / Net, Highest / Lowest). */ own?: boolean };
-const TEAM_BETS = new Set<BetId>(["teamWinner", "teamSpread", "topPointEarner", "bottomPointEarner", "matchMargin", "todayMatches"]);
+// Points Earned (the most-points bet) sits under Individual (owner 2026-12-24); its Lowest side is gone (a No on a player does that job).
+const TEAM_BETS = new Set<BetId>(["teamWinner", "teamSpread", "matchMargin", "todayMatches"]);
+/** Bets no longer offered as their own box. Bets already placed on them still show on Slips and still pay out. */
+const RETIRED_BETS = new Set<BetId>(["bottomPointEarner"]);
+/**
+ * A most / fewest bet and the bets that hold each player's own line for the same stat (owner 2026-12-24): one pick page
+ * for both: "Total Birdies" (each player's line), then "Most and Fewest". The line bets are worked out per round and day
+ * only for birdies and doubles (no whole-trip line yet: that needs the odds run on the server to make it).
+ */
+const TOTAL_OF: Partial<Record<BetId, { lines: BetId[]; stat?: StatKey; title: string; noun: string }>> = {
+  birdies: { lines: ["roundBirdies"], title: "Total Birdies", noun: "birdies" },
+  doubles: { lines: ["roundDoubles"], title: "Total Doubles Or Worse", noun: "doubles or worse" },
+  greensLeader: { lines: ["tripStats", "roundStats"], stat: "gir", title: "Total Greens", noun: "greens" },
+  fairwaysLeader: { lines: ["tripStats", "roundStats"], stat: "fairways", title: "Total Fairways", noun: "fairways" },
+  puttsLeader: { lines: ["tripStats", "roundStats"], stat: "putts", title: "Total Putts", noun: "putts" },
+};
+/** Each stat's most / fewest bet. A stat with one has its own box (its lines are that box's Total part). */
+const STAT_LEADER: Partial<Record<StatKey, BetId>> = { gir: "greensLeader", fairways: "fairwaysLeader", putts: "puttsLeader" };
+/** Line bets that are now part of their most / fewest bet's page: no box of their own while that bet is showing. */
+const FOLDED_INTO: Partial<Record<BetId, BetId>> = { roundBirdies: "birdies", roundDoubles: "doubles" };
+/** A box's name when it isn't the bet's own. */
+const BOX_TITLE: Partial<Record<BetId, string>> = { topPointEarner: "Points Earned" };
 const PROP_BETS = new Set<BetId>(["birdies", "doubles", "holeInOne", "tripStats", "roundBirdies", "roundDoubles", "roundStats", "greensLeader", "fairwaysLeader", "puttsLeader"]);
 /**
  * Every leader bet with its worst side on one card (owner 2026-12-15): the best bet, its worst bet, and the switch's words.
@@ -342,7 +364,7 @@ const PROP_BETS = new Set<BetId>(["birdies", "doubles", "holeInOne", "tripStats"
  */
 // The card's own name (owner 2026-12-15: "Point Earner", not "Highest Point Earner"), then the switch's words.
 const WORST_OF: Partial<Record<BetId, [BetId, string, string, string]>> = {
-  individualWinner: ["lastPlace", "Winner", "Last", "Individual Finish"], topPointEarner: ["bottomPointEarner", "Highest", "Lowest", "Point Earner"],
+  individualWinner: ["lastPlace", "Winner", "Last", "Individual Finish"],
   lowTotal: ["highTotalPlayer", "Lowest", "Highest", "Total To Par"], lowRound: ["highRound", "Lowest", "Highest", "Round Of The Trip"],
   lowRoundToday: ["highRoundToday", "Lowest", "Highest", "Round Score"], lowTotalLine: ["highTotal", "Lowest", "Highest", "Total To Par Line"],
 };
@@ -353,9 +375,9 @@ const categoryOf = (m?: Market) => (m ? `${periodOf(m)} ${groupOf(m.bet)}` : und
 // One list per group for every filter (owner 2026-12-08: every bet for the Trip, the Day and the Session); a bet that
 // doesn't exist for the filter drops out.
 const LAYOUT: Record<Group, [string, BetId[]][]> = {
-  Team: [["Who Wins", ["teamWinner"]], ["Points", ["topPointEarner", "bottomPointEarner"]], ["Matches", ["todayMatches"]], ["Margins", ["matchMargin"]]],
+  Team: [["Who Wins", ["teamWinner"]], ["Matches", ["todayMatches"]], ["Margins", ["matchMargin"]]],
   // Worst sides sit right after their best bet (they only show alone when the best one is off).
-  Individual: [["Who Wins", ["individualWinner", "lastPlace", "lowRoundToday", "highRoundToday", "topThree", "winMargin"]], ["Scores", ["lowTotal", "highTotalPlayer", "lowTotalLine", "highTotal", "tripScore", "roundScore", "frontNine", "backNine"]],
+  Individual: [["Who Wins", ["individualWinner", "lastPlace", "lowRoundToday", "highRoundToday", "topThree", "winMargin"]], ["Points", ["topPointEarner"]], ["Scores", ["lowTotal", "highTotalPlayer", "lowTotalLine", "highTotal", "tripScore", "roundScore", "frontNine", "backNine"]],
     ["Rounds Of The Trip", ["lowRound", "highRound"]], ["Head To Head", ["headToHead"]]],
   Props: [["Birdies & Doubles", ["birdies", "doubles", "roundBirdies", "roundDoubles"]], ["Stats", ["greensLeader", "fairwaysLeader", "puttsLeader", "tripStats", "roundStats"]], ["Aces", ["holeInOne"]]],
 };
@@ -387,7 +409,7 @@ function useMovers(tripId: string | null): { key: string; outcome: number; from:
 /** Short bet names for the Biggest Movers cards (owner 2026-12-07: the full names didn't fit; card size stays). */
 const SHORT_BET: Record<BetId, string> = {
   teamWinner: "Team Win", teamSpread: "Team Spread", individualWinner: "Winner", winMargin: "Win Margin", topThree: "Top 3",
-  lastPlace: "Last Place", headToHead: "H2H", topPointEarner: "Most Points", bottomPointEarner: "Fewest Points",
+  lastPlace: "Last Place", headToHead: "H2H", topPointEarner: "Points Earned", bottomPointEarner: "Fewest Points",
   lowTotal: "Low Total", lowRound: "Low Round", lowTotalLine: "Low Total", highTotal: "High Total", highRound: "High Round", tripScore: "Trip Score",
   birdies: "Birdies", doubles: "Doubles+", holeInOne: "Ace", matchMargin: "Match Margin", tripStats: "Trip Stats",
   todayMatches: "Match", roundBirdies: "Birdies", roundDoubles: "Doubles+", lowRoundToday: "Low Round", frontNine: "Front 9",
@@ -450,6 +472,7 @@ export function TripPredict({ tripId, tripName, match, structure, off, sample = 
   const request = useMemo<WalletRequest | null>(() => sample ? null : (method, body) => apiRaw<unknown>(`/api/golf-trips/${tripId}/predict-book`, { method, body }), [tripId, sample]);
   const wallet = usePredictWallet(tripId, request, device);
   const book = wallet.book;
+  const placeKey = sample || wallet.mode === "loading" ? null : `${book.positions.length}:${Math.round(book.balance)}`;
   const pools = useMemo(() => new Map([...models].map(([key, p]) => [key, wallet.flow[key] ? { ...p, chances: marketPrices(p.chances, wallet.flow[key], wallet.liquidity) } : p])), [models, wallet.flow, wallet.liquidity]);
   const tradeOf = (key: string) => poolByKey(models, key)?.chances; // the model's chances for a trade (Yes / No pools too)
   // The live candle's opening price: fully loaded prices only, and only the bets the charts show (each bet's headline lines),
@@ -457,7 +480,18 @@ export function TripPredict({ tripId, tripName, match, structure, off, sample = 
   const headline = useMemo(() => [...new Set(markets.flatMap(headlineKeys))], [markets]);
   useEffect(() => { if (!loading && wallet.mode !== "loading") notePrices(headline.flatMap((k) => { const p = pools.get(k); return p ? [p] : []; })); }, [pools, headline, loading, wallet.mode]);
   const [slips, setSlips] = useState(false);
+  // My place on the Predict leaderboard, beside the word (owner 2026-12-24). Asked for when Predict opens, after each bet
+  // of mine (my coins or slips changed) and when the leaderboard is closed; never on a timer.
+  const [myPlace, setMyPlace] = useState<string | null>(null);
   const [board, setBoard] = useState(false);
+  useEffect(() => {
+    if (placeKey === null || board) return;
+    let live = true;
+    void apiRaw<{ rows?: { place: number; me: boolean }[] }>(`/api/golf-trips/${tripId}/predict-leaderboard`).then((r) => {
+      if (live && r.status === 200 && Array.isArray(r.body?.rows)) setMyPlace(placeText(r.body.rows));
+    });
+    return () => { live = false; };
+  }, [tripId, placeKey, board]);
   // Someone's slips from the leaderboard (owner 2026-12-08: "click on a name … pull up that person's bet slip"), view only.
   const [viewing, setViewing] = useState<{ name: string; positions: Position[]; stats?: PnlRow } | null>(null);
   // % or × (owner 2026-12-08): the last choice is kept on the phone and used next time, on every trip.
@@ -528,11 +562,17 @@ export function TripPredict({ tripId, tripName, match, structure, off, sample = 
   const profit = book.balance + invested - wallet.granted; // against every coin given: start + round bonuses (owner 2026-12-17)
   // Net trip: a bet's other-way version (variant) isn't its own card; the card switches Gross | Net. Team Spread sits on
   // Team Winner's card.
-  const visible = shown.filter((m) => !m.variant && !(m.bet === "teamSpread" && shown.some((x) => x.bet === "teamWinner" && sameScope(x, m)))
+  // A team-only trip has no individual competition, but Points Earned is still on its Individual tab (each player's team points).
+  const offered = (m: Market) => !RETIRED_BETS.has(m.bet) && (groupOf(m.bet) !== "Individual" || structure.individual || m.bet === "topPointEarner");
+  // Greens, Fairways and Putts each have their own box (most / fewest, with each player's line inside as its Total part,
+  // owner 2026-12-24). The old "Greens, Fairways & Putts" lines box keeps only the stats without one (3-Putts), under
+  // that stat's name; with none left it doesn't show.
+  const statsLeft = (Object.keys(STAT_LABELS) as StatKey[]).filter((k) => !shown.some((m) => m.bet === STAT_LEADER[k]));
+  const visible = shown.filter((m) => offered(m) && !(m.kind === "statLines" && statsLeft.length === 0) && !(FOLDED_INTO[m.bet] && shown.some((x) => x.bet === FOLDED_INTO[m.bet])) && !m.variant && !(m.bet === "teamSpread" && shown.some((x) => x.bet === "teamWinner" && sameScope(x, m)))
     && !(BEST_OF.has(m.bet) && shown.some((x) => x.bet === BEST_OF.get(m.bet) && !x.variant && sameScope(x, m))));
   const worstOf = (m: Market) => { const w = WORST_OF[m.bet]; return w ? shown.find((x) => x.bet === w[0] && !x.variant && sameScope(x, m)) : undefined; };
   // Team · Individual · Props (owner 2026-12-08): a trip without a team (or individual) competition has no such tab.
-  const groups = (["Team", "Individual", "Props"] as Group[]).filter((g) => (g !== "Team" || structure.team) && (g !== "Individual" || structure.individual) && visible.some((m) => groupOf(m.bet) === g));
+  const groups = (["Team", "Individual", "Props"] as Group[]).filter((g) => (g !== "Team" || structure.team) && visible.some((m) => groupOf(m.bet) === g));
   const group: Group = groupPick && groups.includes(groupPick) ? groupPick : groups[0] ?? "Props";
   const inGroup = visible.filter((m) => groupOf(m.bet) === group);
   // Whole Trip · Day · Round: a round's day from the schedule; Round only when some day has two rounds.
@@ -584,17 +624,38 @@ export function TripPredict({ tripId, tripName, match, structure, off, sample = 
   // A bet's Net / Gross version and its worst side (Highest / Lowest, Winner / Last) live on its card's switches; on the pick
   // page every period lists them all, tagged "(Net)", "(Lowest)", so no day's or round's version is left without a way in.
   const altOf = (m: Market) => shown.find((x) => x.bet === m.bet && x.variant && sameScope(x, m));
+  /** A most / fewest bet's Total part for the same trip / day / round: each player's lines that have prices. */
+  /** Each player's lines (the ones with prices) from a line bet, as a pick page's Total part. */
+  const linesOf = (from: Market, stat: StatKey | undefined, title: string, noun: string): TotalInfo | undefined => {
+    const bet = marketKey(from);
+    const players = from.kind === "playerLines" ? from.rows : from.kind === "statLines" && stat ? from.stats[stat] : [];
+    const keyOf = (id: string, line: number) => from.kind === "playerLines" ? `${bet}:${from.round}:${id}:${line}` : from.kind === "statLines" ? `${bet}${statRound(from.round)}:${stat}:${id}:${line}` : "";
+    const rows = players.map((r) => ({ name: r.name, start: r.line, lines: rowLines(r).map((l) => ({ line: l.line, key: keyOf(r.id, l.line) })).filter((l) => pools.has(l.key)) })).filter((r) => r.lines.length > 0);
+    return rows.length ? { title, noun, rows } : undefined;
+  };
+  /**
+   * A bet's Total part. A most / fewest bet: the line bet for the same trip / day / round. A stat lines bet left with one
+   * stat (3-Putts, owner 2026-12-24: no most / fewest bet exists for it yet): its own lines, so its page has the same look.
+   */
+  const totalOf = (m: Market): TotalInfo | undefined => {
+    if (m.kind === "statLines") return statsLeft.length === 1 ? linesOf(m, statsLeft[0], `Total ${STAT_LABELS[statsLeft[0]]}`, STAT_LABELS[statsLeft[0]].toLowerCase()) : undefined;
+    const def = TOTAL_OF[m.bet];
+    // The same trip / day / round, however each bet names it (a most / fewest round bet carries a Round tag; a line bet its round number).
+    const when = (x: Market) => x.span ? `${x.span.kind === "day" ? "d" : "r"}${x.span.n}` : marketRound(x) === null ? "trip" : `r${marketRound(x)}`;
+    const from = def && m.kind === "twoSided" ? shown.find((x) => def.lines.includes(x.bet) && !x.variant && when(x) === when(m)) : undefined;
+    return def && from ? linesOf(from, def.stat, def.title, def.noun) : undefined;
+  };
   const periodsOf = (g: BetGroup<Grouped>): SheetPeriod[] => g.periods.map((p) => {
     const m = p.market.m, worst = worstOf(m), words = WORST_OF[m.bet], alt = altOf(m), worstAlt = worst ? altOf(worst) : undefined;
-    const page = betPageOf(m, pools, { spread: spreadOf(m), title: worst ? words?.[3] : undefined });
+    const page = betPageOf(m, pools, { spread: spreadOf(m), title: worst ? words?.[3] : undefined, onlyStats: statsLeft });
     const way = (v: Market | undefined, same: boolean) => !v ? undefined : (v.variant === "net") === same ? "Net" : "Gross";
     const tagged = (x: Market | undefined, side: string | undefined, kind: string | undefined) => {
       const tag = [side, kind].filter(Boolean).join(" ");
-      return x ? betPageOf(x, pools).items.map((it) => (tag ? { ...it, label: tagLabel(it.label, tag) } : it)) : [];
+      return x ? betPageOf(x, pools, { onlyStats: statsLeft }).items.map((it) => (tag ? { ...it, label: tagLabel(it.label, tag) } : it)) : [];
     };
     const items = [...(worst || alt ? tagged(m, worst ? words?.[1] : undefined, way(alt, false)) : page.items), ...tagged(alt, worst ? words?.[1] : undefined, way(alt, true)),
       ...tagged(worst, words?.[2], way(worstAlt, false)), ...tagged(worstAlt, words?.[2], way(worstAlt, true))];
-    return { scope: p.scope, n: p.n, tag: periodTag(g.periods, p), title: page.title, category: categoryOf(m), when: whenOf(m), h2h: page.h2h, items };
+    return { scope: p.scope, n: p.n, tag: periodTag(g.periods, p), title: page.title, category: categoryOf(m), when: whenOf(m), h2h: page.h2h, total: totalOf(m), items };
   }).filter((x) => x.items.length > 0);
   /** A pool's pick page from anywhere (Biggest Movers, a notification): on the tab and row that pool's bet belongs to. */
   const openPool = (pool: Pool, outcome: number, title: string, owner: Market | undefined) => {
@@ -610,7 +671,7 @@ export function TripPredict({ tripId, tripName, match, structure, off, sample = 
     const m = poolOwner.get(mv.key), pool = poolByKey(pools, mv.key);
     // A yes / no bet shows once (owner 2026-12-07): its Yes side only — not its No, and not the separate "No" pools.
     const yesOnly = pool && pool.outcomes.length === 2 ? mv.outcome === 0 : true;
-    return m && pool && !splitNoKey(mv.key) && yesOnly && !m.variant && mv.outcome < pool.outcomes.length ? [{ ...mv, market: m, pool }] : [];
+    return m && pool && !RETIRED_BETS.has(m.bet) && !splitNoKey(mv.key) && yesOnly && !m.variant && mv.outcome < pool.outcomes.length ? [{ ...mv, market: m, pool }] : [];
   });
   // The ticker (owner 2026-12-08): the trip's 10 biggest movers, whatever tab is open.
   const tickerItems: TickerItem[] = moverCards.slice(0, 10).map((mv) => {
@@ -737,27 +798,30 @@ export function TripPredict({ tripId, tripName, match, structure, off, sample = 
       {/* First visit: what Predict and the coins are (owner 2026-12-17); replaces the "Play only" line. */}
       <PredictIntro tripId={tripId} enabled={!sample} />
       {/* TestFlight look: Wallet straight on the page, coins top right, Slips and Profit/Loss on one line under it. */}
+      {/* Owner 2026-12-24: Wallet with the Balata Coins under it on the left; on the right, in line with Wallet, Leaderboard,
+          then PnL under it, then Slips under that, all right aligned. (The % | x switch sits under the coins.) */}
       <View style={styles.wallet} accessibilityLabel="Wallet">
-        <View style={styles.walletTop}>
+        <View style={styles.walletLeft}>
           <Text style={styles.walletTitle}>Wallet</Text>
           <View style={styles.walletCoinsRow} accessibilityLabel={`${coins(book.balance)} Balata Coins`}>
             <BallMarker size={20} color={TAN} />
             <Text style={styles.walletCoins}>{wallet.mode === "loading" ? "…" : coins(book.balance)}</Text>
           </View>
+          <GlassSegments small style={styles.moneySwitch} label="Prices in cents or as a multiplier" value={money} onPress={setMoney}
+            items={[{ id: "price", text: "$" }, { id: "multiple", text: "×" }]} />
         </View>
-        <View style={styles.walletStats}>
-          {/* Leaderboard first (owner 2026-12-08: everyone on the trip by PnL), then PnL, then Slips. */}
-          {!sample && <Pressable accessibilityRole="button" accessibilityLabel="Leaderboard. Open" onPress={() => setBoard(true)} hitSlop={8} style={styles.walletStat}>
-            {/* An empty value-sized space so its label lines up with PnL's and Slips' (owner 2026-12-08). */}
-            <Text style={styles.label}>Leaderboard</Text><Text style={styles.value} accessibilityElementsHidden> </Text>
+        <View style={styles.walletRight}>
+          {/* Leaderboard (owner 2026-12-08: everyone on the trip by PnL), level with "Wallet". */}
+          {!sample && <Pressable accessibilityRole="button" accessibilityLabel={myPlace ? `Leaderboard, you are ${myPlace}. Open` : "Leaderboard. Open"} onPress={() => setBoard(true)} hitSlop={8} style={[styles.walletStat, styles.walletTopLine]}>
+            {/* My place on it (owner 2026-12-24): "3", "T10", to the left of the word. */}
+            {!!myPlace && <Text style={styles.value}>{myPlace}</Text>}
+            <Text style={styles.label}>Leaderboard</Text>
           </Pressable>}
           <View style={styles.walletStat}><Text style={styles.label}>PnL</Text><Text style={[styles.value, { color: profit >= 0 ? UP : DOWN }]}>{loading ? "…" : `${profit >= 0 ? "+" : ""}${coins(profit)}`}</Text></View>
           {/* Slips (owner 2026-12-04): how many bets I hold; tap for each one's cost, value now and PnL. */}
-          <Pressable accessibilityRole="button" accessibilityLabel={`${open.length} slips. Open`} onPress={() => setSlips(true)} style={styles.walletStat}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${open.length} slips. Open`} onPress={() => setSlips(true)} hitSlop={8} style={styles.walletStat}>
             <Text style={styles.label}>Slips</Text><Text style={styles.value}>{loading ? "…" : open.length}</Text>
           </Pressable>
-          <GlassSegments small style={styles.moneySwitch} label="Prices in cents or as a multiplier" value={money} onPress={setMoney}
-            items={[{ id: "price", text: "$" }, { id: "multiple", text: "×" }]} />
         </View>
       </View>
       {wallet.error && <Text style={styles.error} accessibilityRole="alert">{wallet.error}</Text>}
@@ -793,7 +857,7 @@ export function TripPredict({ tripId, tripName, match, structure, off, sample = 
       {pane !== "Matches" && sections.length > 0 && <View style={{ gap: 10 }}>
         {sections.flatMap((sec) => sec.groups).map((g) => { const m = g.main.market.m; return <ScoringCard key={marketKey(m)} teamColors={teamColors} locked={locked} market={m} alt={shown.find((x) => x.bet === m.bet && x.variant && sameScope(x, m))}
           // A bet with no whole-trip version shows its live (or next) day / round, and says which.
-          periodNote={g.main.scope !== "trip" && g.periods.length > 1 ? periodLabel(g.main) : undefined} place={betGroups.indexOf(g)} whenText={whenOf(m, true)} volume={wallet.volume}
+          periodNote={g.main.scope !== "trip" && g.periods.length > 1 ? periodLabel(g.main) : undefined} place={betGroups.indexOf(g)} whenText={whenOf(m, true)} volume={wallet.volume} onlyStats={statsLeft}
           worst={worstOf(m)} worstAlt={(w) => shown.find((x) => x.bet === w.bet && x.variant && sameScope(x, w))} spread={spreadOf(m)} pools={pools} onPick={pick} player={{ tappable, onPress: onPlayer }}
           onOpen={(title, items, focus, h2h) => setBet({ title, category: categoryOf(m), when: whenOf(m), items, focus, h2h, group: g.bet, at: { scope: g.main.scope, n: g.main.n }, own: true })} />; })}
       </View>}
@@ -808,7 +872,7 @@ export function TripPredict({ tripId, tripName, match, structure, off, sample = 
         // The bet screen's top (owner 2026-12-24): the kind of bet, then its round or day, or the trip's name for a
         // whole-trip bet, then the pick.
         const owner = poolOwner.get(trade.yes.pool.key), key = trade.yes.pool.key;
-        const kind = !owner ? trade.yes.pool.title : owner.kind === "matches" ? `Match ${Number(key.split(":")[2] ?? 0) + 1}` : betPageOf(owner, pools, { spread: spreadOf(owner), title: worstOf(owner) ? WORST_OF[owner.bet]?.[3] : undefined }).title;
+        const kind = !owner ? trade.yes.pool.title : owner.kind === "matches" ? `Match ${Number(key.split(":")[2] ?? 0) + 1}` : betPageOf(owner, pools, { spread: spreadOf(owner), title: worstOf(owner) ? WORST_OF[owner.bet]?.[3] : undefined, onlyStats: statsLeft }).title;
         const span = !owner ? "" : owner.kind === "headToHead" ? (key.includes(":trip:") ? "Trip" : key.includes(":day:") ? `Day ${owner.day ?? ""}` : `Round ${(owner.scoreRound ?? owner.round) + 1}`) : periodOf(owner);
         const flip = (side: "yes" | "no") => { const to = side === "no" ? trade.no : trade.yes; if (locked(to.pool, to.outcome)) { showToast("Can't bet against yourself"); return; } setTradeState((t) => (t ? { ...t, no: side === "no" } : t)); };
         return <PredictKeypadSheet title={kind} period={span === "Trip" ? tripName || "Whole trip" : span} pick={trade.yes.pool.outcomes[trade.yes.outcome]} side={trade.side} onSide={flip} legs={[{ name: pickName(trade.pool, trade.outcome), bet: trade.pool.title, price: trade.pool.chances[trade.outcome] }]}
@@ -841,7 +905,7 @@ export function TripPredict({ tripId, tripName, match, structure, off, sample = 
         const startAt = list.findIndex(here), periods = list.length > 1 && startAt >= 0 ? list : undefined;
         // A new bet opened over an open page (a second notification) starts fresh.
         return <PredictBetSheet key={`${bet.group ?? bet.title}:${wantKey ?? ""}`} startKey={wantKey} tripId={tripId} sample={sample} title={bet.title} category={bet.category} when={bet.when} h2h={bet.h2h} poolOf={(key) => pools.get(key)} volume={wallet.volume} focus={bet.focus} money={money} teamColors={teamColors} modelOf={(key) => poolByKey(models, key)?.chances}
-          items={fresh} periods={periods} startAt={periods ? startAt : undefined}
+          items={fresh} periods={periods} startAt={periods ? startAt : undefined} total={periods ? undefined : list[0]?.total}
         onClose={() => setBet(null)} onBuy={(pool, outcome) => { if (locked(pool, outcome)) { showToast("Can't bet against yourself"); return; } setBet(null); if (parlay.length) pick(pool, outcome); else setTimeout(() => setTrade({ pool, outcome }), 450); }} />;
       })()}
     </View>
@@ -859,7 +923,7 @@ const pickName = (pool: Pool, outcome: number) => pool.outcomes.length > 2 ? `${
 type PlayerTap = { tappable: (name: string) => boolean; onPress?: (name: string) => void };
 type OpenBet = (title: string, items: { label: string; pool: Pool }[], focus?: { key: string; outcome: number }, h2h?: HeadToHeadInfo) => void;
 function ScoringCard({ market: best, alt: bestAlt, worst, worstAlt, ...rest }: { market: Market; /** "Day 2" / "Round 3": the day or round this box is showing, when the bet has no whole-trip version. */ periodNote?: string;
-  /** For the glass box: its place in the list (its corner colour), when it starts, and the coins bet per pool. */ place?: number; whenText?: string; volume?: Record<string, number[]>; alt?: Market; worst?: Market; worstAlt?: (w: Market) => Market | undefined; spread?: Market; matchAt?: number; teamColors?: [string, string]; pools: Map<string, Pool>; onPick: (pool: Pool, outcome: number) => void; player?: PlayerTap; onOpen?: OpenBet; locked?: (pool: Pool, outcome: number) => boolean }) {
+  /** For the glass box: its place in the list (its corner colour), when it starts, and the coins bet per pool. */ place?: number; whenText?: string; volume?: Record<string, number[]>; /** A stat lines box: only these stats. */ onlyStats?: StatKey[]; alt?: Market; worst?: Market; worstAlt?: (w: Market) => Market | undefined; spread?: Market; matchAt?: number; teamColors?: [string, string]; pools: Map<string, Pool>; onPick: (pool: Pool, outcome: number) => void; player?: PlayerTap; onOpen?: OpenBet; locked?: (pool: Pool, outcome: number) => boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [choice, setChoice] = useState<"gross" | "net">(best.bet === "individualWinner" ? "net" : "gross");
@@ -891,7 +955,7 @@ function ScoringCard({ market: best, alt: bestAlt, worst, worstAlt, ...rest }: {
 
 /** One bet's card (same layout rules as the website: a moneyline's spread sits under it; long player lists show the top 3). */
 /** `locked`: a side you can't buy (betting on yourself to do worse, owner 2026-12-08): shows 🔒 and can't be tapped. */
-function MarketCard({ market, spread, matchAt, teamColors, pools, onPick, toggle, net = false, player, onOpen, locked, title, periodNote, place, whenText, volume }: { title?: string; periodNote?: string; place?: number; whenText?: string; volume?: Record<string, number[]>; market: Market; /** A match bet: only this match, as its own card. */ matchAt?: number; teamColors?: [string, string]; spread?: Market; pools: Map<string, Pool>; onPick: (pool: Pool, outcome: number) => void; toggle?: ReactNode; net?: boolean; player?: PlayerTap; onOpen?: OpenBet; locked?: (pool: Pool, outcome: number) => boolean }) {
+function MarketCard({ market, spread, matchAt, teamColors, pools, onPick, toggle, net = false, player, onOpen, locked, title, periodNote, place, whenText, volume, onlyStats }: { title?: string; periodNote?: string; place?: number; whenText?: string; volume?: Record<string, number[]>; onlyStats?: StatKey[]; market: Market; /** A match bet: only this match, as its own card. */ matchAt?: number; teamColors?: [string, string]; spread?: Market; pools: Map<string, Pool>; onPick: (pool: Pool, outcome: number) => void; toggle?: ReactNode; net?: boolean; player?: PlayerTap; onOpen?: OpenBet; locked?: (pool: Pool, outcome: number) => boolean }) {
   const isLocked = (pool: Pool, outcome: number) => !!pool.done || !!locked?.(pool, outcome);
   // A decided bet (owner 2026-12-21): the winning box lit up, everything else dimmed; no more betting on it.
   const won = (pool: Pool, outcome: number) => !!pool.done && pool.chances[outcome] > 1 - 1e-9;
@@ -1038,11 +1102,15 @@ function MarketCard({ market, spread, matchAt, teamColors, pools, onPick, toggle
     {lineHeader(periodOf(market))}
     {topThree(lineRows(market.rows, (r, line) => `${bet}:${market.round}:${r.id}:${line}`, "row", market.par))}
   </>;
-  else if (market.kind === "statLines") body = <>
-    {switcher((Object.keys(STAT_LABELS) as StatKey[]).map((s) => [s, STAT_LABELS[s]]), stat, setStat, "Stat")}
-    {lineHeader(periodOf(market))}
-    {topThree(lineRows(market.stats[stat], (r, line) => `${bet}${statRound(market.round)}:${stat}:${r.id}:${line}`, `${market.round}:${stat}`))}
-  </>;
+  else if (market.kind === "statLines") {
+    // Only the stats without a box of their own (3-Putts); one stat = no switch.
+    const statKeys = onlyStats?.length ? onlyStats : (Object.keys(STAT_LABELS) as StatKey[]), now = statKeys.includes(stat) ? stat : statKeys[0];
+    body = <>
+      {statKeys.length > 1 && switcher(statKeys.map((k) => [k, STAT_LABELS[k]]), now, setStat, "Stat")}
+      {lineHeader(periodOf(market))}
+      {topThree(lineRows(market.stats[now], (r, line) => `${bet}${statRound(market.round)}:${now}:${r.id}:${line}`, `${market.round}:${now}`))}
+    </>;
+  }
   else if (market.kind === "matches") body = <>
     {/* Each match (owner 2026-12-07): Winner, Margin (holes up, ‹ › spread) and each side's Team score for the round's format. */}
     {market.matches.map((m, i) => {
@@ -1178,7 +1246,7 @@ function MarketCard({ market, spread, matchAt, teamColors, pools, onPick, toggle
 
   // Tap the title (owner 2026-12-04): the bet page with its chart. Every pool this card can chart, each with a short label.
   const one = market.kind === "matches" && matchAt !== undefined ? market.matches[matchAt] : undefined;
-  const page = betPageOf(market, pools, { spread, matchAt, title });
+  const page = betPageOf(market, pools, { spread, matchAt, title, onlyStats });
   const cardTitle = page.title, h2hInfo = page.h2h;
   const chartItems = market.kind === "headToHead" ? (h2hPool ? [{ label: afterScope(h2hPool.title) || def.title, pool: h2hPool }] : []) : page.items;
   // The whole card opens the bet page (owner 2026-12-04: "the cards don't do anything when I press them"). A plain touch
@@ -1230,13 +1298,16 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   paneTextOn: { fontFamily: fonts.bold },
   matchesSoon: { fontFamily: fonts.semibold, fontSize: 15, color: colors.white, textAlign: "center", paddingVertical: 24 },
   // TestFlight look (website GolfTripPredict.module.css, compact pass): everything in Spectral, our font (owner 2026-12-21: no Barlow anywhere in Predict).
-  wallet: { marginHorizontal: gutter, gap: 6 },
-  walletTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  wallet: { marginHorizontal: gutter, flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 12 },
+  walletLeft: { gap: 6, alignItems: "flex-start" },
+  walletRight: { gap: 8, alignItems: "flex-end" },
+  // Leaderboard sits level with the "Wallet" title (its line is 30pt tall).
+  walletTopLine: { minHeight: 30, alignItems: "center" },
   walletTitle: { fontFamily: fonts.bold, fontSize: 26, lineHeight: 30, color: colors.cream },
-  walletCoinsRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  // Owner 2026-12-24: the coins tucked up close under "Wallet"; the space moves below them so the switch stays put.
+  walletCoinsRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: -6, marginBottom: 6 },
   walletCoins: { fontFamily: fonts.bold, fontSize: 22, color: TAN, fontVariant: ["tabular-nums"] },
-  walletStats: { flexDirection: "row", alignItems: "center", gap: 22 },
-  moneySwitch: { marginLeft: "auto", marginHorizontal: 0 },
+  moneySwitch: { marginHorizontal: 0, marginTop: 2 },
   glassClear: { backgroundColor: "transparent", borderColor: white(0.18) },
   walletStat: { flexDirection: "row", alignItems: "baseline", gap: 7 },
   label: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.9, color: withAlpha(colors.avatarGold, 0.85), textTransform: "uppercase" },
@@ -1301,7 +1372,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   winnerTrack: { alignSelf: "stretch", height: 4 },
   winnerFill: { height: 4, borderRadius: 2 },
   winnerPill: { minWidth: 76, minHeight: 38, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: white(0.22), backgroundColor: white(0.07), alignItems: "center", justifyContent: "center" },
-  winnerPrice: { fontFamily: fonts.bold, fontSize: 16, color: UP, fontVariant: ["tabular-nums"] },
+  // White, not green (owner 2026-12-24).
+  winnerPrice: { fontFamily: fonts.bold, fontSize: 16, color: colors.white, fontVariant: ["tabular-nums"] },
   winnerWon: { backgroundColor: withAlpha(defaultColors.avatarGold, 0.18), borderColor: TAN },
   winnerDim: { opacity: 0.4 },
   winnerVol: { marginTop: 6, fontFamily: fonts.semibold, fontSize: 12, color: white(0.7), fontVariant: ["tabular-nums"] },

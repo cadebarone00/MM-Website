@@ -3,6 +3,7 @@ import { Text } from "~/components/Text.tsx";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
+import { BalataLogo } from "~/components/BalataLogo.tsx";
 import { Button } from "~/components/Button.tsx";
 import { statusWords } from "~/lib/onboardingFlow.ts";
 import { colors, fonts, gutter } from "~/lib/theme.ts";
@@ -31,18 +32,21 @@ export function WelcomeView({ ineligibleNotice, onLogIn, onSignUp, onApple, onGo
   const photoHeight = Math.round(width / PHOTO_SHARE / PHOTO_ASPECT);
   return (
     <View style={styles.page}>
-      {/* Down a hair (owner 2026-12-21): the photo starts PHOTO_DROP below the top and melts in from the green there too. */}
+      {/* All the way up (owner 2026-12-24): the photo starts at the very top of the screen, behind the clock, with no green above it. */}
       <View pointerEvents="none" style={[styles.photo, { top: PHOTO_DROP, height: photoHeight }]}>
         <Image source={COASTAL_LINKS} contentFit="cover" contentPosition="left" accessibilityIgnoresInvertColors style={StyleSheet.absoluteFill} />
         {/* The photo melts into the page green over its lower part, so there is no edge. */}
         <LinearGradient colors={[`${colors.darkBackground}00`, `${colors.darkBackground}00`, `${colors.darkBackground}b3`, colors.darkBackground]}
           locations={[0, 0.55, 0.82, 1]} style={StyleSheet.absoluteFill} />
-        <LinearGradient colors={[colors.darkBackground, `${colors.darkBackground}00`]} style={styles.topFade} />
       </View>
       {/* "Welcome to Balata" sits just under the break from picture to green, near the middle of the screen, and the pills
           follow right under it (owner 2026-12-21). Room below for Apple + Google when they come (four pills). */}
       <View style={[styles.stack, { top: PHOTO_DROP + photoHeight + TITLE_GAP, paddingBottom: insets.bottom + 24 }]}>
-        <Text style={styles.title} accessibilityRole="header">Welcome to Balata</Text>
+        {/* The Balata logo instead of the typed word (owner 2026-12-24): a small "Welcome to", then the logo. Read out as one heading. */}
+        <View accessible accessibilityRole="header" accessibilityLabel="Welcome to Balata" style={styles.heading}>
+          <Text style={styles.title}>Welcome to</Text>
+          <BalataLogo light style={styles.logo} />
+        </View>
         {ineligible && (
           <View style={styles.notice} accessibilityRole="alert">
             <Text style={styles.noticeTitle}>{ineligible.title}</Text>
@@ -63,7 +67,7 @@ export function WelcomeView({ ineligibleNotice, onLogIn, onSignUp, onApple, onGo
 }
 
 /** How far below the top of the screen the photo starts. */
-const PHOTO_DROP = 28;
+const PHOTO_DROP = 0;
 /** Space between the bottom of the photo (fully green there) and "Welcome to Balata". */
 const TITLE_GAP = 4;
 /** The picture is 1920 × 1080. */
@@ -74,9 +78,11 @@ const PHOTO_SHARE = 0.58;
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.darkBackground },
   photo: { position: "absolute", left: 0, right: 0 },
-  topFade: { position: "absolute", top: 0, left: 0, right: 0, height: 36 },
   stack: { position: "absolute", left: gutter, right: gutter },
-  title: { fontFamily: fonts.semibold, fontSize: 32, color: colors.cream, textAlign: "center", marginBottom: 24 },
+  heading: { alignItems: "center", marginBottom: 12 },
+  title: { fontFamily: fonts.regular, fontSize: 17, color: colors.cream, textAlign: "center" },
+  // The logo picture has empty space above and below the letters, so it is pulled up under "Welcome to".
+  logo: { width: 216, height: 72, marginTop: -10 },
   notice: { gap: 4, marginBottom: 20 },
   noticeTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream, textAlign: "center" },
   noticeBody: { fontFamily: fonts.regular, fontSize: 15, color: colors.wizardMuted, textAlign: "center" },
