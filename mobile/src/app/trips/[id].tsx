@@ -72,6 +72,7 @@ import { colors, maroonMastersColors, fonts, gutter, minTap, spectralCapCenter, 
 import { TripModContext, useTripColors } from "~/lib/tripModContext.ts";
 import { tripModForCode } from "@/lib/platform/tripMods";
 import { useInviteLink, useTripMomentum, useTripPage } from "~/lib/tripPage.ts";
+import { pageMaroonMod } from "~/lib/tripPageRules.ts";
 import { useTripPlans } from "~/lib/useTripPlans.ts";
 import { TeamDragArea, TeamDragScrollView } from "~/components/trips/TeamDrag.tsx";
 import { editTeam, lockTeams, placeOnTeam } from "~/lib/placeOnTeam.ts";
@@ -160,8 +161,11 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
   const live = state.kind === "live" ? state.data : null;
   // Deleted by the organizer = retired (owner 2026-12-23): read-only, no Trip Settings (supabase/trip_folders.sql).
   const retired = Boolean(live?.savedTrip.trip.retired_at);
-  const maroonMod = tripModForCode(live?.savedTrip.trip.trip_code) === "maroon-masters";
-  const behindCurtain = useModCurtain(id, state, live, maroonMod, curtainOn);
+  // Maroon colors on every Maroon Masters year, played or imported (owner 2026-12-24); the curtain only on the trip that
+  // owns the Mod (owner picked A: old years open straight away).
+  const maroonMod = pageMaroonMod(state);
+  const curtainMod = tripModForCode(live?.savedTrip.trip.trip_code) === "maroon-masters";
+  const behindCurtain = useModCurtain(id, state, live, curtainMod, curtainOn);
   const momentum = useTripMomentum(live ? id : null);
   const invite = useInviteLink(live ? id : null);
   const [tab, setTab] = useState<Tab>(openBet ? "Golf" : "Home");
@@ -345,7 +349,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
     // A past trip looks exactly like a built trip's Golf tab (owner 2026-12-14): the same header, then the Golf tab,
     // with no Predict or Games. The gear opens the Lobby for the person who imported it.
     const past = state.data.savedTrip.trip;
-    return <SafeAreaView style={styles.page} edges={["top"]} {...menuSwipe}>
+    return <TripModContext.Provider value={maroonMod}><SafeAreaView style={[styles.page, maroonMod && { backgroundColor: maroonMastersColors.page }]} edges={["top"]} {...menuSwipe}>
       <NoSwipeBack onBack={() => setMenuOpen(true)} />
       <View style={styles.gutter} onLayout={(e) => setHeaderBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
         <View style={styles.bar}>
@@ -368,7 +372,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
           // Edit Results (owner 2026-12-24): each round's format, points and Nassau, and match winners.
           ...(!canEditResults ? [] : [{ label: "Edit Results", icon: "square.and.pencil" as const, card: true, onPress: () => { setMenuOpen(false); router.push({ pathname: "/trips/edit-results", params: { id: importedId, name: state.name } }); } }])] : undefined}
         exit={{ label: "Exit Trip", onPress: () => { setMenuOpen(false); router.back(); } }} />
-    </SafeAreaView>;
+    </SafeAreaView></TripModContext.Provider>;
   }
 
   return (
@@ -460,7 +464,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
           members={view.roster.players.map((p) => p.name).filter((n) => n !== live.savedTrip.members.find((m) => m.profileId === live.viewer.profileId)?.displayName)} />
         <TripTips profileId={live.viewer.profileId} isOrganizer={live.viewer.isOrganizer} />
         <RatePlaces tripId={id} visits={view.rateVisits} />
-        {settingsOpen && <TripSettings runsTrip={runsRounds} startPage={settingsStart} trip={live.savedTrip} draft={view.draft} invite={invite} viewer={{ profileId: live.viewer.profileId, memberId: live.savedTrip.members.find((m) => m.profileId === live.viewer.profileId)?.id ?? "", isOrganizer: live.viewer.isOrganizer }}
+        {settingsOpen && <TripSettings runsTrip={runsRounds} startPage={settingsStart} trip={live.savedTrip} draft={view.draft} invite={invite} viewer={{ profileId: live.viewer.profileId, memberId: live.savedTrip.members.find((m) => m.profileId === live.viewer.profileId)?.id ?? "", isOrganizer: live.viewer.isOrganizer, isOwner: live.viewer.isOwner === true }}
           setupValues={live.setupSnapshot.values as Record<string, unknown>} basis={live.setupSnapshot.basis} scoring={live.scoring?.scoring ?? null} onChanged={() => void reload(true)}
           onClose={() => { setSettingsOpen(false); void reload(true); }} onLeft={() => { setSettingsOpen(false); router.replace("/(tabs)/golf-trips"); }}
           onOpenSelection={(roundKey) => { setSettingsOpen(false); void reload(true).then(() => { setSelectionRound(roundKey); setRoom("selection"); }); }} />}

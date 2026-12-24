@@ -14431,3 +14431,16 @@ A yearly trip becomes one folder (for example "The Maroon Masters") holding its 
 **Side:** App + Server (import route only)
 
 Trip Settings top shows the edition (e.g. "2027") under the trip name; the Edit pop-up gets an Edition field between Name and Location (saved by Save). Trip Settings → Archive becomes: folder name centered at top, one box per edition newest first (tap opens it, long-press removes, organizer), and two fixed bottom buttons for the organizer: Create Future Trip (top) and Import Old Trip (menu: Import with scores = the Import past trip form, landing in this folder; Already in the app = pick from Trip Archive). The Edition name box, Remove buttons and old pastTrips list go away. No SQL. Full design: docs/superpowers/specs/2026-12-23-trip-archive-page-design.md.
+
+## Edit an imported trip's rounds: format + points (2026-12-24) — APPROVED by owner, BUILT + pushed
+**Side:** App + Server + one SQL file. Full design: docs/superpowers/specs/2026-12-24-imported-trip-round-settings-design.md.
+The importer (trip organizer) gets an Edit results screen in the app for an imported trip: per round Format (only within
+the same kind, owner picked A), Points per match, Nassau on/off + Front/Back/Overall points, plus today's winners/scores/pars
+fixes. Save re-works totals, standings and champion and records the change. The Import past trip form gets the same point
+fields. Done = organizer can change it on the phone and the totals update; others can't; owner runs the SQL; TestFlight build.
+
+## Maroon look on every Maroon Masters year (2026-12-24) — APPROVED by owner (option A), BUILT
+**Side:** App + Server. A trip wears the Maroon Masters mod when its own trip code is assigned (lib/platform/tripMods.ts)
+or any trip in the same trip folder is (lib/platform/tripModServer.ts tripModOf, sent as `mod` in the trip page data).
+Played and imported years both get the maroon colors; the curtain stays on the trip that owns the Mod only (owner picked A).
+No SQL. Done = 2024 / 2026 / 2027 open maroon in the app; other trips unchanged; needs the next TestFlight build.

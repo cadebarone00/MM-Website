@@ -4,6 +4,7 @@ import type { GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
 import type { TripStatsView } from "~/components/trips/TripStats.tsx";
 import type { CountingRoundView } from "~/components/trips/CountingScoresCard.tsx";
 import type { TripHomeData } from "@/lib/platform/tripHome";
+import { tripModForCode, type TripMod } from "@/lib/platform/tripMods";
 
 // The trip page's rules (project_specs.md Golf Trips part 2c), with no phone code so they can be tested.
 
@@ -20,8 +21,9 @@ export type ImportedTripView = {
   roundStats?: Record<string, boolean>;
 };
 /** imported: a past trip brought in with Import past trip — its results (worked out on the server), read only. */
-export type ImportedTripData = { status: "imported"; savedTrip: SavedGolfTrip; view?: ImportedTripView };
-export type TripPageData = { status: "signed-out" } | { status: "not-found" } | ImportedTripData | ({ status: "live" } & TripHomeData);
+/** `mod`: the trip's Mod, its own or its trip folder's (owner 2026-12-24); absent from older servers. */
+export type ImportedTripData = { status: "imported"; savedTrip: SavedGolfTrip; view?: ImportedTripView; mod?: TripMod | null };
+export type TripPageData = { status: "signed-out" } | { status: "not-found" } | ImportedTripData | ({ status: "live"; mod?: TripMod | null } & TripHomeData);
 
 /** What the trip page shows (project_specs.md Golf Trips part 2c): loading, the trip, an imported trip, or a problem. */
 export type TripPageState =
@@ -63,3 +65,11 @@ export function inviteLinkState(status: number, body: (Partial<JoinLink> & { err
   return { status: "error", message: body?.error || "Couldn't get the invite link. Try again." };
 }
 
+
+/** The page wears the Maroon Masters look (owner 2026-12-24): the server's Mod (the trip's own or its folder's, so every
+ *  Maroon Masters year), or, from an older server, the trip's own code. */
+export function pageMaroonMod(state: TripPageState): boolean {
+  if (state.kind !== "live" && state.kind !== "imported") return false;
+  const data = state.data;
+  return data.mod === "maroon-masters" || tripModForCode(data.savedTrip.trip.trip_code) === "maroon-masters";
+}

@@ -18,6 +18,8 @@ import { predictTeamChances } from "./predictTeamOddsServer";
 import { memberPlaceIds } from "./predictFromSaved";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import type { ImportedTrip } from "./pastTripModel";
+import { tripModOf } from "./tripModServer";
+import type { TripMod } from "./tripMods";
 
 /**
  * Everything the trip page needs, loaded once for whoever is signed in — shared by the website's trip page
@@ -28,8 +30,8 @@ import type { ImportedTrip } from "./pastTripModel";
 export type TripPageData =
   | { status: "signed-out" }
   | { status: "not-found" }
-  | { status: "imported"; savedTrip: SavedGolfTrip; view: ImportedTripView; editing: Omit<ImportedEditing, "endpoint"> | null }
-  | { status: "live"; savedTrip: SavedGolfTrip; viewer: GolfTripViewer; setupSnapshot: TripSetupSnapshot; planSnapshot: SavedTravelSnapshot;
+  | { status: "imported"; savedTrip: SavedGolfTrip; view: ImportedTripView; editing: Omit<ImportedEditing, "endpoint"> | null; /** The trip's Mod, its own or its folder's (owner 2026-12-24). */ mod?: TripMod | null }
+  | { status: "live"; /** The trip's Mod, its own or its folder's (owner 2026-12-24). */ mod?: TripMod | null; savedTrip: SavedGolfTrip; viewer: GolfTripViewer; setupSnapshot: TripSetupSnapshot; planSnapshot: SavedTravelSnapshot;
       flightSummary: ReturnType<typeof flightSummary>;
       scoring: { tripId: string; profileId: string; scoring: TripRoundScoring; corrections: TripCorrections | null } | null;
       /** Predict's Team Winner odds [team 1, tie, team 2] for the board's bar (owner 2026-12-08); null = none yet. */
@@ -58,7 +60,9 @@ export async function loadTripPageData(tripId: string, askedRound?: number, opts
 
   // Imported past trip (Golf Trips → Import past trip): its results, read only. Nothing to score or plan.
   const imported = view.trip.trip.imported ? await getImportedTrip(tripId, view.viewer.profileId) : null;
-  if (imported) return { status: "imported", savedTrip: view.trip, view: importedTripView(imported.trip, view.trip.members, await pickedUsernames(imported.trip)),
+  // Every year in the Maroon Masters folder gets the maroon look (owner 2026-12-24), played or imported.
+  const mod = await tripModOf(tripId, view.trip.trip.trip_code).catch(() => null);
+  if (imported) return { status: "imported", mod, savedTrip: view.trip, view: importedTripView(imported.trip, view.trip.members, await pickedUsernames(imported.trip)),
     editing: imported.revision > 0 ? { imported: imported.trip, revision: imported.revision, memberId: view.viewer.memberId, organizer: view.viewer.isOrganizer } : null };
 
   // Info tab's Flights card: your own flights (empty if flights aren't installed yet; the page never fails over them).
@@ -79,7 +83,7 @@ export async function loadTripPageData(tripId: string, askedRound?: number, opts
   const netMap = await boardTripNetInputs(view.trip, today, [...played, ...(live.status === "ok" ? [live.scoring] : [])]).catch(() => new Map<number, BoardNetInputs>());
   const netInputs: Record<number, BoardNetInputs> = Object.fromEntries(netMap);
   return {
-    status: "live", savedTrip: view.trip, viewer: view.viewer,
+    status: "live", mod, savedTrip: view.trip, viewer: view.viewer,
     setupSnapshot: setupForViewer(await loadSavedTripSetup(view.trip), view.viewer.isOrganizer),
     planSnapshot: await loadSavedTripTravel(view.trip, view.viewer),
     flightSummary: flightSummary(mine.status === "ok" ? mine.flights : [], new Date().toISOString().slice(0, 10)),

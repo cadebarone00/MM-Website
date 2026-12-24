@@ -11,3 +11,9 @@ export function tripModForCode(code: string | null | undefined, assignments: Tri
   if (!normalized || !/^[A-F0-9]{8}$/.test(normalized)) return null;
   return Object.hasOwn(assignments, normalized) ? assignments[normalized] : null;
 }
+
+/** A trip folder's Mod (owner 2026-12-24): every edition in a folder looks like the assigned trip it holds. */
+export function tripModForCodes(codes: (string | null | undefined)[], assignments: TripModAssignments = TRIP_MOD_ASSIGNMENTS): TripMod | null {
+  for (const code of codes) { const mod = tripModForCode(code, assignments); if (mod) return mod; }
+  return null;
+}
