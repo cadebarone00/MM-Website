@@ -118,3 +118,18 @@ test("imported team trip: each player's points in the team pop-up add up to the 
   assert.deepEqual([perTeam("left"), perTeam("right")], teamPoints(view.previewMatch)!.points);
   assert.ok(byPlayer.length > 0);
 });
+
+test("imported round points (owner 2026-12-24): a round's points per match and Nassau split reach the Golf tab", () => {
+  const t = trip("team");
+  const r1 = t.rounds.find((r) => r.number === 1)!;
+  const count = t.matches.filter((m) => m.round === 1).length;
+  const base = teamPoints(importedTripView(t).previewMatch);
+  r1.pointsPerMatch = 2;
+  const doubled = importedTripView(t);
+  assert.equal(teamPoints(doubled.previewMatch)!.available, base!.available + count);
+  assert.equal(doubled.previewMatch.roundScoring!.find((r) => r.round === 1)!.pointsPerMatch, 2);
+  const m = doubled.previewMatch.matches.find((x) => x.round === 1)!;
+  assert.equal((m.left.points ?? 0) + (m.right?.points ?? 0), 2);
+  r1.points = "nassau"; r1.nassauPoints = [1, 1, 2];
+  assert.equal(importedTripView(t).previewMatch.roundScoring!.find((r) => r.round === 1)!.pointsAvailable, count * 4);
+});

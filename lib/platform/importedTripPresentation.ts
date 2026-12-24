@@ -4,7 +4,7 @@ import type { GolfLeaderboardEntry, GolfMatchCompetitor, GolfMatchPairing, GolfM
 import type { PlayerRound, PlayerRoundHole } from "./playerRounds";
 import { tripStats } from "./tripStats.ts";
 import type { TripStatsView } from "@/components/platform/GolfTripStats";
-import { COUNTING, countingRound, DEFAULT_PAST_COUNT, ownBall, pastTripResults, type ImportedTrip, type PastRound, type PastScore, type PastTripResults } from "./pastTripModel.ts";
+import { COUNTING, countingRound, DEFAULT_PAST_COUNT, ownBall, pastTripResults, roundPointValues, type ImportedTrip, type PastRound, type PastScore, type PastTripResults } from "./pastTripModel.ts";
 import type { CountingResult } from "./countingScores.ts";
 import { matchPoints } from "./pastMatchPlay.ts";
 
@@ -143,8 +143,10 @@ export function importedTripView(trip: ImportedTrip, members: SavedGolfTrip["mem
     const sidesShown = filledSides(m);
     // What the match card shows (owner 2026-12-14): a Nassau round its points earned ("1½", the side with more
     // leads); any other round its result ("3&2", "1 UP", "FORFEIT").
-    const nassau = round?.points === "nassau" && round.holes !== 9;
-    const pts = nassau ? matchPoints(m, true) : null;
+    // The round's own points (owner 2026-12-24): points a match and the Nassau split.
+    const values = roundPointValues(round ?? {});
+    const nassau = values.nassau !== null;
+    const pts = nassau ? matchPoints(m, true, values) : null;
     const leaderOf = pts ? (pts[0] === pts[1] ? "halved" : pts[0] > pts[1] ? 0 : 1) : m.winner;
     const standing = leaderOf === "halved" ? { leader: null, up: 0 } : { leader: leaderOf === 0 ? "left" as const : "right" as const, up: 1 };
     // Nassau: each side shows its own points ("1½" and "½"); otherwise the leader shows how it ended ("3 & 2").
@@ -156,7 +158,7 @@ export function importedTripView(trip: ImportedTrip, members: SavedGolfTrip["mem
     const sides: [GolfMatchSide, GolfMatchSide] = [FINAL_SIDE("", left), FINAL_SIDE("", 100 - left)];
     // Each player's points in the team pop-up (owner 2026-12-19: totals were off): what the match is really worth to each
     // side, the same rule as the team score (Nassau ½ / ½ / 1, a forfeit the full match), not 1 per win.
-    const earned = matchPoints(m, nassau);
+    const earned = matchPoints(m, nassau, values);
     return { left: { ...side(sidesShown[0], course), points: earned[0] }, right: { ...side(sidesShown[1], course), points: earned[1] }, gross: standing, net: standing, round: m.round, result: text, ...(sideScores ? { sideScores } : {}), sides };
   });
 
@@ -164,8 +166,10 @@ export function importedTripView(trip: ImportedTrip, members: SavedGolfTrip["mem
   const roundScoring: RoundScoring[] = team ? results.teamRounds.map((r) => {
     const count = trip.matches.filter((m) => m.round === r.round).length;
     if (rounds.find((x) => x.number === r.round)?.format === COUNTING) return { round: r.round, matchPlay: false, pointsPerMatch: 1, nassau: false, pointsAvailable: 1 };
-    // Nassau rounds: 2 a match (Front ½, Back ½, Overall 1; owner 2026-12-14).
-    return { round: r.round, matchPlay: true, pointsPerMatch: 1, nassau: false, pointsAvailable: count * (rounds.find((x) => x.number === r.round)?.points === "nassau" ? 2 : 1) };
+    // A match is worth the round's points; Nassau rounds the sum of Front, Back and Overall (owner 2026-12-24).
+    const values = roundPointValues(rounds.find((x) => x.number === r.round) ?? {});
+    const each = values.nassau ? values.nassau[0] + values.nassau[1] + values.nassau[2] : values.perMatch;
+    return { round: r.round, matchPlay: true, pointsPerMatch: values.perMatch, nassau: false, pointsAvailable: count * each };
   }) : [];
   const winPct = (s: 0 | 1) => results.teamWinner === null || results.teamWinner === "tied" ? 50 : results.teamWinner === s ? 100 : 0;
   const names = trip.teamNames ?? ["Team A", "Team B"];
