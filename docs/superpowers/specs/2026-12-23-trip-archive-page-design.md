@@ -12,7 +12,7 @@ in-app Import past trip form; doing it from a trip should drop it straight into 
 1. **Trip Settings top:** trip name, then the edition (for example "2027") under it, then location, then dates.
    No edition saved = no line.
 2. **Edit pop-up:** Name, Edition, Location, then Arrival / Departure. Edition saves with the top-right Save like the
-   rest (PATCH /api/golf-trips/<id>/folder { editionName }). Only the folder organizer can type in it.
+   rest (PATCH /api/golf-trips/<id>/folder { editionName }). Only the trip's own organizer can type in it (the server rule, set_trip_edition_name; co-organizers can't).
 3. **Archive page (Trip Settings → Archive):** the folder name centered at the top, under the "Archive" header. Then one
    box per edition the viewer played, newest first: edition name (or year) big, location and dates small, "Current" on
    the front edition and "Deleted" on a retired one. Tap a box = open that year's trip.

@@ -109,3 +109,8 @@ export function archiveBoxes(editions: GolfTripSummary[], today: string): Archiv
     dates: tripDateRange(t.startDate, t.endDate), current: t.id === front?.id, deleted: !!t.retiredAt,
   }));
 }
+
+/** Who may set this year's edition name: the trip's own organizer, as set_trip_edition_name checks (co-organizers can't). isOwner missing = older server. */
+export function canSetEditionName(viewer: { isOrganizer: boolean; isOwner?: boolean }): boolean {
+  return viewer.isOwner ?? viewer.isOrganizer;
+}

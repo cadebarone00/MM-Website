@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { archiveBoxes, archiveEditions, frontEdition, groupFolders, tripsPageFolders } from "./tripFolders.ts";
+import { archiveBoxes, archiveEditions, canSetEditionName, frontEdition, groupFolders, tripsPageFolders } from "./tripFolders.ts";
 import type { GolfTripSummary } from "./golfTripCreate.ts";
 
 const trip = (id: string, startDate: string, endDate: string, extra: Partial<GolfTripSummary> = {}): GolfTripSummary => ({
@@ -119,4 +119,10 @@ test("archive boxes: a brand-new trip is one box, and it is Current", () => {
   const boxes = archiveBoxes([y28], today);
   assert.equal(boxes.length, 1);
   assert.equal(boxes[0].current, true);
+});
+test("edition name: only the trip's own organizer may set it (set_trip_edition_name), not a co-organizer", () => {
+  assert.equal(canSetEditionName({ isOrganizer: true, isOwner: true }), true);
+  assert.equal(canSetEditionName({ isOrganizer: true, isOwner: false }), false);
+  assert.equal(canSetEditionName({ isOrganizer: false, isOwner: false }), false);
+  assert.equal(canSetEditionName({ isOrganizer: true }), true);
 });

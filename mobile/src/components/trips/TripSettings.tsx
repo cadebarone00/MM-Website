@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { PREDICT_DISCLAIMER } from "@/lib/platform/predictBets";
 import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Switch, View } from "react-native";
 import { router } from "expo-router";
-import { archiveBoxes } from "@/lib/platform/tripFolders";
+import { archiveBoxes, canSetEditionName } from "@/lib/platform/tripFolders";
 import { TripRecords } from "./TripRecords.tsx";
 import { Text } from "~/components/Text.tsx";
 import * as Clipboard from "expo-clipboard";
@@ -106,7 +106,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
     return () => { active = false; };
   }, [trip.trip.id]);
   // This year's edition name (trip folders, owner 2026-12-23): shown under the trip name, edited in Edit trip, saved by Save.
-  // Only the folder's organizer can change it. null = not loaded (older server or offline): no line, no field.
+  // Only the trip's own organizer can change it (set_trip_edition_name). null = not loaded (older server or offline): no line, no field.
   const [editionBase, setEditionBase] = useState<{ value: string; editable: boolean } | null>(null);
   const [edition, setEdition] = useState("");
   useEffect(() => {
@@ -115,7 +115,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
       const folder = r.status === 200 ? r.body?.folder : undefined;
       if (!active || !folder) return;
       const value = folder.editions.find((e) => e.id === trip.trip.id)?.editionName ?? "";
-      setEditionBase({ value, editable: folder.organizer }); setEdition(value);
+      setEditionBase({ value, editable: canSetEditionName(viewer) }); setEdition(value);
     });
     return () => { active = false; };
   }, [trip.trip.id]);
