@@ -1,5 +1,5 @@
 import { ModalScrollLock } from "@/components/ModalScrollLock";
-import { getSeasonCatalog } from "@/lib/data/seasonCatalog";
+import { isPastLeaderboardSwitchover, latestCompleted, nextTournament, pastTournaments } from "@/lib/data";
 import type { Metadata, Viewport } from "next";
 import { spectral } from "@/lib/fonts/brand";
 import "@/lib/fonts/fallbacks.css";
@@ -25,12 +25,14 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 export default async function PrivateRootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const [cookieStore, requestHeaders] = await Promise.all([cookies(), headers()]);
   const publicEditorial = requestHeaders.get("x-balata-public-editorial") === "1";
-  const catalog = publicEditorial ? null : await getSeasonCatalog();
+  // The old Maroon season site is retired (owner 2026-12-24, docs/supabase-cleanup-plan-2026-12-24.md): the menu gets the
+  // built-in season, with no season-table reads or sync_season_calendar on every page view.
+  const catalog = { nextTournament, pastTournaments, latestCompleted, scheduled: false, leaderboardOpen: isPastLeaderboardSwitchover() };
   return <html lang="en" className={spectral.variable} data-mode={appMode(cookieStore.get(MODE_COOKIE)?.value) === "light" ? "light" : undefined} data-scheme={schemeAttribute(colorScheme(cookieStore.get(SCHEME_COOKIE)?.value))}>
     <body className="min-h-screen bg-cream-50 font-sans text-ink-900 antialiased">
       <ModalScrollLock />
       <ColorSchemeSync />
-        {publicEditorial ? children : <SiteChrome catalog={catalog!}>{children}</SiteChrome>}
+        {publicEditorial ? children : <SiteChrome catalog={catalog}>{children}</SiteChrome>}
       <Analytics />
     </body>
   </html>;

@@ -12,6 +12,17 @@ export const MODEL_KEY = "__model__";
 export const MOVER_WINDOW_MS = 24 * 60 * 60_000;
 
 export type CandleRow = { bet_key: string; outcome: number; bucket: string; open: number; close: number; volume: number | null };
+
+/**
+ * The newest price of each bet outcome, keyed "bet_key#outcome" (lastRealPrices in predictBookServer.ts). The rows come
+ * newest first, so the first row of each outcome wins. Works for the database function's one row per outcome
+ * (supabase/predict_latest_real_prices.sql) and for the old newest-first candle list alike.
+ */
+export function newestPrices(rows: { bet_key: string; outcome: number; close: number }[]): Map<string, number> {
+  const last = new Map<string, number>();
+  for (const r of rows) { const id = `${r.bet_key}#${r.outcome}`; if (!last.has(id)) last.set(id, r.close); }
+  return last;
+}
 /** Biggest Movers from a trip's candles (oldest first); pure, for tests. See loadMovers. */
 export function moversFrom(candles: CandleRow[], now: number, resetAt = 0): Mover[] {
   // A model update (resetAt) starts the window over: its one-time price shift isn't a move.

@@ -7,6 +7,7 @@ import { isPublicSitePath, publicSiteLockEnabled } from "@/lib/website/publicSit
 import { accessConfig, engineSetting, evaluateSiteAccess, isApiRequest, loggablePath, QUICK_PASS_KINDS, refusalMessage } from "@/lib/website/siteAccess";
 import { decideAccess, STRANGER, type Decision } from "@/lib/website/siteMode";
 import { createClient } from "@supabase/supabase-js";
+import { createAdminFlagCache } from "@/lib/website/adminFlagCache";
 
 export async function middleware(request: NextRequest) {
   // The iPhone / Android app calling /api (lib/app/appCors.ts): answer the browser's permission check, and label every
@@ -133,21 +134,26 @@ async function bearerUserId(token: string): Promise<string | null> {
   return error ? null : data.user?.id ?? null;
 }
 
-/** Admins (profiles.platform_role = 'admin') may open every page while the public site is locked. */
-async function isPlatformAdmin(userId: string | undefined): Promise<boolean> {
-  if (!userId || !process.env.SUPABASE_SERVICE_ROLE_KEY) return false;
-  const service = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data } = await service.from("profiles").select("platform_role").eq("id", userId).maybeSingle();
-  return data?.platform_role === "admin";
-}
-
-/** Same check for the engine, but a failed look-up is an ERROR (so the engine refuses with 503) rather than a quiet "no". */
-async function isPlatformAdminOrThrow(userId: string): Promise<boolean> {
+/** profiles.platform_role = 'admin', read from the database; an error is thrown (never a quiet "no"). */
+async function readAdminFlag(userId: string): Promise<boolean> {
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.SUPABASE_URL) throw new Error("admin check not configured");
   const service = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data, error } = await service.from("profiles").select("platform_role").eq("id", userId).maybeSingle();
   if (error) throw new Error("admin check failed");
   return data?.platform_role === "admin";
+}
+/** The answer is remembered per account for 60 seconds (lib/website/adminFlagCache.ts): not a profiles read on every page. */
+const adminFlags = createAdminFlagCache();
+
+/** Admins (profiles.platform_role = 'admin') may open every page while the public site is locked. */
+async function isPlatformAdmin(userId: string | undefined): Promise<boolean> {
+  if (!userId || !process.env.SUPABASE_SERVICE_ROLE_KEY) return false;
+  return adminFlags.get(userId, readAdminFlag).catch(() => false);
+}
+
+/** Same check for the engine, but a failed look-up is an ERROR (so the engine refuses with 503) rather than a quiet "no". */
+async function isPlatformAdminOrThrow(userId: string): Promise<boolean> {
+  return adminFlags.get(userId, readAdminFlag);
 }
 
 export const config = {

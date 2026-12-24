@@ -1,25 +1,17 @@
 "use client";
-import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
-import { catalogScopeForPath, type CatalogScope } from "@/lib/website/settings";
+import { createContext, useContext } from "react";
+import type { CatalogScope } from "@/lib/website/settings";
 import { nextTournament, pastTournaments, latestCompleted, isPastLeaderboardSwitchover } from "@/lib/data";
 import type { Tournament, UpcomingTournament } from "@/lib/data/types";
 export type SeasonCatalogData = { section?: CatalogScope; selectedYear?: number | null; nextTournament: UpcomingTournament; pastTournaments: Tournament[]; latestCompleted: Tournament; scheduled: boolean; leaderboardOpen: boolean };
 const Context=createContext<SeasonCatalogData>({nextTournament,pastTournaments,latestCompleted,scheduled:false,leaderboardOpen:isPastLeaderboardSwitchover()});
-export function SeasonCatalogProvider({ initial, children, section: fixedSection }: { initial: SeasonCatalogData; children: React.ReactNode; section?: CatalogScope }) {
-  const [data,setData]=useState(initial);
-  const router=useRouter();
-  const pathname=usePathname();
-  const section=fixedSection ?? catalogScopeForPath(pathname);
-  const currentYear=useRef(initial.nextTournament.year);
-  useEffect(()=>{
-    let alive=true;
-    const refresh=async()=>{try {const response=await fetch("/api/season-catalog?section="+section,{cache:"no-store"});if(!response.ok)return;const next:SeasonCatalogData=await response.json();if(alive){if(currentYear.current!==next.nextTournament.year){currentYear.current=next.nextTournament.year;router.refresh();}setData(next);}}catch{}};
-    void refresh();
-    const timer=setInterval(()=>{void refresh();},10000);
-    return()=>{alive=false;clearInterval(timer);};
-  },[router,section]);
-  return <Context.Provider value={data}>{children}</Context.Provider>;
+/**
+ * The season data under the website's pages. The old Maroon season site is retired (owner 2026-12-24,
+ * docs/supabase-cleanup-plan-2026-12-24.md), so it no longer asks /api/season-catalog every 10 seconds on every page:
+ * it keeps the season it was given.
+ */
+export function SeasonCatalogProvider({ initial, children }: { initial: SeasonCatalogData; children: React.ReactNode; section?: CatalogScope }) {
+  return <Context.Provider value={initial}>{children}</Context.Provider>;
 }
 export function useSeasonCatalog(){
   const data=useContext(Context);

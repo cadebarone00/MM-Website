@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { sparkOf, sparkSteps, moversFrom, REAL_MOVE, type CandleRow } from "./predictMovers";
+import { sparkOf, sparkSteps, moversFrom, newestPrices, REAL_MOVE, type CandleRow } from "./predictMovers";
 
 const now = Date.parse("2026-12-07T20:00:00Z");
 const at = (hoursAgo: number) => new Date(now - hoursAgo * 3600_000).toISOString();
@@ -37,4 +37,18 @@ test("the ticker's chart: even time steps from every saved price, carried throug
   const at = (h: number) => new Date(since + h * 3600_000).toISOString();
   assert.deepEqual(sparkSteps([{ bucket: at(-1), close: 0.4 }, { bucket: at(1.5), close: 0.5 }, { bucket: at(1.7), close: 0.55 }], since, now, 0.3, 4), [0.4, 0.55, 0.55, 0.55]);
   assert.deepEqual(sparkSteps([], since, now, 0.3, 3), [0.3, 0.3, 0.3], "nothing saved: flat at the start price");
+});
+
+test("newestPrices (Supabase clean-up 2026-12-24): the first row of each outcome wins, same for the function and the old list", () => {
+  // The old way: every real candle, newest first.
+  const list = [
+    { bet_key: "teamWinner", outcome: 0, close: 0.61 }, { bet_key: "teamWinner", outcome: 1, close: 0.39 },
+    { bet_key: "teamWinner", outcome: 0, close: 0.55 }, { bet_key: "lowRound:71.5", outcome: 0, close: 0.2 },
+  ];
+  // The database function: one row per outcome, already the newest.
+  const oneEach = [list[3], list[0], list[1]];
+  const want = new Map([["teamWinner#0", 0.61], ["teamWinner#1", 0.39], ["lowRound:71.5#0", 0.2]]);
+  assert.deepEqual(newestPrices(list), want);
+  assert.deepEqual(newestPrices(oneEach), want);
+  assert.equal(newestPrices([]).size, 0);
 });

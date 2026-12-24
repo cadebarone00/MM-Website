@@ -1,7 +1,7 @@
 import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { freshBook, grantedCoins, importTo, parseBook, ROUND_BONUS, roundsStarted, tradeOn, type Book, type Trade, type Wallet, type WalletStore } from "./predictBook";
-import { MODEL_KEY, moversFrom, MOVER_WINDOW_MS, sparkSteps, type CandleRow, type Mover } from "./predictMovers";
+import { MODEL_KEY, moversFrom, MOVER_WINDOW_MS, newestPrices, sparkSteps, type CandleRow, type Mover } from "./predictMovers";
 import { flowFrom, liquidity, marketPrices, poolChances, volumeFrom, type Flow } from "./predictMarket";
 
 /**
@@ -196,12 +196,25 @@ export async function savedModelVersion(tripId: string): Promise<number | null> 
 
 /** The last real price saved for each bet outcome on the trip (the server's own odds or a bet), newest first. */
 export async function lastRealPrices(tripId: string): Promise<Map<string, number>> {
-  const last = new Map<string, number>();
-  const rows = await allRows<{ bet_key: string; outcome: number; close: number }>((from, to) => createSupabaseServiceRoleClient().from("golf_trip_predict_candles")
+  // Supabase clean-up 2026-12-24: the database picks the newest real price of each outcome (one row per outcome,
+  // supabase/predict_latest_real_prices.sql) instead of Vercel downloading up to 20,000 candles to pick them itself.
+  type Row = { bet_key: string; outcome: number; close: number };
+  const viaFunction = (from: number, to: number) => createSupabaseServiceRoleClient().rpc("predict_last_real_prices", { p_trip: tripId })
+    .order("bet_key").order("outcome").range(from, to);
+  const first = await viaFunction(0, 999);
+  if (!first.error) {
+    const rows = (first.data ?? []) as Row[];
+    if (rows.length === 1000) rows.push(...await allRows<Row>((from, to) => viaFunction(from + 1000, to + 1000), 19));
+    return newestPrices(rows);
+  }
+  // The SQL file hasn't been run yet (the function isn't there): the old way, newest candles first.
+  if (!noFunction(first.error.code)) console.error("predict last prices read failed:", first.error.message);
+  const rows = await allRows<Row>((from, to) => createSupabaseServiceRoleClient().from("golf_trip_predict_candles")
     .select("bet_key, outcome, close").eq("golf_trip_id", tripId).gt("volume", 0).order("bucket", { ascending: false }).range(from, to), 20);
-  for (const r of rows) { const id = `${r.bet_key}#${r.outcome}`; if (!last.has(id)) last.set(id, r.close); }
-  return last;
+  return newestPrices(rows);
 }
+/** The database function isn't installed yet (PostgREST "no such function" / Postgres "undefined function"). */
+const noFunction = (code?: string) => code === "PGRST202" || code === "42883";
 
 /**
  * These pools' candles since `sinceMs`, oldest first (Predict notifications Part 2, owner 2026-12-21: price moves). One
