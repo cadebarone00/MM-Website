@@ -873,7 +873,9 @@ export function PairsMatchups({ values, saveWith, basis, trip, readOnly }: Props
  * Main Trip Settings page, editable for the organizer: name / destination (trip details), arrival and length.
  * Player amount lives in Players; trip details use Trip Settings' existing Save action.
  */
-export function TripDetailsEditor({ values, write, basis, readOnly, details, onDetails }: Props & { details: { name: string; destination: string }; onDetails: (d: { name: string; destination: string }) => void }) {
+export function TripDetailsEditor({ values, write, basis, readOnly, details, onDetails, edition }: Props & { details: { name: string; destination: string }; onDetails: (d: { name: string; destination: string }) => void;
+  /** This year's edition name (trip folders), between Name and Location; editable only by the folder's organizer. */
+  edition?: { value: string; editable: boolean; onChange: (value: string) => void } }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const view = tripSchedule(values, basis);
@@ -881,6 +883,8 @@ export function TripDetailsEditor({ values, write, basis, readOnly, details, onD
   const anyPlayed = view.slots.some((slot) => slot.date <= todayIso());
   const [editingName, setEditingName] = useState(false);
   const [editingLocation, setEditingLocation] = useState(false);
+  const [editingEdition, setEditingEdition] = useState(false);
+  const canEditEdition = !readOnly && !!edition?.editable;
   const shiftDays = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86400000);
   const dateValue = (iso: string) => new Date(`${iso}T12:00:00`);
   const isoValue = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -894,6 +898,13 @@ export function TripDetailsEditor({ values, write, basis, readOnly, details, onD
         <TextInput value={details.name} onChangeText={(name) => onDetails({ ...details, name })} editable={!readOnly && editingName} maxLength={120} style={[styles.input, styles.tripFieldValue, styles.tripFieldInput]} accessibilityLabel="Trip name" />
         {!readOnly && <Pressable accessibilityRole="button" accessibilityLabel={editingName ? "Done editing trip name" : "Edit trip name"} onPress={() => setEditingName(!editingName)} hitSlop={10} style={styles.tripEditButton}><SymbolView name={editingName ? "checkmark" : "square.and.pencil"} size={19} weight="medium" tintColor={colors.goldBright} /></Pressable>}
       </View>
+      {edition && <>
+        <Text style={styles.tripFieldLabel}>Edition</Text>
+        <View style={[styles.tripFieldRow, styles.tripFieldRowTight]}>
+          <TextInput value={edition.value} onChangeText={edition.onChange} editable={canEditEdition && editingEdition} maxLength={40} placeholder="2027" placeholderTextColor={colors.searchFaint} style={[styles.input, styles.tripFieldValue, styles.tripFieldInput]} accessibilityLabel="Edition name" />
+          {canEditEdition && <Pressable accessibilityRole="button" accessibilityLabel={editingEdition ? "Done editing edition name" : "Edit edition name"} onPress={() => setEditingEdition(!editingEdition)} hitSlop={10} style={styles.tripEditButton}><SymbolView name={editingEdition ? "checkmark" : "square.and.pencil"} size={19} weight="medium" tintColor={colors.goldBright} /></Pressable>}
+        </View>
+      </>}
       <Text style={styles.tripFieldLabel}>Location</Text>
       <View style={[styles.tripFieldRow, styles.tripFieldRowTight]}>
         <TextInput value={details.destination} onChangeText={(destination) => onDetails({ ...details, destination })} editable={!readOnly && editingLocation} maxLength={200} style={[styles.input, styles.tripFieldValue, styles.tripFieldInput]} accessibilityLabel="Trip location" />

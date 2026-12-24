@@ -106,9 +106,24 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
     });
     return () => { active = false; };
   }, [trip.trip.id]);
+  // This year's edition name (trip folders, owner 2026-12-23): shown under the trip name, edited in Edit trip, saved by Save.
+  // Only the folder's organizer can change it. null = not loaded (older server or offline): no line, no field.
+  const [editionBase, setEditionBase] = useState<{ value: string; editable: boolean } | null>(null);
+  const [edition, setEdition] = useState("");
+  useEffect(() => {
+    let active = true;
+    void apiRaw<FolderReply>(`/api/golf-trips/${trip.trip.id}/folder`).then(r => {
+      const folder = r.status === 200 ? r.body?.folder : undefined;
+      if (!active || !folder) return;
+      const value = folder.editions.find((e) => e.id === trip.trip.id)?.editionName ?? "";
+      setEditionBase({ value, editable: folder.organizer }); setEdition(value);
+    });
+    return () => { active = false; };
+  }, [trip.trip.id]);
+  const editionDirty = editionBase !== null && editionBase.editable && edition.trim() !== editionBase.value;
   const detailsDirty = details.name !== detailsBase.name || details.destination !== detailsBase.destination;
   const inviteDirty = invitePermission !== null && inviteBase !== null && invitePermission !== inviteBase;
-  const dirty = organizer && (setup.dirty || detailsDirty || inviteDirty);
+  const dirty = organizer && (setup.dirty || detailsDirty || inviteDirty || editionDirty);
   const [saving, setSaving] = useState(false);
   const [detailsError, setDetailsError] = useState("");
   const back = () => setPage("home");
@@ -159,6 +174,12 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
       if (r.status === 200 && r.body?.ok) setDetailsBase(details);
       else { ok = false; setDetailsError(r.status === 0 ? "You're offline. The trip name and destination weren't saved." : r.body?.error ?? "Couldn't save the trip name and destination."); }
     }
+    if (editionDirty && editionBase) {
+      const value = edition.trim();
+      const r = await apiRaw<{ ok?: boolean; error?: string }>(`/api/golf-trips/${trip.trip.id}/folder`, { method: "PATCH", body: { editionName: value } });
+      if (r.status === 200 && r.body?.ok) { setEditionBase({ ...editionBase, value }); setEdition(value); }
+      else { ok = false; setDetailsError(r.status === 0 ? "You're offline. The edition name wasn't saved." : r.body?.error ?? "Couldn't save the edition name. Try again."); }
+    }
     if (!(await setup.save(draftSwitchConfirmed || setup.needsDraftConfirmation))) ok = false;
     if (inviteDirty && invitePermission !== null) {
       const r = await apiRaw<{ error?: string }>("/api/app/invites/setting", { method: "POST", body: { kind: "trip", id: trip.trip.id, on: invitePermission } });
@@ -182,7 +203,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
     if (!dirty) return onClose();
     Alert.alert("Save your changes?", "You've made changes that aren't saved yet.", [
       { text: "Save", onPress: () => { void saveAll().then((ok) => { if (ok) onClose(); }); } },
-      { text: "Exit Without Saving", style: "destructive", onPress: () => { setup.discard(); setDetails(detailsBase); setInvitePermission(inviteBase); onClose(); } },
+      { text: "Exit Without Saving", style: "destructive", onPress: () => { setup.discard(); setDetails(detailsBase); setInvitePermission(inviteBase); setEdition(editionBase?.value ?? ""); onClose(); } },
       { text: "Cancel", style: "cancel" },
     ]);
   };
@@ -212,14 +233,14 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
               <SymbolView name="square.and.pencil" size={17} tintColor={colors.goldBright} /><Text style={styles.tripEditText}>Edit</Text>
             </Pressable>}
             <View style={[styles.tripIdentity, !organizer && styles.tripIdentityLower]}>
-              <Text accessibilityRole="header" numberOfLines={2} style={styles.tripName}>{details.name}</Text><Text numberOfLines={1} style={styles.tripLocation}>{details.destination || "Location not set"}</Text><Text style={styles.tripDates}>{tripDates}</Text>
+              <Text accessibilityRole="header" numberOfLines={2} style={styles.tripName}>{details.name}</Text>{!!edition.trim() && <Text numberOfLines={1} style={styles.tripEdition}>{edition.trim()}</Text>}<Text numberOfLines={1} style={styles.tripLocation}>{details.destination || "Location not set"}</Text><Text style={styles.tripDates}>{tripDates}</Text>
             </View>
             {/* Organizer only: a pop-up in the middle of the screen to edit the name, location and dates. Still saved by Save. */}
             {organizer && editingDetails && <Modal visible transparent animationType="fade" onRequestClose={() => setEditingDetails(false)}>
               <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.detailsPopupBackdrop}>
                 <View style={styles.detailsPopup} accessibilityViewIsModal>
                   <Text accessibilityRole="header" style={styles.detailsPopupTitle}>Edit trip</Text>
-                  <TripSettingsDetailContext.Provider value><TripDetailsEditor {...editorProps} details={details} onDetails={setDetails} /></TripSettingsDetailContext.Provider>
+                  <TripSettingsDetailContext.Provider value><TripDetailsEditor {...editorProps} details={details} onDetails={setDetails} edition={editionBase ? { value: edition, editable: editionBase.editable, onChange: setEdition } : undefined} /></TripSettingsDetailContext.Provider>
                   <Pressable accessibilityRole="button" onPress={() => setEditingDetails(false)} style={({ pressed }) => [styles.detailsPopupDone, pressed && { opacity: 0.8 }]}>
                     <Text style={styles.detailsPopupDoneText}>Done</Text>
                   </Pressable>
@@ -790,6 +811,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   tripShareLowered: { marginTop: 14 },
   tripIdentity: { minHeight: 0, alignItems: "stretch", justifyContent: "center", paddingHorizontal: 0, paddingVertical: 0 },
   tripName: { fontFamily: fonts.bold, fontSize: 24, lineHeight: 30, color: colors.cream, textAlign: "center", ...spectralCapCenter(24) },
+  tripEdition: { marginTop: 4, fontFamily: fonts.semibold, fontSize: 17, color: colors.goldBright, textAlign: "center" },
   tripLocation: { marginTop: 5, fontFamily: fonts.regular, fontSize: 16, color: colors.wizardMuted, textAlign: "center" },
   tripDates: { marginTop: 3, fontFamily: fonts.regular, fontSize: 14, color: colors.wizardMuted, textAlign: "center" },
   tripEdit: { alignSelf: "center", marginBottom: 4, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 7, borderRadius: radius.card, backgroundColor: colors.wizardFill },
