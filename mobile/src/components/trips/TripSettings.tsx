@@ -10,8 +10,11 @@ import * as Clipboard from "expo-clipboard";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { shareLink, SHARE_ICON } from "~/lib/shareLink.ts";
 import { ScrollView } from "~/components/ScrollView.tsx";
+import { SlideUp } from "~/components/SlideUp.tsx";
+import { Avatar } from "~/components/Avatar.tsx";
 import * as SecureStore from "expo-secure-store";
 import type { GolfTripSummary, SavedGolfTrip } from "@/lib/platform/golfTripCreate";
+import { penaltyState } from "@/lib/platform/tripHandoff";
 import type { GolfTripDraft } from "@/lib/platform/golfTripDraft";
 import { golfTripJoinPath } from "@/lib/platform/golfTripJoinLinks";
 import { acceptedMembers, memberState, type MemberState } from "@/lib/platform/golfTripMembers";
@@ -60,7 +63,7 @@ const APP_SECTIONS = ["General", "Competition", "Scorecards"] as const;
 const EDITORS = ["Games", "Individual Competition", "Golf Schedule and Competition", "Teams", "Skins", "Match Selection"] as const;
 // Balata Live is its own General row in the app, organizer only, right under Players (owner 2026-12-06). The website keeps its shared list.
 const APP_GENERAL_CARDS = GENERAL_CARDS.flatMap((name) => name === "Players" ? [name, "Balata Live"] : [name]);
-type Page = "Golf Schedule" | "Team Settings" | "Indi Settings" | "home" | "Players" | "Balata Live" | "Notifications" | "Scorecard View" | "Player Scoring" | "Predict" | "Delete Trip" | "Archive" | (typeof EDITORS)[number] | { later: string };
+type Page = "Golf Schedule" | "Team Settings" | "Indi Settings" | "home" | "Players" | "Balata Live" | "Notifications" | "Scorecard View" | "Player Scoring" | "Predict" | "Penalty Area" | "Archive" | (typeof EDITORS)[number] | { later: string };
 const BADGE: Record<MemberState, string> = { organizer: "Organizer", accepted: "Member", pending: "Invited", declined: "Declined" };
 const SCORING_FIELDS = ["Opponent's score", "Putts", "Fairway", "Greens in regulation"];
 const tipsStore = { getItem: (k: string) => { try { return SecureStore.getItem(k); } catch { return null; } }, setItem: (k: string, v: string) => { try { SecureStore.setItem(k, v); } catch { /* this visit only */ } } };
@@ -132,7 +135,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
 
   const openCard = (name: string) => {
       if (name === "Trip Tutorials") { clearSeen(TIPS_SEEN_KEY, viewer.profileId, tipsStore); showToast("Tips are back. They'll show the next time you open the trip page."); return; }
-      if (["Players", "Balata Live", "Notifications", "Scorecard View", "Player Scoring", "Predict", "Delete Trip", "Archive", "Golf Schedule", ...EDITORS].includes(name)) setPage(name as Page);
+      if (["Players", "Balata Live", "Notifications", "Scorecard View", "Player Scoring", "Predict", "Penalty Area", "Archive", "Golf Schedule", ...EDITORS].includes(name)) setPage(name as Page);
       else setPage({ later: name });
   };
   // Organizers get General · Competition · Scorecards tabs; players get a Trip Settings heading and the General rows.
@@ -252,12 +255,12 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
               onPress={setSection} label="Settings sections" style={styles.tabs} /> : <Text style={styles.playerSettingsTitle}>Trip Settings</Text>}
             {(!organizer || section === "General") && <>
               {(() => {
-                const names = [...APP_GENERAL_CARDS.filter((name) => name !== "General Settings" && name !== "Show tips again"), ...(organizer ? ["Player Scoring"] : []), "Trip Tutorials", ...(viewer.isOwner === true ? ["Delete Trip"] : [])]
+                const names = [...APP_GENERAL_CARDS.filter((name) => name !== "General Settings" && name !== "Show tips again"), ...(organizer ? ["Player Scoring"] : []), "Trip Tutorials", ...(viewer.isOwner === true ? ["Penalty Area"] : [])]
                   .filter((name) => name !== "Watch the Golf Trips tour" && (organizer || name !== "Balata Live"));
                 return <View style={styles.settingsGroup}>{names.map((name) => <Pressable key={name} accessibilityRole="button"
                   accessibilityLabel={name === "Golf Schedule" && roundsNeedingCourse ? `${name}, ${roundsNeedingCourse} rounds need a course` : name}
                   onPress={() => openCard(name)} style={({ pressed }) => [styles.settingsGroupRow, pressed && { opacity: 0.72 }]}>
-                  <Text style={styles.settingsGroupLabel}>{name}</Text>
+                  <Text style={[styles.settingsGroupLabel, name === "Penalty Area" && styles.bad]}>{name}</Text>
                   {name === "Golf Schedule" && roundsNeedingCourse > 0 && <View style={styles.attentionBadge} accessibilityLabel={`${roundsNeedingCourse} rounds need a course`}><Text style={styles.attentionBadgeText}>{roundsNeedingCourse > 9 ? "9+" : roundsNeedingCourse}</Text></View>}
                 </Pressable>)}</View>;
               })()}
@@ -302,7 +305,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
           {page === "Scorecard View" && <Note text={`In the app, scoring opens from the bar at the bottom of the trip page on the day of a round. ${setup.values.playerStats !== false ? "Your organizer requires stats: putts, fairways and greens on every hole." : "Stats (putts, fairways and greens) are asked for when your organizer turns Player Stats on."}`} />}
           {page === "Player Scoring" && <><PlayerScoring tripId={trip.trip.id} profileId={viewer.profileId} values={setup.values} write={setup.write} />{organizer && <TripAttesterSettings tripId={trip.trip.id} profileId={viewer.profileId} rounds={trip.rounds} scoring={scoring ?? null} onChanged={onChanged} />}</>}
           {page === "Predict" && <PredictSettings values={setup.values} write={setup.write} teamEvent={Boolean((setup.values.localCompetitionType as { team?: string | null } | undefined)?.team)} />}
-          {page === "Delete Trip" && viewer.isOwner === true && <DeleteTrip tripId={trip.trip.id} name={trip.trip.name} onDeleted={onLeft} />}
+          {page === "Penalty Area" && viewer.isOwner === true && <PenaltyArea trip={trip} profileId={viewer.profileId} onLeft={onLeft} onChanged={onChanged} />}
           {typeof page === "object" && <Note text={`${page.later} comes to the app in the next part of Golf Trips 2g. Until then, change it on the website's Trip Settings (or the current Balata app).`} />}
         </ScrollView></TripSettingsDetailContext.Provider>}
         {page === "home" && (!organizer || section === "General") && <View style={styles.bottomButtons}>
@@ -718,29 +721,86 @@ function RecordsButton({ tripId }: { tripId: string }) {
     setSeriesKey(r.status === 200 && r.body?.folder ? r.body.folder.id : tripId);
   };
   return <>
-    <Pressable accessibilityRole="button" onPress={() => void open()} style={({ pressed }) => [styles.bottomButton, pressed && { opacity: 0.8 }]}><Text style={styles.bottomText}>Records</Text></Pressable>
+    <Pressable accessibilityRole="button" onPress={() => void open()} style={({ pressed }) => [styles.bottomButton, styles.recordsButton, pressed && { opacity: 0.8 }]}>
+      <SymbolView name="rosette" size={18} tintColor={colors.page} /><Text style={styles.recordsText}>Records</Text>
+    </Pressable>
     <TripRecords visible={seriesKey !== null} seriesKey={seriesKey ?? tripId} onClose={() => setSeriesKey(null)} />
   </>;
 }
 
-function DeleteTrip({ tripId, name, onDeleted }: { tripId: string; name: string; onDeleted: () => void }) {
+/**
+ * Trip Settings → Penalty Area (owner 2026-12-24, docs/superpowers/specs/2026-12-24-penalty-area-handoff-design.md): the
+ * true organizer only. Three buttons near the top: Hand Off Trip, Hand Off and Leave (each pulls up a slide-up of the joined
+ * players to pick), and Delete Trip, only when nobody else has joined. The server checks every rule again.
+ */
+type HandoffReply = { handoff?: { toName: string; leave: boolean } | null };
+function PenaltyArea({ trip, profileId, onLeft, onChanged }: { trip: SavedGolfTrip; profileId: string; onLeft: () => void; onChanged: () => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const tripId = trip.trip.id, name = trip.trip.name;
+  const { canDelete, eligible } = penaltyState(trip.members, profileId);
+  const avatarOf = (memberId: string) => trip.members.find((m) => m.id === memberId)?.avatarUrl ?? null;
+  const [waiting, setWaiting] = useState<{ toName: string; leave: boolean } | null | undefined>(undefined);
+  const [picking, setPicking] = useState<"stay" | "leave" | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const load = async () => {
+    const r = await apiRaw<HandoffReply>(`/api/golf-trips/${tripId}/handoff`);
+    setWaiting(r.status === 200 ? r.body?.handoff ?? null : null);
+  };
+  useEffect(() => { void load(); }, [tripId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const call = async (path: string, method: "POST" | "DELETE", body?: object) => {
+    setBusy(true); setMessage("");
+    const r = await apiRaw<{ ok?: boolean; error?: string }>(path, { method, ...(body ? { body } : {}) });
+    setBusy(false);
+    if (r.status === 200 && r.body?.ok) return true;
+    setMessage(r.status === 0 ? "You're offline. Nothing changed." : r.body?.error ?? "That didn't save. Try again.");
+    return false;
+  };
+  const ask = (memberId: string, who: string, leave: boolean) => Alert.alert(`Ask ${who} to take over ${name}?`,
+    leave ? `Once ${who} accepts, they run the trip and you leave it.` : `Once ${who} accepts, they run the trip and you stay on it as a player.`,
+    [{ text: "Cancel", style: "cancel" }, { text: "Ask", onPress: () => void call(`/api/golf-trips/${tripId}/handoff`, "POST", { memberId, leave }).then(async (ok) => { if (ok) { setPicking(null); await load(); onChanged(); } }) }]);
   // Owner 2026-12-23: Delete retires the trip; the pop-up says what that means.
   const remove = () => Alert.alert(`Delete ${name}?`, "It leaves everyone's Trips page and is saved read-only in each player's Trip Archive, with every score. Nobody can edit it again.", [
     { text: "Cancel", style: "cancel" },
-    { text: "Delete", style: "destructive", onPress: async () => {
-      setBusy(true);
-      const r = await apiRaw<{ ok?: boolean; error?: string }>(`/api/golf-trips/${tripId}`, { method: "DELETE" });
-      setBusy(false);
-      if (r.status === 200 && r.body?.ok) onDeleted(); else setMessage(r.status === 0 ? "You're offline. The trip wasn't deleted." : r.body?.error ?? "Couldn't delete the trip. Try again.");
-    } }]);
-  return <Section title={`Delete ${name}`}>
-    <Pressable accessibilityRole="button" disabled={busy} onPress={remove} style={[styles.button, { borderColor: colors.errorOnMaroon }]}><Text style={[styles.buttonText, styles.bad]}>{busy ? "Deleting…" : "Delete Trip"}</Text></Pressable>
+    { text: "Delete", style: "destructive", onPress: () => void call(`/api/golf-trips/${tripId}`, "DELETE").then((ok) => { if (ok) onLeft(); }) }]);
+  // A hand-off waits for an answer: both hand-off buttons wait with it (one request at a time).
+  const handOffOff = busy || waiting === undefined || !!waiting || eligible.length === 0;
+  const button = (label: string, onPress: () => void, off: boolean, danger = false) => (
+    <Pressable key={label} accessibilityRole="button" accessibilityState={{ disabled: off }} disabled={off} onPress={onPress}
+      style={({ pressed }) => [styles.button, danger && { borderColor: colors.errorOnMaroon }, off && { opacity: 0.4 }, pressed && { opacity: 0.72 }]}>
+      <Text style={[styles.buttonText, danger && styles.bad]}>{label}</Text>
+    </Pressable>
+  );
+  return <>
+    <Text style={[styles.muted, styles.bad]}>Can't be undone.</Text>
+    <View style={{ gap: 10 }}>
+      {button("Hand Off Trip", () => setPicking("stay"), handOffOff)}
+      {button("Hand Off and Leave", () => setPicking("leave"), handOffOff)}
+      {button(busy ? "Working…" : "Delete Trip", remove, busy || !canDelete, true)}
+    </View>
+    {waiting && <View style={styles.kv}>
+      <Text style={styles.waitingText}>{waiting.leave ? "Hand off and leave" : "Hand off"}: waiting for {waiting.toName}</Text>
+      <Pressable accessibilityRole="button" disabled={busy} onPress={() => void call(`/api/golf-trips/${tripId}/handoff`, "DELETE").then(async (ok) => { if (ok) { await load(); onChanged(); } })} hitSlop={8}><Text style={styles.smallText}>Withdraw</Text></Pressable>
+    </View>}
+    {eligible.length === 0 && <Text style={styles.muted}>Nobody else has joined yet, so there's nobody to hand it to.</Text>}
+    {!canDelete && <Text style={styles.muted}>Players are on this trip. Hand it off to keep it going.</Text>}
     {!!message && <Text style={styles.status} accessibilityRole="alert">{message}</Text>}
-  </Section>;
+    {picking && <SlideUp calm onClose={() => setPicking(null)}>
+      <View style={{ paddingHorizontal: gutter, gap: 6, paddingBottom: 10 }}>
+        <Text style={styles.sheetTitle} accessibilityRole="header">{picking === "leave" ? "Hand Off and Leave" : "Hand Off Trip"}</Text>
+        <Text style={styles.muted}>{picking === "leave" ? "Pick who runs the trip. Once they accept, you leave it." : "Pick who runs the trip. Once they accept, you stay on it as a player."}</Text>
+      </View>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 40 }}>
+        {eligible.map((p) => <Pressable key={p.memberId} accessibilityRole="button" accessibilityLabel={`Ask ${p.name}`} disabled={busy} onPress={() => ask(p.memberId, p.name, picking === "leave")}
+          style={({ pressed }) => [styles.pickRow, pressed && { opacity: 0.72 }]}>
+          <Avatar name={p.name} photoUrl={avatarOf(p.memberId)} size={36} />
+          <Text style={styles.pickName} numberOfLines={1}>{p.name}</Text>
+          <SymbolView name="chevron.right" size={13} tintColor={colors.goldBright} />
+        </Pressable>)}
+      </ScrollView>
+    </SlideUp>}
+  </>;
 }
 
 function Section({ title, children, right, borderless = false }: { title: string; children: React.ReactNode; right?: React.ReactNode; borderless?: boolean }) {
@@ -783,8 +843,13 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   status: { paddingHorizontal: gutter, fontFamily: fonts.semibold, fontSize: 13, color: colors.boardInk, textAlign: "center" },
   bad: { color: colors.errorOnMaroon },
   heading: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
-  bottomButtons: { flexDirection: "row", gap: 10, paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 28, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha(colors.avatarGold, 0.25) },
-  bottomButton: { flex: 1, minHeight: 48, borderRadius: radius.control, borderWidth: 1, borderColor: colors.avatarGold, alignItems: "center", justifyContent: "center" },
+  // Archive + Records (owner 2026-12-24): no line above; both lifted off the page with a soft shadow.
+  bottomButtons: { flexDirection: "row", gap: 10, paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 28 },
+  bottomButton: { flex: 1, minHeight: 48, borderRadius: radius.control, borderWidth: 1, borderColor: colors.avatarGold, alignItems: "center", justifyContent: "center",
+    backgroundColor: colors.page, shadowColor: "#000", shadowOpacity: 0.4, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 6 },
+  // Records: solid gold with its rosette, like the Trip Archive's Records button.
+  recordsButton: { flexDirection: "row", gap: 8, backgroundColor: colors.goldBright, borderColor: colors.goldBright },
+  recordsText: { fontFamily: fonts.bold, fontSize: 16, color: colors.page },
   archiveFill: { flex: 1 },
   archiveList: { padding: gutter, gap: 10, paddingBottom: 32 },
   archiveBox: { minHeight: 72, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderRadius: radius.sheet, backgroundColor: colors.wizardFill },
@@ -865,6 +930,11 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   note: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colors.boardInk },
   kv: { flexDirection: "row", justifyContent: "space-between", gap: 10, paddingVertical: 4 },
   kvValue: { flexShrink: 1, textAlign: "right", fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
+  // Penalty Area's hand-off slide-up (owner 2026-12-24): a title, then one row per joined player.
+  sheetTitle: { fontFamily: fonts.bold, fontSize: 20, color: colors.cream },
+  pickRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: withAlpha(colors.cream, 0.14) },
+  pickName: { flex: 1, fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
+  waitingText: { flex: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   option: { padding: 10, gap: 2, borderRadius: radius.control, borderWidth: 1, borderColor: withAlpha(colors.white, 0.08) },
   optionOn: { borderColor: colors.goldBright },
   optionTitle: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },

@@ -92,6 +92,8 @@ export function homeSlides(itinerary: ItineraryItem[] | undefined, now: string, 
 export type TripHomeData = {
   savedTrip: SavedGolfTrip; viewer: { profileId: string; isOrganizer: boolean; /** The one true organizer (not a co-organizer): the only one who can delete the trip. */ isOwner?: boolean };
   setupSnapshot: TripSetupSnapshot; planSnapshot: SavedTravelSnapshot; flightSummary: FlightSummary;
+  /** A hand-off asked of me (Penalty Area, owner 2026-12-24): an Accept / Decline box on Trip Home. */
+  handoff?: { fromName: string; leave: boolean } | null;
   /** corrections: requests + submission history for the round (null until golf_trip_scoring_corrections.sql is installed). */
   scoring: { profileId: string; scoring: TripRoundScoring; corrections?: TripCorrections | null } | null;
   /** Predict's Team Winner odds [team 1, tie, team 2] (owner 2026-12-08): the board's bar shows them. */

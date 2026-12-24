@@ -9,13 +9,15 @@ import { FullScreenPage } from "~/components/FullScreenPage.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { StateSlot } from "~/components/StateSlot.tsx";
 import { GlassBacking, useGlass } from "~/components/Glass.tsx";
-import { groupRecords, holderLines, type HolderLine, type ShownLine } from "@/lib/platform/tripRecords/groups";
+import { groupRecords, holderLines, placeLabels, type HolderLine, type ShownLine } from "@/lib/platform/tripRecords/groups";
+import { Avatar } from "~/components/Avatar.tsx";
+import { Scorecard } from "./TripPlayerCard.tsx";
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { SECTIONS, toParText, type RecordRow, type TripRecord } from "@/lib/platform/tripRecords/records";
 import { holders, whoName, type ProofCard, type ProofMatch, type RecordsReply, type RecordsView } from "@/lib/platform/tripRecords/view";
 import { apiJson } from "~/lib/api.ts";
 import { colors, fonts, gutter, maroonMastersColors, minTap, withAlpha, radius } from "~/lib/theme.ts";
-import { TripModContext, useMaroonMastersMod } from "~/lib/tripModContext.ts";
+import { TripModContext, useMaroonMastersMod, useTripColors } from "~/lib/tripModContext.ts";
 
 /**
  * Trip Archive → a trip folder → Records (project_specs.md "Trip Records in the Trip Archive", owner 2026-12-20): that
@@ -70,7 +72,8 @@ export function RecordsPage({ reply, folder, year, failed, onRetry, onYear, onCl
 
   return (
     <TripModContext.Provider value={maroon}>
-    <FullScreenPage style={[styles.page, maroon && { backgroundColor: maroonMastersColors.page }]}>
+    {/* paddingBottom 0 (owner 2026-12-24): the lists scroll right to the bottom of the screen; their own bottom space clears the home bar. */}
+    <FullScreenPage style={[styles.page, { paddingBottom: 0 }, maroon && { backgroundColor: maroonMastersColors.page }]}>
       <View style={styles.top}>
         <BackButton onPress={back} />
         <View pointerEvents="none" style={styles.titleBox}>
@@ -195,27 +198,37 @@ function RecordHalf({ view, record, allTime, wide, onPress }: { view: RecordsVie
   );
 }
 
-/** The top 10 (ties share a place). Tap one for its proof; the first is open. */
+/**
+ * A record's page reads like the Golf tab's Indi leaderboard (owner 2026-12-24): POS · PLAYER · RECORD, best first, ties
+ * share the place ("T2"). Tap a row and our scorecard drops down under it with the record's holes outlined in gold.
+ */
 function RecordDetail({ view, record, allTime, onPlayer }: { view: RecordsView; record: TripRecord; allTime: boolean; onPlayer: (who: string) => void }) {
-  const [open, setOpen] = useState<number | null>(0);
-  const level = (a: RecordRow, b: RecordRow) => Math.abs(a.value - b.value) < 1e-9 && Math.abs((a.sub ?? 0) - (b.sub ?? 0)) < 1e-9;
+  const trip = useTripColors();
+  const [open, setOpen] = useState<number | null>(null);
+  const places = record.each || record.feat ? null : placeLabels(record.rows);
   return (
-    <ScrollView contentContainerStyle={styles.list}>
+    <ScrollView contentContainerStyle={styles.board}>
+      <View style={styles.lbHead} accessibilityElementsHidden>
+        {places && <Text style={[styles.lbCol, styles.lbPos]}>POS</Text>}
+        <Text style={[styles.lbCol, styles.lbPlayer]}>{record.each ? "COURSE" : "PLAYER"}</Text>
+        <Text style={[styles.lbCol, styles.lbRecord]}>RECORD</Text>
+      </View>
       {record.rows.map((row, i) => {
-        const place = record.each || record.feat ? null : record.rows.findIndex((r) => level(r, row)) + 1;
-        const where = rowPlace(view, row, allTime), shown = open === i;
+        const where = rowPlace(view, row, allTime), shown = open === i, name = rowName(view, record, row);
+        const person = row.who.length === 1 && !row.who[0].startsWith("team:") ? row.who[0] : null;
         return (
-          <View key={i} style={styles.section}>
-            <Pressable accessibilityRole="button" accessibilityState={{ expanded: shown }} onPress={() => setOpen(shown ? null : i)} style={({ pressed }) => [styles.detailRow, pressed && styles.pressed]}>
-              {place !== null && <Text style={[styles.place, place === 1 && styles.placeFirst]}>{place}</Text>}
-              <View style={styles.rowText}>
-                <Text style={styles.rowName}>{rowName(view, record, row)}</Text>
-                {!!where && <Text style={styles.rowMeta}>{where}</Text>}
+          <View key={i} style={styles.lbItem}>
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded: shown }} accessibilityLabel={[places && `Place ${places[i]}`, name, where, row.text].filter(Boolean).join(", ")}
+              onPress={() => setOpen(shown ? null : i)} style={({ pressed }) => [styles.lbRow, pressed && styles.pressed]}>
+              {places && <View style={styles.lbRankChip}><Text style={[styles.lbRank, { color: trip.page }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{places[i]}</Text></View>}
+              <View style={styles.lbWho}>
+                {person ? <Avatar name={whoName(view, person)} size={30} /> : <View style={styles.lbNoPhoto} />}
+                <View style={styles.rowText}>
+                  <Text style={styles.lbName} numberOfLines={1}>{name}</Text>
+                  {tripOf(view, row.trip)?.live ? <Text style={styles.isNew}>NEW</Text> : !!where && <Text style={styles.lbSub} numberOfLines={1}>{where}</Text>}
+                </View>
               </View>
-              <View style={styles.rowRight}>
-                <Text style={styles.rowValue}>{row.text}</Text>
-                {tripOf(view, row.trip)?.live && <Text style={styles.isNew}>NEW</Text>}
-              </View>
+              <Text style={styles.lbValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{row.text}</Text>
             </Pressable>
             {shown && <Proof view={view} row={row} kind={cardKind(record)} onPlayer={onPlayer} />}
           </View>
@@ -232,10 +245,10 @@ function Proof({ view, row, kind, onPlayer }: { view: RecordsView; row: RecordRo
   const people = row.who.filter((w) => !w.startsWith("team:"));
   if (!row.parts?.length && !cards.length && !matches.length && !people.length) return null;
   return (
-    <View style={styles.proof}>
+    <View style={styles.drop}>
       {row.parts?.map((p) => <Line key={p.trip} left={String(tripOf(view, p.trip)?.year ?? "")} right={p.text} />)}
       {row.span ? (["Started", "Ended"] as const).map((label, i) => <Line key={label} left={label} right={`Round ${row.span![i].round}, Hole ${row.span![i].hole}`} />)
-        : cards.length <= 2 ? cards.map((c, i) => <ScoreGrid key={i} view={view} card={c} kind={kind} lit={row.holes} named={cards.length > 1 || row.who.length !== 1} />)
+        : cards.length <= 2 ? cards.map((c, i) => <RecordCard key={i} view={view} card={c} kind={kind} lit={row.holes} named={cards.length > 1 || row.who.length !== 1} />)
         : cards.map((c, i) => {
           // One hole, many rounds (Hardest Hole): each score on it with its circle or square.
           const hole = kind === "score" && row.holes?.length === 1 ? c.holes.find((h) => h[0] === row.holes![0]) : undefined;
@@ -266,35 +279,13 @@ function Line({ left, right }: { left: string; right: ReactNode }) {
   return <View style={styles.line}><Text style={styles.lineLeft}>{left}</Text>{typeof right === "string" ? <Text style={styles.lineRight}>{right}</Text> : right}</View>;
 }
 
-/** The scorecard, nine holes a row; the holes that set the record have a thin gold outline. */
-function ScoreGrid({ view, card, kind, lit, named }: { view: RecordsView; card: ProofCard; kind: CardKind; lit?: number[]; named: boolean }) {
-  const holes = [...card.holes].sort((a, b) => a[0] - b[0]);
-  const nines = [holes.filter((h) => h[0] <= 9), holes.filter((h) => h[0] > 9)].filter((n) => n.length);
-  const main = kind === "putts" ? 3 : 2;
-  const lines: [string, 0 | 1 | 2 | 3][] = kind === "putts" ? [["Hole", 0], ["Putts", 3]] : kind === "stat" ? [["Hole", 0], ["Score", 2]]
-    : [["Hole", 0], ["Par", 1], ["Score", 2], ...(holes.some((h) => h[3] !== null) ? [["Putts", 3] as [string, 3]] : [])];
+/** A record's round on our scorecard (the player sheet's, owner 2026-12-24): the holes that set it outlined in gold. */
+function RecordCard({ view, card, kind, lit, named }: { view: RecordsView; card: ProofCard; kind: CardKind; lit?: number[]; named: boolean }) {
+  const at = (i: 1 | 2 | 3) => Array.from({ length: 18 }, (_, n) => card.holes.find((h) => h[0] === n + 1)?.[i] ?? null);
   return (
     <View style={styles.grid}>
       <Line left={named ? cardName(view, card, true) : "Total"} right={cardScore(card, kind)} />
-      {nines.map((nine, i) => (
-        <View key={i} style={styles.nine}>
-          <View style={styles.labels}>{lines.map(([label, at]) => <View key={label} style={[styles.cell, styles.labelCell, at === main && styles.cellMain]}><Text style={styles.gridLabel}>{label}</Text></View>)}</View>
-          {nine.map((h) => (
-            <View key={h[0]} style={[styles.hole, !!lit?.includes(h[0]) && styles.holeLit]}>
-              {lines.map(([label, at]) => (
-                <View key={label} style={[styles.cell, at === main && styles.cellMain]}>
-                  {kind === "score" && at === 2 && h[2] !== null && h[1] !== null ? <Mark strokes={h[2]} par={h[1]} /> : <Text style={at === main ? styles.score : styles.small}>{h[at] ?? "–"}</Text>}
-                </View>
-              ))}
-            </View>
-          ))}
-          <View style={styles.hole}>
-            {lines.map(([label, at]) => (
-              <View key={label} style={[styles.cell, at === main && styles.cellMain]}><Text style={at === main ? styles.score : styles.small}>{at === 0 ? (nine[0][0] <= 9 ? "Out" : "In") : nine.every((h) => h[at] !== null) ? nine.reduce((a, h) => a + h[at]!, 0) : "–"}</Text></View>
-            ))}
-          </View>
-        </View>
-      ))}
+      <Scorecard par={at(1)} holes={at(2)} putts={kind === "putts" || card.holes.some((h) => h[3] !== null) ? at(3) : undefined} lit={lit} />
     </View>
   );
 }
@@ -371,32 +362,35 @@ const styles = StyleSheet.create({
   holderLine: { flexDirection: "row", alignItems: "baseline", gap: 6 },
   holderName: { flexShrink: 1, flexGrow: 1, fontFamily: fonts.regular, fontSize: 14, color: colors.cream },
   holderYear: { fontFamily: fonts.regular, fontSize: 13, fontVariant: ["tabular-nums"], color: muted },
-  detailRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, paddingVertical: 10, paddingHorizontal: 16 },
   rowText: { flex: 1, minWidth: 0, gap: 1 },
   rowName: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
   rowMeta: { fontFamily: fonts.regular, fontSize: 14, color: muted },
-  rowRight: { alignItems: "flex-end", maxWidth: "45%" },
-  rowValue: { fontFamily: fonts.bold, fontSize: 19, textAlign: "right", fontVariant: ["tabular-nums"], color: colors.goldBright },
   unclaimed: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 21, color: colors.gold },
   isNew: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: colors.goldBright },
-  more: { textAlign: "center", fontFamily: fonts.regular, fontSize: 15, color: muted },
-  place: { width: 24, fontFamily: fonts.bold, fontSize: 18, color: muted },
-  placeFirst: { color: colors.goldBright },
+  more: { paddingTop: 14, textAlign: "center", fontFamily: fonts.regular, fontSize: 15, color: muted },
   proof: { paddingHorizontal: 16, paddingBottom: 12, gap: 10 },
+  /** Under a record's leaderboard row: the full width, so the 18 holes of the scorecard fit. */
+  drop: { paddingBottom: 14, gap: 10 },
   line: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   lineLeft: { flexShrink: 1, fontFamily: fonts.regular, fontSize: 15, color: colors.cream },
   lineRight: { fontFamily: fonts.semibold, fontSize: 15, fontVariant: ["tabular-nums"], color: colors.cream },
   grid: { gap: 8 },
-  nine: { flexDirection: "row" },
-  labels: { width: 42, paddingVertical: 1 },
-  labelCell: { alignItems: "flex-start" },
-  hole: { flex: 1, borderWidth: 1, borderColor: "transparent", borderRadius: 6 },
-  holeLit: { borderColor: colors.goldBright },
-  gridLabel: { fontFamily: fonts.regular, fontSize: 12, color: muted },
-  cell: { height: 24, alignItems: "center", justifyContent: "center" },
-  cellMain: { height: 32 },
-  small: { fontFamily: fonts.regular, fontSize: 12, fontVariant: ["tabular-nums"], color: muted },
-  score: { fontFamily: fonts.bold, fontSize: 15, fontVariant: ["tabular-nums"], color: colors.cream },
+  // A record's page = the Golf tab's Indi leaderboard (TripGolf.tsx lb* styles, owner 2026-12-24).
+  board: { paddingHorizontal: gutter, paddingTop: 16, paddingBottom: 48 },
+  lbHead: { flexDirection: "row", alignItems: "flex-end", gap: 8, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: withAlpha(colors.white, 0.3) },
+  lbCol: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.6, color: withAlpha(colors.white, 0.7), textAlign: "center" },
+  lbPos: { width: 30 },
+  lbPlayer: { flex: 1, textAlign: "left", paddingLeft: 38 },
+  lbRecord: { minWidth: 64, textAlign: "right" },
+  lbItem: { borderTopWidth: 1, borderTopColor: withAlpha(colors.white, 0.08) },
+  lbRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 12 },
+  lbRankChip: { width: 30, height: 30, borderRadius: radius.chip, backgroundColor: colors.cream, alignItems: "center", justifyContent: "center", paddingHorizontal: 2 },
+  lbRank: { fontFamily: fonts.bold, fontSize: 13 },
+  lbWho: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0 },
+  lbNoPhoto: { width: 30, height: 30 },
+  lbName: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 19, color: colors.white },
+  lbSub: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.white, 0.7) },
+  lbValue: { minWidth: 64, maxWidth: "40%", textAlign: "right", fontFamily: fonts.bold, fontSize: 17, color: colors.goldBright, fontVariant: ["tabular-nums"] },
   match: { gap: 3 },
   matchWhere: { textAlign: "center", fontFamily: fonts.regular, fontSize: 13, color: muted },
   matchRow: { flexDirection: "row", alignItems: "center", gap: 10 },

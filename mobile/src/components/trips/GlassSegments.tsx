@@ -29,7 +29,7 @@ export function GlassSegments<T extends string>({ items, value, onPress, label, 
         hitSlop={small ? 8 : 0} onPress={() => onPress(id)}
         style={({ pressed }) => [styles.item, small && styles.itemSmall, fit && styles.itemFit, { borderRadius: corner }, on && !glass && styles.onPlain, pressed && { opacity: 0.75 }]}>
         {on && <GlassBacking radius={corner} tint={glassGoldTint} />}
-        <Text style={[styles.text, small && styles.textSmall, on && styles.textOn]} numberOfLines={1}>{text}</Text>
+        <Text style={[styles.text, small && styles.textSmall, on && styles.textOn]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{text}</Text>
       </Pressable>;
     })}
   </View>;
@@ -39,7 +39,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   seg: { flexDirection: "row", marginHorizontal: gutter, padding: 3, borderRadius: radius.pill, overflow: "hidden" },
   segPlain: { backgroundColor: white(0.07), borderWidth: StyleSheet.hairlineWidth, borderColor: white(0.16) },
   disabled: { opacity: 0.5 },
-  item: { flex: 1, minHeight: 34, paddingHorizontal: 10, borderRadius: radius.pill, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  item: { flex: 1, minHeight: 34, paddingHorizontal: 8, borderRadius: radius.pill, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   itemFit: { flex: 0, paddingHorizontal: 20 },
   itemSmall: { flex: 0, minWidth: 30, minHeight: 24, paddingHorizontal: 9 },
   onPlain: { backgroundColor: withAlpha(colors.avatarGold, 0.16) },

@@ -20,6 +20,7 @@ import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import type { ImportedTrip } from "./pastTripModel";
 import { tripModOf } from "./tripModServer";
 import type { TripMod } from "./tripMods";
+import { readTripHandoff } from "./tripHandoffServer";
 
 /**
  * Everything the trip page needs, loaded once for whoever is signed in — shared by the website's trip page
@@ -33,6 +34,8 @@ export type TripPageData =
   | { status: "imported"; savedTrip: SavedGolfTrip; view: ImportedTripView; editing: Omit<ImportedEditing, "endpoint"> | null; /** The trip's Mod, its own or its folder's (owner 2026-12-24). */ mod?: TripMod | null }
   | { status: "live"; /** The trip's Mod, its own or its folder's (owner 2026-12-24). */ mod?: TripMod | null; savedTrip: SavedGolfTrip; viewer: GolfTripViewer; setupSnapshot: TripSetupSnapshot; planSnapshot: SavedTravelSnapshot;
       flightSummary: ReturnType<typeof flightSummary>;
+      /** A hand-off asked of me (supabase/trip_handoff.sql): who asked, and whether they leave once I take over. */
+      handoff?: { fromName: string; leave: boolean } | null;
       scoring: { tripId: string; profileId: string; scoring: TripRoundScoring; corrections: TripCorrections | null } | null;
       /** Predict's Team Winner odds [team 1, tie, team 2] for the board's bar (owner 2026-12-08); null = none yet. */
       predictTeam?: [number, number, number] | null;
@@ -65,6 +68,8 @@ export async function loadTripPageData(tripId: string, askedRound?: number, opts
   if (imported) return { status: "imported", mod, savedTrip: view.trip, view: importedTripView(imported.trip, view.trip.members, await pickedUsernames(imported.trip)),
     editing: imported.revision > 0 ? { imported: imported.trip, revision: imported.revision, memberId: view.viewer.memberId, organizer: view.viewer.isOrganizer } : null };
 
+  // Penalty Area hand-off (owner 2026-12-24): the player asked sees an Accept / Decline box on Trip Home. Read alongside the rest.
+  const handoff = readTripHandoff(tripId).catch(() => null);
   // Info tab's Flights card: your own flights (empty if flights aren't installed yet; the page never fails over them).
   const mine = await getMyGolfTripFlights(tripId);
   // Scoring: today's round, its playing groups and this golfer's saved scores (none when no round is today or
@@ -90,6 +95,7 @@ export async function loadTripPageData(tripId: string, askedRound?: number, opts
     scoring: live.status === "ok" ? { tripId, profileId: live.profileId, scoring: live.scoring, corrections } : null,
     predictTeam: await predictTeamChances(tripId, memberPlaceIds(view.trip.members).length).catch(() => null),
     played, netInputs,
+    handoff: await handoff.then((h) => h && h.toProfile === view.viewer.profileId ? { fromName: h.fromName, leave: h.leave } : null),
   };
 }
 

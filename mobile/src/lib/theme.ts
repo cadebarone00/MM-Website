@@ -199,6 +199,12 @@ export const colors = {
 export const lift = { ...maroonMastersLift, page: colors.darkBackground, shineTop: "#205440", shineBottom: "#174330" } as const;
 
 /**
+ * Slip paper (owner 2026-12-21, the betting slips): the cream paper, its dark ink, and the
+ * green / red that read on it. The same on every trip look.
+ */
+export const paper = { fill: "#f6f1e4", ink: "#2a1d17", up: "#2f8a4c", down: "#b3261e" } as const;
+
+/**
  * Rounded corners used everywhere (DESIGN.md "Shapes"). Corners that follow a size (a circle = size / 2) stay computed.
  * mark = score-mark boxes; chip = rank chips / small tiles; toast; predict = Predict cards; matchGlass = match boxes;
  * sheet = slide-up top corners; glassSheet = glass slide-ups.

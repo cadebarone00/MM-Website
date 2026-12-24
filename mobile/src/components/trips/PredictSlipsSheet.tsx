@@ -8,7 +8,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import Svg, { Path } from "react-native-svg";
-import { colors as defaultColors, maroonMastersColors, fonts, gutter, radius } from "~/lib/theme.ts";
+import { colors as defaultColors, maroonMastersColors, fonts, gutter, paper, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
 /** One pick on a receipt: the pick, its bet and the price it was bought at (0–1). */
@@ -20,7 +20,7 @@ export interface SlipLine { name: string; bet: string; price: number }
 /** `settled`: paid out (`pays` coins at `at`); shown as Won / Lost with no Sell. */
 export interface Slip { id: string; index: number; at?: number; lines: SlipLine[]; paid: number; payout: number; value: number; canSell: boolean; settled?: { pays: number; at: number; sold?: true } }
 
-const UP = "#2f8a4c", DOWN = "#b3261e", INK = "#2a1d17", PAPER = "#f6f1e4";
+const UP = paper.up, DOWN = paper.down, INK = paper.ink, PAPER = paper.fill;
 /** The receipt's torn bottom: 24 teeth pointing down, on a 240 x 6 box stretched to the receipt's width. */
 const TEAR = `M0 0 ${Array.from({ length: 24 }, (_, i) => `L${i * 10 + 5} 6 L${i * 10 + 10} 0`).join(" ")} Z`;
 const ink = (a: number) => `rgba(42,29,23,${a})`;

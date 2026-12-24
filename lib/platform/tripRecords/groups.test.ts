@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { groupRecords, holderLines, RECORD_GROUPS } from "./groups.ts";
+import { groupRecords, holderLines, placeLabels, RECORD_GROUPS } from "./groups.ts";
 import { SECTIONS, tripRecords, type TripRecord } from "./records.ts";
 
 const fake = (id: string, section: string): TripRecord => ({ id, section, name: id, rows: [], total: 0, tied: 0 });
@@ -49,4 +49,12 @@ test("holder lines: one line per person, years joined, 4+ tied, no years off All
   // Many years never crowd the name out.
   assert.deepEqual(holderLines([2019, 2020, 2021].map((y) => h("Al", y)), { tied: 3, shown: 3, allTime: true }), [{ name: "Al", when: "3 Years", isNew: false }]);
   assert.deepEqual(holderLines([h("Al", 2025, true), h("Bo", 2024)], { tied: 2, shown: 2, allTime: false }), [{ name: "Al", when: null, isNew: true }, { name: "Bo", when: null, isNew: false }]);
+});
+
+test("a record's places read like a golf leaderboard: ties share it as T2, the next place skips", () => {
+  const r = (value: number, sub = 0) => ({ value, sub });
+  assert.deepEqual(placeLabels([r(66), r(68), r(68), r(70)]), ["1", "T2", "T2", "4"]);
+  assert.deepEqual(placeLabels([r(1), r(1)]), ["T1", "T1"]);
+  assert.deepEqual(placeLabels([r(0.5, 3), r(0.5, 2)]), ["1", "2"]); // the tie-break number splits them
+  assert.deepEqual(placeLabels([]), []);
 });

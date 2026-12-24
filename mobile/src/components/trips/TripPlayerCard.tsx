@@ -24,6 +24,7 @@ import { hasLiveStats, type LiveRoundHole } from "@/lib/platform/liveRounds";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { roundKey } from "@/lib/platform/liveRoundEngagement";
 import { useEngagementUi } from "~/components/friends/useEngagementUi.tsx";
+import { useRoundTopBar } from "~/components/friends/RoundTopBar.tsx";
 import { useEngagement } from "~/lib/useEngagement.ts";
 import { GlassSegments } from "./GlassSegments.tsx";
 import { useWatchRound } from "~/lib/useWatchRound.ts";
@@ -169,11 +170,18 @@ function TripLiveCard({ tripId, profileId, card }: { tripId: string; profileId: 
   // The comments page's round graph (owner 2026-12-20) needs hole scores, which are only in hand for the round being
   // played right now. Another round (yesterday's, Round 1 while on Round 2): tags, no graph, until those scores load here.
   const commentsRound = live && shownRound === card.match.round ? { holes: live.holes, final: live.status === "final", parsKnown: live.parsKnown } : null;
-  const engagementUi = useEngagementUi(engagement, !engagement.engagement, commentsRound);
+  // Follow / Like / Send / Share on the Comments row, for the round shown (owner 2026-12-24: trips get the same row as Play).
+  const bar = useRoundTopBar({ profileId, roundKey: `trip:${tripId}:${shownRound}`, username: card.username ?? null, name: card.name,
+    live: !!live && live.status === "live" && shownRound === card.match.round });
+  const engagementUi = useEngagementUi(engagement, !engagement.engagement, commentsRound, bar.socialRow);
   // The round being played right now: its own tee line from the live round (owner 2026-12-23), like Play's sheet.
   const liveTee = live ? { date: live.startedAt, tee: live.tee, yards: live.totalYards, rating: live.teeRating, slope: live.teeSlope } : card.teeDetails;
-  return <TripPlayerCardBody atmosphericStats {...card} {...engagementUi} teeDetails={liveTee} onRoundChange={setShownRound} course={live?.course || card.match.course}
-    holeStats={live?.holes} statsTracking={live?.tracked} graphParsKnown={live?.parsKnown ?? false} />;
+  // The likes / follows / send lists open inside this sheet (iOS shows one pop-up at a time).
+  return <>
+    <TripPlayerCardBody atmosphericStats {...card} {...engagementUi} teeDetails={liveTee} onRoundChange={setShownRound} course={live?.course || card.match.course}
+      holeStats={live?.holes} statsTracking={live?.tracked} graphParsKnown={live?.parsKnown ?? false} />
+    {bar.innerSheet}
+  </>;
 }
 
 /** The card itself, for a sheet that's already open (the live round sheet keeps one slide-up while it loads). */
@@ -221,7 +229,8 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
   // Side by side under the profile (owner 2026-12-23): the round on the left, the trip (Overall) on the right.
   const roundSnapshot = atmosphericStats ? <View style={[styles.snapshot, styles.snapshotLive]} accessibilityLabel="Round snapshot">
     {/* A small header on the top left of each box (owner 2026-12-23): Round # and Trip, so you can tell them apart. */}
-    <SnapshotColumn compact title={solo ? "This round" : `Round ${selected}`} cells={[["Tot", !teamRound && available ? roundTotal ?? "—" : "—"], ["+/−", !teamRound && available ? shown.roundScore || "—" : "—"], ["Thru", !teamRound && available ? shown.thru.replace(/^Thru\s*/i, "") || "—" : "—"]]} />
+    {/* A Play round has one box (owner 2026-12-24): no "This round" header, and it sits right under the photo. */}
+    <SnapshotColumn compact hideTitle={solo} title={solo ? "This round" : `Round ${selected}`} cells={[["Tot", !teamRound && available ? roundTotal ?? "—" : "—"], ["+/−", !teamRound && available ? shown.roundScore || "—" : "—"], ["Thru", !teamRound && available ? shown.thru.replace(/^Thru\s*/i, "") || "—" : "—"]]} />
     {!solo && <SnapshotColumn compact title="Trip" cells={[["Position", shown.position || "—"], ["+/−", shown.total || "—"]]} />}
   </View> : null;
   const roundCount = Math.max(match.roundCount, round);
@@ -304,10 +313,11 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
         <View style={styles.profileRowLive}>
           <View style={styles.photoSnapshotLive}>
             <View style={styles.photoLive}><Avatar name={name} photoUrl={avatarUrl} size={120} /></View>
+            {solo && <View style={styles.snapshotUnderPhoto}>{roundSnapshot}</View>}
           </View>
           {identity}
         </View>
-        <View style={styles.snapshotSpaceLive}>{roundSnapshot}</View>
+        {solo ? <View style={styles.snapshotSoloEnd} /> : <View style={styles.snapshotSpaceLive}>{roundSnapshot}</View>}
       </View> : <>
         <Avatar name={name} photoUrl={avatarUrl} size={120} />
         {identity}
@@ -414,25 +424,33 @@ function StatsSurface({ atmospheric, children }: { atmospheric: boolean; childre
 /** Stats on with no stats yet (owner 2026-12-13): the rows still open, every hole blank. */
 const blankStats = (par: number[]): LiveRoundHole[] => par.map((p, i) => ({ hole: i + 1, par: p, yards: null, strokes: null, putts: null, fairway: null, green: null }));
 
-function Scorecard({ par, holes, stats }: { par: number[]; holes: (number | null)[]; stats?: LiveRoundHole[] }) {
+/**
+ * THE trip scorecard (the player sheet's; also a record's drop-down, owner 2026-12-24). `lit` = hole numbers outlined in
+ * gold (the holes that set a record); `putts` adds a Putts row. A nine with no par (a 9-hole card) is left off.
+ */
+export function Scorecard({ par, holes, stats, lit, putts }: { par: (number | null)[]; holes: (number | null)[]; stats?: LiveRoundHole[]; lit?: number[]; putts?: (number | null)[] }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const sum = (values: (number | null | undefined)[]) => { const played = values.filter((v): v is number => typeof v === "number"); return played.length ? played.reduce((a, b) => a + b, 0) : null; };
-  type Column = { label: string; par: number | null; score: number | null; total?: boolean };
-  const nine = (start: number): Column[] => Array.from({ length: 9 }, (_, i) => ({ label: String(start + i + 1), par: par[start + i] ?? null, score: holes[start + i] ?? null }));
+  type Column = { label: string; par: number | null; score: number | null; putts: number | null; total?: boolean; lit?: boolean };
+  const nine = (start: number): Column[] => Array.from({ length: 9 }, (_, i) => ({ label: String(start + i + 1), par: par[start + i] ?? null, score: holes[start + i] ?? null, putts: putts?.[start + i] ?? null, lit: !!lit?.includes(start + i + 1) }));
   const rows: Column[][] = [
-    [...nine(0), { label: "OUT", par: sum(par.slice(0, 9)), score: sum(holes.slice(0, 9)), total: true }],
-    [...nine(9), { label: "IN", par: sum(par.slice(9, 18)), score: sum(holes.slice(9, 18)), total: true }],
-  ];
+    [...nine(0), { label: "OUT", par: sum(par.slice(0, 9)), score: sum(holes.slice(0, 9)), putts: sum(putts?.slice(0, 9) ?? []), total: true }],
+    [...nine(9), { label: "IN", par: sum(par.slice(9, 18)), score: sum(holes.slice(9, 18)), putts: sum(putts?.slice(9, 18) ?? []), total: true }],
+  ].filter((columns) => columns.some((c) => !c.total && c.par !== null));
+  const keys = ["label", "par", "score", ...(putts ? ["putts" as const] : [])] as const;
+  const head = { label: "Hole", par: "Par", score: "Score", putts: "Putts" } as const;
   return <View style={{ gap: 12 }} accessibilityLabel="Scorecard">
-    {rows.map((columns, n) => <View key={n} accessibilityLabel={n ? "Back nine" : "Front nine"}>
-      {(["label", "par", "score"] as const).map((key) => <View key={key} style={styles.scRow}>
-        <Text style={styles.scHead}>{key === "label" ? "Hole" : key === "par" ? "Par" : "Score"}</Text>
+    {rows.map((columns, n) => <View key={n} accessibilityLabel={columns[0].label === "1" ? "Front nine" : "Back nine"}>
+      {keys.map((key, k) => <View key={key} style={styles.scRow}>
+        <Text style={styles.scHead}>{head[key]}</Text>
         {columns.map((c, i) => {
           const value = c[key];
           const text = value === null || value === "" ? "" : String(value);
           const mark = key === "score" && !c.total && c.score !== null && c.par !== null ? c.score - c.par : 0;
-          return <View key={i} style={[styles.scCell, c.total && styles.scTotal]}>
+          // A record's holes: a thin gold column outline down the nine's rows.
+          const litStyle = c.lit && [styles.scLit, k === 0 && styles.scLitTop, k === keys.length - 1 && styles.scLitBottom];
+          return <View key={i} style={[styles.scCell, c.total && styles.scTotal, litStyle]}>
             {mark ? <ScoreMark value={c.score!} par={c.par!} size={22} fontSize={15} color={colors.white} ringColor={cream(0.75)} />
               : <Text style={[styles.scText, key === "label" && { color: colors.avatarGold, fontSize: 13 }, key === "par" && { color: cream(0.7) }, c.total && { fontFamily: fonts.bold }]}>{text}</Text>}
           </View>;
@@ -634,6 +652,9 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   photoSnapshotLive: { width: "32%", minWidth: 120, flexShrink: 0, marginLeft: 12, marginTop: 8, alignItems: "stretch" },
   // The two gold boxes, side by side across the sheet, 16 from each edge (the header already pads 6).
   snapshotSpaceLive: { marginHorizontal: gutter - 6, paddingTop: 12, paddingBottom: 12 },
+  // A Play round's one box, under the photo and as wide as it (owner 2026-12-24).
+  snapshotUnderPhoto: { marginTop: 10 },
+  snapshotSoloEnd: { height: 12 },
   // Comps (left) and the round's course details (right), one row between the profile and the gold boxes.
   // Right of the photo, under the three numbers; ends 16 from the sheet's edge (the header already pads 6).
   roundInfoLive: { alignSelf: "stretch", flexDirection: "row", marginTop: 12, paddingRight: gutter - 6 },
@@ -687,6 +708,9 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   scHead: { width: 48, fontFamily: fonts.semibold, fontSize: 13, color: colors.white },
   scCell: { flex: 1, alignItems: "center", justifyContent: "center", minWidth: 0 },
   scTotal: { flex: 1.3 },
+  scLit: { alignSelf: "stretch", borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.goldBright, backgroundColor: withAlpha(colors.goldBright, 0.12) },
+  scLitTop: { borderTopWidth: 1, borderTopLeftRadius: 5, borderTopRightRadius: 5 },
+  scLitBottom: { borderBottomWidth: 1, borderBottomLeftRadius: 5, borderBottomRightRadius: 5 },
   /** Lifted the same ~2px as ScoreMark's numbers so plain and shaped scores sit on one straight line (owner 2026-12-13). */
   scText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.white, fontVariant: ["lining-nums", "tabular-nums"], transform: [{ translateY: -2 }] },
   empty: { marginTop: 4, fontFamily: fonts.semibold, fontSize: 13, color: cream(0.7) },

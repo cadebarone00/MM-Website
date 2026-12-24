@@ -26,14 +26,13 @@ export function AppHeader({ menuOpen: controlledOpen, onMenuChange, onBox = fals
         <Text style={styles.liveText}>Balata Live</Text>
       </Pressable>
       {/* Friends + Profile share one glass pill (owner 2026-12-21): Friends on the left, Profile (the golfer) on the right,
-          each its own tap. */}
+          each its own tap. No line between them (owner 2026-12-24). */}
       {showFriends && <View style={styles.pillSpot}>
         <View pointerEvents="none" style={styles.pill}>{glass && <GlassBacking radius={20} />}</View>
         <Pressable accessibilityRole="button" accessibilityLabel={friendsBadge ? `Open Friends, ${friendsBadge.count} ${friendsBadge.tone === "live" ? "playing live" : "playing today"}` : "Open Friends"} onPress={onFriends ?? (() => router.push("/profile/friends"))} style={({ pressed }) => [styles.pillHalf, pressed && styles.pressed]}>
           <SymbolView name="person.2.fill" size={20} tintColor={colors.cream} />
           {friendsBadge && <View style={[styles.badge, { backgroundColor: `${friendsBadge.tone === "live" ? colors.liveRed : colors.gold}cc` }]}><Text style={[styles.badgeText, { color: friendsBadge.tone === "live" ? colors.white : colors.darkBackground }]}>{friendsBadge.count}</Text></View>}
         </Pressable>
-        <View pointerEvents="none" style={styles.pillDivider} />
         <Pressable accessibilityRole="button" accessibilityLabel="Open Your Profile" onPress={() => router.navigate("/profile")} style={({ pressed }) => [styles.pillHalf, pressed && styles.pressed]}>
           <SymbolView name="figure.golf" size={21} tintColor={colors.cream} />
         </Pressable>
@@ -57,6 +56,5 @@ const styles = StyleSheet.create({
   pillSpot: { right: 4, marginRight: -8, height: 44, flexDirection: "row", alignItems: "center" },
   pill: { position: "absolute", left: 0, right: 0, top: 2, height: 40, borderRadius: 20, overflow: "hidden", backgroundColor: withAlpha(colors.cream, 0.12), borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.cream, 0.2) },
   pillHalf: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  pillDivider: { width: StyleSheet.hairlineWidth, height: 20, backgroundColor: withAlpha(colors.cream, 0.28) },
   pressed: { opacity: 0.6 },
 });

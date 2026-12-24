@@ -171,6 +171,7 @@ A three-part palette: deep greens, warm ivories and brass golds, with red held b
 
 ### Secondary
 - **Brass Gold** (#c9a86e): the main accent. Gold box edges (at 70% as `rgba(220,196,149,0.7)`), selected states, filled hole chips, toggles that are on.
+- **Slip Paper** (#f6f1e4) with **Slip Ink** (#2a1d17): Predict's betting slips only (`paper` in theme.ts). Predict's boxes are not paper: they are the match boxes' glass with a moving corner glow (`GlassGlowBox`: top right corner, bright trip colour or Bright Brass alternating box to box; the light slides along the top edge and down the side, drawn by Skia; still with Reduce Motion on, and the match boxes' still corner glow where Skia isn't in the build).
 - **Bright Brass** (#e3c27f): FINAL badges, links and actions on dark (AddDateTime, checkmarks, notices), the Daily Leaderboard score column.
 - Avatar initials and rings (ring at 50%, fill at 12%), even-par scores and the sheet close ring use Brass Gold too (`avatarGold` = brass since 2026-12-22).
 

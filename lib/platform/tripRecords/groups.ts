@@ -133,3 +133,12 @@ export function holderLines(held: { name: string; year: number | null; live: boo
   const when = (years: Set<number>) => !o.allTime || !years.size || o.tied > o.shown ? null : years.size > 2 ? `${years.size} Years` : [...years].sort().join(", ");
   return [...byName].map(([name, x]) => ({ name, isNew: x.live, when: x.live ? null : when(x.years) }));
 }
+
+/** A record's places, like a golf leaderboard (owner 2026-12-24): "1", "T2", "T2", "4". Rows come best first. */
+export function placeLabels(rows: { value: number; sub?: number }[]): string[] {
+  const level = (a: { value: number; sub?: number }, b: { value: number; sub?: number }) => Math.abs(a.value - b.value) < 1e-9 && Math.abs((a.sub ?? 0) - (b.sub ?? 0)) < 1e-9;
+  return rows.map((row) => {
+    const place = rows.findIndex((r) => level(r, row)) + 1, tied = rows.filter((r) => level(r, row)).length > 1;
+    return `${tied ? "T" : ""}${place}`;
+  });
+}

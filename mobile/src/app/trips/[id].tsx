@@ -73,6 +73,7 @@ import { TripModContext, useTripColors } from "~/lib/tripModContext.ts";
 import { tripModForCode } from "@/lib/platform/tripMods";
 import { useInviteLink, useTripMomentum, useTripPage } from "~/lib/tripPage.ts";
 import { pageMaroonMod } from "~/lib/tripPageRules.ts";
+import { TripHandoffBox } from "~/components/trips/TripHandoffBox.tsx";
 import { useTripPlans } from "~/lib/useTripPlans.ts";
 import { TeamDragArea, TeamDragScrollView } from "~/components/trips/TeamDrag.tsx";
 import { editTeam, lockTeams, placeOnTeam } from "~/lib/placeOnTeam.ts";
@@ -338,9 +339,15 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
   };
   const menuSwipe = useMenuEdgeSwipe(() => setMenuOpen(true), (Boolean(live) || state.kind === "imported") && !scoringOpen && !menuOpen && !menuArea && !sheet && !room && !settingsOpen && !flightsOpen && !addingPlace && !invitingPlan);
   // Scroll down on any tab: the top row tucks away and the tabs shrink a little under the Dynamic Island; scroll up: back.
-  const collapse = useTripCollapse({ revealAtTop: true, minRange: 24 });
+  // minRange 120: tucking makes the list ~60pt taller; a page that can scroll less than that would snap back to the top and
+  // bring the header straight back (it flicked in and out, owner 2026-12-24), so short pages just don't tuck.
+  const collapse = useTripCollapse({ revealAtTop: true, minRange: 120, native: true });
   const [titleOpen, setTitleOpen] = useState(false);
   const [headerBottom, setHeaderBottom] = useState(BAR_HEIGHT);
+  // The top row's own height (for tucking it away) and whether it's tucked right now (taps off while it's hidden).
+  const [barHeight, setBarHeight] = useState(0);
+  const tuckedOut = collapse.tucked;
+  const [stillTabs] = useState(() => new Animated.Value(0));
   const { expand } = collapse;
   useEffect(() => { expand(); }, [tab, expand]);
 
@@ -378,7 +385,14 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
   return (
     <TripModContext.Provider value={maroonMod}><SafeAreaView style={[styles.page, maroonMod && { backgroundColor: maroonMastersColors.page }]} edges={["top"]} {...menuSwipe}>
       {live && <NoSwipeBack onBack={() => setMenuOpen(true)} />}
-      <View style={styles.gutter} onLayout={(e) => setHeaderBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
+      {/* Scroll down on any tab: the top row (menu, name, gear) slides up out of sight, leaving just Home through Itinerary
+          (owner 2026-12-24); back at the top it slides down again. The whole page slides as one piece (a move, not a
+          resize), so the list under your finger never changes size mid-scroll: no glitching. */}
+      <Animated.View style={[{ flex: 1 }, live && barHeight ? { marginBottom: tuckedOut ? -(barHeight + 6) : 0,
+        transform: [{ translateY: collapse.progress.interpolate({ inputRange: [0, 1], outputRange: [0, -(barHeight + 6)] }) }] } : null]}>
+      <Animated.View style={live && barHeight ? { opacity: collapse.progress.interpolate({ inputRange: [0, 0.6], outputRange: [1, 0] }) } : null}
+        pointerEvents={tuckedOut ? "none" : "auto"}>
+      <View style={styles.gutter} onLayout={(e) => { setHeaderBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height); setBarHeight(e.nativeEvent.layout.height); }}>
         {live ? (
           <>
             <View style={styles.bar}>
@@ -400,7 +414,11 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
           </>
         ) : <PageHeader title={title} back onBack={() => router.back()} tone="dark" />}
       </View>
-      {live && <AreaTabBar tabs={GOLF_TRIP_TABS} tab={tab} onChange={setTab} progress={collapse.progress} label="Trip sections" />}
+      </Animated.View>
+      {/* 6pt more room under the menu and trip name (owner 2026-12-24). The tabs keep one size (no shrinking mid-scroll). */}
+      {live && <View style={{ marginTop: 6 }}>
+        <AreaTabBar tabs={GOLF_TRIP_TABS} tab={tab} onChange={setTab} progress={stillTabs} label="Trip sections" />
+      </View>}
       <PlayMenu visible={menuOpen} onClose={() => setMenuOpen(false)} tripShortcuts={view ? [
         { label: "Golf Schedule", icon: "calendar-outline", onPress: () => { setMenuOpen(false); setMenuArea("schedule"); } },
         ...(view.competitive ? [{ label: "Comp Info", icon: "trophy-outline" as const, onPress: () => { setMenuOpen(false); setMenuArea("competition"); } }] : []),
@@ -417,6 +435,8 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
       <View style={{ flex: 1, marginBottom: bottomBar }}>
       {view && (tab === "Home" ? (
         <TeamDragArea><TeamDragScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll} onScroll={collapse.onScroll} scrollEventThrottle={16} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void reload(true)} tintColor={colors.goldBright} />}>
+          <>{/* Asked to take over (Penalty Area, owner 2026-12-24). */}
+          {live?.handoff && <TripHandoffBox tripId={id} fromName={live.handoff.fromName} onAnswered={() => void reload(true)} />}
           <TripHome profileIdOf={(name) => live?.savedTrip.members.find((m) => m.displayName === name && m.invitationStatus === "accepted")?.profileId ?? null} view={view} invite={invite} setup={live?.setupSnapshot.values as Record<string, unknown> | undefined} basis={live?.setupSnapshot.basis} playerStats={live?.setupSnapshot.values.playerStats !== false} tripStats={tripStats}
             onOpenItinerary={() => setTab("Itinerary")}
             onOpenFlights={() => setFlightsOpen(true)} onSettings={settings} onMatchSettings={matchSettings}
@@ -430,12 +450,12 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
               ? <LiveRoundSettings tripId={id} round={todayScoring.roundNumber} delay={todayScoring.delay ?? null} onChanged={() => void reload(true)}
                 slotKey={tripSchedule(live!.setupSnapshot.values as Record<string, unknown>, live!.setupSnapshot.basis).slots.find((slot) => slot.number === todayScoring.roundNumber)?.key ?? null}
                 onOpenSchedule={() => setMenuArea("schedule")} started={todayScoring.turnedOnAt !== null} /> : null}
-            scoringRound={seated && myGroup && playerStarted(myGroup, live!.viewer.profileId) ? seated.roundNumber : null} onOpenScoring={seated && myGroup && playerStarted(myGroup, live!.viewer.profileId) ? () => setScorecardOpens((n) => n + 1) : undefined} />
+            scoringRound={seated && myGroup && playerStarted(myGroup, live!.viewer.profileId) ? seated.roundNumber : null} onOpenScoring={seated && myGroup && playerStarted(myGroup, live!.viewer.profileId) ? () => setScorecardOpens((n) => n + 1) : undefined} /></>
         </TeamDragScrollView></TeamDragArea>
       ) : tab === "Golf" ? (
-        <PredictCovered.Provider value={menuOpen}><TurnedOnRound.Provider value={seated?.turnedOnAt ? seated.roundNumber : null}><TripGolf openBet={openBet} match={view.match} schedule={view.draft} basis={live!.setupSnapshot.basis} structure={view.structure} viewerName={view.viewerName} roundLive={view.roundLive}
+        <PredictCovered.Provider value={menuOpen}><TurnedOnRound.Provider value={seated?.turnedOnAt ? seated.roundNumber : null}><TripGolf tripName={view.tripName} openBet={openBet} match={view.match} schedule={view.draft} basis={live!.setupSnapshot.basis} structure={view.structure} viewerName={view.viewerName} roundLive={view.roundLive}
           playerStats={live!.setupSnapshot.values.playerStats !== false} tripStats={tripStats} predict={view.predict} games={view.games} setup={live!.setupSnapshot.values as Record<string, unknown>} manager={runsRounds} predictMatches={predictMatches} predictTeamStrokes={predictTeamStrokes}
-          teams={view.roster.slots} selectionRounds={view.drafts?.match?.rounds.map((item) => item.number)} onMatchSelection={(round) => { const selection = view.drafts?.match?.rounds.find((item) => item.number === round); if (selection) { setSelectionRound(selection.key); setRoom("selection"); } }}
+          teams={view.roster.slots} selectionRounds={view.drafts?.match?.rounds.map((item) => item.number)} onMatchSelection={(round, mock = false) => { const selection = view.drafts?.match?.rounds.find((item) => item.number === round); if (selection) { setSelectionRound(selection.key); setRoom(mock ? "mock" : "selection"); } }}
           notice={live!.scoring?.profileId === live!.viewer.profileId ? tripScoringNote(live!.scoring.scoring, live!.viewer.profileId) : null} /></TurnedOnRound.Provider></PredictCovered.Provider>
       ) : tab === "Venue" ? (
         <TripVenue tripId={id} destination={view.draft.destination ?? ""}
@@ -451,6 +471,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
       </View>
       </TripPlayerLive.Provider>
       </TripScrollContext.Provider>
+      </Animated.View>
       {/* The title menu (owner 2026-12-13): the whole trip name + where and when, floating over the page (nothing moves). */}
       {titleOpen && <TitleMenu top={headerBottom} name={title} destination={view?.destination ?? null} dates={view?.dateRange ?? ""} onClose={() => setTitleOpen(false)} />}
       {live && view && <>

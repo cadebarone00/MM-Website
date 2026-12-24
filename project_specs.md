@@ -1,3 +1,15 @@
+- 2026-12-24 Predict pick page chart: a bet with several choices opens on its lines together (top 3, or the teams and Tie). Tap a choice's name under the chart (a player, a team, Tie) and the chart shows just that one, with the Line / Candles switch and a drop-down to change the choice; "‹ Top 3" (or "‹ All lines") goes back. Opened from Biggest Movers or a notification, it starts on that pick (owner, App).
+- 2026-12-24 Predict pick page chart: a pick-one bet with three or more choices (Individual Winner, Most Points, stat leaders, match margins…) charts its top 3 choices by price as three lines, like Team Winner's Maroon / White / Tie. A choice that climbs into the top 3 replaces the one that dropped out. Colours go by rank: bright brass, the trip's bright colour, ivory. Every choice is still listed under the chart (owner, App).
+- 2026-12-24 Predict bet screen: the top is centered: the kind of bet ("Team Winner"), under it its round or day ("Round 3", "Day 2") or the trip's name for a whole-trip bet ("The Maroon Masters"), then the pick and its price. A small YES | NO switch sits just above the coins available and flips which side is bought (a two-sided bet's No is its other side) (owner, App).
+- 2026-12-24 Predict: taking a pick opens a full screen (Kalshi's order screen) in place of the small slide-up: X top left, the bet, the pick and its price, the coins huge in the middle with "payout if right", a thin line with the coins available, 25% / 50% / 75% / Max, a plain number pad, and a wide Slide to place bet. + Parlay sits top right. Same screen for a parlay (owner, App).
+- 2026-12-24 Predict Team Winner pick page: no boxes round the table, Spread or Points Total (they sit on the background). Table: words left (Team, each team, Tie), smaller price boxes right. Spread: name top left, then the bet in words that follow the wheel ("Maroon win by 2.5"; a plus line names the other team), the wheel, then Yes | No, half the page each with 16pt between. Points Total the same ("Maroon over 14.5 points", Yes = over) (owner, App).
+- 2026-12-24 Predict pick page: the Day / Round rows are a plain list (Day 1, Day 2… with a line between) that all start closed; tap a row and it drops down to its picks, tap it again to close. A page opened from Biggest Movers or a notification starts with that pool's row open (owner, App).
+- 2026-12-24 Predict boxes: picks are listed best odds first (highest % on top), so the top 3 are the likeliest (match margins: 7&6 above 8&7). Team Winner keeps its teams' order (owner, App).
+- 2026-12-24 Predict: every bet's box now has the Team Winner look: glass with the moving top-right glow, centered name, "Starts" (or "Day 2 starts") and the written-out date, then the picks, then Vol. Pick-one bets (winner, last place, most points, most / fewest…) show each pick as name + % bar + price pill, top 3 with Show all. Bets with their own controls (over / under tables, line wheels, yes / no, player Head To Head, match boxes) keep those controls inside the new box. The one-line blurb under each title is gone. Match boxes show their format, then the match status (owner, App).
+- 2026-12-24 Predict Team Winner box: the line under each pick is now a bar graph of its %. The track runs from the name's left edge to 20pt before the price pill; the filled part (team colour, white for Tie) is the pick's % of that width (owner, App).
+- 2026-12-24 Predict boxes: the cream paper look is dropped (owner: "go back to the primary colored boxes"). Team Winner's box and its pick page's three boxes are the match boxes' glass with the leader-style glow fixed to the top right corner; Skia moves the light along the top edge and down the side (GlassGlowBox, EdgeGlowCanvas, lib/edgeGlow.ts). Layout unchanged (owner, App).
+- 2026-12-24 Predict cream box: named Team Winner again (box and pick page); no "TEAM  TRIP" line; centered name, then "Starts", then the day and time written out ("Wednesday, Jan. 6 at 7:26 AM"); Tie and its button are the same size as the teams; volume stays (owner, App).
+- 2026-12-24 Predict main screen: the small gold headings over the boxes (Who Wins, Points, Margins, Scores…) are gone on Team, Individual and Props; the boxes keep their order (owner, App).
 - 2026-12-22 Trip Home "clarity" changes (one carousel, stacked My Performance, single Match Selection card, Edit teams fold, in-app Balata Live viewer) were built and then REVERTED at the owner's request ("I liked how we had the home"). Trip Home stays as it was; don't restructure it without showing a mockup first (owner, App).
 - 2026-12-22 Friends list: two headers only, Live and Friends. Live = anyone golfing today (playing now first, then tee times, then finished rounds showing F and the final score); the red "Played" header is gone (owner, App).
 - 2026-12-21 Predict blank-card rule (best ball): a match settles only when the leader still wins with every hole a LOSING-side card is blank on counted as lost; margin / Ends By lines settle once their answer is certain, the rest once every card is in.
@@ -14,6 +26,15 @@
 - 2026-12-20 Trip scoring sheet shows each hole's yards (from the round's course and tee) on the hole header and the Scorecard tab.
 - **Home round card: smaller course and tee time (owner 2026-12-20, App):** 24 to 19 points.
 
+## Predict: one box per bet, Trip / Day / Round inside the pick page, cream boxes — BUILT 2026-12-24 uncommitted (owner approved; corner look = mix of mockup C and B: lit top edge + tight corner glow; not phone-checked, needs a TestFlight build)
+**Side:** App (no Server, no SQL)
+Full design: `docs/superpowers/specs/2026-12-24-predict-pick-page-periods-design.md`.
+**What it does / who uses it:** trip members on Predict. The main screen loses the Trip / Day / Round selector and shows each bet once. Tap a bet: inside its pick page, Trip · Day · Round are plain word tabs; Day and Round list a row per day / round that opens like a drop-down (one open at a time; the chart follows it). Match bets: the Matches tab lists a row per round.
+**Look (Team Head to Head first, mockup approved before building):** its main-screen box becomes cream slip paper (#f6f1e4, ink #2a1d17), sized like Kalshi's game box: label, title, two teams underlined in their colours, a price pill each, volume. A soft colour accent (trip colour or gold) sits in a top corner, differs box to box, and drifts on the living-light clock. Inside the pick page the Team table, Spread and Points Total boxes go cream too; the chart stays dark.
+**Not changing:** odds, prices, settlement, parlays, slips, wallet, server. Other bets keep today's look until the owner crafts them one by one.
+**Files (planned):** `mobile/src/lib/predictPeriods.ts` (new, + test), `mobile/src/components/trips/TripPredict.tsx`, `mobile/src/components/trips/PredictBetSheet.tsx`, `mobile/src/lib/theme.ts` (paper + ink colours), Trip simulator controls.
+**Done looks like:** tsc and tests pass; no selector on the main screen; every day and round bet still reachable inside; deep links open on the right row; Team Head to Head matches the approved mockup on green and on Maroon Masters; TestFlight phone check by the owner.
+
 ## Polish pass after the Impeccable critique and audit — BUILT 2026-12-22 (not phone-checked; Trip Home clarity items F2, F3, F5-F7, F11-F23 still open in the critique snapshot)
 **Side:** App (no Server, no SQL)
 Source: `.impeccable/critique/*triphome*` (Trip Home 25/40) and `.impeccable/audit/*project*` (12/20). Owner choices:
@@ -29,6 +50,19 @@ Source: `.impeccable/critique/*triphome*` (Trip Home 25/40) and `.impeccable/aud
 3. **Two golds:** brass #c9a86e for edges and labels, bright brass #e3c27f for the one key number or action. avatarGold, boardGold, tripGold and boardLink map to those (theme.ts), and DESIGN.md is updated.
 4. **After the trip,** Trip Home's golf box shows the champions and final score with "See results" (to the Golf tab), not "No rounds scheduled yet".
 **Done looks like:** tsc and tests pass, the iOS bundle builds, both reports' items are ticked, re-run critique and audit scores; phone check by the owner.
+
+## Supabase speed + growth clean-up — APPROVED 2026-12-24
+**Side:** Server + Website (+ SQL the owner runs). No visible change for players.
+Source: docs/supabase-cleanup-plan-2026-12-24.md (prod inventory + hot-query checks).
+**A. Speed:**
+1. Predict reads only the latest real price per outcome through a new database function and a partial index, instead of pulling up to 20,000 candle rows on every refresh (lastRealPrices).
+2. The website stops loading the retired Maroon season site's data on every page (root layout season tables + sync_season_calendar), and the every-minute season-calendar-handoff cron is unscheduled. The owner confirmed that site is retired.
+3. The admin-flag lookup in middleware is cached briefly instead of read from profiles on every walled page.
+**B. Growth:**
+4. Predict candles: remove volume-0 phone ticks older than 14 days that fall outside the newest 10,000 rows of their bet (never read by the app). Run once, then on a daily timer.
+5. Course map history: keep the newest 20 versions per shape plus the last 90 days.
+**C. (after the App Store submission):** drop the 18 retired Wagers / old live-scoring tables and their 20 functions, in the same release that deletes their dead code.
+**Done looks like:** tsc and tests pass; Predict still shows the same prices; website pages and admin still work; the SQL is reviewed, handed over as numbered pastes and confirmed with the checker.
 
 ## The Arrival: Maroon Masters landing page — REMOVED 2026-12-22 (owner: no landing page; the curtain shows the trip name, e.g. "The Maroon Masters", then the trip loads; 2026-12-24 owner: just the name in big gold Spectral, no "Welcome to", no year)
 **Side:** App (no Server, no SQL; reads data the trip page already loads)
@@ -14469,6 +14503,19 @@ No SQL. Done = 2024 / 2026 / 2027 open maroon in the app; other trips unchanged;
 Owner: "the Maroon team shows white and the White team shows maroon, on all the trips." Settings and the import show Team A as
 Maroon and Team B as White when nothing is picked, but the Golf tab fell back to gold / rose. Now: a picked color, else a color
 the team is named after ("Maroon", "Team White"), else Maroon (A) and White (B). Archive trips pass their team names in.
+
+## A record's page reads like the Indi leaderboard (2026-12-24) — APPROVED + BUILT (uncommitted)
+**Side:** App only. Design: docs/superpowers/specs/2026-12-24-record-page-leaderboard-design.md.
+Tap a record: POS · PLAYER · RECORD rows in the Golf tab's Indi leaderboard look (gold place chip, initials, Spectral name,
+year / round under it), ties as "T2". Tap a row: the player sheet's scorecard (now exported from TripPlayerCard.tsx with
+`lit` holes outlined in gold and an optional Putts row) drops down under it; other records keep their year lines / matches.
+
+## Penalty Area: hand off a trip, never strand players (2026-12-24) — APPROVED + BUILT (uncommitted)
+**Side:** App + Server + SQL (owner runs supabase/trip_handoff.sql after trip_folders.sql). Design:
+docs/superpowers/specs/2026-12-24-penalty-area-handoff-design.md; plan docs/superpowers/plans/2026-12-24-penalty-area-handoff.md.
+Trip Settings → General → Penalty Area (true organizer only; replaces the Delete Trip row): Hand Off Trip (you stay a player),
+Hand Off and Leave, Delete Trip (only when nobody else has joined; the database refuses otherwise). The asked player gets a
+push + an Accept / Decline box on Trip Home; accepting makes them the organizer at once. Route /api/golf-trips/[id]/handoff.
 
 ## Notification clean-up: no doubles, one push per moment (2026-12-24) — APPROVED by owner
 **Side:** Server

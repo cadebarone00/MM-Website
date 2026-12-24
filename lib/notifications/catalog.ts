@@ -254,6 +254,22 @@ export const NOTIFICATION_CATALOG = [
     { title: "{Trip}: co-organizer role removed", body: "The organizer runs the trip from here. You're still playing." },
     { title: "Role change on {Trip}", body: "You're no longer the co-organizer." },
   ] },
+  // Penalty Area hand-off (owner 2026-12-24, supabase/trip_handoff.sql): takes over right away once accepted.
+  { kind: "tripHandoffAsked", name: "Asked to run the trip", switch: "tripInvites", icon: "users", audience: "The player the organizer hands the trip to", trigger: "The organizer hands me the trip in the Penalty Area", link: TRIP, surfaces: ALL, approved: true, wording: [
+    { title: "Run {Trip}?", body: "{Player} wants you to be the organizer. Open the trip to answer." },
+    { title: "Take over {Trip}?", body: "{Player} asked you to be the organizer." },
+    { title: "You've been asked to run {Trip}", body: "{Player} is handing it to you." },
+  ] },
+  { kind: "tripHandoffAccepted", name: "Trip handed off", switch: "tripInvites", icon: "users", audience: "The organizer who handed it off", trigger: "The player I asked takes over my trip", link: TRIP, surfaces: ALL, approved: true, wording: [
+    { title: "{Player} took over", body: "{Trip} is theirs to run now." },
+    { title: "{Trip} has a new organizer", body: "{Player} accepted your hand-off." },
+    { title: "Hand-off done", body: "{Player} is running {Trip} now." },
+  ] },
+  { kind: "tripHandoffDeclined", name: "Hand-off declined", switch: "tripInvites", icon: "users", audience: "The organizer who asked", trigger: "The player I asked won't take over my trip", link: TRIP, surfaces: ALL, approved: true, wording: [
+    { title: "{Player} said no", body: "Ask someone else to run {Trip} in the Penalty Area." },
+    { title: "Hand-off declined", body: "{Player} won't take over {Trip}." },
+    { title: "{Trip} is still yours", body: "{Player} declined the hand-off." },
+  ] },
   { kind: "organizerOffer", name: "Asked to be organizer", switch: "tripInvites", icon: "users", audience: "The member the organizer asks", trigger: "The organizer asks me to take over the trip", link: TRIP, surfaces: ALL, approved: true, wording: [
     { title: "Take over {Trip}?", body: "{Player} asked you to be the organizer. Accept in Settings." },
     { title: "{Player} wants you as organizer", body: "{Trip}: accept in Settings." },
@@ -425,22 +441,6 @@ export const NOTIFICATION_CATALOG = [
     { title: "{Player} signed for {A Score} ({ToPar})", body: "Check out their round" },
     { title: "{Player} posted {A Score} ({ToPar})", body: "Check out their round" },
   ] },
-  // Live round reactions + comments (docs/superpowers/specs/2026-12-07-live-round-reactions-comments-design.md): the golfer's
-  // bundled summary, never one push per reaction / comment. Due when it's gone quiet after activity, 45+ min apart, max 3;
-  // then one final wrap-up after they finish (lib/platform/liveRoundEngagement.ts summaryDue). Opens their own round.
-  { kind: "engagementSummary", name: "Reactions & comments on my round", switch: "liveEngagement", icon: "messageCircle", audience: "The golfer playing", trigger: "People reacted or commented on my live round, then it went quiet (at most 3 per round, 45+ minutes apart)", link: "/live-round/{Profile ID}/mine", surfaces: ["phone", "banner"], approved: true, personal: true, wording: [
-    { title: "Your round is getting love 🔥", body: "{Activity}. Tap to see" },
-    { title: "People are following your round", body: "{Activity} so far" },
-    { title: "People are watching 👀", body: "{Activity} on your round" },
-  ] },
-  { kind: "engagementFinal", name: "Round wrap-up: reactions & comments", switch: "liveEngagement", icon: "messageCircle", audience: "The golfer who just finished", trigger: "After I finish, anything people added that a summary didn't cover yet", link: "/live-round/{Profile ID}/mine", surfaces: ["phone", "banner"], approved: true, personal: true, wording: [
-    { title: "Your round got some love 🔥", body: "{Activity}. Tap to see them" },
-    { title: "Round wrap-up", body: "{Activity} on your round" },
-    { title: "People followed your round", body: "{Activity}. See what they said" },
-  ] },
-  // ---------- Friends ----------
-  { kind: "friendRequest", name: "Friend request", switch: "friendRequests", icon: "users", audience: "The person asked", trigger: "Someone sends me a friend request", link: "/profile/friends", surfaces: ALL, approved: true, personal: true, wording: [
-    { title: "{Player} sent you a friend request", body: "Tap to accept or decline." },
   // Round alerts (Part 2, docs/superpowers/specs/2026-12-23-round-sheet-share-follow-like-design.md + plan
   // docs/superpowers/plans/2026-12-24-round-alerts.md): wording approved by the owner 2026-12-24 ("approve all"). Owner style:
   // 38 (+2), "scoring average" (never "usually shoots"), no he / she (the name or "their").
@@ -502,6 +502,28 @@ export const NOTIFICATION_CATALOG = [
     { title: "{Player} broke 60", body: "{Score}. Unreal round." },
     { title: "59 for {Player}", body: "{Score}. You were watching." },
   ] },
+  // Live round reactions + comments (docs/superpowers/specs/2026-12-07-live-round-reactions-comments-design.md): the golfer's
+  // bundled summary, never one push per reaction / comment. Due when it's gone quiet after activity, 45+ min apart, max 3;
+  // then one final wrap-up after they finish (lib/platform/liveRoundEngagement.ts summaryDue). Opens their own round.
+  { kind: "engagementSummary", name: "Reactions & comments on my round", switch: "liveEngagement", icon: "messageCircle", audience: "The golfer playing", trigger: "People reacted or commented on my live round, then it went quiet (at most 3 per round, 45+ minutes apart)", link: "/live-round/{Profile ID}/mine", surfaces: ["phone", "banner"], approved: true, personal: true, wording: [
+    { title: "Your round is getting love 🔥", body: "{Activity}. Tap to see" },
+    { title: "People are following your round", body: "{Activity} so far" },
+    { title: "People are watching 👀", body: "{Activity} on your round" },
+  ] },
+  { kind: "engagementFinal", name: "Round wrap-up: reactions & comments", switch: "liveEngagement", icon: "messageCircle", audience: "The golfer who just finished", trigger: "After I finish, anything people added that a summary didn't cover yet", link: "/live-round/{Profile ID}/mine", surfaces: ["phone", "banner"], approved: true, personal: true, wording: [
+    { title: "Your round got some love 🔥", body: "{Activity}. Tap to see them" },
+    { title: "Round wrap-up", body: "{Activity} on your round" },
+    { title: "People followed your round", body: "{Activity}. See what they said" },
+  ] },
+  // Part 3 (2026-12-24, docs/superpowers/plans/2026-12-24-golfer-round-digest.md): wording approved by the owner 2026-12-24.
+  { kind: "engagementLater", name: "Your round, days after", switch: "liveEngagement", icon: "messageCircle", audience: "The golfer", trigger: "After the wrap-up, new likes, sends or comments came in (at most once a day, after it goes quiet)", link: "/live-round/{Profile ID}/mine", surfaces: ["phone", "banner"], approved: true, personal: true, wording: [
+    { title: "Your round is still getting love 🔥", body: "{Activity} since your last update" },
+    { title: "People are still on your round", body: "{Activity}. Tap to see" },
+    { title: "More love for your round", body: "{Activity} since your last update" },
+  ] },
+  // ---------- Friends ----------
+  { kind: "friendRequest", name: "Friend request", switch: "friendRequests", icon: "users", audience: "The person asked", trigger: "Someone sends me a friend request", link: "/profile/friends", surfaces: ALL, approved: true, personal: true, wording: [
+    { title: "{Player} sent you a friend request", body: "Tap to accept or decline." },
     { title: "New friend request", body: "{Player} wants to be friends on Balata." },
     { title: "{Player} wants to connect", body: "Accept to see each other's rounds." },
   ] },
@@ -515,12 +537,6 @@ export const NOTIFICATION_CATALOG = [
     { title: "The draft starts in 15 minutes", body: "{Trip}. Get your picks ready." },
     { title: "Draft day 📋", body: "The {Trip} draft starts at {Time}." },
     { title: "Draft room is opening", body: "Join the {Trip} draft at {Time}." },
-  // Part 3 (2026-12-24, docs/superpowers/plans/2026-12-24-golfer-round-digest.md): wording approved by the owner 2026-12-24.
-  { kind: "engagementLater", name: "Your round, days after", switch: "liveEngagement", icon: "messageCircle", audience: "The golfer", trigger: "After the wrap-up, new likes, sends or comments came in (at most once a day, after it goes quiet)", link: "/live-round/{Profile ID}/mine", surfaces: ["phone", "banner"], approved: true, personal: true, wording: [
-    { title: "Your round is still getting love 🔥", body: "{Activity} since your last update" },
-    { title: "People are still on your round", body: "{Activity}. Tap to see" },
-    { title: "More love for your round", body: "{Activity} since your last update" },
-  ] },
   ] },
   // The organizer taps Start in the Draft Room (owner 2026-12-15): everyone in the draft hears it's live now.
   { kind: "draftLive", name: "Draft has started", switch: "draftStarting", icon: "listOrdered", audience: "Everyone in the draft", trigger: "The organizer starts the draft", link: `${TRIP}#draft`, surfaces: ALL, approved: true, wording: [
@@ -706,6 +722,7 @@ export function blanksIn(text: string): string[] {
 
 /** Typical values for previews and length checks. */
 export const CATALOG_SAMPLE_VALUES: Record<string, string> = {
+  Thru: "11", Pace: "59", Best: "71", Average: "79", Shot: "a bogey", Par: "5", Strokes: "3", Streak: "3",
   Year: "2024", "New Score": "75", Answer: "accepted", When: "tomorrow",
   Missing: "Tee times missing, 2 players aren't in a group and teams not set", Player: "Collin Ross", Trip: "Desert Classic", Delay: "Rain delay", "Old Time": "8:10", "Trip ID": "00000000-0000-4000-8000-000000000001", Round: "2", Course: "PGA West Stadium",
   Time: "2:10 PM", Minutes: "30", Hole: "14", Count: "2", "Profile ID": "00000000-0000-4000-8000-000000000002", Tourney: "Member-Guest", League: "Tuesday Night League", Message: "Who's driving to dinner tonight? I can take four.", Score: "77", "A Score": "a 77", ToPar: "+5", "Tourney ID": "00000000-0000-4000-8000-000000000003", "League ID": "00000000-0000-4000-8000-000000000004", "Round ID": "00000000-0000-4000-8000-000000000005", Username: "collinross", Matchup: "you vs Ty Fox", Activity: "12 reactions and 4 comments", Rounds: "1–3", Team: "Team Maroon", "Team 2": "Team Gold", "Player 2": "Ty Fox", Moves: "Ty Fox → Team Gold, Sam Lee → Team Maroon, Cam Ross → Team Gold + 1 more", Role: "captain", Place: "3rd",
@@ -722,7 +739,6 @@ export const CATALOG_LONG_VALUES: Record<string, string> = {
   Pick: "against you to finish in the top 3 of the trip", Line: "Christopher -2.5 over the whole trip", Against: "Alexander Fitzgerald-Hamilton",
   Message: "Running ten minutes late, save me a seat and order the wings. Also, does anyone have an extra sleeve of balls? Lost mine on 14.",
   Matchup: "you & Christopher Montgomery-Wellington vs Alexander Fitzgerald & Benjamin Hartley", Team: "The Thursday Night Sandbaggers", "Team 2": "The Saturday Morning Grinders", "Player 2": "Alexander Fitzgerald-Hamilton",
-  Thru: "11", Pace: "59", Best: "71", Average: "79", Shot: "a bogey", Par: "5", Strokes: "3", Streak: "3",
   Payout: "1,000,000", Title: "Christopher Montgomery-Wellington bet against you",
   Body: "to finish in the top 3 of the trip on Day 2, to shoot over 79.5 on the front 9 in Round 3, to have over 3.5 threeputts +47 more",
   Moves: "Christopher Montgomery-Wellington → The Thursday Night Sandbaggers, Alexander Fitzgerald-Hamilton → The Saturday Morning Grinders + 5 more", Role: "co-captain",
@@ -751,7 +767,7 @@ export function pickWording(kind: NotificationKind, lastVersion?: number | null,
 export type NotificationLevel = "all" | "important" | "big" | "none";
 export const NOTIFICATION_LEVELS: { id: NotificationLevel; label: string }[] = [
   { id: "all", label: "All" }, { id: "important", label: "Important" }, { id: "big", label: "Big moments" }, { id: "none", label: "None" }];
-const IMPORTANT = new Set(["teeTime", "startRound", "cardReminder", "opponentSubmitted", "cardMismatch", "leagueTeeTime", "matchSet", "matchesSet", "teamsSet", "teamRole", "organizerOffer", "teamTrade", "teamMove", "teamsChanged",
+const IMPORTANT = new Set(["teeTime", "startRound", "cardReminder", "opponentSubmitted", "cardMismatch", "leagueTeeTime", "matchSet", "matchesSet", "teamsSet", "teamRole", "organizerOffer", "tripHandoffAsked", "tripHandoffAccepted", "tripHandoffDeclined", "teamTrade", "teamMove", "teamsChanged",
   "tripJoined", "tripInviteAccepted", "tripMemberRemoved", "friendRequestAccepted",
   "invited", "pastTripInvited", "roundAppealed", "roundAppealAnswered", "tourneyInvited", "leagueInvited", "roundInvite", "playTeeReminder", "playInviteReminder", "joinRequest", "requestAccepted", "requestDeclined", "linkRequest",
   "planInvite", "planAssigned", "planChanged", "planCancelled", "travel", "draftStarting", "draftLive", "matchDraftLive", "matchesNotSet", "yourPick", "selectionPick", "friendRequest", "directMessage"]);

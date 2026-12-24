@@ -372,3 +372,15 @@ export function pushOrganizerOffer(tripId: string, organizerId: string, profileI
     await sendPush({ to: [profileId], kind: "organizerOffer", values: { Player: who.get(organizerId) ?? "The organizer", Trip: trip, "Trip ID": tripId }, groupId: tripId });
   });
 }
+
+/**
+ * Penalty Area hand-off (supabase/trip_handoff.sql, owner 2026-12-24): the player asked hears it and accepts on the trip;
+ * the organizer hears the answer. Never waits on the reply; a failure never changes the hand-off.
+ */
+export function pushTripHandoff(tripId: string, fromId: string, toId: string, kind: "tripHandoffAsked" | "tripHandoffAccepted" | "tripHandoffDeclined") {
+  const [sender, receiver] = kind === "tripHandoffAsked" ? [fromId, toId] : [toId, fromId];
+  quietly(async () => {
+    const [who, trip] = await Promise.all([names([sender]), tripName(tripId)]);
+    await sendPush({ to: [receiver], kind, values: { Player: who.get(sender) ?? "A player", Trip: trip, "Trip ID": tripId }, groupId: tripId });
+  });
+}

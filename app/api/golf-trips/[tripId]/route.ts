@@ -32,6 +32,8 @@ async function saveDELETE(_request: Request, { params }: { params: Promise<{ tri
     if (error.code === "PGRST202" || error.code === "42883") {
       return NextResponse.json({ ok: false, error: "Deleting golf trips isn't switched on yet." }, { status: 503 });
     }
+    // Others have joined (supabase/trip_handoff.sql, owner 2026-12-24): hand it off instead, so nobody is stranded.
+    if (error.code === "55000") return NextResponse.json({ ok: false, error: error.message }, { status: 409 });
     console.error("delete_golf_trip failed:", error.message);
     return NextResponse.json({ ok: false, error: "We couldn't delete this trip. Try again." }, { status: 500 });
   }
