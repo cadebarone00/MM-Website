@@ -523,9 +523,29 @@ export function draftFromJson(value: unknown): TripDraft | null {
 export interface ScoreChange { round: number; player: string; total: number | null; holes: (number | null)[] | null; putts?: (number | null)[] | null; fairway?: (FairwayResult | null)[] | null; green?: (GreenResult | null)[] | null }
 /** A round's hole pars (organizer only). */
 export interface ParChange { round: number; holePars: (number | null)[] }
-/** `index` is the match's position in the trip's matches. */
-export interface MatchChange { index: number; winner: 0 | 1 | "halved" }
-export interface ResultChanges { scores: ScoreChange[]; matches: MatchChange[]; pars?: ParChange[] }
+/** `index` is the match's position in the trip's matches. `nassau`: Front, Back, Overall in a Nassau round (owner 2026-12-24). */
+export interface MatchChange { index: number; winner: 0 | 1 | "halved"; nassau?: [MatchWinner, MatchWinner, MatchWinner] }
+/** A round's settings (organizer only, owner 2026-12-24). `nassauPoints` null = back to the default split. */
+export interface RoundChange { round: number; format?: PastFormat; pointsPerMatch?: number; nassau?: boolean; nassauPoints?: [number, number, number] | null }
+export interface ResultChanges { scores: ScoreChange[]; matches: MatchChange[]; pars?: ParChange[]; rounds?: RoundChange[] }
+
+const TWO_A_SIDE: PastFormat[] = ["Fourball", "Alternate Shot", "Chapman", "Scramble", "Shamble"];
+/** The formats a saved round may switch to (owner 2026-12-24, option A): match formats with the same players a side. */
+export const sameKindFormats = (format: PastFormat): PastFormat[] => TWO_A_SIDE.includes(format) ? [...TWO_A_SIDE] : [format];
+
+/** A saved trip back into a draft for fixing: keeps what draftFromTrip leaves out (hole-by-hole, gross team play, forfeits). */
+function draftForEdit(trip: ImportedTrip): TripDraft {
+  const d = draftFromTrip(trip);
+  if (trip.remember === "holes") d.remember = "holes";
+  if (trip.teamHandicaps === false) d.teamHandicaps = false;
+  d.matches = d.matches.map((m, i) => {
+    const saved = trip.matches[i];
+    if (saved.result !== "Forfeit" || saved.winner === "halved") return m;
+    const loser = saved.winner === 0 ? 1 : 0;
+    return { ...m, forfeit: saved.sides[loser].length ? loser : true };
+  });
+  return d;
+}
 
 /**
  * Applies score and match fixes to a saved trip. A player (`editor.organizer` false) may change only their own scores;
@@ -533,10 +553,31 @@ export interface ResultChanges { scores: ScoreChange[]; matches: MatchChange[]; 
  */
 export function applyResultChanges(trip: ImportedTrip, changes: ResultChanges, editor: { memberId: string; organizer: boolean }, today: string):
   { ok: true; trip: ImportedTrip } | { ok: false; error: string } {
-  const pars = changes.pars ?? [];
-  if (!changes.scores.length && !changes.matches.length && !pars.length) return { ok: false, error: "Nothing changed." };
-  if (!editor.organizer && (changes.matches.length || pars.length || changes.scores.some((s) => s.player !== editor.memberId))) return { ok: false, error: "You can only change your own scores." };
-  const draft = draftFromTrip(trip);
+  const pars = changes.pars ?? [], rounds = changes.rounds ?? [];
+  if (!changes.scores.length && !changes.matches.length && !pars.length && !rounds.length) return { ok: false, error: "Nothing changed." };
+  if (!editor.organizer && (changes.matches.length || pars.length || rounds.length || changes.scores.some((s) => s.player !== editor.memberId))) return { ok: false, error: "You can only change your own scores." };
+  const draft = draftForEdit(trip);
+  for (const c of rounds) {
+    const r = draft.rounds.find((x) => x.number === c.round);
+    if (!r || !r.format) return { ok: false, error: "That round isn't on the trip." };
+    if (c.format !== undefined && c.format !== r.format) {
+      if (!sameKindFormats(r.format).includes(c.format)) return { ok: false, error: `Round ${c.round} can't switch to ${c.format}. Only formats with the same players a side can.` };
+      r.format = c.format;
+    }
+    const pointsChange = c.pointsPerMatch !== undefined || c.nassau !== undefined || c.nassauPoints !== undefined;
+    if (pointsChange && !isMatchRound(trip.kind, r.format)) return { ok: false, error: `Round ${c.round} has no matches, so it has no points to set.` };
+    if (c.pointsPerMatch !== undefined) r.pointsPerMatch = c.pointsPerMatch;
+    if (c.nassau === true) {
+      if (r.holes === 9) return { ok: false, error: "A 9-hole round can't be Nassau." };
+      r.points = "nassau";
+    }
+    if (c.nassau === false) {
+      delete r.points; delete r.nassauPoints;
+      draft.matches.filter((m) => m.round === r.number).forEach((m) => { delete m.nassau; });
+    }
+    if (c.nassauPoints === null) delete r.nassauPoints;
+    else if (c.nassauPoints !== undefined && c.nassau !== false) r.nassauPoints = c.nassauPoints;
+  }
   for (const c of pars) {
     const r = draft.rounds.find((x) => x.number === c.round);
     if (!r) return { ok: false, error: "That round isn't on the trip." };
@@ -546,7 +587,8 @@ export function applyResultChanges(trip: ImportedTrip, changes: ResultChanges, e
   }
   for (const m of changes.matches) {
     if (!Number.isInteger(m.index) || !draft.matches[m.index]) return { ok: false, error: "That match isn't on the trip." };
-    draft.matches[m.index].winner = m.winner;
+    draft.matches[m.index].winner = m.nassau ? m.nassau[2] : m.winner;
+    if (m.nassau) draft.matches[m.index].nassau = [...m.nassau];
   }
   for (const s of changes.scores) {
     if (!trip.players.some((p) => p.id === s.player) || !trip.rounds.some((r) => r.number === s.round)) return { ok: false, error: "That score isn't on the trip." };
@@ -556,7 +598,10 @@ export function applyResultChanges(trip: ImportedTrip, changes: ResultChanges, e
   // A saved trip is in the past by definition, so its own end date can't trip the "hasn't finished" rule here.
   const dayAfterTrip = new Date(Date.parse(`${trip.endDate}T12:00:00Z`) + 86400000).toISOString().slice(0, 10);
   const checked = checkDraft(draft, today > trip.endDate ? today : dayAfterTrip);
-  return checked.trip ? { ok: true, trip: checked.trip } : { ok: false, error: checked.problems[0]?.message ?? "That change isn't valid." };
+  if (!checked.trip) return { ok: false, error: checked.problems[0]?.message ?? "That change isn't valid." };
+  // A round change never drops what was saved (owner 2026-12-24: "the saved matches and scores stay exactly as they are").
+  if (rounds.length && (checked.trip.scores.length !== trip.scores.length || checked.trip.matches.length !== trip.matches.length)) return { ok: false, error: "That change would lose saved scores or matches, so it can't be saved." };
+  return { ok: true, trip: checked.trip };
 }
 
 /** Score and match fixes as the server receives them, or null when they aren't that shape. */
@@ -565,7 +610,14 @@ export function resultChangesFromJson(value: unknown): ResultChanges | null {
   if (!v || !Array.isArray(v.scores) || !Array.isArray(v.matches) || v.scores.length > 400 || v.matches.length > 150) return null;
   const num = (x: unknown) => x === null || (typeof x === "number" && Number.isFinite(x));
   if (!v.scores.every((s) => s && Number.isInteger(s.round) && typeof s.player === "string" && num(s.total) && (s.holes === null || (Array.isArray(s.holes) && s.holes.length === 18 && s.holes.every(num))))) return null;
-  if (!v.matches.every((m) => m && Number.isInteger(m.index) && [0, 1, "halved"].includes(m.winner as never))) return null;
+  const winner = (w: unknown) => [0, 1, "halved"].includes(w as never);
+  if (!v.matches.every((m) => m && Number.isInteger(m.index) && winner(m.winner) && (m.nassau === undefined || (Array.isArray(m.nassau) && m.nassau.length === 3 && m.nassau.every(winner))))) return null;
+  const number = (x: unknown) => typeof x === "number" && Number.isFinite(x);
+  const formats = [...TEAM_FORMATS, ...SOLO_FORMATS, COUNTING] as string[];
+  if (v.rounds !== undefined && (!Array.isArray(v.rounds) || v.rounds.length > 62 || !v.rounds.every((r) => r && Number.isInteger(r.round)
+    && (r.format === undefined || formats.includes(r.format)) && (r.pointsPerMatch === undefined || number(r.pointsPerMatch))
+    && (r.nassau === undefined || typeof r.nassau === "boolean")
+    && (r.nassauPoints === undefined || r.nassauPoints === null || (Array.isArray(r.nassauPoints) && r.nassauPoints.length === 3 && r.nassauPoints.every(number)))))) return null;
   const eighteen = (x: unknown, each: (y: unknown) => boolean) => x === undefined || x === null || (Array.isArray(x) && x.length === 18 && x.every(each));
   const shot = (allowed: string[]) => (y: unknown) => y === null || (typeof y === "string" && allowed.includes(y));
   if (!v.scores.every((s) => eighteen(s.putts, num) && eighteen(s.fairway, shot(["left", "center", "right"])) && eighteen(s.green, shot(["center", "right"])))) return null;

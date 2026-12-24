@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sheetRounds } from "./pastTripScoreRounds.ts";
-import { applyResultChanges, checkDraft, draftFromJson, emptyDraft, pastTripResults, roundPointValues, type TripDraft } from "./pastTripModel.ts";
+import { applyResultChanges, checkDraft, draftFromJson, emptyDraft, pastTripResults, resultChangesFromJson, roundPointValues, sameKindFormats, type TripDraft } from "./pastTripModel.ts";
 
 const TODAY = "2026-11-09";
 
@@ -351,4 +351,75 @@ test("round points (owner 2026-12-24): points per match and the Nassau split cou
   assert.ok(checkDraft(zero, TODAY).problems.some((p) => p.message === "Round 2: the Nassau points should be 0 to 10 each, in halves, and not all 0."));
   assert.ok(draftFromJson(JSON.parse(JSON.stringify(n))));
   assert.equal(draftFromJson({ ...n, rounds: [{ ...n.rounds[0], nassauPoints: [1, 2] }] }), null);
+});
+
+const owner = { memberId: "a", organizer: true };
+const noScores = { scores: [], matches: [] };
+
+test("editing rounds (owner 2026-12-24): the organizer changes points, Nassau and format; a player can't", () => {
+  const trip = checkDraft(teamDraft(), TODAY).trip!;
+  const doubled = applyResultChanges(trip, { ...noScores, rounds: [{ round: 1, pointsPerMatch: 2 }] }, owner, TODAY);
+  assert.ok(doubled.ok);
+  assert.deepEqual(pastTripResults(doubled.trip).teamTotals, [2.5, 1.5]);
+  const scramble = applyResultChanges(trip, { ...noScores, rounds: [{ round: 1, format: "Scramble" }] }, owner, TODAY);
+  assert.ok(scramble.ok && scramble.trip.rounds[0].format === "Scramble");
+  assert.deepEqual(applyResultChanges(trip, { ...noScores, rounds: [{ round: 1, pointsPerMatch: 2 }] }, { memberId: "a", organizer: false }, TODAY),
+    { ok: false, error: "You can only change your own scores." });
+  assert.deepEqual(applyResultChanges(trip, { ...noScores, rounds: [{ round: 2, format: "Fourball" }] }, owner, TODAY),
+    { ok: false, error: "Round 2 can't switch to Fourball. Only formats with the same players a side can." });
+  assert.deepEqual(applyResultChanges(trip, { ...noScores, rounds: [{ round: 9, pointsPerMatch: 2 }] }, owner, TODAY), { ok: false, error: "That round isn't on the trip." });
+  // Nassau on: each match needs its Front / Back / Overall.
+  assert.equal(applyResultChanges(trip, { ...noScores, rounds: [{ round: 2, nassau: true }] }, owner, TODAY).ok, false);
+  const nassau = applyResultChanges(trip, { scores: [], rounds: [{ round: 2, nassau: true, nassauPoints: [1, 1, 2] }],
+    matches: [{ index: 1, winner: 0, nassau: [0, 1, 0] }, { index: 2, winner: 1, nassau: [1, 1, 1] }] }, owner, TODAY);
+  assert.ok(nassau.ok, JSON.stringify(nassau));
+  assert.deepEqual(nassau.trip.rounds[1].nassauPoints, [1, 1, 2]);
+  assert.deepEqual(pastTripResults(nassau.trip).teamTotals, [1 + 3, 1 + 4]);
+  // And off again: back to one winner a match.
+  const off = applyResultChanges(nassau.trip, { ...noScores, rounds: [{ round: 2, nassau: false }] }, owner, TODAY);
+  assert.ok(off.ok && off.trip.rounds[1].points === undefined && off.trip.rounds[1].nassauPoints === undefined && off.trip.matches[1].nassau === undefined);
+  const nine = teamDraft(); nine.rounds[1].holes = 9;
+  assert.deepEqual(applyResultChanges(checkDraft(nine, TODAY).trip!, { ...noScores, rounds: [{ round: 2, nassau: true }] }, owner, TODAY), { ok: false, error: "A 9-hole round can't be Nassau." });
+});
+
+test("editing rounds keeps forfeits, gross team play and switches that would drop scores are refused", () => {
+  const d = teamDraft(); d.teamHandicaps = false;
+  d.matches[2] = { id: "m3", round: 2, sides: [["b"], ["d"]], winner: null, forfeit: 1 };
+  const trip = checkDraft(d, TODAY).trip!;
+  assert.equal(trip.matches[2].result, "Forfeit");
+  const saved = applyResultChanges(trip, { ...noScores, rounds: [{ round: 2, pointsPerMatch: 3 }] }, owner, TODAY);
+  assert.ok(saved.ok, JSON.stringify(saved));
+  assert.equal(saved.trip.matches[2].result, "Forfeit");
+  assert.equal(saved.trip.matches[2].winner, 0);
+  assert.equal(saved.trip.teamHandicaps, false);
+  assert.deepEqual(pastTripResults(saved.trip).teamTotals, [1 + 1.5 + 3, 1.5]);
+  // A Fourball with players' own scores (an individual winner) can't become a Scramble: Scramble keeps no own scores.
+  const both = teamDraft(); both.kind = "both"; both.method = "Lowest gross total"; both.rounds.forEach((r) => { r.par = 72; });
+  both.scores = [{ round: 1, player: "a", total: 80, holes: null }];
+  assert.deepEqual(applyResultChanges(checkDraft(both, TODAY).trip!, { ...noScores, rounds: [{ round: 1, format: "Scramble" }] }, owner, TODAY),
+    { ok: false, error: "Round 1, Ann: Scramble has no individual scores." });
+});
+
+test("editing rounds keeps a hole-by-hole trip's results", () => {
+  const d = teamDraft(); d.remember = "holes"; d.handicaps = false; d.teamHandicaps = false;
+  const card = (n: number) => Array(18).fill(n);
+  d.rounds.forEach((r) => { r.par = 72; });
+  d.scores = [["a", 4], ["b", 5], ["c", 5], ["d", 5]].flatMap(([p, n]) => [1, 2].map((round) => ({ round, player: p as string, total: null, holes: card(n as number) })));
+  const trip = checkDraft(d, TODAY).trip!;
+  assert.ok(trip.matches[1].result);
+  const saved = applyResultChanges(trip, { ...noScores, rounds: [{ round: 2, pointsPerMatch: 2 }] }, owner, TODAY);
+  assert.ok(saved.ok, JSON.stringify(saved));
+  assert.equal(saved.trip.remember, "holes");
+  assert.deepEqual(saved.trip.matches.map((m) => m.result), trip.matches.map((m) => m.result));
+});
+
+test("round changes as the server receives them", () => {
+  assert.ok(resultChangesFromJson({ scores: [], matches: [{ index: 0, winner: 1, nassau: [0, 1, 1] }], rounds: [{ round: 1, format: "Scramble", pointsPerMatch: 2, nassau: true, nassauPoints: [1, 1, 2] }] }));
+  assert.ok(resultChangesFromJson({ scores: [], matches: [], rounds: [{ round: 1, nassauPoints: null }] }));
+  assert.equal(resultChangesFromJson({ scores: [], matches: [], rounds: [{ round: 1, format: "Golf" }] }), null);
+  assert.equal(resultChangesFromJson({ scores: [], matches: [], rounds: [{ round: 1, nassau: "yes" }] }), null);
+  assert.equal(resultChangesFromJson({ scores: [], matches: [{ index: 0, winner: 1, nassau: [0, 1] }] }), null);
+  assert.deepEqual(sameKindFormats("Fourball"), ["Fourball", "Alternate Shot", "Chapman", "Scramble", "Shamble"]);
+  assert.deepEqual(sameKindFormats("Singles"), ["Singles"]);
+  assert.deepEqual(sameKindFormats("Stableford"), ["Stableford"]);
 });

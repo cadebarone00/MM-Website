@@ -133,3 +133,21 @@ test("fixing results: a stranger, or a player who hasn't linked their account, c
   await assert.rejects(edit(db, stranger, tripId, 1, { scores: [{ round: 4, player: rileyRow, total: 80, holes: null }], matches: [] }, {}), /Trip not found/);
   assert.equal(await saved(db, stranger, tripId), null);
 });
+
+test("fixing results: only the organizer may change a round's format or points (golf_trip_import_round_edits.sql)", async () => {
+  const db = await setupEdits();
+  await db.exec(sqlFile("golf_trip_import_round_edits.sql"));
+  await db.exec(sqlFile("golf_trip_import_round_edits.sql")); // safe to run twice
+  const cam = await profile(db, "Cam"), riley = await profile(db, "Riley");
+  const input = importInput(template(), "Alex Brooks", "Cam", randomUUID(), randomUUID);
+  const { tripId } = await save(db, cam, input);
+  const rileyRow = input.players.find((p) => p.name === "Riley Foster")!.id;
+  const token = "q".repeat(40);
+  await one(db, "select regenerate_golf_trip_invite($1, $2, $3, $4) as r", [cam, tripId, rileyRow, token]);
+  await one(db, "select accept_golf_trip_invitation($1, $2) as r", [riley, token]);
+  const rounds = { scores: [], matches: [], rounds: [{ round: 1, pointsPerMatch: 2 }] };
+  await assert.rejects(edit(db, riley, tripId, 1, rounds, {}), /only change your own/);
+  assert.equal(await edit(db, cam, tripId, 1, rounds, { note: "points" }), 2);
+  // A player's own score still saves.
+  assert.equal(await edit(db, riley, tripId, 2, { scores: [{ round: 4, player: rileyRow, total: 86, holes: null }], matches: [] }, { note: "riley" }), 3);
+});
