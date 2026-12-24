@@ -225,16 +225,16 @@ export function androidLiveUpdate(activity: LiveRoundActivity, nowLocal: string)
   const mine = activity.leaderboard?.find(row => row.me);
   const opponent = activity.match ? opponentLabel(activity.match.opponents) : "";
   const title = activity.teams
-    ? `${activity.teams.mine.name} ${formatPoints(activity.teams.mine.points)} – ${formatPoints(activity.teams.other.points)} ${activity.teams.other.name}`
-    : mine ? `${ordinal(mine.position)} · ${activity.playerName} ${formatToPar(mine.toPar)}` : activity.groupName;
+    ? `${activity.teams.mine.name} ${formatPoints(activity.teams.mine.points)}, ${activity.teams.other.name} ${formatPoints(activity.teams.other.points)}`
+    : mine ? `${ordinal(mine.position)}, ${activity.playerName} ${formatToPar(mine.toPar)}` : activity.groupName;
   const versus = opponent ? ` vs ${opponent}` : "";
-  const place = mine && activity.teams ? ` · ${ordinal(mine.position)}` : "";
+  const place = mine && activity.teams ? `, ${ordinal(mine.position)}` : "";
   let text: string;
-  if (status.kind === "countdown") text = `Tee ${status.clock}${versus || ` · ${activity.course}`}`;
-  else if (status.kind === "next") text = `${activity.result ? `${activity.result}${versus} · ` : ""}Next ${status.clock}${activity.nextCourse ? ` · ${activity.nextCourse}` : ""}`;
-  else if (status.kind === "result") text = `${status.result}${versus} · Final${place}`;
+  if (status.kind === "countdown") text = `Tee ${status.clock}${versus || `, ${activity.course}`}`;
+  else if (status.kind === "next") text = `${activity.result ? `${activity.result}${versus}, ` : ""}Next ${status.clock}${activity.nextCourse ? `, ${activity.nextCourse}` : ""}`;
+  else if (status.kind === "result") text = `${status.result}${versus}, Final${place}`;
   else {
-    const match = activity.match ? `${status.tiny}${versus} · ` : `Round ${activity.round} · `;
+    const match = activity.match ? `${status.tiny}${versus}, ` : `Round ${activity.round}, `;
     text = `${match}${status.toPar} ${thruLabel(activity) === "F" ? "final" : `thru ${activity.thru}`}${place}`;
   }
   return { title, text, chip: status.tiny, progress: status.kind === "live" ? Math.min(1, activity.thru / activity.holes) : null };

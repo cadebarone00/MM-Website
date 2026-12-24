@@ -19,13 +19,14 @@ export async function notifyFollowers(tripId: string, kind: FollowKind, values: 
   if (!entry.approved) return;
   // Once per moment, whichever path gets there first (review fix 2026-12-16: Start all after a group's start, two groups at once).
   if (!await claimNotice({ kind: "trip", id: tripId }, once)) return;
-  const { data: trip } = await db().from("golf_trips").select("name, live_visibility").eq("id", tripId).maybeSingle();
-  const t = trip as { name?: string; live_visibility?: string } | null;
-  if (!t || t.live_visibility === "private") return;
-  const [followers, members] = await Promise.all([
+  // The three look-ups run at the same time (owner 2026-12-24: follower pushes felt slow), not one after another.
+  const [tripRow, followers, members] = await Promise.all([
+    db().from("golf_trips").select("name, live_visibility").eq("id", tripId).maybeSingle(),
     followerProfileIds({ kind: "trip", id: tripId }),
     db().from("golf_trip_members").select("profile_id").eq("golf_trip_id", tripId).eq("invitation_status", "accepted"),
   ]);
+  const t = tripRow.data as { name?: string; live_visibility?: string } | null;
+  if (!t || t.live_visibility === "private") return;
   const memberIds = ((members.data ?? []) as { profile_id: string | null }[]).flatMap((m) => (m.profile_id ? [m.profile_id] : []));
   const to = followPushPlan(entry.approved, followers, memberIds);
   if (!to.length) return;
@@ -43,10 +44,11 @@ export function pushFollowersRoundStarted(tripId: string, roundNumber: number) {
 /** A group started: the round's first start (by any path) tells followers the round started; later ones change nothing. */
 export function pushFollowersGroupStarted(tripId: string, groupId: string) {
   inBackground(async () => {
-    const { data: group } = await db().from("scoring_groups").select("golf_trip_round_id, started_at").eq("id", groupId).maybeSingle();
-    const g = group as { golf_trip_round_id: string | null; started_at: string | null } | null;
-    if (!g?.golf_trip_round_id || !g.started_at) return;
-    const { data: round } = await db().from("golf_trip_rounds").select("round_number, course_name").eq("id", g.golf_trip_round_id).maybeSingle();
+    // One read for the group and its round together (owner 2026-12-24: follower pushes felt slow).
+    const { data: group } = await db().from("scoring_groups").select("started_at, golf_trip_rounds(round_number, course_name)").eq("id", groupId).maybeSingle();
+    const g = group as { started_at: string | null; golf_trip_rounds: { round_number: number; course_name: string | null } | null } | null;
+    if (!g?.started_at) return;
+    const round = g.golf_trip_rounds;
     const r = round as { round_number: number; course_name: string | null } | null;
     if (r) await notifyFollowers(tripId, "followRoundStarted", { Round: r.round_number, Course: r.course_name ?? "the course" }, `round:${r.round_number}:started`);
   });

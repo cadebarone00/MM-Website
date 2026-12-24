@@ -185,14 +185,14 @@ test("Android Live Update text follows the same steps as the iPhone", () => {
   const teams = { mine: { name: "Maroon", color: "#6b1e2a", onDark: "#c98a8e", points: 3.5 }, other: { name: "White", color: "#f7f3ea", onDark: "#f7f3ea", points: 1.5 } };
   const board = [{ position: "1", name: "Cam Latto", toPar: -4, me: false }, { position: "6", name: "Cade", toPar: 5, me: true }];
   const both = live({ playerName: "Cade", toPar: 2, thru: 15, teams, leaderboard: board, match: { status: "3 UP", opponents: ["Collin Ross"] } });
-  assert.deepEqual(androidLiveUpdate(both, "x"), { title: "Maroon 3½ – 1½ White", text: "3▲ vs Collin Ross · +2 thru 15 · 6th", chip: "3▲", progress: 15 / 18 });
+  assert.deepEqual(androidLiveUpdate(both, "x"), { title: "Maroon 3½, White 1½", text: "3▲ vs Collin Ross, +2 thru 15, 6th", chip: "3▲", progress: 15 / 18 });
   const pre = androidLiveUpdate({ ...both, state: "pre", teeTime: "2026-10-16T14:24" }, "2026-10-16T14:11");
   assert.deepEqual([pre.text, pre.chip, pre.progress], ["Tee 2:24 vs Collin Ross", "13m", null]);
   const over = androidLiveUpdate({ ...both, state: "over", thru: 18, result: "W 3&2", teeTime: "2026-10-16T14:00", nextCourse: "PGA West Jack Nicklaus" }, "x");
-  assert.equal(over.text, "W 3&2 vs Collin Ross · Next 2:00 · PGA West Jack Nicklaus");
-  assert.equal(androidLiveUpdate({ ...both, state: "final", thru: 18, result: "L 2&1" }, "x").text, "L 2&1 vs Collin Ross · Final · 6th");
+  assert.equal(over.text, "W 3&2 vs Collin Ross, Next 2:00, PGA West Jack Nicklaus");
+  assert.equal(androidLiveUpdate({ ...both, state: "final", thru: 18, result: "L 2&1" }, "x").text, "L 2&1 vs Collin Ross, Final, 6th");
   // Individual only: my spot in the title; None: the trip name.
   const solo = androidLiveUpdate({ ...both, teams: null, match: null }, "x");
-  assert.deepEqual([solo.title, solo.text], ["6th · Cade +5", "Round 2 · +2 thru 15"]);
+  assert.deepEqual([solo.title, solo.text], ["6th, Cade +5", "Round 2, +2 thru 15"]);
   assert.equal(androidLiveUpdate({ ...both, teams: null, match: null, leaderboard: [] }, "x").title, "Desert Classic");
 });

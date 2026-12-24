@@ -65,21 +65,21 @@ export function liveActivityState(activity: LiveRoundActivity, nowLocal: string)
   let pillRight: LiveSeg[];
   let islandRight: LiveSeg[];
   if (status.kind === "countdown") {
-    pillLeft = [seg("Tee "), seg(status.clock, true), ...(opponent ? vs : [seg(` · ${activity.course}`)])];
+    pillLeft = [seg("Tee "), seg(status.clock, true), ...(opponent ? vs : [seg(`, ${activity.course}`)])];
     pillRight = [seg(status.minutes, true)];
     islandRight = [seg(status.minutes, true), seg(` ${status.clock}`, false, "faint")];
   } else if (status.kind === "live" && activity.suspended) {
     // Play suspended (Step 5a): the delay replaces the match / round on the left; my score stays on the right.
     pillLeft = [seg("Suspended: ", false, "gold"), seg(activity.suspended, true, "gold")];
-    pillRight = [score, seg(` · ${thru === "F" ? "Final" : thru}`)];
+    pillRight = [score, seg(`, ${thru === "F" ? "Final" : thru}`)];
     islandRight = [seg(status.toPar, true, parTone(activity.toPar)), seg(" Paused", false, "gold")];
   } else if (status.kind === "live") {
-    pillLeft = activity.match ? [...(mark ? [seg(mark, true, "gold")] : []), ...vs] : [seg(`Round ${activity.round} · ${activity.course}`)];
-    pillRight = [score, seg(` · ${thru === "F" ? "Final" : thru}`)];
+    pillLeft = activity.match ? [...(mark ? [seg(mark, true, "gold")] : []), ...vs] : [seg(`Round ${activity.round}, ${activity.course}`)];
+    pillRight = [score, seg(`, ${thru === "F" ? "Final" : thru}`)];
     islandRight = [seg(status.toPar, true, parTone(activity.toPar)), ...(mark ? [seg(` ${mark}`, true, "gold")] : []), seg(` ${thru === "F" ? "F" : status.thru}`, false, "faint")];
   } else if (status.kind === "next") {
-    pillLeft = activity.result ? [seg(activity.result, true, resultColor(activity.result)), ...vs] : [seg(`Round ${activity.round} · `), score];
-    pillRight = [seg(status.clock, true), ...(activity.nextCourse ? [seg(` · ${activity.nextCourse}`)] : [])];
+    pillLeft = activity.result ? [seg(activity.result, true, resultColor(activity.result)), ...vs] : [seg(`Round ${activity.round}, `), score];
+    pillRight = [seg(status.clock, true), ...(activity.nextCourse ? [seg(`, ${activity.nextCourse}`)] : [])];
     islandRight = [seg("Next ", false, "faint"), seg(status.clock, true)];
   } else {
     pillLeft = [seg(status.result, true, resultColor(status.result)), ...vs];

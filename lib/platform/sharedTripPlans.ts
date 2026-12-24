@@ -85,7 +85,7 @@ export function changeSummary(before: SharedPlanItem[], after: SharedPlanItem[])
   const a = before[0], b = after[0];
   if (!a || !b) return "updated the details";
   if (a.kind === "flight" && (before.length !== after.length || before.some((leg, i) => leg.details.flightNumber !== after[i]?.details.flightNumber))) return "changed the flights";
-  if (a.startsAt !== b.startsAt) return `moved it to ${itineraryDay(b.startsAt)} · ${itineraryTime(b.startsAt)}`;
+  if (a.startsAt !== b.startsAt) return `moved it to ${itineraryDay(b.startsAt)} at ${itineraryTime(b.startsAt)}`;
   if ((a.details.name ?? "") !== (b.details.name ?? "") && b.details.name) return `renamed it ${b.details.name}`;
   if ((a.details.place ?? "") !== (b.details.place ?? "") && b.details.place) return `changed the place to ${b.details.place}`;
   return "updated the details";

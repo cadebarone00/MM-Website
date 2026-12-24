@@ -68,12 +68,12 @@ export const TRAVEL_SHEET_CATEGORIES = ["Flights", "Transportation", "Golf sched
 export const NOTIFICATION_CATALOG = [
   // ---------- Round updates ----------
   { kind: "teeTime", name: "Tee time soon", switch: "scoresPosted", icon: "calendarClock", audience: "Players with a tee time", trigger: "30 minutes before my tee time", link: `${TRIP}#golf`, surfaces: ALL, approved: true, wording: [
-    { title: "Tee time in 30 minutes", body: "Round {Round} · {Course} · {Time}" },
+    { title: "Tee time in 30 minutes", body: "Round {Round}, {Course}, {Time}" },
     { title: "Almost go time ⛳", body: "You tee off at {Time} at {Course}." },
     { title: "Head to the first tee", body: "Round {Round} starts at {Time}. Good luck!" },
   ] },
   { kind: "startRound", name: "Start your round", switch: "scoresPosted", icon: "timer", audience: "Players in a tee time that hasn't started", trigger: "5 minutes before my group's tee time (spec \"Start round\")", link: `${TRIP}/start`, surfaces: ["phone"], approved: true, wording: [
-    { title: "Tee time in 5 minutes", body: "Start your round · Round {Round} · {Course} · {Time}" },
+    { title: "Tee time in 5 minutes", body: "Start your round. Round {Round}, {Course}, {Time}" },
     { title: "Time to start your round", body: "Tap to start Round {Round} at {Course}. You tee off at {Time}." },
     { title: "On the tee at {Time}", body: "Press Start on your phone when you tee off." },
   ] },
@@ -186,12 +186,12 @@ export const NOTIFICATION_CATALOG = [
   ] },
   // More notifications (owner-approved 2026-12-06, project_specs.md "More notifications"; lib/notifications/eventPushes.ts).
   { kind: "cardReminder", name: "Submit your card", switch: "scoresPosted", icon: "clipboardCheck", audience: "A player whose card is full but not submitted", trigger: "30 minutes after every hole has a score, if the card still isn't submitted (Trip, Tourney, League scorer, Play)", link: `${TRIP}/round`, surfaces: ALL, approved: true, personal: true, wording: [
-    { title: "Don't forget to submit your card", body: "{Course} · tap to submit" },
+    { title: "Don't forget to submit your card", body: "{Course}. Tap to submit" },
     { title: "Your card isn't in yet", body: "Submit your score from {Course}" },
     { title: "Your {Course} card is still open", body: "Tap to submit it" },
   ] },
   { kind: "leagueTeeTime", name: "League tee time soon", switch: "scoresPosted", icon: "calendarClock", audience: "Players in a league group with a tee time", trigger: "30 minutes before my league group's tee time (Central time)", link: "/leagues/{League ID}", surfaces: ALL, approved: true, personal: true, wording: [
-    { title: "Tee time in 30 minutes", body: "{League} · {Course} · {Time}" },
+    { title: "Tee time in 30 minutes", body: "{League}, {Course}, {Time}" },
     { title: "Almost go time ⛳", body: "You tee off at {Time} at {Course}." },
     { title: "Head to the first tee", body: "{League} starts at {Time}. Good luck!" },
   ] },
@@ -201,8 +201,8 @@ export const NOTIFICATION_CATALOG = [
     { title: "You've got your Round {Round} match", body: "{Matchup}" },
   ] },
   { kind: "matchesSet", name: "Your matches are set", switch: "scoresPosted", icon: "listOrdered", audience: "Every player placed in the confirmed rounds", trigger: "The organizer confirms a Match Selection that covers several rounds", link: `${TRIP}#golf`, surfaces: ALL, approved: true, wording: [
-    { title: "Your matches are set", body: "Rounds {Rounds} · tap to see who you're playing" },
-    { title: "Matchups are in for {Trip}", body: "Rounds {Rounds} · see who you're playing" },
+    { title: "Your matches are set", body: "Rounds {Rounds}. Tap to see who you're playing" },
+    { title: "Matchups are in for {Trip}", body: "Rounds {Rounds}. See who you're playing" },
     { title: "Your Rounds {Rounds} matches are set", body: "{Trip}" },
   ] },
   { kind: "teamsSet", name: "Teams are set", switch: "scoresPosted", icon: "users", audience: "Every player on a saved team", trigger: "The organizer saves the teams (Save Teams, or confirms the Team Draft)", link: TRIP, surfaces: ALL, approved: true, wording: [
@@ -215,7 +215,7 @@ export const NOTIFICATION_CATALOG = [
   { kind: "teamTrade", name: "Team trade", switch: "scoresPosted", icon: "users", audience: "Everyone on the trip except the organizer who locked the teams", trigger: "The organizer re-locks the teams with exactly two players swapped", link: TRIP, surfaces: ALL, approved: true, wording: [
     { title: "Trade! {Player} and {Player 2}", body: "They switch teams: {Player} → {Team}, {Player 2} → {Team 2}" },
     { title: "There was a trade in {Trip}", body: "{Player} and {Player 2} switch teams" },
-    { title: "{Player} ⇄ {Player 2}", body: "{Trip} · they switched teams" },
+    { title: "{Player} ⇄ {Player 2}", body: "{Trip}. They switched teams" },
   ] },
   { kind: "teamMove", name: "Player moved teams", switch: "scoresPosted", icon: "users", audience: "Everyone on the trip except the organizer who locked the teams", trigger: "The organizer re-locks the teams with one player on a new team", link: TRIP, surfaces: ALL, approved: true, wording: [
     { title: "{Player} moved to {Team}", body: "{Trip}" },
@@ -254,13 +254,13 @@ export const NOTIFICATION_CATALOG = [
     { title: "You've been asked to run {Trip}", body: "{Player} asked you to take over. Accept in Settings." },
   ] },
   { kind: "tourneyResults", name: "Tourney results", switch: "scoresPosted", icon: "trophy", audience: "Every player with a score", trigger: "The organizer ends the tourney", link: "/tourneys/{Tourney ID}", surfaces: ALL, approved: true, personal: true, wording: [
-    { title: "Final: you finished {Place}", body: "{Tourney} · {Score} ({ToPar})" },
-    { title: "{Tourney} results are in", body: "You finished {Place} · {Score} ({ToPar})" },
+    { title: "Final: you finished {Place}", body: "{Tourney}, {Score} ({ToPar})" },
+    { title: "{Tourney} results are in", body: "You finished {Place}, {Score} ({ToPar})" },
     { title: "That's a wrap on {Tourney}", body: "You finished {Place}. See the leaderboard" },
   ] },
   { kind: "leagueResults", name: "League results", switch: "scoresPosted", icon: "trophy", audience: "Every player with a score", trigger: "The organizer ends the league round", link: "/leagues/{League ID}", surfaces: ALL, approved: true, personal: true, wording: [
-    { title: "Final: you finished {Place}", body: "{League} · {Score} ({ToPar})" },
-    { title: "{League} results are in", body: "You finished {Place} · {Score} ({ToPar})" },
+    { title: "Final: you finished {Place}", body: "{League}, {Score} ({ToPar})" },
+    { title: "{League} results are in", body: "You finished {Place}, {Score} ({ToPar})" },
     { title: "That's a wrap on {League}", body: "You finished {Place}. See the leaderboard" },
   ] },
   // ---------- Big moments (Highlights sheet) ----------
@@ -304,12 +304,12 @@ export const NOTIFICATION_CATALOG = [
     { title: "{Player} is in", body: "{Trip}" },
   ] },
   { kind: "tripMemberRemoved", name: "Someone removed from your trip", switch: "tripInvites", icon: "x", audience: "Everyone on the trip except whoever removed them (and not the removed player)", trigger: "The organizer removes a player who had joined; cancelling an unanswered invite sends nothing", link: TRIP, surfaces: ALL, approved: true, wording: [
-    { title: "{Player} was removed", body: "{Trip} · the trip roster was updated" },
+    { title: "{Player} was removed", body: "{Trip}. The trip roster was updated" },
     { title: "{Trip} roster update", body: "{Player} was removed from the trip" },
     { title: "{Player} is off {Trip}", body: "The organizer removed them" },
   ] },
   { kind: "joinRequest", name: "Join request", switch: "tripInvites", icon: "userPlus", audience: "The trip organizer", trigger: "Someone asks to join the trip", link: `${TRIP}/settings`, surfaces: ALL, approved: true, wording: [
-    { title: "{Player} wants to join", body: "{Trip} · tap to accept or decline" },
+    { title: "{Player} wants to join", body: "{Trip}. Tap to accept or decline" },
     { title: "New join request", body: "{Player} asked to join {Trip}." },
     { title: "Someone wants in", body: "{Player} would like to join {Trip}. Accept or decline." },
   ] },
@@ -332,7 +332,7 @@ export const NOTIFICATION_CATALOG = [
   // someone invites me to a plan (Accept / Decline on my itinerary), the organizer assigns me one (already on it), the
   // person who made it changes or cancels it (everyone still on it hears). All open the trip's Itinerary.
   { kind: "planInvite", name: "Plan invite", switch: "tripInvites", icon: "mail", audience: "The trip members invited", trigger: "Someone invites me to a plan on the trip itinerary (Save & Invite)", link: `${TRIP}#itinerary`, surfaces: ALL, approved: true, wording: [
-    { title: "{Player} invited you", body: "{Plan} · {Trip}. Tap to accept or decline." },
+    { title: "{Player} invited you", body: "{Plan}, {Trip}. Tap to accept or decline." },
     { title: "New plan invite", body: "{Player} wants you at {Plan}." },
     { title: "Join {Plan}?", body: "{Player} invited you on {Trip}. Accept or decline in your itinerary." },
   ] },
@@ -387,7 +387,7 @@ export const NOTIFICATION_CATALOG = [
   { kind: "playTeeReminder", name: "Play tee time reminder", switch: "scoresPosted", icon: "calendarClock", audience: "The host and joined players", trigger: "30 and 5 minutes before a scheduled Play round", link: "/invites", surfaces: ["phone"], approved: false, personal: true, wording: [
     { title: "Tee time in {Minutes} minutes", body: "Your round at {Course} is coming up." },
     { title: "Your round is almost here", body: "Tee off at {Course} in {Minutes} minutes." },
-    { title: "Get ready to play", body: "{Course} · tee time in {Minutes} minutes." },
+    { title: "Get ready to play", body: "{Course}. Tee time in {Minutes} minutes." },
   ] },
   { kind: "playInviteReminder", name: "Play invitation reminder", switch: "tripInvites", icon: "mail", audience: "Invited players who have not answered", trigger: "30 and 5 minutes before a scheduled Play round", link: "/invites", surfaces: ["phone"], approved: false, personal: true, wording: [
     { title: "Your round invite is waiting", body: "Tee time at {Course} is in {Minutes} minutes. Join if you're playing." },
@@ -395,9 +395,9 @@ export const NOTIFICATION_CATALOG = [
     { title: "Tee time is coming up", body: "You were invited to {Course} in {Minutes} minutes. Join your group." },
   ] },
   { kind: "roundInvite", name: "Round invite", switch: "tripInvites", icon: "mail", audience: "The person invited", trigger: "Someone invites me to their Play round (at the start, from Round Settings or from my profile)", link: "/invites", surfaces: ALL, approved: true, personal: true, wording: [
-    { title: "{Player} invited you to play", body: "{Course} · tap to join" },
+    { title: "{Player} invited you to play", body: "{Course}. Tap to join" },
     { title: "Round invite ⛳", body: "{Player} wants you in their round at {Course}." },
-    { title: "Join {Player}'s round?", body: "{Course} · tap to join or decline" },
+    { title: "Join {Player}'s round?", body: "{Course}. Tap to join or decline" },
   ] },
   { kind: "roundInviteAccepted", name: "Play invite accepted", switch: "tripInvites", icon: "check", audience: "The round's host", trigger: "Someone joins my Play round from my invite", link: "/rounds/{Round ID}", surfaces: ALL, approved: true, personal: true, wording: [
     { title: "{Player} is in", body: "Joined your round at {Course}" },
@@ -423,14 +423,14 @@ export const NOTIFICATION_CATALOG = [
   // bundled summary, never one push per reaction / comment. Due when it's gone quiet after activity, 45+ min apart, max 3;
   // then one final wrap-up after they finish (lib/platform/liveRoundEngagement.ts summaryDue). Opens their own round.
   { kind: "engagementSummary", name: "Reactions & comments on my round", switch: "liveEngagement", icon: "messageCircle", audience: "The golfer playing", trigger: "People reacted or commented on my live round, then it went quiet (at most 3 per round, 45+ minutes apart)", link: "/live-round/{Profile ID}/mine", surfaces: ["phone", "banner"], approved: true, personal: true, wording: [
-    { title: "Your round is getting love 🔥", body: "{Activity} · tap to see" },
+    { title: "Your round is getting love 🔥", body: "{Activity}. Tap to see" },
     { title: "People are following your round", body: "{Activity} so far" },
     { title: "People are watching 👀", body: "{Activity} on your round" },
   ] },
   { kind: "engagementFinal", name: "Round wrap-up: reactions & comments", switch: "liveEngagement", icon: "messageCircle", audience: "The golfer who just finished", trigger: "After I finish, anything people added that a summary didn't cover yet", link: "/live-round/{Profile ID}/mine", surfaces: ["phone", "banner"], approved: true, personal: true, wording: [
-    { title: "Your round got some love 🔥", body: "{Activity} · tap to see them" },
+    { title: "Your round got some love 🔥", body: "{Activity}. Tap to see them" },
     { title: "Round wrap-up", body: "{Activity} on your round" },
-    { title: "People followed your round", body: "{Activity} · see what they said" },
+    { title: "People followed your round", body: "{Activity}. See what they said" },
   ] },
   // ---------- Friends ----------
   { kind: "friendRequest", name: "Friend request", switch: "friendRequests", icon: "users", audience: "The person asked", trigger: "Someone sends me a friend request", link: "/profile/friends", surfaces: ALL, approved: true, personal: true, wording: [
@@ -445,7 +445,7 @@ export const NOTIFICATION_CATALOG = [
   ] },
   // ---------- Drafts ----------
   { kind: "draftStarting", name: "Draft starting", switch: "draftStarting", icon: "listOrdered", audience: "Everyone in the draft", trigger: "15 minutes before the scheduled draft", link: `${TRIP}#draft`, surfaces: ALL, approved: true, wording: [
-    { title: "The draft starts in 15 minutes", body: "{Trip} · get your picks ready." },
+    { title: "The draft starts in 15 minutes", body: "{Trip}. Get your picks ready." },
     { title: "Draft day 📋", body: "The {Trip} draft starts at {Time}." },
     { title: "Draft room is opening", body: "Join the {Trip} draft at {Time}." },
   ] },
@@ -592,7 +592,7 @@ export const NOTIFICATION_CATALOG = [
   ], note: "Title and body come from groupedMoveWords (lib/platform/predictMomentum.ts); the tap opens the biggest move." },
   // ---------- Chat ----------
   { kind: "chat", name: "Chat message", switch: "chat", icon: "messageCircle", audience: "Everyone in the chat except the sender", trigger: "A new message in a trip chat", link: `${TRIP}#chat`, surfaces: ["phone", "banner"], approved: true, wording: [
-    { title: "{Player} · {Trip}", body: "{Message}" },
+    { title: "{Player}, {Trip}", body: "{Message}" },
     { title: "{Player} in {Trip}", body: "{Message}" },
     { title: "{Trip}", body: "{Player}: {Message}" },
   ], note: "The message itself is the body. Chat stays in the chat, not the bell." },
@@ -636,7 +636,7 @@ export const CATALOG_SAMPLE_VALUES: Record<string, string> = {
   Year: "2024", "New Score": "75", Answer: "accepted", When: "tomorrow",
   Missing: "Tee times missing, 2 players aren't in a group and teams not set", Player: "Collin Ross", Trip: "Desert Classic", Delay: "Rain delay", "Old Time": "8:10", "Trip ID": "00000000-0000-4000-8000-000000000001", Round: "2", Course: "PGA West Stadium",
   Time: "2:10 PM", Minutes: "30", Hole: "14", Count: "2", "Profile ID": "00000000-0000-4000-8000-000000000002", Tourney: "Member-Guest", League: "Tuesday Night League", Message: "Who's driving to dinner tonight? I can take four.", Score: "77", "A Score": "a 77", ToPar: "+5", "Tourney ID": "00000000-0000-4000-8000-000000000003", "League ID": "00000000-0000-4000-8000-000000000004", "Round ID": "00000000-0000-4000-8000-000000000005", Username: "collinross", Matchup: "you vs Ty Fox", Activity: "12 reactions and 4 comments", Rounds: "1–3", Team: "Team Maroon", "Team 2": "Team Gold", "Player 2": "Ty Fox", Moves: "Ty Fox → Team Gold, Sam Lee → Team Maroon, Cam Ross → Team Gold + 1 more", Role: "captain", Place: "3rd",
-  Name: "Collin Ross", What: "pin", Plan: "Dinner at Ruth's Chris", Change: "moved it to Fri, Apr 23 · 7:30 PM",
+  Name: "Collin Ross", What: "pin", Plan: "Dinner at Ruth's Chris", Change: "moved it to Fri, Apr 23 at 7:30 PM",
   Coins: "250", Pick: "on you to shoot over 71.5", Line: "Collin -1.5 in Round 2", Against: "Ty Fox", Bet: "cm91bmRTY29yZTox", Outcome: "0",
   Payout: "3,750", Chance: "12%", Title: "Collin Ross bet against you", Body: "150 coins on you to shoot over 78.5",
   From: "38%", To: "55%", Profit: "120", Value: "270", High: "92%", Rank: "2",

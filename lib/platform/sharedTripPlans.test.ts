@@ -51,7 +51,7 @@ test("respond: Accept / Decline on an invite; an assigned plan can't be declined
 
 test("edits and cancels tell everyone still on it (not declines); the summary says what changed", () => {
   assert.deepEqual(peopleToTell({ people: [{ memberId: "a", status: "going", assigned: true }, { memberId: "b", status: "invited", assigned: false }, { memberId: "c", status: "declined", assigned: false }] }), ["a", "b"]);
-  assert.equal(changeSummary([dinner], [{ ...dinner, startsAt: "2027-04-23T19:30" }]), "moved it to Fri, Apr 23 · 7:30 PM");
+  assert.equal(changeSummary([dinner], [{ ...dinner, startsAt: "2027-04-23T19:30" }]), "moved it to Fri, Apr 23 at 7:30 PM");
   assert.equal(changeSummary([dinner], [{ ...dinner, details: { ...dinner.details, name: "Mastro's" } }]), "renamed it Mastro's");
   assert.equal(changeSummary([dinner], [{ ...dinner, details: { ...dinner.details, place: "Old Town" } }]), "changed the place to Old Town");
   assert.equal(changeSummary([dinner], [{ ...dinner, details: { ...dinner.details, note: "x" } }]), "updated the details");
