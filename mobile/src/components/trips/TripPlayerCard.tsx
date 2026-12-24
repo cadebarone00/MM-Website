@@ -1,4 +1,6 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { SymbolView } from "expo-symbols";
+import { competitionMatchOffset } from "@/lib/platform/competitionMatchNumber";
 import { useFonts, Spectral_500Medium_Italic } from "@expo-google-fonts/spectral";
 import { Animated, PanResponder, Pressable, StyleSheet, View, type StyleProp, type TextStyle } from "react-native";
 import { Text } from "~/components/Text.tsx";
@@ -11,7 +13,7 @@ import { parLabel } from "@/lib/platform/golfTab";
 import { minusSign } from "~/lib/playBoxLook.ts";
 import { courseNameSteps } from "@/lib/platform/courseShortName";
 import { rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
-import { normalizeCompetitor, type GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
+import { normalizeCompetitor, type GolfMatchPairing, type GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
 import { nonIndividualRound } from "@/lib/platform/nonIndividualRound";
 import { matchCard, type MatchCard } from "@/lib/platform/matchCenter";
 import { roundTeamNames } from "@/lib/platform/matchTeamNames";
@@ -30,6 +32,8 @@ import { useEngagementUi } from "~/components/friends/useEngagementUi.tsx";
 import { useRoundTopBar } from "~/components/friends/RoundTopBar.tsx";
 import { useEngagement } from "~/lib/useEngagement.ts";
 import { GlassSegments } from "./GlassSegments.tsx";
+import { CourseCardPopup } from "./CourseCardPopup.tsx";
+import { GlassBacking, nativeGlass } from "~/components/Glass.tsx";
 import { useWatchRound } from "~/lib/useWatchRound.ts";
 import { apiGet, apiRaw } from "~/lib/api.ts";
 import { tripScoringFromJson } from "@/lib/platform/tripScoring";
@@ -133,6 +137,7 @@ type CardProps = {
  */
 export const TripPlayerLive = createContext<{ tripId: string; profileIdOf: (name: string) => string | null; courseOf?: (round: number) => string | null;
   /** The two teams' colors (left, right), for the Match page's card. */ paint?: [TeamPaint, TeamPaint];
+  /** A round's course search handle (null = none picked, or typed by hand), for the scorecard-with-yardages pop-up. */ courseRefOf?: (round: number) => string | null;
   formatsOf?: (round: number) => RoundFormats | null; teeOf?: (round: number) => TeeDetails | null } | null>(null);
 
 type TeeDetails = { date?: string | null; tee?: string | null; yards?: number | null; rating?: number | null; slope?: number | null };
@@ -190,6 +195,11 @@ function TripLiveCard({ tripId, profileId, card }: { tripId: string; profileId: 
 }
 
 const NO_PARS: null[] = Array<null>(18).fill(null);
+type MatchSheetProps = { match: GolfMatchPreview; pairing: GolfMatchPairing; number: number; net: boolean; teamNames: [string, string]; paint: [TeamPaint, TeamPaint];
+  predictOn: boolean; showStats: boolean; roundStarted: boolean; course: string | null; format: string | null; onClose: () => void };
+let MatchSheetView: ComponentType<MatchSheetProps> | null = null;
+/** TripGolf.tsx hands over its match slide-up (it imports this file, so this file can't import it back). */
+export function setPlayerCardMatchSheet(view: ComponentType<MatchSheetProps>): void { MatchSheetView = view; }
 const DEFAULT_MATCH_PAINT = teamPaint(undefined);
 /** The Card page before it has been measured: the stats switch row (25.6 + 5) and two nines of three 30pt rows, 12 apart. */
 const CARD_PAGE_HEIGHT = 223;
@@ -220,7 +230,7 @@ function useUpcomingRoundPar(roundNumber: number | null): number[] | null {
 }
 
 /** The card itself, for a sheet that's already open (the live round sheet keeps one slide-up while it loads). */
-export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stableford, holes, snapshot, tripStats, showStats, sample, sampleNumbers, solo = false, liveLine, footer, today, aboveScorecard, headerContent, course, teeDetails, courseOf, teeOf, compactStatus, cardReaction, statReaction, todayLabel = "Today", atmosphericStats = false, holeStats, graphParsKnown = false, statsTracking, onRoundChange, onNamePress, onCompactChange }: CardProps) {
+export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stableford, holes, snapshot, tripStats, showStats, sample, sampleNumbers, solo = false, liveLine, footer, today, aboveScorecard, headerContent, course, teeDetails, courseOf, formatsOf, teeOf, compactStatus, cardReaction, statReaction, todayLabel = "Today", atmosphericStats = false, holeStats, graphParsKnown = false, statsTracking, onRoundChange, onNamePress, onCompactChange }: CardProps) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const round = match.round;
@@ -235,19 +245,6 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
   const pairing = !solo ? match.matches.find(p => (p.round ?? round) === selected && [p.left, p.right].some(side => side && normalizeCompetitor(side).golfers.some(g => g.name === name))) : undefined;
   const skins = !solo ? match.skins?.find(g => g.round === selected && (!g.players || g.players.includes(name))) : undefined;
   // Card · Match · Games (owner 2026-12-13): Match is always there between them (blank when this round has no match).
-  // The Match page's card: each side's score on every hole (a pair's better ball) and who is up after it, from the same
-  // hole scores as the Card page. A round with no pars in hand yet still lays out its 18 boxes.
-  const matchPaint = useContext(TripPlayerLive)?.paint ?? DEFAULT_MATCH_PAINT;
-  const [cardHeight, setCardHeight] = useState(CARD_PAGE_HEIGHT);
-  const matchView = useMemo(() => {
-    if (!pairing) return null;
-    const known = shownPar.length > 0 && shownPar.every((p): p is number => typeof p === "number");
-    const par = known ? shownPar as number[] : Array<number>(18).fill(0);
-    const leaderboard = selected === round ? match.leaderboard : past?.leaderboard ?? [];
-    return matchCard({ ...match, round: selected, par, leaderboard }, pairing, net && known);
-  }, [pairing, shownPar, selected, round, match, past, net]);
-  const mySide: "left" | "right" = pairing?.right && normalizeCompetitor(pairing.right).golfers.some((g) => g.name === name) ? "right" : "left";
-  const matchNames = useMemo(() => roundTeamNames(match, selected), [match, selected]);
   const cardPages: ("Card" | "Match" | "Games")[] = ["Card", ...(pairing || (atmosphericStats && !solo) ? ["Match" as const] : []), ...(skins ? ["Games" as const] : [])];
   const shownCardPage = cardPages.includes(cardPage) ? cardPage : "Card";
   const past = match.roundStandings?.find((item) => item.round === selected && (item.standingsRound ?? item.round) === selected);
@@ -262,6 +259,35 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
   const upcomingPar = useUpcomingRoundPar(!sample && !past && (selected !== round || !hasPar) ? selected : null);
   // While that course's card loads, the boxes stay and are empty (owner 2026-12-24): never another round's pars.
   const shownPar = selected === round ? (hasPar ? match.par : upcomingPar ?? match.par) : past?.par ?? upcomingPar ?? NO_PARS;
+  // The Match page's card: each side's score on every hole (a pair's better ball) and who is up after it, from the same
+  // hole scores as the Card page. A round with no pars in hand yet still lays out its 18 boxes.
+  const matchPaint = useContext(TripPlayerLive)?.paint ?? DEFAULT_MATCH_PAINT;
+  const [cardHeight, setCardHeight] = useState(CARD_PAGE_HEIGHT);
+  const matchView = useMemo(() => {
+    if (!pairing) return null;
+    const known = shownPar.length > 0 && shownPar.every((p): p is number => typeof p === "number");
+    const par = known ? shownPar as number[] : Array<number>(18).fill(0);
+    const leaderboard = selected === round ? match.leaderboard : past?.leaderboard ?? [];
+    return matchCard({ ...match, round: selected, par, leaderboard }, pairing, net && known);
+  }, [pairing, shownPar, selected, round, match, past, net]);
+  const mySide: "left" | "right" = pairing?.right && normalizeCompetitor(pairing.right).golfers.some((g) => g.name === name) ? "right" : "left";
+  // The match slide-up (the Golf tab's, handed over by TripGolf.tsx), for the round and match shown on the Match page.
+  const [matchOpen, setMatchOpen] = useState(false);
+  const matchSheetProps = (): MatchSheetProps | null => {
+    if (!pairing || !matchView) return null;
+    const known = shownPar.length > 0 && shownPar.every((p): p is number => typeof p === "number");
+    const inRound = match.matches.filter((p) => (p.round ?? round) === selected);
+    return {
+      match: { ...match, round: selected, par: known ? shownPar as number[] : match.par, leaderboard: selected === round ? match.leaderboard : past?.leaderboard ?? [] },
+      pairing, number: competitionMatchOffset(match, selected) + inRound.indexOf(pairing) + 1, net, teamNames: matchNames, paint: matchPaint,
+      predictOn: false, showStats, roundStarted: matchView.played > 0, course: courseOf?.(selected) ?? (selected === round ? course ?? match.course : null) ?? null,
+      format: formatsOf?.(selected)?.team ?? (selected === round ? match.format : null) ?? null, onClose: () => setMatchOpen(false),
+    };
+  };
+  // Teams with no names yet are Maroon and White (owner 2026-12-24), the same two their colors default to.
+  const matchNames = useMemo((): [string, string] => { const [a, b] = roundTeamNames(match, selected); return [a === "Team A" ? "Maroon" : a, b === "Team B" ? "White" : b]; }, [match, selected]);
+  const sheetProps = MatchSheetView && atmosphericStats ? matchSheetProps() : null;
+  const matchSheet = sheetProps && MatchSheetView ? <MatchSheetView {...sheetProps} /> : null;
   const cardHoles = selected === round ? holes : pastRow?.holes ?? Array<null>(18).fill(null);
   const played = cardHoles.filter((h): h is number => typeof h === "number");
   const roundTotal = played.length ? String(played.reduce((a, b) => a + b, 0)) : null;
@@ -345,8 +371,13 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
   useFonts({ Spectral_500Medium_Italic });
   // Under the three numbers, the date about 12 below them (owner 2026-12-23, comps taken out): the round's date, course,
   // tee, yardage and rating/slope on the right, like Play's round sheet.
+  // Tap the date / course / tee / yardage / rating block on a trip sheet (owner 2026-12-24): the course's scorecard with yardages.
+  const courseRefOf = useContext(TripPlayerLive)?.courseRefOf;
+  const [courseCardOpen, setCourseCardOpen] = useState(false);
+  const opensCourseCard = !solo && !sample && !!courseRefOf && shownCourseFull !== "Course TBD";
   const roundInfo = atmosphericStats ? <View style={styles.roundInfoLive}>
-    <View style={styles.courseDetailsLive}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${shownCourseFull}. Shows the scorecard with yardages.`} disabled={!opensCourseCard} onPress={() => setCourseCardOpen(true)}
+      style={({ pressed }) => [styles.courseDetailsLive, pressed && { opacity: 0.7 }]}>
       {shownDate && <Text style={styles.courseDetailText}>{shownDate}</Text>}
       <View style={[styles.courseWrapLive, courseReach]} onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); setCourseWidth((old) => old === w ? old : w); }}>
         {courseWidth > 0 && <OneLineCourse key={`${shownCourseFull}-${courseWidth}`} name={shownCourseFull} style={[styles.courseLine, styles.courseLineLive]} />}
@@ -354,7 +385,7 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
       {shownTee.tee && <Text style={styles.courseDetailText}>{shownTee.tee}</Text>}
       {shownTee.yards != null && <Text style={styles.courseDetailText}>{shownTee.yards.toLocaleString()} yds</Text>}
       {ratingSlope ? <Text style={styles.courseDetailText}>{ratingSlope}</Text> : null}
-    </View>
+    </Pressable>
   </View> : null;
   const identity = <View style={[styles.headerIdentity, atmosphericStats && styles.headerIdentityLive]}>
     {onNamePress
@@ -402,7 +433,13 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
           {atmosphericStats && <View onLayout={(event) => { const height = event.nativeEvent.layout.height; setTopHeight((old) => old === height ? old : height); }}>{playerHeader}</View>}
           {aboveScorecard}
           {atmosphericStats && !solo && roundTabs}
-          {atmosphericStats && cardPages.length > 1 && <View style={styles.statsTabs} accessibilityRole="tablist" accessibilityLabel="Round card sections">{cardPages.map(tab => <Pressable key={tab} accessibilityRole="tab" accessibilityState={{ selected: shownCardPage === tab }} onPress={() => setCardPage(tab)} style={styles.statsTab}><Text style={[styles.statsTabText, shownCardPage === tab && styles.statsTabTextOn]}>{tab}</Text><View style={[styles.statsTabLine, shownCardPage === tab && styles.statsTabLineOn]} /></Pressable>)}</View>}
+          {atmosphericStats && cardPages.length > 1 && <View style={styles.statsTabs} accessibilityRole="tablist" accessibilityLabel="Round card sections">{cardPages.map(tab => {
+            // Match, once chosen, shows a small "go there" arrow (owner 2026-12-24): tap Match again and the match slide-up comes up.
+            const goes = tab === "Match" && shownCardPage === "Match" && !!matchSheet;
+            return <Pressable key={tab} accessibilityRole="tab" accessibilityState={{ selected: shownCardPage === tab }} accessibilityHint={goes ? "Opens the match" : undefined}
+              onPress={() => goes ? setMatchOpen(true) : setCardPage(tab)} style={styles.statsTab}><View><Text style={[styles.statsTabText, shownCardPage === tab && styles.statsTabTextOn]}>{tab}</Text>
+              {/* Beside the word, not in line with it, so "Match" doesn't move when the arrow shows. */}
+              {goes && <View pointerEvents="none" style={styles.statsTabGo}><SymbolView name="arrow.up.right" size={10} weight="bold" tintColor={colors.avatarGold} /></View>}</View><View style={[styles.statsTabLine, shownCardPage === tab && styles.statsTabLineOn]} /></Pressable>; })}</View>}
           <GoldBox outline="none" corner={atmosphericStats ? 0 : undefined} style={[styles.scorecardBox, atmosphericStats && { paddingTop: 8 }]}>
             {(!atmosphericStats || shownCardPage === "Card") && <View onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); setCardHeight((old) => old === h ? old : h); }}>
             {(atmosphericStats || cardReaction) && <View style={styles.cardReaction}>
@@ -421,7 +458,7 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
             </>}
             </View>}
             {/* The Match page (owner 2026-12-24): the match's own card, exactly as tall as the Card page so nothing moves when you switch. */}
-            {atmosphericStats && shownCardPage === "Match" && <MatchScorecard height={cardHeight} card={matchView} names={matchNames} paint={matchPaint} mine={mySide} />}
+            {atmosphericStats && shownCardPage === "Match" && <MatchScorecard height={cardHeight} card={matchView} par={shownPar} names={matchNames} paint={matchPaint} mine={mySide} />}
             {atmosphericStats && shownCardPage === "Games" && skins && <View style={{ gap: 8 }}><Text style={styles.sectionTitle}>Skins</Text><Text style={styles.teamValue}>{skins.net ? "Net scoring" : "Gross scoring"}</Text></View>}
             {/* Comments attached to the card (owner 2026-12-13), every live round sheet. */}
             {atmosphericStats && headerContent ? <View style={styles.cardComments}>{headerContent}</View> : null}
@@ -442,6 +479,8 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
           </StatsSurface>
           {footer}
         </ScrollView>
+        {matchOpen && matchSheet}
+        {courseCardOpen && <CourseCardPopup courseRef={courseRefOf?.(selected) ?? null} course={shownCourseFull} tee={shownTee.tee ?? null} pars={shownPar} ratingSlope={ratingSlope || null} onClose={() => setCourseCardOpen(false)} />}
         {atmosphericStats && <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.pinnedHeader, { opacity: compactOpacity }]}>
           <GoldBox flushTop topGlow={false} outline="none" corner={0} style={styles.slimBox}>
             <View style={styles.slim}><Avatar name={name} photoUrl={avatarUrl} size={36} /><Text style={styles.slimName} numberOfLines={1}>{name}</Text>{compactStatus ? <Text style={styles.slimStatus} numberOfLines={1}>{compactStatus}</Text> : null}</View>
@@ -484,47 +523,68 @@ function StatsSurface({ atmospheric, children }: { atmospheric: boolean; childre
 /** Stats on with no stats yet (owner 2026-12-13): the rows still open, every hole blank. */
 /**
  * The Match page's card (owner 2026-12-24), `height` tall (the Card page's height, so switching pages moves nothing).
- * Each nine has four rows: Hole, the player's own side and its score on every hole, the match (a box in the color of the
- * side that is up, with how many up in gold; AS when level), then the other side. `card` null = this round has no match
- * for the player: the same boxes, empty.
+ * Each nine has five rows: Hole, Par, the player's own side and its score on every hole, the match (a box in the color of
+ * the side that is up, with how many up in gold; AS when level), then the other side. The two team names always show
+ * (Maroon and White until the trip names them), the player's team on top. `card` null = this round has no match for the
+ * player: the same boxes, empty. Tapping a team row or the Match row (either nine) opens who is playing who.
  */
-function MatchScorecard({ height, card, names, paint, mine }: { height: number; card: MatchCard | null; names: [string, string]; paint: [TeamPaint, TeamPaint]; mine: "left" | "right" }) {
+function MatchScorecard({ height, card, par, names, paint, mine }: { height: number; card: MatchCard | null; par: (number | null)[]; names: [string, string]; paint: [TeamPaint, TeamPaint]; mine: "left" | "right" }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const [versus, setVersus] = useState(false);
   const other = mine === "left" ? "right" : "left";
   const index = (side: "left" | "right") => side === "left" ? 0 : 1;
-  const total = (side: "left" | "right", start: number) => {
-    const scores = Array.from({ length: 9 }, (_, i) => card?.holes[start + i]?.[side] ?? null);
-    return scores.every((v) => v !== null) ? (scores as number[]).reduce((a, b) => a + b, 0) : null;
-  };
-  const sideRow = (side: "left" | "right", start: number) => <View style={[styles.scRow, styles.matchCardRow]}>
-    <Text style={[styles.scHead, { color: paint[index(side)].onDark }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{card ? names[index(side)] : ""}</Text>
-    {Array.from({ length: 9 }, (_, i) => <View key={i} style={styles.scCell}><Text style={styles.scText}>{card?.holes[start + i]?.[side] ?? ""}</Text></View>)}
-    <View style={[styles.scCell, styles.scTotal]}><Text style={[styles.scText, { fontFamily: fonts.bold }]}>{total(side, start) ?? ""}</Text></View>
-  </View>;
+  const sum = (values: (number | null)[]) => values.every((v) => v !== null) ? (values as number[]).reduce((a, b) => a + b, 0) : null;
+  const nineOf = <T,>(start: number, pick: (hole: number) => T) => Array.from({ length: 9 }, (_, i) => pick(start + i));
+  const open = card ? () => setVersus(true) : undefined;
+  const sideRow = (side: "left" | "right", start: number) => <Pressable accessibilityRole="button" accessibilityLabel={`${names[index(side)]}. Shows who is playing who.`} disabled={!open} onPress={open} style={[styles.scRow, styles.matchCardRow]}>
+    <Text style={[styles.scHead, { color: paint[index(side)].onDark }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{names[index(side)]}</Text>
+    {nineOf(start, (h) => <View key={h} style={styles.scCell}><Text style={styles.scText}>{card?.holes[h]?.[side] ?? ""}</Text></View>)}
+    <View style={[styles.scCell, styles.scTotal]}><Text style={[styles.scText, { fontFamily: fonts.bold }]}>{sum(nineOf(start, (h) => card?.holes[h]?.[side] ?? null)) ?? ""}</Text></View>
+  </Pressable>;
   const nine = (start: number) => <View style={{ flex: 1 }} accessibilityLabel={start === 0 ? "Front nine" : "Back nine"}>
     <View style={[styles.scRow, styles.matchCardRow]}>
       <Text style={styles.scHead}>Hole</Text>
-      {Array.from({ length: 9 }, (_, i) => <View key={i} style={styles.scCell}><Text style={[styles.scText, { color: colors.avatarGold, fontSize: 13 }]}>{start + i + 1}</Text></View>)}
+      {nineOf(start, (h) => <View key={h} style={styles.scCell}><Text style={[styles.scText, { color: colors.avatarGold, fontSize: 13 }]}>{h + 1}</Text></View>)}
       <View style={[styles.scCell, styles.scTotal]}><Text style={[styles.scText, { color: colors.avatarGold, fontSize: 13, fontFamily: fonts.bold }]}>{start === 0 ? "OUT" : "IN"}</Text></View>
     </View>
-    {sideRow(mine, start)}
     <View style={[styles.scRow, styles.matchCardRow]}>
+      <Text style={styles.scHead}>Par</Text>
+      {nineOf(start, (h) => <View key={h} style={styles.scCell}><Text style={[styles.scText, { color: cream(0.7) }]}>{par[h] ?? ""}</Text></View>)}
+      <View style={[styles.scCell, styles.scTotal]}><Text style={[styles.scText, { color: cream(0.7), fontFamily: fonts.bold }]}>{sum(nineOf(start, (h) => par[h] ?? null)) ?? ""}</Text></View>
+    </View>
+    {sideRow(mine, start)}
+    <Pressable accessibilityRole="button" accessibilityLabel="Match. Shows who is playing who." disabled={!open} onPress={open} style={[styles.scRow, styles.matchCardRow]}>
       <Text style={styles.scHead}>Match</Text>
-      {Array.from({ length: 9 }, (_, i) => {
-        const lead = card?.holes[start + i]?.lead ?? null;
+      {nineOf(start, (h) => {
+        const lead = card?.holes[h]?.lead ?? null;
         const up = lead === null || lead === 0 ? null : paint[lead > 0 ? 0 : 1];
-        return <View key={i} style={styles.scCell}>
+        return <View key={h} style={styles.scCell}>
           {lead !== null && <View style={[styles.matchUp, up && { backgroundColor: up.base }]} accessibilityLabel={lead === 0 ? "All square" : `${names[lead > 0 ? 0 : 1]} ${Math.abs(lead)} up`}>
             <Text style={up ? styles.matchUpText : styles.matchLevelText}>{lead === 0 ? "AS" : Math.abs(lead)}</Text>
           </View>}
         </View>;
       })}
       <View style={[styles.scCell, styles.scTotal]} />
-    </View>
+    </Pressable>
     {sideRow(other, start)}
   </View>;
-  return <View style={{ height, gap: 12 }} accessibilityLabel="Match scorecard">{nine(0)}{nine(9)}</View>;
+  // Who is playing who: each side's names one above the other, "Vs" between them, the player's side on the left. It sits
+  // over the card (not a second pop-up: the sheet is already one), and a tap anywhere closes it.
+  const people = (side: "left" | "right") => <View style={styles.versusSide}>
+    {(card?.[side] ?? []).map((golfer) => <Text key={golfer.name} style={[styles.versusName, { color: paint[index(side)].onDark }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{golfer.name}</Text>)}
+  </View>;
+  return <View style={{ height, gap: 12 }} accessibilityLabel="Match scorecard">
+    {nine(0)}{nine(9)}
+    {versus && card && <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setVersus(false)} style={[StyleSheet.absoluteFill, styles.versusOver]}>
+      <View style={styles.versusBox} accessibilityRole="summary">
+        <GlassBacking radius={22} />
+        {people(mine)}
+        <Text style={styles.versusVs}>Vs</Text>
+        {people(other)}
+      </View>
+    </Pressable>}
+  </View>;
 }
 
 const blankStats = (par: (number | null)[]): LiveRoundHole[] => par.map((p, i) => ({ hole: i + 1, par: p ?? 0, yards: null, strokes: null, putts: null, fairway: null, green: null }));
@@ -815,15 +875,24 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   statsTab: { flex: 1, height: 31, alignItems: "center", marginBottom: -2 },
   statsTabText: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 18, letterSpacing: 0.3, color: withAlpha(colors.white, 0.7) },
   statsTabTextOn: { color: colors.cream, textShadowColor: withAlpha(colors.cream, 0.55), textShadowRadius: 12, textShadowOffset: { width: 0, height: 0 } },
+  // The "go there" arrow just right of the chosen Match tab's word.
+  statsTabGo: { position: "absolute", left: "100%", top: 3, marginLeft: 4 },
   statsTabLine: { position: "absolute", left: 0, right: 0, bottom: 0, height: 2, backgroundColor: "transparent" },
   statsTabLineOn: { backgroundColor: colors.avatarGold },
   graphsEmpty: { marginHorizontal: gutter, marginBottom: 24, color: colors.wizardMuted, fontFamily: fonts.regular, fontSize: 14 },
   scRow: { flexDirection: "row", alignItems: "center", minHeight: 30 },
   // The Match page's rows share the Card page's height between them (four rows a nine instead of three).
   matchCardRow: { flex: 1, minHeight: 0 },
-  matchUp: { width: 22, height: 22, borderRadius: 5, alignItems: "center", justifyContent: "center" },
-  matchUpText: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 16, color: colors.gold, fontVariant: ["lining-nums", "tabular-nums"] },
-  matchLevelText: { fontFamily: fonts.semibold, fontSize: 10, lineHeight: 13, color: cream(0.6) },
+  matchUp: { width: 19, height: 19, borderRadius: 5, alignItems: "center", justifyContent: "center" },
+  matchUpText: { fontFamily: fonts.bold, fontSize: 12, lineHeight: 15, color: colors.gold, fontVariant: ["lining-nums", "tabular-nums"] },
+  matchLevelText: { fontFamily: fonts.semibold, fontSize: 9, lineHeight: 12, color: cream(0.6) },
+  // Who is playing who, over the Match card: a dimmed card and one rounded glass box in the middle.
+  versusOver: { alignItems: "center", justifyContent: "center", backgroundColor: withAlpha(colors.page, 0.55) },
+  versusBox: { flexDirection: "row", alignItems: "center", gap: 16, maxWidth: "92%", paddingVertical: 16, paddingHorizontal: 22, borderRadius: 22, overflow: "hidden",
+    backgroundColor: nativeGlass ? "transparent" : colors.page, borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.cream, 0.25) },
+  versusSide: { flexShrink: 1, alignItems: "center", gap: 4 },
+  versusName: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 22, textAlign: "center" },
+  versusVs: { fontFamily: fonts.italic, fontSize: 15, color: cream(0.7) },
   scHead: { width: 48, fontFamily: fonts.semibold, fontSize: 13, color: colors.white },
   scCell: { flex: 1, alignItems: "center", justifyContent: "center", minWidth: 0 },
   scTotal: { flex: 1.3 },

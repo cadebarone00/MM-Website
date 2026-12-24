@@ -42,7 +42,7 @@ import { Avatar } from "~/components/Avatar.tsx";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { GoldBox } from "./GoldBox.tsx";
 import { MatchSelectionBoard } from "./MatchSelectionBoard.tsx";
-import { TripPlayerCard, TripPlayerLive } from "./TripPlayerCard.tsx";
+import { TripPlayerCard, TripPlayerLive, setPlayerCardMatchSheet } from "./TripPlayerCard.tsx";
 import { TripGames, type TripGamesContext } from "./TripGames.tsx";
 import { sideGameOnRound, sideGamesOn } from "@/lib/platform/tripSideGames";
 import { TripMatchDetail } from "./TripMatchDetail.tsx";
@@ -958,6 +958,9 @@ export function MatchCardHalf({ side, align, leading }: { side: MatchCardSide; a
     </View>
   );
 }
+
+// The player round sheet's Match tab opens this same slide-up (tap Match twice): handed over here, since that file can't import this one back.
+setPlayerCardMatchSheet(MatchSheet);
 
 /** Keep selection above the round's planned and assigned match boxes. */
 function MatchDraftLine({ match, onOpen, onMock }: { match: GolfMatchPreview; onOpen?: () => void; onMock?: () => void }) {

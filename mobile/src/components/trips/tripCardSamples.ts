@@ -6,7 +6,13 @@ import type { TripPhase } from "../../lib/tripCardLayout.ts";
  * Pretend trips for Profile → Building blocks → Trip cards: one card for any mix of the switches (competition, team
  * format, Predict, trip state, info ready or not set yet), so every layout can be checked on the phone.
  */
-export type TripCardMix = { competition: CardCompetition; teamFormat: CardTeamFormat; predict: boolean; phase: TripPhase; ready: boolean };
+export type TripCardMix = { competition: CardCompetition; teamFormat: CardTeamFormat; predict: boolean; phase: TripPhase; ready: boolean;
+  /** My match on a 2 Teams card (owner 2026-12-24): a pair or singles, and how far along it is. Left out = a pair, not started. */
+  matchSides?: "pair" | "singles"; matchState?: MatchState };
+/** "vs": nothing but the names yet (what real trips show today). "tee": with its tee time. "live": being played, with its score. */
+export type MatchState = "vs" | "tee" | "live";
+export const MATCH_SIDES: ["pair" | "singles", string][] = [["pair", "Pair"], ["singles", "Singles"]];
+export const MATCH_STATES: [MatchState, string][] = [["vs", "Names only"], ["tee", "Tee time"], ["live", "Live score"]];
 
 export const COMPETITIONS: [CardCompetition, string][] = [["none", "None"], ["individual", "Individual"], ["team", "Team"], ["both", "Both"]];
 export const TEAM_FORMATS: CardTeamFormat[] = ["2 Teams", "Pairs", "3-Ball", "4-Ball"];
@@ -44,7 +50,9 @@ export function sampleTripCard(mix: TripCardMix): { trip: GolfTripSummary; info:
 
   const next = team && ready && !past
     ? teamFormat === "2 Teams"
-      ? { label: `Next Match · R${started ? 3 : 1} · Dunes Club · Fourball`, mine: ["Cade Barone", "Cam Latto"], theirs: ["Mike Chen", "Jake Parker"], chance: chance(0.58) }
+      ? { label: `Next Match · R${started ? 3 : 1} · Dunes Club · Fourball`, format: mix.matchSides === "singles" ? "Singles" : "Fourball",
+        mine: mix.matchSides === "singles" ? ["Cade Barone"] : ["Cade Barone", "Cam Latto"], theirs: mix.matchSides === "singles" ? ["Mike Chen"] : ["Mike Chen", "Jake Parker"], chance: chance(0.58),
+        ...(mix.matchState === "tee" || mix.matchState === "live" ? { teeTime: "8:10 AM" } : {}), ...(mix.matchState === "live" ? { score: "2 UP" } : {}) }
       : { label: `Next Round · R${started ? 3 : 1} · Ocean Course${g!.theirs.length ? " · Fourball" : ""}`, mine: g!.mine, theirs: g!.theirs, chance: g!.theirs.length ? chance(0.52) : null }
     : null;
 

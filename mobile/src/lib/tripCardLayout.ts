@@ -27,7 +27,8 @@ export type CardLine =
 export const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
 const pts = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 /** One first name, or a pair's first names stacked (one on top of the other). */
-const side = (names: string[]) => (names.length > 1 ? names.map((n) => n.split(/\s+/)[0]) : names.map((n) => n.split(/\s+/)[0]).join(""));
+/** A match side as its match box names it: one name, or a pair's names stacked. */
+const boxNames = (names: string[]) => (names.length > 1 ? names : names[0] ?? "");
 const underPar = (score: string) => /^[−-]/.test(score.trim());
 
 /** Row 2: where · format, plus my individual place on a Both trip. */
@@ -69,16 +70,18 @@ export function cardLines(info: TripCardInfo | undefined, phase: TripPhase): Car
     if (info.predict) lines.push({ kind: "odds", left: "My team", right: "", chance: g?.chance ?? null, label: "chance my team wins the trip", twoSided: false });
   }
 
-  // A finished trip has no next match.
+  // A finished trip has no match to show.
   if (phase !== "past") {
     const next = info.next;
     const grouped = info.teamFormat !== null && info.teamFormat !== "2 Teams";
-    lines.push({ kind: "label", text: next?.label ?? (grouped ? "Next Round" : "Next Match") });
+    // My match, as a snapshot of its match box (owner 2026-12-24): over it the format and the tee time (no "Next Match",
+    // round or match number); then each side's names as the box has them (a pair's one on top of the other) with "vs"
+    // between them, or the score while it's being played. The tee time and the score wait on the server sending them.
+    lines.push({ kind: "label", text: next ? [next.format, next.teeTime].filter(Boolean).join("  ") || "My Match" : grouped ? "Next Round" : "My Match" });
     if (!next) lines.push({ kind: "note", text: grouped ? "Rounds not set yet" : "Matches not set yet" });
-    else if (info.predict && next.theirs.length) lines.push({ kind: "odds", left: side(next.mine), right: side(next.theirs), chance: next.chance, rightChance: next.rightChance ?? null, label: "chance I win my next match", twoSided: true });
-    else if (next.theirs.length) lines.push({ kind: "versus", left: side(next.mine), middle: "vs", right: side(next.theirs) });
+    else if (next.theirs.length) lines.push({ kind: "versus", left: boxNames(next.mine), middle: next.score || "vs", right: boxNames(next.theirs) });
     // A 3-Ball / 4-Ball round has no one-on-one opponent: my group's names in a line.
-    else lines.push({ kind: "versus", left: next.mine.map((n) => n.split(/\s+/)[0]).join(" · "), middle: "", right: "" });
+    else lines.push({ kind: "versus", left: next.mine.map((n) => n.split(/\s+/)[0]).join("  "), middle: "", right: "" });
   }
   return lines;
 }

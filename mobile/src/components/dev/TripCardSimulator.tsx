@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "~/components/Text.tsx";
 import { TripCard } from "~/components/trips/TripCard.tsx";
-import { COMPETITIONS, PHASES, sampleTripCard, TEAM_FORMATS, type TripCardMix } from "~/components/trips/tripCardSamples.ts";
+import { COMPETITIONS, MATCH_SIDES, MATCH_STATES, PHASES, sampleTripCard, TEAM_FORMATS, type TripCardMix } from "~/components/trips/tripCardSamples.ts";
 import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
 
 /**
@@ -22,6 +22,11 @@ export function TripCardSimulator() {
       <Chips label="Predict" items={[[true, "On"], [false, "Off"]]} value={mix.predict} onChange={(predict) => set({ predict })} />
       <Chips label="Trip" items={PHASES} value={mix.phase} onChange={(phase) => set({ phase })} />
       <Chips label="Teams / matches / scores" items={[[true, "Set"], [false, "Not set yet"]]} value={mix.ready} onChange={(ready) => set({ ready })} />
+      {/* My match on a 2 Teams card (owner 2026-12-24). "Tee time" and "Live score" show what the card will look like once the server sends them. */}
+      {team && mix.teamFormat === "2 Teams" && mix.ready && mix.phase !== "past" && <>
+        <Chips label="My match" items={MATCH_SIDES} value={mix.matchSides ?? "pair"} onChange={(matchSides) => set({ matchSides })} />
+        <Chips label="Match shows" items={MATCH_STATES} value={mix.matchState ?? "vs"} onChange={(matchState) => set({ matchState })} />
+      </>}
       <View style={styles.page}>
         <TripCard trip={trip} phase={mix.phase} info={info} onPress={() => {}} />
       </View>

@@ -219,8 +219,9 @@ const styles = StyleSheet.create({
   finalScore: { fontFamily: fonts.bold, fontSize: 20, fontVariant: ["tabular-nums"] },
   finalLost: { opacity: 0.55 },
   pointsBox: { width: 34, justifyContent: "center" },
-  projSide: { flexDirection: "row", alignItems: "baseline", gap: 5 },
-  projSideRight: { flexDirection: "row-reverse" },
+  // The Proj number sits close to the odds bar (owner 2026-12-24): 3pt from it, not the row's usual 8.
+  projSide: { flexDirection: "row", alignItems: "baseline", gap: 7, marginRight: -5 },
+  projSideRight: { flexDirection: "row-reverse", marginRight: 0, marginLeft: -5 },
   // Gold and a little smaller than the points (owner 2026-12-21: 17 → 14).
   proj: { fontFamily: fonts.semibold, fontSize: 11, color: colors.tripGold, fontVariant: ["tabular-nums"] },
   sideBox: { width: 78, justifyContent: "center" },
