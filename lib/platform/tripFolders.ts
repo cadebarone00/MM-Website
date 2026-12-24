@@ -1,4 +1,4 @@
-import type { GolfTripSummary } from "./golfTripCreate";
+import { tripDateRange, type GolfTripSummary } from "./golfTripCreate";
 
 /**
  * Trip folders (docs/superpowers/specs/2026-12-23-trip-folders-editions-design.md): a yearly trip is one folder of
@@ -96,4 +96,16 @@ export function recordSeries(trips: GolfTripSummary[], today: string): { key: st
 /** Trip History → Add a past trip: my Archive editions (finished or retired) not already in this folder, newest first. */
 export function canAddList(myTrips: GolfTripSummary[], folderId: string, today: string): GolfTripSummary[] {
   return archiveEditions(myTrips, today).filter((t) => (t.folderId ?? t.id) !== folderId);
+}
+
+/** One box on Trip Settings → Archive (owner 2026-12-23): the edition name (else its year), where and when. */
+export type ArchiveBox = { id: string; name: string; title: string; place: string; dates: string; current: boolean; deleted: boolean };
+
+/** Every edition in the folder as Archive boxes, newest start first. Current = the front edition. */
+export function archiveBoxes(editions: GolfTripSummary[], today: string): ArchiveBox[] {
+  const front = frontEdition(editions, today);
+  return [...editions].sort((a, b) => b.startDate.localeCompare(a.startDate)).map((t) => ({
+    id: t.id, name: t.name, title: t.editionName?.trim() || t.startDate.slice(0, 4), place: t.destination?.trim() ?? "",
+    dates: tripDateRange(t.startDate, t.endDate), current: t.id === front?.id, deleted: !!t.retiredAt,
+  }));
 }

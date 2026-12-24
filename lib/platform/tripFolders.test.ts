@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { archiveEditions, frontEdition, groupFolders, tripsPageFolders } from "./tripFolders.ts";
+import { archiveBoxes, archiveEditions, frontEdition, groupFolders, tripsPageFolders } from "./tripFolders.ts";
 import type { GolfTripSummary } from "./golfTripCreate.ts";
 
 const trip = (id: string, startDate: string, endDate: string, extra: Partial<GolfTripSummary> = {}): GolfTripSummary => ({
@@ -99,4 +99,24 @@ test("add a past trip: only my finished or retired trips that are not already in
     trip("now", "2027-01-06", "2027-01-09", { folderId: "w" }),
   ];
   assert.deepEqual(canAddList(mine, "mm", today).map((t) => t.id), ["gone", "done"]);
+});
+
+test("archive boxes: newest first, Current on the front edition, Deleted on a retired one", () => {
+  const boxes = archiveBoxes([y24, y27, { ...y26, retiredAt: "x" }], today);
+  assert.deepEqual(boxes.map((b) => b.id), ["2027", "2026", "2024"]);
+  assert.deepEqual(boxes.map((b) => b.current), [true, false, false]);
+  assert.deepEqual(boxes.map((b) => b.deleted), [false, true, false]);
+});
+test("archive boxes: title = edition name, else the start year; place and dates for the small lines", () => {
+  const [box] = archiveBoxes([{ ...y27, editionName: null, destination: "Palm Springs, CA" }], today);
+  assert.equal(box.title, "2027");
+  assert.equal(box.place, "Palm Springs, CA");
+  assert.equal(box.dates, "Jan 6 – 9, 2027");
+  assert.equal(archiveBoxes([{ ...y27, editionName: "  Year Three " }], today)[0].title, "Year Three");
+  assert.equal(archiveBoxes([y27], today)[0].place, "");
+});
+test("archive boxes: a brand-new trip is one box, and it is Current", () => {
+  const boxes = archiveBoxes([y28], today);
+  assert.equal(boxes.length, 1);
+  assert.equal(boxes[0].current, true);
 });
