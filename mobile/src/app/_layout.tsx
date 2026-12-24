@@ -84,6 +84,7 @@ function Screens() {
           {/* Golf Trips (project_specs.md "Expo app Step 2", part 2a). */}
           <Stack.Screen name="trips/join" />
           <Stack.Screen name="trips/lobby" />
+          <Stack.Screen name="trips/edit-results" />
           <Stack.Screen name="trips/claim" />
           <Stack.Screen name="trips/invite" />
           <Stack.Screen name="trips/[id]" />
