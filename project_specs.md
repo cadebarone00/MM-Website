@@ -14426,3 +14426,8 @@ Owner approved: independent trip research, no trip creation or onboarding requir
 **Side:** App + Server
 
 A yearly trip becomes one folder (for example "The Maroon Masters") holding its editions (2024, 2026, 2027), like a dynasty league's seasons. The Trips page card is the folder, with today's look, showing the front edition: live, then upcoming, then the latest Final. The organizer creates the next edition and can move trips from their Archive into the folder's Trip History and back out. You only see the editions you played. Trip name = folder name; new Edition name setting. Delete becomes Retire: the edition leaves Trips and stays read-only in every member's Archive, never erased. Full design: docs/superpowers/specs/2026-12-23-trip-folders-editions-design.md. Replaces the name-matching series in "Trips screen: Trip Archive with trip series" once built.
+
+## Trip Settings edition line + Archive page redo (2026-12-23) — APPROVED by owner
+**Side:** App + Server (import route only)
+
+Trip Settings top shows the edition (e.g. "2027") under the trip name; the Edit pop-up gets an Edition field between Name and Location (saved by Save). Trip Settings → Archive becomes: folder name centered at top, one box per edition newest first (tap opens it, long-press removes, organizer), and two fixed bottom buttons for the organizer: Create Future Trip (top) and Import Old Trip (menu: Import with scores = the Import past trip form, landing in this folder; Already in the app = pick from Trip Archive). The Edition name box, Remove buttons and old pastTrips list go away. No SQL. Full design: docs/superpowers/specs/2026-12-23-trip-archive-page-design.md.
