@@ -47,7 +47,7 @@ Source: owner's phone notes (2026-12-21) + launch blockers found in the repo.
 
 ### A5. Release machinery
 - [x] **Release notes, automatic** (2026-12-21): every Expo build lands in HQ → Releases with its changes since the last build; tick up to 5 lines for players' one-time What's new. Owner setup: run `supabase/app_releases.sql`, Vercel `EAS_WEBHOOK_SECRET` + `GITHUB_RELEASES_TOKEN`, then `eas webhook:create` (see project_specs.md "Releases")
-- [ ] Run the waiting SQL files in prod (list them before the build)
+- [x] Run the waiting SQL files in prod (2026-12-24: Batches 1-4 run + confirmed by the install check; see docs/prod-sql-status-2026-12-23.md. Still due later: signup_gate_apple_google before the Apple/Google build, and the other session's round_follows_likes + golf_trip_import_round_edits)
 - [ ] Deploy the website, then one TestFlight build, then a two-phone test
 - [ ] App Store Connect listing: screenshots, description, privacy answers, demo login for Apple's reviewer, support URL (owner + Cam; Claude walks you through it)
 

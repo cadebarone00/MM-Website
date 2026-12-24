@@ -165,3 +165,13 @@ The second check confirmed most "can't tell" files are live. What's NOT live and
 **Skip:** maroon_theme_colors (old founding-tournament colour), golf_trip_score_consistency (covered by #15), every *_rollback / public_read_model_* file, live_hole_submissions, account_activation_enforcement, golf_trip_score_overrides, refund_unsettleable_mm_coin_bets. Partials join_codes / golf_trip_join_links / schema.sql are fine as they are (their missing pieces were removed on purpose).
 
 **Owner answers (2026-12-23):** skip scoring_profile_atomic.sql (a profile-copy hiccup must never block a card submit); balata_hq_phase2.sql waits until after the App Store submission. Batch 1 handed to the owner as one paste (out/sql-batch-1.sql).
+
+## DONE (2026-12-24): all four batches run and confirmed
+
+The owner ran Batch 1 to Batch 4 in Supabase (after a backup on 2026-12-24 at 8:44). A fresh install check confirms every file in them is installed. trip_folders.sql (the other session) ran before Batch 2, so golf_trip_co_organizer_powers.sql ran after it, as required.
+
+Still missing on purpose:
+- live_hole_submissions, account_activation_enforcement, golf_trip_score_overrides: retired or unused, never run.
+- balata_hq_phase2: after the App Store submission (owner).
+- round_follows_likes and golf_trip_import_round_edits: the other session's newest work; it says when they're due.
+- signup_gate_apple_google: right before the Apple/Google sign-in TestFlight build.
