@@ -29,8 +29,12 @@ export type LiveSim = { kind: LiveRoundKind; mode: Mode; state: SimSheetState; f
   /** true = My Friends list is the made-up golfers (so LIVE / FINAL order shows); off = my real friends. */ fakeFriends?: boolean;
   /** Round sheet top bar (owner 2026-12-23): Like + Follow Round as the sim sets them; "off" = not switched on yet (503). */
   social?: SimSocial | "off" };
-export type SimSocial = Omit<RoundSocial, "mine">;
+export type SimSocial = Omit<RoundSocial, "mine" | "privateRound">;
 let social: SimSocial | "off" = "off";
+/** Who the made-up round was sent to (the paper plane): each person counts once. */
+let sentTo = new Set<string>();
+/** A made-up friend who can't see the round, so the "couldn't see" toast shows (owner rule: every state gets a sim). */
+export const SIM_CANT_SEE = "00000000-0000-4000-8000-00000000dead";
 const SIM_ME = "00000000-0000-4000-8000-0000000000ee";
 type SimComment = { id: string; author: string; name: string; body: string; at: string; phase: CommentPhase | null; hole: number | null };
 let reactions: { target: string; reactor: string; emoji: string }[] = [];
@@ -81,7 +85,10 @@ export function startMockLiveRounds(options: LiveSim): void {
   // Fresh sample comments when the simulator opens, when its Comments pick changes, and when the round goes live ↔ final.
   const fresh = !sim || sim.commentsMix !== options.commentsMix || (sim.mode === "final") !== (options.mode === "final");
   sim = { ...options }; watchCalls = 0;
-  social = options.social === undefined ? { phase: options.mode === "final" ? "after" : "live", signedIn: true, likes: 12, liked: false, follows: 8, following: false } : options.social === "off" ? "off" : { ...options.social };
+  const nextSocial: SimSocial | "off" = options.social === undefined ? { phase: options.mode === "final" ? "after" : "live", signedIn: true, likes: 12, liked: false, follows: 8, following: false, sends: 0 } : options.social === "off" ? "off" : { ...options.social };
+  // A new starting count from the sim's controls resets who it was sent to.
+  if (nextSocial === "off" || social === "off" || nextSocial.sends !== social.sends) sentTo = new Set();
+  social = nextSocial;
   if (fresh) seedEngagement();
 }
 export function stopMockLiveRounds(): void { sim = null; }
@@ -178,6 +185,15 @@ export function mockLiveRoundReply(path: string, method: string): Reply | null {
     return json(200, { ok: true, data: { roundId: post[1], ownerId: SIM_PLAYER.id, key: `saved:${post[1]}`, isOwner: golfer, ...saved } });
   }
 
+  // Send in Messages (owner 2026-12-24): three made-up recent chats for the picker, only with the made-up friends on.
+  if (route === "/api/app/messages" && sim.fakeFriends && new URLSearchParams(query).get("box") === "inbox") {
+    const chat = (id: string, name: string, username: string, mins: number) => ({ other: { id, name, username, photoUrl: null }, box: "inbox",
+      lastText: "See you on the first tee", lastAt: new Date(Date.now() - mins * 60_000).toISOString(), lastFromMe: false, unread: false });
+    return json(200, { ok: true, data: { threads: [chat(SIM_FRIEND.id, SIM_FRIEND.name, SIM_FRIEND.username, 5),
+      chat("00000000-0000-4000-8000-00000000a002", "Ben Ortiz", "simben", 60), chat("00000000-0000-4000-8000-00000000a004", "Jess Hale", "simjess", 600)],
+      counts: { unread: 0, requests: 0 }, signalChannel: null } });
+  }
+
   if (route === "/api/app/profile") {
     const params = new URLSearchParams(query);
     // My Friends list (spec 2026-12-07 live final day status): the two made-up golfers + a few who aren't playing, A–Z,
@@ -186,7 +202,9 @@ export function mockLiveRoundReply(path: string, method: string): Reply | null {
       const person = (id: string, name: string, username: string) => ({ id, name, username, photoUrl: null, tripMate: false });
       const list = [person(SIM_PLAYER.id, SIM_PLAYER.name, SIM_PLAYER.username), person(SIM_FRIEND.id, SIM_FRIEND.name, SIM_FRIEND.username),
         person("00000000-0000-4000-8000-00000000a001", "Alex Moore", "simalex"), person("00000000-0000-4000-8000-00000000a002", "Ben Ortiz", "simben"),
-        person("00000000-0000-4000-8000-00000000a003", "Drew Park", "simdrew")].sort((a, b) => a.name.localeCompare(b.name));
+        person("00000000-0000-4000-8000-00000000a003", "Drew Park", "simdrew"),
+        // Can't see the round (Send in Messages sim, owner 2026-12-24): picking them shows "1 couldn't see this round".
+        person(SIM_CANT_SEE, "Pat Lane", "simpat")].sort((a, b) => a.name.localeCompare(b.name));
       return json(200, { ok: true, data: { status: "ok", friends: list } });
     }
     const who = [SIM_PLAYER, SIM_FRIEND].find((p) => p.username === params.get("username"));
@@ -224,6 +242,18 @@ export function mockLiveRoundWrite(path: string, method: string, body: unknown):
   const socialFor = /^\/api\/app\/live-rounds\/([^/]+)\/social$/.exec(path.split("?")[0]);
   if (socialFor && (socialFor[1] === SIM_PLAYER.id || socialFor[1] === SIM_FRIEND.id)) {
     if (social === "off") return json(503, { ok: false, code: "not_installed", error: "Likes and follows aren't switched on yet." });
+    if ((body as { action?: unknown } | null)?.action === "send") {
+      if (!social.signedIn) return json(401, { ok: false, code: "signed_out", error: "Create an account to send." });
+      const to = (body as { to?: unknown }).to;
+      if (!Array.isArray(to) || !to.length) return json(400, { ok: false, error: "Bad request." });
+      let sent = 0; let leftOut = 0;
+      for (const id of to as string[]) {
+        if (id === SIM_CANT_SEE) { leftOut++; continue; }
+        sent++;
+        if (!sentTo.has(id)) { sentTo.add(id); social = { ...social, sends: social.sends + 1 }; }
+      }
+      return json(200, { ok: true, data: { sent, leftOut, social: simSocialState() } });
+    }
     const action = parseSocialAction((body as { action?: unknown } | null)?.action);
     if (!action) return json(400, { ok: false, error: "Bad request." });
     if (!social.signedIn) return json(401, { ok: false, code: "signed_out", error: action.endsWith("like") ? "Create an account to like." : "Create an account to follow." });
@@ -257,9 +287,9 @@ export function mockLiveRoundWrite(path: string, method: string, body: unknown):
 
 /** The made-up round's Like / Follow state for whoever the sim says I am. */
 function simSocialState(): RoundSocial {
-  const s = social === "off" ? { phase: "live" as const, signedIn: true, likes: 0, liked: false, follows: 0, following: false } : social;
+  const s = social === "off" ? { phase: "live" as const, signedIn: true, likes: 0, liked: false, follows: 0, following: false, sends: 0 } : social;
   const mine = (sim?.viewer ?? "friend") === "golfer";
-  return { ...s, mine, liked: mine ? false : s.liked, following: mine ? false : s.following };
+  return { ...s, mine, liked: mine ? false : s.liked, following: mine ? false : s.following, privateRound: false };
 }
 const SIM_NAMES = ["Cam Latto", "Jack Reed", "Luke Hart", "Sam Cole", "Owen Pike", "Max Dunn", "Ben Ivey", "Eli Shaw"];
 /** N made-up people for the Liked by / Followers list; me first when I'm in it. */

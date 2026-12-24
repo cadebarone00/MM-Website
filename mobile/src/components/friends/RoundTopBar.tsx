@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { SymbolView } from "expo-symbols";
+import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { Text } from "~/components/Text.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
@@ -12,23 +13,25 @@ import { followLabel, type SocialList, type SocialPerson } from "@/lib/platform/
 import { SHARE_ICON, shareLink } from "~/lib/shareLink.ts";
 import { shareUrl } from "~/lib/api.ts";
 import { useRoundSocial } from "~/lib/useRoundSocial.ts";
-import { colors, fonts, gutter, minTap, radius } from "~/lib/theme.ts";
+import { SendRoundSheet } from "~/components/friends/SendRoundSheet.tsx";
+import { colors, fonts, gutter, minTap } from "~/lib/theme.ts";
 
 /**
- * The round sheet's top bar (owner 2026-12-23, docs/superpowers/specs/2026-12-23-round-sheet-share-follow-like-design.md):
- *   golfer, live:   [♥ 12]          [Followers 8] [Share] [⚙]
- *   golfer, after:  [♥ 12]           [Followed 8] [Share] [⚙]
- *   watcher, live:  [♥ 12]       [Follow Round 8] [Share]
- *   watcher, after: [♥ 12]           [Followed 8] [Share]
+ * The round sheet's Like / Follow / Share row (owner 2026-12-23, docs/superpowers/specs/2026-12-23-round-sheet-share-follow-like-design.md).
+ * It sits on the "Comments 3" row in the scorecard box (owner 2026-12-24); the gear stays at the top right of the sheet.
+ *   golfer, live:   [♥ 12] [Followers 8]                [Share]
+ *   golfer, after:  [♥ 12] [Followed 8]                 [Share]
+ *   watcher, live:  [Follow 8] [♥ 12] [Share]
+ *   watcher, after: [♥ 12] [Followed 8]                 [Share]
  * Tap a number → who. After the round a follower can remove themselves from Followed. Not switched on yet / not allowed
  * → Share (+ gear) only. Fixed sizes: nothing moves as counts or states change.
  */
-type Open = { list: SocialList; title: string } | null;
+type Open = { list: SocialList; title: string } | { list: "send" } | null;
 
-export function useRoundTopBar({ profileId, roundKey, username, name, live, gear }: {
+export function useRoundTopBar({ profileId, roundKey, username, name, live }: {
   profileId: string; roundKey: string | null; username: string | null; name: string;
-  /** Live round → share the live link; a saved round → their profile. */ live: boolean; gear?: ReactNode;
-}): { topBar: ReactNode; innerSheet: ReactNode | null } {
+  /** Live round → share the live link; a saved round → their profile. */ live: boolean;
+}): { socialRow: ReactNode; innerSheet: ReactNode | null } {
   const controls = useRoundSocial(profileId, roundKey);
   const { social } = controls;
   const [open, setOpen] = useState<Open>(null);
@@ -37,50 +40,71 @@ export function useRoundTopBar({ profileId, roundKey, username, name, live, gear
   const share = username ? () => void shareLink({ url: shareUrl(live ? `/profile/${username}/live` : `/profile/${username}`), text: `${name}'s round on Balata` })
     .then((ok) => { if (!ok) showToast("Couldn't share. Try again."); }) : null;
 
-  const left = <View style={styles.likeSlot}>
-    {ready && <>
-      <Pressable accessibilityRole="button" accessibilityLabel={ready.liked ? "Unlike" : "Like"} accessibilityState={{ selected: ready.liked }} disabled={ready.mine}
-        onPress={controls.toggleLike} hitSlop={6} style={({ pressed }) => [styles.heart, pressed && styles.pressed]}>
-        <SymbolView name={ready.liked ? "heart.fill" : "heart"} size={22} tintColor={ready.liked ? colors.goldBright : colors.white} />
-      </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${ready.likes} likes. See who liked it`} disabled={ready.likes === 0}
-        onPress={() => setOpen({ list: "likes", title: "Liked by" })} hitSlop={6} style={({ pressed }) => [styles.countTouch, pressed && styles.pressed]}>
-        <Text style={styles.count}>{followCountLabel(ready.likes)}</Text>
-      </Pressable>
-    </>}
-  </View>;
-
+  // Every count shows, 0 included (owner 2026-12-24).
+  const count = (n: number) => n > 0 ? followCountLabel(n) : "0";
+  // A light tap on the phone when you like or follow (owner 2026-12-24).
+  const tapFeel = () => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); };
+  // Follow, then Like, then Share, all on the right of the Comments row (owner 2026-12-24). Each number sits the same
+  // distance from its word / heart. Right-aligned, so a word changing (Follow → Following) never moves what's right of it.
   const label = ready ? followLabel(ready) : "";
-  // Watcher, live: the label toggles, the number opens the list. Golfer or after the round: the whole pill opens the list.
+  // Watcher, live: the word toggles, the number opens the list. Golfer or after the round: the word opens the list too.
   const toggles = !!ready && !ready.mine && ready.phase === "live";
-  const filled = !!ready && toggles && ready.following;
-  const follow = ready && <View style={[styles.pill, filled && styles.pillFilled]}>
+  const follow = ready && <View style={styles.pair}>
     <Pressable accessibilityRole="button" accessibilityState={toggles ? { selected: ready.following } : undefined}
       accessibilityLabel={toggles ? label : `${label}. See who`}
-      onPress={toggles ? controls.toggleFollow : () => setOpen({ list: "follows", title: label })} hitSlop={4} style={({ pressed }) => [styles.pillPart, pressed && styles.pressed]}>
-      <Text style={[styles.pillText, filled && styles.pillTextFilled]}>{label}</Text>
+      onPress={toggles ? () => { tapFeel(); controls.toggleFollow(); } : () => setOpen({ list: "follows", title: label })} hitSlop={10} style={({ pressed }) => pressed && styles.pressed}>
+      <Text style={styles.word} numberOfLines={1}>{label}</Text>
     </Pressable>
-    {ready.follows > 0 && <Pressable accessibilityRole="button" accessibilityLabel={`${ready.follows} following. See who`}
-      onPress={() => setOpen({ list: "follows", title: ready.phase === "after" ? "Followed" : "Followers" })} hitSlop={4} style={({ pressed }) => [styles.pillPart, styles.pillCount, pressed && styles.pressed]}>
-      <Text style={[styles.pillText, filled && styles.pillTextFilled]}>{followCountLabel(ready.follows)}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${ready.follows} following. See who`} disabled={ready.follows === 0}
+      onPress={() => setOpen({ list: "follows", title: ready.phase === "after" ? "Followed" : "Followers" })} hitSlop={10} style={({ pressed }) => pressed && styles.pressed}>
+      <Text style={styles.count} numberOfLines={1}>{count(ready.follows)}</Text>
+    </Pressable>
+  </View>;
+
+  const like = ready && <View style={styles.pair}>
+    <Pressable accessibilityRole="button" accessibilityLabel={ready.liked ? "Unlike" : "Like"} accessibilityState={{ selected: ready.liked }} disabled={ready.mine}
+      onPress={() => { tapFeel(); controls.toggleLike(); }} hitSlop={10} style={({ pressed }) => pressed && styles.pressed}>
+      <SymbolView name={ready.liked ? "heart.fill" : "heart"} size={21} tintColor={ready.liked ? colors.goldBright : colors.white} />
+    </Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${ready.likes} likes. See who liked it`} disabled={ready.likes === 0}
+      onPress={() => setOpen({ list: "likes", title: "Liked by" })} hitSlop={10} style={({ pressed }) => pressed && styles.pressed}>
+      <Text style={styles.count} numberOfLines={1}>{count(ready.likes)}</Text>
+    </Pressable>
+  </View>;
+
+  // Send in Messages, the paper plane (owner 2026-12-24): left of the outside Share, with how many people it went to.
+  // A Private round can't be sent (only its golfer sees it), so no plane.
+  // A trip round that hasn't started: the plane shows greyed out (owner 2026-12-24), no score for a card yet.
+  const waiting = !!ready?.upcoming;
+  const plane = ready && !ready.privateRound && <View style={[styles.pair, waiting && styles.greyed]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={waiting ? "Send in Messages. Opens when the round starts" : `Send in Messages. Sent to ${ready.sends}`}
+      accessibilityState={{ disabled: waiting }}
+      onPress={() => {
+        if (waiting) { showToast("You can send it once the round starts."); return; }
+        if (!ready.signedIn) { showToast("Create an account to send."); return; }
+        setOpen({ list: "send" });
+      }} hitSlop={10} style={({ pressed }) => [styles.pair, pressed && !waiting && styles.pressed]}>
+      <SymbolView name="paperplane" size={21} tintColor={colors.white} />
+      <Text style={styles.count} numberOfLines={1}>{count(ready.sends)}</Text>
+    </Pressable>
+  </View>;
+
+  // Always the same height, so nothing below jumps while likes load.
+  const socialRow = <View style={styles.bar}>
+    <View style={{ flex: 1 }} />
+    {follow}
+    {like}
+    {plane}
+    {share && <Pressable accessibilityRole="button" accessibilityLabel="Share outside Balata" onPress={share} hitSlop={10} style={({ pressed }) => pressed && styles.pressed}>
+      <SymbolView name={SHARE_ICON} size={24} tintColor={colors.goldBright} />
     </Pressable>}
   </View>;
 
-  const topBar = <View style={styles.bar} pointerEvents="box-none">
-    {left}
-    <View style={styles.right}>
-      {follow}
-      {share && <Pressable accessibilityRole="button" accessibilityLabel="Share" onPress={share} style={({ pressed }) => [styles.icon, pressed && styles.pressed]}>
-        <SymbolView name={SHARE_ICON} size={20} tintColor={colors.goldBright} />
-      </Pressable>}
-      {gear}
-    </View>
-  </View>;
-
-  const innerSheet = open && ready ? <RoundPeopleSheet title={open.title} load={() => controls.people(open.list)}
+  const innerSheet = open?.list === "send" ? <SendRoundSheet onSend={controls.send} onClose={() => setOpen(null)} />
+    : open && ready ? <RoundPeopleSheet title={open.title} load={() => controls.people(open.list)}
     canRemoveMe={open.list === "follows" && ready.phase === "after" && !ready.mine && ready.following}
     onRemoveMe={() => { controls.removeMe(); setOpen(null); }} onClose={() => setOpen(null)} /> : null;
-  return { topBar, innerSheet };
+  return { socialRow, innerSheet };
 }
 
 /** Liked by / Followers / Followed: newest first, tap someone → their profile; "Remove me" beside the title after the round if I followed. */
@@ -95,7 +119,7 @@ export function RoundPeopleSheet({ title, load, canRemoveMe, onRemoveMe, onClose
     <SlideUp onClose={onClose}>
       <View style={styles.head}>
         <Text style={styles.title} accessibilityRole="header">{title}</Text>
-        {canRemoveMe && <Pressable accessibilityRole="button" onPress={onRemoveMe} hitSlop={6} style={({ pressed }) => [styles.remove, pressed && styles.pressed]}>
+        {canRemoveMe && <Pressable accessibilityRole="button" onPress={onRemoveMe} hitSlop={8} style={({ pressed }) => [styles.remove, pressed && styles.pressed]}>
           <Text style={styles.removeText}>Remove me</Text>
         </Pressable>}
       </View>
@@ -120,21 +144,17 @@ export function RoundPeopleSheet({ title, load, canRemoveMe, onRemoveMe, onClose
   );
 }
 
+const ROW = 28;
 const styles = StyleSheet.create({
-  bar: { position: "absolute", top: 4, left: 12, right: 12, zIndex: 2, height: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  likeSlot: { width: 96, height: 44, flexDirection: "row", alignItems: "center" },
-  heart: { width: 36, height: 44, alignItems: "center", justifyContent: "center" },
-  countTouch: { minWidth: 44, height: 44, justifyContent: "center" },
+  // The heart and the Share icon line up 16 from the sheet edges (their touch areas reach past the icons).
+  // On the Comments row (owner 2026-12-24): fills the rest of it, Share at the far right on the box's 16pt edge.
+  bar: { flex: 1, minWidth: 0, height: ROW, flexDirection: "row", alignItems: "center", gap: 18 },
+  pair: { flexDirection: "row", alignItems: "center", gap: 6 },
+  // The Comments word and its number use these same two styles (LiveEngagement.tsx boxTitle / boxCount).
+  word: { fontFamily: fonts.bold, fontSize: 15, color: colors.goldBright },
   count: { fontFamily: fonts.semibold, fontSize: 15, color: colors.white },
-  right: { flexDirection: "row", alignItems: "center", gap: 4 },
-  pill: { height: 36, flexDirection: "row", alignItems: "center", borderRadius: radius.pill, borderWidth: 1, borderColor: colors.goldBright, marginRight: 4 },
-  pillFilled: { backgroundColor: colors.goldBright },
-  pillPart: { height: 36, paddingHorizontal: 12, justifyContent: "center" },
-  pillCount: { paddingLeft: 0 },
-  pillText: { fontFamily: fonts.bold, fontSize: 14, color: colors.goldBright },
-  pillTextFilled: { color: colors.page },
-  icon: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   pressed: { opacity: 0.7 },
+  greyed: { opacity: 0.35 },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter, minHeight: minTap },
   title: { fontFamily: fonts.bold, fontSize: 22, color: colors.cream },
   sub: { paddingHorizontal: gutter, marginTop: 4, fontFamily: fonts.regular, fontSize: 14, color: colors.tripLabel },

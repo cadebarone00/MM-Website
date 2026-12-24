@@ -46,7 +46,7 @@ export function LiveRoundSheet({ profileId, onClose, expectedKey }: { profileId:
   const saved = useSavedRound(profileId, overKey);
   // The top bar (owner 2026-12-23): Like, Follow Round / Followers, Share, then my gear.
   const player = state.status === "live" ? state.round.player : null;
-  const bar = useRoundTopBar({ profileId, roundKey: liveKey, username: player?.username ?? null, name: player?.name ?? "", live: true, gear: settings.settingsButton });
+  const bar = useRoundTopBar({ profileId, roundKey: liveKey, username: player?.username ?? null, name: player?.name ?? "", live: true });
   const closeQuietly = shown.status === "not-live" && (saved.status === "private" || !overKey);
   const toasted = useRef(false);
   useEffect(() => {
@@ -56,13 +56,13 @@ export function LiveRoundSheet({ profileId, onClose, expectedKey }: { profileId:
     onClose();
   }, [closeQuietly, onClose]);
   if (saved.status === "saved") return <SavedRoundSheet round={saved.round} owner={saved.owner} onClose={onClose} />;
-  return <LiveRoundSheetView state={shown} event={event} engagement={engagement} topBar={bar.topBar} innerSheet={settings.innerSheet ?? bar.innerSheet} onClose={onClose} />;
+  return <LiveRoundSheetView state={shown} event={event} engagement={engagement} settingsButton={settings.settingsButton} socialRow={bar.socialRow} innerSheet={settings.innerSheet ?? bar.innerSheet} onClose={onClose} />;
 }
 
 /** The sheet for a given round + event view (the live sheet above, and the simulators with made-up ones). */
-export function LiveRoundSheetView({ state, event, engagement, ownerControls, settingsButton, topBar, innerSheet, compactTotal, onClose }: { state: WatchState; event: WatchView | null; engagement?: EngagementControls;
-  /** The round sheet top bar (RoundTopBar.tsx): Like, Follow, Share, gear. Takes the gear's place; hidden on the slim bar like it. */
-  topBar?: ReactNode;
+export function LiveRoundSheetView({ state, event, engagement, ownerControls, settingsButton, socialRow, innerSheet, compactTotal, onClose }: { state: WatchState; event: WatchView | null; engagement?: EngagementControls;
+  /** Like / Follow / Share (RoundTopBar.tsx): on the Comments row in the scorecard box (owner 2026-12-24). */
+  socialRow?: ReactNode;
   /** A saved round's page, my own round: Private round + Comments & reactions (round posts, owner 2026-12-07). */
   ownerControls?: ReactNode; settingsButton?: ReactNode; compactTotal?: number;
   /** A sheet opened from this one (e.g. Round settings). It must render inside this sheet: iOS won't show a second pop-up beside one that's open. */
@@ -77,20 +77,19 @@ export function LiveRoundSheetView({ state, event, engagement, ownerControls, se
           <StateSlot height={240} tone="dark" state={state.status === "loading" || state.status === "not-live" ? { kind: "loading" }
             : { kind: "error", message: state.message }} />
         </View>
-      ) : <LiveRoundProfile round={state.round} problem={state.problem} event={state.open ? event : null} engagement={engagement} ownerControls={ownerControls} compactTotal={compactTotal} onCompactChange={setCompact} />}
-      {topBar && state.status === "live" && !compact ? topBar
-        : !topBar && settingsButton && !(compact && state.status === "live") && <View style={styles.settingsButton}>{settingsButton}</View>}
+      ) : <LiveRoundProfile round={state.round} problem={state.problem} event={state.open ? event : null} engagement={engagement} ownerControls={ownerControls} socialRow={socialRow} compactTotal={compactTotal} onCompactChange={setCompact} />}
+      {settingsButton && !(compact && state.status === "live") && <View style={styles.settingsButton}>{settingsButton}</View>}
       {innerSheet}
     </SlideUp>
   );
 }
 
-export function LiveRoundProfile({ round, problem, event, engagement, ownerControls, compactTotal, onCompactChange }: { round: LiveRound; problem: string | null; event: WatchView | null; engagement?: EngagementControls; ownerControls?: ReactNode; compactTotal?: number; onCompactChange?: (compact: boolean) => void }) {
+export function LiveRoundProfile({ round, problem, event, engagement, ownerControls, socialRow, compactTotal, onCompactChange }: { round: LiveRound; problem: string | null; event: WatchView | null; engagement?: EngagementControls; ownerControls?: ReactNode; socialRow?: ReactNode; compactTotal?: number; onCompactChange?: (compact: boolean) => void }) {
   // On and visible to me: the comments box + every reaction spot; off or not for me: none of them (owner 2026-12-07).
   // The comments box is there from the start (owner 2026-12-13: no popping in): empty while they load.
   // The comments page's round graph (owner 2026-12-20) is drawn from this round's holes.
   const commentsRound = useMemo(() => ({ holes: round.holes, final: round.status === "final", parsKnown: round.parsKnown }), [round.holes, round.status, round.parsKnown]);
-  const engagementUi = useEngagementUi(engagement, !!engagement && !engagement.engagement, commentsRound);
+  const engagementUi = useEngagementUi(engagement, !!engagement && !engagement.engagement, commentsRound, socialRow);
   const date = new Date().toLocaleDateString("en-CA");
   const card = useMemo(() => profileCard(round, event ? eventPreview(event, date) : null), [round, event, date]);
   const roundFormats = useMemo<RoundFormats | null>(() => {

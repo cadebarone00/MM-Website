@@ -5,6 +5,7 @@ import { attestAgrees, attestPairs, type TeeSheet } from "@/lib/platform/codeTou
 import { liveSettingsFrom, liveSettingsFromBody } from "@/lib/platform/liveVisibility";
 import { badRequest, cutFrom, reply, roundFrom, signedOut } from "@/lib/platform/codeTournamentsRequest";
 import { pushFriendRoundFinished, pushFriendRoundStarted } from "@/lib/notifications/friendRoundPushes";
+import { pushRoundAlerts } from "@/lib/notifications/roundAlertPushes";
 import { pushTourneyResults } from "@/lib/notifications/eventPushes";
 import { notifyTourney, signalsAfter } from "@/lib/platform/liveSignalServer";
 
@@ -58,7 +59,7 @@ async function savePOST(request: Request, { params }: { params: Promise<{ id: st
       if (!whole(body.round, 1, 10) || !whole(body.hole, 1, 18) || !(body.strokes === null || whole(body.strokes, 1, 20))) return badRequest();
     {
       const saved = await setCodeTournamentStrokes(user.id, id, body.round, body.hole, body.strokes);
-      if (saved.ok) pushFriendRoundStarted(user.id); // friends' live rounds (first score = started; sent once)
+      if (saved.ok) { pushFriendRoundStarted(user.id); pushRoundAlerts(user.id, body.hole); } // friends' live rounds (first score = started; sent once) + round alerts
       return reply(saved, () => ({}));
     }
     case "attest": {

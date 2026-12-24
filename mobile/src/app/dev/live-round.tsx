@@ -25,6 +25,9 @@ const COMMENTS: [SimCommentsMix, string][] = [["tagged", "With holes"], ["pre", 
 const DAYS: [SimDay, string][] = [["one", "One round"], ["between", "Between rounds"], ["second", "Playing 2nd round"], ["done", "Done for the day"]];
 // Round sheet top bar (owner 2026-12-23): Like + Follow Round counts, my taps, signed out, not switched on yet.
 type SimCounts = "off" | "zero" | "some" | "lots";
+// The paper plane's count (owner 2026-12-24): how many people the round was sent to.
+type SimSends = 0 | 3 | 1200;
+const SENDS: [SimSends, string][] = [[0, "Sent to no one"], [3, "Sent to 3"], [1200, "Sent to 1.2K"]];
 const COUNTS: [SimCounts, string][] = [["some", "12 likes, 8 following"], ["zero", "None yet"], ["lots", "1.2K / 340"], ["off", "Not switched on"]];
 const STATES: [SimSheetState, string][] = [["live", "Live"], ["refresh", "Can't refresh"], ["notLive", "After the day"], ["cantView", "Can't view"]];
 
@@ -46,11 +49,12 @@ export default function LiveRoundSimulator() {
   const [liked, setLiked] = useState(false);
   const [following, setFollowing] = useState(false);
   const [signedIn, setSignedIn] = useState(true);
+  const [sends, setSends] = useState<SimSends>(3);
   useEffect(() => {
     const n = counts === "zero" ? [0, 0] : counts === "lots" ? [1200, 340] : [12, 8];
-    const social = counts === "off" ? "off" as const : { phase: mode === "final" ? "after" as const : "live" as const, signedIn, likes: n[0] + (liked ? 1 : 0), liked, follows: n[1] + (following ? 1 : 0), following };
+    const social = counts === "off" ? "off" as const : { phase: mode === "final" ? "after" as const : "live" as const, signedIn, likes: n[0] + (liked ? 1 : 0), liked, follows: n[1] + (following ? 1 : 0), following, sends };
     startMockLiveRounds({ kind, mode, state, friends, access, engage, viewer, day, fakeFriends, commentsMix, social });
-  }, [kind, mode, state, friends, access, engage, viewer, day, fakeFriends, commentsMix, counts, liked, following, signedIn]);
+  }, [kind, mode, state, friends, access, engage, viewer, day, fakeFriends, commentsMix, counts, liked, following, signedIn, sends]);
   useEffect(() => () => stopMockLiveRounds(), []);
 
   const openProfile = (live: boolean) => router.push({ pathname: "/profile/[username]", params: { username: SIM_PLAYER.username, ...(live ? { live: "1" as const } : {}) } });
@@ -74,6 +78,7 @@ export default function LiveRoundSimulator() {
         <SimRow label="I liked it" items={[[false, "No"], [true, "Yes"]]} value={liked} onChange={setLiked} />
         <SimRow label="I'm following" items={[[false, "No"], [true, "Yes"]]} value={following} onChange={setFollowing} />
         <SimRow label="Account" items={[[true, "Signed in"], [false, "Signed out"]]} value={signedIn} onChange={setSignedIn} />
+        <SimRow label="Sent in Messages" items={SENDS} value={sends} onChange={setSends} />
         <SimRow label="Playing tab" items={[[2, "Two friends"], [0, "No one"]]} value={friends} onChange={setFriends} />
         <SimButton label="Open Friends → Playing" onPress={() => router.push({ pathname: "/profile/friends", params: { tab: "playing" } })} />
         <SimButton label="Open their profile" onPress={() => openProfile(false)} />

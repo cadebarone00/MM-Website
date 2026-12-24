@@ -38,10 +38,10 @@ export function LiveRoundSimulator() {
   const [profileSheet, setProfileSheet] = useState(false);
   // My own round (owner 2026-12-08): the gear with Private round + Comments & reactions, saved here only.
   const [whose, setWhose] = useState<"friend" | "mine">("friend");
-  const [mySettings, setMySettings] = useState<RoundSettings>({ private: false, engagementOn: true });
+  const [mySettings, setMySettings] = useState<RoundSettings>({ private: false, engagementOn: true, strugglingOn: true });
   const [deleted, setDeleted] = useState(false);
   const pretendChange = (c: RoundSettingsChange) => {
-    setMySettings((v) => ({ private: c.private ?? v.private, engagementOn: c.engagement ?? v.engagementOn }));
+    setMySettings((v) => ({ private: c.private ?? v.private, engagementOn: c.engagement ?? v.engagementOn, strugglingOn: c.struggling ?? v.strugglingOn }));
     if (c.deleteAll) setDeleted(true);
   };
   // Edit my stats after submit (owner 2026-12-10): a pretend submitted round with no stats; Save Stats saves here only.

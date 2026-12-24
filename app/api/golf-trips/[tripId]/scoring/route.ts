@@ -7,6 +7,7 @@ import { pushHighlights } from "@/lib/notifications/highlightPushes";
 import { notifyRoundChanged } from "@/lib/platform/tripLiveSignal";
 import { pushMoments } from "@/lib/notifications/tripPushes";
 import { pushIslands } from "@/lib/notifications/islandPushServer";
+import { pushRoundAlerts } from "@/lib/notifications/roundAlertPushes";
 import { refreshTripCardOddsAfter } from "@/lib/platform/tripCardOddsServer";
 import { refreshPredictOddsAfter, tripLoader } from "@/lib/platform/predictOddsServer";
 
@@ -52,6 +53,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
       if (saved.scoring) notifyRoundChanged(tripId, saved.scoring.roundNumber); pushHighlights(tripId, saved.scoring, current.profile.profileId); pushMoments(tripId); pushIslands(tripId); // Live Activities (S4) + big moments: the Highlights engine + early match wins (Step 6d/6e; never waits)
       refreshTripCardOddsAfter(tripId, true); // My Trips card odds, once per score (after the reply)
       refreshPredictOddsAfter(tripId, tripLoader(tripId, current), cardDone(saved.scoring, ops.scoredProfileId)); // Predict odds + charts (owner 2026-12-07)
+      if (ops.scoredProfileId) pushRoundAlerts(ops.scoredProfileId, ops.ops.at(-1)?.entry.hole); // round alerts: one check for the whole batch, the last hole saved
       return NextResponse.json({ ok: true, results: saved.results, scoring: saved.scoring });
     }
 
@@ -69,6 +71,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
     if (saved.scoring) notifyRoundChanged(tripId, saved.scoring.roundNumber); pushHighlights(tripId, saved.scoring, current.profile.profileId); pushMoments(tripId); pushIslands(tripId); // Live Activities (S4) + big moments: the Highlights engine + early match wins (Step 6d/6e; never waits)
       refreshTripCardOddsAfter(tripId, true); // My Trips card odds, once per score (after the reply)
     refreshPredictOddsAfter(tripId, tripLoader(tripId, current), cardDone(saved.scoring, parsed.scoredProfileId)); // Predict odds + charts (owner 2026-12-07)
+    if (parsed.scoredProfileId) pushRoundAlerts(parsed.scoredProfileId, parsed.entries.at(-1)?.hole); // round alerts (59 / PR Watch, big plays …)
     return NextResponse.json({ ok: true, scoring: saved.scoring });
   } catch {
     return NextResponse.json({ ok: false, error: "Couldn't save the score. Try again." }, { status: 500 });

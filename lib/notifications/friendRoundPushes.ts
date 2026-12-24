@@ -7,6 +7,7 @@ import type { LiveRoundKind } from "@/lib/platform/liveRounds";
 import { getLeague } from "@/lib/platform/leaguesServer";
 import { sendPush } from "./pushServer.ts";
 import { finishedWords, pushEventKey } from "./friendRoundMoments.ts";
+import { pushFollowerFinish } from "./roundAlertPushes.ts";
 
 /**
  * Friends' live rounds pushes (spec 2026-12-06 friends live rounds, 6e): "started a round" and "finished" (the eagle /
@@ -47,8 +48,7 @@ export function pushFriendRoundStarted(playerId: string) {
 
 export function pushFriendRoundFinished(playerId: string, fallback?: FinishedSummary) {
   later(async () => {
-    const to = await friendRoundAudience(playerId);
-    if (!to.length) return;
+    const friends = await friendRoundAudience(playerId);
     const round = await loadPlayerLiveRound(playerId);
     let summary: FinishedSummary | null = null;
     if (round?.status === "final") {
@@ -58,6 +58,12 @@ export function pushFriendRoundFinished(playerId: string, fallback?: FinishedSum
     if (!summary || !summary.strokes.length || await livePrivate(playerId, `${summary.kind}:${summary.sourceId}`) || !(await claim(summary.kind, summary.sourceId, playerId, pushEventKey("finish")))) return;
     const { data } = await db().from("profiles").select("display_name, username").eq("id", playerId).maybeSingle();
     const who = data as { display_name?: string | null; username?: string | null } | null;
+    // Round alerts (2026-12-24): followers get their own finish (with the scoring average); friends who follow don't get this one too.
+    const name = who?.display_name?.trim() || who?.username || "A golfer";
+    const followed = await pushFollowerFinish(playerId, { kind: summary.kind, sourceId: summary.sourceId, name, username: who?.username ?? null,
+      total: summary.strokes.reduce((t, n) => t + n, 0), words: finishedWords(summary.strokes, summary.pars) }).catch(() => new Set<string>());
+    const to = friends.filter((id) => !followed.has(id));
+    if (!to.length) return;
     await sendPush({ to, kind: "friendRoundFinished", values: { Player: who?.display_name?.trim() || who?.username || "A friend", Course: summary.course, "Profile ID": playerId, Username: who?.username ?? "", ...finishedWords(summary.strokes, summary.pars) }, link: openLink(playerId, who?.username) });
   });
 }

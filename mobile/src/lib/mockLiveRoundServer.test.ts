@@ -137,7 +137,8 @@ test("Today (spec 2026-12-07 live final day status): between rounds, done for th
   assert.equal(profile.data.liveDay.day.state, "final");
   assert.equal(mockLiveRoundReply("/api/app/profile?view=friends", "GET"), null);
   startMockLiveRounds({ kind: "tourney", mode: "mid", state: "live", friends: 2, access: "member", fakeFriends: true });
-  assert.equal(body(mockLiveRoundReply("/api/app/profile?view=friends", "GET")).data.friends.length, 5);
+  // 6: the five made-up golfers + Pat, who can't see the round (Send in Messages sim, 2026-12-24).
+  assert.equal(body(mockLiveRoundReply("/api/app/profile?view=friends", "GET")).data.friends.length, 6);
   stopMockLiveRounds();
 });
 
@@ -154,7 +155,7 @@ test("After the day (owner 2026-12-08): a finished round answers with its saved 
 });
 
 test("sim social: like toggles count", () => {
-  startMockLiveRounds({ kind: "play", mode: "mid", state: "live", friends: 2, access: "member", social: { likes: 3, follows: 8, liked: false, following: false, phase: "live", signedIn: true } });
+  startMockLiveRounds({ kind: "play", mode: "mid", state: "live", friends: 2, access: "member", social: { likes: 3, follows: 8, liked: false, following: false, phase: "live", signedIn: true, sends: 0 } });
   const path = `/api/app/live-rounds/${SIM_PLAYER.id}/social?key=play:sim`;
   assert.equal(body(mockLiveRoundReply(path, "GET")).data.likes, 3);
   const liked = body(mockLiveRoundWrite(`/api/app/live-rounds/${SIM_PLAYER.id}/social`, "POST", { key: "play:sim", action: "like" }));
@@ -167,10 +168,23 @@ test("sim social: like toggles count", () => {
 });
 
 test("sim social: follow refused when phase after; not installed = 503", () => {
-  startMockLiveRounds({ kind: "play", mode: "mid", state: "live", friends: 2, access: "member", social: { likes: 0, follows: 0, liked: false, following: false, phase: "after", signedIn: true } });
+  startMockLiveRounds({ kind: "play", mode: "mid", state: "live", friends: 2, access: "member", social: { likes: 0, follows: 0, liked: false, following: false, phase: "after", signedIn: true, sends: 0 } });
   const write = mockLiveRoundWrite(`/api/app/live-rounds/${SIM_PLAYER.id}/social`, "POST", { key: "play:sim", action: "follow" });
   assert.equal(write!.status, 403);
   startMockLiveRounds({ kind: "play", mode: "mid", state: "live", friends: 2, access: "member", social: "off" });
   assert.equal(mockLiveRoundReply(`/api/app/live-rounds/${SIM_PLAYER.id}/social?key=play:sim`, "GET")!.status, 503);
+  stopMockLiveRounds();
+});
+
+test("sim social: send counts distinct people", () => {
+  startMockLiveRounds({ kind: "play", mode: "mid", state: "live", friends: 2, access: "member", social: { likes: 0, follows: 0, liked: false, following: false, phase: "live", signedIn: true, sends: 0 } });
+  const path = `/api/app/live-rounds/${SIM_PLAYER.id}/social`;
+  const a = "00000000-0000-4000-8000-00000000aaaa";
+  const b = "00000000-0000-4000-8000-00000000bbbb";
+  const first = body(mockLiveRoundWrite(path, "POST", { key: "play:sim", action: "send", to: [a, b] }));
+  assert.equal(first.data.sent, 2);
+  assert.equal(first.data.social.sends, 2);
+  const again = body(mockLiveRoundWrite(path, "POST", { key: "play:sim", action: "send", to: [a] }));
+  assert.equal(again.data.social.sends, 2);
   stopMockLiveRounds();
 });

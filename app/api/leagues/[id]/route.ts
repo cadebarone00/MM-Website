@@ -4,6 +4,7 @@ import { copyLeague, deleteLeague, endLeague, getLeague, setLeagueGroupGame, set
 import { liveSettingsFromBody } from "@/lib/platform/liveVisibility";
 import { changeFrom, dateFrom } from "@/lib/platform/leaguesRequest";
 import { pushFriendRoundStarted, pushLeagueGroupFinished } from "@/lib/notifications/friendRoundPushes";
+import { pushRoundAlerts } from "@/lib/notifications/roundAlertPushes";
 import { pushLeagueResults } from "@/lib/notifications/eventPushes";
 import { badRequest, reply, signedOut } from "@/lib/platform/codeTournamentsRequest";
 import { notifyLeague, signalsAfter } from "@/lib/platform/liveSignalServer";
@@ -46,7 +47,7 @@ async function savePOST(request: Request, { params }: { params: Promise<{ id: st
     case "groups": return reply(await setLeagueGroups(user.id, id, change.groups), () => ({}));
     case "strokes": {
       const saved = await setLeagueStrokes(user.id, id, change.player, change.hole, change.strokes);
-      if (saved.ok) pushFriendRoundStarted(change.player); // friends' live rounds (first score = started; sent once)
+      if (saved.ok) { pushFriendRoundStarted(change.player); pushRoundAlerts(change.player, change.hole); } // friends' live rounds (first score = started; sent once) + round alerts
       return reply(saved, () => ({}));
     }
     case "game": return reply(await setLeagueGroupGame(user.id, id, change.group, change.game, change.inputs), () => ({}));

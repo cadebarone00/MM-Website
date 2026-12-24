@@ -144,6 +144,10 @@ export default function BuildingBlocks() {
           <Text style={styles.body}>The real profile and Friends → Playing screens with made-up friends playing. Starts on a pretend lock screen: tap the notification and the live round slides up on their profile. Tap SIM for the round type, stage and states.</Text>
           <Button label="Open Live round simulator" variant="dark" onPress={() => router.push("/dev/live-round")} />
         </Section>
+        <Section title="Round alerts simulator">
+          <Text style={styles.body}>Play a made-up round hole by hole and see which alerts go out (59 Watch, PR Watch, birdie streaks, eagles, aces, the turn, hot and struggling), their wording and who gets them. Nothing is sent.</Text>
+          <Button label="Open Round alerts simulator" variant="dark" onPress={() => router.push("/dev/round-alerts")} />
+        </Section>
         <Section title="Friends simulator">
           <Text style={styles.body}>Start on Play, open Friends, and use SIM to change the number of fictional friends in each activity section.</Text>
           <Button label="Open Friends simulator" variant="dark" onPress={() => router.push("/dev/friends-sim")} />

@@ -441,6 +441,67 @@ export const NOTIFICATION_CATALOG = [
   // ---------- Friends ----------
   { kind: "friendRequest", name: "Friend request", switch: "friendRequests", icon: "users", audience: "The person asked", trigger: "Someone sends me a friend request", link: "/profile/friends", surfaces: ALL, approved: true, personal: true, wording: [
     { title: "{Player} sent you a friend request", body: "Tap to accept or decline." },
+  // Round alerts (Part 2, docs/superpowers/specs/2026-12-23-round-sheet-share-follow-like-design.md + plan
+  // docs/superpowers/plans/2026-12-24-round-alerts.md): wording approved by the owner 2026-12-24 ("approve all"). Owner style:
+  // 38 (+2), "scoring average" (never "usually shoots"), no he / she (the name or "their").
+  { kind: "watch59Start", name: "59 Watch starts", switch: "friendRounds", icon: "flame", audience: "Followers, friends and trip / tourney / league mates", trigger: "On pace for 59 or better after 6+ holes (once in holes 6 to 13)", link: "/profile/{Username}/live", surfaces: ["phone", "banner"], approved: true, personal: true, wording: [
+    { title: "59 WATCH: {Player}", body: "{ToPar} thru {Thru}. On pace for {Pace}." },
+    { title: "{Player} is on 59 Watch", body: "{ToPar} thru {Thru}. Follow along." },
+    { title: "59 Watch is on for {Player}", body: "{ToPar} thru {Thru}. Don't look away." },
+  ] },
+  { kind: "watch59Update", name: "59 Watch update", switch: "friendRounds", icon: "flame", audience: "Followers, friends and trip / tourney / league mates", trigger: "Still on pace for 59 or better, every hole from 14 on", link: "/profile/{Username}/live", surfaces: ["phone", "banner"], approved: true, personal: true, wording: [
+    { title: "Still on 59 Watch", body: "{Player} is {ToPar} thru {Thru}." },
+    { title: "{Player} is still on 59 Watch", body: "{ToPar} thru {Thru}. On pace for {Pace}." },
+    { title: "59 Watch: {Thru} down", body: "{Player} is {ToPar}. Keep watching." },
+  ] },
+  { kind: "watch59Close", name: "59 Watch close call", switch: "friendRounds", icon: "flame", audience: "Followers, friends and trip / tourney / league mates", trigger: "Drops off 59 pace in the last 5 holes after being on it", link: "/profile/{Username}/live", surfaces: ["phone", "banner"], approved: true, personal: true, wording: [
+    { title: "So close", body: "{Player} made {Shot} on {Hole}. 59 Watch ends at {ToPar}." },
+    { title: "59 Watch is over", body: "{Player} made {Shot} on {Hole}. Still {ToPar}." },
+    { title: "{Player} was so close to 59", body: "It ends with {Shot} on {Hole}. {ToPar} thru {Thru}." },
+  ] },
+  { kind: "watchPrStart", name: "PR Watch starts", switch: "friendRounds", icon: "flame", audience: "Followers, friends and trip / tourney / league mates", trigger: "On pace to beat their best 18 after 6+ holes (5+ saved rounds)", link: "/profile/{Username}/live", surfaces: ["phone", "banner"], approved: true, personal: true, wording: [
+    { title: "PR WATCH: {Player}", body: "{ToPar} thru {Thru}. On pace to beat their best of {Best}." },
+    { title: "{Player} is on PR Watch", body: "On pace for {Pace}. Their best is {Best}." },
+    { title: "PR Watch is on for {Player}", body: "{ToPar} thru {Thru}. Their best is {Best}." },
+  ] },
+  { kind: "watchPrUpdate", name: "PR Watch update", switch: "friendRounds", icon: "flame", audience: "Followers, friends and trip / tourney / league mates", trigger: "Still on pace for a new best, every hole from 14 on", link: "/profile/{Username}/live", surfaces: ["phone", "banner"], approved: true, personal: true, wording: [
+    { title: "Still on PR Watch", body: "{Player} is {ToPar} thru {Thru}. Their best is {Best}." },
+    { title: "{Player} is still on PR Watch", body: "On pace for {Pace}. Their best is {Best}." },
+    { title: "PR Watch: {Thru} down", body: "{Player} is {ToPar}. On pace for {Pace}." },
+  ] },
+  { kind: "watchPrClose", name: "PR Watch close call", switch: "friendRounds", icon: "flame", audience: "Followers, friends and trip / tourney / league mates", trigger: "Drops off PR pace in the last 5 holes after being on it", link: "/profile/{Username}/live", surfaces: ["phone", "banner"], approved: true, personal: true, wording: [
+    { title: "So close", body: "{Player} made {Shot} on {Hole}. PR Watch is over." },
+    { title: "PR Watch is over", body: "{Player} made {Shot} on {Hole}. Their best stays {Best}." },
+    { title: "{Player} was so close to a PR", body: "It ends with {Shot} on {Hole}. {ToPar} thru {Thru}." },
+  ] },
+  // Birdie streaks (3+), eagles, albatrosses, holes in one and the new-PR finish use the trip Highlights wording
+  // (owner 2026-12-24, lib/notifications/roundAlertWords.ts), sent under this one type.
+  { kind: "followedBigPlay", name: "Followed round: big play", switch: "friendRounds", icon: "flame", audience: "People following the round (trip members get the trip Highlight instead)", trigger: "Birdie streak (3+), eagle, albatross, hole in one, or a new PR finish", link: "/profile/{Username}/live", surfaces: ["phone", "banner"], approved: false, personal: true, wording: null, sheetCategories: ["Individual performance"] },
+  { kind: "turn", name: "The turn", switch: "friendRounds", icon: "flame", audience: "People following the round", trigger: "Finishes 9 holes", link: "/profile/{Username}/live", surfaces: ["phone", "banner"], approved: true, personal: true, wording: [
+    { title: "{Player} makes the turn", body: "{Score} through 9." },
+    { title: "{Player} is through 9", body: "{Score}. Nine to go." },
+    { title: "Turn: {Player} at {Score}", body: "Follow the back nine." },
+  ] },
+  { kind: "hot", name: "Running hot", switch: "friendRounds", icon: "flame", audience: "People following the round", trigger: "3+ shots better than their scoring average pace (once)", link: "/profile/{Username}/live", surfaces: ["phone", "banner"], approved: true, personal: true, wording: [
+    { title: "{Player} is running hot", body: "{ToPar} thru {Thru}. Their scoring average is {Average}." },
+    { title: "{Player} is dialed in", body: "{ToPar} thru {Thru}. Scoring average {Average}." },
+    { title: "Hot start for {Player}", body: "{ToPar} thru {Thru}. Their scoring average is {Average}." },
+  ] },
+  { kind: "struggling", name: "Struggling", switch: "friendRounds", icon: "flame", audience: "People following the round", trigger: "3+ shots worse than their scoring average pace (once, not on 16 to 18; the golfer can switch it off)", link: "/profile/{Username}/live", surfaces: ["phone", "banner"], approved: true, personal: true, wording: [
+    { title: "Rough start for {Player}", body: "{ToPar} thru {Thru}. Their scoring average is {Average}." },
+    { title: "{Player} is fighting it", body: "{ToPar} thru {Thru}. Send some support." },
+    { title: "Tough going for {Player}", body: "{ToPar} thru {Thru}. Their scoring average is {Average}." },
+  ] },
+  { kind: "followedRoundFinished", name: "Followed round finished", switch: "friendRounds", icon: "trophy", audience: "People following the round", trigger: "The golfer submits their card (followers; friends who don't follow get the friend alert)", link: "/profile/{Username}/live", surfaces: ["phone", "banner"], approved: true, personal: true, wording: [
+    { title: "{Player} signs for {Score}", body: "Their scoring average is {Average}." },
+    { title: "{Player} posted {Score}", body: "Their scoring average is {Average}." },
+    { title: "{Player} is in with {Score}", body: "Their scoring average is {Average}." },
+  ] },
+  { kind: "followedRound59", name: "Followed round: 59", switch: "friendRounds", icon: "trophy", audience: "People following the round", trigger: "The golfer finishes at 59 or better", link: "/profile/{Username}/live", surfaces: ["phone", "banner"], approved: true, personal: true, wording: [
+    { title: "{Player} shoots {Score}", body: "59 Watch came through." },
+    { title: "{Player} broke 60", body: "{Score}. Unreal round." },
+    { title: "59 for {Player}", body: "{Score}. You were watching." },
+  ] },
     { title: "New friend request", body: "{Player} wants to be friends on Balata." },
     { title: "{Player} wants to connect", body: "Accept to see each other's rounds." },
   ] },
@@ -454,6 +515,12 @@ export const NOTIFICATION_CATALOG = [
     { title: "The draft starts in 15 minutes", body: "{Trip}. Get your picks ready." },
     { title: "Draft day 📋", body: "The {Trip} draft starts at {Time}." },
     { title: "Draft room is opening", body: "Join the {Trip} draft at {Time}." },
+  // Part 3 (2026-12-24, docs/superpowers/plans/2026-12-24-golfer-round-digest.md): wording approved by the owner 2026-12-24.
+  { kind: "engagementLater", name: "Your round, days after", switch: "liveEngagement", icon: "messageCircle", audience: "The golfer", trigger: "After the wrap-up, new likes, sends or comments came in (at most once a day, after it goes quiet)", link: "/live-round/{Profile ID}/mine", surfaces: ["phone", "banner"], approved: true, personal: true, wording: [
+    { title: "Your round is still getting love 🔥", body: "{Activity} since your last update" },
+    { title: "People are still on your round", body: "{Activity}. Tap to see" },
+    { title: "More love for your round", body: "{Activity} since your last update" },
+  ] },
   ] },
   // The organizer taps Start in the Draft Room (owner 2026-12-15): everyone in the draft hears it's live now.
   { kind: "draftLive", name: "Draft has started", switch: "draftStarting", icon: "listOrdered", audience: "Everyone in the draft", trigger: "The organizer starts the draft", link: `${TRIP}#draft`, surfaces: ALL, approved: true, wording: [
@@ -655,6 +722,7 @@ export const CATALOG_LONG_VALUES: Record<string, string> = {
   Pick: "against you to finish in the top 3 of the trip", Line: "Christopher -2.5 over the whole trip", Against: "Alexander Fitzgerald-Hamilton",
   Message: "Running ten minutes late, save me a seat and order the wings. Also, does anyone have an extra sleeve of balls? Lost mine on 14.",
   Matchup: "you & Christopher Montgomery-Wellington vs Alexander Fitzgerald & Benjamin Hartley", Team: "The Thursday Night Sandbaggers", "Team 2": "The Saturday Morning Grinders", "Player 2": "Alexander Fitzgerald-Hamilton",
+  Thru: "11", Pace: "59", Best: "71", Average: "79", Shot: "a bogey", Par: "5", Strokes: "3", Streak: "3",
   Payout: "1,000,000", Title: "Christopher Montgomery-Wellington bet against you",
   Body: "to finish in the top 3 of the trip on Day 2, to shoot over 79.5 on the front 9 in Round 3, to have over 3.5 threeputts +47 more",
   Moves: "Christopher Montgomery-Wellington → The Thursday Night Sandbaggers, Alexander Fitzgerald-Hamilton → The Saturday Morning Grinders + 5 more", Role: "co-captain",

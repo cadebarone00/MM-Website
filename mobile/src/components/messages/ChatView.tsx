@@ -7,6 +7,7 @@ import { ScrollView } from "~/components/ScrollView.tsx";
 import { apiJson } from "~/lib/api.ts";
 import { colors, fonts, gutter, minTap, withAlpha } from "~/lib/theme.ts";
 import { showToast } from "~/components/Toast.tsx";
+import { RoundCard } from "./RoundCard.tsx";
 
 /**
  * One chat (project_specs.md "Feature: Messages", 2026-12-01): my bubbles on the right (gold), theirs on the left,
@@ -74,7 +75,11 @@ export function ChatView({ thread, send, loadOlder, act, onGone, renderInvite }:
         {thread.messages.length === 0 && <Text style={styles.empty}>Say hi to {thread.other.name}.</Text>}
         {thread.messages.map((m) => (
           <View key={m.id} style={[styles.row, m.fromMe && styles.rowMine]}>
-            {m.invite && renderInvite ? renderInvite(m) : (
+            {m.round ? (
+              <HoldMenu actions={m.fromMe ? [] : [{ label: "Report", icon: "exclamationmark.bubble", destructive: true, onPress: () => report(m) }]}>
+                <RoundCard card={m.round} />
+              </HoldMenu>
+            ) : m.invite && renderInvite ? renderInvite(m) : (
               <HoldMenu actions={m.fromMe ? [] : [{ label: "Report", icon: "exclamationmark.bubble", destructive: true, onPress: () => report(m) }]}>
                 <Pressable onLongPress={m.fromMe || holdMenusBuilt ? undefined : () => report(m)} delayLongPress={400}
                   accessibilityHint={m.fromMe ? undefined : "Long-press to report"} style={[styles.bubble, m.fromMe ? styles.mine : styles.theirs]}>

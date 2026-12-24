@@ -41,6 +41,17 @@ export async function saveLiveSettings(player: string, key: string, row: LiveSet
   return !error ? "ok" : MISSING.has(error.code ?? "") ? "not_installed" : "failed";
 }
 
+/** The golfer's "Struggling alerts" switch for this live round (supabase/round_alerts.sql). Not installed / no row = on. */
+export async function strugglingOn(player: string, key: string): Promise<boolean> {
+  const { data, error } = await db().from("live_round_settings").select("struggling_off").eq("player", player).eq("round_key", key).maybeSingle();
+  return error ? true : (data as { struggling_off?: boolean } | null)?.struggling_off !== true;
+}
+/** Save it on the live row (made with the current switches when there's no row yet). */
+export async function saveStruggling(player: string, key: string, row: LiveSettingsRow, on: boolean): Promise<"ok" | "not_installed" | "failed"> {
+  const { error } = await db().from("live_round_settings").upsert({ player, round_key: key, ...row, struggling_off: !on, updated_at: new Date().toISOString() }, { onConflict: "player,round_key" });
+  return !error ? "ok" : MISSING.has(error.code ?? "") ? "not_installed" : "failed";
+}
+
 /** The saved round page changed a switch: keep the live row (if any) the same, so the Playing tab agrees. */
 export async function syncLiveSettings(player: string, key: string, row: LiveSettingsRow): Promise<void> {
   await db().from("live_round_settings").update({ ...row, updated_at: new Date().toISOString() }).eq("player", player).eq("round_key", key);

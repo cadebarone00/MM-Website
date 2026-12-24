@@ -14419,7 +14419,7 @@ Owner requested that accepted imported rounds count wherever their recorded tota
 
 Owner approved: independent trip research, no trip creation or onboarding required, with private individual planning and a later path to create a trip. First slice: signed-in desktop course and location search, course detail and scorecards from existing providers, shortlist and optional multi-day notes kept on this browser under the signed-in profile, editable and clearable. Location results are limited to the existing course library; search by course name uses the existing provider. No invented prices, rankings, reviews, availability or bookings. The optional OpenStreetMap-based map plots library results with recorded coordinates; manual non-course plans and clipboard copying are supported. Account-synced drafts, broader map coverage and destination/place discovery, drag-and-drop, and automatic handoff to app trip creation remain follow-up work. No claims of cross-device or private-encrypted storage. Review: docs/discover-review.md.
 
-## Round sheet Share + Follow Round + Like + round alerts (2026-12-23) — APPROVED 2026-12-23, not built
+## Round sheet Share + Follow Round + Like + round alerts (2026-12-23) — APPROVED; Part 1 top bar BUILT 2026-12-24 (SQL supabase/round_follows_likes.sql NOT run); Parts 2-3 not built
 **Side:** App + Server. Full spec: docs/superpowers/specs/2026-12-23-round-sheet-share-follow-like-design.md
 
 ## Trip folders and editions (2026-12-23) — DRAFT, waiting for owner approval

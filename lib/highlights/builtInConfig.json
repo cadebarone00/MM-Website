@@ -336,7 +336,7 @@
         "id": "HL-002-C01-V01",
         "label": "",
         "headline": "An eagle has landed! 🦅",
-        "body": "{Player} makes eagle on No. 8.",
+        "body": "{Player} makes eagle on No. {Hole}.",
         "status": "Approved",
         "notes": "",
         "legacy": true
@@ -707,7 +707,7 @@
         "id": "HL-009-C01-V01",
         "label": "",
         "headline": "NEW PR! 💪",
-        "body": "{Player} just posted his lowest ever recorded round.",
+        "body": "{Player} just posted their lowest ever recorded round.",
         "status": "Approved",
         "notes": "",
         "legacy": true

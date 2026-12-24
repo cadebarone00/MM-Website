@@ -99,11 +99,26 @@ export type SummaryFacts = {
   /** Activity since the last summary (none sent = since the start). */
   newComments: number; newReactions: number; lastActivityAt: number | null;
   sentDuring: number; lastSentAt: number | null; finalSent: boolean;
+  /** Part 3 (2026-12-24): new followers, likes, and people it was sent to in Messages, since the last summary. */
+  newFollows?: number; newLikes?: number; newSends?: number;
+  /** A trip round followed before it starts: nothing until it's live. */
+  upcoming?: boolean;
 };
-export function summaryDue(f: SummaryFacts): "during" | "final" | null {
-  const anything = f.newComments > 0 || f.newReactions > 0;
-  if (f.finished) return anything && !f.finalSent ? "final" : null;
-  const enough = f.newComments >= 1 || f.newReactions >= 3;
+/** After the wrap-up: one "later" update at most this often, for new likes / sends / comments. */
+export const SUMMARY_LATER_GAP_MS = 24 * 3_600_000;
+export function summaryDue(f: SummaryFacts): "during" | "final" | "later" | null {
+  if (f.upcoming) return null;
+  const follows = f.newFollows ?? 0, likes = f.newLikes ?? 0, sends = f.newSends ?? 0;
+  const anything = f.newComments > 0 || f.newReactions > 0 || follows > 0 || likes > 0 || sends > 0;
+  if (f.finished) {
+    if (!f.finalSent) return anything ? "final" : null;
+    // Days after: new likes / sends / comments, once a day, after it's gone quiet (follows end with the round).
+    const later = likes > 0 || sends > 0 || f.newComments > 0;
+    if (!later || f.lastSentAt === null || f.lastActivityAt === null) return null;
+    if (f.now - f.lastSentAt < SUMMARY_LATER_GAP_MS || f.now - f.lastActivityAt < SUMMARY_QUIET_MS) return null;
+    return "later";
+  }
+  const enough = f.newComments >= 1 || f.newReactions >= 3 || follows >= 1 || likes >= 3 || sends >= 1;
   if (!enough || f.lastActivityAt === null || f.sentDuring >= SUMMARY_MAX_DURING) return null;
   if (f.now - f.lastActivityAt < SUMMARY_QUIET_MS) return null;
   if (f.lastSentAt !== null && f.now - f.lastSentAt < SUMMARY_GAP_MS) return null;
@@ -112,7 +127,18 @@ export function summaryDue(f: SummaryFacts): "during" | "final" | null {
 
 /** "12 reactions and 4 comments" / "3 reactions" / "1 comment". */
 export function activityLine(reactions: number, comments: number): string {
-  const r = reactions ? `${reactions} reaction${reactions === 1 ? "" : "s"}` : "";
-  const c = comments ? `${comments} comment${comments === 1 ? "" : "s"}` : "";
-  return r && c ? `${r} and ${c}` : r || c;
+  return activityLineAll({ follows: 0, likes: 0, comments, reactions, sends: 0 });
+}
+
+/** "8 new followers, 12 likes, 4 comments and sent to 3 people" (Part 3, 2026-12-24): only the parts with a number. */
+export function activityLineAll(c: { follows: number; likes: number; comments: number; reactions: number; sends: number }): string {
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const parts = [
+    c.follows ? plural(c.follows, "new follower", "new followers") : "",
+    c.likes ? plural(c.likes, "like", "likes") : "",
+    c.reactions ? plural(c.reactions, "reaction", "reactions") : "",
+    c.comments ? plural(c.comments, "comment", "comments") : "",
+    c.sends ? `sent to ${plural(c.sends, "person", "people")}` : "",
+  ].filter(Boolean);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0] ?? "";
 }

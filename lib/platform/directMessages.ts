@@ -1,3 +1,4 @@
+import type { DmRoundCard } from "./roundSend.ts";
 /**
  * Messages (project_specs.md "Feature: Messages", approved 2026-12-01; supabase/direct_messages.sql). Plain TypeScript
  * shared by the /api/app/messages routes and the Expo app: the shapes the routes send, and checks on what the app sends.
@@ -14,7 +15,9 @@ export type DmInviteCard = {
   /** resent = sent again later in this chat; only the newest card can be answered (supabase/invites_cleanup.sql). */
   status: "waiting" | "accepted" | "declined" | "closed" | "resent"; needsHandicap: boolean; scoring: "Gross" | "Net" | null;
 };
-export type DmMessage = { id: string; fromMe: boolean; text: string | null; invite: DmInviteCard | null; createdAt: string };
+export type DmMessage = { id: string; fromMe: boolean; text: string | null; invite: DmInviteCard | null; createdAt: string;
+  /** A round sent from the round sheet's paper plane (supabase/send_round_in_app.sql). Missing before that file is run. */
+  round?: DmRoundCard | null };
 export type DmThread = {
   other: DmPerson; myBox: DmBox | null; canReply: boolean; seen: boolean;
   blocked: "none" | "byMe" | "byThem"; messages: DmMessage[]; hasMore: boolean;

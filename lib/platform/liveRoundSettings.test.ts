@@ -30,3 +30,9 @@ test("a Private round is hidden from everyone but its golfer", () => {
   assert.equal(hiddenFrom(true, "me", "me"), false);
   assert.equal(hiddenFrom(false, "friend", "me"), false);
 });
+
+test("the Struggling alerts switch (round alerts, 2026-12-24) is a change of its own", () => {
+  assert.deepEqual(parseSettingsChange({ struggling: false }), { struggling: false });
+  assert.deepEqual(parseSettingsChange({ struggling: true, private: true }), { private: true, struggling: true });
+  assert.equal(parseSettingsChange({ struggling: "no" }), null);
+});

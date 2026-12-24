@@ -1,6 +1,6 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { HoldMenu, holdMenusBuilt } from "~/components/HoldMenu.tsx";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { commentsAtStop, momentTag, scrubStops, type GraphHole } from "@/lib/platform/roundCommentMoments";
 import { RoundCommentsGraph } from "~/components/friends/RoundCommentsGraph.tsx";
 import { showActionSheet } from "~/lib/actionSheet";
@@ -52,17 +52,22 @@ export function ReactionSpot({ summary, onPick, label }: { summary: ReactionSumm
 
 /** The short box between the top snapshot and the scorecard: the newest 1–2 comments and "Say something…". */
 /** Always room for the 4 newest lines (owner 2026-12-13: the box never changes size); `loading` = that room, empty. */
-export function CommentsBox({ comments, onOpen, onWrite, loading = false }: { comments: LiveComment[]; onOpen: () => void; onWrite: () => void; loading?: boolean }) {
+/** `headRight`: Like / Follow / Share on the same row as "Comments 3" (owner 2026-12-24). */
+export function CommentsBox({ comments, onOpen, onWrite, loading = false, headRight }: { comments: LiveComment[]; onOpen: () => void; onWrite: () => void; loading?: boolean; headRight?: ReactNode }) {
   const styles = useStyles();
   const newest = comments.slice(-4);
   const glass = useGlass();
   return (
     <View style={styles.box}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Comments, ${comments.length}. Open the thread`} onPress={onOpen}>
-        <View style={styles.boxHead}>
+      <View style={styles.boxHead}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Comments, ${comments.length}. Open the thread`} onPress={onOpen} hitSlop={8} style={styles.boxHeadWords}>
           <Text style={styles.boxTitle}>Comments</Text>
-          {comments.length ? <Text style={styles.boxCount}>{comments.length}</Text> : null}
-        </View>
+          {/* Every count shows, 0 included (owner 2026-12-24). */}
+          <Text style={styles.boxCount}>{loading ? "" : comments.length}</Text>
+        </Pressable>
+        {headRight}
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Open the comments" onPress={onOpen}>
         <View style={styles.boxLines}>
           {loading ? null : newest.length ? newest.map((c) => (
             <View key={c.id} style={styles.boxRow}>
@@ -249,9 +254,11 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   pickCount: { fontFamily: fonts.semibold, fontSize: 11, color: cream(0.7) },
   // Full width like the card's other boxes (scorecard, snapshot); short.
   box: { paddingHorizontal: gutter, paddingBottom: 12, gap: 2 },
-  boxHead: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 2 },
-  boxTitle: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 0.6, color: colors.avatarGold },
-  boxCount: { fontFamily: fonts.semibold, fontSize: 12, color: cream(0.7) },
+  boxHead: { flexDirection: "row", alignItems: "center", gap: 14, marginBottom: 2 },
+  boxHeadWords: { flexDirection: "row", alignItems: "center", gap: 6 },
+  // Same size and font as Follow and its number on this row (owner 2026-12-24, RoundTopBar.tsx word / count).
+  boxTitle: { fontFamily: fonts.bold, fontSize: 15, color: colors.goldBright },
+  boxCount: { fontFamily: fonts.semibold, fontSize: 15, color: colors.white },
   boxLines: { height: BOX_LINE * 4 },
   boxLine: { height: BOX_LINE, fontFamily: fonts.regular, fontSize: 13, lineHeight: BOX_LINE, color: colors.cream },
   boxName: { fontFamily: fonts.bold, maxWidth: 96 },

@@ -22,7 +22,7 @@ test("labels match the owner's layout", () => {
   assert.equal(followLabel({ phase: "live", mine: true, following: false }), "Followers");
   assert.equal(followLabel({ phase: "after", mine: true, following: false }), "Followed");
   assert.equal(followLabel({ phase: "after", mine: false, following: true }), "Followed");
-  assert.equal(followLabel({ phase: "live", mine: false, following: false }), "Follow Round");
+  assert.equal(followLabel({ phase: "live", mine: false, following: false }), "Follow");
   assert.equal(followLabel({ phase: "live", mine: false, following: true }), "Following");
 });
 

@@ -45,6 +45,8 @@ export function RoundSettingsBox({ controls }: { controls: RoundSettingsControls
       <Text style={styles.title}>Your round</Text>
       <PillToggle disabled={saving} tone="dark" label="Private round" note="Only you can see it. It still counts for your stats and handicap." value={value.private} onChange={(on) => change({ private: on })} />
       <PillToggle disabled={saving} tone="dark" label="Comments & reactions" note="Off hides them from everyone, you too. They stay saved until you turn them back on." value={value.engagementOn} onChange={engagement} />
+      {/* Live rounds only (round alerts, 2026-12-24): the "rough start" heads-up to followers. */}
+      {value.strugglingOn !== undefined && <PillToggle disabled={saving} tone="dark" label="Struggling alerts" note="Followers get a heads-up when your round is going badly. Off keeps it quiet." value={value.strugglingOn} onChange={(on) => change({ struggling: on })} />}
       {problem ? <Text accessibilityRole="alert" style={styles.problem}>{problem}</Text> : null}
       {editStats && (
         <Pressable accessibilityRole="button" accessibilityHint="Your scores stay locked. Fix or add putts, fairways, greens and penalties." onPress={editStats}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { activityLine, canEngage, effectiveSetting, isMissingColumn, isReactionTarget, latestReactions, REACTIONS, settingChoices, summarize, summaryDue, topReactions, withRoundSwitch, type SummaryFacts } from "./liveRoundEngagement.ts";
+import { activityLine, activityLineAll, canEngage, effectiveSetting, isMissingColumn, isReactionTarget, latestReactions, REACTIONS, settingChoices, summarize, summaryDue, topReactions, withRoundSwitch, type SummaryFacts } from "./liveRoundEngagement.ts";
 
 const facts = (over: Partial<{ viewerId: string; visibility: "public" | "private"; friends: boolean; blocked: boolean }> = {}) =>
   ({ viewerId: "v", playerId: "p", visibility: "public" as const, friends: false, blocked: false, ...over });
@@ -66,6 +66,31 @@ test("summary timing: quiet 10 min, 45 min apart, max 3, final wrap-up", () => {
   assert.equal(summaryDue({ ...base, finished: true, lastActivityAt: 99 * m }), "final"); // after the round, no quiet wait
   assert.equal(summaryDue({ ...base, finished: true, finalSent: true }), null);
   assert.equal(summaryDue({ ...base, finished: true, newComments: 0 }), null);
+});
+
+test("summary with follows, likes and sends (Part 3, 2026-12-24)", () => {
+  const m = 60_000, h = 60 * m;
+  const base: SummaryFacts = { finished: false, now: 100 * m, newComments: 0, newReactions: 0, lastActivityAt: 85 * m, sentDuring: 0, lastSentAt: null, finalSent: false };
+  assert.equal(summaryDue({ ...base, newFollows: 1 }), "during");
+  assert.equal(summaryDue({ ...base, newLikes: 2 }), null);
+  assert.equal(summaryDue({ ...base, newLikes: 3 }), "during");
+  assert.equal(summaryDue({ ...base, newSends: 1 }), "during");
+  // Followed before a trip round starts: nothing until it's live.
+  assert.equal(summaryDue({ ...base, newFollows: 4, upcoming: true }), null);
+  assert.equal(summaryDue({ ...base, finished: true, newFollows: 4, upcoming: true }), null);
+  // After the wrap-up: at most once a day, after it's gone quiet, for new likes / sends / comments.
+  const after: SummaryFacts = { ...base, finished: true, finalSent: true, now: 50 * h, lastSentAt: 20 * h, lastActivityAt: 49 * h, newLikes: 2 };
+  assert.equal(summaryDue(after), "later");
+  assert.equal(summaryDue({ ...after, lastSentAt: 30 * h }), null);           // 20 h since the last update
+  assert.equal(summaryDue({ ...after, lastActivityAt: 50 * h - 5 * m }), null); // still busy
+  assert.equal(summaryDue({ ...after, newLikes: 0, newFollows: 3 }), null);   // follows end with the round
+  assert.equal(summaryDue({ ...after, newLikes: 0 }), null);
+});
+
+test("activityLine with everything", () => {
+  assert.equal(activityLineAll({ follows: 8, likes: 12, comments: 4, reactions: 0, sends: 3 }), "8 new followers, 12 likes, 4 comments and sent to 3 people");
+  assert.equal(activityLineAll({ follows: 1, likes: 1, comments: 0, reactions: 0, sends: 1 }), "1 new follower, 1 like and sent to 1 person");
+  assert.equal(activityLineAll({ follows: 0, likes: 0, comments: 2, reactions: 5, sends: 0 }), "5 reactions and 2 comments");
 });
 
 test("activityLine", () => {

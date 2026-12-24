@@ -1,5 +1,6 @@
 import { roundCourseName, sendRoundInvites } from "@/lib/notifications/roundPushes";
 import { pushFriendRoundStarted } from "@/lib/notifications/friendRoundPushes";
+import { pushRoundAlerts } from "@/lib/notifications/roundAlertPushes";
 import { pushRoundInviteAccepted } from "@/lib/notifications/acceptPushes";
 import { NextResponse } from "next/server";
 import { sharedRoundInviteCode } from "@/lib/platform/joinCodesServer";
@@ -58,6 +59,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     case "strokes":
       if (isHole(body.hole) && isStrokes(body.strokes)) {
         result = await rounds.setSharedStrokes(user.id, id, body.player, body.hole, body.strokes);
+        // Round alerts (2026-12-24): 59 / PR Watch, big plays … for the golfer whose hole this is (a guest has no account: nothing).
+        if (result.ok) pushRoundAlerts(typeof body.player === "string" && body.player ? body.player : user.id, body.hole);
       }
       break;
     case "attest":

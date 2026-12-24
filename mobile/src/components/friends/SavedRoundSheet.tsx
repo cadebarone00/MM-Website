@@ -52,9 +52,9 @@ export function SavedRoundSheet({ round, owner, onClose }: { round: ProfileHisto
   // Appeal (owner 2026-12-14): my own round from an imported trip gets an Appeal button left of the gear.
   const { appealButton, appealSheet } = useRoundAppeal(round.id, round.source, post?.isOwner === true);
   const topRight = appealButton ? <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>{appealButton}{settingsButton}</View> : settingsButton;
-  // The top bar (owner 2026-12-23): Like, Followed, Share, then Appeal + my gear.
-  const bar = useRoundTopBar({ profileId: post?.ownerId ?? "", roundKey: post?.key ?? null, username: owner.username, name: owner.name, live: false, gear: topRight });
+  // Like / Followed / Share row under the top box (owner 2026-12-24); Appeal + my gear stay top right.
+  const bar = useRoundTopBar({ profileId: post?.ownerId ?? "", roundKey: post?.key ?? null, username: owner.username, name: owner.name, live: false });
   return <LiveRoundSheetView state={{ status: "live", round: live, problem: null, open: null }} event={null} engagement={post ? engagement : undefined}
-    topBar={bar.topBar} innerSheet={appealSheet ?? innerSheet ?? bar.innerSheet} compactTotal={round.total} onClose={onClose} />;
+    settingsButton={topRight} socialRow={bar.socialRow} innerSheet={appealSheet ?? innerSheet ?? bar.innerSheet} compactTotal={round.total} onClose={onClose} />;
 }
 

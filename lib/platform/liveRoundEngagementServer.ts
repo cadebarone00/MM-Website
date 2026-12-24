@@ -3,16 +3,17 @@ import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { profilePhotoUrl } from "@/lib/profile/profilePhoto";
 import { canWatchFacts, loadPlayerLiveRound } from "./liveRoundsServer.ts";
 import { savedRoundForKey, setRoundPost } from "./roundPostsServer.ts";
-import { liveSettingsRow, saveLiveSettings, deleteAllEngagement, postKeyFor } from "./liveRoundSettingsServer.ts";
+import { liveSettingsRow, saveLiveSettings, deleteAllEngagement, postKeyFor, saveStruggling, strugglingOn } from "./liveRoundSettingsServer.ts";
 import { effectiveRoundSettings, settingsRow, type RoundSettings, type RoundSettingsChange } from "./liveRoundSettings.ts";
 import {
-  COMMENT_MAX, activityLine, canEngage, effectiveSetting, isEngagementSetting, isMissingColumn, isReaction, isReactionTarget, latestReactions, roundKey, settingChoices, summarize, summaryDue, withRoundSwitch,
+  COMMENT_MAX, SUMMARY_LATER_GAP_MS, activityLine, activityLineAll, canEngage, effectiveSetting, isEngagementSetting, isMissingColumn, isReaction, isReactionTarget, latestReactions, roundKey, settingChoices, summarize, summaryDue, withRoundSwitch,
   type Engagement, type EngagementSetting, type LiveComment, type Reaction,
 } from "./liveRoundEngagement.ts";
 import { commentMoment, type CommentPhase } from "./roundCommentMoments.ts";
 import { blockedWordsProblem } from "../moderation/wordFilter.ts";
 import { alertNewReport, postingBanProblem } from "../moderation/moderationServer.ts";
 import type { LiveRound } from "./liveRounds.ts";
+import { catalogEntry } from "../notifications/catalog.ts";
 
 /**
  * Live round reactions + comments (docs/superpowers/specs/2026-12-07-live-round-reactions-comments-design.md). Every read
@@ -235,7 +236,8 @@ export async function myRoundSettings(viewerId: string, playerId: string, key: s
   if (!found) return refused("Only you can change your round.");
   const defaultOn = found.saved || found.live ? true : await liveSwitchOn(playerId, key);
   if (found.saved) return { ok: true, value: { private: !!found.saved.round_private || !!found.live?.round_private, engagementOn: !found.saved.engagement_off && !found.live?.engagement_off } };
-  return { ok: true, value: effectiveRoundSettings(null, found.live, defaultOn) };
+  // A live round: the Struggling alerts switch too (round alerts, 2026-12-24).
+  return { ok: true, value: { ...effectiveRoundSettings(null, found.live, defaultOn), strugglingOn: await strugglingOn(playerId, key) } };
 }
 export async function setMyRoundSettings(viewerId: string, playerId: string, key: string, change: RoundSettingsChange): Promise<EngagementResult<RoundSettings>> {
   const found = await myRound(viewerId, playerId, key);
@@ -247,10 +249,10 @@ export async function setMyRoundSettings(viewerId: string, playerId: string, key
   }
   const current = effectiveRoundSettings(null, found.live, found.live ? true : await liveSwitchOn(playerId, key));
   const row = settingsRow(current, change);
-  const saved = await saveLiveSettings(playerId, key, row);
+  const saved = change.struggling === undefined ? await saveLiveSettings(playerId, key, row) : await saveStruggling(playerId, key, row, change.struggling);
   if (saved !== "ok") return { ok: false, code: saved };
   if (change.deleteAll && change.engagement === false && !(await deleteAllEngagement(playerId, key))) return { ok: false, code: "failed" };
-  return { ok: true, value: { private: row.round_private, engagementOn: !row.engagement_off } };
+  return { ok: true, value: { private: row.round_private, engagementOn: !row.engagement_off, strugglingOn: change.struggling ?? await strugglingOn(playerId, key) } };
 }
 
 /** Settings: the golfer's own setting and the choices their profile allows. */
@@ -269,38 +271,76 @@ export async function setMyEngagementSetting(me: string, value: unknown): Promis
  * The 5-minute timer: each golfer's bundled summary (summaryDue). Looks at rounds with activity in the last 12 hours;
  * the golfer's own reactions / comments don't count. Claimed in live_round_engagement_pushes before sending.
  */
-export async function sendEngagementSummaries(send: (to: string, kind: "engagementSummary" | "engagementFinal", activity: string) => Promise<number>, now = new Date()): Promise<number> {
-  const since = new Date(now.getTime() - 12 * 3_600_000).toISOString();
-  const [reactions, comments] = await Promise.all([
-    db().from("live_round_reactions").select("round_key, player, reactor, created_at").gte("created_at", since).limit(5000),
-    db().from("live_round_comments").select("round_key, player, author, created_at").gte("created_at", since).is("deleted_at", null).limit(5000),
+/** trip:<trip>:<n> whose groups haven't started yet (a round followed ahead of time). Anything else: false. */
+async function tripRoundNotStarted(key: string): Promise<boolean> {
+  const m = /^trip:([0-9a-f-]{36}):(\d+)$/i.exec(key);
+  if (!m) return false;
+  const round = await db().from("golf_trip_rounds").select("id").eq("golf_trip_id", m[1]).eq("round_number", Number(m[2])).maybeSingle();
+  const id = (round.data as { id?: string } | null)?.id;
+  if (round.error || !id) return false;
+  const started = await db().from("scoring_groups").select("id").eq("golf_trip_round_id", id).not("started_at", "is", null).limit(1);
+  return !started.error && !started.data?.length;
+}
+
+export async function sendEngagementSummaries(send: (to: string, kind: "engagementSummary" | "engagementFinal" | "engagementLater", activity: string) => Promise<number>, now = new Date()): Promise<number> {
+  // 36 h: the "later" update (once a day after the round) needs a day of activity (Part 3, 2026-12-24).
+  const since = new Date(now.getTime() - 36 * 3_600_000).toISOString();
+  type Kind = "comment" | "reaction" | "follow" | "like" | "send";
+  type Activity = { key: string; player: string; at: number; kind: Kind };
+  // One source: rows by someone other than the golfer. A table that isn't there yet (its SQL not run) counts as none.
+  const read = async (table: string, who: string, kind: Kind, liveCommentsOnly = false): Promise<Activity[] | null> => {
+    const base = db().from(table).select(`round_key, player, ${who}, created_at`).gte("created_at", since);
+    // Newest first, so a busy day cuts off the oldest rows, not random ones.
+    const { data, error } = await (liveCommentsOnly ? base.is("deleted_at", null) : base).order("created_at", { ascending: false }).limit(5000);
+    if (error) return MISSING.has(error.code ?? "") ? [] : null;
+    return ((data ?? []) as unknown as Record<string, string>[]).filter((r) => r[who] !== r.player).map((r) => ({ key: r.round_key, player: r.player, at: Date.parse(r.created_at), kind }));
+  };
+  const sources = await Promise.all([
+    read("live_round_reactions", "reactor", "reaction"),
+    read("live_round_comments", "author", "comment", true),
+    read("round_follows", "follower", "follow"),
+    read("round_likes", "liker", "like"),
+    read("round_sends", "sender", "send"),
   ]);
-  if (reactions.error || comments.error) return 0;
-  type Activity = { key: string; player: string; at: number; comment: boolean };
-  const all: Activity[] = [
-    ...((reactions.data ?? []) as { round_key: string; player: string; reactor: string; created_at: string }[]).filter((r) => r.reactor !== r.player).map((r) => ({ key: r.round_key, player: r.player, at: Date.parse(r.created_at), comment: false })),
-    ...((comments.data ?? []) as { round_key: string; player: string; author: string; created_at: string }[]).filter((c) => c.author !== c.player).map((c) => ({ key: c.round_key, player: c.player, at: Date.parse(c.created_at), comment: true })),
-  ];
+  if (sources[0] === null || sources[1] === null) return 0;
+  const all = sources.flatMap((list) => list ?? []);
   const rounds = new Map<string, Activity[]>();
   for (const a of all) rounds.set(`${a.player}|${a.key}`, [...(rounds.get(`${a.player}|${a.key}`) ?? []), a]);
+  const count = (list: Activity[], kind: Kind) => list.filter((a) => a.kind === kind).length;
+  // Every round's past updates in one read (docs/architecture/scaling.md), not one read per round.
+  const golfers = [...new Set(all.map((a) => a.player))];
+  const pushRows = golfers.length ? await db().from("live_round_engagement_pushes").select("round_key, player, kind, sent_at").in("player", golfers).limit(5000) : { data: [], error: null };
+  if (pushRows.error) return 0;
+  const history = new Map<string, { kind: string; sent_at: string }[]>();
+  for (const r of (pushRows.data ?? []) as { round_key: string; player: string; kind: string; sent_at: string }[]) history.set(`${r.player}|${r.round_key}`, [...(history.get(`${r.player}|${r.round_key}`) ?? []), r]);
+  // The "later" wording waits for the owner: until then nothing is claimed for it, so no day's activity is used up silently.
+  const laterOn = catalogEntry("engagementLater").approved;
   let sent = 0;
   for (const [id, list] of rounds) {
     const [player, key] = id.split("|");
-    const pushes = await db().from("live_round_engagement_pushes").select("kind, sent_at").eq("round_key", key).eq("player", player);
-    if (pushes.error) return sent;
-    const rows = (pushes.data ?? []) as { kind: string; sent_at: string }[];
+    // All of this golfer's past updates (at most a few per round), so an old wrap-up is never sent twice.
+    const rows = history.get(id) ?? [];
     const lastSentAt = rows.length ? Math.max(...rows.map((r) => Date.parse(r.sent_at))) : null;
     const fresh = list.filter((a) => lastSentAt === null || a.at > lastSentAt);
+    if (!fresh.length) continue;
+    const finalSent = rows.some((r) => r.kind === "final");
+    // After the wrap-up only a "later" can be due: skip the round lookups until it could be (approved + 24 h).
+    if (finalSent && (!laterOn || lastSentAt === null || now.getTime() - lastSentAt < SUMMARY_LATER_GAP_MS)) continue;
     const live = await loadPlayerLiveRound(player, now).catch(() => null);
-    const finished = !live || roundKey(live) !== key || live.status === "final";
-    const due = summaryDue({ finished, now: now.getTime(), newComments: fresh.filter((a) => a.comment).length, newReactions: fresh.filter((a) => !a.comment).length,
-      lastActivityAt: fresh.length ? Math.max(...fresh.map((a) => a.at)) : null, sentDuring: rows.filter((r) => r.kind === "during").length, lastSentAt, finalSent: rows.some((r) => r.kind === "final") });
+    const current = !!live && roundKey(live) === key;
+    const finished = !current || live!.status === "final";
+    // Followed before a trip round starts: no group has started that round yet → wait.
+    const upcoming = !current && await tripRoundNotStarted(key);
+    const due = summaryDue({ finished, now: now.getTime(), newComments: count(fresh, "comment"), newReactions: count(fresh, "reaction"),
+      newFollows: count(fresh, "follow"), newLikes: count(fresh, "like"), newSends: count(fresh, "send"), upcoming,
+      lastActivityAt: Math.max(...fresh.map((a) => a.at)), sentDuring: rows.filter((r) => r.kind === "during").length, lastSentAt, finalSent });
     if (!due) continue;
-    // The final wrap-up covers the whole round; a summary during it covers what's new.
+    // The final wrap-up covers the whole round; the others cover what's new.
     const counted = due === "final" ? list : fresh;
     const claim = await db().from("live_round_engagement_pushes").insert({ round_key: key, player, kind: due, sent_at: now.toISOString() });
     if (claim.error) continue;
-    sent += await send(player, due === "final" ? "engagementFinal" : "engagementSummary", activityLine(counted.filter((a) => !a.comment).length, counted.filter((a) => a.comment).length));
+    const line = activityLineAll({ follows: count(counted, "follow"), likes: count(counted, "like"), comments: count(counted, "comment"), reactions: count(counted, "reaction"), sends: count(counted, "send") });
+    sent += await send(player, due === "final" ? "engagementFinal" : due === "later" ? "engagementLater" : "engagementSummary", line);
   }
   return sent;
 }

@@ -1,5 +1,9 @@
 import { canWatch, type WatchFacts } from "./liveRoundWatch.ts";
 import { actionAllowed, phaseFor, type RoundSocial, type SocialAction, type SocialList, type SocialPerson } from "./roundSocial.ts";
+import type { DmRoundCard } from "./roundSend.ts";
+
+/** Counted tables: likes, follows, and sends (who a round was sent to in Messages, supabase/send_round_in_app.sql). */
+export type SocialCountTable = SocialList | "sends";
 
 /**
  * Round sheet Like + Follow Round (docs/superpowers/specs/2026-12-23-round-sheet-share-follow-like-design.md), the rules
@@ -14,8 +18,11 @@ export class NotInstalled extends Error {}
 /** One golfer's round's likes or follows, newest first. Throws NotInstalled before supabase/round_follows_likes.sql. */
 export interface SocialStore {
   list(table: SocialList, key: string, player: string): Promise<{ person: string; createdAt: string }[]>;
-  add(table: SocialList, key: string, player: string, person: string): Promise<void>;
+  add(table: SocialCountTable, key: string, player: string, person: string): Promise<void>;
   remove(table: SocialList, key: string, player: string, person: string): Promise<void>;
+  /** How many, leaving out these people (blocked either way with the golfer). A count query, not a list. */
+  count(table: SocialCountTable, key: string, player: string, exclude: string[]): Promise<number>;
+  has(table: SocialList, key: string, player: string, person: string): Promise<boolean>;
   people(ids: string[]): Promise<SocialPerson[]>;
 }
 
@@ -26,7 +33,13 @@ export type RoundSocialDeps = {
   canonicalRoundKey: (playerId: string, key: string) => Promise<string>;
   roundIsPrivate: (playerId: string, key: string) => Promise<boolean>;
   savedRoundExists: (playerId: string, key: string) => Promise<boolean>;
+  /** A trip round on the schedule that this golfer is on (owner 2026-12-24: likes / follows from the day it's made). Optional: none = no early rounds. */
+  scheduledTripRound?: (playerId: string, key: string) => Promise<boolean>;
   blockedWith: (playerId: string) => Promise<Set<string>>;
+  /** The round as a Messages card right now (live round, else the saved one). */
+  roundCard: (playerId: string, canonicalKey: string) => Promise<DmRoundCard | null>;
+  /** Post the card in my chat with `to` (supabase/send_round_in_app.sql dm_post_round); "refused" = Messages said no (blocked, request, limits). */
+  postRound: (sender: string, to: string, playerId: string, canonicalKey: string, card: DmRoundCard) => Promise<"ok" | "refused" | "failed">;
 };
 
 export type SocialResult<T> = { ok: true; value: T } | { ok: false; code: "not_installed" | "refused" | "signed_out" | "failed"; message?: string };
@@ -35,29 +48,33 @@ const LIST_MAX = 500;
 
 export function createRoundSocial(deps: RoundSocialDeps) {
   /** Who's asking may see this round: its canonical key and phase, or why not. */
-  async function access(viewerId: string | null, playerId: string, key: string): Promise<SocialResult<{ canonical: string; phase: "live" | "after"; mine: boolean }>> {
+  async function access(viewerId: string | null, playerId: string, key: string): Promise<SocialResult<{ canonical: string; phase: "live" | "after"; mine: boolean; isPrivate: boolean; upcoming: boolean }>> {
     if (!viewerId) return { ok: false, code: "signed_out" };
     const mine = viewerId === playerId;
     const [canonical, live] = await Promise.all([deps.canonicalRoundKey(playerId, key), deps.loadPlayerLiveRound(playerId)]);
     const current = !!live && `${live.kind}:${live.sourceId}` === canonical;
-    if (!current && !(await deps.savedRoundExists(playerId, key))) return refused("This round isn't available.");
-    if (!mine) {
-      const [facts, isPrivate] = await Promise.all([deps.canWatchFacts(viewerId, playerId), deps.roundIsPrivate(playerId, canonical)]);
-      if (!facts || !canWatch(facts) || isPrivate) return refused("This round is private.");
+    // The live round needs no saved-round lookup (checked every few seconds while the sheet is open). Not live and not
+    // saved: a trip round still on the schedule counts too, and it's before the round, so Follow is open (phase "live").
+    let upcoming = false;
+    if (!current && !(await deps.savedRoundExists(playerId, key))) {
+      upcoming = /^trip:/.test(canonical) && !!deps.scheduledTripRound && await deps.scheduledTripRound(playerId, canonical);
+      if (!upcoming) return refused("This round isn't available.");
     }
-    return { ok: true, value: { canonical, phase: phaseFor(live, current), mine } };
+    const [facts, isPrivate] = await Promise.all([mine ? null : deps.canWatchFacts(viewerId, playerId), deps.roundIsPrivate(playerId, canonical)]);
+    if (!mine && (!facts || !canWatch(facts) || isPrivate)) return refused("This round is private.");
+    return { ok: true, value: { canonical, phase: upcoming ? "live" : phaseFor(live, current), mine, isPrivate, upcoming } };
   }
 
-  /** Rows minus people blocked either way with the golfer (they never show or count). */
-  async function rows(table: SocialList, canonical: string, playerId: string) {
-    const [list, blocked] = await Promise.all([deps.store.list(table, canonical, playerId), deps.blockedWith(playerId)]);
-    return list.filter((r) => !blocked.has(r.person));
-  }
-
-  async function state(viewerId: string, playerId: string, a: { canonical: string; phase: "live" | "after"; mine: boolean }): Promise<RoundSocial> {
-    const [likes, follows] = await Promise.all([rows("likes", a.canonical, playerId), rows("follows", a.canonical, playerId)]);
-    return { phase: a.phase, mine: a.mine, signedIn: true, likes: likes.length, liked: likes.some((r) => r.person === viewerId),
-      follows: follows.length, following: follows.some((r) => r.person === viewerId) };
+  /** Counts leave out people blocked either way with the golfer (they never show or count). One blocks read per request. */
+  async function state(viewerId: string, playerId: string, a: { canonical: string; phase: "live" | "after"; mine: boolean; isPrivate: boolean; upcoming: boolean }): Promise<RoundSocial> {
+    const blocked = [...await deps.blockedWith(playerId)];
+    const [likes, liked, follows, following, sends] = await Promise.all([
+      deps.store.count("likes", a.canonical, playerId, blocked), deps.store.has("likes", a.canonical, playerId, viewerId),
+      deps.store.count("follows", a.canonical, playerId, blocked), deps.store.has("follows", a.canonical, playerId, viewerId),
+      // Before send_round_in_app.sql is run: 0, so likes and follows still work.
+      deps.store.count("sends", a.canonical, playerId, blocked).catch((error) => { if (error instanceof NotInstalled) return 0; throw error; }),
+    ]);
+    return { phase: a.phase, mine: a.mine, signedIn: true, likes, liked, follows, following, sends, privateRound: a.isPrivate, upcoming: a.upcoming };
   }
 
   async function guarded<T>(work: () => Promise<SocialResult<T>>): Promise<SocialResult<T>> {
@@ -78,10 +95,34 @@ export function createRoundSocial(deps: RoundSocialDeps) {
       else await deps.store.remove(table, a.value.canonical, playerId, viewerId!);
       return { ok: true as const, value: await state(viewerId!, playerId, a.value) };
     }),
+    /**
+     * Send the round in Messages (owner 2026-12-24). I must be allowed to see it, and so must each person: the card holds a
+     * score, so anyone who can't watch is left out (never sent). The golfer may send their own round.
+     */
+    send: (viewerId: string | null, playerId: string, key: string, to: string[]) => guarded(async () => {
+      const a = await access(viewerId, playerId, key);
+      if (!a.ok) return a;
+      // A Private round can't be sent, not even by the golfer (spec): its card would reach people who can't open it.
+      if (a.value.isPrivate) return refused("This round is private.");
+      const card = await deps.roundCard(playerId, a.value.canonical);
+      if (!card) return refused("This round isn't available.");
+      const sentTo: string[] = [];
+      let leftOut = 0;
+      for (const person of to) {
+        const facts = await deps.canWatchFacts(person, playerId);
+        if (!facts || !canWatch(facts)) { leftOut++; continue; }
+        const posted = await deps.postRound(viewerId!, person, playerId, a.value.canonical, card);
+        if (posted === "ok") sentTo.push(person);
+        else if (posted === "refused") leftOut++;
+        else return { ok: false as const, code: "failed" as const };
+      }
+      return { ok: true as const, value: { sent: sentTo.length, leftOut, sentTo, social: await state(viewerId!, playerId, a.value) } };
+    }),
     people: (viewerId: string | null, playerId: string, key: string, list: SocialList) => guarded(async () => {
       const a = await access(viewerId, playerId, key);
       if (!a.ok) return a;
-      const ids = (await rows(list, a.value.canonical, playerId)).slice(0, LIST_MAX).map((r) => r.person);
+      const [all, blocked] = await Promise.all([deps.store.list(list, a.value.canonical, playerId), deps.blockedWith(playerId)]);
+      const ids = all.filter((r) => !blocked.has(r.person)).slice(0, LIST_MAX).map((r) => r.person);
       const found = new Map((await deps.store.people(ids)).map((p) => [p.profileId, p]));
       return { ok: true as const, value: ids.map((id) => found.get(id)).filter((p): p is SocialPerson => !!p) };
     }),

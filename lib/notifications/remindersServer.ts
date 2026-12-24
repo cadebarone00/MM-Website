@@ -111,7 +111,8 @@ async function todaysGroups(tripId: string, today: string) {
 }
 
 /** The golfer's reactions & comments summary: opens their own live round sheet. */
-async function engagementPush(to: string, kind: "engagementSummary" | "engagementFinal", activity: string): Promise<number> {
+async function engagementPush(to: string, kind: "engagementSummary" | "engagementFinal" | "engagementLater", activity: string): Promise<number> {
+  if (!catalogEntry(kind).approved) return 0; // the "later" wording waits for the owner
   const result = await sendPush({ to: [to], kind, values: { Activity: activity, "Profile ID": to } });
   return result.status === "ok" ? result.sent : 0;
 }
