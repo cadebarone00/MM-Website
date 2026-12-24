@@ -115,3 +115,6 @@ Each draft says "Success" and ends with a check query. If anything shows an erro
 
 ## Hot-spot result (2026-12-24)
 About 70 million requests had been counted since the database started: 66,685,098 failed (rolled back) and 14.3 million committed. The three trip tables were each read about 66.7 million times, which matches the failures, so it was one failing action retried in a loop. Its reads match save_golf_trip_setup or a similar trip action. Re-running the check about 5 minutes later showed 0 new failures and about 3,000 normal commits, so the loop has STOPPED (an old bug, likely the Dec 16 Predict overload). No live loop; nothing to chase. The speed fixes below still apply.
+
+## Batch 5 RUN (2026-12-24)
+The owner ran out/sql-batch-5.sql: predict_latest_real_prices, season_calendar_retire, predict_candle_retention and course_map_history_retention. The last result was copies_left = 23437: every map version is under 90 days old, so none were trimmed yet and the weekly job will trim later. Remaining: part C (drop the 18 retired tables with their dead code) after the App Store submission.
