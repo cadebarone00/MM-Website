@@ -13,8 +13,10 @@ import { showToast } from "~/components/Toast.tsx";
  * (type a reason), or Resume Play while one is on; End round early (Count it as is / Don't count it / Cancel) and Restart
  * round (Restart the round / Delete completely, each with "Are you sure?"). Tee times don't move; scores can still go in.
  */
-export function LiveRoundSettings({ tripId, round, delay, onChanged, slotKey = null, onOpenSchedule, started = true }: {
+export function LiveRoundSettings({ tripId, round, delay, onChanged, slotKey = null, onOpenSchedule, started = true, turnOnNext = null }: {
   tripId: string; round: number; delay: RoundDelay | null; onChanged: () => void;
+  /** Two rounds in one day (owner 2026-12-24): today's next round, not turned on yet. The organizer can turn it on while
+   *  still playing this one; players get it once their own card for this round is in. Null = none. */ turnOnNext?: number | null;
   /** The round has been started (owner 2026-12-21: the gear shows all round day; before the start only the delays). */ started?: boolean;
   /** The round's slot in Trip Settings (compRounds / endedEarly are saved by it); null = unknown (those two are hidden). */ slotKey?: string | null;
   /** Delete completely: after the round is cleared, the ☰ Golf Schedule opens to delete it there. */ onOpenSchedule?: () => void;
@@ -73,12 +75,21 @@ export function LiveRoundSettings({ tripId, round, delay, onChanged, slotKey = n
     { text: "Cancel", style: "cancel" },
   ]);
 
+  const turnOn = async (next: number) => {
+    setBusy("turnOn");
+    const reply = await apiRaw<{ ok?: boolean; error?: string }>(`/api/golf-trips/${encodeURIComponent(tripId)}/scoring/start`, { method: "POST", body: { roundNumber: next, turnOn: true } });
+    setBusy(null);
+    if (reply.status >= 200 && reply.status < 300 && reply.body?.ok) { showToast(`Round ${next} is on`); onChanged(); }
+    else showToast(`Couldn't turn on Round ${next}. ${reply.status === 0 ? "Check your connection." : reply.body?.error || "Try again."}`);
+  };
+
   const open = () => Alert.alert(delay ? `Play Suspended: ${delayLabel(delay)}` : started ? `Live Round ${round}` : `Round ${round}`, undefined, [
     ...(delay ? [{ text: "Resume Play", onPress: () => void send({ resume: true }) }] : [
       { text: "Rain Delay", onPress: () => void send({ kind: "rain" }) },
       { text: "Frost Delay", onPress: () => void send({ kind: "frost" }) },
       { text: "Other Delay", onPress: other },
     ]),
+    ...(turnOnNext ? [{ text: `Turn On Round ${turnOnNext}`, onPress: () => void turnOn(turnOnNext) }] : []),
     ...(started && slotKey ? [{ text: "End Round Early", onPress: endEarly }] : []),
     ...(started ? [{ text: "Restart Round", style: "destructive" as const, onPress: restart }] : []),
     { text: "Cancel", style: "cancel" as const },

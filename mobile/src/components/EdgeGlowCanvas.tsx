@@ -10,7 +10,8 @@ import { useScreenFocused } from "~/lib/motion.ts";
  * The moving edge glow's painter (owner 2026-12-24): one Skia shader filling its parent box. Never import this file
  * directly; go through GlassGlowBox.tsx, which only loads it when Skia is inside the running app.
  */
-export type EdgeGlowProps = { color: string; corner: "left" | "right"; /** The box's corner rounding, in points. */ radius: number };
+export type EdgeGlowProps = { /** The two accents that melt into each other (the first leads). */ color: string; second: string; corner: "left" | "right"; /** The box's corner rounding, in points. */ radius: number;
+  /** The box's place in the list: its light goes its own way round and starts in its own place. */ seed: number };
 
 // Compiled once for the whole app. Skia throws when it refuses a shader: then the still corner glow shows instead.
 const effect = (() => { try { return Skia.RuntimeEffect.Make(EDGE_GLOW_SKSL); } catch { return null; } })();
@@ -22,7 +23,7 @@ const FRAME_MS = 33;
 /** Where the light rests with Reduce Motion on: at the corner, a little along the top. */
 const STILL_PHASE = 0.08;
 
-export default function EdgeGlowCanvas({ color, corner, radius }: EdgeGlowProps) {
+export default function EdgeGlowCanvas({ color, second, corner, radius, seed }: EdgeGlowProps) {
   const [size, setSize] = useState({ w: 0, h: 0 });
   // The phone's Reduce Motion setting; null until read, so the light never moves first and then freezes.
   const [reduceMotion, setReduceMotion] = useState<boolean | null>(null);
@@ -53,7 +54,7 @@ export default function EdgeGlowCanvas({ color, corner, radius }: EdgeGlowProps)
     return () => setActive(false);
   }, [running, reduceMotion, phase, setActive]);
 
-  const fixed = useMemo(() => edgeGlowUniforms(size, radius, color, corner), [size, radius, color, corner]);
+  const fixed = useMemo(() => edgeGlowUniforms(size, radius, color, second, corner, seed), [size, radius, color, second, corner, seed]);
   const uniforms = useDerivedValue(() => ({ ...fixed, uPhase: phase.value }), [fixed]);
 
   return (

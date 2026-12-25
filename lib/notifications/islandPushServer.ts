@@ -7,7 +7,8 @@ import { getGolfTripForProfile } from "@/lib/platform/golfTripsServer";
 import { validSetup } from "@/lib/platform/savedTripSetup";
 import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
 import { tripGolfView } from "@/lib/platform/tripHome";
-import { readLiveTripScoring } from "@/lib/platform/tripScoringServer";
+import { readTodaysTripScoring } from "@/lib/platform/tripScoringServer";
+import { myScoringToday } from "@/lib/platform/tripScoring";
 import { isBundleId } from "./apnsLiveActivity.ts";
 import { apnsReady, sendIslandPushes, type IslandSend } from "./apnsServer.ts";
 import { planIslandPushes, type IslandTokenRow } from "./islandPushPlan.ts";
@@ -64,11 +65,13 @@ export async function sendTripIslands(tripId: string, now = new Date()): Promise
   const people = [...new Set(rows.map((r) => r.profileId))];
   const view = await getGolfTripForProfile(tripId, asPlayer(people[0]));
   if (view.status !== "ok") return 0;
-  const live = await readLiveTripScoring(view.trip, people[0], nowLocal.slice(0, 10));
+  // Two rounds in one day (owner 2026-12-24): each player's Live Activity follows their own round.
+  const todays = await readTodaysTripScoring(view.trip, people[0], nowLocal.slice(0, 10));
   const snapshot = await loadSavedTripSetup(view.trip);
   const startRound = await startRoundInstalled();
   const players = new Map<string, MyLiveRound | null>();
   for (const profileId of people) {
+    const live = myScoringToday(todays, profileId);
     const golf = tripGolfView(view.trip, snapshot.values as Record<string, unknown>, live, profileId);
     players.set(profileId, myLiveRound({
       tripId, tripName: view.trip.trip.name, tripCode: view.trip.trip.trip_code ?? null, meId: profileId, me: golf.viewerName, rounds: myTripRounds(values, basis as never, placeIds, profileId),

@@ -33,15 +33,15 @@ test("every Building blocks mix gives a sensible card", () => {
   }
 });
 
-test("Both adds my individual place to row 2", () => {
+test("row 2 under the trip name is just where it is (no format, no \"You 3rd\")", () => {
   const { trip, info } = sampleTripCard({ competition: "both", teamFormat: "2 Teams", predict: true, phase: "live", ready: true });
-  assert.equal(cardMeta(trip.destination, info), "Kiawah Island, SC · Fourball · You 3rd");
+  assert.equal(cardMeta(trip.destination, info), "Kiawah Island, SC");
 });
 
 test("today's saved odds (Predict on, 2 teams) still fill the card; anything else = just the top rows", () => {
   const info = infoFromOdds({ teamNames: ["Maroon", "White"], myTeam: 0, team: [0.6, 0.05, 0.35], points: [3, 2], record: { won: 3, lost: 2, halved: 0 }, format: "Singles",
     next: { round: 2, course: "Ocean Course", format: "Singles", mine: ["Cade Barone"], theirs: ["Mike Chen"], chances: [0.55, 0.1, 0.35] } });
-  assert.deepEqual(cardLines(info, "live").map((l) => l.kind), ["pair", "odds", "label", "versus"]);
+  assert.deepEqual(cardLines(info, "live").map((l) => l.kind), ["pair", "odds", "label", "versus", "bar"]);
   assert.equal(infoFromOdds(undefined), undefined);
   assert.equal(infoFromOdds({ off: true }), undefined);
   assert.deepEqual(cardLines(undefined, "live"), []);
@@ -62,18 +62,24 @@ test("a pairs match stacks each side's names; team odds use the middle-out line"
   const { info } = sampleTripCard({ competition: "team", teamFormat: "2 Teams", predict: true, phase: "live", ready: true });
   const lines = cardLines(info, "live");
   assert.deepEqual(lines[1], { kind: "odds", left: "5.5", right: "3.5", chance: 0.61, rightChance: null, label: "chance my team wins the trip", twoSided: true, big: true });
-  // My match is a snapshot of its match box (owner 2026-12-24): the format over it (no "Next Match", round or match
-  // number), each side's names as the box has them (a pair stacked), "vs" between them. No odds bar here.
-  assert.deepEqual(lines[2], { kind: "label", text: "Fourball" });
+  // My match is a snapshot of its match box (owner 2026-12-24): the format centered over it (no "Next Match", round or
+  // match number), each side's names as the box has them (a pair stacked), "vs" between them, then the match's own
+  // prediction bar (Predict on).
+  assert.deepEqual(lines[2], { kind: "label", text: "Fourball", center: true });
   assert.deepEqual(lines[3], { kind: "versus", left: ["Cade Barone", "Cam Latto"], middle: "vs", right: ["Mike Chen", "Jake Parker"] });
+  assert.deepEqual(lines[4], { kind: "bar", chance: 0.58, rightChance: null, label: "chance I win my match" });
   const singles = { ...info, next: { label: "Next Match", format: "Singles", mine: ["Cade Barone"], theirs: ["Mike Chen"], chance: 0.4 } };
-  assert.deepEqual(cardLines(singles, "live")[2], { kind: "label", text: "Singles" });
+  assert.deepEqual(cardLines(singles, "live")[2], { kind: "label", text: "Singles", center: true });
   assert.deepEqual(cardLines(singles, "live")[3], { kind: "versus", left: "Cade Barone", middle: "vs", right: "Mike Chen" });
-  // Once the server sends them: the tee time beside the format, and the live score in place of "vs".
-  const live = { ...singles, next: { ...singles.next, teeTime: "8:10 AM", score: "2 UP" } };
-  assert.deepEqual(cardLines(live, "live")[2], { kind: "label", text: "Singles  8:10 AM" });
-  assert.deepEqual(cardLines(live, "live")[3], { kind: "versus", left: "Cade Barone", middle: "2 UP", right: "Mike Chen" });
-  assert.deepEqual(cardLines({ ...info, next: null }, "live").slice(2), [{ kind: "label", text: "My Match" }, { kind: "note", text: "Matches not set yet" }]);
+  assert.equal(cardLines({ ...singles, predict: false }, "live").some((l) => l.kind === "bar"), false, "Predict off: no prediction bar");
+  // Once the server sends them: the tee time beside the format; the live score in place of "vs", pointing at (and in
+  // the colour of) the side that's up. All square points at nobody.
+  const live = { ...singles, next: { ...singles.next, teeTime: "8:10 AM", score: "2 UP", leader: "mine" as const } };
+  assert.deepEqual(cardLines(live, "live")[2], { kind: "label", text: "Singles  8:10 AM", center: true });
+  assert.deepEqual(cardLines(live, "live")[3], { kind: "versus", left: "Cade Barone", middle: "2 UP", right: "Mike Chen", lead: "left" });
+  assert.equal((cardLines({ ...live, next: { ...live.next, leader: "theirs" as const } }, "live")[3] as { lead?: string }).lead, "right");
+  assert.equal("lead" in cardLines({ ...live, next: { ...live.next, score: "AS", leader: null } }, "live")[3], false);
+  assert.deepEqual(cardLines({ ...info, next: null }, "live").slice(2), [{ kind: "label", text: "My Match", center: true }, { kind: "note", text: "Matches not set yet" }]);
   // Against a whole field (individual, my team in Pairs / 3-Ball / 4-Ball): the plain bar.
   const field = sampleTripCard({ competition: "team", teamFormat: "3-Ball", predict: true, phase: "live", ready: true }).info;
   assert.equal((cardLines(field, "live")[1] as { twoSided: boolean }).twoSided, false);

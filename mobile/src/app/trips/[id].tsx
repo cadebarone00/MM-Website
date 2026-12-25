@@ -54,7 +54,8 @@ import { TripSelectionRoom } from "~/components/trips/TripSelectionRoom.tsx";
 import { TripScoringSheet, tripScoringNote } from "~/components/trips/TripScoringSheet.tsx";
 import { TripStartRound } from "~/components/trips/TripStartRound.tsx";
 import { startRoundView } from "@/lib/platform/startRoundView";
-import { delayLabel, playerStarted } from "@/lib/platform/tripScoring";
+import { delayLabel, nextRoundToTurnOn, playerStarted } from "@/lib/platform/tripScoring";
+import { pinnedToRound } from "~/lib/tripLive.ts";
 import { LiveRoundSettings } from "~/components/trips/LiveRoundSettings.tsx";
 import { rundownFor } from "~/components/trips/CompetitionRundown.tsx";
 import { askWithdraw, isWithdrawn, undoWithdraw, withdrawInfo } from "~/lib/tripWithdraw.ts";
@@ -330,13 +331,18 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
   // my match result and, with Predict on, the chance-to-win graph. Worked out once per recap (the graph is heavy).
   const [recapRound, setRecapRound] = useState<string | null>(null);
   const [recapGames, setRecapGames] = useState<TripGame[]>([]);
+  // Two rounds in one day (owner 2026-12-24): after my morning card goes in, the page moves on to the afternoon round.
+  // The recap is still about the round I just finished, so it reads the page with that round put back as the live one.
+  const [recapTripRound, setRecapTripRound] = useState<string | null>(null);
   const recapExtra = useMemo(() => {
     if (!recapRound || !view?.viewerName) return undefined;
-    const found = tripMatchRecap(view.match, view.viewerName, view.predict.on);
+    const movedOn = !!live && !!recapTripRound && !!live.scoring && live.scoring.scoring.roundId !== recapTripRound;
+    const match = movedOn ? tripHomeView(pinnedToRound(live!, recapTripRound!), now, momentum.events, coCaptains, coOrganizers).match : view.match;
+    const found = tripMatchRecap(match, view.viewerName, view.predict.on);
     return { match: found?.outcome ?? null, curve: found?.curve ?? null,
-      games: tripGameRecaps(view.match, recapGames, view.viewerName),
+      games: tripGameRecaps(match, recapGames, view.viewerName),
       // The round's real format (the saved card always says "Stroke play"): e.g. "Alternate Shot", "Four-Ball".
-      format: resolveGolfFormat(view.match.formatDef?.key ?? view.match.format).label };
+      format: resolveGolfFormat(match.formatDef?.key ?? match.format).label };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recapRound, recapGames]);
   const cardSubmitted = async (tripRoundId: string) => {
@@ -344,6 +350,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
     const [, games] = await Promise.all([reload(), apiRaw<{ ok?: boolean; games?: unknown }>(`/api/golf-trips/${id}/games`).catch(() => null)]);
     const list = games && games.status === 200 && games.body?.ok ? savedTripGamesFromJson(games.body.games) : null;
     setRecapGames(list ? list.map(tripGameFromSaved) : []);
+    setRecapTripRound(tripRoundId);
     setRecapRound(recapIds.trip(id, tripRoundId));
   };
   const menuSwipe = useMenuEdgeSwipe(() => setMenuOpen(true), (Boolean(live) || state.kind === "imported") && !scoringOpen && !menuOpen && !menuArea && !sheet && !room && !settingsOpen && !flightsOpen && !addingPlace && !invitingPlan);
@@ -458,7 +465,8 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
             liveSettings={runsRounds && todayScoring && !(todayScoring.groups.length > 0 && todayScoring.groups.every((g) => g.players.every((p) => !!p.submittedAt)))
               ? <LiveRoundSettings tripId={id} round={todayScoring.roundNumber} delay={todayScoring.delay ?? null} onChanged={() => void reload(true)}
                 slotKey={tripSchedule(live!.setupSnapshot.values as Record<string, unknown>, live!.setupSnapshot.basis).slots.find((slot) => slot.number === todayScoring.roundNumber)?.key ?? null}
-                onOpenSchedule={() => setMenuArea("schedule")} started={todayScoring.turnedOnAt !== null} /> : null}
+                onOpenSchedule={() => setMenuArea("schedule")} started={todayScoring.turnedOnAt !== null}
+                turnOnNext={todayScoring.turnedOnAt ? nextRoundToTurnOn(live!.savedTrip.rounds, todayScoring.roundNumber) : null} /> : null}
             scoringRound={seated && myGroup && playerStarted(myGroup, live!.viewer.profileId) ? seated.roundNumber : null} onOpenScoring={seated && myGroup && playerStarted(myGroup, live!.viewer.profileId) ? () => setScorecardOpens((n) => n + 1) : undefined} /></>
         </TeamDragScrollView></TeamDragArea>
       ) : tab === "Golf" ? (

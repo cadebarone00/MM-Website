@@ -13,7 +13,7 @@ import { badBeat, calledIt, decidedFor, decidedId, hotHandLevel, newlyDecided, p
 import { claim, labels, pickWords, predictMembers, sendPredict } from "./predictPushes.ts";
 import { inBackground } from "./background.ts";
 
-/** The claim that says a trip's pool was decided (its sent_at = when): read back here and by the day winner timer. */
+/** The claim that says a trip's pool was decided (its sent_at = when): read back here and by Biggest Winner of the Day. */
 export const decidedPrefix = (tripId: string) => `predict-decided:${tripId}:`;
 /**
  * A bet the phone paid out more than this long ago isn't news (owner call, Part 3 build): the first recompute after this
@@ -59,6 +59,8 @@ export function pushPredictResults(input: {
   trip: SavedGolfTrip; oldPools: Pool[] | null; pools: Pool[]; flow: Record<string, number[]>; b: number;
   /** The trip's Head To Head market: its "today" / "day" pools keep their keys round after round (predictResults decidedId). */
   h2h?: { round: number; scoreRound?: number; day?: number } | null;
+  /** Every round dated today is finished (predictResults daySettled): Biggest Winner of the Day goes out now, once. */
+  daySettled?: boolean;
 }): void {
   inBackground(async () => {
     const { trip, oldPools, pools, flow, b, h2h } = input;
@@ -130,6 +132,11 @@ export function pushPredictResults(input: {
         }
       }
     }
+
+    // Biggest Winner of the Day (#12, owner 2026-12-24: when the day settles, not at 9 PM), after today's decided bets
+    // were claimed above.
+    // (Loaded here: the day winner reads the saved odds from predictOddsServer, which loads this file.)
+    if (input.daySettled) await (await import("./predictDayWinnerServer.ts")).sendDayWinner(tripId, new Date(now));
 
     // Leaderboard Change (#13): the Predict board (as the leaderboard page works it out) on the old odds vs the new.
     if (!oldPools || !members.length) return;

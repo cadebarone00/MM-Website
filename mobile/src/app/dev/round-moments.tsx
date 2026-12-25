@@ -63,12 +63,16 @@ function inputFor(world: World, p: number): MomentsInput {
 }
 
 /** The Home golf box for this moment (the real TripGolfBox; Step 2 wires the real trip the same way). */
-function boxFor(m: RoundMoment, now: Stamp): GolfBox | null {
+/** Match Selection for the golf box (owner 2026-12-24): picked, or the waiting box with / without tee times. */
+type MatchPick = "picked" | "waitingTees" | "waiting";
+function boxFor(m: RoundMoment, now: Stamp, matches: MatchPick): GolfBox | null {
   if (m.round === null) return null;
   const round = ROUNDS[m.round - 1];
   const date = DAYS[round.day];
-  return { state: date === now.slice(0, 10) ? "today" : "next", round: round.number, course: round.course, date, teeTime: m.teeAt?.slice(11, 16) ?? null,
-    phase: m.kind === "live" ? "live" : m.kind === "postRound" ? "final" : "before", sections: [{ kind: "indi", round: `Round ${round.number}/4`, format: "Stroke Play" }] };
+  const phase = m.kind === "live" ? "live" : m.kind === "postRound" ? "final" : "before";
+  const waiting = matches !== "picked" && phase === "before";
+  return { state: date === now.slice(0, 10) ? "today" : "next", round: round.number, course: round.course, date, teeTime: waiting && matches === "waiting" ? null : m.teeAt?.slice(11, 16) ?? null,
+    phase, sections: waiting ? [{ kind: "awaiting", target: null, format: "Fourball" }] : [{ kind: "indi", round: `Round ${round.number}/4`, format: "Stroke Play" }] };
 }
 
 /** The lock screen's Live Activity for this moment: Starting = pre, Live = live, Post Round = over / final; else none. */
@@ -92,6 +96,7 @@ export default function RoundMomentsSim() {
   const [round, setRound] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [look, setLook] = useState<"balata" | "maroonMasters">("balata");
+  const [matches, setMatches] = useState<MatchPick>("picked");
   const update = (change: (w: World) => World) => setWorld((w) => change(JSON.parse(JSON.stringify(w)) as World));
   // Play: the clock runs on by itself, 5 minutes every 0.7 seconds.
   useEffect(() => {
@@ -102,7 +107,7 @@ export default function RoundMomentsSim() {
 
   const input = useMemo(() => inputFor(world, me), [world, me]);
   const moment = roundMoment(input);
-  const box = boxFor(moment, world.now);
+  const box = boxFor(moment, world.now, matches);
   const found = activityFor(moment, input, PLAYERS[me].name, moment.round ? world.cards[me][moment.round - 1] : null);
   const activity = found && { ...found, look };
   const pushes = momentPushes({ ...input, seed: PLAYERS[me].name }).slice(0, 6);
@@ -146,6 +151,7 @@ export default function RoundMomentsSim() {
   return (
     <SimulatorShell title="Round Moments simulator" controls={<>
       <SimRow label="Live Activity look" items={[["balata", "Balata"], ["maroonMasters", "Maroon Masters"]] as ["balata" | "maroonMasters", string][]} value={look} onChange={setLook} />
+      <SimRow label="Match Selection" items={[["picked", "Picked"], ["waitingTees", "Not picked, tee times"], ["waiting", "Not picked, no tee times"]] as [MatchPick, string][]} value={matches} onChange={setMatches} />
       <SimRow label="Organizer acts on" items={ROUNDS.map((x, i) => [i, `Round ${x.number}`] as [number, string])} value={round} onChange={setRound} />
       <SimButton label="Reset (night before the trip)" onPress={() => { setWorld(fresh()); setRound(0); setPlaying(false); }} />
       <SimButton label="Close simulator" onPress={() => router.back()} />

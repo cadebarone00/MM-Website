@@ -295,10 +295,14 @@ export function tripHomeView(data: TripHomeData, now: string, momentum: Momentum
     predict: predictSettingsFrom(setup),
     mine: mySnapshot(myDay),
     golf: golfBox({ ...myDay, values: setup, basis: data.setupSnapshot.basis, myTeam: competition?.yourTeam ?? null,
+      // Owner 2026-12-24: an accepted player is in every round until its matches are picked (the box is never blank).
+      isPlayer: accepted.some((m) => m.profileId === viewer.profileId), liveRound: live && live.groups.length ? live.roundNumber : null, roundTees: roundTeeTimes(setup, data.setupSnapshot.basis, accepted.map((m) => m.displayName), competitive),
       seatedRound: live && live.groups.some((g) => g.players.some((p) => p.profileId === viewer.profileId)) ? live.roundNumber : null,
       // Round Moments: Post Round hold, Between Rounds note, "Round 2 is live" while my card is out.
       moments: { nowMs: Date.parse(`${now}:00`), turnedOn: savedTrip.rounds.filter((r) => !!r.turnedOnAt).map((r) => r.roundNumber),
-        myRound: (() => { const me = live?.groups.flatMap((g) => g.players).find((p) => p.profileId === viewer.profileId); return live && me ? { number: live.roundNumber, submittedAt: me.submittedAt } : null; })() } }),
+        myRound: (() => { const me = live?.groups.flatMap((g) => g.players).find((p) => p.profileId === viewer.profileId); return live && me ? { number: live.roundNumber, submittedAt: me.submittedAt } : null; })(),
+        // Two rounds in one day (owner 2026-12-24): my cards already in on the other rounds (the morning round, once the page is on the afternoon one).
+        submitted: (data.played ?? []).filter((r) => r.roundNumber !== live?.roundNumber).flatMap((r) => { const at = r.groups.flatMap((g) => g.players).find((p) => p.profileId === viewer.profileId)?.submittedAt; return at ? [{ number: r.roundNumber, submittedAt: at }] : []; }) } }),
   };
 }
 
@@ -306,6 +310,14 @@ export function tripHomeView(data: TripHomeData, now: string, momentum: Momentum
 function mySnapshotRounds(rounds: MomRound[], setup: Record<string, unknown>, basis: SetupBasis): MomRound[] {
   const formats = new Map(tripSchedule(setup, basis).slots.map((slot) => { const parts = roundCompParts(setup, slot.key); return [slot.number, parts && !parts.out ? parts.team ?? parts.indi : null] as const; }));
   return rounds.map((round) => ({ ...round, format: formats.get(round.number) ?? round.format }));
+}
+
+/** Each round's first tee time ("HH:mm", null = none set) and whether any tee group has a player's name in it yet. */
+function roundTeeTimes(setup: Record<string, unknown>, basis: SetupBasis, names: string[], competitive: boolean): { round: number; first: string | null; named: boolean }[] {
+  try {
+    return tripTeeSheet(setup, basis, names, competitive).map((slot) => ({ round: slot.number,
+      first: slot.groups.find((g) => g.time)?.time ?? null, named: slot.groups.some((g) => g.players.length > 0) }));
+  } catch { return []; }
 }
 
 /** The rounds I'm on the tee sheet for, with my tee time ("HH:mm", null = none set yet). */

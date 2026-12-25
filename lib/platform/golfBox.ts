@@ -21,7 +21,7 @@ import type { SetupBasis } from "./savedTripSetup.ts";
  */
 export type GolfBoxSection =
   | { kind: "match"; number: number; view: MatchBoxView; matchIndex: number }
-  | { kind: "awaiting"; target: number | null }
+  | { kind: "awaiting"; target: number | null; /** The round's team format ("Fourball"), shown above "Matches not selected yet". */ format: string }
   | { kind: "team"; title: string; team: string }
   | { kind: "indi"; round: string; format: string };
 export type GolfBox = {
@@ -38,8 +38,15 @@ export type GolfBox = {
 export type GolfBoxInput = MySnapshotInput & { values: Record<string, unknown>; basis: SetupBasis;
   /** The round I'm seated in a live scoring group for (even if not on the saved tee sheet): always one I'm playing. */ seatedRound?: number | null;
   /** My team's name (the team section when I have no match). */ myTeam?: string | null;
+  /** The round being scored right now (it has scoring groups), whether or not I'm seated in it. */ liveRound?: number | null;
+  /** I'm an accepted player on the trip (owner 2026-12-24): every round is mine until its matches are picked. */ isPlayer?: boolean;
+  /** Each round's first tee time ("HH:mm", null = none set) and whether any tee group has a name in it yet. */
+  roundTees?: { round: number; first: string | null; named: boolean }[];
   /** Round Moments: the clock (ms), my card in today's scoring round, and the rounds the organizer has turned on. */
-  moments?: { nowMs: number; myRound: { number: number; submittedAt: string | null } | null; turnedOn: number[] } };
+  moments?: { nowMs: number; myRound: { number: number; submittedAt: string | null } | null; turnedOn: number[];
+    /** Two rounds in one day (owner 2026-12-24): my cards already in on other rounds (the page's live round has moved on to
+     *  the next one). A round whose card I've submitted is final for me even while the other side's card is still out. */
+    submitted?: { number: number; submittedAt: string }[] } };
 
 /** Post Round (Round Moments): my finished round stays on the box this long after I submit, then the next one shows. */
 export const POST_ROUND_MS = 60 * 60_000;
@@ -57,18 +64,31 @@ export function golfBox(input: GolfBoxInput): GolfBox {
     const one = { ...input, today: round.date, rounds: [round] };
     return { match: pairingIn(round.number) ? mySnapshot(one) : null, own: mySnapshot({ ...one, match: { ...input.match, matches: [] } }) };
   };
-  const playing = input.rounds.filter((round) => round.number === input.seatedRound || pairingIn(round.number) || input.myTees.some((t) => t.round === round.number) || snaps(round).own);
-  const todays = playing.filter((round) => round.date === today).map((round) => ({ round, phase: phaseOf(snaps(round)) }));
-  // Post Round (Round Moments): the round I just submitted stays up for 60 minutes before today's next one takes over.
+  // Owner 2026-12-24: before a round's matches are picked (and before names are on its tee sheet), every accepted
+  // player is in it. Once they are picked, the matches (or the tee sheet) decide; not in them = sitting out.
+  const sheet = (n: number) => input.roundTees?.find((t) => t.round === n);
+  const picked = (n: number) => board.matches.some((p) => (p.round ?? board.round) === n);
+  // It stops being mine once play has moved past it, or its scoring groups are made and I'm not in one.
+  const open = (n: number) => !!input.isPlayer && !picked(n) && !sheet(n)?.named && n >= board.round && !(input.liveRound === n && input.seatedRound !== n);
+  const playing = input.rounds.filter((round) => round.number === input.seatedRound || pairingIn(round.number) || input.myTees.some((t) => t.round === round.number) || snaps(round).own || open(round.number));
   const m = input.moments;
-  const justDone = (n: number) => !!m?.myRound?.submittedAt && m.myRound.number === n && m.nowMs - Date.parse(m.myRound.submittedAt) < POST_ROUND_MS;
+  const cardIn = new Map((m?.submitted ?? []).map((c) => [c.number, c.submittedAt]));
+  if (m?.myRound?.submittedAt) cardIn.set(m.myRound.number, m.myRound.submittedAt);
+  const todays = playing.filter((round) => round.date === today).map((round) => ({ round, phase: m?.submitted && cardIn.has(round.number) ? "final" as const : phaseOf(snaps(round)) }));
+  // Post Round (Round Moments): the round I just submitted stays up for 60 minutes before today's next one takes over.
+  const justDone = (n: number) => cardIn.has(n) && m!.nowMs - Date.parse(cardIn.get(n)!) < POST_ROUND_MS;
+  // Owner 2026-12-24: once the 60 minutes are up (and we know when my card went in), a finished round hands over to my
+  // next round even when that one is on a later day. The trip's last round, or one with no card-in time, stays.
+  const later = playing.some((round) => round.date > today);
+  const lastFinal = todays.filter((r) => r.phase === "final").sort((a, b) => b.round.number - a.round.number)[0];
   const pick = todays.find((r) => r.phase === "live") ?? todays.find((r) => r.phase === "final" && justDone(r.round.number))
     ?? todays.filter((r) => r.phase === "before").sort((a, b) => a.round.number - b.round.number)[0]
-    ?? todays.filter((r) => r.phase === "final").sort((a, b) => b.round.number - a.round.number)[0];
+    ?? (lastFinal && later && cardIn.has(lastFinal.round.number) ? undefined : lastFinal);
   const next = pick ? null : playing.filter((round) => round.date > today).sort((a, b) => a.date.localeCompare(b.date) || a.number - b.number)[0];
   const round = pick?.round ?? next;
   if (!round) return NONE;
-  const tee = input.myTees.find((t) => t.round === round.number)?.time ?? null;
+  // My own tee time; while the round is still open to everyone, the round's first tee time stands in.
+  const tee = input.myTees.find((t) => t.round === round.number)?.time ?? (open(round.number) ? sheet(round.number)?.first ?? null : null);
   // Waiting (C2): the organizer turned the next round on while my card here is still out.
   const waiting = pick?.phase === "live" && m?.myRound?.number === round.number && !m.myRound.submittedAt && m.turnedOn.includes(round.number + 1);
   // Between Rounds on the same day: an earlier round today is done, this one hasn't started.
@@ -78,10 +98,17 @@ export function golfBox(input: GolfBoxInput): GolfBox {
   return {
     note,
     state: pick ? "today" : "next", round: round.number, course: round.course, date: round.date,
-    teeTime: input.myTees.find((t) => t.round === round.number)?.time ?? null,
+    teeTime: tee,
     phase: pick?.phase ?? "before",
     sections: sectionsFor(round.number, values, basis, board, input.started && round.number === board.round, input.myTeam ?? "", viewerName),
   };
+}
+
+/** "2027-01-07" → "Thu, Jan 7" (the waiting box's date; noon so the day never slips). */
+export function golfBoxDateLabel(date: string): string {
+  const d = new Date(`${date}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getDay()]}, ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()]} ${d.getDate()}`;
 }
 
 /** "13:40" → "1:40". */
@@ -100,7 +127,7 @@ function sectionsFor(number: number, values: Record<string, unknown>, basis: Set
     const index = round.findIndex((p) => [p.left, p.right].some((side) => side && normalizeCompetitor(side).golfers.some((g) => g.name === me)));
     if (index >= 0) sections.push({ kind: "match", number: competitionMatchOffset(board, number) + index + 1, matchIndex: index,
       view: matchBoxView(round[index], { net: matchScoring(board) === "Net", roundStarted: started, predictOn: false, showStats: false }) });
-    else if (!round.length && !parts.team.startsWith("Counting Scores")) sections.push({ kind: "awaiting", target: matchDraftStatus(values, number)?.target ?? null });
+    else if (!round.length && !parts.team.startsWith("Counting Scores")) sections.push({ kind: "awaiting", target: matchDraftStatus(values, number)?.target ?? null, format: parts.team });
     else sections.push({ kind: "team", title: parts.team.toUpperCase(), team: myTeam });
   }
   if (parts.indi) {

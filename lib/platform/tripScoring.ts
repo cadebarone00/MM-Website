@@ -102,8 +102,55 @@ export function groupsFromTees(ids: string[], teeGroups: string[][]): string[][]
   return groups;
 }
 
-/** The round being played today: the first trip round dated today (two rounds on one day: the earlier one). */
+/** The first trip round dated today. On a two-round day each player's own round comes from myRoundToday. */
 export const liveTripRound = (rounds: SavedGolfTrip["rounds"], today: string) => rounds.find((r) => r.playDate === today) ?? null;
+
+/** Every trip round dated today, in round order (a day holds at most two). */
+export const todaysTripRounds = <R extends { roundNumber: number; playDate: string | null }>(rounds: R[], today: string): R[] =>
+  rounds.filter((r) => r.playDate === today).sort((a, b) => a.roundNumber - b.roundNumber);
+
+/**
+ * One of today's rounds as one player sees it (two rounds in one day, owner 2026-12-24). `started`: I pressed Start (or my
+ * card is in); `submitted`: my card is in; `over`: everyone who started has submitted. Someone in no group (or the trip's
+ * own view, profile ""): the round counts as theirs to watch, so `submitted` follows `over`. No groups yet: nothing has happened.
+ */
+export type MyRoundState = { roundNumber: number; started: boolean; submitted: boolean; over: boolean };
+export function myRoundState(scoring: TripRoundScoring | null, roundNumber: number, profileId: string): MyRoundState {
+  const groups = scoring?.groups ?? [];
+  const begun = groups.flatMap((g) => g.players.filter((p) => !!p.submittedAt || playerStarted(g, p.profileId)));
+  const over = begun.length > 0 && begun.every((p) => !!p.submittedAt);
+  const mine = groups.find((g) => g.players.some((p) => p.profileId === profileId));
+  const me = mine?.players.find((p) => p.profileId === profileId);
+  if (!mine || !me) return { roundNumber, started: false, submitted: false, over };
+  return { roundNumber, started: !!me.submittedAt || playerStarted(mine, profileId), submitted: !!me.submittedAt, over };
+}
+
+/**
+ * Which of today's rounds is mine right now: the latest one I've started (the first before I've started any); once my
+ * card is in, the next one. A round I'm not playing is skipped once it's over. After the day's last round it stays there.
+ * A morning card reopened for a correction never pulls me out of an afternoon round I've started.
+ */
+export function myRoundToday(states: MyRoundState[]): number | null {
+  if (!states.length) return null;
+  const rounds = [...states].sort((a, b) => a.roundNumber - b.roundNumber);
+  let at = Math.max(0, rounds.map((r) => r.started).lastIndexOf(true));
+  while (at < rounds.length - 1 && (rounds[at].submitted || (!rounds[at].started && rounds[at].over))) at += 1;
+  return rounds[at].roundNumber;
+}
+
+/** The same day's next round after `roundNumber` that the organizer hasn't turned on yet (Live Round settings → Turn On Round N); null = none. */
+export function nextRoundToTurnOn(rounds: { roundNumber: number; playDate: string | null; turnedOnAt?: string | null }[], roundNumber: number): number | null {
+  const day = rounds.find((r) => r.roundNumber === roundNumber)?.playDate;
+  if (!day) return null;
+  const next = todaysTripRounds(rounds, day).find((r) => r.roundNumber > roundNumber);
+  return next && !next.turnedOnAt ? next.roundNumber : null;
+}
+
+/** My round among today's rounds that already have playing groups (read only: a round with no groups yet can't be shown). */
+export function myScoringToday(todays: TripRoundScoring[], profileId: string): TripRoundScoring | null {
+  const pick = myRoundToday(todays.map((s) => myRoundState(s, s.roundNumber, profileId)));
+  return todays.find((s) => s.roundNumber === pick) ?? null;
+}
 
 const isObject = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const intIn = (value: unknown, min: number, max: number) => typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;

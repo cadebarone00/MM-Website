@@ -20,12 +20,14 @@ const players = [
 const singles = [{ left: ["a"], right: ["c"], points: 1, nassau: false }, { left: ["b"], right: ["d"], points: 1, nassau: false }];
 const tripOf = (days: number[]): TripSetup => ({ players, teamNames: ["Maroon", "Gold"], teamEvent: true, rounds: days.map((day) => ({ course, matches: singles, day })) });
 
+// Low Round is a round's Individual Finish, and Player Score a round's Total Scores (owner 2026-12-24): one box each with the trip's.
+const as: Record<string, string> = { lowRoundToday: "individualWinner", roundScore: "tripScore" };
 type Grouped = PeriodMarket & { m: Market };
 /** Grouped the way the Predict screen does it (TripPredict.tsx). */
 function grouped(days: number[]) {
   const markets = priceTrip(tripOf(days), 200, 1).filter((m) => !m.variant && m.kind !== "matches");
   const rank = [...new Set(days)].sort((a, b) => a - b), dayOf = (r: number) => rank.indexOf(days[r]) + 1;
-  const groups = groupBets(markets.map((m): Grouped => m.kind === "headToHead" ? { bet: m.bet, round: null, m } : { bet: m.bet, span: m.span, round: marketRound(m), m }),
+  const groups = groupBets(markets.map((m): Grouped => m.kind === "headToHead" ? { bet: m.bet, round: null, m } : { bet: as[m.bet] ?? m.bet, span: m.span, round: marketRound(m), m }),
     { dayOf, twoPerDay: new Set(days).size < days.length, roundState: () => "upcoming", rounds: days.map((_, i) => i) });
   return { markets, groups };
 }
@@ -36,7 +38,7 @@ for (const days of [[1, 2, 3], [1, 1, 2]]) {
     assert.ok(markets.length > 10, "the trip priced");
     assert.equal(new Set(groups.map((g) => g.bet)).size, groups.length, "one box per bet");
     for (const m of markets) {
-      const g = groups.find((x) => x.bet === m.bet);
+      const g = groups.find((x) => x.bet === (m.kind === "headToHead" ? m.bet : as[m.bet] ?? m.bet));
       assert.ok(g?.periods.some((p) => p.market.m === m), `${m.bet} ${JSON.stringify(m.span ?? marketRound(m))} has a way in`);
     }
     for (const g of groups) {

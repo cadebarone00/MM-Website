@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { GolfLeaderboardEntry, GolfMatchPairing, GolfMatchPreview } from "./golfTripPreviewFixture.ts";
-import { golfBox, type GolfBoxInput } from "./golfBox.ts";
+import { golfBox, golfBoxDateLabel, type GolfBoxInput } from "./golfBox.ts";
+import { roundCompParts } from "./tripTeeSheet.ts";
 
 const golfer = (name: string, thru = "") => ({ name, hcp: 0, thru, score: "", teeTime: "", course: "North" });
 const row = (name: string, thru: string, today: string): GolfLeaderboardEntry =>
@@ -133,4 +134,106 @@ test("two rounds today: Post Round holds 60 min after I submit, then Up next wit
   assert.deepEqual([hold.round, hold.phase, hold.note], [2, "final", null], "Post Round");
   const after = at("2027-04-23T13:05:00");
   assert.deepEqual([after.round, after.phase, after.note], [3, "before", "Up next at 1:40"], "Between Rounds");
+});
+
+test("two rounds today, the page already on the afternoon round: my morning card still holds 60 min, even with the other side's card out", () => {
+  const rounds = [...ROUNDS.slice(0, 2), { number: 3, date: "2027-04-23", course: "Course 3" }, ROUNDS[3]];
+  // The board is on Round 3 (not started); my Round 2 match still reads "Thru 16" because the other side hasn't finished entering.
+  const page = { round: 3, started: false, rounds, matches: [pairing(2, ["Cade Barone", "Cam Latto"], ["Jake Miller", "Ty Smith"], { gross: { leader: "left", up: 2 } }, "Thru 16")],
+    leaderboard: [row("Cade Barone", "", "")], myTees: [{ round: 2, time: "08:00" }, { round: 3, time: "13:40" }] };
+  const at = (local: string) => golfBox(input({ ...page, seatedRound: 3, moments: { nowMs: Date.parse(local), myRound: { number: 3, submittedAt: null }, turnedOn: [2, 3],
+    submitted: [{ number: 2, submittedAt: new Date(Date.parse("2027-04-23T12:00:00")).toISOString() }] } }));
+  const hold = at("2027-04-23T12:30:00");
+  assert.deepEqual([hold.round, hold.phase], [2, "final"], "Post Round");
+  const after = at("2027-04-23T13:05:00");
+  assert.deepEqual([after.round, after.phase, after.note], [3, "before", "Up next at 1:40"], "Between Rounds");
+});
+
+// Owner 2026-12-24: the box is never blank while the trip has golf left.
+const unpicked = { isPlayer: true, myTees: [], matches: [] as GolfMatchPairing[] };
+
+test("matches not picked, no tee times: the round is still mine (waiting box)", () => {
+  const box = golfBox(input(unpicked));
+  assert.deepEqual([box.state, box.round, box.teeTime], ["today", 2, null]);
+  const s = box.sections[0];
+  assert.ok(s.kind === "awaiting");
+  assert.equal(s.format, roundCompParts(values(), "1-0")!.team);
+});
+
+test("waiting box days out: next round with its date", () => {
+  const box = golfBox(input({ ...unpicked, today: "2027-04-10", values: values({ compFormats: { "0-0": { format: "Fourball" } } }) }));
+  assert.deepEqual([box.state, box.round, box.date], ["next", 1, "2027-04-22"]);
+  assert.equal(box.sections[0].kind, "awaiting");
+});
+
+test("waiting box borrows the round's first tee time until names are on the sheet", () => {
+  assert.equal(golfBox(input({ ...unpicked, roundTees: [{ round: 2, first: "08:00", named: false }] })).teeTime, "08:00");
+});
+
+test("not an accepted player: still none", () => {
+  assert.equal(golfBox(input({ ...unpicked, isPlayer: false })).state, "none");
+});
+
+test("matches picked without me: sitting out, skip to my next round", () => {
+  const box = golfBox(input({ ...unpicked, matches: [pairing(2, ["Al Gray", "Cam Latto"], ["Jake Miller", "Ty Smith"])] }));
+  assert.deepEqual([box.state, box.round], ["next", 3]);
+});
+
+test("tee sheet has names and I am not on it: sitting out", () => {
+  const box = golfBox(input({ ...unpicked, roundTees: [{ round: 2, first: "08:00", named: true }] }));
+  assert.deepEqual([box.state, box.round], ["next", 3]);
+});
+
+test("a past unpicked round is skipped", () => {
+  assert.equal(golfBox(input({ ...unpicked, today: "2027-04-24" })).round, 3);
+});
+
+test("no competition: my next round, no sections", () => {
+  const box = golfBox(input({ ...unpicked, today: "2027-04-10", values: values({ localCompetitionType: { individual: null, team: null }, compFormats: {} }) }));
+  assert.deepEqual([box.state, box.round, box.sections], ["next", 1, []]);
+});
+
+test("date label", () => {
+  assert.equal(golfBoxDateLabel("2027-01-07"), "Thu, Jan 7");
+});
+
+// Owner 2026-12-24: a finished round hands over to the next one after 60 minutes, even when that is tomorrow.
+const finished = (nowLocal: string, over: Partial<GolfBoxInput> = {}) => golfBox(input({ started: true, matches: [], leaderboard: [row("Cade Barone", "F", "-1")],
+  myTees: [{ round: 2, time: "08:00" }, { round: 3, time: "09:00" }],
+  moments: { nowMs: Date.parse(nowLocal), myRound: { number: 2, submittedAt: new Date(Date.parse("2027-04-23T12:00:00")).toISOString() }, turnedOn: [2] }, ...over }));
+
+test("finished today, next round tomorrow: holds 60 min, then tomorrow's round", () => {
+  const hold = finished("2027-04-23T12:30:00");
+  assert.deepEqual([hold.state, hold.round, hold.phase], ["today", 2, "final"]);
+  const after = finished("2027-04-23T13:05:00");
+  assert.deepEqual([after.state, after.round, after.phase, after.teeTime], ["next", 3, "before", "09:00"]);
+});
+
+test("no card-in time: stays on the result (as before)", () => {
+  const box = finished("2027-04-23T20:00:00", { moments: undefined });
+  assert.deepEqual([box.state, box.round, box.phase], ["today", 2, "final"]);
+});
+
+test("last round stays on its result", () => {
+  const box = golfBox(input({ today: "2027-04-25", started: true, myTees: [{ round: 4, time: "08:00" }],
+    match: { round: 4, scoring: "Gross", matches: [], leaderboard: [row("Cade Barone", "F", "-1")], par: Array(18).fill(4), sides: [] } as unknown as GolfMatchPreview,
+    moments: { nowMs: Date.parse("2027-04-25T20:00:00"), myRound: { number: 4, submittedAt: new Date(Date.parse("2027-04-25T12:00:00")).toISOString() }, turnedOn: [4] } }));
+  assert.deepEqual([box.state, box.round, box.phase], ["today", 4, "final"]);
+});
+
+// Review fixes 2026-12-24: an open round stops being mine once play has moved past it or started without me.
+test("open round the board has passed: not mine (two rounds today, board on the second)", () => {
+  const rounds = [ROUNDS[0], { number: 2, date: "2027-04-23", course: "Course 2" }, { number: 3, date: "2027-04-23", course: "Course 3" }, ROUNDS[3]];
+  const box = golfBox(input({ ...unpicked, rounds, seatedRound: 3, liveRound: 3,
+    match: { round: 3, scoring: "Gross", matches: [], leaderboard: [], par: Array(18).fill(4), sides: [] } as unknown as GolfMatchPreview }));
+  assert.equal(box.round, 3);
+});
+
+test("open round being scored without me: sitting out", () => {
+  const box = golfBox(input({ ...unpicked, liveRound: 2, seatedRound: null }));
+  assert.deepEqual([box.state, box.round], ["next", 3]);
+});
+
+test("open round being scored with me seated: still mine", () => {
+  assert.equal(golfBox(input({ ...unpicked, liveRound: 2, seatedRound: 2 })).round, 2);
 });

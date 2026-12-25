@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Market } from "./predictBets";
-import { teamProjected, winOddsByName, winOddsLabel } from "./predictWinOdds";
+import { teamProjected, winLineLabel, winLinesByName, winOddsByName, winOddsLabel } from "./predictWinOdds";
 
 const winner = (chances: number[], extra: Partial<Market> = {}) => ({ bet: "individualWinner", kind: "outcomes",
   outcomes: ["Cade", "Cam", "Ty"].map((label, i) => ({ label, chance: chances[i] })), ...extra }) as Market;
@@ -18,6 +18,18 @@ test("winOddsByName: whole trip only; empty without odds", () => {
   assert.equal(winOddsByName([day, winner([0.4, 0.4, 0.2])], "gross").get("Cade"), 0.4);
   assert.equal(winOddsByName([day], "gross").size, 0);
   assert.equal(winOddsByName([], "net").size, 0);
+});
+
+test("the win % is a Predict line: the pick it opens, and Predict's price style", () => {
+  const lines = winLinesByName([winner([0.6, 0.3, 0.1])], "gross");
+  const ty = lines.get("Ty")!;
+  assert.equal(ty.chance, 0.1); assert.equal(ty.outcome, 2, "Ty is the third name in the Individual Winner pick");
+  assert.match(ty.key, /^individualWinner/);
+  assert.equal(new Set([...lines.values()].map((l) => l.key)).size, 1, "every player's line is the same pick");
+  assert.equal(winLinesByName([], "net").size, 0);
+  assert.equal(winLineLabel(0.243, "price"), "24% to win");
+  assert.equal(winLineLabel(0.243, "multiple"), "4.1× to win");
+  assert.equal(winLineLabel(0, "multiple"), "");
 });
 
 test("winOddsLabel", () => {

@@ -131,13 +131,17 @@ function Line({ line, first, paint }: { line: CardLine; first: boolean; paint: [
     case "versus": {
       const tall = Array.isArray(line.left) || Array.isArray(line.right);
       return <View style={[styles.oddsRow, tall && styles.tallRow, first && styles.firstLine]}>
+        {/* A live score points a small arrow at the side that's up, in that team's colour, and sits 16pt off the middle
+            toward that side (owner 2026-12-24). The names keep their places. */}
         <Side names={line.left} big={line.big} grey={line.grey} wide={!line.big} />
-        <Text style={[styles.middle, line.big && styles.middleWide]}>{line.middle}</Text>
+        <Text style={[styles.middle, line.big && styles.middleWide, line.lead && [styles.middleLive, { color: paint[line.lead === "left" ? 0 : 1].onDark, transform: [{ translateX: line.lead === "left" ? -16 : 16 }] }]]} numberOfLines={1}>{line.lead === "left" ? `‹ ${line.middle}` : line.lead === "right" ? `${line.middle} ›` : line.middle}</Text>
         <Side names={line.right} big={line.big} grey={line.grey} wide={!line.big} right />
       </View>;
     }
+    case "bar":
+      return <View style={styles.oddsRow} accessibilityLabel={line.label}><TeamWinBar chance={line.chance} rightChance={line.rightChance} paint={paint} /></View>;
     case "label":
-      return <Text style={[styles.label, first && styles.firstLine]} numberOfLines={1}>{line.text}</Text>;
+      return <Text style={[styles.label, line.center && styles.labelCenter, first && styles.firstLine]} numberOfLines={1}>{line.text}</Text>;
     case "note":
       return <Text style={[styles.noteLine, styles.greyText]} numberOfLines={1}>{line.text}</Text>;
   }
@@ -230,6 +234,8 @@ const styles = StyleSheet.create({
   side: { height: 17, lineHeight: 17, fontFamily: fonts.semibold, fontSize: 14, color: colors.cream },
   middle: { fontFamily: fonts.regular, fontSize: 11, color: colors.wizardMuted, textAlign: "center" },
   middleWide: { flex: 1 },
+  middleLive: { fontFamily: fonts.bold, fontSize: 13 },
+  labelCenter: { textAlign: "center" },
   underPar: { color: colors.scoreUnder },
   teamBar: { flex: 1, justifyContent: "center" },
   greyBar: { opacity: 0.7 },

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { tripChannel, type TripSignal } from "@/lib/platform/tripLive";
 import { listenSignal, useLiveSignal } from "./liveSignal.ts";
 
-export { afterQuietReload, mergePlayed, withFreshRound } from "@/lib/platform/tripLive";
+export { afterQuietReload, mergePlayed, pinnedToRound, withFreshRound } from "@/lib/platform/tripLive";
 
 /** The trip's live connection is the shared one in liveSignal.ts (one per channel, shared by every screen on it). */
 function listen(tripId: string, event: TripSignal, listener: (payload: unknown) => void): () => void {

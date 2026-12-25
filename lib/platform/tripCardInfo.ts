@@ -28,7 +28,8 @@ export interface TripCardInfo {
   /** My next match (or round): the label ("Next Match · R2 · Dunes Club · Fourball"), both sides, my chance. */
   next: { label: string; mine: string[]; theirs: string[]; chance: number | null; rightChance?: number | null;
     /** The match's format ("Fourball"), shown over it. */ format?: string | null;
-    /** Not sent yet (the saved card on the server has neither): its tee time ("8:10 AM") and, while it's being played, its score ("2 UP"). */ teeTime?: string | null; score?: string | null } | null;
+    /** Not sent yet (the saved card on the server has neither): its tee time ("8:10 AM") and, while it's being played, its score ("2 UP"). */ teeTime?: string | null; score?: string | null;
+    /** Not sent yet either: who is up while it's played (null = all square). */ leader?: "mine" | "theirs" | null } | null;
 }
 
 /**

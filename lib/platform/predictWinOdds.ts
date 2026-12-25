@@ -8,10 +8,25 @@ import { poolsFor } from "./predictPools";
  * Only the whole-trip bet (no Day / Session version). Empty when the trip has no such odds.
  */
 export function winOddsByName(markets: Market[], want: "gross" | "net"): Map<string, number> {
+  return new Map([...winLinesByName(markets, want)].map(([name, line]) => [name, line.chance] as const));
+}
+
+/**
+ * The same win %, as a Predict line (owner 2026-12-24: "that needs to be a predict line"): the chance plus which Predict
+ * pick it is (`key` = the Individual Winner pool, `outcome` = that player in it), so tapping it opens that pick.
+ */
+export interface WinLine { chance: number; key: string; outcome: number }
+export function winLinesByName(markets: Market[], want: "gross" | "net"): Map<string, WinLine> {
   const trip = markets.filter((m) => m.bet === "individualWinner" && !m.span);
   const market = trip.find((m) => m.variant === want) ?? trip.find((m) => !m.variant);
   const pool = market ? poolsFor(market).find((p) => p.key.split(":")[0].split("@")[0] === "individualWinner") : undefined;
-  return new Map(pool ? pool.outcomes.map((name, i) => [name, pool.chances[i] ?? 0] as const) : []);
+  return new Map(pool ? pool.outcomes.map((name, i) => [name, { chance: pool.chances[i] ?? 0, key: pool.key, outcome: i }] as const) : []);
+}
+
+/** The line's words in Predict's own price style: "24% to win", or as a payout multiple "4.1× to win" (one decimal, like Predict). */
+export function winLineLabel(chance: number, money: "price" | "multiple"): string {
+  if (!(chance > 0)) return "";
+  return money === "multiple" ? `${(1 / chance).toFixed(1)}× to win` : winOddsLabel(chance);
 }
 
 /** "24% to win"; under 1% reads "<1% to win" (never "0%" for someone still in it). */

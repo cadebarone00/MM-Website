@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { changedEntries, holeEntriesFromBody, liveTripRound, myScoringSeat, playerStarted, tripGroupsPayload, tripScoringFromJson, type HoleEntryInput } from "./tripScoring.ts";
+import { changedEntries, holeEntriesFromBody, liveTripRound, myRoundState, myRoundToday, myScoringSeat, myScoringToday, nextRoundToTurnOn, playerStarted, todaysTripRounds, tripGroupsPayload, tripScoringFromJson, type HoleEntryInput, type TripRoundScoring } from "./tripScoring.ts";
 
 const member = (n: number, extra: Partial<{ profileId: string | null; invitationStatus: string; role: "organizer" | "member" }> = {}) => ({
   id: `m${n}`, profileId: `p${n}`, displayName: `Player ${n}`, email: null, role: "member" as const, invitationStatus: "accepted", ...extra,
@@ -186,4 +186,70 @@ test("playerStarted: my own Start, the group's start, or the old one-tap group s
   assert.equal(parsed?.turnedOnAt, "2027-04-23T14:00:00Z");
   assert.equal(parsed?.groups[0].players[0].startedAt, "2027-04-23T15:00:00Z");
   assert.equal(tripScoringFromJson({ roundId: "r", roundNumber: 1, turnedOnAt: 5, entries: [], groups: [] }), null);
+});
+
+// Two rounds in one day (owner 2026-12-24): which of today's rounds is mine right now.
+const seat = (profileId: string, startedAt: string | null, submittedAt: string | null) => ({ profileId, displayName: profileId, playOrder: 1, side: null, attesterProfileId: null, submittedAt, startedAt });
+const roundOf = (roundNumber: number, players: ReturnType<typeof seat>[], groupStartedAt: string | null = null): TripRoundScoring =>
+  ({ roundId: `r${roundNumber}`, roundNumber, entries: [], groups: players.length ? [{ id: `g${roundNumber}`, groupNumber: 1, lockedAt: null, startedAt: groupStartedAt, players }] : [] });
+const T = "2027-04-11T09:00:00Z";
+
+test("today's rounds, in round order", () => {
+  const rounds = [{ roundNumber: 3, dayNumber: 2, playDate: "2027-04-11", courseName: "C" }, { roundNumber: 1, dayNumber: 1, playDate: "2027-04-10", courseName: "A" }, { roundNumber: 2, dayNumber: 2, playDate: "2027-04-11", courseName: "B" }];
+  assert.deepEqual(todaysTripRounds(rounds, "2027-04-11").map((r) => r.roundNumber), [2, 3]);
+  assert.deepEqual(todaysTripRounds(rounds, "2027-04-12"), []);
+});
+
+test("my round today: the first one until I submit it, then the next", () => {
+  const pick = (...rounds: (TripRoundScoring | number)[]) => myRoundToday(rounds.map((r) => typeof r === "number" ? myRoundState(null, r, "me") : myRoundState(r, r.roundNumber, "me")));
+  assert.equal(pick(), null);
+  assert.equal(pick(roundOf(1, [seat("me", null, null)])), 1, "one round today");
+  assert.equal(pick(roundOf(1, [seat("me", T, T)])), 1, "one round today, submitted: it stays");
+  assert.equal(pick(1, 2), 1, "no groups yet: the morning round");
+  assert.equal(pick(roundOf(1, [seat("me", null, null), seat("x", T, null)]), 2), 1, "not started yet");
+  assert.equal(pick(roundOf(1, [seat("me", T, null), seat("x", T, T)]), 2), 1, "playing the morning round");
+  assert.equal(pick(roundOf(1, [seat("me", T, T), seat("x", T, null)]), 2), 2, "I submitted: the afternoon round, even with others still out");
+  assert.equal(pick(roundOf(1, [seat("me", T, T)]), roundOf(2, [seat("me", null, null)])), 2);
+  assert.equal(pick(roundOf(1, [seat("me", T, T)]), roundOf(2, [seat("me", T, T)])), 2, "both submitted: stays on the last");
+});
+
+test("my round today: a reopened morning card doesn't pull me out of the afternoon round", () => {
+  const pick = (...rounds: TripRoundScoring[]) => myRoundToday(rounds.map((r) => myRoundState(r, r.roundNumber, "me")));
+  assert.equal(pick(roundOf(1, [seat("me", T, null)]), roundOf(2, [seat("me", T, null)])), 2);
+  // Reopened before I started the afternoon round: resubmit the morning card first.
+  assert.equal(pick(roundOf(1, [seat("me", T, null)]), roundOf(2, [seat("me", null, null)])), 1);
+});
+
+test("my round today: someone not playing the morning round moves on when it's over", () => {
+  const pick = (who: string, ...rounds: (TripRoundScoring | number)[]) => myRoundToday(rounds.map((r) => typeof r === "number" ? myRoundState(null, r, who) : myRoundState(r, r.roundNumber, who)));
+  // Seated but never pressed Start: waits while others play, moves on once everyone who started has submitted.
+  assert.equal(pick("me", roundOf(1, [seat("me", null, null), seat("x", T, null)]), 2), 1);
+  assert.equal(pick("me", roundOf(1, [seat("me", null, null), seat("x", T, T)]), 2), 2);
+  // Not in any group (the trip's own view, used for Predict): same rule.
+  assert.equal(pick("", roundOf(1, [seat("x", T, null), seat("y", T, T)]), 2), 1);
+  assert.equal(pick("", roundOf(1, [seat("x", T, T), seat("y", T, T)]), 2), 2);
+  // Nobody has started: not over.
+  assert.equal(pick("", roundOf(1, [seat("x", null, null)]), 2), 1);
+});
+
+test("the next round to turn on: the same day's next round, until it's on", () => {
+  const rounds = [{ roundNumber: 1, playDate: "2027-04-10", turnedOnAt: T }, { roundNumber: 2, playDate: "2027-04-10", turnedOnAt: null as string | null }, { roundNumber: 3, playDate: "2027-04-11" }];
+  assert.equal(nextRoundToTurnOn(rounds, 1), 2);
+  assert.equal(nextRoundToTurnOn(rounds, 2), null, "the day's last round");
+  assert.equal(nextRoundToTurnOn(rounds, 3), null);
+  rounds[1].turnedOnAt = T;
+  assert.equal(nextRoundToTurnOn(rounds, 1), null, "already on");
+});
+
+test("my scoring today picks among the rounds that have groups", () => {
+  const r1 = roundOf(1, [seat("me", T, T)]), r2 = roundOf(2, [seat("me", null, null)]);
+  assert.equal(myScoringToday([], "me"), null);
+  assert.equal(myScoringToday([r1], "me")?.roundNumber, 1, "the afternoon round has no groups yet: the morning one still shows");
+  assert.equal(myScoringToday([r2, r1], "me")?.roundNumber, 2);
+});
+
+test("a database without per-player Start: the group's start counts", () => {
+  const old = { ...seat("me", null, null) } as { startedAt?: string | null }; delete old.startedAt;
+  const r1: TripRoundScoring = { roundId: "r1", roundNumber: 1, entries: [], groups: [{ id: "g", groupNumber: 1, lockedAt: null, startedAt: T, players: [{ ...(old as ReturnType<typeof seat>), submittedAt: T }] }] };
+  assert.equal(myRoundToday([myRoundState(r1, 1, "me"), myRoundState(null, 2, "me")]), 2);
 });

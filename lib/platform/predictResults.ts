@@ -4,8 +4,8 @@ import { poolByKey, splitNoKey, type Pool } from "./predictPools";
 /**
  * Predict notifications, round 2, Part 3 (owner 2026-12-21, project_specs.md "Predict notifications, round 2" #10–#13,
  * #18, #19): the rules for how picks turned out. Pure, so tests load it; the server spots newly decided pools when it works
- * the odds out again (lib/notifications/predictResultsServer.ts) and runs Biggest Winner of the Day on the 5-minute timer
- * (lib/notifications/predictDayWinnerServer.ts). Payouts themselves still happen on the phone (TripPredict.tsx settle).
+ * the odds out again (lib/notifications/predictResultsServer.ts) and sends Biggest Winner of the Day right then, once the
+ * day's last round is settled (lib/notifications/predictDayWinnerServer.ts; owner 2026-12-24: not on a timer). Payouts themselves still happen on the phone (TripPredict.tsx settle).
  * Singles only (owner call): parlays and sold bets get none of these.
  */
 export type Result = "won" | "lost" | "push";
@@ -128,3 +128,13 @@ export function dayWinner(rows: { profileId: string; profit: number }[]): { prof
   const best = rows.reduce<{ profileId: string; profit: number } | null>((top, r) => (!top || r.profit > top.profit ? r : top), null);
   return best && Math.round(best.profit) > 0 ? best : null;
 }
+
+/**
+ * Biggest Winner of the Day sends when the day settles (owner 2026-12-24: "Not on a timer"): every round dated today is
+ * finished the way Predict counts it (`done` = roundsDone, by round index; `todays` = today's round numbers). One round
+ * today or two, same rule. No round today, or a card still short: not settled.
+ */
+export const daySettled = (done: boolean[], todays: number[]): boolean => todays.length > 0 && todays.every((n) => done[n - 1] === true);
+
+/** Milliseconds since midnight on a trip-local clock ("YYYY-MM-DDTHH:mm"): "today's" bets are the ones decided since then. */
+export const msSinceMidnight = (local: string): number => (Number(local.slice(11, 13)) * 60 + Number(local.slice(14, 16))) * 60_000;

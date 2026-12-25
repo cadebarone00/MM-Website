@@ -1,3 +1,5 @@
+- 2026-12-24 Predict individual bets clean-up (owner, App): no Last Place box (it is Individual Finish's Last side). Individual Finish = winner / last for the trip, a two-round day and each round (Low Round / High Round), with Winning Margin and Top 3 Finish as parts of its pick page (Top 5 needs a new bet from the server). "Round Score" (lowest / highest) is gone as a box; Total Scores = each player's score line for the trip, day and round (Player Score Trip + Player Score). Total To Par and Total To Par Line are no longer offered. Front 9, Back 9 and Round Of The Trip moved to Props. Head To Head stays in Individual. Individual tab order: Individual Finish, Points Earned, Total Scores, Head To Head.
+- 2026-12-24 Two rounds in one day: after I submit my morning card the trip moves me to the afternoon round (Start Round, scorecard, golf box, Live Activity); the organizer can turn the afternoon round on from Live Round settings while still playing; the recap still shows the round I just finished. Predict's Biggest Winner of the Day now sends when the day's last round is settled, not at 9 PM (owner, Server + App).
 - 2026-12-24 Golf Trips card, my match (2 Teams): a snapshot of its match box. Over it the match's format (no "Next Match", round, course or match number); then each side's names as the match box has them (a pair stacked) with "vs" between them. No odds bar on this row any more. Built ready for, but waiting on the server sending: the tee time (beside the format) and the live score (in place of "vs"). Proj number 11pt and 3pt from the odds bar (owner, App).
 - 2026-12-24 Predict stats: Greens, Fairways and Putts each have only their own box (most / fewest, with each player's line inside as its Total part), like Birdies. The combined "Greens, Fairways & Putts" lines box no longer shows those three; it keeps only 3-Putts and is named "3-Putts" (no most / fewest bet exists for 3-putts) (owner, App).
 - 2026-12-24 Predict most / fewest bets (Birdies, Doubles Or Worse, Greens, Fairways, Putts), app only: one pick page per stat. Under the chart and the Trip / Day / Round tabs: "Total <stat>" (gold title; pick the player; words that follow the wheel, e.g. "Collin Ross over 2.5 birdies"; the wheel; Yes | No), then "Most and Fewest" (its switch and the list of players). The chart follows what was last touched. The round-only Birdies and Doubles line boxes are folded into these pages. Not done (needs the server's odds run): whole-trip Birdies and Doubles lines, so their Trip tab shows only Most and Fewest. The "Greens, Fairways & Putts" line boxes stay for now (they also hold 3-Putts) (owner, App).
@@ -29,6 +31,43 @@
 - 2026-12-20 Live round stats: the numbers in the stat boxes get taller lines so their tops aren't cut off.
 - 2026-12-20 Trip scoring sheet shows each hole's yards (from the round's course and tee) on the hole header and the Scorecard tab.
 - **Home round card: smaller course and tee time (owner 2026-12-20, App):** 24 to 19 points.
+
+## Two rounds in one day: the afternoon round opens — APPROVED + BUILT 2026-12-24 (uncommitted; tests pass; not phone-checked; needs a website deploy, and a TestFlight build for the two app touches; no SQL)
+**Side:** Server (which round each player is on) + App (Trip Home golf box, Start Round, scorecard follow it)
+
+**The problem.** "Today's round" is always the first round dated today (`liveTripRound`, lib/platform/tripScoring.ts:106). On a day with two rounds, nothing ever moves on to the second one, so it can't be started or scored. Reads that ask for today's second round by number get the first round back (`loadPlayedTripRound`, lib/platform/tripScoringServer.ts:90). Test trip: individual stroke play + 2 teams at match play, 8 rounds in 4 days (3 fourball, 2 alt shot, 3 singles).
+
+**The rule (one rule, used everywhere).** A player's round right now = the first of today's rounds whose card they have not submitted. Once every round today is submitted it stays on the last one (so Round Complete and the recap still show). It is worked out per player: one group can be on Round 2 while another is still finishing Round 1.
+
+**As built (`myRoundToday`, lib/platform/tripScoring.ts):** the latest of today's rounds I've started (the first, before I've started any); once my card is in, the next one. Two additions found during the build: (a) a morning card reopened for a correction never pulls me out of an afternoon round I've already started; (b) someone seated in the morning round who never presses Start (the server has no "sitting out", everyone accepted is put in a group) moves on once everyone who did start has submitted. Predict's "live round" uses the trip's own view of the same rule (the morning round until everyone who started it has submitted), so the odds don't flip between two players' rounds.
+
+**What changes**
+1. **Server, the rule:** pure functions `todaysTripRounds`, `myRoundState`, `myRoundToday`, `myScoringToday` next to `liveTripRound`, with tests (one round today, two rounds, submitted the first, submitted both, not playing the first, reopened card, no round today).
+2. **Server, the trip page** (`loadLiveTripScoring`): loads the player's round by that rule. Round 2's playing groups are made the first time a player who has finished Round 1 opens the trip, the same way Round 1's are made today. Round 1 then comes down in `played` (already built: `roundsToLoad`).
+3. **Server, asking for a round by number** (`loadPlayedTripRound`): a round dated today returns that round itself, read only. Fixes counting scores, pairs standings, trip card odds, Predict profiles and the match-selection box, which all showed Round 1 as Round 2.
+4. **Server, Live Activity and Predict's live round** (`readLiveTripScoring`): same rule per player, so the lock screen and the LIVE tags follow the afternoon round.
+5. **Turning Round 2 on:** unchanged rules (organizer or co-organizer, rounds in order, Submit Round 1 first before my own Start). The organizer can turn on Round 2 while still playing Round 1: a "Turn on Round 2" row in Live Round settings. Players still on Round 1 see the banner already built: "Round 2 is live. It opens when you submit Round 1".
+6. **App:** no new screens. The golf box, Start Round page and scorecard already draw whatever round the server sends; after I submit Round 1 the trip reloads and they show Round 2. The 60 minute Round Complete hold stays, but Start Round for Round 2 is tappable during it (the button reads "Start Round 2"). The golf box counts a round as final for me once my card is in, even if the other side of my match hasn't finished entering. The after-round recap still shows the round I just finished (`pinnedToRound`, lib/platform/tripLive.ts), since the page itself has moved on.
+7. **Friends / Balata Live:** red LIVE "Round 1 Final, Round 2 Upcoming" between rounds, gold FINAL after the last round of the day (already built, it only needed Round 2 to get groups).
+
+**Checked during the build, NOT fixed (needs the owner's call):** playing groups freeze once they exist (`ensure_trip_scoring_groups`), for the morning round too (that part is not new). The afternoon round's groups are now made when the first player who is done with the morning round opens the trip. If the afternoon matches or tee times are picked after that, the groups don't follow on their own. An automatic regroup was built and taken out again: it would also undo groups the organizer moved by hand (the attesters regroup screen). Until decided: pick the afternoon matches before the first morning card goes in, or the organizer regroups by hand.
+
+**Not in this change:** the golf box switching to `roundMoment()`; anything about three or more rounds a day (the limit stays 2).
+
+**Done looks like:** on the sample two-round day, a player submits Round 1 and Round 2's Start Round goes active; they score and submit Round 2; the Team and Indi boards count both rounds; a player still on Round 1 keeps scoring Round 1; tests pass (`myTripRound`, trip scoring database tests, typecheck); owner checks it in the Trip simulator and on a phone. No SQL to run.
+
+## Predict: Biggest Winner of the Day sends when the day settles, not at 9 PM — APPROVED + BUILT 2026-12-24 (uncommitted; tests pass; needs a website deploy; not seen on a real trip yet; no SQL)
+**Side:** Server
+
+**Today:** the 5 minute timer sends it between 9:00 and 9:14 PM trip time (`sendDayWinners`, lib/notifications/predictDayWinnerServer.ts).
+
+**Change:** no timer. The server already works out the odds again after scores come in and spots which bets are decided (`pushPredictResults`). Right after that, if every round dated today is finished (every card full, or the round ended early) and today's bets are decided, it works out who won the most coins today and sends the push straight away. So if the day's last round finishes at 11 AM, the push goes at about 11 AM. One round today or two, same rule. Still once per trip per day (same `predict-daywinner` key), same wording, same 3 an hour cap. The 9 PM timer call is removed.
+
+**If a card is never finished that day:** the day never settles, so no push that day (no timer fallback, owner: "Not on a timer").
+
+**As built:** "finished" is Predict's own rule for a finished round (`roundsDone`: every player has every hole in, or the round's total), checked in the odds run (`daySettled`, lib/platform/predictResults.ts); the send is `sendDayWinner` (one trip), called from `pushPredictResults` right after the day's decided bets are claimed. "Today's" bets = decided since the trip's midnight. `sendDayWinners` and its two timer calls in remindersServer.ts are gone.
+
+**Done looks like:** tests for "day settled" (one round, two rounds, one card short, ended early) and "sent once"; the timer no longer sends it; the notification catalog's trigger line reads "When the day's last round is settled".
 
 ## Predict: one box per bet, Trip / Day / Round inside the pick page, cream boxes — BUILT 2026-12-24 uncommitted (owner approved; corner look = mix of mockup C and B: lit top edge + tight corner glow; not phone-checked, needs a TestFlight build)
 **Side:** App (no Server, no SQL)
@@ -12760,6 +12799,28 @@ A stranger sees only the approved editorial pages, auth plumbing, necessary bran
 - **No golf today (owner pick A):** the same box shows my next round with a countdown in days. No rounds left/none set: the box says so in the same size.
 - **Maroon Masters:** same box in its colors. No SQL.
 - **Done:** box built from a pure helper (tested); simulator shows before / ready to start / live / final / next-round / two comps same round; mobile typecheck passes; the Start Round button opens the existing Start Round screen.
+
+## Change: Golf box always shows the most pressing golf thing (owner request 2026-12-24) — APPROVED 2026-12-24, not built yet; no SQL
+
+**Side:** App (mobile/ Trip Home), shared pure logic in lib/platform.
+
+- **Why:** the golf box is the main piece of real estate on Trip Home: the whole flow of the golf trip in one box. Today it goes blank ("No rounds scheduled yet") whenever it cannot prove I am in a round (no match, tee time or score yet). Maroon Masters shows this now because Round 1 has a date but no matches. The box must never be blank while the trip has golf left.
+- **The order, top wins (owner approved 2026-12-24):**
+  1. My round is live: my match or score, with Open Scorecard.
+  2. The organizer started the round and I have not: gold Start Round.
+  3. I just finished: my result stays 60 minutes (as today).
+  4. Next round, matches picked: my match snapshot, tee time, countdown.
+  5. Next round, matches not picked: the waiting box (below).
+  6. Trip over: the champion box (as today).
+  "No rounds scheduled yet" only when the trip has zero rounds.
+- **The waiting box (order 5):** ROUND n and the course on the left. On the right: when the round has tee times set but no names in them yet, TEE TIME = the round's first tee time with the countdown to it (owner approved 2026-12-24); with no tee times, the round's date ("Thu, Jan 7"). My own tee time takes this spot once I have one. Under the line: the format ("Four-Ball"), then "Matches not selected yet", then the countdown to Match Selection when its time is set. Faded Start Round with "Opens on round day" as today.
+- **Which rounds count as mine (the fix, owner approved 2026-12-24):** when I am an accepted player on the trip, every round counts as mine, unless its matches are picked (or its tee sheet has names on it) and I am not in them and I have no tee time or seat (I am sitting out; the box skips to my next round, as today). A round taken out of the competition, or a trip with no competition, still shows, just with no competition lines. This also covers rounds with no matches at all (Counting Scores, individual only) before tee times are set.
+- **Moving on (builder's call, owner saw it 2026-12-24):** after the 60 minutes, the box moves to my next round even when that round is tomorrow or later. Today it sits on the finished round until midnight. The trip's last round stays on its result until the champion box takes over.
+- **Organizer (builder's call):** everyone sees the same waiting line. No new button in the box, because the Drafts box right under it on Home already takes the organizer to Match Selection.
+- **Approaches considered:** (A, picked) widen the "which rounds are mine" rule inside the existing pure helper `lib/platform/golfBox.ts`, so one brain still decides what the box shows. (B) patch only the blank state in `TripGolfBox.tsx` to show the first upcoming round: rejected, two places would decide and could disagree. (C) a new trip-flow engine replacing the helper: rejected, the helper already has live / start / post-round / between-rounds; only the entry rule and the move-on rule are wrong.
+- **Not in this change:** the look of the live, start and match states; Start Round rules; Predict; notifications.
+- **Maroon Masters:** same change, its colors.
+- **Done:** helper tests cover: round with date but no matches (waiting box), matches picked without me (skips to my next round), no-match formats before tee times, finished round after 60 minutes moves to tomorrow's round, last round stays on its result, zero rounds (blank line); the `/dev/round-moments` simulator gets a control for the waiting state; mobile typecheck passes.
 
 ## Change: Short course names everywhere (owner request 2026-12-16) — APPROVED + BUILT 2026-12-16 (uncommitted, not phone-checked); no SQL; needs website deploy + new app build
 

@@ -3,7 +3,7 @@ import { getCurrentProfile } from "@/lib/profile/currentProfile";
 import type { SavedGolfTrip } from "./golfTripCreate.ts";
 import { submitResultFromJson } from "./tripSubmission.ts";
 import { correctionsFromJson, tripCorrectionListFromJson, type TripCorrectionList, type TripCorrections } from "./tripCorrections.ts";
-import { groupStarted, liveTripRound, opResultsFromJson, parsReady, tripGroupsPayload, tripScoringFromJson, withTeeTimes, type HoleEntryInput, type HoleOpInput, type TripRoundScoring } from "./tripScoring.ts";
+import { groupStarted, myRoundState, myRoundToday, myScoringToday, opResultsFromJson, parsReady, todaysTripRounds, tripGroupsPayload, tripScoringFromJson, withTeeTimes, type HoleEntryInput, type HoleOpInput, type TripRoundScoring } from "./tripScoring.ts";
 import { loadSavedTripSetup } from "./savedTripSetupServer";
 import { roundSlotKeys } from "./tripRoundPars.ts";
 import { setGroupStartHole } from "./tripRoundParsServer";
@@ -23,21 +23,40 @@ export type TripScoringLoad =
   | { status: "ok"; tripId: string; profileId: string; scoring: TripRoundScoring };
 
 /**
- * Today's trip round, ready to score. The first member to open it saves the playing groups (in member order, with
+ * My trip round today, ready to score. The first member to open it saves the playing groups (in member order, with
  * attesters); after that the saved groups come back unchanged, and once anyone has entered a score they never change.
- * `today` is the server's date (YYYY-MM-DD). Never throws.
+ * Two rounds in one day (owner 2026-12-24): the round is the signed-in player's own (myRoundToday): the morning round
+ * until their card is in, then the afternoon one, whose groups are made the first time a player who is done with the
+ * morning round opens the trip. `today` is the trip's date (YYYY-MM-DD). Never throws.
  */
 export async function loadLiveTripScoring(trip: SavedGolfTrip, today?: string): Promise<TripScoringLoad> {
   today ??= await tripToday(trip.trip.id);
   const current = await getCurrentProfile();
   if (current.status !== "ok") return { status: "none" };
-  const round = liveTripRound(trip.rounds, today);
-  if (!round) return { status: "none" };
-  const tees = await teeGroupsFor(trip, round.roundNumber);
+  const me = current.profile.profileId;
+  const todays = todaysTripRounds(trip.rounds, today);
+  if (!todays.length) return { status: "none" };
+  let roundNumber = todays[0].roundNumber;
+  if (todays.length > 1) {
+    const saved = await readTodaysTripScoring(trip, me, today);
+    roundNumber = myRoundToday(todays.map((r) => myRoundState(saved.find((s) => s.roundNumber === r.roundNumber) ?? null, r.roundNumber, me))) ?? roundNumber;
+  }
+  const opened = await openTripRound(trip, roundNumber, me);
+  // The afternoon round couldn't be opened (too few players placed, a database hiccup): the morning round still shows.
+  if (opened.status !== "ok" && roundNumber !== todays[0].roundNumber) {
+    const before = await getTripRoundScoring(me, trip.trip.id, todays[0].roundNumber);
+    if (before && before !== "failed" && before.groups.length) return { status: "ok", tripId: trip.trip.id, profileId: me, scoring: before };
+  }
+  return opened;
+}
+
+/** One round, ready to score: its playing groups are saved if it has none (see loadLiveTripScoring). */
+async function openTripRound(trip: SavedGolfTrip, roundNumber: number, profileId: string): Promise<TripScoringLoad> {
+  const tees = await teeGroupsFor(trip, roundNumber);
   let groups: ReturnType<typeof tripGroupsPayload>;
   try { groups = tripGroupsPayload(trip.members, tees.map((t) => t.players)); } catch { return { status: "none" }; }
   const client = createSupabaseServiceRoleClient();
-  const args = { p_profile: current.profile.profileId, p_trip: trip.trip.id, p_round_number: round.roundNumber, p_groups: groups };
+  const args = { p_profile: profileId, p_trip: trip.trip.id, p_round_number: roundNumber, p_groups: groups };
   let { data, error } = await client.rpc("ensure_trip_scoring_groups", args);
   // Until supabase/golf_trip_group_initialization.sql is run in Supabase, ensure_ doesn't exist yet: use the old save.
   if (error && (error.code === "PGRST202" || error.code === "42883")) ({ data, error } = await client.rpc("save_trip_scoring_groups", args));
@@ -48,7 +67,7 @@ export async function loadLiveTripScoring(trip: SavedGolfTrip, today?: string): 
     return { status: "unavailable" };
   }
   const started = await withRoundStartHole(trip, scoring);
-  return { status: "ok", tripId: trip.trip.id, profileId: current.profile.profileId, scoring: (await withPressDecisions(started, current.profile.profileId)) ?? started };
+  return { status: "ok", tripId: trip.trip.id, profileId, scoring: (await withPressDecisions(started, profileId)) ?? started };
 }
 
 /**
@@ -80,14 +99,14 @@ async function withRoundStartHole(trip: SavedGolfTrip, scoring: TripRoundScoring
 /**
  * A round that was already played (Step 6: corrections on any later day, completed trips included), opened from Trip
  * Settings → Corrections as /golf-trips/<id>?round=<n>. Read-only load: it never saves or changes playing groups, so
- * nothing is created and no score moves to today's round; the round keeps its own date. Today's round goes through
- * loadLiveTripScoring as before; a round that hasn't come yet shows nothing. Never throws.
+ * nothing is created and no score moves to today's round; the round keeps its own date. A round dated today is read the
+ * same way, as itself (owner 2026-12-24: asking for today's second round used to answer with the first); its groups are
+ * made by loadLiveTripScoring. A round that hasn't come yet shows nothing. Never throws.
  */
 export async function loadPlayedTripRound(trip: SavedGolfTrip, roundNumber: number, today?: string): Promise<TripScoringLoad> {
   today ??= await tripToday(trip.trip.id);
   const round = trip.rounds.find((r) => r.roundNumber === roundNumber);
   if (!round?.playDate || round.playDate > today) return { status: "none" };
-  if (round.playDate === today) return loadLiveTripScoring(trip, today);
   const current = await getCurrentProfile();
   if (current.status !== "ok") return { status: "none" };
   const scoring = await getTripRoundScoring(current.profile.profileId, trip.trip.id, roundNumber);
@@ -202,12 +221,19 @@ async function withGroupStarts(scoring: TripRoundScoring | null): Promise<TripRo
   };
 }
 
-/** Today's round, read only (never creates groups): the Live Activity check. Null = no round today or no groups yet. */
-export async function readLiveTripScoring(trip: SavedGolfTrip, profileId: string, today: string): Promise<TripRoundScoring | null> {
-  const round = liveTripRound(trip.rounds, today);
-  if (!round) return null;
-  const scoring = await getTripRoundScoring(profileId, trip.trip.id, round.roundNumber);
-  return scoring === "failed" || !scoring || !scoring.groups.length ? null : scoring;
+/** Every round dated today that already has playing groups, read only (never creates groups), in round order. */
+export async function readTodaysTripScoring(trip: SavedGolfTrip, profileId: string, today: string): Promise<TripRoundScoring[]> {
+  const loaded = await Promise.all(todaysTripRounds(trip.rounds, today).map((r) => getTripRoundScoring(profileId, trip.trip.id, r.roundNumber)));
+  return loaded.filter((s): s is TripRoundScoring => !!s && s !== "failed" && s.groups.length > 0);
+}
+
+/**
+ * This player's round today, read only (never creates groups): the Live Activity check. Null = no round today or no
+ * groups yet. On a two-round day it is their own round (myScoringToday). Profile "" = the trip's own view (Predict's
+ * live round): the morning round until everyone who started it has submitted.
+ */
+export async function readLiveTripScoring(trip: SavedGolfTrip, profileId: string, today: string, viewAs = profileId): Promise<TripRoundScoring | null> {
+  return myScoringToday(await readTodaysTripScoring(trip, profileId, today), viewAs);
 }
 
 /** Start round for one group: a player in it or the organizer. The groups are saved first (from tee times). */

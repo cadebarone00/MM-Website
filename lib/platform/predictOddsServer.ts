@@ -10,7 +10,9 @@ import { predictSettingsFrom, tripGolfView } from "@/lib/platform/tripHome";
 import { tripSetupFromPreview } from "@/lib/platform/predictFromPreview";
 import { memberPlaceIds, savedTeamStrokes, savedTripMatchesByName } from "@/lib/platform/predictFromSaved";
 import { predictStamp, runPredictServer, SERVER_SIMS } from "@/lib/platform/predictRun";
-import type { Market } from "@/lib/platform/predictBets";
+import { roundsDone, type Market } from "@/lib/platform/predictBets";
+import { daySettled } from "@/lib/platform/predictResults";
+import { todaysTripRounds } from "@/lib/platform/tripScoring";
 import { headlineKeys, poolsFor } from "@/lib/platform/predictPools";
 import { liquidity, marketPrices } from "@/lib/platform/predictMarket";
 import { loadPredictProfiles, newestRoundDates } from "@/lib/platform/predictProfilesServer";
@@ -83,7 +85,9 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
   if (!predictSettingsFrom(values).on) return "skipped: Predict is off";
   // Today's live round as the phones see it (owner 2026-12-08): without it the server took Round 1 as "today", so from
   // Round 2 its Round-tab odds were off and its odds never matched a phone's.
-  const live = await readLiveTripScoring(view.trip, view.viewer.profileId, await tripToday(tripId)).catch(() => null);
+  // Two rounds in one day (owner 2026-12-24): the trip's own round ("" = nobody's seat), the same whoever's save set
+  // this off: the morning round until everyone who started it has submitted, then the afternoon one.
+  const live = await readLiveTripScoring(view.trip, view.viewer.profileId, await tripToday(tripId), "").catch(() => null);
   const golf = tripGolfView(view.trip, values, live, view.viewer.profileId);
   const profiles = await loadPredictProfiles(view.trip, tripId);
   const saved = savedTripMatchesByName(values, snapshot.basis, view.trip.members);
@@ -157,7 +161,10 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
   // How picks turned out (Part 3, owner 2026-12-21): whenever the odds were worked out again, changed prices or not.
   if (!reuse) {
     const h2h = markets.find((m) => m.kind === "headToHead");
-    pushPredictResults({ trip: view.trip, oldPools: kept ? kept.markets.flatMap(poolsFor) : null, pools: markets.flatMap(poolsFor), flow, b, h2h: h2h?.kind === "headToHead" ? h2h : null });
+    // Biggest Winner of the Day goes out with this run once every round dated today is finished (owner 2026-12-24).
+    const today = await tripToday(tripId).catch(() => null);
+    const settled = !!today && daySettled(roundsDone(setup), todaysTripRounds(view.trip.rounds, today).map((r) => r.roundNumber));
+    pushPredictResults({ trip: view.trip, oldPools: kept ? kept.markets.flatMap(poolsFor) : null, pools: markets.flatMap(poolsFor), flow, b, h2h: h2h?.kind === "headToHead" ? h2h : null, daySettled: settled });
   }
   // One log line with everything needed to see what happened (owner 2026-12-07: charts / movers not showing).
   return `${reuse ? "odds unchanged" : "odds worked out"}; recorded ${changed.length} changed prices (${fresh.length} prices, ${last.size} saved before, ${before.length} befores, midnight ${morningSaved}${morningNote})${errors.length ? ` ERRORS: ${errors.slice(0, 3).join(" | ")}` : ""}`;

@@ -69,3 +69,15 @@ export function withFreshRound<T extends LiveTripData>(data: T, fresh: TripRound
   }
   return { ...data, played: mergePlayed(data.played ?? [], fresh) };
 }
+
+/**
+ * The page data with one played round put back as its live round (two rounds in one day, owner 2026-12-24): after I
+ * submit the morning card the page moves on to the afternoon round, but the recap that opens is about the round I just
+ * finished. The round that was live joins played. A round that is already the live one, or isn't on the page: unchanged.
+ */
+export function pinnedToRound<T extends LiveTripData>(data: T, roundId: string): T {
+  const live = data.scoring?.scoring;
+  const found = (data.played ?? []).find((r) => r.roundId === roundId);
+  if (!data.scoring || !live || live.roundId === roundId || !found) return data;
+  return { ...data, scoring: { ...data.scoring, scoring: found }, played: mergePlayed((data.played ?? []).filter((r) => r.roundId !== roundId), live) };
+}

@@ -669,7 +669,7 @@ export const NOTIFICATION_CATALOG = [
     { title: "{Player} just passed you", body: "You're #{Rank} on the Predict board now." },
     { title: "You've been passed", body: "{Player} moved ahead. You're #{Rank} on the Predict board." },
   ] },
-  { kind: "predictDayWinner", name: "Biggest winner of the day", switch: "predict", icon: "trophy", audience: "Everyone on the trip", trigger: "9 PM trip time on a day with bets decided: who won the most coins", link: TRIP, surfaces: ["phone", "banner"], approved: true, wording: [
+  { kind: "predictDayWinner", name: "Biggest winner of the day", switch: "predict", icon: "trophy", audience: "Everyone on the trip", trigger: "When the day's last round is settled: who won the most coins on bets decided today", link: TRIP, surfaces: ["phone", "banner"], approved: true, wording: [
     { title: "🏆 {Player} won +{Profit} today", body: "Biggest winner on {Trip}." },
     { title: "🏆 Today's biggest winner: {Player}", body: "+{Profit} coins on {Trip}." },
     { title: "🏆 {Player} took the day", body: "+{Profit} coins today on {Trip}." },

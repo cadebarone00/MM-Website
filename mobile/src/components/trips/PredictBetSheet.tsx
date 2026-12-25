@@ -92,7 +92,7 @@ export function notePrices(pools: Iterable<Pool>) {
  * traded under it, then every outcome to buy. Prices are the house's (the model moved by everyone's bets).
  * `items`: the pools this card can chart (e.g. each line or player), picked from the drop-down on the title.
  */
-export function PredictBetSheet({ tripId, title: titleProp, category: categoryProp, when: startsAtProp, h2h: h2hProp, poolOf, items: itemsProp, total: totalProp, periods, startAt, startKey, sample, volume = {}, focus, money = "price", teamColors, modelOf, onBuy, onClose }: {
+export function PredictBetSheet({ tripId, title: titleProp, category: categoryProp, when: startsAtProp, h2h: h2hProp, poolOf, items: itemsProp, total: totalProp, after: afterProp, listTitle: listTitleProp, periods, startAt, startKey, sample, volume = {}, focus, money = "price", teamColors, modelOf, onBuy, onClose }: {
   tripId: string; title: string;
   /** The same bet for the Trip, each Day and each Round (owner 2026-12-24): word tabs under the chart, a row per day / round. */
   periods?: SheetPeriod[];
@@ -108,6 +108,8 @@ export function PredictBetSheet({ tripId, title: titleProp, category: categoryPr
   h2h?: HeadToHeadInfo; poolOf?: (key: string) => Pool | undefined;
   /** A most / fewest bet's other half (owner 2026-12-24): each player's own line ("Total Birdies"). */
   total?: TotalInfo;
+  /** More parts under the list (Individual Finish: Winning Margin, Top 3 Finish), and the list's own gold title ("Winner and Last"). */
+  after?: SheetExtra[]; listTitle?: string;
   items: { label: string; pool: Pool }[]; sample: boolean; volume?: Record<string, number[]>;
   /** Opened from a bet button on the card: start on that pool and outcome. */
   focus?: { key: string; outcome: number };
@@ -130,6 +132,7 @@ export function PredictBetSheet({ tripId, title: titleProp, category: categoryPr
   const current = many ? periods![at] : undefined;
   const title = current?.title ?? titleProp, category = current ? current.category : categoryProp, startsAt = current ? current.when : startsAtProp;
   const h2h = current ? current.h2h : h2hProp, items = current?.items ?? itemsProp, total = current ? current.total : totalProp;
+  const after = (current ? current.after : afterProp) ?? [], listTitle = current ? current.listTitle : listTitleProp;
   const [item, setItem] = useState(() => Math.max(0, items.findIndex((it) => it.pool.key === (focus?.key ?? startKey))));
   // Each option as a name (who) and / or a category (what): a stat line = player + stat; Most / Fewest; a ladder line.
   // A bet's other versions (Net / Gross, Highest / Lowest) are on the same page (owner 2026-12-24): their labels end in
@@ -162,6 +165,8 @@ export function PredictBetSheet({ tripId, title: titleProp, category: categoryPr
   const mostFewest = /:(most|least)$/.test(listPool?.key ?? "");
   // A lines-only page (3-Putts): just the Total part under the chart; its player drop-down is in that part, not over the chart.
   const totalOnly = !!total && !mostFewest;
+  // The list under the chart has its own gold title, with its switch (Most | Fewest, Winner | Last) under that title.
+  const sectionTitle = listTitle ?? (mostFewest ? "Most and Fewest" : undefined);
   const [outcome, setOutcome] = useState(() => focus && pool?.key === focus.key ? focus.outcome : topOutcome(pool));
   // Opened from Biggest Movers (a focus): the Trip view, so the move (up to a day back) is on the chart.
   // Always opens on All Time (owner 2026-12-22: "no matter what"), and goes back to it when another line / player is picked.
@@ -207,6 +212,9 @@ export function PredictBetSheet({ tripId, title: titleProp, category: categoryPr
   // opens its picks, tapping it again closes it. A page opened on one pool (Biggest Movers, a notification) starts with
   // that pool's row open.
   const [rowOpen, setRowOpen] = useState(!!focus);
+  // The pick that's open inside the page (owner 2026-12-24: Winner, Winner Spread, Last Place, Top 3 as rows that open).
+  // undefined = nothing tapped yet.
+  const [openPart, setOpenPart] = useState<string | null | undefined>(undefined);
   /** Just this choice on the chart (and back up to it, so the change is seen). */
   const showOnly = (which: number) => { setChartPool(null); setOutcome(which); setSolo(true); setPicked(null); setMenu(null); scroller.current?.scrollTo({ y: 0, animated: true }); };
   const goTo = (next: number, fromRow = false) => {
@@ -219,7 +227,7 @@ export function PredictBetSheet({ tripId, title: titleProp, category: categoryPr
     if (rowOpen && fromRow && from && from.scope === to.scope && to.scope !== "trip" && at < next && openHeight.current > 0)
       scroller.current?.scrollTo({ y: Math.max(0, scrollY.current - openHeight.current), animated: false });
     // Its favourite from the start (the pool-change effect skips the first pool, so coming back to it needs this too).
-    setAtKey(periodKey(to)); setItem(0); setChartPool(null); setOutcome(topOutcome(to.items[0]?.pool)); setPicked(null); setRange("All Time"); setMenu(null); setSolo(false);
+    setAtKey(periodKey(to)); setItem(0); setChartPool(null); setOpenPart(null); setOutcome(topOutcome(to.items[0]?.pool)); setPicked(null); setRange("All Time"); setMenu(null); setSolo(false);
   };
 
   // This pool's history, refreshed every minute while open.
@@ -421,7 +429,7 @@ export function PredictBetSheet({ tripId, title: titleProp, category: categoryPr
                 Greens / Fairways / Putts…) as a row, the chosen one white (owner 2026-12-08). */}
             {!totalOnly && whos.length > 1 && <Dropdown label={parts.who ?? ""} options={whos} chosen={Math.max(0, whos.indexOf(parts.who ?? ""))} open={menu === "item"}
               onToggle={() => setMenu(menu === "item" ? null : "item")} onPick={(i) => { pickParts(whos[i], parts.what); setMenu(null); }} />}
-            {!mostFewest && whats.length > 1 && (whats.length <= 5
+            {!sectionTitle && whats.length > 1 && (whats.length <= 5
               ? <CategoryRow options={whats} chosen={Math.max(0, whats.indexOf(parts.what ?? ""))} onPick={(i) => { pickParts(parts.who, whats[i]); setMenu(null); }} label="Option" />
               : <Dropdown label={parts.what ?? ""} options={whats} chosen={Math.max(0, whats.indexOf(parts.what ?? ""))} open={menu === "what"}
                 onToggle={() => setMenu(menu === "what" ? null : "what")} onPick={(i) => { pickParts(parts.who, whats[i]); setMenu(null); }} />)}
@@ -569,16 +577,41 @@ export function PredictBetSheet({ tripId, title: titleProp, category: categoryPr
           </GlassTile>;
           // A most / fewest bet (owner 2026-12-24): first each player's own line ("Total Birdies": pick the player, the
           // words follow the wheel, Yes | No), then "Most and Fewest" with its switch and the list of players.
-          const whole = totalOnly && poolOf ? <TotalBoard key={current ? `${current.scope}:${current.n}` : "one"} total={total!} poolOf={poolOf} fmt={fmt} onBuy={onBuy}
-            onChart={(p) => { setChartPool(p); setSolo(false); setPicked(null); }} /> : !mostFewest ? content : <View style={{ gap: 22 }}>
-            {total && poolOf && <TotalBoard key={current ? `${current.scope}:${current.n}` : "one"} total={total} poolOf={poolOf} fmt={fmt} onBuy={onBuy}
-              onChart={(p) => { setChartPool(p); setSolo(false); setPicked(null); }} />}
-            <View style={styles.h2hSection}>
-              <Text style={styles.h2hBoxTitle}>Most and Fewest</Text>
-              {whats.length > 1 && <CategoryRow options={whats} chosen={Math.max(0, whats.indexOf(parts.what ?? ""))} onPick={(i) => { pickParts(parts.who, whats[i]); setMenu(null); }} label="Most or fewest" />}
-              {content}
-            </View>
-          </View>;
+          const partKey = current ? `${current.scope}:${current.n}` : "one";
+          const toChart = (p: Pool) => { setChartPool(p); setSolo(false); setPicked(null); };
+          // A lines-only bet (Total Scores, 3-Putts): just its Total part. A plain bet: just its list.
+          // Anything with several picks inside (owner 2026-12-24): each pick is a row that opens. Individual Finish: Winner,
+          // Winner Spread, Last Place, Top 3 Finish. A most / fewest bet: Total <stat>, Most, Fewest. Tap a row and it opens
+          // to all the players (or its line and Yes | No); tap it again, or another row, and it closes.
+          const whole = totalOnly && poolOf ? <TotalBoard key={partKey} total={total!} poolOf={poolOf} fmt={fmt} onBuy={onBuy} onChart={toChart} />
+            : !sectionTitle && !after.length ? content : (() => {
+              const rows: { key: string; title: string; pick?: () => void; body: ReactNode }[] = [];
+              const extra = (x: SheetExtra, i: number) => rows.push({ key: `more:${i}`, title: x.kind === "total" ? x.info.title : x.title,
+                body: !poolOf ? null : x.kind === "total" ? <TotalBoard bare key={`${partKey}:${i}`} total={x.info} poolOf={poolOf} fmt={fmt} onBuy={onBuy} onChart={toChart} />
+                  : <YesNoBoard bare key={`${partKey}:${i}`} title={x.title} rows={x.rows} poolOf={poolOf} fmt={fmt} volume={volume} onBuy={onBuy} onChart={toChart} /> });
+              if (total && poolOf) rows.push({ key: "total", title: total.title, body: <TotalBoard bare key={partKey} total={total} poolOf={poolOf} fmt={fmt} onBuy={onBuy} onChart={toChart} /> });
+              // The list: one row per side when it has sides (Winner / Last, Most / Fewest), else one row.
+              const sides = whats.length > 1 ? whats : [parts.what ?? ""];
+              sides.forEach((what, n) => {
+                rows.push({ key: `list:${what}`, title: what ? (PART_NAMES[what] ?? what) : sectionTitle ?? title, pick: whats.length > 1 ? () => pickParts(parts.who, what) : undefined, body: content });
+                after.forEach((x, i) => { if (x.afterSide === n) extra(x, i); });
+              });
+              after.forEach((x, i) => { if (x.afterSide === undefined || x.afterSide >= sides.length) extra(x, i); });
+              // Opened on one pick (Biggest Movers, a notification): that pick's row starts open. Otherwise all closed.
+              const openKey = openPart === undefined ? (focus ? `list:${parts.what ?? ""}` : null) : openPart;
+              return <View>
+                {rows.map((row, i) => { const on = openKey === row.key;
+                  return <View key={row.key} style={i > 0 && styles.periodRule}>
+                    <Pressable accessibilityRole="button" accessibilityState={{ expanded: on }} accessibilityLabel={row.title}
+                      onPress={() => { if (on) { setOpenPart(null); return; } row.pick?.(); setOpenPart(row.key); }} style={({ pressed }) => [styles.partRow, pressed && { opacity: 0.6 }]}>
+                      <Text style={styles.h2hBoxTitle}>{row.title}</Text>
+                      <View style={{ flex: 1 }} />
+                      <SymbolView name={on ? "chevron.up" : "chevron.down"} size={12} weight="semibold" tintColor={colors.goldBright} />
+                    </Pressable>
+                    {on && <View style={styles.periodOpen}>{row.body}</View>}
+                  </View>; })}
+              </View>;
+            })();
           if (!many || !current) return whole;
           return <PeriodRows periods={periods!} at={at} open={rowOpen} onTab={(i) => goTo(i)} onPick={(i) => goTo(i, true)} onOpenHeight={(h) => { openHeight.current = h; }}>{whole}</PeriodRows>;
           })()}
@@ -685,20 +718,27 @@ function LineIcon({ color = ICON }: { color?: string }) {
 /** One straight piece of a line chart, from (x1, y1) to (x2, y2): a thin bar turned to the right angle. */
 /** One period of a bet on its pick page (owner 2026-12-24): the Trip, a Day or a Round, with that period's own bet. */
 export type SheetPeriod = { scope: PeriodScope; /** 0 for the trip, the day number, or the round index (0-based). */ n: number;
-  tag: "LIVE" | "UPCOMING" | "FINAL" | null; title: string; category?: string; when?: string; h2h?: HeadToHeadInfo; total?: TotalInfo; items: { label: string; pool: Pool }[] };
+  tag: "LIVE" | "UPCOMING" | "FINAL" | null; title: string; category?: string; when?: string; h2h?: HeadToHeadInfo; total?: TotalInfo; after?: SheetExtra[]; listTitle?: string; items: { label: string; pool: Pool }[] };
+
+/** One more part of a pick page, under its list: a line with a wheel (Winning Margin), or a yes / no per player (Top 3 Finish). */
+export type SheetExtra = ({ kind: "total"; info: TotalInfo } | { kind: "yesNo"; title: string; rows: { name: string; key: string }[] })
+  & { /** Its row sits right after this side of the list (0 = after Winner); left out = after every side. */ afterSide?: number };
+
+/** A side's row name when it isn't the side's own word. */
+const PART_NAMES: Record<string, string> = { Last: "Last Place", "Last Net": "Last Place Net", "Last Gross": "Last Place Gross" };
 
 /**
  * Each player's own line for a stat (owner 2026-12-24, "Total Birdies"): the other half of a most / fewest bet's page.
  * `lines`: that player's lines, low to high, each with its over / under pool's key; `start`: the line it opens on.
  */
-export type TotalInfo = { /** "Total Birdies" */ title: string; /** "birdies" */ noun: string; rows: { name: string; start: number; lines: { line: number; key: string }[] }[] };
+export type TotalInfo = { /** "Total Birdies" */ title: string; /** "birdies" */ noun: string; rows: { name: string; start: number; lines: { line: number; key: string; /** How the line reads when it isn't its plain number (a trip score to par: "+6.5"). */ text?: string }[] }[] };
 
 /**
  * The Total part of a most / fewest page, shaped like Team Winner's Spread: its name in gold, the player (a drop-down),
  * the bet in words that follow the wheel ("Collin Ross over 2.5 birdies"), the wheel, then Yes | No (over | under), half
  * the page each. Picking a player or moving the wheel puts that line on the chart.
  */
-function TotalBoard({ total, poolOf, fmt, onBuy, onChart }: { total: TotalInfo; poolOf: (key: string) => Pool | undefined; fmt: (p: number) => string;
+function TotalBoard({ total, poolOf, fmt, onBuy, onChart, bare = false }: { /** Inside a row that already names it: no title of its own. */ bare?: boolean; total: TotalInfo; poolOf: (key: string) => Pool | undefined; fmt: (p: number) => string;
   onBuy: (pool: Pool, outcome: number) => void; onChart: (pool: Pool) => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -711,7 +751,7 @@ function TotalBoard({ total, poolOf, fmt, onBuy, onChart }: { total: TotalInfo; 
   const found = row.lines.findIndex((l) => l.line === (picked[row.name] ?? row.start));
   const at = found >= 0 ? found : Math.max(0, row.lines.findIndex((l) => l.line === row.start));
   const line = row.lines[at], pool = line ? poolOf(line.key) : undefined;
-  const words = line ? `${row.name} over ${String(line.line)} ${total.noun}` : row.name;
+  const words = line ? `${row.name} over ${line.text ?? String(line.line)} ${total.noun}`.trim() : row.name;
   const show = (r: TotalInfo["rows"][number], value: number) => { const p = poolOf(r.lines.find((l) => l.line === value)?.key ?? ""); if (p) onChart(p); };
   const button = (outcome: 0 | 1) => {
     if (!pool) return <View style={styles.h2hSide} />;
@@ -723,12 +763,13 @@ function TotalBoard({ total, poolOf, fmt, onBuy, onChart }: { total: TotalInfo; 
     </Pressable>;
   };
   return <View style={styles.h2hSection}>
-    <Text style={styles.h2hBoxTitle}>{total.title}</Text>
-    <Dropdown label={row.name} options={total.rows.map((r) => r.name)} chosen={Math.min(who, total.rows.length - 1)} open={open} onToggle={() => setOpen(!open)}
-      onPick={(i) => { setWho(i); setOpen(false); const r = total.rows[i]; if (r) show(r, picked[r.name] ?? r.start); }} />
+    {!bare && <Text style={styles.h2hBoxTitle}>{total.title}</Text>}
+    {/* One line for everybody (Winning Margin): no player to pick. */}
+    {total.rows.length > 1 && <Dropdown label={row.name} options={total.rows.map((r) => r.name)} chosen={Math.min(who, total.rows.length - 1)} open={open} onToggle={() => setOpen(!open)}
+      onPick={(i) => { setWho(i); setOpen(false); const r = total.rows[i]; if (r) show(r, picked[r.name] ?? r.start); }} />}
     <Text style={styles.h2hWords} numberOfLines={1} adjustsFontSizeToFit>{words}</Text>
     {/* Keyed by player: each has their own lines. */}
-    <LineWheel key={row.name} label={words} labels={row.lines.map((l) => String(l.line))} index={at}
+    <LineWheel key={row.name} label={words} labels={row.lines.map((l) => l.text ?? String(l.line))} index={at}
       onChange={(i) => { const next = row.lines[i]; if (next) { setPicked((m) => ({ ...m, [row.name]: next.line })); show(row, next.line); } }} />
     <View style={styles.h2hPair}>{button(0)}{button(1)}</View>
   </View>;
@@ -771,6 +812,42 @@ function PeriodRows({ periods, at, open, onTab, onPick, onOpenHeight, children }
         {open && i === at && <View style={styles.periodOpen} onLayout={(e) => onOpenHeight(e.nativeEvent.layout.height)}>{children}</View>}
       </View>)}
     </View>}
+  </View>;
+}
+
+/**
+ * A yes / no per player (owner 2026-12-24, Top 3 Finish inside Individual Finish): a gold title, then every player with the
+ * coins bet and a Yes and a No price. Tap a name: that player's line on the chart.
+ */
+function YesNoBoard({ title, rows, poolOf, fmt, volume, onBuy, onChart, bare = false }: { bare?: boolean; title: string; rows: { name: string; key: string }[]; poolOf: (key: string) => Pool | undefined; fmt: (p: number) => string;
+  volume: Record<string, number[]>; onBuy: (pool: Pool, outcome: number) => void; onChart: (pool: Pool) => void }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const list = rows.flatMap((r) => { const pool = poolOf(r.key); return pool && pool.outcomes.length === 2 ? [{ name: r.name, pool }] : []; });
+  if (!list.length) return null;
+  return <View style={styles.h2hSection}>
+    {!bare && <Text style={styles.h2hBoxTitle}>{title}</Text>}
+    <GlassTile style={styles.list}>
+      <View style={styles.headRow}>
+        <Text style={[styles.head, { flex: 1, textAlign: "left" }]}>Option</Text>
+        <Text style={[styles.head, { width: 56 }]}>Vol</Text>
+        <Text style={[styles.head, { width: 74, textAlign: "center" }]}>Yes</Text>
+        <Text style={[styles.head, { width: 74, textAlign: "center" }]}>No</Text>
+      </View>
+      {list.map(({ name, pool }) => {
+        const won = (o: number) => !!pool.done && pool.chances[o] > 1 - 1e-9, shown = (o: number) => pool.done ? (won(o) ? "Won" : "–") : fmt(pool.chances[o]);
+        return <View key={pool.key} style={styles.row}>
+          <Text style={styles.rowName} numberOfLines={1} suppressHighlighting={false} accessibilityRole="button" accessibilityLabel={`${name}: show on the chart`} onPress={() => onChart(pool)}>{name}</Text>
+          <Text style={styles.rowVolume}>{Math.round((volume[pool.key]?.[0] ?? 0) + (volume[pool.key]?.[1] ?? 0)).toLocaleString()}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Buy Yes on ${name}, ${title}, at ${shown(0)}`} disabled={!!pool.done} onPress={() => onBuy(pool, 0)} style={[styles.yesButton, !!pool.done && !won(0) && styles.h2hCellLost]}>
+            <Text style={styles.yesText}>{shown(0)}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Buy No on ${name}, ${title}, at ${shown(1)}`} disabled={!!pool.done} onPress={() => onBuy(pool, 1)} style={[styles.noButton, !!pool.done && !won(1) && styles.h2hCellLost]}>
+            <Text style={styles.noText}>{shown(1)}</Text>
+          </Pressable>
+        </View>;
+      })}
+    </GlassTile>
   </View>;
 }
 
@@ -1035,6 +1112,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   h2hPrice: { fontFamily: fonts.bold, fontSize: 15, color: UP, fontVariant: ["tabular-nums"] },
   // Spread / Points Total straight on the background: name, the bet in words, the wheel, Yes | No.
   h2hSection: { gap: 8 },
+  partRow: { minHeight: 46, flexDirection: "row", alignItems: "center", gap: 10 },
   chartNote: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 0.8, color: colors.goldBright, textTransform: "uppercase" },
   backLines: { alignSelf: "flex-start", minHeight: 30, justifyContent: "center" },
   backLinesText: { fontFamily: fonts.bold, fontSize: 14, color: colors.goldBright },

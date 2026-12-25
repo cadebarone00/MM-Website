@@ -33,9 +33,11 @@ const Painter = loadPainter();
  */
 export function GlassGlowBox({ accent, style, contentStyle, children }: { accent: PaperAccent; style?: StyleProp<ViewStyle>; contentStyle?: StyleProp<ViewStyle>; children?: ReactNode }) {
   const mod = useTripColors() !== defaultColors;
-  const color = accent.tone === "gold" ? defaultColors.goldBright : mod ? PRIMARY_MAROON : PRIMARY_GREEN;
+  // Two accents melting into each other (owner 2026-12-24): the trip's bright colour and bright brass; which one leads alternates box to box.
+  const primary = mod ? PRIMARY_MAROON : PRIMARY_GREEN, gold = defaultColors.goldBright;
+  const color = accent.tone === "gold" ? gold : primary, second = accent.tone === "gold" ? primary : gold;
   return <LiftedBox glass outline="none" corner={radius.predict} glow={Painter ? null : { color, corner: accent.corner }} style={style} contentStyle={[styles.content, contentStyle]}>
-    {Painter && <Painter color={color} corner={accent.corner} radius={radius.predict} />}
+    {Painter && <Painter color={color} second={second} corner={accent.corner} radius={radius.predict} seed={accent.seed} />}
     {children}
   </LiftedBox>;
 }

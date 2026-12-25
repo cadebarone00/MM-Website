@@ -34,7 +34,6 @@ import { shownUsername } from "@/lib/platform/playerUsername";
 import { dayTeamPoints, teamPoints } from "@/lib/platform/teamPoints";
 import { engineTeamStrokes, teamStrokesLabel, type TeamStrokesShown } from "@/lib/platform/tripResults/preview";
 import { sitOutCounts, sitOutLine } from "@/lib/platform/tripResults/sitOuts";
-import { skinsCount } from "@/lib/platform/tripSkins";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import { tripSchedule } from "@/lib/platform/tripScheduleView";
 import { roundFormatLine } from "@/lib/platform/tripTeeSheet";
@@ -57,7 +56,8 @@ import { TripStats, type TripStatsView } from "./TripStats.tsx";
 import { CountingScoresCard, useTeamStrokes, useCountingRounds, type CountingRoundView } from "./CountingScoresCard.tsx";
 import { pairName, pairsModeOf, type PairRow, type PairsMode } from "@/lib/platform/pairsStandings";
 import { apiRaw } from "~/lib/api.ts";
-import { teamProjected, winOddsByName, winOddsLabel } from "@/lib/platform/predictWinOdds";
+import { teamProjected, winLineLabel, winLinesByName } from "@/lib/platform/predictWinOdds";
+import { usePredictMoney } from "~/lib/predictMoney.ts";
 import { countOf, isCountingScores, type RoundCompSettings } from "@/lib/platform/roundCompetition";
 import { useTripScroll } from "~/lib/tripScroll.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius, withAlpha } from "~/lib/theme.ts";
@@ -130,6 +130,9 @@ export function TripGolf({ tripName, match: source, schedule, structure, viewerN
   const [area, setArea] = useState<"Board" | "Games" | "Stats" | "Predict">("Board");
   // A tapped Predict notification opens Predict (on that bet).
   useEffect(() => { if (openBet && predictOn) setArea("Predict"); }, [openBet, predictOn]);
+  // A win line tapped on the Indi leaderboard: Predict opens on that pick. Forgotten on leaving Predict, so the next tap opens again.
+  const [pickedBet, setPickedBet] = useState<{ key: string; outcome: number } | null>(null);
+  useEffect(() => { if (area !== "Predict") setPickedBet(null); }, [area]);
   const [board, setBoard] = useState<"Competition" | "Overview">(homeBoard);
   const active: Slot = area === "Board" ? board : area;
   const boardActive = area === "Board";
@@ -244,7 +247,7 @@ export function TripGolf({ tripName, match: source, schedule, structure, viewerN
       </View>}
 
       {/* No competition and scores aren't kept in the app (Settings → In-app scoring off): nothing under the board (website). */}
-      {active === "Overview" && (teamOnly ? <TeeSheet match={match} /> : noComp && setup?.inAppScoring === false ? null : <Leaderboard match={leaderboardMatch} byToday={noComp} tripStats={tripStats} showStats={statsHere} sample={sample} winMarkets={winMarkets} />)}
+      {active === "Overview" && (teamOnly ? <TeeSheet match={match} /> : noComp && setup?.inAppScoring === false ? null : <Leaderboard match={leaderboardMatch} byToday={noComp} tripStats={tripStats} showStats={statsHere} sample={sample} winMarkets={winMarkets} onPredict={predictOn ? (bet) => { setPickedBet(bet); setArea("Predict"); } : undefined} />)}
       {active === "Competition" && !isPairs && countingHere && <CountingScoresCard view={counting.find((r) => r.round === match.round) ?? null} teamNames={[source.sides[0].name, source.sides[1].name]} count={countOf(countingHere)} />}
       {active === "Competition" && pairsByScore && <PairsGroups setup={setup} slotKey={slotKeys?.get(match.round) ?? null} round={match.round} standings={pairs} />}
       {active === "Competition" && (isPairs ? !pairsByScore : !countingHere) && <Matches configured={isPairs || spectator ? [] : configuredMatches} pairs={isPairs} full={source} match={match} course={schedule[`round${match.round}Course`] || match.course || null} format={teamFormatOf(match.round) || schedule[`round${match.round}Format`] || match.format || null} roundStarted={roundLive && match.round === source.round} showStats={statsHere} predictOn={predictOn} paint={isPairs ? pairsPaint : paint} setup={setup} onMatchSelection={selectionRounds?.includes(match.round) ? onMatchSelection : undefined} />}
@@ -252,7 +255,7 @@ export function TripGolf({ tripName, match: source, schedule, structure, viewerN
         rounds={rounds.map((r) => ({ number: r.number, date: r.date, course: schedule[`round${r.number}Course`] || undefined, comp: roundComp(r.number) }))} /></View>}
       {/* Live trips have no recorded-round stats yet (same as the website); imported trips bring theirs in part 2g. */}
       {active === "Stats" && <View style={styles.section}><TripStats stats={tripStats} /></View>}
-      {active === "Predict" && games && <View style={styles.section}><TripPredict tripId={games.tripId} tripName={tripName} match={source} structure={structure} off={predict.off} sample={sample} saved={predictMatches ?? null} teamStrokes={predictTeamStrokes ?? null} me={viewerName} openBet={openBet ?? null} teamColors={[paint[0].onDark, paint[1].onDark]} roundDays={rounds.map((r) => r.dayNumber)} roundStarts={roundStarts} /></View>}
+      {active === "Predict" && games && <View style={styles.section}><TripPredict tripId={games.tripId} tripName={tripName} match={source} structure={structure} off={predict.off} sample={sample} saved={predictMatches ?? null} teamStrokes={predictTeamStrokes ?? null} me={viewerName} openBet={pickedBet ?? openBet ?? null} teamColors={[paint[0].onDark, paint[1].onDark]} roundDays={rounds.map((r) => r.dayNumber)} roundStarts={roundStarts} /></View>}
     </ScrollView>
     </PastTrip.Provider>
   );
@@ -261,8 +264,14 @@ export function TripGolf({ tripName, match: source, schedule, structure, viewerN
 /** The THRU column already says it (owner 2026-12-20): "Thru 12" → "12" (F stays F). */
 const holesThru = (thru: string) => thru.replace(/^Thru\s*/i, "");
 
-/** Individual leaderboard: POS · player · (HCP when net) · TOT / PTS · (SKINS) · THRU · TDY, best first; Gross / Net when both count. */
-function Leaderboard({ match, byToday, tripStats, showStats, sample, winMarkets = null }: { match: GolfMatchPreview; byToday: boolean; tripStats?: TripStatsView; showStats: boolean; sample: boolean; winMarkets?: Market[] | null }) {
+/**
+ * Individual leaderboard: POS · player · (HCP when net), then three fixed columns on the right: TOT / PTS · THRU · TDY, best
+ * first; Gross / Net when both count. Owner 2026-12-24: TOT = every round so far, to par. THRU = holes played in the round
+ * being played (5, 17); once that round is finished it shows the round's score (75). TDY = that round to par (+3). A new
+ * round starts THRU and TDY over. Skins is not a column: it lives on the player's round sheet, under Games.
+ */
+function Leaderboard({ match, byToday, tripStats, showStats, sample, winMarkets = null, onPredict }: { match: GolfMatchPreview; byToday: boolean; tripStats?: TripStatsView; showStats: boolean; sample: boolean; winMarkets?: Market[] | null;
+  /** The win line under a name is a Predict line (owner 2026-12-24): tapping it opens that player's Individual Winner pick in Predict. */ onPredict?: (bet: { key: string; outcome: number }) => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [net, setNet] = useState(false);
@@ -270,18 +279,29 @@ function Leaderboard({ match, byToday, tripStats, showStats, sample, winMarkets 
   const scoring = matchScoring(match);
   const showNet = scoring === "Net" || (scoring === "Both" && net);
   const ranked = rankLeaderboard(match.leaderboard, { net: showNet, stableford, today: byToday });
-  const winOdds = useMemo(() => winOddsByName(winMarkets ?? [], showNet ? "net" : "gross"), [winMarkets, showNet]);
+  const winLines = useMemo(() => winLinesByName(winMarkets ?? [], showNet ? "net" : "gross"), [winMarkets, showNet]);
+  const [money] = usePredictMoney(); // % or × : the same choice as the Predict screen
   // Before anyone has a score (owner 2026-12-01): everyone in the order they joined, POS 1–n, TOT E (0 points for
   // Stableford), THRU and TDY blank.
   const fresh = ranked.every((r) => r.position === "—");
   const rows = fresh ? match.leaderboard.map((r, i) => ({ ...r, position: String(i + 1) })) : ranked;
-  const skins = skinsCount(match);
   const [picked, setPicked] = useState<string | null>(null);
+  // A finished round's THRU is its score: the strokes on the card, or net (par plus the net score to par) when net shows.
+  const holeCount = match.par.length || 18;
+  const parTotal = match.par.length ? match.par.reduce((a, b) => a + b, 0) : null;
+  const roundScore = (holes: (number | null)[], toPar: string): string | null => {
+    const played = holes.filter((h): h is number => typeof h === "number");
+    if (played.length < holeCount) return null; // still playing, or marked final with holes missing (picked up): no score to show
+    const gross = played.reduce((a, b) => a + b, 0);
+    if (!showNet || parTotal === null) return String(gross);
+    const net = /^e$/i.test(toPar.trim()) ? 0 : Number(toPar.replace("−", "-"));
+    return Number.isFinite(net) ? String(parTotal + net) : String(gross);
+  };
   const card = rows.find((r) => r.golfer.name === picked);
   if (!rows.length) return <Empty text="Your leaderboard and round scores will show here" />;
   // TestFlight look (website GolfTripLeaderboard, no player dividers): straight on the page, gold places, Spectral names,
   // one line under the column labels; under par red, E gold. Gross / Net sits over the score columns.
-  const scoreCols = 3 + (skins ? 1 : 0);
+  const scoreCols = 3;
   return (
     <View style={styles.leaderboard}>
       {scoring !== "Gross" && <View style={[styles.lbScoring, { width: scoreCols * 34 + (scoreCols - 1) * 8 + 24 }]}>
@@ -291,26 +311,31 @@ function Leaderboard({ match, byToday, tripStats, showStats, sample, winMarkets 
         <Text style={[styles.lbCol, styles.lbPos]}>POS</Text><Text style={[styles.lbCol, { flex: 1, textAlign: "left", paddingLeft: 38 }]}>PLAYER</Text>
         {showNet && <Text style={[styles.lbCol, styles.lbHcp]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>HCP</Text>}
         <Text style={[styles.lbCol, styles.lbNum]}>{stableford ? "PTS" : "TOT"}</Text>
-        {skins && <Text style={[styles.lbCol, styles.lbSkins]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>SKINS</Text>}
         <Text style={[styles.lbCol, styles.lbNum]} numberOfLines={1}>THRU</Text><Text style={[styles.lbCol, styles.lbNum]}>TDY</Text>
       </View>
-      {rows.map(({ position, golfer, total, thru, today, netTotal, netToday, pointsTotal, pointsToday, inContention }, rowIndex) => {
+      {rows.map(({ position, golfer, total, thru, today, netTotal, netToday, pointsTotal, pointsToday, inContention, holes }, rowIndex) => {
         const tot = fresh ? (stableford ? "0" : "E") : stableford ? (pointsTotal !== undefined ? `${pointsTotal}` : total) : parLabel(showNet ? netTotal : total);
         const tdy = fresh ? "" : stableford ? (pointsToday !== undefined ? `${pointsToday}` : today) : parLabel(showNet ? netToday : today);
+        const finished = fresh ? null : roundScore(holes, parLabel(showNet ? netToday : today));
+        const thruText = fresh ? "" : finished ?? holesThru(thru);
         // Players who can't win the trip's individual prize (missed a round) sit under their own header (trip results engine).
         const firstOut = inContention === false && rows[rowIndex - 1]?.inContention !== false;
+        const winLine = winLines.get(golfer.name);
         return <Fragment key={golfer.name}>
         {firstOut && (rows[rowIndex].dnf ? <View style={styles.dnfLine} accessibilityLabel="Did not finish" /> : <Text style={styles.notInContention} accessibilityRole="header">NOT IN CONTENTION</Text>)}
         <View style={styles.lbRow}>
           <View style={styles.lbRankChip}><Text style={styles.lbRank}>{position}</Text></View>
           <Pressable style={styles.player} accessibilityRole="button" accessibilityLabel={`${golfer.name} public trip profile`} onPress={() => setPicked(golfer.name)}>
             <Avatar name={golfer.name} photoUrl={golfer.avatarUrl} size={30} />
-            <View style={{ flex: 1, minWidth: 0 }}><Text style={styles.lbName} numberOfLines={1}>{golfer.name}</Text>{shownUsername(golfer.name, golfer.username) ? <Text style={styles.lbUser} numberOfLines={1}>{shownUsername(golfer.name, golfer.username)}</Text> : null}{winOddsLabel(winOdds.get(golfer.name) ?? 0) ? <Text style={styles.lbWin} numberOfLines={1}>{winOddsLabel(winOdds.get(golfer.name) ?? 0)}</Text> : null}</View>
+            <View style={{ flex: 1, minWidth: 0 }}><Text style={styles.lbName} numberOfLines={1}>{golfer.name}</Text>{shownUsername(golfer.name, golfer.username) ? <Text style={styles.lbUser} numberOfLines={1}>{shownUsername(golfer.name, golfer.username)}</Text> : null}{winLine && winLineLabel(winLine.chance, money) ? <Pressable accessibilityRole="button" accessibilityLabel={`${golfer.name}, ${winLineLabel(winLine.chance, money)}. Opens this pick in Predict.`} disabled={!onPredict} hitSlop={6}
+              onPress={() => onPredict?.({ key: winLine.key, outcome: winLine.outcome })} style={({ pressed }) => [styles.lbWinLine, pressed && { opacity: 0.6 }]}>
+              <Text style={styles.lbWin} numberOfLines={1}>{winLineLabel(winLine.chance, money)}</Text>
+              {onPredict && <SymbolView name="chevron.right" size={9} weight="bold" tintColor={colors.goldBright} />}
+            </Pressable> : null}</View>
           </Pressable>
           {showNet && <Text style={[styles.lbValue, styles.lbHcp]} accessibilityLabel={`Handicap ${golfer.hcp}`}>{golfer.hcp}</Text>}
           <Text style={[styles.lbValue, styles.lbNum, scoreColor(stableford ? undefined : parColor(tot), colors)]} accessibilityLabel={`Total ${tot}`}>{minusSign(tot)}</Text>
-          {skins && <Text style={[styles.lbValue, styles.lbSkins]}>{skins.has(golfer.name) ? skins.get(golfer.name) : "—"}</Text>}
-          <Text style={[styles.lbValue, styles.lbNum]} accessibilityLabel={fresh ? "Not started" : `Thru ${holesThru(thru)}`}>{fresh ? "" : holesThru(thru)}</Text>
+          <Text style={[styles.lbValue, styles.lbNum]} accessibilityLabel={fresh ? "Not started" : finished ? `Round score ${finished}` : `Thru ${holesThru(thru)}`}>{thruText}</Text>
           <Text style={[styles.lbValue, styles.lbNum, scoreColor(stableford ? undefined : parColor(tdy), colors)]} accessibilityLabel={`Today ${tdy}`}>{minusSign(tdy)}</Text>
         </View>
         </Fragment>;
@@ -1082,7 +1107,6 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   lbPos: { width: 30, textAlign: "center" },
   lbNum: { width: 34, textAlign: "center" },
   lbHcp: { width: 28, textAlign: "center" },
-  lbSkins: { width: 42, textAlign: "center" },
   // Same row as the Round leaderboard (components/round/Leaderboard.tsx): thin top line, rank in a cream chip.
   lbRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 12, borderTopWidth: 1, borderTopColor: withAlpha(colors.white, 0.08) },
   lbRankChip: { width: 30, height: 30, borderRadius: radius.chip, backgroundColor: colors.cream, alignItems: "center", justifyContent: "center" },
@@ -1093,6 +1117,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   lbRank: { fontFamily: fonts.bold, fontSize: 13, color: colors.page },
   lbName: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 19, color: colors.white },
   lbUser: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.white, 0.7) },
+  lbWinLine: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 3 },
   lbWin: { fontFamily: fonts.regular, fontSize: 12, color: colors.goldBright },
   lbValue: { fontFamily: fonts.semibold, fontSize: 15, color: colors.white, fontVariant: ["tabular-nums"] },
   slider: { flexDirection: "row", width: 132, padding: 2, borderRadius: radius.control, borderWidth: 1, borderColor: withAlpha(colors.gold, 0.6), backgroundColor: colors.page },

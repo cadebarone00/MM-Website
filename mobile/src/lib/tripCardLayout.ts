@@ -18,9 +18,12 @@ export type CardLine =
   | { kind: "odds"; left: string | string[]; right: string | string[]; chance: number | null; rightChance?: number | null; label: string; twoSided: boolean; big?: boolean;
       /** "Proj 17½" beside each team's points (owner 2026-12-21), Predict on only. */ proj?: [string, string] }
   /** Left · middle word · right, no bar (Predict off). Several names stack, like the odds line. */
-  | { kind: "versus"; left: string | string[]; middle: string; right: string | string[]; big?: boolean; grey?: boolean }
+  | { kind: "versus"; left: string | string[]; middle: string; right: string | string[]; big?: boolean; grey?: boolean;
+      /** A live match score in the middle: the side that's up. The card points an arrow at it, in its team colour. */ lead?: "left" | "right" }
+  /** A prediction bar on its own line (my match's, under its names). `chance` = the LEFT side's; null = none yet (grey). */
+  | { kind: "bar"; chance: number | null; rightChance?: number | null; label: string }
   /** The next match heading ("Next Match · R2 · …"). */
-  | { kind: "label"; text: string }
+  | { kind: "label"; text: string; /** Centered (my match's format and tee time). */ center?: boolean }
   /** One greyed sentence ("Matches not set yet"). */
   | { kind: "note"; text: string };
 
@@ -31,10 +34,12 @@ const pts = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 const boxNames = (names: string[]) => (names.length > 1 ? names : names[0] ?? "");
 const underPar = (score: string) => /^[−-]/.test(score.trim());
 
-/** Row 2: where · format, plus my individual place on a Both trip. */
-export function cardMeta(destination: string | null, info: TripCardInfo | undefined): string {
-  const mine = info?.competition === "both" && info.individual?.place ? `You ${ordinal(info.individual.place)}` : null;
-  return [destination, info?.format, mine].filter(Boolean).join(" · ");
+/**
+ * Row 2, under the trip's name: where it is. Just that (owner 2026-12-24: no " · Fourball · You 3rd" after it; the format
+ * is over my match now).
+ */
+export function cardMeta(destination: string | null, _info?: TripCardInfo): string {
+  return destination ?? "";
 }
 
 export function cardLines(info: TripCardInfo | undefined, phase: TripPhase): CardLine[] {
@@ -77,9 +82,13 @@ export function cardLines(info: TripCardInfo | undefined, phase: TripPhase): Car
     // My match, as a snapshot of its match box (owner 2026-12-24): over it the format and the tee time (no "Next Match",
     // round or match number); then each side's names as the box has them (a pair's one on top of the other) with "vs"
     // between them, or the score while it's being played. The tee time and the score wait on the server sending them.
-    lines.push({ kind: "label", text: next ? [next.format, next.teeTime].filter(Boolean).join("  ") || "My Match" : grouped ? "Next Round" : "My Match" });
+    lines.push({ kind: "label", text: next ? [next.format, next.teeTime].filter(Boolean).join("  ") || "My Match" : grouped ? "Next Round" : "My Match", ...(grouped ? {} : { center: true }) });
     if (!next) lines.push({ kind: "note", text: grouped ? "Rounds not set yet" : "Matches not set yet" });
-    else if (next.theirs.length) lines.push({ kind: "versus", left: boxNames(next.mine), middle: next.score || "vs", right: boxNames(next.theirs) });
+    else if (next.theirs.length) {
+      lines.push({ kind: "versus", left: boxNames(next.mine), middle: next.score || "vs", right: boxNames(next.theirs), ...(next.score && next.leader ? { lead: next.leader === "mine" ? "left" as const : "right" as const } : {}) });
+      // The match's own prediction line under it (Predict on).
+      if (info.predict) lines.push({ kind: "bar", chance: next.chance, rightChance: next.rightChance ?? null, label: "chance I win my match" });
+    }
     // A 3-Ball / 4-Ball round has no one-on-one opponent: my group's names in a line.
     else lines.push({ kind: "versus", left: next.mine.map((n) => n.split(/\s+/)[0]).join("  "), middle: "", right: "" });
   }

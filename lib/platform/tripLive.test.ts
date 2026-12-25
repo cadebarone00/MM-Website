@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { afterQuietReload, mergePlayed, roundChangedMessage, tripChannel, withFreshRound, type LiveTripData } from "./tripLive.ts";
+import { afterQuietReload, mergePlayed, pinnedToRound, roundChangedMessage, tripChannel, withFreshRound, type LiveTripData } from "./tripLive.ts";
 import type { TripRoundScoring } from "./tripScoring.ts";
 
 const r = (roundNumber: number, tag = "old") => ({ roundId: `${tag}-${roundNumber}`, roundNumber, groups: [], entries: [] }) as TripRoundScoring;
@@ -66,4 +66,20 @@ test("a round's fresh scores: the live round is swapped in place, keeping the te
 test("a round's fresh scores: any other round (or no live round) goes into played", () => {
   assert.deepEqual(ids(withFreshRound({ scoring: live(r(2)), played: [r(1)] }, r(1, "edit"))), ["edit-1"]);
   assert.deepEqual(ids(withFreshRound({ scoring: null, played: [r(1), r(2)] }, r(2, "edit"))), ["old-1", "edit-2"]);
+});
+
+test("pinned to a played round: it becomes the live round and the round that was live joins played", () => {
+  const data = { scoring: { scoring: r(2), profileId: "me" }, played: [r(1)] };
+  const out = pinnedToRound(data, "old-1");
+  assert.equal(out.scoring.scoring.roundNumber, 1);
+  assert.equal(out.scoring.profileId, "me");
+  assert.deepEqual(ids(out), ["old-2"]);
+});
+
+test("pinned to the live round, or to a round not on the page: unchanged", () => {
+  const data = { scoring: live(r(2)), played: [r(1)] };
+  assert.equal(pinnedToRound(data, "old-2"), data);
+  assert.equal(pinnedToRound(data, "old-9"), data);
+  const none = { scoring: null, played: [r(1)] };
+  assert.equal(pinnedToRound(none, "old-1"), none);
 });

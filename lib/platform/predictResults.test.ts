@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  badBeat, calledIt, dayWinner, decidedFor, decidedId, decidedPoolKey, hotHandLevel, newlyDecided, passes, resultOf, settledMessage, winStreak,
+  badBeat, calledIt, daySettled, dayWinner, decidedFor, decidedId, decidedPoolKey, hotHandLevel, msSinceMidnight, newlyDecided, passes, resultOf, settledMessage, winStreak,
 } from "./predictResults";
 import type { Book } from "./predictBook";
 import type { Pool } from "./predictPools";
@@ -122,4 +122,18 @@ test("dayWinner: the biggest profit, only above 0", () => {
   assert.deepEqual(dayWinner([{ profileId: "a", profit: 100 }, { profileId: "b", profit: 840 }, { profileId: "c", profit: -50 }]), { profileId: "b", profit: 840 });
   assert.equal(dayWinner([{ profileId: "a", profit: 0 }, { profileId: "b", profit: -5 }]), null);
   assert.equal(dayWinner([]), null);
+});
+
+test("the day settles when every round dated today is finished", () => {
+  assert.equal(daySettled([true, false, false], [1]), true, "one round today");
+  assert.equal(daySettled([true, true, false], [1, 2]), true, "two rounds today");
+  assert.equal(daySettled([true, false, false], [1, 2]), false, "the afternoon round is a card short");
+  assert.equal(daySettled([false, true], [1, 2]), false);
+  assert.equal(daySettled([true, true], []), false, "no round today");
+  assert.equal(daySettled([true], [1, 2]), false, "a round Predict doesn't know yet");
+});
+
+test("today starts at the trip's midnight", () => {
+  assert.equal(msSinceMidnight("2027-04-11T00:00"), 0);
+  assert.equal(msSinceMidnight("2027-04-11T11:05"), (11 * 60 + 5) * 60_000);
 });

@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "~/components/Text.tsx";
 import { LinearGradient } from "expo-linear-gradient";
-import type { GolfBox, GolfBoxSection } from "@/lib/platform/golfBox";
+import { golfBoxDateLabel, type GolfBox, type GolfBoxSection } from "@/lib/platform/golfBox";
 import { countdownParts } from "@/lib/platform/momNotifications";
 import { matchBoxSummary } from "@/lib/platform/matchBoxView";
 import { matchDraftCountdown } from "@/lib/platform/matchDraftStatus";
@@ -56,11 +56,15 @@ export function TripGolfBox({ box, paint, startRound, startReady, onStartRound, 
         </View>
         {gear}
         {/* With a match, the tee time sits under it until the first score (owner 2026-12-20); otherwise up here. */}
-        {!match && <View style={styles.teeSide}>
+        {/* No tee time yet on a round still days out: its date instead of "TBD" (owner 2026-12-24). */}
+        {!match && (!box.teeTime && box.state === "next" && box.date ? <View style={styles.teeSide}>
+          <Text style={styles.label}>DATE</Text>
+          <Text style={styles.tee}>{golfBoxDateLabel(box.date)}</Text>
+        </View> : <View style={styles.teeSide}>
           <Text style={styles.label}>TEE TIME</Text>
           <Text style={styles.tee}>{tee}</Text>
           {countdown}
-        </View>}
+        </View>)}
       </View>
       {box.sections.map((section, i) => <View key={i}>
         <View style={styles.line} />
@@ -107,7 +111,9 @@ function Section({ section, onOpenMatch, tee, countdown }: { section: GolfBoxSec
   }
   if (section.kind === "awaiting") return (
     <View style={[styles.section, { alignItems: "center" }]}>
-      <Text style={styles.text}>Awaiting Match Selection</Text>
+      {/* Owner 2026-12-24: the round's format, then that its matches aren't picked yet. */}
+      {!!section.format && <Text style={styles.text}>{section.format}</Text>}
+      <Text style={styles.text}>Matches not selected yet</Text>
       {section.target !== null && <DraftCountdown target={section.target} />}
     </View>
   );
@@ -157,6 +163,8 @@ function StartRow({ box, startRound, startReady, onStartRound, scoringRound, onO
       : <Text style={styles.waiting}>{note || " "}</Text>}</>;
   if (box.state === "today" && onOpenScoring && scoringRound === box.round) return row(<GoldButton label="Open Scorecard" onPress={onOpenScoring} />);
   if (box.state === "today" && startReady && onStartRound && startRound === box.round) return row(<GoldButton label="Start Round" accessibilityLabel={`Start round ${box.round}`} onPress={onStartRound} />);
+  // Two rounds in one day (owner 2026-12-24): my finished round is still showing, and the next one is ready to start.
+  if (box.state === "today" && box.phase === "final" && startReady && onStartRound && startRound !== null && startRound !== box.round) return row(<GoldButton label={`Start Round ${startRound}`} onPress={onStartRound} />);
   if (box.state === "next") return row(<GoldButton label="Start Round" accessibilityLabel="Start Round. Opens on round day" />, "Opens on round day");
   if (box.phase === "final") return row(<GoldButton label="Round Complete" />);
   if (box.phase === "live") return row(<GoldButton label="Round in Progress" />);
