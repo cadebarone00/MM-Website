@@ -69,7 +69,8 @@ export function golfBox(input: GolfBoxInput): GolfBox {
   const sheet = (n: number) => input.roundTees?.find((t) => t.round === n);
   const picked = (n: number) => board.matches.some((p) => (p.round ?? board.round) === n);
   // It stops being mine once play has moved past it, or its scoring groups are made and I'm not in one.
-  const open = (n: number) => !!input.isPlayer && !picked(n) && !sheet(n)?.named && n >= board.round && !(input.liveRound === n && input.seatedRound !== n);
+  const dateOf = new Map(input.rounds.map((r) => [r.number, r.date]));
+  const open = (n: number) => !!input.isPlayer && !picked(n) && !sheet(n)?.named && !(n < board.round && (dateOf.get(n) ?? "") <= today) && !(input.liveRound === n && input.seatedRound !== n);
   const playing = input.rounds.filter((round) => round.number === input.seatedRound || pairingIn(round.number) || input.myTees.some((t) => t.round === round.number) || snaps(round).own || open(round.number));
   const m = input.moments;
   const cardIn = new Map((m?.submitted ?? []).map((c) => [c.number, c.submittedAt]));

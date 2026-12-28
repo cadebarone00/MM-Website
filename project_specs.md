@@ -12800,7 +12800,7 @@ A stranger sees only the approved editorial pages, auth plumbing, necessary bran
 - **Maroon Masters:** same box in its colors. No SQL.
 - **Done:** box built from a pure helper (tested); simulator shows before / ready to start / live / final / next-round / two comps same round; mobile typecheck passes; the Start Round button opens the existing Start Round screen.
 
-## Change: Golf box always shows the most pressing golf thing (owner request 2026-12-24) — APPROVED 2026-12-24, not built yet; no SQL
+## Change: Golf box always shows the most pressing golf thing (owner request 2026-12-24) — APPROVED + BUILT 2026-12-24 (uncommitted, not phone-checked); no SQL
 
 **Side:** App (mobile/ Trip Home), shared pure logic in lib/platform.
 
