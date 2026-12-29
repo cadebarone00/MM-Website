@@ -75,6 +75,8 @@ export interface PersonalRoundSetup {
   attestPairs?: [string, string][];
   /** With stats on: which ones this round asks for. Missing = all four (older rounds). */
   statsTracked?: TrackedStats;
+  /** GPS Scoring (drop your shots) turned on for this round (round setup, owner 2026-12-29). Missing = off. */
+  gpsScoring?: boolean;
 }
 
 /** The stats a round can track, one switch each (round setup + Golf Settings). */

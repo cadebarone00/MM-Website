@@ -32,6 +32,10 @@ test("after the lock: type, teams, how it's won and started rounds' formats are 
   assert.equal(competitionLockError(before, formats(keys[2], { format: "Fourball" }), basis, [1]), null, "Round 3 not started: editable");
   assert.equal(competitionLockError(before, base({ teamNames: ["Maroon", "Gold Rush"] }), basis, [1]), null, "team names aren't locked");
   assert.equal(competitionLockError(before, base({ compRounds: { [keys[0]]: false } }), basis, [1]), null, "Don't count it is allowed");
+  // Individual comp per round (owner 2026-12-29): locked on a started round, free on a later one.
+  assert.match(competitionLockError(before, base({ indiRounds: { [keys[0]]: false } }), basis, [1])!, /counts for the Individual is locked/);
+  assert.equal(competitionLockError(before, base({ indiRounds: { [keys[2]]: false } }), basis, [1]), null, "Round 3 not started: editable");
+  assert.equal(competitionLockError(before, base({ indiRounds: { [keys[0]]: true } }), basis, [1]), null, "same thing saved again");
 });
 
 test("switching type after the lock: the new-competition patch takes started rounds out, so it's allowed", () => {

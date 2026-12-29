@@ -42,6 +42,7 @@ import { GpsHoleScreen } from "~/components/gps/GpsHoleScreen.tsx";
 import { prefetchCourse3dList } from "~/components/gps/Hole3dView.tsx";
 import { becomesManual, statsWithHole } from "~/lib/gpsCard.ts";
 import { useGpsRound } from "~/lib/useGpsRound.ts";
+import { useCourse3dFolder } from "~/lib/useCourse3dFolder.ts";
 import { useLiveStats } from "~/lib/useLiveStats.ts";
 
 type Saved = { round: PlayerRound; members: { name: string; saved: boolean }[] };
@@ -110,8 +111,11 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
   // GPS scoring: mounted once per round, never per hole (each mount downloads from the server), and only for someone
   // who can ever score this round (canEverScore, below with canScore). It stays on after I submit or the round ends, so
   // shots still waiting to send are not dropped; the GPS buttons and screen follow canScore. Holes are 0-based here.
-  const gpsCourse = state.status === "ready" && canEverScore(state.round, state.me) ? state.round.setup.course.ref : null;
+  // Owner 2026-12-29: only when the round has GPS Scoring turned on (round setup, beside Stats).
+  const gpsCourse = state.status === "ready" && state.round.setup.gpsScoring === true && canEverScore(state.round, state.me) ? state.round.setup.course.ref : null;
   const gps = useGpsRound(id, gpsCourse, local);
+  // The plain GPS button (the course's 3D holes), for when GPS Scoring isn't taking the top-left spot.
+  const folder3d = useCourse3dFolder(state.status === "ready" ? state.round.setup.course.ref : null);
   // Which courses have 3D holes: asked now, so it is known before a hole's GPS screen opens (fire and forget).
   useEffect(() => { if (gpsCourse) prefetchCourse3dList(); }, [gpsCourse]);
   const [gpsHole, setGpsHole] = useState<number | null>(null);
@@ -197,10 +201,16 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
   // GPS scoring on my own card: the button on the sheet, the hole screen, and Submit Hole filling the card.
   const gpsReady = gps.state.status === "ready" ? gps.state : null;
   const gpsSaved = (h: number) => gpsReady?.holes.find((x) => x.hole === h + 1);
+  // The scorecard's top-left spot: GPS Scoring when it's on and the course is ready, else GPS (3D holes), else nothing.
   const gpsSheet = gpsReady ? {
+    kind: "scoring" as const,
     available: (h: number) => h >= range[0] && h < range[1] && gpsReady.course.holes.some((x) => x.number === h + 1),
     scored: (h: number) => { const shots = gpsSaved(h); return !!shots && shots.ending !== null && !shots.manual; },
     onOpen: (h: number) => { setGpsHole(h); setGpsOpen(true); },
+  } : folder3d ? {
+    kind: "view" as const,
+    available: (h: number) => h >= range[0] && h < range[1],
+    onOpen: (h: number) => router.push({ pathname: "/courses/scout", params: { folder: folder3d, hole: String(h + 1) } }),
   } : undefined;
   const submitGpsHole = (shots: HoleShots, card: HoleCard) => {
     if (gpsHole === null) return;
@@ -402,7 +412,7 @@ export function PhoneRoundScreen({ sim }: { sim?: PhoneRoundSim } = {}) {
         footer={(
           <>
             {saveError && <Text style={styles.error} accessibilityRole="alert">{saveError}</Text>}
-            <Text style={styles.note}>{submitting ? "Saving Your Round…" : "Pull up Scoring to enter each hole. Submit & Save is on the Card once every hole is in."}</Text>
+            <Text style={styles.note}>{submitting ? "Saving Your Round…" : "Pull up the Scorecard and press Submit Hole on each hole. The last hole says Finish Round."}</Text>
             <Button label="Delete This Round" variant="secondaryOnDark" style={styles.gap} onPress={() => { if (sim) { sim.onDone(); return; } void savePhoneRound(null).then(() => router.dismissTo("/")).catch(() => setSaveError("Could not delete the round from this device. Try again.")); }} />
           </>
         )} />

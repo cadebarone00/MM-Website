@@ -1,6 +1,7 @@
 import { countOf, defaultRoundComp, isCountingScores, type RoundCompSettings } from "./roundCompetition.ts";
 import type { SetupBasis } from "./savedTripSetup.ts";
 import { teamWinOf } from "./teamWin.ts";
+import { indiRoundCounts } from "./indiRounds.ts";
 import { tripSchedule } from "./tripScheduleView.ts";
 
 /**
@@ -70,6 +71,11 @@ export function competitionLockError(before: Record<string, unknown>, after: Rec
     if (startedCounting(before, basis, turnedOn).includes(key) && FORMAT_FIELDS.some((f) => !same(b[f], a[f]))) {
       const round = tripSchedule(after, basis).slots.find((s) => s.key === key)?.number;
       return `Round ${round} has started, so its format and points are locked. Restart it, or take it out of the competition, to change it.`;
+    }
+    // Whether a started round counts for the Individual is locked too (owner 2026-12-29).
+    if (startedCounting(before, basis, turnedOn).includes(key) && indiRoundCounts(before, key) !== indiRoundCounts(after, key)) {
+      const round = tripSchedule(after, basis).slots.find((s) => s.key === key)?.number;
+      return `Round ${round} has started, so whether it counts for the Individual is locked.`;
     }
   }
   return null;

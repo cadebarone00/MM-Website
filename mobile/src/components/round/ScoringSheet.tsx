@@ -19,11 +19,11 @@ import { SimPillSlot } from "~/components/dev/SimulatorShell.tsx";
 import { HoleGame } from "./HoleGame.tsx";
 import { ScoringLiveProfile } from "~/components/friends/ScoringLiveProfile.tsx";
 import { ScoreMark } from "~/components/round/Leaderboard.tsx";
-import { ScorecardSummary } from "./ScorecardSummary.tsx";
+import { RoundSummaryPage } from "./RoundSummaryPage.tsx";
 import { TuckSheet } from "./TuckSheet.tsx";
 import { allScoresEntered, inconsistentPuttHoles } from "~/lib/scoringCompleteness.ts";
 import type { MyStats } from "~/lib/useRoundScoring.ts";
-import { holeButton, holeStatsOf, holeToSubmit, withHoleStats, type HoleDraft, type HoleStats, type HoleSubmission } from "~/lib/holeSubmit.ts";
+import { holeButton, holeStatsOf, holeToSubmit, holesToFinish, skippedHoles, withHoleStats, type HoleDraft, type HoleStats, type HoleSubmission } from "~/lib/holeSubmit.ts";
 import { colors, maroonMastersColors, fonts, radius, withAlpha } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { showToast } from "~/components/Toast.tsx";
@@ -142,8 +142,12 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   const inRange = Array.from({ length: range[1] - range[0] }, (_, i) => range[0] + i);
   const missingScores = inRange.filter((h) => scorers.some((p) => p.strokes[h] == null));
   const missingStats = inRange.filter((h) => !holeStatsDone({ hole: h, par, ...myStats, stats }) || inconsistent.includes(h + 1));
-  const [showMissing, setShowMissing] = useState(false);
-  const holesText = (hs: number[]) => `${hs.length === 1 ? "Hole" : "Holes"} ${hs.map((h) => h + 1).join(", ")}`;
+  // Submit Round waits for everything (owner 2026-12-29): every score, and every stat the round asks for.
+  const roundReady = scoresIn && (!anyStat || done);
+  // Holes I went past with something missing get the red square; holes I haven't reached never do.
+  const holeComplete = (h: number) => !missingScores.includes(h) && !(anyStat && missingStats.includes(h));
+  const toFinish = holesToFinish(order, (h) => me?.strokes[h] != null, holeComplete, hole).sort((a, b) => a - b);
+  const skipped = statsEdit ? [] : skippedHoles(order, (h) => me?.strokes[h] != null, holeComplete);
   const backTo = (h: number) => { go(h); setView("scoring"); };
   const holePar = par[hole];
   // What I've tapped on each hole and not submitted yet (kept while the sheet is up; never saved or sent).
@@ -199,12 +203,6 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   const pressFinish = () => {
     tap();
     submitHole();
-    const missing = missingScores.filter((h) => h !== hole);
-    if (missing.length) {
-      setShowMissing(true);
-      Alert.alert("Missing Scores", holesText(missing), [{ text: "Go Back", onPress: () => backTo(missing[0]) }]);
-      return;
-    }
     setView("card");
   };
   /** Submit Round, on the Round Summary: the real submit. */
@@ -216,19 +214,12 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
       const result = scorePressRound({ holes: order, scores: sides.group.map(p => p.strokes), teams: sides.teams, decisions: inputs.map(i => i?.balataPress) });
       if (result.awaiting) { Alert.alert(result.awaiting === "decision" ? "Choose bank or press" : "Missing scores", `Complete hole ${result.nextHole! + 1} before finishing.`, [{ text: "Go Back", onPress: () => backTo(result.nextHole!) }]); return; }
     }
-    if (!scoresIn) {
-      setShowMissing(true);
-      Alert.alert("Missing Scores", holesText(missingScores), [{ text: "Go Back", onPress: () => backTo(missingScores[0]) }]);
-      return;
-    }
-    if (anyStat && !done) {
-      Alert.alert("Missing Stats", holesText(missingStats), [
-        { text: "Go Back", style: "cancel", onPress: () => backTo(missingStats[0]) },
-        { text: "Submit Without Stats", onPress: () => onSubmit({ withoutStats: true }) },
-      ]);
-      return;
-    }
-    onSubmit();
+    if (!roundReady) return; // the button is greyed out until then
+    // The last check (owner 2026-12-29): one pop-up before the round really goes in.
+    Alert.alert("Are You Sure?", "This submits your round.", [
+      { text: "Keep Editing", style: "cancel" },
+      { text: "Submit Round", onPress: () => onSubmit() },
+    ]);
   };
   const pen = holeStats.penalties ?? { fairway: false, green: false };
   // The stat strip adds up the holes played before this one (owner 2026-12-16): on hole 7, holes 1-6.
@@ -250,7 +241,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   // Top left, mirroring LIVE: GPS (the 3D hole), or GPS Scoring in its place when the round has it turned on.
   const gpsScoring = gps?.kind === "scoring";
   const gpsLabel = !gpsScoring ? "GPS" : gps?.scored?.(hole) ? "EDIT SHOTS" : "GPS SCORING";
-  const gpsPill = gps && view === "scoring" && gps.available(hole) && !(gpsScoring && (locked || statsEdit)) ? (
+  const gpsPill = gps && gps.available(hole) && !(gpsScoring && (locked || statsEdit)) ? (
     <Pressable accessibilityRole="button" accessibilityLabel={gpsScoring ? `${gpsLabel} for hole ${hole + 1}` : `Open GPS for hole ${hole + 1}`}
       // The shot map fills the hole in itself, so what I tapped here for this hole is dropped.
       onPress={() => { pick(); if (gpsScoring) dropDraft(hole); gps.onOpen(hole); }} style={gpsScoring ? styles.gpsScoringPill : styles.cardPill}>
@@ -259,7 +250,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
       </LiftedBox>
     </Pressable>
   ) : null;
-  const content = view === "scoring" ? (
+  const content = (
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           <View style={styles.scoreboard}>
             <View style={styles.boardHole}>
@@ -291,9 +282,9 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
             {holes.map((h) => {
               const filled = me?.strokes[h] != null;
               return (
-                <Pressable hitSlop={1} key={h} accessibilityRole="button" accessibilityLabel={`Hole ${h + 1}${holeAlert(h) ? ", game pick missing" : ""}`} accessibilityState={{ selected: h === hole }}
-                  onPress={() => go(h)} style={[styles.chip, filled && styles.chipFilled, h === hole && styles.chipActive, anyStat && !statsEdit && filled && missingStats.includes(h) && styles.chipStats, holeAlert(h) && styles.chipAlert, showMissing && missingScores.includes(h) && styles.chipAlert]}>
-                  <Text style={[styles.chipText, filled && styles.chipTextFilled]}>{h + 1}</Text>
+                <Pressable hitSlop={1} key={h} accessibilityRole="button" accessibilityLabel={`Hole ${h + 1}${skipped.includes(h) ? ", missing information" : ""}${holeAlert(h) ? ", game pick missing" : ""}`} accessibilityState={{ selected: h === hole }}
+                  onPress={() => go(h)} style={[styles.chip, filled && styles.chipFilled, h === hole && styles.chipActive, skipped.includes(h) && styles.chipMissing, holeAlert(h) && styles.chipAlert]}>
+                  <Text style={[styles.chipText, filled && !skipped.includes(h) && styles.chipTextFilled]}>{h + 1}</Text>
                 </Pressable>
               );
             })}
@@ -301,7 +292,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
 
           <View {...swipe.panHandlers} style={[styles.scoreSplit, people.length === 1 && styles.scoreSplitOne]}>
             {people.map((person) => (
-              <ScoreCard key={person.key} solo={people.length === 1} parDefault label={person.key === meKey ? myLabel(myName) : label(person.name)} strokes={draft?.strokes?.[person.key] ?? person.strokes[hole]} par={holePar} disabled={locked || statsEdit} referencePar={referencePar}
+              <ScoreCard key={person.key} solo={people.length === 1} parDefault label={person.key === meKey ? myLabel(myName) : label(person.name)} strokes={draft?.strokes?.[person.key] ?? person.strokes[hole] ?? holePar} par={holePar} disabled={locked || statsEdit} referencePar={referencePar}
                 setPar={() => editDraft({ strokes: { ...draft?.strokes, [person.key]: holePar } })}
                 step={(delta) => editDraft({ strokes: { ...draft?.strokes, [person.key]: stepStrokes(draft?.strokes?.[person.key] ?? person.strokes[hole], holePar, delta) } })} />
             ))}
@@ -352,15 +343,19 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
           {holeExtra && <View style={{ backgroundColor: colors.sheetTop, borderRadius: radius.control }}>{holeExtra(hole)}</View>}
 
         </ScrollView>
-      ) : (
-        <ScrollView contentContainerStyle={[styles.body, { paddingBottom: Math.max(24, insets.bottom + 12) }]}>
-          <ScorecardSummary people={cardPeople ?? people} meKey={meKey} par={par} yardage={yardage} range={range} tracked={on} myStats={myStats} onHole={h => { go(h); setView("scoring"); }} />
-          {cardNotice && <View style={{ backgroundColor: colors.cream, borderRadius: radius.control, padding: 12 }}>{cardNotice}</View>}
-        </ScrollView>
       );
+  // Round Summary (owner 2026-12-29): the entire page, over the holes (view "card" = it is up).
+  // Me first (with my stats rows when the round tracks them), then whoever I score for, with no stats.
+  const summaryPeople = [...people.filter((p) => p.key === meKey), ...people.filter((p) => p.key !== meKey)];
+  const summary = !statsEdit && (
+    <RoundSummaryPage visible={view === "card"} people={summaryPeople} meKey={meKey} par={par} range={range} tracked={on} myStats={myStats} notice={cardNotice}
+      onKeepEditing={() => { pick(); setView("scoring"); }} onSubmit={locked ? undefined : submitRound} submitting={submitting} canSubmit={canSubmit && roundReady}
+      // "Hole 4, 7": holes I am on or went past that aren't complete, in number order; never holes still to come.
+      missing={toFinish.length ? `Hole ${toFinish.map((h) => h + 1).join(", ")}` : null} />
+  );
 
-  // The bottom buttons. Scoring: Submit Hole (Finish Round on the last hole), plus Round Summary once my card is in or
-  // locked. Round Summary: Keep Editing and Submit Round. Edit Stats keeps Next Hole + Save Stats.
+  // The bottom buttons: Submit Hole (Finish Round on the last hole), plus Round Summary once my card is in or locked.
+  // Edit Stats keeps Next Hole + Save Stats.
   const nextHole = () => { tap(); const next = step(hole, 1); if (next !== undefined) setHole(next); };
   const button = (text: string, onPress: () => void, disabled = false) => (
     <Pressable key={text} accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
@@ -369,17 +364,22 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
     </Pressable>
   );
   const holeLabel = holeButton(order, hole);
-  const actions = <View style={[styles.actions, view === "card" && { paddingBottom: Math.max(12, insets.bottom) }]}>
+  const actions = <View style={styles.actions}>
     {statsEdit ? <>
       {inconsistent.length > 0 && <Text style={[styles.hint, { color: colors.cream }]}>{`Putts exceed total strokes on hole ${inconsistent.join(", ")}. Check the score and putts.`}</Text>}
       {button("Next Hole", nextHole, step(hole, 1) === undefined)}
       {button(submitting ? "Saving..." : "Save Stats", () => onSubmit(), submitting || inconsistent.length > 0)}
-    </> : view === "card" ? <>
-      {button("Keep Editing", () => { pick(); setView("scoring"); })}
-      {!locked && button(submitting ? "Submitting..." : "Submit Round", submitRound, !canSubmit || submitting)}
     </> : <>
-      {!locked && button(holeLabel, holeLabel === "Finish Round" ? pressFinish : pressSubmitHole, submitting)}
-      {(locked || submitted) && button("Round Summary", () => { pick(); setView("card"); })}
+      {!locked && (holeLabel === "Round Summary" ? (
+        // The last hole's button stands off the page (owner 2026-12-29: more depth): the lifted box with its gold line and shadows.
+        <Pressable accessibilityRole="button" accessibilityState={{ disabled: submitting }} disabled={submitting} onPress={pressFinish}
+          style={({ pressed }) => [styles.finish, submitting && styles.finishDisabled, pressed && styles.pressed]}>
+          <LiftedBox corner={radius.control} style={styles.cardBox} contentStyle={styles.cardBoxContent}>
+            <Text style={styles.finishText}>Round Summary</Text>
+          </LiftedBox>
+        </Pressable>
+      ) : button(holeLabel, pressSubmitHole, submitting))}
+      {(locked || (submitted && holeLabel !== "Round Summary")) && button("Round Summary", () => { pick(); setView("card"); })}
     </>}
   </View>;
   const screen = <View style={styles.page} onTouchStartCapture={() => { touchedCompass.current = false; }} onTouchEndCapture={() => { if (!touchedCompass.current) closeStatChoices(); }}>{content}{actions}</View>;
@@ -399,23 +399,25 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
     return (
       <View style={styles.page}>
         <View style={[StyleSheet.absoluteFill, { backgroundColor: tripColors.darkBackground }]} />
-        <View style={[styles.pageHead, { paddingTop: insets.top + 8 }, view === "card" && { backgroundColor: tripColors.boardTop }]}>
+        <View style={[styles.pageHead, { paddingTop: insets.top + 8 }]}>
           <View style={styles.pageSide}>
             <BackButton onPress={() => { pick(); page.onBack(); }} />
           </View>
-          <LiftedBox outline="none" corner={10} style={styles.pagePill} contentStyle={styles.cardBoxContent}><Text style={styles.cardPillText}>{statsEdit ? "EDIT STATS" : view === "card" ? "SUMMARY" : "SCORING"}</Text></LiftedBox>
+          <LiftedBox outline="none" corner={10} style={styles.pagePill} contentStyle={styles.cardBoxContent}><Text style={styles.cardPillText}>{statsEdit ? "EDIT STATS" : "SCORING"}</Text></LiftedBox>
           <View style={[styles.pageSide, styles.pageRight]}>{cardPill}</View>
         </View>
-        <View style={[styles.page, { paddingBottom: view === "card" ? 0 : insets.bottom }]}>{screen}</View>
+        <View style={[styles.page, { paddingBottom: insets.bottom }]}>{screen}</View>
         {liveSheet}
+        {summary}
       </View>
     );
   }
   return (
-    <TuckSheet open={open} onOpenChange={onOpenChange} label={view === "card" ? "Round Summary" : "Scorecard"} topLeft={gpsPill} darkBackground={tripColors.darkBackground} cardHeaderBackground={view === "card" ? tripColors.boardTop : undefined} onOpenTap={() => { if (view !== "card") return false; pick(); setView("scoring"); return true; }} peek={parDefault && !referencePar ? PLAY_PEEK : 0} tuckedScore={!parDefault || referencePar ? { score: thru > 0 && toPar !== null ? toParText(toPar) : "E", thru: `Thru ${thru}` } : null}
+    <TuckSheet open={open} onOpenChange={onOpenChange} label="Scorecard" topLeft={gpsPill} darkBackground={tripColors.darkBackground} peek={parDefault && !referencePar ? PLAY_PEEK : 0} tuckedScore={!parDefault || referencePar ? { score: thru > 0 && toPar !== null ? toParText(toPar) : "E", thru: `Thru ${thru}` } : null}
       topRight={cardPill}>
       {screen}
       {liveSheet}
+      {summary}
     </TuckSheet>
   );
 }
@@ -425,7 +427,7 @@ export function Stat({ label: text, value }: { label: string; value: string }) {
   return <View style={styles.stat}><Text style={styles.statLabel}>{text}</Text><Text style={styles.statValue}>{value}</Text></View>;
 }
 
-/** Untouched holes show par, faded (not saved); tap the number to record par. */
+/** The number shown is what Submit Hole saves: an untouched hole shows par, full strength (owner 2026-12-29: not greyed out). */
 export function ScoreCard({ label: text, strokes, par, step, setPar, disabled, solo = false, parDefault = false }: { label: string; strokes: number | null; par: number; step: (delta: number) => void; setPar: () => void; disabled: boolean; referencePar: boolean; solo?: boolean; parDefault?: boolean }) {
   const styles = useScoringStyles();
   return (
@@ -537,7 +539,8 @@ const makeScoringStyles = (theme: typeof colors) => {
   chipFilled: { backgroundColor: colors.gold, borderColor: colors.gold },
   chipActive: { borderWidth: 2, borderColor: colors.gold },
   chipAlert: { borderWidth: 2, borderColor: colors.missingScore },
-  chipStats: { borderWidth: 2, borderColor: colors.missingStats },
+  // A hole I went past with a score or stat missing: a see-through red square round the number (owner 2026-12-29).
+  chipMissing: { borderWidth: 2, borderColor: colors.missingScore, backgroundColor: withAlpha(colors.missingScore, 0.28) },
   chipText: { fontFamily: fonts.bold, fontSize: 15, color: colors.sheetInk },
   chipTextFilled: { color: colors.ink },
   scoreSplit: { flexDirection: "column", rowGap: 18, alignSelf: "center", width: "100%", paddingVertical: 4 },
@@ -585,8 +588,11 @@ const makeScoringStyles = (theme: typeof colors) => {
   penButton: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.sheetLine, backgroundColor: withAlpha(colors.white, 0.22) },
   penText: { fontFamily: fonts.bold, fontSize: 11, color: colors.sheetInk },
   hint: { textAlign: "center", fontFamily: fonts.regular, fontSize: 13, color: colors.sheetMuted },
-  next: { alignSelf: "center", width: "74%", height: 46, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: colors.control },
+  // Owner 2026-12-29: the bottom buttons run the full width of the sheet (inside the 16pt gutter).
+  next: { alignSelf: "stretch", height: 46, alignItems: "center", justifyContent: "center", borderRadius: radius.control, backgroundColor: colors.control },
   nextText: { fontFamily: fonts.bold, fontSize: 14, color: colors.cream },
+  finish: { alignSelf: "stretch", height: 50 },
+  finishText: { fontFamily: fonts.bold, fontSize: 15, letterSpacing: 0.4, color: colors.avatarGold },
   off: { opacity: 0.4 },
   // Disabled = the same button at half strength (DESIGN.md: disabled 0.5), not a grey.
   finishDisabled: { opacity: 0.5 },

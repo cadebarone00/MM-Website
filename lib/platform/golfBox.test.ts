@@ -55,6 +55,19 @@ test("round taken out of the competition: no sections, not counted", () => {
   assert.deepEqual(outRound.sections, []);
 });
 
+test("individual per round (owner 2026-12-29): its own count; no section on a round that doesn't count for it", () => {
+  // Round 1 off for the individual: today (Round 2) is the team's 2nd of 4 but the individual's 1st of 3.
+  const off = golfBox(input({ values: values({ indiRounds: { "0-0": false } }) }));
+  assert.deepEqual(off.sections.map((s) => [s.kind, s.round]), [["match", "Round 2/4"], ["indi", "Round 1/3"]]);
+  // Today's round off for the individual, or a format where you don't play your own ball: the team section only.
+  assert.deepEqual(golfBox(input({ values: values({ indiRounds: { "1-0": false } }) })).sections.map((s) => s.kind), ["match"]);
+  const altShot = golfBox(input({ values: values({ compFormats: { "1-0": { format: "Alternate Shot" } } }) }));
+  assert.deepEqual(altShot.sections.map((s) => s.kind), ["match"]);
+  // An Alternate Shot round elsewhere on the trip isn't in the individual's count.
+  const later = golfBox(input({ values: values({ compFormats: { "1-0": { format: "Fourball" }, "3-0": { format: "Chapman" } } }) }));
+  assert.deepEqual(later.sections.map((s) => s.round), ["Round 2/4", "Round 2/3"]);
+});
+
 test("live: THRU in the middle, the score on the leading side", () => {
   const box = golfBox(input({ started: true, matches: [pairing(2, ["Cade Barone", "Cam Latto"], ["Jake Miller", "Ty Smith"], { gross: { leader: "left", up: 2 } }, "Thru 11")],
     leaderboard: [row("Cade Barone", "11", "-3")] }));
@@ -168,6 +181,15 @@ test("waiting box days out: next round with its date", () => {
 
 test("waiting box borrows the round's first tee time until names are on the sheet", () => {
   assert.equal(golfBox(input({ ...unpicked, roundTees: [{ round: 2, first: "08:00", named: false }] })).teeTime, "08:00");
+});
+
+test("no tee time of my own: the round's first one, marked FIRST; my own replaces it (owner 2026-12-29)", () => {
+  const first = golfBox(input({ ...unpicked, roundTees: [{ round: 2, first: "08:00", named: false }] }));
+  assert.deepEqual([first.teeTime, first.teeIsFirst], ["08:00", true]);
+  const mine = golfBox(input({ ...unpicked, myTees: [{ round: 2, time: "09:10" }], roundTees: [{ round: 2, first: "08:00", named: true }] }));
+  assert.deepEqual([mine.teeTime, mine.teeIsFirst], ["09:10", false]);
+  const none = golfBox(input({ ...unpicked }));
+  assert.deepEqual([none.teeTime, none.teeIsFirst], [null, false]);
 });
 
 test("not an accepted player: still none", () => {

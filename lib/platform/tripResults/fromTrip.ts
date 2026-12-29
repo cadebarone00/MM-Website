@@ -10,6 +10,7 @@ import { countByOf } from "../countingScores.ts";
 import { courseHandicap, strokesReceived } from "../roundGames.ts";
 import { selectionTeamsFrom } from "../matchSelectionSetup.ts";
 import { teamWinOf } from "../teamWin.ts";
+import { indiRoundCounts, indiRoundState } from "../indiRounds.ts";
 import type { ResultsInput } from "./index.ts";
 import { DEFAULT_PAR, SHARED_BALL_FORMATS, type RoundRules } from "./types.ts";
 
@@ -42,6 +43,8 @@ export function resultsInputFromTrip(trip: SavedGolfTrip, setup: TripSetupSnapsh
     const par = pars?.length === 18 ? pars : DEFAULT_PAR;
     rounds.push({
       round: slot.number, inCompetition: included[slot.key] !== false, format: comp.format, matchType: comp.matchType,
+      // A trip with no Individual comp leaves it unset (the engine's own-ball rule stands for anything that still reads it).
+      ...(indiRoundState(values, slot.key) === "none" ? {} : { inIndividual: indiRoundCounts(values, slot.key) }),
       pointsPerMatch: comp.format === "Counting Scores" ? 1 : comp.pointsPerMatch ?? 1, nassau: comp.nassau, scoring: comp.scoring, par,
       ...(comp.nassauPoints ? { nassauPoints: comp.nassauPoints } : {}),
       ...(isCountingScores(comp) ? { count: countOf(comp), ...(countByOf(comp) === "stableford" ? { countBy: "stableford" as const } : {}) } : {}),

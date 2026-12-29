@@ -51,12 +51,12 @@ const HOLE_STATES: [HoleState, string][] = [
 /** On a real course only these work: the others start from drafts drawn on the sample hole. */
 const REAL_HOLE_STATES = HOLE_STATES.filter(([id]) => id === "none" || id === "markers");
 const HINTS: Record<HoleState, string> = {
-  none: "Tap GPS Scoring on hole 1, set the tee, then the pin.",
-  markers: "Tap GPS Scoring on any hole: the tee and pin are already saved.",
-  on_green: "Tap GPS Scoring on hole 1: two shots in, now putting.",
-  penalty: "Tap GPS Scoring on hole 1, then drag your next shot onto the blue water to see Penalty Area, or tap Penalty to see Penalty.",
-  rundown: "Tap GPS Scoring on hole 1: the rundown of a holed 4.",
-  picked_up: "Tap GPS Scoring on hole 1: picked up, type a score in the rundown.",
+  none: "Tap GPS SCORING (top left) on hole 1, set the tee, then the pin.",
+  markers: "Tap GPS SCORING (top left) on any hole: the tee and pin are already saved.",
+  on_green: "Tap GPS SCORING (top left) on hole 1: two shots in, now putting.",
+  penalty: "Tap GPS SCORING (top left) on hole 1, then drag your next shot onto the blue water to see Penalty Area, or tap Penalty to see Penalty.",
+  rundown: "Tap GPS SCORING (top left) on hole 1: the rundown of a holed 4.",
+  picked_up: "Tap GPS SCORING (top left) on hole 1: picked up, type a score in the rundown.",
 };
 
 /** The course the round is on: the sample, or a downloaded real course. */
@@ -66,7 +66,7 @@ const SAMPLE_SIM: SimCourse = { scoring: SAMPLE_COURSE, gps: SAMPLE_GPS };
 /** A pretend round with only me in it (the host keeps score), on the simulator's course, stats on. */
 function pretendRound(me: string, course: ScoringCourse): SharedRound {
   const tee = course.tees[0];
-  const setup: PersonalRoundSetup = { course, tee: { name: tee.name, rating: tee.rating, slope: tee.slope }, holes: nineHoleCourse(course) ? "front" : "18", stats: true, countForHandicap: true, datePlayed: new Date().toLocaleDateString("en-CA") };
+  const setup: PersonalRoundSetup = { course, tee: { name: tee.name, rating: tee.rating, slope: tee.slope }, holes: nineHoleCourse(course) ? "front" : "18", stats: true, gpsScoring: true, countForHandicap: true, datePlayed: new Date().toLocaleDateString("en-CA") };
   return {
     id: ROUND_ID, host: me, status: "live", setup, startedAt: new Date().toISOString(),
     players: [{ profileId: me, name: "You", position: 0, status: "joined" }], holes: [], guestHoles: [], picks: [], attestHoles: [],

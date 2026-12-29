@@ -137,7 +137,7 @@ export default function TripSimulator() {
     <SimulatorShell title="Trip simulator" ownsSafeArea overlay={overlay} controls={<>
       <SimRow label="Look" items={[["normal", "Normal"], ["maroon", "Maroon Masters"]]} value={look} onChange={setLook} />
       {/* Maroon Masters curtain load-in / load-out (owner 2026-12-14), without opening the real trip. */}
-      <SimButton label="Curtain: play in" onPress={() => { curtain.closeIn(); setTimeout(() => curtain.ready("The Maroon Masters 2027"), 600); }} />
+      <SimButton label="Curtain: play in" onPress={() => { curtain.closeIn(); setTimeout(() => curtain.ready("The Maroon Masters", "2027"), 600); }} />
       <SimButton label="Curtain: play out" onPress={curtain.coverOut} />
       <SimRow label="Indi Comp" items={INDI_COMPS} value={indiComp} onChange={setIndiComp} />
       <SimRow label="Team Comp" items={TEAM_COMPS} value={teamComp} onChange={setTeamComp} />

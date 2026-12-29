@@ -20,7 +20,9 @@ import { colors, fonts, gutter } from "~/lib/theme.ts";
  */
 export default function ScoutScreen() {
   useDarkStatusBar(); // light sky behind the clock
-  const { folder } = useLocalSearchParams<{ folder: string }>();
+  // `hole` (1 to 18): the scorecard's GPS button opens on the hole being scored (owner 2026-12-29). Missing = hole 1.
+  const { folder, hole } = useLocalSearchParams<{ folder: string; hole?: string }>();
+  const firstHole = /^([1-9]|1[0-8])$/.test(hole ?? "") ? Number(hole) : 1;
   const { top } = useSafeAreaInsets();
   const web = useRef<WebView<object>>(null);
   const spot = useRef<string | null>(null);
@@ -49,7 +51,7 @@ export default function ScoutScreen() {
         <WebView<object>
           key={attempt}
           ref={web}
-          source={{ uri: assetUrl(course3dPath(folder)) }}
+          source={{ uri: assetUrl(course3dPath(folder, firstHole)) }}
           style={styles.web}
           scrollEnabled={false}
           bounces={false}

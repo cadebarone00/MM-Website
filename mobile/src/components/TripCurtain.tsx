@@ -12,7 +12,7 @@ import { colors, fonts, gutter, maroonMastersColors } from "~/lib/theme.ts";
  * app/_layout.tsx); the trip page drives it through useTripCurtain(). Never on screen while you're inside the trip.
  */
 type Curtain = {
-  closeIn(): void; ready(name: string): void; cancel(): void; coverOut(): void;
+  closeIn(): void; ready(name: string, edition?: string | null): void; cancel(): void; coverOut(): void;
   /** Trip ids known to be Maroon Masters from earlier visits, so entry can start on tap, before loading finishes. */
   isModTrip(id: string): boolean; rememberModTrip(id: string, isMod: boolean): void;
 };
@@ -47,7 +47,7 @@ export function TripCurtainProvider({ children }: { children: ReactNode }) {
 
   const curtain = useMemo<Curtain>(() => ({
     closeIn: () => dispatch({ type: "closeIn" }),
-    ready: (name) => dispatch({ type: "ready", name }),
+    ready: (name, edition) => dispatch({ type: "ready", name, edition }),
     cancel: () => dispatch({ type: "cancel" }),
     coverOut: () => {
       dispatch({ type: "coverOut" });
@@ -143,6 +143,7 @@ function CurtainLayer({ state, dispatch }: { state: State; dispatch: (e: Paramet
           <View style={styles.words} accessibilityRole="header" accessibilityLiveRegion="polite">
             {state.words.top ? <Text style={styles.top}>{state.words.top}</Text> : null}
             {state.words.title ? <Text style={styles.title}>{state.words.title}</Text> : null}
+            {state.words.sub ? <Text style={styles.sub}>{state.words.sub}</Text> : null}
           </View>
         )}
       </Animated.View>
@@ -161,5 +162,7 @@ const styles = StyleSheet.create({
   words: { alignItems: "center", paddingHorizontal: gutter, gap: 6 },
   top: { fontFamily: fonts.semibold, fontSize: 22, color: maroonMastersColors.onMaroon, textAlign: "center" },
   title: { fontFamily: fonts.bold, fontSize: 34, lineHeight: 40, color: maroonMastersColors.goldBright, textAlign: "center" },
+  // Owner 2026-12-29: the edition sits a little closer to the name. Line height 32 leaves room above the numbers so their tops aren't cut off.
+  sub: { marginTop: -8, fontFamily: fonts.semibold, fontSize: 24, lineHeight: 32, color: maroonMastersColors.goldBright, textAlign: "center" },
   half: { position: "absolute", top: 0, bottom: 0, overflow: "hidden" },
 });

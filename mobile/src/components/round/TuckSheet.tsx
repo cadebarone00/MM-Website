@@ -162,8 +162,9 @@ const styles = StyleSheet.create({
   score: { fontFamily: fonts.bold, fontSize: 20, color: colors.sheetMuted },
   thru: { fontFamily: fonts.bold, fontSize: 15, letterSpacing: 0.7, textTransform: "uppercase", color: colors.sheetMuted },
   label: { fontFamily: fonts.bold, fontSize: 15, letterSpacing: 0.7, color: colors.avatarGold },
-  rightOpen: { alignItems: "flex-start", paddingLeft: 12 },
-  leftOpen: { alignItems: "flex-end", paddingRight: 12 },
+  // Owner 2026-12-29: open, LIVE and GPS sit out in their corners (the handle's 16pt gutter), not beside the label.
+  rightOpen: { alignItems: "flex-end" },
+  leftOpen: { alignItems: "flex-start" },
   /** Tucked: a soft light glow coming down from the top edge. */
   glow: { position: "absolute", top: 0, left: 0, right: 0, height: TUCKED_HEIGHT, borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: "hidden" },
   right: { flex: 1, alignItems: "flex-end" },

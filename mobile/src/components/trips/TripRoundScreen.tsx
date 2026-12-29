@@ -20,6 +20,7 @@ import { roundLocks } from "@/lib/platform/roundLocks";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import { daysWithRoom, removeRoundSlot } from "@/lib/platform/tripRoundSlots";
 import { roundSaveDefaults, roundSavePatch } from "@/lib/platform/tripRoundSave";
+import { INDI_FORMAT_NOTE, INDI_OUT_NOTE, indiRoundStateOf } from "@/lib/platform/indiRounds";
 import { tripSchedule, type ScheduleSlot } from "@/lib/platform/tripScheduleView";
 import type { TripRoundScoring } from "@/lib/platform/tripScoring";
 import { SearchBar, SearchNote, SearchProblem, SearchRow } from "~/components/Search.tsx";
@@ -97,10 +98,14 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
   const [opening] = useState(() => roundSaveDefaults(values, key, players));
   const [compDraft, setCompDraft] = useState<RoundCompSettings>(opening.comp);
   const [inComp, setInComp] = useState(opening.inComp);
+  const [inIndi, setInIndi] = useState(opening.inIndi);
   const format = compDraft.format;
   const teamCompEdits = competitive && !!comps?.team;
   // Team won on strokes (owner 2026-12-16): a round only needs whether it counts and Gross or Net; no match settings.
   const strokesComp = teamCompEdits && teamWinOf(values).by !== "points";
+  // "Counts for Individual" (owner 2026-12-29): the same rule results use, on this screen's unsaved picks. Won on strokes
+  // = everyone plays their own ball (the save turns a left-over team-ball format into Singles), so no format blocks it.
+  const indiState = indiRoundStateOf({ hasIndi: competitive && !!comps?.individual, hasTeam: teamCompEdits && !strokesComp, inComp, format, switchOn: inIndi });
   // Same rule as the Games tab (lib/platform/tripSkins.ts): with Skins on, a round is in unless switched off.
   const [skins, setSkins] = useState<boolean>(opening.skins);
   // Longest Drive / Closest to the Pin, per round (owner 2026-12-16).
@@ -181,7 +186,7 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
   const typedCard = !!course && (!course.ref || cardMissing);
   // Save button (owner 2026-11-30, same as Trip Settings): grey "Saved" when nothing changed, gold "Save" once something
   // has. A new round always has something to save; an existing one compares against how it opened, plus its pars.
-  const current = JSON.stringify({ day, ref: course?.ref ?? null, name: course?.name ?? null, tee, startHole, teeTimes, compDraft, inComp, skins, drive, pin });
+  const current = JSON.stringify({ day, ref: course?.ref ?? null, name: course?.name ?? null, tee, startHole, teeTimes, compDraft, inComp, inIndi, skins, drive, pin });
   const [opened] = useState(current);
   const [parsChecked, setParsChecked] = useState(!slot); // the saved-pars check has answered (no "Save" flash while it loads)
   const dirty = !slot || current !== opened || (parsChecked && !parsSaved && typedCard);
@@ -212,7 +217,7 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
     let noRoom = false;
     const build = (latest: Record<string, unknown>) => {
       target = key;
-      const out = roundSavePatch(latest, basis, { key, day, course, tee, teeFacts: tee ? teeInfo[tee] : undefined, teeTimes, startHole, competitive, players, comp: compDraft, inComp, skins, drive, pin });
+      const out = roundSavePatch(latest, basis, { key, day, course, tee, teeFacts: tee ? teeInfo[tee] : undefined, teeTimes, startHole, competitive, players, comp: compDraft, inComp, inIndi, skins, drive, pin });
       if (!out) { noRoom = true; return null; }
       target = out.key;
       savedValues = { ...latest, ...out.patch };
@@ -271,7 +276,7 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
     roundNumber, roundCount, date: days.find((d) => d.index === day)?.date ?? null, firstTee,
     course: course ? courseDisplayName(course.name) : null, place: course?.place || null,
     tee: tee ? { name: tee, yards: info?.yards ?? null, rating: info?.rating ?? null, slope: info?.slope ?? null } : null,
-    startHole, teamComp: competitive ? comps?.team ?? null : null, individualComp: competitive ? comps?.individual ?? null : null, format, inComp,
+    startHole, teamComp: competitive ? comps?.team ?? null : null, individualComp: indiState === "on" ? comps?.individual ?? null : null, format, inComp,
   });
 
   // Layout (owner 2026-11-30): rows for date, course, tees, holes + starting hole, scorecard; then Tee times (opens),
@@ -364,6 +369,17 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
               {/* Its own section (owner 2026-12-16), so it doesn't get lost under the team selectors. */}
               <View style={styles.compDivider} />
               <CompLine title="INDIVIDUAL COMP" value={comps?.individual ?? "Off"} onEdit={onEditCompetition && (() => editComp("individual"))} />
+              {/* Owner 2026-12-29: this round on / off for the Individual. Off and greyed on a format where you don't
+                  play your own ball the whole way (Scramble, Alternate Shot, Chapman, Shamble). */}
+              {indiState !== "none" && <View style={styles.gutter}>
+                <View style={styles.sideRowFlush}>
+                  <Text style={styles.sideName}>Counts For Individual</Text>
+                  <View style={styles.flex} />
+                  <Switch value={indiState === "on"} onValueChange={setInIndi} disabled={locked || indiState === "format" || indiState === "out"}
+                    trackColor={{ true: colors.gold, false: "rgba(251,248,241,0.2)" }} accessibilityLabel="Counts for the individual this round" />
+                </View>
+                {(indiState === "format" || indiState === "out") && <Text style={styles.indiNote}>{indiState === "format" ? INDI_FORMAT_NOTE : INDI_OUT_NOTE}</Text>}
+              </View>}
             </>}
             {!competitive && <Text style={styles.tabNote}>This trip has no competition. Turn one on in Trip Settings → Competition.</Text>}
             {/* Side Games (owner 2026-12-16): Skins, Longest Drive and Closest to the Pin, one per row, lined up. */}
@@ -626,6 +642,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   sectionRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingHorizontal: gutter },
   compDivider: { height: StyleSheet.hairlineWidth, backgroundColor: withAlpha(colors.cream, 0.15), marginHorizontal: gutter, marginTop: 18, marginBottom: 6 },
   sideRow: { flexDirection: "row", alignItems: "center", minHeight: 46, paddingHorizontal: gutter },
+  indiNote: { marginBottom: 8, fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.boardInk },
   sideRowFlush: { flexDirection: "row", alignItems: "center", minHeight: 46 },
   compHeading: { marginTop: 10, marginLeft: 2, fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.6, color: colors.boardGold, textTransform: "uppercase" },
   sideName: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },

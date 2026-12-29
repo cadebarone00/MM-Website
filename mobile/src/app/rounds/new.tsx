@@ -546,6 +546,10 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
           <SetupSection style={styles.groupGap}>
             <PillToggle tone="dark" label="Stats" note="Putts, Fairways, Greens, Penalties" value={form.stats} onChange={(stats) => set({ stats })} />
           </SetupSection>
+          {/* Owner 2026-12-29: off by default; on = the scorecard's top-left button opens the shot map (GPS-ready courses). */}
+          <SetupSection style={styles.groupGap}>
+            <PillToggle tone="dark" label="GPS Scoring" note="Drop Your Shots On The Map" value={form.gpsScoring === true} onChange={(gpsScoring) => set({ gpsScoring })} />
+          </SetupSection>
           {/* No Count Toward Handicap switch (owner 2026-12-10): every round counts; team formats never do. */}
           {/* Owner 2026-12-07: from Golf Settings, change it for this round. */}
           <SetupSection style={styles.groupTight}>

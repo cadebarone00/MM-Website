@@ -51,24 +51,28 @@ export function TripGolfBox({ box, paint, startRound, startReady, onStartRound, 
     <LiftedBox glass corner={MATCH_GLASS_CORNER} glow={glow} contentStyle={styles.inside}>
       <View style={styles.head}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.label}>{box.state === "next" ? `NEXT UP  ROUND ${box.round}` : `ROUND ${box.round}`}</Text>
-          <Text style={styles.course} numberOfLines={1}>{courseDisplayName(box.course)}</Text>
+          {/* Owner 2026-12-29: the top is only the course and the time; the round number sits in the comp section below. */}
+          {/* No comp that round = no section below, so the round number stays up here. */}
+          <Text style={styles.label}>{box.sections.length ? (box.state === "next" ? "NEXT UP" : "TODAY") : box.state === "next" ? `NEXT UP  ROUND ${box.round}` : `ROUND ${box.round}`}</Text>
+          {/* Owner 2026-12-29: every word shows in this box; nothing is cut off with "...", long text wraps. */}
+          <Text style={styles.course}>{courseDisplayName(box.course)}</Text>
         </View>
         {gear}
-        {/* With a match, the tee time sits under it until the first score (owner 2026-12-20); otherwise up here. */}
+        {/* The tee time is always up here (owner 2026-12-29; it sat inside the match from 2026-12-20). */}
         {/* No tee time yet on a round still days out: its date instead of "TBD" (owner 2026-12-24). */}
-        {!match && (!box.teeTime && box.state === "next" && box.date ? <View style={styles.teeSide}>
+        {(!box.teeTime && box.state === "next" && box.date ? <View style={styles.teeSide}>
           <Text style={styles.label}>DATE</Text>
           <Text style={styles.tee}>{golfBoxDateLabel(box.date)}</Text>
         </View> : <View style={styles.teeSide}>
-          <Text style={styles.label}>TEE TIME</Text>
+          <Text style={styles.label}>{box.teeIsFirst ? "FIRST TEE TIME" : "TEE TIME"}</Text>
           <Text style={styles.tee}>{tee}</Text>
           {countdown}
         </View>)}
       </View>
+      {/* One section per comp, team above individual. */}
       {box.sections.map((section, i) => <View key={i}>
         <View style={styles.line} />
-        <Section section={section} onOpenMatch={box.round ? (index) => onOpenMatch(box.round!, index) : undefined} tee={tee} countdown={countdown} />
+        <Section section={section} onOpenMatch={box.round ? (index) => onOpenMatch(box.round!, index) : undefined} />
       </View>)}
       {<StartRow box={box} startRound={startRound} startReady={startReady} onStartRound={onStartRound} scoringRound={scoringRound} onOpenScoring={onOpenScoring} suspended={suspended} />}
     </LiftedBox>
@@ -86,45 +90,54 @@ function Countdown({ target, now: fixed }: { target: string; now?: string }) {
 }
 const pad = (n: number) => String(n).padStart(2, "0");
 
-function Section({ section, onOpenMatch, tee, countdown }: { section: GolfBoxSection; onOpenMatch?: (matchIndex: number) => void; tee: string; countdown: ReactNode }) {
+/**
+ * One comp's section (owner 2026-12-29): "ROUND n/N" top left, TEAM or INDIVIDUAL in the middle, the format top right,
+ * then what's in it: "Matches not selected yet" or my match for the team comp; nothing more for the individual.
+ */
+function Section({ section, onOpenMatch }: { section: GolfBoxSection; onOpenMatch?: (matchIndex: number) => void }) {
   const styles = useTripColors() === defaultColors ? defaultStyles : modStyles;
-  // A picked match = the Golf tab match box (owner 2026-12-16): the tee time under MATCH n until the first score
-  // (owner 2026-12-20), then THRU n while playing, F when done, the match score on the leading side.
+  const format = section.kind === "team" ? section.title : section.format;
+  // Equal sides keep the type dead centre whatever the format's length; a long format wraps, never "...".
+  const head = <View style={styles.sectionHead}>
+    <Text style={[styles.label, { flex: 1 }]}>{section.round.toUpperCase()}</Text>
+    <Text style={styles.label}>{section.kind === "indi" ? "INDIVIDUAL" : "TEAM"}</Text>
+    <Text style={[styles.label, { flex: 1, textAlign: "right" }]}>{format.toUpperCase()}</Text>
+  </View>;
+  // A picked match = the Golf tab match box (owner 2026-12-16): MATCH n, THRU n while playing, F when done, the match
+  // score on the leading side. Before the first score the middle is empty (the tee time is at the top of the box).
   if (section.kind === "match") {
     const { view } = section;
     const scored = view.status.kind === "final" || (view.status.kind === "thru" && view.status.holes > 0);
     return (
       <Pressable accessibilityRole="button" accessibilityLabel={`Open match ${section.number}. ${matchBoxSummary(view, section.number)}`}
         onPress={() => onOpenMatch?.(section.matchIndex)} disabled={!onOpenMatch} style={({ pressed }) => [styles.section, pressed && { opacity: 0.75 }]}>
+        {head}
         <Text style={[styles.label, { alignSelf: "center" }]}>MATCH {section.number}</Text>
         <View style={styles.matchRow}>
-          <MatchCardHalf side={view.left} align="left" leading={view.leader === "left"} />
+          <MatchCardHalf side={view.left} align="left" leading={view.leader === "left"} wrap />
           <View style={styles.middle}>
-            {!scored ? <><Text style={styles.middleSub}>TEE TIME</Text><Text style={styles.middleMain}>{tee}</Text>{countdown}</>
+            {!scored ? null
               : view.status.kind === "final" ? <Text style={styles.middleMain}>F</Text>
               : <><Text style={styles.middleSub}>THRU</Text><Text style={styles.middleMain}>{view.status.kind === "thru" ? view.status.holes : ""}</Text></>}
           </View>
-          <MatchCardHalf side={view.right} align="right" leading={view.leader === "right"} />
+          <MatchCardHalf side={view.right} align="right" leading={view.leader === "right"} wrap />
         </View>
       </Pressable>
     );
   }
   if (section.kind === "awaiting") return (
-    <View style={[styles.section, { alignItems: "center" }]}>
-      {/* Owner 2026-12-24: the round's format, then that its matches aren't picked yet. */}
-      {!!section.format && <Text style={styles.text}>{section.format}</Text>}
-      <Text style={styles.text}>Matches not selected yet</Text>
-      {section.target !== null && <DraftCountdown target={section.target} />}
+    <View style={styles.section}>
+      {head}
+      <View style={{ alignItems: "center" }}>
+        <Text style={styles.text}>Matches not selected yet</Text>
+        {section.target !== null && <DraftCountdown target={section.target} />}
+      </View>
     </View>
   );
-  if (section.kind === "team") return <View style={styles.section}><Text style={styles.label}>{section.title}</Text>{!!section.team && <Text style={styles.text}>{section.team}</Text>}</View>;
-  // The individual (owner 2026-12-16): "Round n/N" and its format on the right, nothing else.
-  return (
-    <View style={styles.indiRow}>
-      <Text style={[styles.text, { flex: 1 }]} numberOfLines={1}>{section.round}</Text>
-      <Text style={styles.text} numberOfLines={1}>{section.format}</Text>
-    </View>
-  );
+  // A team format without matches (Counting Scores): my team in the middle.
+  if (section.kind === "team") return <View style={styles.section}>{head}{!!section.team && <Text style={[styles.text, { textAlign: "center" }]}>{section.team}</Text>}</View>;
+  // The individual: just the head row.
+  return head;
 }
 
 /** Time to Match Selection ("1d 2h 3m 4s"), ticking every second. */
@@ -187,7 +200,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   middle: { width: 72, alignItems: "center" },
   middleMain: { fontFamily: fonts.bold, fontSize: 14, color: colors.white },
   middleSub: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: colors.white },
-  indiRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  sectionHead: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   text: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   empty: { marginTop: 6, fontFamily: fonts.semibold, fontSize: 15, color: colors.tripLabel },
   // Gold with depth (owner 2026-12-16): see GoldButton.

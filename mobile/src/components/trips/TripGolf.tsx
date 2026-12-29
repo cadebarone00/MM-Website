@@ -970,14 +970,15 @@ function MatchCardBody({ number, status, leader, paint, left, right, winPct, sta
   );
 }
 
-export function MatchCardHalf({ side, align, leading }: { side: MatchCardSide; align: "left" | "right"; leading: boolean }) {
+export function MatchCardHalf({ side, align, leading, wrap = false }: { side: MatchCardSide; align: "left" | "right"; leading: boolean;
+  /** Trip Home golf box (owner 2026-12-29): never cut a name off with "..."; long names go onto more lines. */ wrap?: boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const names = side.names.length ? side.names : [side.fallback ?? "TBD"];
   return (
     <View style={[styles.matchHalf, align === "right" && { flexDirection: "row-reverse" }]}>
       <View style={[styles.matchNames, align === "right" && { alignItems: "flex-end" }]}>
-        {names.map((n) => <Text key={n} style={[styles.matchName, align === "right" && { textAlign: "right" }, leading && styles.onGlow]} numberOfLines={names.length > 1 ? 1 : 2}>{n}</Text>)}
+        {names.map((n) => <Text key={n} style={[styles.matchName, align === "right" && { textAlign: "right" }, leading && styles.onGlow]} numberOfLines={wrap ? undefined : names.length > 1 ? 1 : 2}>{n}</Text>)}
       </View>
       <Text style={[styles.matchScore, leading && styles.onGlow]}>{side.score}</Text>
     </View>

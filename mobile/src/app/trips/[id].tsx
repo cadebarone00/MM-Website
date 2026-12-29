@@ -2,7 +2,7 @@ import { pressMatchesFor } from "@/lib/platform/tripPressSetup";
 import { savedTeamStrokes, savedTripMatchesByName } from "@/lib/platform/predictFromSaved";
 import { liveTripStats, tripStarted } from "@/lib/platform/liveTripStats";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { curtainTitle } from "~/lib/tripCurtain.ts";
+import { curtainEdition, curtainTitle } from "~/lib/tripCurtain.ts";
 import { decodeBetKey } from "@/lib/platform/predictBetLink";
 import { emptyTripStats } from "~/components/trips/TripStats.tsx";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
@@ -135,7 +135,7 @@ function useModCurtain(id: string, state: ReturnType<typeof useTripPage>["state"
       curtain.rememberModTrip(id, maroonMod);
       if (maroonMod) {
         if (!started.current) { started.current = true; curtain.closeIn(); }
-        curtain.ready(curtainTitle(live.savedTrip.trip.name, live.savedTrip.trip.start_date));
+        curtain.ready(curtainTitle(live.savedTrip.trip.name, live.savedTrip.trip.start_date), curtainEdition(live.savedTrip.trip.name, live.savedTrip.trip.start_date));
       } else if (started.current) curtain.cancel();
     } else if (state.kind === "not-found" || state.kind === "signed-out" || state.kind === "error") {
       settled.current = true;

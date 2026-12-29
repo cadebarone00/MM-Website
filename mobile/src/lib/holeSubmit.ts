@@ -33,5 +33,25 @@ export function holeToSubmit(people: { key: string; strokes: (number | null)[] }
   return { strokes, changed, stats: draft?.stats ? withHoleStats(myStats, hole, draft.stats) : myStats, statsChanged: !!draft?.stats };
 }
 
-/** The bottom button on a hole: Finish Round on the last hole of play, Submit Hole on every other. */
-export const holeButton = (order: number[], hole: number): "Finish Round" | "Submit Hole" => (hole === order[order.length - 1] ? "Finish Round" : "Submit Hole");
+/** The bottom button on a hole: Round Summary on the last hole of play (it saves the hole, then opens the summary), Submit Hole on every other. */
+export const holeButton = (order: number[], hole: number): "Round Summary" | "Submit Hole" => (hole === order[order.length - 1] ? "Round Summary" : "Submit Hole");
+
+/**
+ * Holes I went past without finishing (owner 2026-12-29): a hole that is missing something (a score, or a stat the round
+ * asks for) AND has a later hole, in playing order, with a score in. Holes I haven't reached yet are never flagged.
+ */
+export function skippedHoles(order: number[], scored: (hole: number) => boolean, complete: (hole: number) => boolean): number[] {
+  let furthest = -1;
+  order.forEach((hole, at) => { if (scored(hole)) furthest = at; });
+  return order.slice(0, Math.max(0, furthest)).filter((hole) => !complete(hole));
+}
+
+/**
+ * The Round Summary's "Hole 4, 7" line: the holes not completed among the ones I went past and the one I am on (`on`, or
+ * the furthest hole with a score if that is later). Holes still to come are never listed.
+ */
+export function holesToFinish(order: number[], scored: (hole: number) => boolean, complete: (hole: number) => boolean, on: number): number[] {
+  let reached = order.indexOf(on);
+  order.forEach((hole, at) => { if (scored(hole) && at > reached) reached = at; });
+  return order.slice(0, reached + 1).filter((hole) => !complete(hole));
+}

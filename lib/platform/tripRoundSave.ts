@@ -29,6 +29,8 @@ export type RoundSaveInput = {
   players: number;
   comp: RoundCompSettings;
   inComp: boolean;
+  /** "Counts for Individual" (owner 2026-12-29). Left out (the website's round editor) = the saved switch is untouched. */
+  inIndi?: boolean;
   skins: boolean;
   drive: boolean;
   pin: boolean;
@@ -77,6 +79,7 @@ export function roundSavePatch(latest: Record<string, unknown>, basis: SetupBasi
     patch.compFormats = formats;
     patch.compRounds = { ...field("compRounds"), [at]: inComp };
   } else if (competitive) patch.compFormats = { ...field("compFormats"), [at]: { ...((latest.compFormats as Record<string, RoundCompSettings> | undefined)?.[key ?? ""] ?? defaultRoundComp(players)), format: comp.format } };
+  if (competitive && input.inIndi !== undefined) patch.indiRounds = { ...field("indiRounds"), [at]: input.inIndi };
   // Turning Skins on for the first round (owner 2026-12-17): only this round, so every other round is set off
   // (a round with no setting counts as on once Skins is on).
   const firstSkins = skins && latest.skinsOn !== true;
@@ -89,8 +92,9 @@ export function roundSavePatch(latest: Record<string, unknown>, basis: SetupBasi
 }
 
 /** What a round shows when its panel opens: the saved settings for `key`, or the app's starting settings for a new round. */
-export function roundSaveDefaults(values: Record<string, unknown>, key: string | null, players: number): Pick<RoundSaveInput, "comp" | "inComp" | "skins" | "drive" | "pin"> {
+export function roundSaveDefaults(values: Record<string, unknown>, key: string | null, players: number): Pick<RoundSaveInput, "comp" | "inComp" | "skins" | "drive" | "pin"> & { inIndi: boolean } {
   return {
+    inIndi: !key || (values.indiRounds as Record<string, boolean> | undefined)?.[key] !== false,
     comp: (key ? (values.compFormats as Record<string, RoundCompSettings> | undefined)?.[key] : undefined) ?? defaultRoundComp(players),
     inComp: !key || (values.compRounds as Record<string, boolean> | undefined)?.[key] !== false,
     // Same rule as the Games tab (lib/platform/tripSkins.ts): with Skins on, a round is in unless switched off.

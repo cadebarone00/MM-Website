@@ -19,16 +19,19 @@ import type { SetupBasis } from "./savedTripSetup.ts";
  * the score on the leading side); no match yet = "Awaiting Match Selection" + its countdown (`target`, ms; null = no time
  * set); a team format without matches (Counting Scores) = its name + my team; the individual = "Round n/N" + its format.
  */
+/** Every section carries `round`: "Round n/N", this round's place among the rounds in the competition (owner 2026-12-29). */
 export type GolfBoxSection =
-  | { kind: "match"; number: number; view: MatchBoxView; matchIndex: number }
-  | { kind: "awaiting"; target: number | null; /** The round's team format ("Fourball"), shown above "Matches not selected yet". */ format: string }
-  | { kind: "team"; title: string; team: string }
+  | { kind: "match"; round: string; number: number; view: MatchBoxView; matchIndex: number; /** The round's team format ("Fourball"), top right of the section. */ format: string }
+  | { kind: "awaiting"; round: string; target: number | null; /** The round's team format ("Fourball"), top right of the section. */ format: string }
+  | { kind: "team"; round: string; title: string; team: string }
   | { kind: "indi"; round: string; format: string };
 export type GolfBox = {
   state: "today" | "next" | "none";
   round: number | null; course: string;
   /** "YYYY-MM-DD" of the round. */ date: string | null;
   /** "HH:mm" or null (TBD). */ teeTime: string | null;
+  /** Owner 2026-12-29: I have no tee time of my own yet, so `teeTime` is the round's first one ("FIRST TEE TIME"). */
+  teeIsFirst?: boolean;
   phase: "before" | "live" | "final";
   sections: GolfBoxSection[];
   /** Round Moments (owner 2026-12-16): the note under the button, e.g. "Up next at 1:40" between rounds, or
@@ -88,8 +91,9 @@ export function golfBox(input: GolfBoxInput): GolfBox {
   const next = pick ? null : playing.filter((round) => round.date > today).sort((a, b) => a.date.localeCompare(b.date) || a.number - b.number)[0];
   const round = pick?.round ?? next;
   if (!round) return NONE;
-  // My own tee time; while the round is still open to everyone, the round's first tee time stands in.
-  const tee = input.myTees.find((t) => t.round === round.number)?.time ?? (open(round.number) ? sheet(round.number)?.first ?? null : null);
+  // My own tee time; until I'm given one, the round's first tee time stands in, labelled "FIRST TEE TIME" (owner 2026-12-29).
+  const mine = input.myTees.find((t) => t.round === round.number)?.time ?? null;
+  const tee = mine ?? sheet(round.number)?.first ?? null;
   // Waiting (C2): the organizer turned the next round on while my card here is still out.
   const waiting = pick?.phase === "live" && m?.myRound?.number === round.number && !m.myRound.submittedAt && m.turnedOn.includes(round.number + 1);
   // Between Rounds on the same day: an earlier round today is done, this one hasn't started.
@@ -99,7 +103,7 @@ export function golfBox(input: GolfBoxInput): GolfBox {
   return {
     note,
     state: pick ? "today" : "next", round: round.number, course: round.course, date: round.date,
-    teeTime: tee,
+    teeTime: tee, teeIsFirst: !mine && !!tee,
     phase: pick?.phase ?? "before",
     sections: sectionsFor(round.number, values, basis, board, input.started && round.number === board.round, input.myTeam ?? "", viewerName),
   };
@@ -123,17 +127,21 @@ function sectionsFor(number: number, values: Record<string, unknown>, basis: Set
   const parts = slot ? roundCompParts(values, slot.key) : null;
   if (!parts || parts.out) return [];
   const sections: GolfBoxSection[] = [];
+  // "Round n/N" per comp (owner 2026-12-29): the team's counts the rounds that count for the team, the individual's the
+  // rounds that count for the individual (its own switch; never a shared-ball format).
+  const countOf = (comp: "team" | "indi") => {
+    const counting = slots.filter((s) => { const p = roundCompParts(values, s.key); return p && !p.out && !!p[comp]; });
+    return `Round ${counting.findIndex((s) => s.number === number) + 1}/${counting.length}`;
+  };
+  const count = countOf("team");
   if (parts.team) {
     const round = board.matches.filter((p) => (p.round ?? board.round) === number);
     const index = round.findIndex((p) => [p.left, p.right].some((side) => side && normalizeCompetitor(side).golfers.some((g) => g.name === me)));
-    if (index >= 0) sections.push({ kind: "match", number: competitionMatchOffset(board, number) + index + 1, matchIndex: index,
+    if (index >= 0) sections.push({ kind: "match", round: count, number: competitionMatchOffset(board, number) + index + 1, matchIndex: index, format: parts.team,
       view: matchBoxView(round[index], { net: matchScoring(board) === "Net", roundStarted: started, predictOn: false, showStats: false }) });
-    else if (!round.length && !parts.team.startsWith("Counting Scores")) sections.push({ kind: "awaiting", target: matchDraftStatus(values, number)?.target ?? null, format: parts.team });
-    else sections.push({ kind: "team", title: parts.team.toUpperCase(), team: myTeam });
+    else if (!round.length && !parts.team.startsWith("Counting Scores")) sections.push({ kind: "awaiting", round: count, target: matchDraftStatus(values, number)?.target ?? null, format: parts.team });
+    else sections.push({ kind: "team", round: count, title: parts.team.toUpperCase(), team: myTeam });
   }
-  if (parts.indi) {
-    const inComp = slots.filter((s) => { const p = roundCompParts(values, s.key); return p && !p.out; });
-    sections.push({ kind: "indi", round: `Round ${inComp.findIndex((s) => s.number === number) + 1}/${inComp.length}`, format: parts.indi });
-  }
+  if (parts.indi) sections.push({ kind: "indi", round: countOf("indi"), format: parts.indi });
   return sections;
 }

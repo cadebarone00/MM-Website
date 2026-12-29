@@ -103,8 +103,11 @@ export function TripMyPerformance({ match, schedule, structure, viewerName, setu
                 const course = courseOverviewName(player?.course || ownSide?.course || round.course || "Course not set", round.course);
                 const format = formatOf(round.round) || round.format || "Format not set";
                 const matchup = golfDayMatchNames(round, viewerName);
+                // No tee time yet (owner 2026-12-29): "–:––" (long dashes, about as wide as numbers), never "TBD" (the data can also hand us "Time TBD").
+                const teeTime = player?.teeTime || ownSide?.teeTime || "";
+                const time = !teeTime || /TBD/i.test(teeTime) ? "–:––" : teeTime;
                 return <View key={round.round} accessibilityLabel={`Round ${round.round} overview`} style={styles.round}>
-                  <Text style={styles.time} numberOfLines={1}>{player?.teeTime || ownSide?.teeTime || "TBD"}</Text>
+                  <Text style={styles.time} numberOfLines={1}>{time}</Text>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={styles.course} numberOfLines={1}>{course}</Text>
                     <Text style={styles.matchup} numberOfLines={2}>{matchup === "No match assigned" ? `${format}, ${matchup}` : matchup}</Text>

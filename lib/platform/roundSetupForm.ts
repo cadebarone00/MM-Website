@@ -104,6 +104,8 @@ export interface RoundSetupForm {
   /** Team games (owner 2026-11-30): team names and the team money. */
   teamNames?: [string, string];
   teamBet?: TeamBetForm;
+  /** GPS Scoring switch beside Stats (the app's setup, owner 2026-12-29). Missing = off. */
+  gpsScoring?: boolean;
 }
 
 /** A fresh setup (today's date): stats on, counts toward handicap, carryovers and doubles on. */
@@ -199,7 +201,8 @@ export function buildRoundSetup(form: RoundSetupForm) {
     myHandicap: handicapValue(form.myHandicap), game, ...(guests.length ? { guests } : {}), ...(statsOn ? { playerStats: true } : {}),
     ...(statsOn && !allStats ? { statsTracked: { ...tracked } } : {}), ...(holes === "18" && form.startHole === 10 ? { startHole: 10 as const } : {}),
     ...(Object.keys(sideGames).length ? { sideGames } : {}), ...(form.scoring === "everyone" ? { scoring: "everyone" as const } : {}),
-    ...(form.playerOrder?.length ? { playerOrder: [...form.playerOrder] } : {}), ...(form.engagement === false ? { engagement: false } : {}) } : null;
+    ...(form.playerOrder?.length ? { playerOrder: [...form.playerOrder] } : {}), ...(form.engagement === false ? { engagement: false } : {}),
+    ...(form.gpsScoring ? { gpsScoring: true } : {}) } : null;
   const canNext = (page: SetupPage) => page === "round" ? Boolean(course) : page === "game" ? fits : true;
   return { setup, game, def, size, fits, names, teamOf, teamFormat, chosenTee, rated, handicapNote, longestHoles, closestHoles, canNext };
 }

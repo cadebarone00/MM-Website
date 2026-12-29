@@ -1,5 +1,6 @@
 import { countOf, defaultRoundComp, selectionGroupsPerTeeTime, ROUND_FORMATS } from "./roundCompetition.ts";
 import { tripSchedule } from "./tripScheduleView.ts";
+import { indiRoundCounts } from "./indiRounds.ts";
 import type { SetupBasis } from "./savedTripSetup.ts";
 
 /**
@@ -10,7 +11,8 @@ import type { SetupBasis } from "./savedTripSetup.ts";
 export function roundFormatLine(values: Record<string, unknown>, key: string): string | null {
   const parts = roundCompParts(values, key);
   if (!parts) return null;
-  return parts.out ? "Not in the competition" : [parts.team, parts.indi].filter(Boolean).join(" · ");
+  // Individual-only trip with this round switched off for the Individual: nothing counts here.
+  return parts.out || (!parts.team && !parts.indi) ? "Not in the competition" : [parts.team, parts.indi].filter(Boolean).join(" · ");
 }
 
 /** The same thing in parts (Trip Settings' compact round boxes: "Team · Fourball" / "Indi · Stroke Play" lines). */
@@ -23,7 +25,10 @@ export function roundCompParts(values: Record<string, unknown>, key: string): Ro
   const saved = comp?.format;
   // Counting Scores says how many count (owner 2026-12-08): "Counting Scores (best 4)".
   const team = saved === "Counting Scores" ? `Counting Scores (best ${countOf(comp ?? {})})` : saved || defaultRoundComp(0).format;
-  return { team: types.team ? team : null, indi: types.individual || null, out };
+  // The Individual only shows on rounds that count for it (owner 2026-12-29: its own switch, and never on a shared-ball
+  // format). A round out of the competition keeps its name here; `out` says it doesn't count.
+  const indi = out || indiRoundCounts(values, key) ? types.individual || null : null;
+  return { team: types.team ? team : null, indi, out };
 }
 
 /** Build the member-visible tee sheet from saved schedule and confirmed assignments. */

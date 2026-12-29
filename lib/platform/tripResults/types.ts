@@ -15,6 +15,9 @@ export interface RoundRules {
   round: number; inCompetition: boolean; format: RoundFormat; matchType: "Match Play" | "Stroke Play";
   pointsPerMatch: number; nassau: boolean; scoring: "Gross" | "Net" | "Both"; count?: number; /** Counting Scores: strokes (default) or Stableford points (owner 2026-12-16). */ countBy?: "strokes" | "stableford"; par: number[];
   nassauPoints?: [number, number, number];
+  /** Counts for the Individual competition (lib/platform/indiRounds.ts: in the competition, its switch on, an own-ball
+   *  format). Unset (tests, older callers) = in the competition and an own-ball format. */
+  inIndividual?: boolean;
   /** The round's points from its settings (roundPointsAvailable): TO WIN uses it while the round has no matches set yet. */
   pointsAvailable?: number;
   /** Round Moments Step 5b, "End round early -> Count it as is": every match counts as finished where it stands

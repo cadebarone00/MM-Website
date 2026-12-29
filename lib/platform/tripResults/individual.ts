@@ -10,7 +10,7 @@ export interface IndividualRow {
   withdrawn?: boolean;
 }
 
-const counted = (r: RoundRules) => r.inCompetition && OWN_BALL_FORMATS.has(r.format);
+const counted = (r: RoundRules) => r.inIndividual ?? (r.inCompetition && OWN_BALL_FORMATS.has(r.format));
 
 /** Stableford points for one hole vs par: double bogey or worse 0, bogey 1, par 2, birdie 3, eagle 4, albatross 5. */
 function stablefordPoints(strokes: number, par: number): number {

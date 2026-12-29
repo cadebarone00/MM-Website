@@ -230,7 +230,8 @@ export function PlayBoardView({ header, stats, box, onPlay, playHub = false, inv
         {__DEV__ && !!box.why && <Text style={styles.message} numberOfLines={3}>{box.why}</Text>}</>
       : null;
   const disabled = box.status === "loading";
-  const label = playHub ? "Play" : lines?.button ?? "Play";
+  // Owner 2026-12-29: while I am in a round the gold button says Continue (Play home too); otherwise Play.
+  const label = playHub ? (lines?.button === "Continue" ? "Continue" : "Play") : lines?.button ?? "Play";
   return (
     <View style={styles.board}>
       {/* One box from the very top of the phone (owner 2026-12-08): the live scene fills it and runs up behind the clock, so it
@@ -262,7 +263,7 @@ export function PlayBoardView({ header, stats, box, onPlay, playHub = false, inv
         <View pointerEvents="box-none" style={styles.bannerBottom}>
           <View style={styles.buttons}>
             {/* One wide Play button painted on the fairway under the board (owner 2026-12-23: Import removed; it lives on Profile → Rounds). */}
-            <GrassButton badge={inviteBadge} shadow={shadow} slot={0} gap={0} label={label} tone="gold" onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onPlay(); }} disabled={disabled} accessibilityLabel={playHub ? "Open Play" : lines ? `${label}: ${lines.title.toLowerCase()}` : "Play a round"} />
+            <GrassButton badge={inviteBadge} shadow={shadow} slot={0} gap={0} label={label} tone="gold" onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onPlay(); }} disabled={disabled} accessibilityLabel={playHub ? (label === "Continue" ? "Continue your round" : "Open Play") : lines ? `${label}: ${lines.title.toLowerCase()}` : "Play a round"} />
           </View>
         </View>
         </View>

@@ -106,11 +106,10 @@ export default function GolfTrips() {
               </Pressable>
             </View>
           </>
-        ) : (
+        ) : load.status === "loading" ? null : ( // Owner 2026-12-29: blank under Create · Join while the trips load in.
           <View>
             <Text style={styles.heading}>MY TRIPS</Text>
-              <StateSlot height={60} tone="dark" state={load.status === "loading" ? { kind: "loading" }
-                : load.status === "signed-out" ? { kind: "empty", message: "Log in to see your trips" }
+              <StateSlot height={60} tone="dark" state={load.status === "signed-out" ? { kind: "empty", message: "Log in to see your trips" }
                 : { kind: "error", message: "We couldn't load your trips.", onRetry: () => { setLoad({ status: "loading" }); void fetchTrips(); } }} />
           </View>
         )}

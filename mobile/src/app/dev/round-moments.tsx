@@ -72,7 +72,7 @@ function boxFor(m: RoundMoment, now: Stamp, matches: MatchPick): GolfBox | null 
   const phase = m.kind === "live" ? "live" : m.kind === "postRound" ? "final" : "before";
   const waiting = matches !== "picked" && phase === "before";
   return { state: date === now.slice(0, 10) ? "today" : "next", round: round.number, course: round.course, date, teeTime: waiting && matches === "waiting" ? null : m.teeAt?.slice(11, 16) ?? null,
-    phase, sections: waiting ? [{ kind: "awaiting", target: null, format: "Fourball" }] : [{ kind: "indi", round: `Round ${round.number}/4`, format: "Stroke Play" }] };
+    phase, sections: waiting ? [{ kind: "awaiting", round: `Round ${round.number}/4`, target: null, format: "Fourball" }] : [{ kind: "indi", round: `Round ${round.number}/4`, format: "Stroke Play" }] };
 }
 
 /** The lock screen's Live Activity for this moment: Starting = pre, Live = live, Post Round = over / final; else none. */

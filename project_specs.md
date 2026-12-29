@@ -107,7 +107,7 @@ Source: docs/supabase-cleanup-plan-2026-12-24.md (prod inventory + hot-query che
 **C. (after the App Store submission):** drop the 18 retired Wagers / old live-scoring tables and their 20 functions, in the same release that deletes their dead code.
 **Done looks like:** tsc and tests pass; Predict still shows the same prices; website pages and admin still work; the SQL is reviewed, handed over as numbered pastes and confirmed with the checker.
 
-## The Arrival: Maroon Masters landing page — REMOVED 2026-12-22 (owner: no landing page; the curtain shows the trip name, e.g. "The Maroon Masters", then the trip loads; 2026-12-24 owner: just the name in big gold Spectral, no "Welcome to", no year)
+## The Arrival: Maroon Masters landing page — REMOVED 2026-12-22 (owner: no landing page; the curtain shows the trip name, e.g. "The Maroon Masters", then the trip loads; 2026-12-24 owner: just the name in big gold Spectral, no "Welcome to", no year; 2026-12-29 owner: "Welcome to" above the name and the edition below it, e.g. Welcome to / The Maroon Masters / 2027. Edition = the year on the end of the trip's name, else the year the trip starts. BUILT uncommitted, not phone-checked)
 **Side:** App (no Server, no SQL; reads data the trip page already loads)
 **What it does / who uses it:** a trip member opens The Maroon Masters. After the curtain, they see one full-screen "Arrival" page in the maroon mod (DESIGN.md: The Private Clubhouse), then tap "Enter the Clubhouse" (or swipe up) to reach Trip Home. Launch checklist A4: "Landing page when you go into the Maroon Masters".
 **Defaults (owner can change at review):**
@@ -12788,6 +12788,14 @@ A stranger sees only the approved editorial pages, auth plumbing, necessary bran
 
 **Side:** App (mobile/ Trip Home), shared pure logic in lib/platform.
 
+**Owner 2026-12-29: every word shows.** Nothing in this box is ever cut off with "...": the course name, player names in the match and the individual format wrap onto more lines, and the box grows to fit. The Golf tab match box is unchanged. BUILT 2026-12-29 uncommitted, not phone-checked.
+
+**Owner 2026-12-29: new layout.** Top section = course (left, under "NEXT UP" or "TODAY") and time (right: TEE TIME / FIRST TEE TIME / DATE + countdown) only; the tee time no longer sits inside the match. Under it one section per comp, team above individual. Each section: top left the round number ("ROUND 2"), top right the format ("FOURBALL"). Team section middle: "Matches not selected yet" (+ Match Selection countdown), or MATCH n with my match once selected, or my team for Counting Scores. Individual section: round number + format only; when there is a team section above it, the round number is only in the team section and the individual one says "INDIVIDUAL" top left. The old "Round n/N" is gone. A round with no comp keeps "ROUND n" at the top. BUILT 2026-12-29 uncommitted, not phone-checked.
+
+**Owner 2026-12-29 (later the same day): section head = three pieces.** Left "ROUND n/N" (this round's place among the rounds in the competition), middle the type ("TEAM" / "INDIVIDUAL"), right the format. Both the team and the individual section show ROUND n/N. This replaces "round number only in the team section" and brings "Round n/N" back.
+
+**Owner 2026-12-29: FIRST TEE TIME.** Until I've been given my own tee time, the box shows the round's first tee time labelled "FIRST TEE TIME" (countdown runs to it). Once I have my own, the label goes back to "TEE TIME" and shows mine. No tee times on the round at all = "TBD" (or the date when days out), as before. BUILT 2026-12-29 uncommitted, not phone-checked.
+
 - **What:** the top of Trip Home becomes ONE golf box with everything the player needs for their round. It replaces "My Day" and the trip flip-clock / travel notes at the top. Everything not golf stays in the Coming up box under it.
 - **Look:** exactly the Golf tab match boxes' styling (frosted glass LiftedBox, owner 2026-12-16). Never "·" dots between pieces of info (owner rule).
 - **Top:** ROUND n and the course on the left; TEE TIME h:mm on the right with the countdown to it right under the tee time.
@@ -12799,6 +12807,27 @@ A stranger sees only the approved editorial pages, auth plumbing, necessary bran
 - **No golf today (owner pick A):** the same box shows my next round with a countdown in days. No rounds left/none set: the box says so in the same size.
 - **Maroon Masters:** same box in its colors. No SQL.
 - **Done:** box built from a pure helper (tested); simulator shows before / ready to start / live / final / next-round / two comps same round; mobile typecheck passes; the Start Round button opens the existing Start Round screen.
+
+## Feature: Individual comp per round (on/off) — DRAFT 2026-12-29, waiting for owner approval; nothing built
+
+**Side:** App (Golf Schedule round settings, Trip Home golf box) + Server (the settings save has to accept the new switch; shared results logic in lib/platform). No SQL (it lives in the trip's saved settings).
+
+**What it does / who uses it:** the organizer can say, round by round, whether the round counts for the Individual competition. Players see the right "ROUND n/N" in the Individual section of the golf box, and no Individual section on a round that doesn't count.
+
+**Today:** one switch per round ("in the competition") covers Team and Individual together, and only shows when the trip has a Team comp. Results already skip the individual on Scramble, Alternate Shot, Chapman and Shamble rounds (you don't play your own ball the whole way), but Settings and the golf box don't know that, so the box can say "ROUND 2/4 INDIVIDUAL" on an Alternate Shot round that doesn't count.
+
+**The change:**
+1. **New switch** in Golf Schedule → a round → "Counts for Individual" (only when the trip has an Individual comp). On by default.
+2. **Blocked formats:** on a Scramble, Alternate Shot, Chapman or Shamble round the switch is off and greyed, with one line: "Individual needs everyone playing their own ball. This format doesn't." Changing a round to one of these turns it off by itself.
+3. **Counting:** a round counts for the Individual when the round is in the competition, the switch is on, and the format is own-ball. Results, the leaderboard, Predict and the golf box all read that one rule.
+4. **Golf box:** the Individual section's "ROUND n/N" counts only Individual rounds; the Team section's counts only Team rounds. A round that doesn't count for the Individual shows no Individual section.
+5. **Lock:** like the other round settings, the switch can't change once the round has been turned on.
+
+**Data:** new saved setting `indiRounds` (round → true/false; missing = on). Added to the settings the server accepts.
+
+**Not in this piece:** a round that counts for the Individual but not the Team (today "not in the competition" takes the round out of both).
+
+**Done looks like:** tests for the counting rule, the blocked formats and the box counts; the leaderboard ignores a switched-off round; the server refuses a change on a started round; tsc and tests pass; checked in the Trip simulator.
 
 ## Change: Golf box always shows the most pressing golf thing (owner request 2026-12-24) — APPROVED + BUILT 2026-12-24 (uncommitted, not phone-checked); no SQL
 
@@ -14620,7 +14649,7 @@ Owner rule: nobody "saves pars" or "confirms pars". A round has a course, so it 
 - **Done looks like:** pick a course for a round anywhere (app, website, trip builder) and its card shows on the round
   sheet with no other step; old rounds that had a course but a blank card fill in the first time they are opened.
 
-## Scorecard: Submit Hole, Finish Round, Round Summary, GPS top left (owner 2026-12-29) — DRAFT, waiting for owner approval
+## Scorecard: Submit Hole, Finish Round, Round Summary, GPS top left (owner 2026-12-29) — APPROVED + BUILT 2026-12-29 (uncommitted, not phone-checked; needs a new app build)
 
 **Side:** App
 
@@ -14647,3 +14676,8 @@ Applies to the one scorecard (`mobile/src/components/round/ScoringSheet.tsx`): P
 **Data / services:** no new tables, no SQL, no new server routes. Trips still save each hole through the same queue; it just fills on Submit Hole instead of on each tap.
 
 **Done looks like:** open a round, hole 1 shows par, press Submit Hole 17 times without touching anything and the live sheet shows 17 pars; hole 18 reads Finish Round; it opens the Round Summary with me and the player I mark; Submit Round saves the round and shows the recap. With GPS Scoring on, the top-left button opens the shot map; with it off on a 3D course it opens the 3D hole; on a plain course the spot is empty. Tests for the new rules pass, type check passes.
+
+**Built (2026-12-29):** rules + tests in `mobile/src/lib/holeSubmit.ts`; the sheet in `ScoringSheet.tsx` (drafts per hole, Submit Hole / Finish Round / Round Summary, LIVE right, GPS spot left via `TuckSheet` `topLeft`); trips send one entry per Submit Hole (`TripScoringSheet.tsx`); `useCourse3dFolder.ts` for the plain GPS button; Scout opens on a `hole`; `gpsScoring` on the round setup + the switch in `rounds/new.tsx`. App type check and all 538 app tests pass.
+**Not as written, on purpose:** a trip's own hole boxes (trip game picks, Longest Drive / Closest distance, Balata Press Bank or Press) still save on the tap, since they are saved by the trip, not the sheet. In Play's Balata Press, Submit Hole stays on a won hole until Bank 1 or Press is chosen. The GPS Scoring switch shows for every course (the app only learns a course is GPS-ready once the round starts); on a course that isn't ready the spot falls back to GPS or stays empty. Rounds already live when this ships have the switch off, so their GPS Scoring button goes away.
+**Same day, owner follow-ups (built, not phone-checked):** bottom buttons run the full width; LIVE and GPS sit out in their corners; an untouched hole shows par at full strength (not greyed); the Play home's gold button reads Continue during a live Play round (still opens the Tee Sheet). **Round Summary is its own full page** (`mobile/src/components/round/RoundSummaryPage.tsx`; a centered pop-up was tried and dropped the same day): my scorecard exactly as the round sheet draws it (`Scorecard` from `TripPlayerCard.tsx`: Hole / Par / Score, plus FWY / GIR / PUT rows when the round tracks stats), then the scorecard of anyone I score for under it with no stats, then any notice (mismatch, trip status, corrections), then Keep Editing and Submit Round. `ScorecardSummary.tsx` is no longer used by anything.
+**Later the same day (built, not phone-checked):** the last hole's button reads **Round Summary** (lifted box, gold line; it saves the hole, then opens the summary; "Finish Round" is gone and nothing blocks it). On the summary, **Submit Round** has the same depth, is greyed out until every score and every stat the round asks for is in (a line above it names the holes: "Missing scores: Holes 4, 7"), and asks "Are You Sure?" before it sends. "Submit Without Stats" is gone. Hole boxes: a hole I went past with a score or stat missing (a later hole in playing order has a score) gets a see-through red square; holes not reached yet never do (`skippedHoles` in `holeSubmit.ts`, tested). The yellow stats outline is gone.

@@ -2,16 +2,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { curtainReducer, isRepeatTripVisit, IDLE, MAX_WAIT_MS, type CurtainEvent, type CurtainState } from "./tripCurtain.ts";
-import { curtainTitle } from "./tripCurtain.ts";
+import { curtainEdition, curtainTitle } from "./tripCurtain.ts";
 
 const run = (state: CurtainState, ...events: CurtainEvent[]) => events.reduce(curtainReducer, state);
 const NAME = "The Maroon Masters";
 const wordsOf = (s: CurtainState) => (s.phase === "idle" ? undefined : s.words);
 
 test("entry happy path", () => {
-  let s = run(IDLE, { type: "closeIn" }, { type: "closedDone" }, { type: "ready", name: NAME });
+  let s = run(IDLE, { type: "closeIn" }, { type: "closedDone" }, { type: "ready", name: NAME, edition: "2027" });
   assert.equal(s.phase, "opening");
-  assert.deepEqual(wordsOf(s), { top: null, title: NAME }); // owner 2026-12-24: just the name, no "Welcome to"
+  assert.deepEqual(wordsOf(s), { top: "Welcome to", title: NAME, sub: "2027" }); // owner 2026-12-29: Welcome to / name / edition
   s = curtainReducer(s, { type: "openedDone" });
   assert.equal(s.phase, "holding");
   s = curtainReducer(s, { type: "holdDone" });
@@ -22,7 +22,7 @@ test("entry happy path", () => {
 test("ready before curtains finish closing", () => {
   const s = run(IDLE, { type: "closeIn" }, { type: "ready", name: NAME }, { type: "closedDone" });
   assert.equal(s.phase, "opening");
-  assert.deepEqual(wordsOf(s), { top: null, title: NAME }); // owner 2026-12-24: just the name, no "Welcome to"
+  assert.deepEqual(wordsOf(s), { top: "Welcome to", title: NAME, sub: null }); // no edition known: no line under the name
 });
 
 test("cancel opens without words", () => {
@@ -67,8 +67,14 @@ test("a second copy of the same trip on the stack is a repeat visit (no curtain 
   assert.equal(isRepeatTripVisit(undefined, "a"), false);
 });
 
+test("curtain edition: the year on the name, else the start year", () => {
+  assert.equal(curtainEdition("The Maroon Masters", "2027-01-06"), "2027");
+  assert.equal(curtainEdition("The Maroon Masters 2026", "2027-01-06"), "2026");
+  assert.equal(curtainEdition("Bandon Boys", null), null);
+});
+
 test("curtain title: the trip name, no year", () => {
-  assert.equal(curtainTitle("The Maroon Masters", "2027-01-06"), "The Maroon Masters"); // owner 2026-12-24: no year
+  assert.equal(curtainTitle("The Maroon Masters", "2027-01-06"), "The Maroon Masters"); // the year goes on its own line below
   assert.equal(curtainTitle("The Maroon Masters 2027", "2027-01-06"), "The Maroon Masters");
   assert.equal(curtainTitle("Bandon Boys", null), "Bandon Boys");
 });
