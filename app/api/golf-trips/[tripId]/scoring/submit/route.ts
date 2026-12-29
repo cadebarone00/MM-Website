@@ -5,6 +5,7 @@ import { checkTripScoringWriteScope, submitTripScorecard } from "@/lib/platform/
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { pushCardMismatch, pushCardSubmitted } from "@/lib/notifications/tripPushes";
 import { pushIslands } from "@/lib/notifications/islandPushServer";
+import { refreshPredictOddsAfter, tripLoader } from "@/lib/platform/predictOddsServer";
 import { notifyGroupRoundChanged } from "@/lib/platform/tripLiveSignal";
 import { pushFriendRoundFinished } from "@/lib/notifications/friendRoundPushes";
 
@@ -56,7 +57,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
       return NextResponse.json({ ok: false, error: submitted.error }, { status: submitted.status });
     }
     // Phone notifications (Expo app Step 6b): sent without waiting; they never change this answer.
-    if (submitted.result.status === "submitted") { notifyGroupRoundChanged(tripId, groupId); pushCardSubmitted(groupId, golferProfileId); pushIslands(tripId); pushFriendRoundFinished(golferProfileId); }
+    // A submitted card settles what was left blank on it (Predict stat and Hole Bets, owner 2026-12-29).
+    if (submitted.result.status === "submitted") { refreshPredictOddsAfter(tripId, tripLoader(tripId, current), true); notifyGroupRoundChanged(tripId, groupId); pushCardSubmitted(groupId, golferProfileId); pushIslands(tripId); pushFriendRoundFinished(golferProfileId); }
     else if (submitted.result.status === "rejected" && submitted.result.reason === "mismatch") pushCardMismatch(groupId, golferProfileId, submitted.result.holes);
     return NextResponse.json({ ok: true, ...submitted.result });
   } catch {

@@ -6,7 +6,7 @@ import { modernStats } from "@/lib/profile/profileReadModel";
 import { getGolfTrip } from "./golfTripsServer";
 import { profileHistoryFromJson, type ProfileHistoryRound } from "./playerRoundsRows";
 import { loadSavedTripSetup } from "./savedTripSetupServer";
-import { cardForViewer, parseSavedCard, PREDICT_OFF, tripCardFromSaved, type TripCardOdds } from "./tripCard";
+import { cardForViewer, parseSavedCard, PREDICT_OFF, tripCardFromSaved, withPredictOdds, type TripCardOdds } from "./tripCard";
 import { cardInfoFor, type TripCardInfo } from "./tripCardInfo";
 import { predictSettingsFrom } from "./tripHome";
 import { predictTeamSaved } from "./predictTeamOddsServer";
@@ -137,9 +137,9 @@ async function readCardRows(profileId: string, tripIds: string[]): Promise<Recor
     const card = parseSavedCard(row.card);
     if (card === "off") { out[row.golf_trip_id] = { off: true }; continue; }
     if (!card) continue;
-    // The team bar = Predict's Team Winner odds (owner 2026-12-08), when there are some.
+    // The team bar and each match = Predict's own odds (owner 2026-12-08, 2026-12-29), when there are some.
     const saved = await predictTeamSaved(row.golf_trip_id).catch(() => null);
-    out[row.golf_trip_id] = cardForViewer(saved ? { ...card, team: saved.chances } : card, profileId, saved?.expected ?? null);
+    out[row.golf_trip_id] = cardForViewer(withPredictOdds(card, saved), profileId, saved?.expected ?? null);
   }
   return out;
 }

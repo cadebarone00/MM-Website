@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Coins, X } from "lucide-react";
-import { marketRound, BET_CATEGORIES, betDef, type BetCategory, type Market, type PlayerLine } from "@/lib/platform/predictBets";
+import { marketRound, BET_CATEGORIES, betDef, NEW_BETS, type BetCategory, type Market, type PlayerLine } from "@/lib/platform/predictBets";
 import { parseBook, type Trade } from "@/lib/platform/predictBook";
 import { buyShares, pricedPool } from "@/lib/platform/predictMarket";
 import { pickIdOf, poolOfPick, positionValue } from "@/lib/platform/predictPicks";
@@ -71,7 +71,7 @@ export function GolfTripPredict({ markets: ready }: { markets: Market[] | null }
   // Net trip Gross | Net versions (variant) are app-only (owner 2026-12-02, app-first): the website keeps one card per bet.
   // The app has every bet; the website (desktop companion) leaves out the app-only kinds (Top 3, Head To Head).
   // Round bets: the website shows the current round's only (the app has a round drop-down, owner 2026-12-07).
-  const shown = markets.filter((m) => !m.variant && !settings.off.includes(m.bet) && m.kind !== "playerYesNo" && m.kind !== "headToHead" && (marketRound(m) === null || m.current));
+  const shown = markets.filter((m) => !m.variant && !settings.off.includes(m.bet) && m.kind !== "playerYesNo" && m.kind !== "headToHead" && !NEW_BETS.includes(m.bet) && (marketRound(m) === null || m.current));
   const models = useMemo(() => new Map(markets.flatMap(poolsFor).map((p) => [p.key, p])), [markets]);
   // My wallet on the account (same coins on every device), or this browser's before the account table is installed.
   const tripId = useSavedTripSetup()?.tripId ?? null;

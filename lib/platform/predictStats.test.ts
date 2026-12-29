@@ -54,3 +54,27 @@ test("this trip's submitted rounds count 3x for its later rounds (owner 2026-12-
   assert.ok(onTrip.putts[2] > plain.putts[2] + 0.05, "the trip's 3-putts count more");
   assert.equal(playerRates(rounds, 10, asOf, { tripId: "other" }).putts[2], plain.putts[2], "another trip's rounds don't");
 });
+
+test("trip rounds fade over 3 years, casual ones over 1 (owner 2026-12-29)", async () => {
+  const { roundWeightAt } = await import("./predictModel");
+  const asOf = Date.parse("2026-12-02T12:00:00Z");
+  const weight = (source: string, datePlayed: string) => roundWeightAt({ datePlayed, source, course: { ref: null, name: "A", place: "" } } as never, asOf);
+  const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 0.01, `${a} is about ${b}`);
+  near(weight("personal", "2025-12-02"), 0.5);
+  near(weight("legacy", "2023-12-02"), 1);
+  near(weight("tournament", "2024-12-02"), 2 * 0.5 ** (2 / 3));
+});
+
+test("a rookie keeps half the gap to the group, all of it at 6 trip rounds, both ways; net goes by the gap after handicap (owner 2026-12-29)", async () => {
+  const { buildPlayerModel, profileMean, rookieGapKept, rookieShifts, shifted } = await import("./predictModel");
+  const trips = (n: number, holesPlayed = 18, source = "trip") => Array.from({ length: n }, () => ({ source, holesPlayed })) as never[];
+  assert.deepEqual([rookieGapKept([]), rookieGapKept(trips(10, 18, "personal")), rookieGapKept(trips(3)), rookieGapKept(trips(6)), rookieGapKept(trips(40)), rookieGapKept(trips(6, 9))], [0.5, 0.5, 0.75, 1, 1, 0.75]);
+  const at = (index: number, rounds: never[]) => ({ model: buildPlayerModel("x", "x", [], index), rounds });
+  const strokes = (m: ReturnType<typeof at>["model"]) => 4 * profileMean(m.byPar[3]) + 10 * profileMean(m.byPar[4]) + 4 * profileMean(m.byPar[5]);
+  const group = [at(2, trips(0)), at(10, trips(6)), at(10, trips(6)), at(18, trips(0))];
+  const average = group.reduce((a, p) => a + strokes(p.model), 0) / 4, now = group.map((p, i) => strokes(shifted(p.model, rookieShifts(group)[i])));
+  for (const i of [0, 3]) assert.ok(Math.abs((now[i] - average) - (strokes(group[i].model) - average) / 2) < 0.05, `player ${i} is half as far from the group`);
+  for (const i of [1, 2]) assert.equal(now[i], strokes(group[i].model), "not a rookie: unchanged");
+  assert.ok(rookieShifts(group, true).every((x) => Math.abs(x) < 0.02), "net: everyone plays to their handicap, so there's no gap to close");
+  assert.deepEqual(rookieShifts([group[0]]), [0], "alone: nothing to compare with");
+});

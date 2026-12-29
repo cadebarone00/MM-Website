@@ -47,6 +47,10 @@ export function pickWords(key: string, outcome: number, l: { outcomes?: string[]
   const about = betAbout(key, outcome, l.outcomes, l.baseOutcomes);
   if (about) return `${about.player} ${about.pick.replace(/^on you /, "")}`;
   const parts = key.split(":");
+  if (parts[0].startsWith("headToHead") && parts.length >= 5 && parts[4].startsWith("win")) {
+    const no = key.match(/\|no:(\d+)$/), side = no ? Number(no[1]) : outcome, not = no && outcome === 1 ? "not " : "";
+    return side === 1 ? `${parts[2]} and ${parts[3]} ${not}to tie` : `${parts[side === 0 ? 2 : 3]} ${not}to beat ${parts[side === 0 ? 3 : 2]}`;
+  }
   if (parts[0].startsWith("headToHead") && parts.length >= 5) return outcome === 0 ? `${parts[2]} to beat ${parts[3]}` : `${parts[3]} to beat ${parts[2]}`;
   return l.outcomes?.[outcome] ?? "a pick";
 }

@@ -62,7 +62,7 @@ export function tripSetupFromSaved(input: SavedTripPredictInput): TripSetup | nu
   const slots = tripSchedule(values, setupSnapshot.basis).slots;
   const formats = (values.compFormats ?? {}) as Record<string, RoundCompSettings>;
   const included = (values.compRounds ?? {}) as Record<string, boolean>;
-  const live: Required<TripLive> = { holes: {}, roundTotals: {} };
+  const live: Required<Omit<TripLive, "cards">> = { holes: {}, roundTotals: {} };
   let currentRound = -1;
 
   const rounds: TripRound[] = slots.map((slot, r) => {

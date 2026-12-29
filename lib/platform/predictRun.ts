@@ -27,8 +27,9 @@ export function predictStamp(setup: TripSetup): string {
   const players = [...setup.players].sort((a, b) => a.id.localeCompare(b.id)).map((p) => [p.id, p.team, p.handicapIndex, p.model ?? null, p.rates ?? null]);
   const holes = Object.keys(setup.live?.holes ?? {}).sort().map((id) => [id, setup.live!.holes![id]]);
   const totals = Object.keys(setup.live?.roundTotals ?? {}).sort().map((id) => [id, setup.live!.roundTotals![id]]);
-  const rounds = setup.rounds.map((r) => [r.course.par, r.course.rating, r.course.slope, r.matches, r.fill ?? null, r.counting ?? null, r.ownBall ?? null, r.day ?? null, r.stats ?? null]);
-  const text = JSON.stringify([players, holes, totals, rounds, setup.currentRound ?? 0, setup.net ?? null, setup.teamEvent]);
+  const rounds = setup.rounds.map((r) => [r.course.par, r.course.rating, r.course.slope, r.matches, r.fill ?? null, r.counting ?? null, r.ownBall ?? null, r.day ?? null, r.stats ?? null, r.fairwayHoles ?? null]);
+  const cards = Object.keys(setup.live?.cards ?? {}).sort().map((id) => [id, setup.live!.cards![id]]);
+  const text = JSON.stringify([players, holes, totals, cards, rounds, setup.currentRound ?? 0, setup.net ?? null, setup.teamEvent]);
   return shortStamp(text);
 }
 /** A short stamp of a text: no crypto needed (not a secret, just "same or not"). */

@@ -26,7 +26,7 @@ export function tripSetupFromPreview(match: GolfMatchPreview, structure: Competi
     if (real) {
       // Same course counts 3x (owner 2026-12-17): each round's own profile rides on the model / rates.
       const model = real.atRound ? { ...real.model, atRound: real.atRound.map((x) => x?.model ?? null) } : real.model;
-      players.set(name, { id: name, name, team, rounds: [], handicapIndex: real.handicapIndex, model, rates: real.rates,
+      players.set(name, { id: name, name, team, rounds: [], handicapIndex: real.handicapIndex, model, rates: real.rates, ...(real.pointsEdge ? { pointsEdge: real.pointsEdge } : {}),
         ...(real.atRound ? { roundRates: real.atRound.map((x) => x?.rates ?? null) } : {}) });
       return;
     }
@@ -67,6 +67,7 @@ export function tripSetupFromPreview(match: GolfMatchPreview, structure: Competi
     ownBall: roundCountsForHandicap(roundFormat(i + 1)),
     ...(roundDays && roundDays[i] !== undefined ? { day: dayRank.indexOf(roundDays[i]) + 1 } : {}),
     ...(profiles?.rounds[i]?.stats === false ? { stats: false as const } : {}),
+    ...(profiles?.rounds[i]?.fairwayHoles ? { fairwayHoles: profiles.rounds[i].fairwayHoles } : {}),
   }));
   return { players: [...players.values()], rounds, teamNames: [match.sides[0]?.name ?? "Team 1", match.sides[1]?.name ?? "Team 2"], teamEvent: structure.team, live: liveScores(match, rounds.length, profiles), net: profiles?.net ?? (match.scoring ? match.scoring !== "Gross" : match.handicap), currentRound: Math.min(Math.max(match.round, 1), rounds.length) - 1, ...(teamStrokes && structure.team ? { teamStrokes: { ...teamStrokes, rounds: rounds.map((_, r) => teamStrokes.rounds[r] ?? null) } } : {}) };
 }
@@ -96,5 +97,10 @@ function liveScores(match: GolfMatchPreview, roundCount: number, profiles: Predi
       roundTotals[name] = Array.from({ length: current }, (_, r) => rounds[r].some((h) => h !== null) ? null : coursePar + base + (r < extra ? 1 : 0));
     }
   }
-  return { holes, roundTotals };
+  // What each player tapped (owner 2026-12-29), only when the server sent it.
+  if (!profiles?.rounds.some((r) => r.cards)) return { holes, roundTotals };
+  const cards: NonNullable<TripLive["cards"]> = {};
+  for (let r = 0; r < roundCount; r++) for (const [name, card] of Object.entries(profiles.rounds[r]?.cards ?? {})) (cards[name] ??= [])[r] = card;
+  for (const name of Object.keys(cards)) cards[name] = Array.from({ length: roundCount }, (_, r) => cards[name][r] ?? null);
+  return { holes, roundTotals, cards };
 }

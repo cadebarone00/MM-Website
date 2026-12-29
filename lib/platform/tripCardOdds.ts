@@ -1,4 +1,5 @@
-import { buildPlayerModel, modelIndexes, forCourse, OUTCOMES, profileMean, tiltTo, todayForm, type CourseSetup, type PlayerModel } from "./predictModel";
+import { matchShifts, matchSkill } from "./predictMatchPlay";
+import { buildPlayerModel, rookieShifts, shifted, modelIndexes, forCourse, OUTCOMES, profileMean, tiltTo, todayForm, type CourseSetup, type PlayerModel } from "./predictModel";
 import { courseHandicap, strokesReceived } from "./roundGames";
 import type { TripSetup } from "./predictBets";
 
@@ -123,7 +124,10 @@ export function cardOdds(setup: TripSetup, models: PlayerModel[] = buildCardMode
       const side = (ids: string[]) => ids.map((id) => index.get(id)).filter((i): i is number => i !== undefined);
       const left = side(match.left), right = side(match.right);
       if (!left.length || !right.length) return { chances: [0, 1, 0] as Chances, done: false, leftPoints: 0, worth: 0 };
-      const sideDist = (ps: number[], h: number) => bestOf(ps.map((p) => holeDist(tuned[p], course.par[h], setup.live?.holes?.[players[p].id]?.[r]?.[h], match.net ? received[p][h] : 0)));
+      // Matches are closer than scores say, as in Predict (owner 2026-12-29).
+      const everyone = [...left, ...right], shifts = matchShifts(everyone.map((p) => matchSkill(forCourse(models[p], course), match.net ? received[p] : undefined)));
+      const inMatch = new Map(everyone.map((p, i) => [p, shifted(tuned[p], shifts[i])]));
+      const sideDist = (ps: number[], h: number) => bestOf(ps.map((p) => holeDist(inMatch.get(p)!, course.par[h], setup.live?.holes?.[players[p].id]?.[r]?.[h], match.net ? received[p][h] : 0)));
       const holes = course.par.map((_, h) => holeChances(sideDist(left, h), sideDist(right, h)));
       const { odds, leftPoints } = matchOdds(holes, match.nassau, match.points, match.nassauPoints);
       if (setup.teamEvent) {
@@ -154,6 +158,12 @@ export function cardOdds(setup: TripSetup, models: PlayerModel[] = buildCardMode
 export function buildCardModels(setup: TripSetup): PlayerModel[] {
   const indexes = modelIndexes(setup.players);
   return setup.players.map((p, i) => p.model ? { ...p.model, id: p.id, name: p.name } : buildPlayerModel(p.id, p.name, p.rounds, indexes[i]));
+}
+/** The same for a real trip's players: rookies pulled toward the group, as Predict's own profiles are (owner 2026-12-29). */
+export function buildTripCardModels(setup: TripSetup): PlayerModel[] {
+  const own = buildCardModels(setup), net = setup.net ?? setup.rounds.some((r) => r.matches.some((m) => m.net));
+  const shifts = rookieShifts(setup.players.map((p, i) => ({ model: own[i], rounds: p.rounds })), net);
+  return own.map((m, i) => shifted(m, shifts[i]));
 }
 
 /** My next match: the first one I'm in, from the current round on, that isn't decided yet. Null = none left. */

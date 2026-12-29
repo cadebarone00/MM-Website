@@ -22,3 +22,10 @@ export function memberState(member: Pick<Member, "role" | "invitationStatus">): 
 
 /** The trip's players: accepted members with a profile. Pending / declined invitations are never players. */
 export const acceptedMembers = (members: Member[]) => members.filter((m) => m.profileId !== null && m.invitationStatus === "accepted");
+
+/**
+ * Whether a trip member's profile photo shows. On the trip: always, Private profiles too, like the profile page (owner
+ * 2026-10-26: a Private profile still shows its photo). `viewerId` "" = someone outside the trip, watching by its share
+ * link: only Public profiles.
+ */
+export const showsMemberPhoto = (viewerId: string, visibility: string | null): boolean => viewerId !== "" || visibility === "public";

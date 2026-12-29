@@ -1,3 +1,4 @@
+import { holeKeyParts } from "./predictHoles";
 import { splitNoKey } from "./predictPools";
 import { worseForMe } from "./predictSelf";
 import { STARTING_COINS } from "./predictBook";
@@ -48,7 +49,7 @@ const POOL_WORDS: Record<string, string> = {
   "puttsLeader:most": "to have the most putts", "puttsLeader:least": "to have the fewest putts",
   "birdies:most": "to make the most birdies", "birdies:least": "to make the fewest birdies", "doubles:most": "to make the most doubles", "doubles:least": "to make the fewest doubles",
 };
-const LINE_BETS = new Set(["roundScore", "tripScore", "frontNine", "backNine", "roundBirdies", "roundDoubles"]);
+const LINE_BETS = new Set(["roundScore", "tripScore", "frontNine", "backNine", "roundBirdies", "roundDoubles", "playerPoints"]);
 
 /** The player a bet is about and the pick in words, or null when it isn't about one player. */
 export function betAbout(key: string, outcome: number, outcomes?: string[], baseOutcomes?: string[]): { player: string; pick: string } | null {
@@ -59,11 +60,16 @@ export function betAbout(key: string, outcome: number, outcomes?: string[], base
   return about && tag ? { ...about, pick: `${about.pick} ${tag[1] === "d" ? `on Day ${tag[2]}` : `in Round ${Number(tag[2]) + 1}`}` } : about;
 }
 function betAboutPlain(bet: string, base: string, parts: string[], no: { base: string; option: number } | null, outcome: number, outcomes?: string[], baseOutcomes?: string[]): { player: string; pick: string } | null {
+  const hole = holeKeyParts(base);
+  if (hole) {
+    const what = hole.type === "sc" ? `to score ${outcome === 0 ? "over" : "under"} ${parts[parts.length - 1]}` : `to ${outcome === 0 ? "hit" : "miss"} the ${hole.type === "fw" ? "fairway" : "green"}`;
+    return { player: hole.player, pick: `on you ${what} on hole ${hole.hole}` };
+  }
   if (LINE_BETS.has(bet) && parts.length >= 4) {
     const player = parts.slice(2, -1).join(":"), side = outcome === 0 ? "over" : "under";
     // The outcome's own words when known ("Cam over +4" for the trip, to par); else the line.
     const shown = outcomes?.[outcome]?.startsWith(`${player} `) ? outcomes[outcome].slice(player.length + 1) : `${side} ${parts[parts.length - 1]}`;
-    const what = bet === "roundBirdies" ? `to make ${shown} birdies` : bet === "roundDoubles" ? `to make ${shown} doubles`
+    const what = bet === "playerPoints" ? `to earn ${shown} points` : bet === "roundBirdies" ? `to make ${shown} birdies` : bet === "roundDoubles" ? `to make ${shown} doubles`
       : bet === "frontNine" ? `to shoot ${shown} on the front 9` : bet === "backNine" ? `to shoot ${shown} on the back 9` : `to shoot ${shown}`;
     return { player, pick: `on you ${what}` };
   }
@@ -93,13 +99,16 @@ export function plannedBetPushes(input: { key: string; outcome: number; spend: n
   let skip: string[] = [];
   if (betOf(key) === "headToHead" && parts.length >= 5) {
     const [scope, a, b] = [parts[1], parts[2], parts[3]], spread = Number(parts[4]);
-    const picked = outcome === 0 ? a : b, other = outcome === 0 ? b : a, spreadPicked = outcome === 0 ? spread : -spread;
-    const when = scope === "today" ? "today" : scope === "day" ? "for the day" : "over the trip";
+    // The winner / tie bet's sides are [A, Tie, B]; a No key names the side it's against after "|no:".
+    const winner = parts[4].startsWith("win"), no = key.match(/\|no:(\d+)$/), side = !winner ? (outcome === 0 ? 0 : 2) : !no ? outcome : outcome === 0 ? Number(no[1]) : 1;
+    const picked = side === 0 ? a : b, other = side === 0 ? b : a, spreadPicked = outcome === 0 ? spread : -spread;
+    const when = scope === "today" ? "today" : /^round\d/.test(scope) ? `in Round ${scope.slice(5)}` : /^day\d/.test(scope) ? `for Day ${scope.slice(3)}` : scope === "day" ? "for the day" : "over the trip";
     skip = [a, b];
-    if (bettor === a || bettor === b) {
+    if (side === 1) { /* a tie, or a No: nobody is backed, so no message to either player */ }
+    else if (bettor === a || bettor === b) {
       // On yourself: a challenge (any amount). Betting your opponent is locked, so nothing is sent.
       if (bettor !== picked) return {};
-      plan.challenge = { to: other, line: `${picked} ${Number.isFinite(spreadPicked) ? sign(spreadPicked) : ""} ${when}`.replace(/\s+/g, " ").trim(), pair: [a, b], scope };
+      plan.challenge = { to: other, line: `${picked} ${winner ? "to win" : Number.isFinite(spreadPicked) ? sign(spreadPicked) : ""} ${when}`.replace(/\s+/g, " ").trim(), pair: [a, b], scope };
     } else if (spend >= AGAINST_COINS) plan.against = { to: other, words: `${picked} to beat you` };
   } else {
     const about = betAbout(key, outcome, input.outcomes, input.baseOutcomes);

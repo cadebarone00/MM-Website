@@ -1,4 +1,5 @@
-import { betDef, marketKey, toParText, type HeadToHeadPair, type Market, type PlayerLine } from "./predictBets";
+import { betDef, marketKey, toParText, type WinTie, type HeadToHeadPair, type HoleBet, type HoleBetRow, type Market, type PlayerLine } from "./predictBets";
+import type { HoleShot } from "./predictHoles";
 import { STAT_LABELS, type StatKey } from "./predictStats";
 
 /**
@@ -9,12 +10,15 @@ import { STAT_LABELS, type StatKey } from "./predictStats";
 /** One tradable market: its outcomes (names) and the model's current chance for each. */
 /** `done`: decided (its chances are the result), so slips on it pay out (settlement, owner 2026-12-07). */
 /** `ids`: each option's lasting id in a list bet (who or what it is); a bet saves it (predictPicks.ts). */
-export type Pool = { key: string; title: string; outcomes: string[]; chances: number[]; done?: boolean; ids?: string[] };
+export type Pool = { key: string; title: string; outcomes: string[]; chances: number[]; done?: boolean; ids?: string[]; /** Closed for now: no buying or selling (Hole Bets, owner 2026-12-29). */ locked?: boolean };
 
 /** Every pool a market needs: outcome bets = one pool; ladders / spreads = one yes / no pool per line; two-sided = most + least. */
 export function poolsFor(market: Market): Pool[] {
   const pools = rawPools(market);
   if (market.kind === "headToHead") return [...pools.map((p) => (/:round\d+:/.test(p.key) ? market.done : /:day\d+:/.test(p.key) ? market.dayDone : market.tripDone) ? { ...p, done: true } : p), ...heldPairPools(market)];
+  if (market.kind === "holes") return pools; // each hole is decided on its own (rawPools)
+  // A player's stats with taps still missing aren't decided with the rest (owner 2026-12-29).
+  if (market.kind === "statLines" && market.done) return pools.map((p) => (p.locked ? p : { ...p, done: true }));
   if (market.done) return pools.map((p) => ({ ...p, done: true }));
   // A decided match settles on its own (owner 2026-12-21): its winner, margin and Ends By pools, not its team-score lines.
   if (market.kind === "matches") return pools.map((p) => {
@@ -67,16 +71,30 @@ function rawPools(market: Market): Pool[] {
     }));
     case "statLines": return (Object.keys(market.stats) as StatKey[]).flatMap((stat) => market.stats[stat].flatMap((row) => rowLines(row).map((l) => ({
       key: `${bet}${statRound(market.round)}:${stat}:${row.id}:${l.line}`, title: `${periodOf(market)} ${STAT_LABELS[stat]}`,
-      outcomes: [`${row.name} over ${l.line} ${STAT_LABELS[stat].toLowerCase()}`, `${row.name} under ${l.line} ${STAT_LABELS[stat].toLowerCase()}`], chances: [l.over, 1 - l.over] }))));
+      outcomes: [`${row.name} over ${l.line} ${STAT_LABELS[stat].toLowerCase()}`, `${row.name} under ${l.line} ${STAT_LABELS[stat].toLowerCase()}`], chances: [l.over, 1 - l.over], ...(row.open ? { locked: true } : {}) }))));
+    case "holes": return market.holes.flatMap((x) => x.rows.flatMap((row) => holePools(market.round, x, row)));
     case "playerYesNo": return [...market.rows.map((row) => ({ key: `${bet}:${row.id}`, title: `${title} ${row.name}`, outcomes: ["Yes", "No"], chances: [row.chance, 1 - row.chance] })),
       ...(market.bottom ?? []).map((row) => ({ key: `${bottomThreeKey(bet)}:${row.id}`, title: `${title.replace(plain, BOTTOM_THREE)} ${row.name}`, outcomes: ["Yes", "No"], chances: [row.chance, 1 - row.chance] }))];
     // Head To Head: one pool per pair, scope and spread line (A first).
-    case "headToHead": return market.pairs.flatMap((pair) => (["today", "day", "trip"] as const).flatMap((scope) => (pair[scope] ?? []).map((l) => {
+    case "headToHead": return market.pairs.flatMap((pair) => (["today", "day", "trip"] as const).flatMap((scope) => [...[matchupWinPool(market, scope, pair)].filter((p): p is Pool => p !== null), ...(pair[scope] ?? []).map((l) => {
       const sign = (n: number) => n > 0 ? `+${n}` : String(n);
       return { key: headToHeadKey(market, scope, pair, l.spread), title: `${scope === "today" ? `Round ${(market.scoreRound ?? market.round) + 1}` : scope === "day" ? `Day ${market.day ?? ""}` : "Trip"} ${pair.names[0]} vs ${pair.names[1]}`,
         outcomes: [`${pair.names[0]} ${sign(l.spread)}`, `${pair.names[1]} ${sign(-l.spread)}`], chances: [l.chanceA, 1 - l.chanceA] };
-    })));
+    })]));
   }
+}
+
+const SHOT_WORD: Record<HoleShot, string> = { fw: "Fairway", gr: "Green" };
+/** A player's pools on one hole: the shot (Hit | Miss) and every score line. */
+export const holeShotKey = (round: number, hole: number, shot: HoleShot, id: string) => `holeBets:${round}:${hole}:${shot}:${id}`;
+export const holeScoreKey = (round: number, hole: number, id: string, line: number) => `holeBets:${round}:${hole}:sc:${id}:${line}`;
+function holePools(round: number, x: HoleBet, row: HoleBetRow): Pool[] {
+  const head = `Round ${round + 1} Hole ${x.hole}`, lock = row.locked ? { locked: true } : {};
+  const shot = (s: HoleShot, chance: number, done?: true): Pool => ({ key: holeShotKey(round, x.hole, s, row.id), title: `${head} ${SHOT_WORD[s]}`,
+    outcomes: [`${row.name} hits the ${SHOT_WORD[s].toLowerCase()}`, `${row.name} misses the ${SHOT_WORD[s].toLowerCase()}`], chances: [chance, 1 - chance], ...lock, ...(done ? { done: true } : {}) });
+  const main: HoleShot = x.par === 3 ? "gr" : "fw";
+  return [...(row.hits !== undefined ? [shot(main, row.hits, row.hitsDone)] : []), ...(row.other !== undefined ? [shot(main === "gr" ? "fw" : "gr", row.other, row.otherDone)] : []),
+    ...row.lines.map((l): Pool => ({ key: holeScoreKey(round, x.hole, row.id, l.line), title: `${head} Score`, outcomes: [`${row.name} over ${l.line}`, `${row.name} under ${l.line}`], chances: [l.over, 1 - l.over], ...lock, ...(row.scoreDone ? { done: true } : {}) }))];
 }
 
 /** A player row's wheel lines (older saved markets may not have them: just the 50 / 50 line). */
@@ -90,9 +108,26 @@ export const endsByLabel = (line: number) => `${Math.floor(line)}½`;
  * The key names its round or day (owner 2026-12-29), so a bet can't carry over to the next one.
  */
 export const headToHeadKey = (market: Extract<Market, { kind: "headToHead" }>, scope: "today" | "day" | "trip", pair: Pick<HeadToHeadPair, "a" | "b">, spread: number) =>
-  `${marketKey(market)}:${scope === "today" ? `round${(market.scoreRound ?? market.round) + 1}` : scope === "day" ? `day${market.day}` : "trip"}:${pair.a}:${pair.b}:${spread}`;
+  `${marketKey(market)}:${scopeKey(market, scope)}:${pair.a}:${pair.b}:${spread}`;
+/** A matchup's winner / tie pool for one round, day or trip: "headToHead:round2:Ace:Bo:win", outcomes [A, Tie, B]. */
+const winPool = (scope: string, bet: string, a: string, b: string, names: [string, string], win: WinTie): Pool => ({ key: `${bet}:${scope}:${a}:${b}:win`,
+  title: `${scope.replace(/^round/, "Round ").replace(/^day/, "Day ").replace(/^trip$/, "Trip")} ${names[0]} vs ${names[1]}`, outcomes: [names[0], "Tie", names[1]], chances: [...win] });
+/** A Head To Head pool's scope as its key names it: "round2", "day1", "trip". */
+const scopeKey = (market: Extract<Market, { kind: "headToHead" }>, scope: "today" | "day" | "trip") => scope === "today" ? `round${(market.scoreRound ?? market.round) + 1}` : scope === "day" ? `day${market.day}` : "trip";
+/**
+ * Who wins a matchup outright (owner 2026-12-29: Head To Head's Moneyline and its chart, always on strokes): [A, Tie, B].
+ * Null = no such odds for that round, day or trip (or odds saved before then).
+ */
+export function matchupWinPool(market: Extract<Market, { kind: "headToHead" }>, scope: "today" | "day" | "trip", pair: HeadToHeadPair): Pool | null {
+  const win = pair.win?.[scope];
+  return win ? winPool(scopeKey(market, scope), marketKey(market), pair.a, pair.b, pair.names, win) : null;
+}
+/** Every matchup's chart prices, for the server to save (too many for a phone to send). */
+export const matchupPrices = (markets: Market[]): { key: string; outcome: number; chance: number }[] => markets.flatMap((m) => m.kind !== "headToHead" ? [] : m.pairs.flatMap((pair) =>
+  (["today", "day", "trip"] as const).flatMap((scope) => { const pool = matchupWinPool(m, scope, pair); return pool ? pool.chances.map((chance, outcome) => ({ key: pool.key, outcome, chance })) : []; })));
 /** Head To Head lines someone holds from another round or day: not offered, still priced until they're decided. */
 const heldPairPools = (market: Extract<Market, { kind: "headToHead" }>): Pool[] => (market.held ?? []).map((l) => {
+  if (l.win) return { ...winPool(l.scope, marketKey(market), l.a, l.b, l.names, l.win), ...(l.done ? { done: true } : {}) };
   const sign = (n: number) => n > 0 ? `+${n}` : String(n);
   return { key: `${marketKey(market)}:${l.scope}:${l.a}:${l.b}:${l.spread}`, title: `${l.scope.replace(/^round/, "Round ").replace(/^day/, "Day ").replace(/^trip$/, "Trip")} ${l.names[0]} vs ${l.names[1]}`,
     outcomes: [`${l.names[0]} ${sign(l.spread)}`, `${l.names[1]} ${sign(-l.spread)}`], chances: [l.chanceA, 1 - l.chanceA], ...(l.done ? { done: true } : {}) };
@@ -101,14 +136,14 @@ const heldPairPools = (market: Extract<Market, { kind: "headToHead" }>): Pool[] 
 /**
  * The pools a phone sends prices for, for the bet page's candles (owner 2026-12-04): every pool of the outcome / ladder /
  * spread / match / yes-no bets, and each player's 50 / 50 line on the over / unders (not every line on the arrows).
- * Head To Head pairs are charted from trades only (too many pairs).
+ * Not Head To Head pairs (too many for a phone to send): the server saves those itself (`matchupPrices`).
  */
 export function headlineKeys(market: Market): string[] {
   const bet = marketKey(market);
   switch (market.kind) {
     case "playerLines": return market.rows.map((row) => `${bet}:${market.round}:${row.id}:${row.line}`);
     case "statLines": return (Object.keys(market.stats) as StatKey[]).flatMap((stat) => market.stats[stat].map((row) => `${bet}${statRound(market.round)}:${stat}:${row.id}:${row.line}`));
-    case "headToHead": return [];
+    case "headToHead": case "holes": return []; // Hole Bets have no charts
     // Matches: the winner, the margin's middle line and each side's middle team-score line.
     case "matches": return market.matches.flatMap((m, i) => {
       const base = `${bet}:${market.round}:${i}`;

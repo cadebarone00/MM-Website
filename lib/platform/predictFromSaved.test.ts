@@ -4,7 +4,7 @@ import { savedTripMatchesByName, tripSetupFromSaved, unpairedOf, type SavedTripP
 import { tripSetupFromPreview } from "./predictFromPreview";
 import { savedTripPresentation } from "./savedTripPresentation";
 import { priceTrip } from "./predictBets";
-import { tripCardFromSaved, cardForViewer } from "./tripCard";
+import { tripCardFromSaved, cardForViewer, predictMatchChances, withPredictOdds } from "./tripCard";
 import type { TripRoundScoring } from "./tripScoring";
 
 const member = (id: string, name: string, role = "member", status = "accepted") => ({ id: `m-${id}`, profileId: id, displayName: name, email: null, role, invitationStatus: status });
@@ -138,4 +138,22 @@ test("a Counting Scores round (owner 2026-12-08): both teams play it, the model 
 test("Pairs: no team bets from pair-vs-pair matchups (owner 2026-12-08)", () => {
   const byName = savedTripMatchesByName({ ...values, localCompetitionType: { individual: null, team: "Pairs" } }, (setupSnapshot as { basis: never }).basis, (savedTrip as { members: never }).members);
   assert.deepEqual(byName, {});
+});
+
+test("the card shows Predict's own numbers, exactly: the team bar and my next match (owner 2026-12-29)", () => {
+  const card = tripCardFromSaved(input())!.card;
+  const byName = savedTripMatchesByName(values, (setupSnapshot as { basis: never }).basis, (savedTrip as { members: never }).members);
+  const markets = priceTrip(tripSetupFromPreview(savedTripPresentation(savedTrip, null, "2027-04-22"), { individual: true, team: true }, {}, null, byName), 300, 1);
+  const shown = withPredictOdds(card, { chances: [0.61, 0.09, 0.3], matches: JSON.parse(JSON.stringify(predictMatchChances(markets))) });
+  const predict = markets.flatMap((m) => m.kind === "matches" ? m.matches.map((x) => x.chances) : []);
+  assert.equal(predict.length, 3);
+  assert.deepEqual(shown.matches.map((m) => m.chances), predict, "every match, in round order");
+  const ace = cardForViewer(shown, "pA"), cy = cardForViewer(shown, "pC");
+  assert.deepEqual([ace.team, ace.next?.chances], [[0.61, 0.09, 0.3], predict[0]]);
+  assert.deepEqual(cy.next?.chances, [...predict[0]].reverse(), "the other side sees it flipped");
+  // A finished match keeps its result, and a match Predict hasn't priced keeps the card's own.
+  const done = { ...card, matches: card.matches.map((m, i) => (i ? m : { ...m, done: true, chances: [1, 0, 0] as [number, number, number] })) };
+  assert.deepEqual(withPredictOdds(done, { chances: [1, 0, 0], matches: predictMatchChances(markets) }).matches[0].chances, [1, 0, 0]);
+  assert.deepEqual(withPredictOdds(card, { chances: [1, 0, 0] }).matches, card.matches);
+  assert.equal(withPredictOdds(card, null), card);
 });

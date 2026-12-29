@@ -4,6 +4,7 @@ import { weatherStats } from "./predictWeather";
 
 function normal(rand: () => number) { let u = 0; while (u === 0) u = rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rand()); }
 import type { PlayerLine, TripSetup } from "./predictBets";
+import type { PlayerCard } from "./predictHoles";
 
 /**
  * Golf Trip → Predict: over / unders on each player's greens in regulation, fairways hit and putts — for one round or
@@ -17,6 +18,8 @@ export type StatKey = "gir" | "fairways" | "putts" | "threePutts";
 export const STAT_LABELS: Record<StatKey, string> = { gir: "Greens", fairways: "Fairways", putts: "Putts", threePutts: "3-Putts" };
 
 export interface Rates { gir: number; fairway: number; putts: number[] /* chance of 1, 2, 3, 4+ putts */ }
+/** A player the server has no card for: nothing tapped, still open. */
+const NO_CARD: Pick<PlayerCard, "greens" | "fairways" | "putts" | "closed"> = { greens: [], fairways: [], putts: [], closed: false };
 const PRIOR_HOLES = 54;
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
@@ -63,9 +66,15 @@ export function playerRates(rounds: ProfileHistoryRound[], index: number | null,
 /** `held`: lines someone has a bet on (owner 2026-12-29), priced even when they'd no longer be offered. */
 export function statLines(setup: TripSetup, scope: number | number[] | "trip", sims = 4000, seed = 3, held: (stat: StatKey, id: string) => number[] = () => []): Record<StatKey, PlayerLine[]> {
   const out: Record<StatKey, PlayerLine[]> = { gir: [], fairways: [], putts: [], threePutts: [] };
-  for (const { player, known, samples } of statSamples(setup, scope, sims, seed)) for (const key of Object.keys(out) as StatKey[]) {
+  for (const { player, known, samples, blank, most, finished, closed } of statSamples(setup, scope, sims, seed)) for (const key of Object.keys(out) as StatKey[]) {
     const line = evenLine(samples[key], known[key]);
-    out[key].push({ id: player.id, name: player.name, line, over: samples[key].filter((v) => v > line).length / sims, count: known[key], lines: lineRange(samples[key], known[key], line, held(key, player.id)) });
+    const lines = lineRange(samples[key], known[key], line, held(key, player.id));
+    // Every hole played, some never tapped (owner 2026-12-29): until the card is submitted they can still be filled in;
+    // after that the bet pays only if the blanks can't change it, else the coins come back.
+    const over = (l: number) => known[key] > l ? 1 : known[key] + most[key] < l ? 0 : 0.5;
+    const final = finished && blank[key] > 0 && closed;
+    out[key].push({ id: player.id, name: player.name, line, over: final ? over(line) : samples[key].filter((v) => v > line).length / sims, count: known[key], lines: final ? lines.map((l) => ({ ...l, over: over(l.line) })) : lines,
+      ...(finished && blank[key] > 0 && !closed ? { open: true as const } : {}) });
   }
   return out;
 }
@@ -78,39 +87,55 @@ export function statSamples(setup: TripSetup, scope: number | number[] | "trip",
   const rounds = scope === "trip" ? setup.rounds.map((_, i) => i).filter(counts)
     : Array.isArray(scope) ? scope.filter(counts) : [scope];
   const keys: StatKey[] = ["gir", "fairways", "putts", "threePutts"];
-  const out: { player: TripSetup["players"][number]; known: Record<StatKey, number>; samples: Record<StatKey, number[]> }[] = [];
+  const out: { player: TripSetup["players"][number]; known: Record<StatKey, number>; samples: Record<StatKey, number[]>;
+    /** Played holes where nothing was tapped, the most they could add, whether every hole is played, and whether every card with blanks is submitted. */
+    blank: Record<StatKey, number>; most: Record<StatKey, number>; finished: boolean; closed: boolean }[] = [];
   for (const [index, player] of setup.players.entries()) {
     // Each player's own random numbers (owner 2026-12-07): another player's holes can't shift their stat odds.
     const rand = seeded(seed * 7919 + (index + 1) * 104729);
     const baseRates = player.rates ?? playerRates(player.rounds, player.handicapIndex);
-    // Holes already played count as real (estimated from the score: par or better usually means a green hit).
+    // Holes already played count as what the player tapped (owner 2026-12-29; it was guessed from the score). A hole with
+    // nothing tapped is played out like the ones left. The sample trip has no taps: there it's still guessed.
     const known: Record<StatKey, number> = { gir: 0, fairways: 0, putts: 0, threePutts: 0 };
-    const left: { par: number; round: number }[] = []; // holes still to play
+    const blank = { ...known }, most = { ...known };
+    let finished = true, closed = true;
+    const left: { par: number; round: number; need: Record<"gir" | "fairways" | "putts", boolean> }[] = []; // holes still to play (or never tapped)
+    const every = { gir: true, fairways: true, putts: true };
     for (const r of rounds) setup.rounds[r].course.par.forEach((par, h) => {
       const strokes = setup.live?.holes?.[player.id]?.[r]?.[h];
-      if (strokes == null) left.push({ par, round: r });
-      else { known.gir += strokes <= par ? 1 : 0; known.fairways += par !== 3 && strokes <= par ? 1 : 0; known.putts += strokes <= par - 1 ? 1 : 2; }
+      const card = setup.live?.cards ? setup.live.cards[player.id]?.[r] ?? NO_CARD : null;
+      if (strokes == null) { finished = false; left.push({ par, round: r, need: every }); }
+      else if (card) {
+        const green = card.greens[h] ?? null, fairway = par === 3 ? 0 : card.fairways[h] ?? null, putts = card.putts[h] ?? null;
+        known.gir += green ?? 0; known.fairways += fairway ?? 0; known.putts += putts ?? 0; known.threePutts += putts !== null && putts >= 3 ? 1 : 0;
+        const need = { gir: green === null, fairways: fairway === null, putts: putts === null };
+        if (need.gir) { blank.gir++; most.gir++; }
+        if (need.fairways) { blank.fairways++; most.fairways++; }
+        if (need.putts) { blank.putts++; blank.threePutts++; most.putts += strokes; most.threePutts++; }
+        if (need.gir || need.fairways || need.putts) { left.push({ par, round: r, need }); if (!card.closed) closed = false; }
+      } else { known.gir += strokes <= par ? 1 : 0; known.fairways += par !== 3 && strokes <= par ? 1 : 0; known.putts += strokes <= par - 1 ? 1 : 2; }
     });
     const samples: Record<StatKey, number[]> = { gir: [], fairways: [], putts: [], threePutts: [] };
     for (let s = 0; s < sims; s++) {
       const count = { ...known };
       // The day's form (owner audit 2026-12-03): a bad day = fewer greens and fairways, more 3-putts; a good one the reverse.
       const form: number[] = []; for (const r of rounds) form[r] = Math.max(-2.5, Math.min(2.5, normal(rand)));
-      for (const { par, round } of left) {
+      for (const { par, round, need } of left) {
         const z = form[round];
         // That round's course rates when they've played it (owner 2026-12-17).
         const rates = player.roundRates?.[round] ?? baseRates;
         const wx = weatherStats(setup.rounds[round].course.weather); // wind / rain cost greens and fairways (owner 2026-12-17)
-        if (rand() < clamp(rates.gir * wx.hit * (1 - 0.2 * z), 0.01, 0.95)) count.gir++;
-        if (par !== 3 && rand() < clamp(rates.fairway * wx.hit * (1 - 0.12 * z), 0.05, 0.95)) count.fairways++;
+        if (rand() < clamp(rates.gir * wx.hit * (1 - 0.2 * z), 0.01, 0.95) && need.gir) count.gir++;
+        if (par !== 3 && rand() < clamp(rates.fairway * wx.hit * (1 - 0.12 * z), 0.05, 0.95) && need.fairways) count.fairways++;
         const one = rates.putts[0] * clamp(1 - 0.15 * z, 0.3, 1.7), three = rates.putts[2] * wx.threePutt * clamp(1 + 0.35 * z, 0.2, 2.5), four = rates.putts[3];
         const u = rand(), putts = u < one ? 1 : u < 1 - three - four ? 2 : u < 1 - four ? 3 : 4;
+        if (!need.putts) continue;
         count.putts += putts;
         if (putts >= 3) count.threePutts++;
       }
       for (const key of keys) samples[key].push(count[key]);
     }
-    out.push({ player, known, samples });
+    out.push({ player, known, samples, blank, most, finished, closed });
   }
   return out;
 }

@@ -1,3 +1,4 @@
+import { holeKeyParts } from "./predictHoles";
 import { splitNoKey } from "./predictPools";
 
 /**
@@ -8,7 +9,7 @@ import { splitNoKey } from "./predictPools";
  */
 
 /** Over / under lines about one player: the worse side (0 = over, 1 = under). */
-const LINE_WORSE: Record<string, 0 | 1> = { roundScore: 0, frontNine: 0, backNine: 0, tripScore: 0, roundDoubles: 0, roundBirdies: 1 };
+const LINE_WORSE: Record<string, 0 | 1> = { roundScore: 0, frontNine: 0, backNine: 0, tripScore: 0, roundDoubles: 0, roundBirdies: 1, playerPoints: 1 };
 /** Stats lines: putts and 3-putts over are worse; greens and fairways under. */
 const STAT_WORSE: Record<string, 0 | 1> = { putts: 0, threePutts: 0, gir: 1, fairways: 1 };
 /** Pick-one pools where being picked is good (No on you is worse) or bad (Yes on you is worse). */
@@ -28,8 +29,16 @@ export function worseForMe(key: string, outcome: number, me: string | null | und
   // Head To Head: your opponent's side.
   if (bet === "headToHead" && parts.length >= 5) {
     const [a, b] = [parts[2], parts[3]];
+    // The winner / tie bet ([A, Tie, B]): your opponent to win, or No on you. A tie is fine either way.
+    if (parts[4] === "win") {
+      const other = me === a ? 2 : me === b ? 0 : null;
+      return other !== null && (no ? (no.option === other && outcome === 0) || (no.option === 2 - other && outcome === 1) : outcome === other);
+    }
     return (me === a && outcome === 1) || (me === b && outcome === 0);
   }
+  // Hole Bets: missing the fairway or green, or going over on the score.
+  const hole = holeKeyParts(base);
+  if (hole) return hole.player === me && outcome === (hole.type === "sc" ? 0 : 1);
   // Top 3: No on you.
   if (bet === "topThree") return parts.slice(1).join(":") === me && outcome === 1;
   // Bottom 3: Yes on you.

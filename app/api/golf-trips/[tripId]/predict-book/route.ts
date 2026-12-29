@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getGolfTrip } from "@/lib/platform/golfTripsServer";
 import { freshBook, parseBook, parseTrade, type Book, type SaveResult } from "@/lib/platform/predictBook";
-import { dueBonusRounds, importWallet, loadServerOdds, loadWallet, tradeWallet, tripMarket } from "@/lib/platform/predictBookServer";
+import { dueBonusRounds, importWallet, loadServerOdds, loadWallet, touchesHoles, tradeWallet, tripMarket, withLiveLocks } from "@/lib/platform/predictBookServer";
 import { pushPredictBet, selfBetRefused } from "@/lib/notifications/predictPushes";
 import { OLD_APP_MARKET } from "@/lib/platform/predictMarket";
 import { oldAppBook } from "@/lib/platform/predictPicks";
@@ -67,6 +67,11 @@ export async function PUT(request: Request, { params }: Params) {
     const asked = parseTrade(body?.trade);
     if (!asked) return NextResponse.json({ error: "That pick isn't valid." }, { status: 400 });
     odds = await loadServerOdds(who.tripId);
+    // Hole Bets lock by the scorecards as they are right now, not the last saved odds (owner 2026-12-29).
+    if (odds && touchesHoles(asked)) {
+      odds = await withLiveLocks(who.trip, odds);
+      if (!odds) return NextResponse.json({ error: "Couldn't check the scores. Try again in a moment." }, { status: 400, headers: noStore });
+    }
     // A new bet is turned into the server's own pick and odds first, so the checks below are about what's really bought.
     let trade = asked;
     if (odds && (asked.kind === "buy" || asked.kind === "parlay")) {

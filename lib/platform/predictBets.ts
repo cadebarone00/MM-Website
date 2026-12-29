@@ -1,9 +1,12 @@
 import { isPressFormat, simulatedPressCredits } from "./tripPress.ts";
 import type { ProfileHistoryRound } from "./playerRoundsRows";
-import { buildPlayerModel, modelIndexes, seeded, simulateTrip, type CourseSetup, type LiveScores, type PlayerModel, type SimResult } from "./predictModel";
+import { matchHoles, matchMove, matchRandom, matchShifts, matchSkill, openShare, pointsSwing } from "./predictMatchPlay";
+import { buildPlayerModel, forCourse, modelIndexes, seeded, simulateTrip, todayForm, type CourseSetup, type LiveScores, type PlayerModel, type SimResult } from "./predictModel";
 import { courseHandicap, strokesReceived } from "./roundGames";
-import { countAbove, evenLine as nearMiddleLine, lineRange, statLines, statSamples, type Rates, type StatKey } from "./predictStats";
+import { countAbove, evenLine as nearMiddleLine, lineRange, playerRates, statLines, statSamples, type Rates, type StatKey } from "./predictStats";
 import { countingTotal } from "./countingScores";
+import { holeKeyParts, holeLocked, shotResult, type HoleShot, type PlayerCard } from "./predictHoles";
+import { weatherStats } from "./predictWeather";
 
 /**
  * Golf Trip → Predict: the bet catalogue (owner list 2026-10-11) and each bet's odds, all read off one Monte Carlo run
@@ -18,7 +21,9 @@ export type BetId = "teamWinner" | "teamSpread" | "individualWinner" | "topPoint
   | "lowTotal" | "lowRound" | "highTotal" | "highRound" | "birdies" | "doubles" | "holeInOne" | "matchMargin" | "todayMatches"
   | "roundBirdies" | "roundDoubles" | "roundStats" | "tripStats" | "roundScore" | "tripScore"
   | "winMargin" | "topThree" | "lastPlace" | "headToHead" | "lowRoundToday" | "frontNine" | "backNine"
-  | "highTotalPlayer" | "highRoundToday" | "greensLeader" | "fairwaysLeader" | "puttsLeader" | "lowTotalLine";
+  | "highTotalPlayer" | "highRoundToday" | "greensLeader" | "fairwaysLeader" | "puttsLeader" | "lowTotalLine" | "playerPoints" | "holeBets";
+/** Bets installed apps from before 2026-12-29 don't know, and would crash on: only sent to an app that asks for them (`?bets=2`). */
+export const NEW_BETS: BetId[] = ["playerPoints", "holeBets"];
 
 export interface BetDef { id: BetId; category: BetCategory; title: string; blurb: string; teamOnly: boolean }
 export const BETS: BetDef[] = [
@@ -31,6 +36,7 @@ export const BETS: BetDef[] = [
   { id: "headToHead", category: "Winners", title: "Head To Head", blurb: "Pick two players: who shoots lower.", teamOnly: false },
   { id: "topPointEarner", category: "Winners", title: "Highest Point Earner", blurb: "Who wins the most match points.", teamOnly: true },
   { id: "bottomPointEarner", category: "Winners", title: "Lowest Point Earner", blurb: "Who wins the fewest match points.", teamOnly: true },
+  { id: "playerPoints", category: "Winners", title: "Player Points", blurb: "Each player's match points for the whole trip: over or under their line.", teamOnly: true },
   { id: "lowTotal", category: "Scoring", title: "Lowest Total To Par", blurb: "Best gross score to par over the whole trip.", teamOnly: false },
   { id: "highTotalPlayer", category: "Scoring", title: "Highest Total To Par", blurb: "Who has the worst score to par over the whole trip.", teamOnly: false },
   { id: "lowRound", category: "Scoring", title: "Lowest Round Of The Trip", blurb: "Will anyone shoot under each line in a single round?", teamOnly: false },
@@ -46,6 +52,7 @@ export const BETS: BetDef[] = [
   { id: "fairwaysLeader", category: "Props", title: "Fairways", blurb: "Most or fewest fairways hit.", teamOnly: false },
   { id: "puttsLeader", category: "Props", title: "Putts", blurb: "Most or fewest putts.", teamOnly: false },
   { id: "tripStats", category: "Props", title: "Greens, Fairways & Putts (Trip)", blurb: "Each player's greens hit, fairways hit or putts for the whole trip: over or under their line.", teamOnly: false },
+  { id: "holeBets", category: "Round", title: "Hole Bets", blurb: "Hit or miss the fairway on 3 random holes, the green on the par 3s, and the score on each: over or under.", teamOnly: false },
   { id: "todayMatches", category: "Round", title: "Matches", blurb: "Odds for each of the round's matches, updated hole by hole.", teamOnly: true },
   { id: "roundBirdies", category: "Round", title: "Birdies", blurb: "Each player's birdies (or better) in the round: over or under their line.", teamOnly: false },
   { id: "roundDoubles", category: "Round", title: "Doubles Or Worse", blurb: "Each player's doubles or worse in the round: over or under their line.", teamOnly: false },
@@ -76,7 +83,7 @@ export const betAllowed = (id: BetId, teamEvent: boolean) => teamEvent || !betDe
  * `model` / `rates`: the player's profile already built on the server from all their rounds (predictProfiles.ts), so
  * phones get the numbers without anyone's rounds; when set, `rounds` can be empty.
  */
-export interface TripPlayer { id: string; name: string; team: 0 | 1 | null; rounds: ProfileHistoryRound[]; handicapIndex: number | null; model?: PlayerModel; rates?: Rates;
+export interface TripPlayer { /** Past points beyond scoring, per match (predictMatchPlay.ts pointsEdge); unset = 0. */ pointsEdge?: number; id: string; name: string; team: 0 | 1 | null; rounds: ProfileHistoryRound[]; handicapIndex: number | null; model?: PlayerModel; rates?: Rates;
   /** Per trip round (owner 2026-12-17): stat rates with that course's rounds counting 3x; null = never played it. */ roundRates?: (Rates | null)[] }
 /** `net`: handicap strokes come off on the hardest holes before holes are compared (net match play). */
 /** `format`: the round's team format ("Best Ball", "Scramble", "Alternate Shot" …) — sets how a side's team score is worked out. */
@@ -121,11 +128,14 @@ export interface TripRound {
   counting?: TripMatch & { counting: number };
   /** Which golf day it's on (1 = the trip's first golf day); Day bets add up a day's sessions (owner 2026-12-08). */
   day?: number;
+  /** Hole Bets: the round's random par 4s / 5s (predictHoles.ts); unset = no Hole Bets (pars not confirmed). */
+  fairwayHoles?: number[];
   /** false = stats off for the round (owner 2026-12-09): no Greens, Fairways & Putts bets on it. Unset = on. */
   stats?: false;
 }
 /** Real scores so far, by player id: `holes[id][round][hole]` (null = not played) and finished rounds' totals. */
-export interface TripLive { holes?: Record<string, (number | null)[][]>; roundTotals?: Record<string, (number | null)[]> }
+export interface TripLive { holes?: Record<string, (number | null)[][]>; roundTotals?: Record<string, (number | null)[]>;
+  /** Each player's taps per round (owner 2026-12-29); unset = the sample trip, where stats are guessed from the score. */ cards?: Record<string, (PlayerCard | null)[]> }
 /** `currentRound`: today's round (0-based) for the Today tab; unset = the first round. `net`: a net trip (scoring bets also come net). */
 /** Shown when Predict is switched on for a trip (owner 2026-12-10). */
 export const PREDICT_DISCLAIMER = "Predict's odds are built from each player's posted rounds. The more rounds everyone enters, the more accurate the odds become.";
@@ -152,7 +162,8 @@ export type Market = MarketBody & { variant?: "net" | "gross"; /** A round's bet
   dayDone?: boolean;
   /** Decided (owner 2026-12-07, settlement): every player has finished its round (a trip bet: every round), so its chances
    *  are the result — 1 / 0, or a tie's share. Head To Head: `done` = its round lines, `tripDone` = its trip lines. */
-  done?: boolean; tripDone?: boolean };
+  done?: boolean; tripDone?: boolean;
+  /** Every hole is in, but a card with stats left blank isn't submitted yet: not decided. */ waiting?: true };
 
 /** Which rounds every player has finished (all holes in, or a finished round's total). */
 export function roundsDone(setup: TripSetup): boolean[] {
@@ -184,6 +195,8 @@ type MarketBody =
   /** Each player: chance of Yes (e.g. finishes top 3). */
   /** Top 3 Finish. `bottom`: each player's chance to finish bottom 3 (owner 2026-12-29). It rides on this bet, not a bet id of its own, because installed apps crash on an id they don't know. */
   | { bet: BetId; kind: "playerYesNo"; rows: { id: string; name: string; chance: number }[]; bottom?: { id: string; name: string; chance: number }[] }
+  /** Hole Bets (owner 2026-12-29), one row per player and hole. `held`: a round that isn't offered now, kept for the bets on it. */
+  | { bet: BetId; kind: "holes"; round: number; held?: true; holes: HoleBet[] }
   /** Every pair of players, today (`round`) and for the trip. */
   | { bet: BetId; kind: "headToHead"; round: number; /** The round its "today" lines are for, when not `round` (a shared-ball day: the last round that counts). */ scoreRound?: number; pairs: HeadToHeadPair[]; /** Lines someone holds from another round or day (owner 2026-12-29): priced until decided, not offered. */ held?: HeldPairLine[]; /** The golf day its Day lines are for. */ day?: number };
 
@@ -192,14 +205,23 @@ type MarketBody =
  * `chanceA` = A covers. Every line ends in .5, so no ties. Net on a net trip.
  */
 /** `day`: lines for both of today's golf day sessions added up (owner 2026-12-08), when the day has two. */
-export interface HeadToHeadPair { a: string; b: string; names: [string, string]; today: SpreadLine[]; trip: SpreadLine[]; day?: SpreadLine[] }
+export interface HeadToHeadPair { a: string; b: string; names: [string, string]; today: SpreadLine[]; trip: SpreadLine[]; day?: SpreadLine[];
+  /** Who has the lower strokes outright, or a tie: [A, tie, B] (owner 2026-12-29). Missing on odds saved before then. */ win?: Partial<Record<"today" | "day" | "trip", WinTie>> }
+/** Chances of [the first player, a tie, the second player]. */
+export type WinTie = [number, number, number];
 export interface SpreadLine { spread: number; chanceA: number }
 /** `scope`: "round2" / "day1", as in its pool key. */
-export interface HeldPairLine { scope: string; a: string; b: string; names: [string, string]; spread: number; chanceA: number; done?: boolean }
+export interface HeldPairLine { scope: string; a: string; b: string; names: [string, string]; spread: number; chanceA: number; done?: boolean; /** A held winner / tie bet (no spread). */ win?: WinTie }
+
+/** `held`: not one of the round's holes (any more): priced for the bets on it, not offered. */
+export interface HoleBet { hole: number; par: number; shot?: HoleShot; held?: true; rows: HoleBetRow[] }
+/** `hits`: chance of a hit (`other` = the other shot, only while someone holds it: the hole's par changed); decided once `…Done` (0.5 = coins back). */
+export interface HoleBetRow { id: string; name: string; locked?: true; hits?: number; hitsDone?: true; other?: number; otherDone?: true;
+  line: number; lines: { line: number; over: number }[]; scoreDone?: true }
 
 /** One player's over / under for this round: the half-number line closest to 50 / 50, and the chance of going over. */
 /** `line` / `over` = the 50 / 50 line; `lines` = every .5 line on the Over / Under wheel (includes `line`). */
-export interface PlayerLine { id: string; name: string; line: number; over: number; count: number; lines: { line: number; over: number }[]; /** Par of the holes `count` was made on (lines shown to par). */ parSoFar?: number }
+export interface PlayerLine { id: string; name: string; line: number; over: number; count: number; lines: { line: number; over: number }[]; /** Par of the holes `count` was made on (lines shown to par). */ parSoFar?: number; /** A stat with taps missing on a card not submitted yet: not decided. */ open?: true }
 
 /** A line or score shown to par: "+12.5", "-0.5", "E". */
 export const toParText = (n: number) => n === 0 ? "E" : n > 0 ? `+${n}` : String(n);
@@ -258,11 +280,16 @@ function statLeaderMarkets(setup: TripSetup, scope: number[] | "trip", span?: Ma
   const runs = statSamples(setup, scope, 1500, span ? 70 + span.n : round !== undefined ? 90 + round : 9);
   if (runs.length < 2) return [];
   const sims = runs[0].samples.gir.length;
+  const over = runs.every((r) => r.finished);
   return ([["greensLeader", "gir"], ["fairwaysLeader", "fairways"], ["puttsLeader", "putts"]] as const).map(([bet, key]) => {
     const most = runs.map(() => 0), least = runs.map(() => 0);
-    for (let s = 0; s < sims; s++) { const v = runs.map((r) => r.samples[key][s]); shareWins(v, false, most); shareWins(v, true, least); }
-    const list = (wins: number[]) => runs.map((r, i) => ({ id: r.player.id, label: r.player.name, chance: wins[i] / sims })).sort(byId);
-    return { bet, kind: "twoSided" as const, ...(span ? { span } : {}), ...(round !== undefined ? { round } : {}), most: list(most), least: list(least) };
+    // Everything played (owner 2026-12-29): a player who left some blank isn't in it, and bets on them give the coins back.
+    const blank = runs.map((r) => over && r.blank[key] > 0), waiting = runs.some((r, i) => blank[i] && !r.closed);
+    const left = blank.filter((b) => !b).length, out = blank.map((b) => !waiting && (b || (left < 2 && blank.some(Boolean))));
+    const inIt = runs.map((_, i) => i).filter((i) => !out[i]);
+    for (let s = 0; s < sims && inIt.length; s++) { const v = inIt.map((i) => runs[i].samples[key][s]); for (const [low, wins] of [[false, most], [true, least]] as const) { const here = v.map(() => 0); shareWins(v, low, here); here.forEach((x, k) => { wins[inIt[k]] += x; }); } }
+    const list = (wins: number[]) => runs.map((r, i) => ({ id: r.player.id, label: r.player.name, chance: out[i] ? 0.5 : wins[i] / sims })).sort(byId);
+    return { bet, kind: "twoSided" as const, ...(waiting ? { waiting: true as const } : {}), ...(span ? { span } : {}), ...(round !== undefined ? { round } : {}), most: list(most), least: list(least) };
   });
 }
 
@@ -303,6 +330,19 @@ export function marginOutcomes(maxLead: number[]): Outcome[] {
   return [{ id: "margin:2-", label: "2&1 or smaller", chance: share((m) => m <= 2) },
     ...[3, 4, 5, 6, 7, 8].map((m) => ({ id: `margin:${m}`, label: `${m}&${m - 1}`, chance: share((x) => x === m) })),
     { id: "margin:9+", label: "9&8 or bigger", chance: share((x) => x >= 9) }];
+}
+
+/**
+ * Player Points' lines (owner 2026-12-29): always .5. A halved match can land a player exactly on one: a tie, coins back, so
+ * the chance is of going over when it isn't a tie (and 50 / 50 when it must be, which pays the stake back).
+ */
+export function pointsLines(samples: number[], held: number[] = []): { line: number; over: number; lines: { line: number; over: number }[] } {
+  const at = (line: number) => { const over = samples.filter((v) => v > line).length, under = samples.filter((v) => v < line).length; return { line, over: over + under ? over / (over + under) : 0.5 }; };
+  const all: { line: number; over: number }[] = [];
+  for (let line = 0.5; line <= Math.max(0, ...samples) + 1; line += 1) all.push(at(line));
+  const middle = all.reduce((b, l) => (Math.abs(l.over - 0.5) < Math.abs(b.over - 0.5) ? l : b));
+  const lines = all.filter((l) => l === middle || held.includes(l.line) || (l.over >= 0.02 && l.over <= 0.98));
+  return { ...middle, lines: [...lines, ...held.filter((h) => !all.some((l) => l.line === h)).map(at)].sort((a, b) => a.line - b.line) };
 }
 
 /** The ladder's wheel lines (owner 2026-12-02): every .5 line (no ties) between about 5% and 95% likely, one apart. */
@@ -411,6 +451,13 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
   const matchEnds = rounds.map((r) => r.matches.map(() => [] as { win: 0 | 1 | null; hole: number }[]));
   const teamScores = rounds.map((r) => r.matches.map(() => [[], []] as [number[], number[]]));
   let simTeam = [0, 0], simPlayer = players.map(() => 0), simLead = 0;
+  // Matches are closer than scores say, and past points nudge the Points Earned bets (owner 2026-12-29, predictMatchPlay.ts).
+  // Their own seeded numbers, so nothing else's odds move.
+  const onCourse = rounds.map((round, r) => models.map((m) => forCourse(m.atRound?.[r] ?? m, round.course))), usualSkill = onCourse.map((list) => list.map((m) => matchSkill(m)));
+  const moves = new Map<string, ReturnType<typeof matchMove>>(); // each player's match odds, worked out once
+  const moveOf = (r: number, p: number, shift: number) => { const step = Math.round(shift * 500) / 500, key = `${r}:${p}:${step}`; let m = moves.get(key); if (m === undefined) { m = matchMove(onCourse[r][p], step); moves.set(key, m); } return m; };
+  const receivedPerHole = received.map((round) => round.map((x) => x.reduce((a, b) => a + b, 0) / (x.length || 1)));
+  const matchRand = players.map((_, p) => matchRandom(seed, p)), pointsRand = matchRandom(seed, players.length);
   // Random pairings for players without one: their own seeded numbers, so the phone and the server agree and no player's
   // scores change because of them.
   const pairRand = seeded(seed * 31337 + 17);
@@ -437,9 +484,19 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
     if (how === "alternate") total += ALTERNATE_PENALTY * left * count / 18;
     return total;
   };
+  // Hole Bets (owner 2026-12-29): the round being played, or the next one, plus any round and hole someone holds a bet on.
+  const over = roundsDone(setup), holdsOn = (setup.held ?? []).flatMap((key) => holeKeyParts(key) ?? []).filter((k) => rounds[k.round]?.course.par[k.hole - 1] !== undefined);
+  const offeredRound = rounds.findIndex((r, i) => i >= today && !over[i] && r.ownBall !== false && !!r.fairwayHoles);
+  const holeRounds = [...new Set([...(offeredRound >= 0 ? [offeredRound] : []), ...holdsOn.map((k) => k.round)])];
+  const holesOf = new Map(holeRounds.map((r) => {
+    const own = r === offeredRound ? [...rounds[r].fairwayHoles!, ...rounds[r].course.par.flatMap((p, h) => (p === 3 ? [h + 1] : []))] : [];
+    return [r, { own: new Set(own), all: [...new Set([...own, ...holdsOn.filter((k) => k.round === r).map((k) => k.hole)])].sort((a, b) => a - b) }];
+  }));
+  const holeRuns = new Map<string, number[]>(); // "round:hole:player" → that hole's score in every run
   const sim: SimResult = simulateTrip(models, rounds.map((r) => r.course), sims, seed, (s, r, holes) => {
     if (r === 0) { simTeam = [0, 0]; simPlayer = players.map(() => 0); simLead = 0; simStrokes = [0, 0]; }
     const team0 = [...simTeam], player0 = [...simPlayer];
+    for (const hole of holesOf.get(r)?.all ?? []) players.forEach((_, p) => { const key = `${r}:${hole}:${p}`, list = holeRuns.get(key); if (list) list.push(holes[p][hole - 1]); else holeRuns.set(key, [holes[p][hole - 1]]); });
     let leadHere = 0;
     const side = (ids: string[]) => ids.map((id) => index.get(id)!).filter((i) => i !== undefined);
     // The real matches (index = their place on the Matches card), then this run's random ones (no card: index -1).
@@ -481,17 +538,23 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
     for (const { match, left, right, at } of games) {
       if (!left.length || !right.length) continue;
       const leftTeam = players[left[0]].team ?? 0;
+      const everyone = [...left, ...right], played = (p: number) => (finished[r] ? holes[p] : setup.live?.holes?.[players[p].id]?.[r]);
+      const shifts = matchShifts(everyone.map((p) => usualSkill[r][p] - (match.net ? receivedPerHole[r][p] : 0)));
+      const inMatch: Record<number, number[]> = {};
+      everyone.forEach((p, i) => { inMatch[p] = matchHoles(holes[p], rounds[r].course.par, moveOf(r, p, shifts[i]), played(p), matchRand[p]); });
+      const edgeOf = (list: number[]) => list.reduce((a, p) => a + (players[p].pointsEdge ?? 0), 0) / list.length, edge = edgeOf(left) - edgeOf(right);
+      const swing = edge ? pointsRand() : 1; // one draw a match, so its Nassau points move together
       const segments: [number, number, number][] = match.nassau ? [[0, 9, 0], [9, 18, 1], [0, 18, 2]] : [[0, 18, 0]];
       const nassauPoints = match.nassauPoints ?? [match.points / 2, match.points / 2, match.points];
       // Balata Press (owner 2026-12-17): press points decide it; a simulated side presses a win of 2+ (tripPress.ts).
       const pressCredits = isPressFormat(match.format)
-        ? simulatedPressCredits(left.map((p) => holes[p].map((x, h) => x - (match.net ? received[r][p][h] : 0))), right.map((p) => holes[p].map((x, h) => x - (match.net ? received[r][p][h] : 0))))
+        ? simulatedPressCredits(left.map((p) => inMatch[p].map((x, h) => x - (match.net ? received[r][p][h] : 0))), right.map((p) => inMatch[p].map((x, h) => x - (match.net ? received[r][p][h] : 0))))
         : null;
       for (const [from, to, segment] of segments) {
         let lead = 0, closed: number | null = null, closedLead: number | null = null, closedAt = to;
         for (let h = from; h < to; h++) {
           if (pressCredits) { lead += pressCredits[h] ?? 0; continue; }
-          const score = (p: number) => holes[p][h] - (match.net ? received[r][p][h] : 0);
+          const score = (p: number) => inMatch[p][h] - (match.net ? received[r][p][h] : 0);
           const l = Math.min(...left.map(score)), rr = Math.min(...right.map(score));
           lead += l < rr ? 1 : l > rr ? -1 : 0;
           if (closed === null && Math.abs(lead) > to - h - 1) { closed = Math.abs(lead); closedLead = lead; closedAt = h + 1; }
@@ -511,8 +574,10 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
         const w = match.nassau ? nassauPoints[segment] : match.points;
         simTeam[leftTeam] += w * result;
         simTeam[1 - leftTeam] += w * (1 - result);
-        for (const p of left) simPlayer[p] += w * result;
-        for (const p of right) simPlayer[p] += w * (1 - result);
+        // Points Earned bets only (the teams' points above stay on the result), and never a part that's already decided.
+        const earned = edge ? pointsSwing(edge, openShare(inMatch, left, right, everyone.map(played), from, to, match.net ? received[r] : null), swing) ?? result : result;
+        for (const p of left) simPlayer[p] += w * earned;
+        for (const p of right) simPlayer[p] += w * (1 - earned);
       }
     }
     roundTeam[r][s] = [simTeam[0] - team0[0], simTeam[1] - team0[1]];
@@ -567,6 +632,7 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
       markets.push({ bet: "topPointEarner", kind: "outcomes", outcomes: outcomes(top) });
       markets.push({ bet: "bottomPointEarner", kind: "outcomes", outcomes: outcomes(bottom) });
       markets.push({ bet: "matchMargin", kind: "outcomes", outcomes: marginOutcomes(maxLead) });
+      markets.push({ bet: "playerPoints", kind: "playerLines", round: null, rows: players.map((p, i) => ({ id: p.id, name: p.name, count: 0, ...pointsLines(playerPoints.map((run) => run[i]), heldAt(`playerPoints:null:${p.id}`)) })) });
     }
   }
 
@@ -695,22 +761,25 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
     };
     // Day lines: both of today's day sessions added up (only when the day has two).
     const dayStanding = todayDayRounds.length > 1 ? sim.results.map((s) => s.map((rs, i) => todayDayRounds.reduce((a, r) => a + rs[r].total - (setup.net ? roundStrokes[i][r] : 0), 0))) : null;
+    /** [A, tie, B] from each run's B − A strokes. */
+    const winTie = (diffs: number[]): WinTie => [diffs.filter((d) => d > 0).length / diffs.length, diffs.filter((d) => d === 0).length / diffs.length, diffs.filter((d) => d < 0).length / diffs.length];
     const pairs: HeadToHeadPair[] = [];
     for (let a = 0; a < players.length; a++) for (let b = a + 1; b < players.length; b++) pairs.push({
       a: players[a].id, b: players[b].id, names: [players[a].name, players[b].name],
       today: spreadLines(todayStanding.map((t) => t[b] - t[a])), trip: spreadLines(standing.map((t) => t[b] - t[a])),
       ...(dayStanding ? { day: spreadLines(dayStanding.map((t) => t[b] - t[a])) } : {}),
+      win: { today: winTie(todayStanding.map((t) => t[b] - t[a])), trip: winTie(standing.map((t) => t[b] - t[a])), ...(dayStanding ? { day: winTie(dayStanding.map((t) => t[b] - t[a])) } : {}) },
     });
     // Lines people hold that aren't offered now: another round or day, or a spread that's gone too one-sided (owner 2026-12-29).
-    const offeredNow = new Set(pairs.flatMap((p) => [...p.today.map((l) => `round${h2hRound + 1}:${p.a}:${p.b}:${l.spread}`), ...(p.day ?? []).map((l) => `day${todayDay}:${p.a}:${p.b}:${l.spread}`), ...p.trip.map((l) => `trip:${p.a}:${p.b}:${l.spread}`)]));
-    const held = (setup.held ?? []).flatMap((key): HeldPairLine[] => {
-      const [bet, scope, a, b, line] = key.split(":"), spread = Number(line), x = index.get(a), y = index.get(b);
+    const offeredNow = new Set(pairs.flatMap((p) => [`round${h2hRound + 1}:${p.a}:${p.b}:win`, `trip:${p.a}:${p.b}:win`, ...(p.day ? [`day${todayDay}:${p.a}:${p.b}:win`] : []), ...p.today.map((l) => `round${h2hRound + 1}:${p.a}:${p.b}:${l.spread}`), ...(p.day ?? []).map((l) => `day${todayDay}:${p.a}:${p.b}:${l.spread}`), ...p.trip.map((l) => `trip:${p.a}:${p.b}:${l.spread}`)]));
+    const held = [...new Set((setup.held ?? []).map((key) => key.replace(/\|no:\d+$/, "")))].flatMap((key): HeldPairLine[] => {
+      const [bet, scope, a, b, line] = key.split(":"), winner = line === "win", spread = winner ? 0 : Number(line), x = index.get(a), y = index.get(b);
       if (bet !== "headToHead" || line === undefined || !Number.isFinite(spread) || x === undefined || y === undefined || offeredNow.has(key.slice("headToHead:".length))) return [];
       const n = Number(scope.match(/^(?:round|day)(\d+)$/)?.[1]);
       const rs = scope === "trip" ? rounds.flatMap((_, r) => (counted[r] ? [r] : [])) : scope.startsWith("round") ? [n - 1] : byDay.get(n) ?? [];
       if (!rs.length || rs.some((r) => !counted[r])) return [];
       const total = (run: (typeof sim.results)[number], i: number) => rs.reduce((sum, r) => sum + run[i][r].total - (setup.net ? roundStrokes[i][r] : 0), 0);
-      return [{ scope, a, b, names: [players[x].name, players[y].name], spread, chanceA: sim.results.filter((run) => total(run, y) - total(run, x) + spread > 0).length / sim.results.length,
+      return [{ scope, a, b, names: [players[x].name, players[y].name], ...(winner ? { win: winTie(sim.results.map((run) => total(run, y) - total(run, x))) } : {}), spread, chanceA: sim.results.filter((run) => total(run, y) - total(run, x) + spread > 0).length / sim.results.length,
         ...((scope === "trip" ? tripDone : rs.every((r) => done[r])) ? { done: true } : {}) }];
     });
     markets.push({ bet: "headToHead", kind: "headToHead", round: today, ...(h2hRound !== today ? { scoreRound: h2hRound } : {}), pairs, ...(held.length ? { held } : {}), ...(dayStanding ? { day: todayDay } : {}) });
@@ -745,6 +814,31 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
       const finished = setup.live?.roundTotals?.[p.id]?.[r] != null;
       const line = nearMiddleLine(samples, finished ? 0 : made);
       return { id: p.id, name: p.name, line, over: samples.filter((v) => v > line).length / n, count: made, lines: lineRange(samples, finished ? 0 : made, line, heldAt(`${bet}:${r}:${p.id}`)) };
+    }) });
+  }
+
+  // Hole Bets (owner 2026-12-29): the shot from the player's own rates (course, weather, how hard the hole is, today's form),
+  // the score from the same runs as everything else. A hole's result comes from the scorecard alone.
+  for (const [r, { own, all }] of holesOf) {
+    const round = rounds[r], wx = weatherStats(round.course.weather);
+    markets.push({ bet: "holeBets", kind: "holes", round: r, ...(r === offeredRound ? {} : { held: true as const }), holes: all.map((hole): HoleBet => {
+      const h = hole - 1, par = round.course.par[h], si = round.course.strokeIndex?.[h];
+      const shot: HoleShot = par === 3 ? "gr" : "fw", stats = round.stats !== false && round.ownBall !== false, offered = own.has(hole);
+      return { hole, par, ...(stats ? { shot } : {}), ...(offered ? {} : { held: true as const }), rows: players.map((p, i): HoleBetRow => {
+        const scores = setup.live?.holes?.[p.id]?.[r] ?? [], card = setup.live?.cards?.[p.id]?.[r] ?? null, strokes = scores[h] ?? null;
+        const locked = holeLocked(hole, scores, card?.start, card?.started, round.course.par.length) || !!card?.closed;
+        const rates = p.roundRates?.[r] ?? p.rates ?? playerRates(p.rounds, p.handicapIndex), form = todayForm(onCourse[r][i], round.course, scores);
+        const z = Math.max(-1.5, Math.min(1.5, form.mean / (onCourse[r][i].daySd || 1))), hard = si == null ? 0 : (9.5 - si) / 8.5; // hardest hole = 1, easiest = −1
+        const chanceOf = (s: HoleShot) => Math.max(0.03, Math.min(0.95, (s === "gr" ? rates.gir : rates.fairway) * wx.hit * (s === "gr" ? 1 - 0.2 * z - 0.15 * hard : 1 - 0.12 * z - 0.08 * hard)));
+        const resultOf = (s: HoleShot) => shotResult(s, par, stats, s === "gr" ? card?.greens[h] : card?.fairways[h], strokes, !!card?.closed);
+        const other: HoleShot = shot === "gr" ? "fw" : "gr", holds = (s: HoleShot) => !!setup.held?.includes(`holeBets:${r}:${hole}:${s}:${p.id}`);
+        const show = stats || holds(shot), mine = resultOf(shot), runs = holeRuns.get(`${r}:${hole}:${i}`) ?? [par], middle = nearMiddleLine(runs, 0);
+        // The score never came in, or the round went to a shared ball: every line gives the coins back.
+        const back = round.ownBall === false || (strokes === null && !!card?.closed), lines = lineRange(runs, 0, middle, heldAt(`holeBets:${r}:${hole}:sc:${p.id}`));
+        return { id: p.id, name: p.name, ...(locked ? { locked: true as const } : {}), ...(show ? { hits: mine ?? chanceOf(shot), ...(mine !== null ? { hitsDone: true as const } : {}) } : {}),
+          ...(holds(other) ? { other: resultOf(other) ?? chanceOf(other), ...(resultOf(other) !== null ? { otherDone: true as const } : {}) } : {}),
+          line: middle, lines: back ? lines.map((l) => ({ ...l, over: 0.5 })) : lines, ...(back || strokes !== null ? { scoreDone: true as const } : {}) };
+      }) };
     }) });
   }
 
@@ -924,6 +1018,6 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
       : m.kind === "headToHead" ? done[m.scoreRound ?? m.round] : r === null ? tripDone || (m.kind === "yesNo" && m.chance === 1) : done[r];
     const current = spanRounds ? spanRounds.includes(today) : r === today;
     const dayDone = m.kind === "headToHead" && m.day !== undefined && (byDay.get(m.day) ?? []).every((x) => done[x]);
-    return { ...m, ...(current ? { current: true } : {}), ...(decided ? { done: true } : {}), ...(m.kind === "headToHead" && tripDone ? { tripDone: true } : {}), ...(dayDone ? { dayDone: true } : {}) };
+    return { ...m, ...(current ? { current: true } : {}), ...(decided && !m.waiting ? { done: true } : {}), ...(m.kind === "headToHead" && tripDone ? { tripDone: true } : {}), ...(dayDone ? { dayDone: true } : {}) };
   });
 }

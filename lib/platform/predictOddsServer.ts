@@ -13,8 +13,9 @@ import { predictStamp, runPredictServer, SERVER_SIMS, shortStamp } from "@/lib/p
 import { roundsDone, type Market } from "@/lib/platform/predictBets";
 import { daySettled } from "@/lib/platform/predictResults";
 import { todaysTripRounds } from "@/lib/platform/tripScoring";
-import { headlineKeys, poolByKey, poolsFor } from "@/lib/platform/predictPools";
+import { headlineKeys, matchupPrices, poolByKey, poolsFor } from "@/lib/platform/predictPools";
 import { alignBook, heldKeys } from "@/lib/platform/predictPicks";
+import { predictMatchChances } from "@/lib/platform/tripCard";
 import { modelPrice } from "@/lib/platform/predictMarket";
 import { loadPredictProfiles, newestRoundDates } from "@/lib/platform/predictProfilesServer";
 import { changeWallets, lastRealPrices, recordCandles, savedModelVersion, serverOdds, tripWallets, upToDate, REAL_MOVE } from "@/lib/platform/predictBookServer";
@@ -173,6 +174,11 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
   for (let i = 0; i < before.length; i += 400) { const e = await recordCandles(tripId, before.slice(i, i + 400)); if (e) errors.push(`before: ${e}`); }
   const after = changed.map((r) => ({ ...r, volume: REAL_MOVE }));
   for (let i = 0; i < after.length; i += 400) { const e = await recordCandles(tripId, after.slice(i, i + 400)); if (e) errors.push(`after: ${e}`); }
+  // Head To Head's charts (owner 2026-12-29): each matchup's one chart line, when it moved a full point or more. Kept apart
+  // from `changed`, so matchups never set off price alerts (Biggest Movers leaves them out too, in loadMovers).
+  const matchups = matchupPrices(markets).map((r) => ({ key: r.key, outcome: r.outcome, price: Math.round(modelPrice(r.chance) * 10000) / 10000, volume: REAL_MOVE }))
+    .filter((r) => { const was = last.get(`${r.key}#${r.outcome}`); return was === undefined || Math.abs(was - r.price) >= 0.01; });
+  for (let i = 0; i < matchups.length; i += 400) { const e = await recordCandles(tripId, matchups.slice(i, i + 400)); if (e) errors.push(`matchups: ${e}`); }
   // The notifications a price move sets off (Predict notifications Part 2, owner 2026-12-21), after the reply; only when
   // something changed. Not on a model update above (a one-time shift, not a move). `round` = the live round, if any.
   if (changed.length) pushPredictMoves({ trip: view.trip, pools: markets.flatMap(poolsFor), changed, round: live?.roundNumber ?? null });
@@ -184,7 +190,7 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
     pushPredictResults({ trip: view.trip, oldPools: kept ? kept.markets.flatMap(poolsFor) : null, pools: markets.flatMap(poolsFor), wallets: walletsBefore?.map((w) => ({ ...w, book: alignBook(w.book, odds.pools, odds.h2h) })) ?? null, daySettled: settled });
   }
   // One log line with everything needed to see what happened (owner 2026-12-07: charts / movers not showing).
-  return `${reuse ? "odds unchanged" : "odds worked out"}; recorded ${changed.length} changed prices (${fresh.length} prices, ${last.size} saved before, ${before.length} befores, midnight ${morningSaved}${morningNote})${errors.length ? ` ERRORS: ${errors.slice(0, 3).join(" | ")}` : ""}`;
+  return `${reuse ? "odds unchanged" : "odds worked out"}; recorded ${changed.length} changed prices and ${matchups.length} matchups (${fresh.length} prices, ${last.size} saved before, ${before.length} befores, midnight ${morningSaved}${morningNote})${errors.length ? ` ERRORS: ${errors.slice(0, 3).join(" | ")}` : ""}`;
 }
 
 /** The trip's saved odds snapshot (null = none yet, or the table isn't set up: supabase/golf_trip_predict_odds.sql). */
@@ -213,7 +219,7 @@ async function saveOddsSnapshot(tripId: string, stamp: string, markets: Market[]
   const team = teamMarket ? poolsFor(teamMarket)[0] : null;
   // `expected` (owner 2026-12-21): each team's average final points, for PROJECTED on the team box and My Trips cards.
   const expected = teamMarket?.kind === "outcomes" ? teamMarket.expected : undefined;
-  const withTeam = { ...row, team: team ? { outcomes: team.outcomes, chances: team.chances, ...(expected ? { expected } : {}) } : null };
+  const withTeam = { ...row, team: team ? { outcomes: team.outcomes, chances: team.chances, matches: predictMatchChances(markets), ...(expected ? { expected } : {}) } : null };
   let { error } = await createSupabaseServiceRoleClient().from("golf_trip_predict_odds").upsert(withTeam);
   // The team column isn't added yet (supabase/golf_trip_predict_odds.sql): save without it.
   if (error && ["42703", "PGRST204"].includes(error.code ?? "")) ({ error } = await createSupabaseServiceRoleClient().from("golf_trip_predict_odds").upsert(row));

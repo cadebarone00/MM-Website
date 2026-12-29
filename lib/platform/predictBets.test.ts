@@ -29,8 +29,8 @@ const get = <K extends Market["kind"]>(markets: Market[], bet: string) => market
 const best = (xs: { id: string; chance: number }[]) => xs.reduce((a, b) => (b.chance > a.chance ? b : a)).id;
 const sum = (xs: { chance: number }[]) => xs.reduce((a, x) => a + x.chance, 0);
 
-test("33 bets in 4 tabs; team bets aren't offered for individual-only trips", () => {
-  assert.equal(BETS.length, 33);
+test("35 bets in 4 tabs; team bets aren't offered for individual-only trips", () => {
+  assert.equal(BETS.length, 35);
   assert.equal(betAllowed("teamWinner", false), false);
   assert.equal(betAllowed("birdies", false), true);
   const individual = priceTrip({ ...teamTrip, teamEvent: false, rounds: teamTrip.rounds.map((r) => ({ ...r, matches: [] })) }, 1500, 2);

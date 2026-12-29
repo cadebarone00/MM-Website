@@ -113,10 +113,12 @@ const courseExtra = (index: number, rating: number, slope: number, par: number, 
  * 1 year 0.5, 2 years 0.25, 4 years 0.06). A round with no date counts fully. `asOf`: when the odds are for (ms).
  */
 export const ROUND_HALF_LIFE_DAYS = 365;
-export function roundWeight(datePlayed: string | null | undefined, asOf: number = Date.now()): number {
+/** Trip rounds fade slower (owner 2026-12-29): half every 3 years, so how someone plays on trips isn't forgotten after one. */
+export const TRIP_HALF_LIFE_DAYS = 3 * 365;
+export function roundWeight(datePlayed: string | null | undefined, asOf: number = Date.now(), halfLifeDays = ROUND_HALF_LIFE_DAYS): number {
   const at = typeof datePlayed === "string" ? Date.parse(`${datePlayed.slice(0, 10)}T12:00:00Z`) : NaN;
   if (!Number.isFinite(at)) return 1;
-  return 0.5 ** (Math.max(0, (asOf - at) / 86_400_000) / ROUND_HALF_LIFE_DAYS);
+  return 0.5 ** (Math.max(0, (asOf - at) / 86_400_000) / halfLifeDays);
 }
 
 /**
@@ -152,7 +154,7 @@ export interface WeightFocus { course?: CourseKey | null; tripId?: string | null
 /** A round's weight: its age, times SAME_COURSE_WEIGHT when it was at the course, times TRIP_ROUND_WEIGHT when on this trip
  *  (PAST_TRIP_WEIGHT when on an earlier one). */
 export function roundWeightAt(round: ProfileHistoryRound, asOf: number, focus?: WeightFocus | null): number {
-  return roundWeight(round.datePlayed, asOf) * (sameCourse(round, focus?.course) ? SAME_COURSE_WEIGHT : 1)
+  return roundWeight(round.datePlayed, asOf, TRIP_SOURCES.has(round.source) ? TRIP_HALF_LIFE_DAYS : ROUND_HALF_LIFE_DAYS) * (sameCourse(round, focus?.course) ? SAME_COURSE_WEIGHT : 1)
     * (focus?.tripId && round.tripId === focus.tripId ? TRIP_ROUND_WEIGHT : TRIP_SOURCES.has(round.source) ? PAST_TRIP_WEIGHT : 1);
 }
 
@@ -228,6 +230,32 @@ export function buildPlayerModel(id: string, name: string, rounds: ProfileHistor
     blowUpChance = clamp((blownW + BLOW_UP_CHANCE * BLOW_UP_PRIOR_ROUNDS) / (W + BLOW_UP_PRIOR_ROUNDS), 0.02, 0.3);
   }
   return { id, name, byPar, daySd, holes: weightedHoles, handicapIndex: index, courseExtra: historyExtra * weightedHoles / (weightedHoles + PRIOR_HOLES), blowUpChance };
+}
+
+/**
+ * Rookies are pulled toward the group (owner 2026-12-29): good scores at home may not hold up on a trip. A player with no
+ * trip rounds keeps ROOKIE_GAP_KEPT of the gap between them and the trip's average player, rising evenly to all of it at
+ * ROOKIE_ROUNDS trip rounds (9 holes = half a round). Both ways: a rookie with bad scores is pulled up.
+ */
+export const ROOKIE_GAP_KEPT = 0.5;
+export const ROOKIE_ROUNDS = 6;
+export function rookieGapKept(rounds: Pick<ProfileHistoryRound, "source" | "holesPlayed">[]): number {
+  const played = rounds.reduce((a, r) => a + (TRIP_SOURCES.has(r.source) ? r.holesPlayed / 18 : 0), 0);
+  return ROOKIE_GAP_KEPT + (1 - ROOKIE_GAP_KEPT) * Math.min(1, played / ROOKIE_ROUNDS);
+}
+/** Strokes per hole to add to each player's profile for the rookie rule (0 = not a rookie). `net`: the gap is measured
+ *  after handicap, or a high handicap would be pulled toward the group and still get every stroke. */
+export function rookieShifts(players: { model: PlayerModel; rounds: ProfileHistoryRound[] }[], net = false): number[] {
+  const usual = players.map(({ model: m }) => (4 * mean(m.byPar[3]) + 10 * mean(m.byPar[4]) + 4 * mean(m.byPar[5])) / 18 - (m.courseExtra ?? 0) - (net ? (m.handicapIndex ?? 0) / 18 : 0));
+  const group = usual.reduce((a, b) => a + b, 0) / (usual.length || 1);
+  return players.map((p, i) => (1 - rookieGapKept(p.rounds)) * (group - usual[i]));
+}
+/** The profile moved by `perHole` strokes on every hole. */
+export function shifted(model: PlayerModel, perHole: number): PlayerModel {
+  if (Math.abs(perHole) < 1e-9) return model;
+  const byPar = { ...model.byPar };
+  for (const par of [3, 4, 5] as const) byPar[par] = tiltTo(model.byPar[par], mean(model.byPar[par]) + perHole);
+  return { ...model, byPar };
 }
 
 /**

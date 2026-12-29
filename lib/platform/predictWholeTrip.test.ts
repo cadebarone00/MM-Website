@@ -15,19 +15,26 @@ import type { Market, TripSetup } from "./predictBets";
  */
 const PAR = [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5], names = ["Hal", "Ace", "Flo", "Bo", "Gus", "Cy", "Ed", "Di"], hc = [18, 2, 8, 6, 14, 9, 5, 12];
 const course = { par: PAR, rating: 72, slope: 120 };
-type Trip = { at: (holes: number) => TripSetup; cards: Record<string, number[]>[]; net: boolean };
+const FAIRWAYS = [2, 9, 13];
+type Taps = { fairways: (0 | 1 | null)[]; greens: (0 | 1 | null)[]; putts: (number | null)[] };
+type Trip = { taps: Record<string, Taps>[]; at: (holes: number) => TripSetup; cards: Record<string, number[]>[]; net: boolean };
 function pretendTrip(seed0: number, net: boolean): Trip {
   let seed = seed0 * 7919;
   const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
   const score = (h: number, par: number) => { const r = rnd(), over = h / 60; return Math.max(2, par + (r < 0.12 ? -1 : r < 0.6 - over ? 0 : r < 0.92 - over / 3 ? 1 : 2)); };
   const one = (o: number) => [0, 1, 2, 3].map((i) => ({ left: [names[i]], right: [names[4 + (i + o) % 4]], points: 1, nassau: false }));
-  const rounds = [{ course, day: 1, matches: one(0) }, { course, day: 2, matches: one(1) }, { course, day: 2, matches: one(2) }];
+  const rounds = [{ course, day: 1, matches: one(0), fairwayHoles: FAIRWAYS }, { course, day: 2, matches: one(1), fairwayHoles: FAIRWAYS }, { course, day: 2, matches: one(2), fairwayHoles: FAIRWAYS }];
   const cards = rounds.map(() => Object.fromEntries(names.map((n, i) => [n, PAR.map((p) => score(hc[i], p))])));
-  return { cards, net, at: (holes) => {
+  // What everyone tapped, their own way (never the same as "par or better"). Gus never taps anything in Round 1; Ed skips the green on 3.
+  const taps = rounds.map((_, r) => Object.fromEntries(names.map((n): [string, Taps] => { const none = n === "Gus" && r === 0;
+    return [n, { fairways: PAR.map((p) => (none || p === 3 ? null : rnd() < 0.5 ? 1 : 0)), greens: PAR.map((_, h) => { const hit = rnd() < 0.4 ? 1 : 0; return none || (n === "Ed" && r === 0 && h === 2) ? null : hit; }), putts: PAR.map(() => (none ? null : 1 + Math.floor(rnd() * 3))) }]; })));
+  return { cards, net, taps, at: (holes) => {
     const list = names.map((name, i) => ({ id: name, name, team: (i < 4 ? 0 : 1) as 0 | 1, rounds: [], handicapIndex: hc[i] }));
     // The trip's data can list the players in another order each time: it must not matter.
     const players = holes % 2 ? [...list].reverse() : [...list.slice(3), ...list.slice(0, 3)];
-    const live = { holes: Object.fromEntries(names.map((n) => [n, rounds.map((_, r) => PAR.map((_, h) => (r * 18 + h < holes ? cards[r][n][h] : null)))])) };
+    const live = { holes: Object.fromEntries(names.map((n) => [n, rounds.map((_, r) => PAR.map((_, h) => (r * 18 + h < holes ? cards[r][n][h] : null)))])),
+      cards: Object.fromEntries(names.map((n) => [n, rounds.map((_, r) => { const seen = <T,>(list: T[]) => list.map((x, h) => (r * 18 + h < holes ? x : null));
+        return { fairways: seen(taps[r][n].fairways), greens: seen(taps[r][n].greens), putts: seen(taps[r][n].putts), start: 1, started: r * 18 < holes, closed: (r + 1) * 18 <= holes }; })])) };
     return { players, teamNames: ["Maroon", "White"], teamEvent: true, net, rounds, currentRound: Math.min(2, Math.floor(holes / 18)), ...(holes ? { live } : {}) };
   } };
 }
@@ -91,10 +98,38 @@ for (const net of [false, true]) test(`a whole ${net ? "net" : "gross"} trip: ev
     else if (parts[0] === "headToHead") {
       checked++;
       const rs = parts[1] === "trip" ? [0, 1, 2] : parts[1] === "day2" ? [1, 2] : [Number(parts[1].slice(5)) - 1];
-      const at = (n: string) => total(n, rs) - strokes(n, rs.length), covers = at(parts[3]) - at(parts[2]) + Number(parts[4]) > 0;
-      right(p, (p.outcome === 0) === covers);
+      const at = (n: string) => total(n, rs) - strokes(n, rs.length), ahead = at(parts[3]) - at(parts[2]);
+      // The winner bet is [first player, Tie, second player], on strokes.
+      if (parts[4] === "win") right(p, p.outcome === (ahead > 0 ? 0 : ahead < 0 ? 2 : 1));
+      else right(p, (p.outcome === 0) === (ahead + Number(parts[4]) > 0));
     }
   }
+  // Hole Bets, Player Points and the stat lines, from the taps and the cards (owner 2026-12-29).
+  const back = (p: Position) => assert.ok(Math.abs(pays(p) - p.paid) < 1e-6, `${p.key} should give the coins back`);
+  const points = (n: string) => trip.cards.reduce((sum, card, r) => {
+    const i = names.indexOf(n), rival = i < 4 ? names[4 + (i + r) % 4] : names[(i - 4 - r + 8) % 4];
+    let up = 0; for (let h = 0; h < 18; h++) up += Math.sign(card[rival][h] - card[n][h]);
+    return sum + (Math.sign(up) + 1) / 2;
+  }, 0);
+  const seen = { fw: 0, gr: 0, sc: 0, points: 0, stats: 0, back: 0 };
+  for (const p of done) {
+    const parts = p.key.split(":"), n = parts[3];
+    if (parts[0] === "holeBets") {
+      const h = Number(parts[2]) - 1, type = parts[3] as "fw" | "gr" | "sc", who = parts[4], tapped = type === "fw" ? trip.taps[0][who].fairways[h] : trip.taps[0][who].greens[h];
+      seen[type]++;
+      if (type === "sc") right(p, (p.outcome === 0) === trip.cards[0][who][h] > Number(parts[5]));
+      else if (tapped === null) { seen.back++; back(p); } else right(p, (p.outcome === 0) === (tapped === 1));
+      assert.ok(type === "gr" ? PAR[h] === 3 : type === "fw" ? FAIRWAYS.includes(h + 1) : PAR[h] === 3 || FAIRWAYS.includes(h + 1), `${p.key} is one of the round's holes`);
+    } else if (parts[0] === "playerPoints" && !net) {
+      seen.points++; assert.equal(Number(parts[3]) % 1, 0.5, "always .5");
+      if (points(parts[2]) === Number(parts[3])) { seen.back++; back(p); } else right(p, (p.outcome === 0) === points(parts[2]) > Number(parts[3]));
+    } else if (parts[0] === "roundStats" && /^\d+$/.test(parts[1]) && parts[2] === "gir" && parts.length === 5) {
+      const greens = trip.taps[Number(parts[1])][n].greens, hit = greens.filter((x) => x === 1).length, blank = greens.filter((x) => x === null).length, line = Number(parts[4]);
+      seen.stats++;
+      if (hit > line || hit + blank < line) right(p, (p.outcome === 0) === hit > line); else { seen.back++; back(p); }
+    }
+  }
+  assert.ok(seen.fw >= 48 && seen.gr >= 48 && seen.sc > 100 && (net || seen.points > 20) && seen.stats > 100 && seen.back > 10, JSON.stringify(seen));
   assert.ok(checked > 1000, `${checked} results checked against the cards`);
 });
 

@@ -1,6 +1,9 @@
 import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { applyTrade, freshBook, grantedCoins, importTo, parseBook, ROUND_BONUS, roundsStarted, tradeOn, type Book, type Trade, type Wallet, type WalletStore } from "./predictBook";
+import type { SavedGolfTrip } from "./golfTripCreate";
+import { holeKeyParts, withLocks } from "./predictHoles";
+import { isParlayKey } from "./predictParlay";
 import { MODEL_KEY, moversFrom, MOVER_WINDOW_MS, newestPrices, sparkSteps, type CandleRow, type Mover } from "./predictMovers";
 import { modelPrice, OLD_APP_MARKET, poolChances, volumeFrom } from "./predictMarket";
 import type { Market } from "./predictBets";
@@ -130,6 +133,43 @@ export async function loadServerOdds(tripId: string): Promise<ServerOdds | null>
   if (oddsKept.size >= 5) oddsKept.delete(oddsKept.keys().next().value!);
   oddsKept.set(tripId, { at: saved.computed_at ?? at, odds });
   return odds;
+}
+
+/** Does this trade touch a hole's bet? (A parlay being sold: its legs are on the wallet, so it's taken as yes.) */
+export const touchesHoles = (trade: Trade): boolean => trade.kind === "parlay" ? trade.legs.some((l) => l.key.startsWith("holeBets:")) : trade.kind !== "settle" && (trade.key.startsWith("holeBets:") || isParlayKey(trade.key));
+/**
+ * The odds with Hole Bets locked by the scorecards as they are this moment (owner 2026-12-29): the saved odds can be a minute
+ * behind, and nobody may bet on a hole a player is about to play. Null = the scores couldn't be read (the bet waits).
+ */
+export async function withLiveLocks(trip: SavedGolfTrip, odds: ServerOdds): Promise<ServerOdds | null> {
+  const wanted = new Set([...odds.pools.keys()].flatMap((k) => holeKeyParts(k)?.round ?? []));
+  if (!wanted.size) return odds;
+  const db = createSupabaseServiceRoleClient();
+  const { data: rounds, error } = await db.from("golf_trip_rounds").select("id, round_number").eq("golf_trip_id", trip.trip.id).order("round_number");
+  if (error || !rounds) return null;
+  // A round's place in the odds is its place in the trip's rounds, in order.
+  const place = new Map((rounds as { id: string }[]).flatMap((r, i) => (wanted.has(i) ? [[r.id, i] as const] : [])));
+  const groups = await db.from("scoring_groups").select("*").eq("source", "trip").in("golf_trip_round_id", [...place.keys()]);
+  if (groups.error) return null;
+  const list = (groups.data ?? []) as { id: string; golf_trip_round_id: string; start_hole?: number; started_at?: string | null }[];
+  if (!list.length) return odds;
+  const ids = list.map((g) => g.id);
+  const [players, entries] = await Promise.all([
+    db.from("scoring_group_players").select("*").in("group_id", ids),
+    // One read a group: a reply holds 1,000 rows at most.
+    Promise.all(ids.map((id) => db.from("hole_score_entries").select("group_id, scored_profile_id, hole, strokes").eq("group_id", id).not("strokes", "is", null))),
+  ]);
+  if (players.error || entries.some((e) => e.error)) return null;
+  const scores = entries.flatMap((e) => (e.data ?? []) as { group_id: string; scored_profile_id: string; hole: number; strokes: number }[]);
+  const nameOf = new Map(trip.members.flatMap((m) => (m.profileId ? [[m.profileId, m.displayName] as const] : [])));
+  const cards = new Map<string, { strokes: (number | null)[]; start: number; started: boolean; closed: boolean }>();
+  for (const p of (players.data ?? []) as { group_id: string; profile_id: string; submitted_at?: string | null; started_at?: string | null }[]) {
+    const group = list.find((g) => g.id === p.group_id)!, strokes: (number | null)[] = Array(18).fill(null);
+    // Anyone's entry for the player counts here: a score seen by the group is a score.
+    for (const e of scores) if (e.group_id === p.group_id && e.scored_profile_id === p.profile_id) strokes[e.hole - 1] = e.strokes;
+    cards.set(`${place.get(group.golf_trip_round_id)}:${nameOf.get(p.profile_id) ?? ""}`, { strokes, start: group.start_hole ?? 1, started: !!group.started_at || !!p.started_at, closed: !!p.submitted_at });
+  }
+  return { ...odds, pools: withLocks(odds.pools, (round, player) => cards.get(`${round}:${player}`) ?? null) };
 }
 
 type StatRounds = Parameters<typeof dueItems>[2];
@@ -293,7 +333,7 @@ export async function recentCandles(tripId: string, keys: string[], sinceMs: num
 export async function loadMovers(tripId: string, limit = 400): Promise<Mover[]> { // every tab's movers (the phone shows its tab's top 5)
   const since = new Date(Date.now() - MOVER_WINDOW_MS - 60 * 60_000).toISOString(); // an hour more, for the price just before
   const rows = await allRows<CandleRow>((from, to) => createSupabaseServiceRoleClient().from("golf_trip_predict_candles")
-    .select("bet_key, outcome, bucket, open, close, volume").eq("golf_trip_id", tripId).gt("volume", 0).gte("bucket", since).order("bucket", { ascending: true }).range(from, to), 50);
+    .select("bet_key, outcome, bucket, open, close, volume").eq("golf_trip_id", tripId).gt("volume", 0).not("bet_key", "like", "headToHead%").gte("bucket", since).order("bucket", { ascending: true }).range(from, to), 50);
   const marker = rows.filter((r) => r.bet_key === MODEL_KEY).pop();
   const movers = moversFrom(rows, Date.now(), marker ? Date.parse(marker.bucket) : 0).slice(0, limit);
   // The ticker's charts (the top 20) drawn like the bet page's line: every saved price, at even steps over the window.

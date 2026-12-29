@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { SavedGolfTrip } from "./golfTripCreate";
-import { acceptedMembers, memberState, membersForViewer } from "./golfTripMembers";
+import { acceptedMembers, memberState, membersForViewer, showsMemberPhoto } from "./golfTripMembers";
 
 type Member = SavedGolfTrip["members"][number];
 const m = (id: string, profileId: string | null, role: Member["role"], invitationStatus: string, email: string | null): Member =>
@@ -24,4 +24,12 @@ test("organizer / accepted / pending / declined are told apart; only accepted me
   assert.deepEqual(MEMBERS.map(memberState), ["organizer", "accepted", "pending", "declined"]);
   assert.deepEqual(acceptedMembers(MEMBERS).map((x) => x.id), ["cade", "john"]);
   assert.deepEqual(acceptedMembers([m("odd", null, "member", "accepted", null)]), [], "accepted without a profile (deleted account) isn't a player");
+});
+
+test("everyone on the trip sees a Private player's photo; the share link only shows Public ones", () => {
+  assert.equal(showsMemberPhoto("p-john", "private"), true);
+  assert.equal(showsMemberPhoto("p-john", null), true);
+  assert.equal(showsMemberPhoto("", "private"), false);
+  assert.equal(showsMemberPhoto("", null), false);
+  assert.equal(showsMemberPhoto("", "public"), true);
 });

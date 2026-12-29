@@ -78,6 +78,8 @@ export function namesIn(text: string, people: string[]): string[] {
  */
 export function legsConflict(a: LegInfo, b: LegInfo): boolean {
   if (a.key === b.key) return true;
-  if (a.scope === b.scope && a.names.some((n) => b.names.includes(n))) return true;
+  // A hole ("r1h7") is part of its round ("r1"): the same player's bets on two different holes are fine together.
+  const same = a.scope === b.scope || a.scope.startsWith(`${b.scope}h`) || b.scope.startsWith(`${a.scope}h`);
+  if (same && a.names.some((n) => b.names.includes(n))) return true;
   return a.card === b.card && (!a.names.length || !b.names.length);
 }

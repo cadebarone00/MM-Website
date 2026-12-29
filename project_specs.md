@@ -1,3 +1,5 @@
+- 2026-12-29 Predict Head To Head charts: the server now saves each matchup's prices (each player to win outright, and the Tie) when the odds change (round, day and trip; moves of a point or more), so its chart has a history. Matchups stay out of Biggest Movers and price alerts. History starts when this goes live; nothing earlier was saved (owner, Server + App; no SQL; website deploy first, then an app build).
+- 2026-12-29 Predict slider cards (Total Scores, 3-Putts and other over / under rows): tapping a player's row opens the pick page on that player and the line showing on the row (chart, name and slider), not always the first player. Title tap, price buttons and name taps unchanged (owner, App; no server change).
 - 2026-12-29 Predict prices come only from the odds model: no bet, buy or sell, moves a price (replaces "75/25 with fading" and slippage from 2026-12-04). Any size of bet fills at the price shown, and PnL stays 0 until the odds change (owner, App + Server).
 - 2026-12-24 Predict individual bets clean-up (owner, App): no Last Place box (it is Individual Finish's Last side). Individual Finish = winner / last for the trip, a two-round day and each round (Low Round / High Round), with Winning Margin and Top 3 Finish as parts of its pick page (Top 5 needs a new bet from the server). "Round Score" (lowest / highest) is gone as a box; Total Scores = each player's score line for the trip, day and round (Player Score Trip + Player Score). Total To Par and Total To Par Line are no longer offered. Front 9, Back 9 and Round Of The Trip moved to Props. Head To Head stays in Individual. Individual tab order: Individual Finish, Points Earned, Total Scores, Head To Head.
 - 2026-12-24 Two rounds in one day: after I submit my morning card the trip moves me to the afternoon round (Start Round, scorecard, golf box, Live Activity); the organizer can turn the afternoon round on from Live Round settings while still playing; the recap still shows the round I just finished. Predict's Biggest Winner of the Day now sends when the day's last round is settled, not at 9 PM (owner, Server + App).
@@ -33,7 +35,52 @@
 - 2026-12-20 Trip scoring sheet shows each hole's yards (from the round's course and tee) on the hole header and the Scorecard tab.
 - **Home round card: smaller course and tee time (owner 2026-12-20, App):** 24 to 19 points.
 
-## Predict: every bet that can have a last / fewest side has one (owner 2026-12-29) — BUILT 2026-12-29 (uncommitted; not phone-checked; no SQL; website deploy first, then an app build)
+## Predict: Head To Head and Matches look and work like Team Winner (owner 2026-12-29) — APPROVED + BUILT 2026-12-29 (on branch cam/predict-model-prices, not phone-checked; no SQL; website deploy first, then an app build)
+**Side:** App + Server (the Tie bet)
+
+**Rule (owner):** match bets are always settled by match play (holes), never strokes. Head To Head is always stroke play.
+
+**What it does / who uses it:** trip members on Predict. Head To Head and each match use Team Winner's box and pick page, without the Points column and without Points Total.
+
+**The box (main screen):** two rows, each name with its % bar and price pill, in Team Winner's style.
+- **Match:** the two sides (team colour, players' names) and a Halved row. Ends By and Team Score move off the box into the pick page.
+- **Head To Head:** the two player drop-downs stay on top, then a row for each player and a Tie row, at the trip's odds. The Round / Day / Trip switch moves into the pick page as its tabs. The spread wheel moves into the pick page.
+
+**The pick page (under the chart):**
+1. **Table:** Spread and Moneyline columns, a row per side. A match also has a Halved row, and a Head To Head a Tie row (Moneyline only).
+2. **Spread part:** the bet in words that follow the wheel (two players: "Collin Ross wins by 2.5 strokes"; a match: "Maroon wins by 1.5 holes"), the wheel, then Yes | No.
+3. **Match only, under that:** Ends By, then Team Score, as rows that open. Nothing you can bet on today goes away.
+
+**Chart:** a match keeps its three lines (side, Halved, side). Head To Head shows each player's chance of winning outright, and the Tie.
+
+**Prices used:** a match's Moneyline is its winner bet, its Spread the margin lines the server already prices. A Head To Head's Moneyline is a new three-way bet, [player, Tie, player] ("headToHead:round2:Ace:Bo:win"), for the round, day and trip. A tie pays the Tie and nobody else. You can't back your opponent; anyone can bet the Tie. Held bets on a past round or day still pay.
+
+**Until the website update is live:** the app has no Tie row, and each player's Moneyline uses their half-stroke spread line (the same bet: win outright).
+
+**Data / services:** no SQL, no new bet id. The saved odds carry three more numbers per matchup. Spreads already placed are untouched.
+
+**Done looks like:** both boxes and pages match Team Winner minus Points; every price equals the one shown today for the same bet; a bet from each column lands on Slips correctly; decided and locked bets show as they do on Team Winner; tests cover the Moneyline / Spread mapping; app tests and type check pass; owner checks it on the phone.
+
+## Predict Props: Non Pars and Stats cards (owner 2026-12-29) — APPROVED + BUILT 2026-12-29 (on branch cam/predict-model-prices, not phone-checked; needs an app build)
+**Side:** App
+
+**What it does / who uses it:** trip members on Predict → Props see fewer cards. The birdie, double and stat cards become two; every bet, price and payout stays the same.
+
+1. **Non Pars** = Birdies + Doubles Or Worse.
+2. **Stats** = Greens + Putts + Fairways + 3-Putts (its trip, day and round cards joined, like every other bet).
+3. **Pick page (the slide-up with the chart):** a switch at the very top, under the title and above the chart: **Birdies | Doubles** on Non Pars, **Greens | Putts | Fairways | 3-Putts** on Stats. Picking one swaps the chart, the coins bet, Trip / Day / Round and everything under it to that bet. Switching keeps the period you were on (Day 2 stays Day 2) when that bet has it.
+4. **Card on the Props screen:** the same switch under the card's title, then that bet's Most | Fewest and its top 3 players, as today. The pick page opens on the option the card was showing.
+5. **Options with no bets** (a stat the trip doesn't track) are left out; with one left there is no switch.
+6. **Biggest Movers and notifications** open the right card on the right option.
+7. **Props order:** Non Pars, Stats, Front 9, Back 9, Round Of The Trip, Hole In One.
+
+**Look (owner):** the same box, rows and Trip / Day / Round tabs as every other Predict card.
+
+**Data / services:** none. No SQL, no server change, no change to bet ids, so open bets and Slips are untouched. Needs an app build.
+
+**Done looks like:** Props shows one Non Pars and one Stats card; each option shows the same players and prices as its old card; a bet placed from each option lands on Slips under its usual name; tests cover the grouping and which option opens; app tests and type check pass; owner checks it on the phone.
+
+## Predict: every bet that can have a last / fewest side has one (owner 2026-12-29) — BUILT 2026-12-29 (on branch cam/predict-model-prices; not phone-checked; no SQL; website deploy first, then an app build)
 **Side:** App + Server
 
 Owner: "look for other bets and if there could be a last/least then add it as well." All bets were checked; two were missing the other side.
@@ -48,6 +95,71 @@ Owner: "look for other bets and if there could be a last/least then add it as we
 **How:** Bottom 3's odds ride on the Top 3 bet (`bottom` on `topThree`), with their own pools (`bottomThree:<player>`), not a new bet id: installed apps crash on a bet id they don't know. `MODEL_VERSION` 10 makes the server refresh every trip's odds.
 
 **Note:** the "bets switch players" bug on Points Earned is fixed by the section "every bet keeps its pick"; the two go live together.
+
+## Predict: two new bets, Player Points and Hole Bets (owner 2026-12-29) — APPROVED + BUILT 2026-12-29 (on branch cam/predict-model-prices; not live; not checked on a phone; no SQL; website deploy first, then an app build)
+**Side:** App + Server
+
+**0. Fix first: greens and fairways bets use what was tapped in.** Today a played hole counts as a green and a fairway hit when the score was par or better, and putts are guessed too (`statSamples`, `lib/platform/predictStats.ts`), even though the scorecard saves the real Hit / Miss and putts. So the current Greens, Fairways and Putts bets can pay the wrong side. They will use the real entries. A finished round with some holes left blank for a stat: that player's bets on it are refunded.
+
+**1. Player Points (trip).** Over / under on the match points each player earns on the trip, under Points Earned next to Most | Fewest. Lines always end in .5 (owner 2026-12-29). When matches can be halved a player can land exactly on the line: that is a tie and the stake comes back, like every other tie. Team trips only. Pays when every match is finished.
+
+**2. Hole Bets (one round).** Predict shows the holes (owner 2026-12-29); the bettor taps a hole, then a player:
+- **3 random par 4s or 5s each round: Fairway,** Hit | Miss. The same 3 holes for everyone on the trip. They are drawn once per round and never change after that.
+- **The round's par 3s: Green,** Hit | Miss, meaning on the green in regulation, as the scorecard records it.
+- **Score** on any of those holes: over / under, opening on the line nearest 50 / 50 (4.5 on most par 4s), with the lines around it.
+
+**Odds:** from the same model as the other bets: the player's own scoring by par, the hole's difficulty, their fairway and green rates, the course, the weather and today's form.
+
+**Rules**
+- Offered for the current round, or the next one when none is being played. Only when the player plays their own ball. Fairway and Green only when the round has stats on.
+- **Locks 3 holes ahead (owner 2026-12-29):** a player's bets on a hole lock, for buying and selling, as soon as they have a score on any of the 3 holes they play before it (or on it, or after it). Hole 10 locks once 7, 8 or 9 is in. It goes by the order they play, so a back nine start works too. A hole that is their first of the day locks when their round starts. The server checks this, not the phone.
+- **Pays** when that hole is entered. A corrected score before the round is submitted does not take coins back.
+- **Refund** when the round is submitted with that hole's score, fairway or green left blank.
+- No betting on yourself to miss, or to go over on score.
+- Works in parlays, but not two bets on the same player's same hole.
+
+**Installed apps:** they crash on a bet they don't know. The server sends the new bets only to an app that says it can show them.
+
+**Size:** the odds are saved as one short row per player and hole, not as thousands of separate bets, so Predict doesn't load slower. No price charts for Hole Bets.
+
+**Needs:** website deploy first, then an app build. No SQL expected.
+
+**Done looks like:** tests for each rule (closing, paying, refunds, yourself, old apps), the pretend whole trips cover both new bets, all related tests and both typechecks pass, and the owner checks it on a phone.
+
+## Predict: closer matches, and past points count for Points Earned (owner 2026-12-29) — APPROVED + BUILT 2026-12-29 (on branch cam/predict-model-prices; not live; no SQL; website deploy)
+**Side:** Server
+
+**Why:** every 2025 and 2026 fourball and singles match was replayed with only the trip scores known before it. The average margin was 2.4 holes and the model said 3.2; 13% were won by 5 or more and the model said 25%. Points earned only partly follow scoring (0.47, where 1 is perfect), and last trip's points predicted the next trip's (0.62) better than last trip's scoring did (0.45). It is a small sample: 39 matches, 14 trip-to-trip comparisons.
+
+1. **Closer matches:** in a match only half of the skill gap between its players counts (after handicap in a net match). Moves match winners, margins, Largest Match Margin, team points and Points Earned. Individual scores and their day-to-day swing do not change: the owner wants the volatility.
+2. **Past points: TURNED OFF (owner 2026-12-29: "nudge off")**, `PAST_POINTS_ON` in `lib/platform/predictMatchPlay.ts`. In a fairer test it did not help (error 0.209 with it, 0.206 without). Test it again after the 2027 trip. How it works when on: a small nudge on the Points Earned bets only (Most and Fewest; trip, day and round). A player's edge = points won minus points the odds expected, divided by (matches + 30), so 11 matches keep about a quarter. A finished match never moves.
+3. Edges are stored in `lib/platform/predictMatchPlay.ts` and made by `scripts/replay-past-matches.ts`. Run it again after each Maroon Masters. Players without past Maroon Masters matches have none.
+
+4. **The My Trips card shows Predict's own numbers** (owner: "card vs predict should literally be the same number"). The team bar already did; now each match does too. Predict's match odds are saved next to its Team Winner odds, and the card reads those. The card's own math only fills in a match Predict hasn't priced yet.
+
+**Replay with the new rules:** average margin 2.9 (was 3.2, real 2.4), won by 5 or more 21% (was 25%, real 13%), winner error 0.206 (was 0.212, lower is better).
+
+**Not covered:** alternate shot (the shared ball's scores weren't saved) and past points from other golf trips. No SQL, no app build.
+
+**Done looks like:** tests for each rule, the trip card still agrees with Predict, scoring odds unchanged, and the replay run again with before / after numbers.
+
+## Predict: rookies are pulled toward the group, trip rounds fade slower (owner 2026-12-29) — APPROVED + BUILT 2026-12-29 (on branch cam/predict-model-prices; tests pass; not live; no SQL; website deploy)
+**Side:** Server
+
+Owner: a rookie with good casual scores showed 41% to win, while a player who won the trip twice and came 3rd once showed 7%.
+
+1. **Rookies:** the model counts half of the gap between a player and the trip's group average until they have trip rounds. It rises evenly to the full gap at 6 trip rounds (any golf trip, Maroon Masters or trip added in History; 9 holes = half a round). It works both ways: a rookie with bad scores is pulled up.
+2. **Net trips:** the gap is measured after handicap. Otherwise a high-handicap rookie would be pulled toward the group and still get all their strokes.
+3. **Trip rounds fade slower:** they lose half their weight every 3 years (casual rounds: 1 year). They still count 2x, this trip's 3x, same course 3x.
+4. **No bonus for past wins:** those scores are already counted.
+
+Scoring odds only; greens, fairways and putts rates get the slower fade but not the rookie rule. No SQL, no app build. Goes live with the other Predict changes.
+
+**Done looks like:** tests for each rule, a check against the real 2024-2026 scorecards, and before / after odds for a sample trip.
+
+**Checked against the 2024-2026 scorecards:** only 14% to 30% of the gap seen in a player's 1 to 3 rounds held up in their other rounds that year, so pulling small records toward the group is right. The slower fade is not proven: guessing 2026 from 2024 + 2025 (6 players) was off by 2.2 strokes a round at 3 years and 2.1 at 1 year, too close and too few to call. Casual rounds aren't in those files, so a rookie's casual scores couldn't be tested. Look at both again after the 2027 trip.
+
+The trip card's match odds use the same rookie rule (`buildTripCardModels`).
 
 ## Predict: past trips count more in the odds (owner 2026-12-29) — BUILT 2026-12-29 (not live; no SQL; website deploy)
 **Side:** Server
@@ -90,7 +202,7 @@ Example (8 players, 3 rounds, everyone the same at home): a player 6 strokes bet
 
 **Done looks like:** the pretend trips become permanent tests, run on several random trips: 0 bets change pick, 0 go unpaid, 0 pay the wrong pick, and my PnL equals the leaderboard at every checkpoint. Tests cover each bug above. All Predict tests and both typechecks pass, and the owner checks it on a phone.
 
-## Predict: prices come only from the model, bets don't move them (owner 2026-12-29) — APPROVED + BUILT 2026-12-29 (uncommitted; tests pass; needs a website deploy first, then an app build; not phone-checked; no SQL)
+## Predict: prices come only from the model, bets don't move them (owner 2026-12-29) — APPROVED + BUILT 2026-12-29 (on branch cam/predict-model-prices; tests pass; needs a website deploy first, then an app build; not phone-checked; no SQL)
 **Side:** App + Server (the website's Predict page uses the same shared code, so it follows)
 
 **The problem (owner):** a big bet before the trip buys at a price pushed up by the bet itself, then the price fades back to the model, so the bet shows a big loss when nothing changed. Worked out with today's code, 8-player trip, 1,000 coins on a 20% underdog: average price paid 35¢, price shown right after 40¢, back to 20¢ once the push fades = **-436 PnL** with no golf played.
@@ -5599,7 +5711,7 @@ Three tabs in Predict, each bet a card; *(team)* = only for trips with a team co
 ## Player public trip profile — profile photo (2026-10-15)
 
 - The pop-up you get by tapping a player on a trip leaderboard shows their **profile photo** on the left of the header (above the line), with "Player public trip profile" + their name to its right. No photo → their initials in the same circle.
-- Photos come from Settings → Profile photo (`profiles.avatar_path`, `supabase/profile_photos.sql`). Same privacy rule as the profile page: you always see your own; someone else's only if their profile is Public.
+- Photos come from Settings → Profile photo (`profiles.avatar_path`, `supabase/profile_photos.sql`). Same rule as the profile page: everyone on the trip sees everyone's photo, Private profiles too (owner 2026-10-26 for the profile page; the trip follows it since 2026-12-29). People watching by share link still only see photos of Public profiles.
 - Real saved trips only; sample/dev trips show initials. Until `profile_photos.sql` (and `player_rounds.sql`) are run, everyone shows initials.
 - Not included: forcing a face in the photo (dropped by the owner 2026-10-15).
 

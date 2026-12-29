@@ -1,9 +1,9 @@
-import type { TripSetup } from "./predictBets";
+import type { Market, TripSetup } from "./predictBets";
 import { roundProjection } from "./predictWinOdds";
 import { tripSetupFromSaved, type SavedTripPredictInput } from "./predictFromSaved";
 import { predictSettingsFrom } from "./tripHome";
 import { tripSchedule } from "./tripScheduleView";
-import { cardOdds, type Chances } from "./tripCardOdds";
+import { buildTripCardModels, cardOdds, type Chances } from "./tripCardOdds";
 
 /**
  * My Trips cards → the odds saved per trip (supabase/golf_trip_card_odds.sql, project_specs.md "My Trips cards").
@@ -63,7 +63,7 @@ export function tripCardFromSaved(input: SavedTripPredictInput): { setup: TripSe
   if (!predictSettingsFrom(values).on) return null;
   const setup = tripSetupFromSaved(input);
   if (!setup) return null;
-  const odds = cardOdds(setup);
+  const odds = cardOdds(setup, buildTripCardModels(setup));
   if (!odds.team) return null;
   const name = new Map(setup.players.map((p) => [p.id, p.name]));
   const course = (r: number) => input.savedTrip.rounds.find((x) => x.roundNumber === r + 1)?.courseName ?? null;
@@ -78,6 +78,25 @@ export function tripCardFromSaved(input: SavedTripPredictInput): { setup: TripSe
   const names: Record<string, string> = {};
   for (const p of setup.players) { names[p.id] = p.name; if (p.team !== null) teams[p.name] = p.team; }
   return { setup, card: { v: 1, teamNames: setup.teamNames, team: odds.team, teams, names, matches } };
+}
+
+/** Predict's own odds for each set match, small enough to keep next to Team Winner's (owner 2026-12-29). */
+export interface PredictMatchChance { round: number; left: string; right: string; chances: Chances }
+export const predictMatchChances = (markets: Market[]): PredictMatchChance[] => markets.flatMap((m) => m.kind === "matches"
+  ? m.matches.map((x) => ({ round: m.round + 1, left: x.left, right: x.right, chances: x.chances as Chances })) : []);
+/**
+ * The card with Predict's numbers in it (owner 2026-12-29: "card vs predict should literally be the same number"): the team
+ * bar and every match still being played. The card's own math only fills in a match Predict has no odds for yet.
+ */
+export function withPredictOdds(card: SavedTripCard, saved: { chances: Chances; matches?: PredictMatchChance[] } | null): SavedTripCard {
+  if (!saved) return card;
+  const matches = card.matches.map((m) => {
+    if (m.done) return m;
+    const left = m.left.join(" & "), right = m.right.join(" & ");
+    const same = saved.matches?.find((x) => x.round === m.round && x.left === left && x.right === right);
+    return same ? { ...m, chances: same.chances } : m;
+  });
+  return { ...card, team: saved.chances, matches };
 }
 
 /** One viewer's side of a saved card. */

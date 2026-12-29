@@ -11,6 +11,7 @@ export type ServerOdds = { pools: Pools; h2h: HeadToHeadNow };
 export const ODDS_CHANGED = "The odds just changed. Check the new price and try again.";
 export const NO_PRICE = "This bet has no price right now. Try again in a moment.";
 export const DECIDED = "That bet is already decided.";
+export const LOCKED = "Betting is closed on this one.";
 type Checked = { ok: true; trade: Trade } | { ok: false; error: string };
 
 type Asked = { key: string; outcome: number; chance: number; chances?: number[]; pick?: string };
@@ -20,6 +21,7 @@ function askedPick(asked: Asked, odds: ServerOdds): { ok: true; key: string; out
   const at = now ? poolOfPick(now, odds.pools) : null;
   if (!now || !at) return { ok: false, error: NO_PRICE };
   if (at.pool.done) return { ok: false, error: DECIDED };
+  if (at.pool.locked) return { ok: false, error: LOCKED };
   // An older app build sends a place in a list (or "today"), not who. Only taken when its odds are exactly the server's,
   // so its place means the same thing here.
   const vague = asked.pick === undefined && (key !== asked.key || pickIdOf(odds.pools, key, asked.outcome) !== undefined);
@@ -49,6 +51,8 @@ export function trustedTrade(trade: Trade, book: Book, odds: ServerOdds): Checke
   const same = position && (position.key === key || (!!splitNoKey(key) && splitNoKey(position.key)?.base === splitNoKey(key)!.base));
   if (!position || !same) return { ok: false, error: "That pick isn't in your wallet any more." };
   if (position.settled) return { ok: true, trade: { ...trade, key: position.key } };
+  // A locked hole can't be sold either, alone or in a parlay (owner 2026-12-29).
+  if ((position.legs ?? [position]).some((l) => { const p = poolOfPick(l, odds.pools)?.pool; return p?.locked && !p.done; })) return { ok: false, error: LOCKED };
   if (position.legs) {
     const now = position.legs.map((l) => legNow(l, odds.pools));
     if (now.some((x) => x === null)) return { ok: false, error: NO_PRICE };

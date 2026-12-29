@@ -5,7 +5,7 @@ import { getCurrentProfile, notGolfer, tripProfileId, type CurrentProfile } from
 import { initializeProfile } from "@/lib/profile/profileInitialization";
 import { acceptResultFromJson, declineResultFromJson, invitationPreviewFromJson, type AcceptInvitationResult, type DeclineInvitationResult, type InvitationPreview, type InviteInput } from "./golfTripInvitations.ts";
 import { joinLinkFromJson, joinPreviewFromJson, joinResultFromJson, newJoinCode, type JoinLink, type JoinPreview, type JoinResult } from "./golfTripJoinLinks.ts";
-import { membersForViewer } from "./golfTripMembers.ts";
+import { membersForViewer, showsMemberPhoto } from "./golfTripMembers.ts";
 import { golfTripSummaries, golfTripViewer, isGolfTripId, type GolfTripSummary, type GolfTripViewer, type SavedGolfTrip, type TripWithdrawal } from "./golfTripCreate.ts";
 import { flightsFromRows, type GolfTripFlight } from "./golfTripFlights.ts";
 import { profilePhotoUrl } from "@/lib/profile/profilePhoto";
@@ -58,8 +58,8 @@ export async function getGolfTripForProfile(tripId: string, current: CurrentProf
 }
 
 /**
- * Adds each accepted member's profile photo (profile_photos.sql). Same rule as the profile page: you always see your
- * own; someone else's shows only if their profile is Public. Until profile_photos.sql / player_rounds.sql are run
+ * Adds each accepted member's profile photo (profile_photos.sql); who sees whose: showsMemberPhoto. `viewerId` "" = someone
+ * outside the trip (the watch link). Until profile_photos.sql / player_rounds.sql are run
  * the read fails and everyone just shows initials.
  */
 export async function withMemberPhotos(members: SavedGolfTrip["members"], viewerId: string): Promise<SavedGolfTrip["members"]> {
@@ -69,7 +69,7 @@ export async function withMemberPhotos(members: SavedGolfTrip["members"], viewer
   if (error || !data) return members;
   const photos = new Map<string, string | null>();
   for (const row of data as { id: string; avatar_path: string | null; rounds_visibility: string | null }[]) {
-    photos.set(row.id, row.id === viewerId || row.rounds_visibility === "public" ? profilePhotoUrl(row.avatar_path) : null);
+    photos.set(row.id, showsMemberPhoto(viewerId, row.rounds_visibility) ? profilePhotoUrl(row.avatar_path) : null);
   }
   return members.map((m) => (m.profileId && photos.get(m.profileId) ? { ...m, avatarUrl: photos.get(m.profileId) } : m));
 }

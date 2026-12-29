@@ -4,8 +4,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { commentsAtStop, momentTag, scrubStops, type GraphHole } from "@/lib/platform/roundCommentMoments";
 import { RoundCommentsGraph } from "~/components/friends/RoundCommentsGraph.tsx";
 import { showActionSheet } from "~/lib/actionSheet";
-import { Keyboard, LayoutAnimation, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
-import { Text } from "~/components/Text.tsx";
+import { Keyboard, LayoutAnimation, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
+import { MAX_FONT_SCALE, Text } from "~/components/Text.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { COMMENT_MAX, REACTIONS, topReactions, type LiveComment, type Reaction, type ReactionSummary } from "@/lib/platform/liveRoundEngagement";
 import { Avatar } from "~/components/Avatar.tsx";
@@ -55,8 +55,10 @@ export function ReactionSpot({ summary, onPick, label }: { summary: ReactionSumm
 /** `headRight`: Like / Follow / Share on the same row as "Comments 3" (owner 2026-12-24). */
 export function CommentsBox({ comments, onOpen, onWrite, loading = false, headRight }: { comments: LiveComment[]; onOpen: () => void; onWrite: () => void; loading?: boolean; headRight?: ReactNode }) {
   const styles = useStyles();
-  const newest = comments.slice(-4);
+  // Newest first: the box is filled from its bottom up, and an older comment that doesn't fit whole is left out.
+  const newest = comments.slice(-4).reverse();
   const glass = useGlass();
+  const textScale = Math.min(useWindowDimensions().fontScale, MAX_FONT_SCALE); // the lines grow with Larger Text, so the room does too
   return (
     <View style={styles.box}>
       <View style={styles.boxHead}>
@@ -68,12 +70,12 @@ export function CommentsBox({ comments, onOpen, onWrite, loading = false, headRi
         {headRight}
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Open the comments" onPress={onOpen}>
-        <View style={styles.boxLines}>
+        <View style={[styles.boxLines, { height: Math.ceil(BOX_LINE * 4 * textScale) + 1 }]}>
           {loading ? null : newest.length ? newest.map((c) => (
             <View key={c.id} style={styles.boxRow}>
               <Text style={[styles.boxLine, styles.boxName]} numberOfLines={1}>{firstName(c.name)}</Text>
               <MomentChip comment={c} />
-              <Text style={[styles.boxLine, { flex: 1 }]} numberOfLines={1}>{c.body}</Text>
+              <Text style={[styles.boxLine, { flex: 1 }]} numberOfLines={4}>{c.body}</Text>
             </View>
           )) : <Text style={styles.boxEmpty}>No comments yet.</Text>}
         </View>
@@ -116,6 +118,8 @@ export function CommentsSheet({ comments, onClose, onSend, onDelete, onReport, p
   const tabs: CommentsTab[] = [...(hasGraph ? ["round" as const] : []), ...(hasPre ? ["pre" as const] : []), "post", "all"];
   // Until a tab is tapped it's Round when there's a graph (also when the round only loads a moment after the page opens).
   const [picked, setPicked] = useState<CommentsTab | null>(null);
+  // Each comment gets a set width: inside Apple's press-and-hold menu a long one could stretch past the screen edge.
+  const [threadWidth, setThreadWidth] = useState(useWindowDimensions().width);
   const tab = picked && tabs.includes(picked) ? picked : hasGraph ? "round" : "all";
   const stops = useMemo(() => (hasGraph ? scrubStops(round!.holes, comments, round!.final) : []), [hasGraph, round, comments]);
   // The drag line starts at the far right (everything so far) and stays there as the round goes on, until it's dragged back.
@@ -164,13 +168,13 @@ export function CommentsSheet({ comments, onClose, onSend, onDelete, onReport, p
           </View>
           {/* Typing: the graph steps aside so the comments still fit above the keyboard on a small phone. */}
           {tab === "round" && !typing && <RoundCommentsGraph holes={round!.holes} comments={comments} stops={stops} stopIndex={stopIndex} onStop={onStop} />}
-          <ScrollView ref={thread} contentContainerStyle={styles.thread} keyboardDismissMode="interactive" onContentSizeChange={() => thread.current?.scrollToEnd({ animated: false })}>
+          <ScrollView ref={thread} onLayout={(e) => setThreadWidth(e.nativeEvent.layout.width)} contentContainerStyle={styles.thread} keyboardDismissMode="interactive" onContentSizeChange={() => thread.current?.scrollToEnd({ animated: false })}>
             {shown.length ? shown.map((c) => (
               <HoldMenu key={c.id} actions={[
                 ...(c.canDelete ? [{ label: "Delete", icon: "trash" as const, destructive: true, onPress: () => onDelete(c.id) }] : []),
                 ...(!c.mine ? [{ label: "Report", icon: "exclamationmark.bubble" as const, onPress: () => onReport(c.id) }] : []),
               ]}>
-              <Pressable onLongPress={holdMenusBuilt ? undefined : () => more(c)} accessibilityHint="Long press to delete or report" style={styles.comment}>
+              <Pressable onLongPress={holdMenusBuilt ? undefined : () => more(c)} accessibilityHint="Long press to delete or report" style={[styles.comment, { width: threadWidth - gutter * 2 }]}>
                 <Avatar name={c.name} photoUrl={c.photoUrl} size={32} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <View style={styles.commentHead}>
@@ -237,7 +241,7 @@ function ago(at: string): string {
   return minutes < 1 ? "now" : minutes < 60 ? `${minutes}m` : `${Math.round(minutes / 60)}h`;
 }
 
-/** One comment line in the box (4 always fit). */
+/** One line in the comments box (it has room for 4). */
 const BOX_LINE = 18;
 /** The Maroon Masters mod keeps its own colors here too (owner 2026-12-13): comments, reactions and the thread. */
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
@@ -259,12 +263,14 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   // Same size and font as Follow and its number on this row (owner 2026-12-24, RoundTopBar.tsx word / count).
   boxTitle: { fontFamily: fonts.bold, fontSize: 15, color: colors.goldBright },
   boxCount: { fontFamily: fonts.semibold, fontSize: 15, color: colors.white },
-  boxLines: { height: BOX_LINE * 4 },
-  boxLine: { height: BOX_LINE, fontFamily: fonts.regular, fontSize: 13, lineHeight: BOX_LINE, color: colors.cream },
+  // A long comment goes on to the next line (owner 2026-12-29). The box stays one size: what doesn't fit wraps to a second
+  // column, which is off the side and hidden.
+  boxLines: { flexDirection: "column-reverse", justifyContent: "flex-end", flexWrap: "wrap", overflow: "hidden" },
+  boxLine: { fontFamily: fonts.regular, fontSize: 13, lineHeight: BOX_LINE, color: colors.cream },
   boxName: { fontFamily: fonts.bold, maxWidth: 96 },
-  boxRow: { height: BOX_LINE, flexDirection: "row", alignItems: "center" },
+  boxRow: { width: "100%", flexDirection: "row", alignItems: "flex-start" },
   // The hole tag: one fixed width (fits "POST") so names and comments line up whatever the tag, or with none.
-  chip: { width: 38, textAlign: "center", fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.4, color: colors.avatarGold },
+  chip: { width: 38, textAlign: "center", fontFamily: fonts.bold, fontSize: 11, lineHeight: BOX_LINE, letterSpacing: 0.4, color: colors.avatarGold },
   tabs: { flexDirection: "row", gap: 6, paddingHorizontal: gutter, paddingBottom: 10 },
   tab: { height: 30, paddingHorizontal: 12, borderRadius: 15, alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth, borderColor: cream(0.22) },
   tabOn: { backgroundColor: colors.avatarGold, borderColor: colors.avatarGold },
