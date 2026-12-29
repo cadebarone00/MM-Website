@@ -47,9 +47,16 @@ Owner: "look for other bets and if there could be a last/least then add it as we
 
 **How:** Bottom 3's odds ride on the Top 3 bet (`bottom` on `topThree`), with their own pools (`bottomThree:<player>`), not a new bet id: installed apps crash on a bet id they don't know. `MODEL_VERSION` 10 makes the server refresh every trip's odds.
 
-**Note:** Points Earned has the "bets switch players" bug on both sides until that fix is live. Bottom 3 doesn't: its bets are saved by player.
+**Note:** the "bets switch players" bug on Points Earned is fixed by the section "every bet keeps its pick"; the two go live together.
 
-## Predict: every bet keeps its pick, always pays, and PnL is right (owner 2026-12-29) — WAITING FOR APPROVAL
+## Predict: past trips count more in the odds (owner 2026-12-29) — BUILT 2026-12-29 (not live; no SQL; website deploy)
+**Side:** Server
+
+Owner: "can we change model weighting to weigh heavier on past trips than currently." A round from any earlier golf trip, Maroon Masters or trip added in History now counts **2x** a casual round (was 1x): `PAST_TRIP_WEIGHT` in `lib/platform/predictModel.ts`. Unchanged: this trip's own rounds 3x, same course 3x, and a round's weight halves every year.
+
+Example (8 players, 3 rounds, everyone the same at home): a player 6 strokes better on 4 trip rounds from about a year ago goes from 30% to 45% to win.
+
+## Predict: every bet keeps its pick, always pays, and PnL is right (owner 2026-12-29) — APPROVED ("fix all the bugs") + BUILT 2026-12-29 (tests pass; not live; not phone-checked; no SQL; website deploy first, then an app build)
 **Side:** Server + App (the website's Predict page uses the same shared code)
 
 **How it was tested:** two pretend trips through the real odds engine (8 players, 4 rounds over 3 days, one gross and one net). Every bet offered before the trip was bought (about 33,000), then checked every 9 holes and at the end. Plus about 60,000 random buys, sells and parlays, and hand-made edge cases.
@@ -75,7 +82,7 @@ Owner: "look for other bets and if there could be a last/least then add it as we
 6. **A bet with no price right now stays on Slips,** counted at what was paid, with Sell off. My PnL and the leaderboard use one shared function, so they always match.
 7. **Head To Head bets carry their round or day.**
 
-**Bets already placed:** their pick can't be known for sure, because the list has moved since. The Maroon Masters 2027 is reset (script ready). For other trips with open bets, the owner chooses: reset them, or keep each bet on the player it points at when the fix goes live.
+**Bets already placed:** their pick can't be known for sure, because the list has moved since. The Maroon Masters 2027 is reset (script ready). For other trips with open bets the owner hasn't chosen, so nothing is wiped: each bet is kept and locked to whoever it points at when the fix goes live. They can still be reset later.
 
 **Older app builds:** they send a place in the list, not a pick. The server matches it against the fixed order. Tested before going live.
 

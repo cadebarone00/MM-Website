@@ -94,7 +94,7 @@ export const headToHeadKey = (market: Extract<Market, { kind: "headToHead" }>, s
 /** Head To Head lines someone holds from another round or day: not offered, still priced until they're decided. */
 const heldPairPools = (market: Extract<Market, { kind: "headToHead" }>): Pool[] => (market.held ?? []).map((l) => {
   const sign = (n: number) => n > 0 ? `+${n}` : String(n);
-  return { key: `${marketKey(market)}:${l.scope}:${l.a}:${l.b}:${l.spread}`, title: `${l.scope.replace(/^round/, "Round ").replace(/^day/, "Day ")} ${l.names[0]} vs ${l.names[1]}`,
+  return { key: `${marketKey(market)}:${l.scope}:${l.a}:${l.b}:${l.spread}`, title: `${l.scope.replace(/^round/, "Round ").replace(/^day/, "Day ").replace(/^trip$/, "Trip")} ${l.names[0]} vs ${l.names[1]}`,
     outcomes: [`${l.names[0]} ${sign(l.spread)}`, `${l.names[1]} ${sign(-l.spread)}`], chances: [l.chanceA, 1 - l.chanceA], ...(l.done ? { done: true } : {}) };
 });
 
