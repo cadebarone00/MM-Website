@@ -17,8 +17,10 @@ export const TUCKED_HEIGHT = 64;
  * shows SCORECARD with `tuckedScore` (score top left, "Thru 7" top right); open, it is the FULL page (owner 2026-12-06: the Scoring page is a page; this
  * is only how it's pulled up and tucked away): top of the screen, full width, square corners, clear of the status bar.
  */
-export function TuckSheet({ open, onOpenChange, label, tuckedScore, topRight, children, peek = 0, onOpenTap, darkBackground, cardHeaderBackground }: {
+export function TuckSheet({ open, onOpenChange, label, tuckedScore, topRight, topLeft, children, peek = 0, onOpenTap, darkBackground, cardHeaderBackground }: {
   open: boolean; onOpenChange: (open: boolean) => void; label: string; topRight?: ReactNode; children: ReactNode;
+  /** Open only: sits just left of the label, mirroring `topRight` (Scoring: the GPS spot, owner 2026-12-29). */
+  topLeft?: ReactNode;
   /** Tucked only: my score top left and "Thru #" top right (owner 2026-12-13); what's inside stays hidden till it's pulled up. */
   tuckedScore?: { score: string; thru: string } | null;
   /** Extra points the tucked sheet shows above its handle (Play: the hole and par, owner 2026-11-30). */
@@ -135,7 +137,7 @@ export function TuckSheet({ open, onOpenChange, label, tuckedScore, topRight, ch
           <View style={[styles.grabber, darkBackground && { backgroundColor: colors.cream }]} />
           <View style={styles.handleRow}>
             {/* Owner 2026-12-13: Thru top left, score top right (tucked); SCORECARD is plain words, no box; open, LIVE sits right beside it. */}
-            <View style={styles.left}>{!open && tuckedScore ? <Text style={[styles.thru, darkBackground && { color: colors.cream }]} numberOfLines={1}>{tuckedScore.thru}</Text> : null}</View>
+            <View style={[styles.left, open && styles.leftOpen]}>{open ? topLeft : tuckedScore ? <Text style={[styles.thru, darkBackground && { color: colors.cream }]} numberOfLines={1}>{tuckedScore.thru}</Text> : null}</View>
             <Text style={styles.label}>{label.toUpperCase()}</Text>
             <View style={[styles.right, open && styles.rightOpen]}>{open ? topRight : tuckedScore ? <Text style={[styles.score, darkBackground && { color: colors.cream }]} numberOfLines={1} accessibilityLabel={`Score ${tuckedScore.score}`}>{tuckedScore.score}</Text> : null}</View>
           </View>
@@ -161,6 +163,7 @@ const styles = StyleSheet.create({
   thru: { fontFamily: fonts.bold, fontSize: 15, letterSpacing: 0.7, textTransform: "uppercase", color: colors.sheetMuted },
   label: { fontFamily: fonts.bold, fontSize: 15, letterSpacing: 0.7, color: colors.avatarGold },
   rightOpen: { alignItems: "flex-start", paddingLeft: 12 },
+  leftOpen: { alignItems: "flex-end", paddingRight: 12 },
   /** Tucked: a soft light glow coming down from the top edge. */
   glow: { position: "absolute", top: 0, left: 0, right: 0, height: TUCKED_HEIGHT, borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: "hidden" },
   right: { flex: 1, alignItems: "flex-end" },

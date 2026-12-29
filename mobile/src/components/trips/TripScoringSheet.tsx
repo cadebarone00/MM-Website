@@ -3,6 +3,8 @@ import { sideHoles, type SideKind } from "@/lib/platform/tripSideGames";
 import { useSideDistances } from "~/lib/useSideDistances.ts";
 import { SideDistanceBox } from "./TripSideGames.tsx";
 import { Pressable, StyleSheet, View } from "react-native";
+import { router } from "expo-router";
+import { useCourse3dFolder } from "~/lib/useCourse3dFolder.ts";
 import { Text } from "~/components/Text.tsx";
 import { cardDone } from "@/lib/platform/roundScoring";
 import { holeEditable, openCorrectionHoles, type TripCorrections } from "@/lib/platform/tripCorrections";
@@ -61,6 +63,8 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
   useEffect(() => { onVisibilityChange?.(sheetOpen); return () => onVisibilityChange?.(false); }, [sheetOpen, onVisibilityChange]);
   // Each hole's yards from the round's tees (owner 2026-12-20: the trip scorecard showed "- YDS").
   const yardage = useRoundYards(initial.pars?.courseRef ?? null, initial.pars?.tee ?? null);
+  // The GPS spot top left (owner 2026-12-29): this course's 3D holes, when it has them.
+  const folder3d = useCourse3dFolder(initial.pars?.courseRef ?? null);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const score = useTripScoring(tripId, profileId, initial);
@@ -212,10 +216,17 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
     people={[{ key: profileId, name: seat.myName, strokes: card.holes }, ...(attestationRequired && attesteeId ? [{ key: attesteeId, name: seat.attesteeName || "Player", strokes: card.opponentHoles }] : [])]}
     meKey={profileId} par={pars} range={[0, 18]} stats={statsOn} myStats={myStats} onMyStats={statsChanged}
     onStrokes={(key, hole, strokes) => { if (key === profileId) void send("own", { ...ownEntry(hole), strokes }); else void send("attest", { hole: hole + 1, strokes }); }}
+    // Submit Hole (owner 2026-12-29): my score and my stats go in as ONE entry, then the player I mark.
+    onSubmitHole={(hole, entry) => {
+      if (entry.changed.includes(profileId) || entry.statsChanged) void send("own", { ...ownEntry(hole, entry.stats), strokes: entry.strokes[profileId] });
+      if (attesteeId && entry.changed.includes(attesteeId)) void send("attest", { hole: hole + 1, strokes: entry.strokes[attesteeId] });
+    }}
+    submitted={seat.submitted}
+    gps={folder3d ? { kind: "view", available: () => true, onOpen: (hole) => router.push({ pathname: "/courses/scout", params: { folder: folder3d, hole: String(hole + 1) } }) } : undefined}
     onFinish={() => {}} holeAlert={(h) => card.holes[h] != null && (myGames.some((g) => holePickMissing(g.config, g.inputs[h])) || pressWaiting.includes(h + 1))} holeExtra={holeExtra}
     game={null} gameFits={false} sideGames={undefined} inputs={[]} onPick={() => {}}
     onSubmit={() => void submit()} submitting={submitting} cardNotice={cardNotice}
-    locked={sheetLocked} yardage={yardage} finishOnLastHole />;
+    locked={sheetLocked} yardage={yardage} />;
 }
 
 /** The course's yards per hole for one tee (null until loaded, or when the course has none). */

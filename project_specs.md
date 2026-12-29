@@ -14619,3 +14619,31 @@ Owner rule: nobody "saves pars" or "confirms pars". A round has a course, so it 
 - **No SQL.** Needs a website deploy for the server part; the app wording needs the next app build.
 - **Done looks like:** pick a course for a round anywhere (app, website, trip builder) and its card shows on the round
   sheet with no other step; old rounds that had a course but a blank card fill in the first time they are opened.
+
+## Scorecard: Submit Hole, Finish Round, Round Summary, GPS top left (owner 2026-12-29) — DRAFT, waiting for owner approval
+
+**Side:** App
+
+Owner: "there should be a submit score button … one button at the bottom that says Submit Hole … when you are done with 18 it says Finish Round … we have the live sheet, no card … when finish round is pressed we need a summary screen of the round and the player you are scoring for … that is where you submit your round." This replaces "Scorecard: no Submit Score" (2026-12-20).
+
+Applies to the one scorecard (`mobile/src/components/round/ScoringSheet.tsx`): Play, Trips, Tourneys, Leagues, Import Round.
+
+1. **Every hole starts at par.** The number shows par for me and for anyone I am scoring (the player I mark, or the whole group for a Scorekeeper). Same in trips (no more blank "-"). Par can be submitted as it is, or changed with minus / plus first.
+2. **Nothing saves until Submit Hole.** Taps on minus, plus, Fairway, Green, Putts and game picks only change what is on my screen. One button at the bottom, **Submit Hole**, saves that hole (scores, my stats, picks), sends it to the live sheet, and moves me to the next hole in playing order. Friends never see a half-entered hole.
+   - Stats left empty do not block Submit Hole; the hole box gets the yellow outline and Finish Round asks about them, as today.
+   - Hole boxes and the sideways swipe still move between holes. A hole I changed but did not submit keeps its changes on my screen and is not gold yet. Going back to a submitted hole, changing it and pressing Submit Hole saves the change.
+3. **Last hole: the button says Finish Round** (18, or 9 after a 10th-tee start; the last hole of a 9-hole round). It submits that hole, then opens the Round Summary. Finish Round no longer shows on other holes in Play. Missing scores still give the "Missing Scores" alert with Go Back.
+4. **Round Summary (new step, replaces the Card).** A full screen: my total and to par, my stats totals, every hole with my score, and beside it the player I am scoring for (or the group) when there is one. Any mismatch with my attester / partner is listed here. Two buttons: **Keep Editing** (back to scoring) and **Submit Round** (the real submit; today's "Are You Sure?" alert goes away because this screen is the check). Missing stats: Submit Round asks Go Back or Submit Without Stats, as today.
+   - Trips: after my card is in, the bottom button reads **Round Summary** and opens the same screen, which holds the status line, Keep mine / Use saved, and Request a correction (today these sit on the Card page, which can't be reached).
+5. **No CARD button.** Top right is LIVE only (rounds with a live sheet). Import Round and the phone-only round have no live sheet, so nothing sits top right; they reach the Round Summary through Finish Round.
+6. **Top left, mirroring LIVE: one GPS spot.**
+   - Course has 3D holes: a **GPS** button opens the 3D hole view (the Scout screen) on the hole being scored.
+   - GPS Scoring turned on for the round and the course is GPS-ready: a **GPS SCORING** button takes that spot instead and opens the shot map for the hole (reads EDIT SHOTS once the hole is scored that way). Its own Submit Hole fills and saves the hole, as today.
+   - Neither: the spot is empty. The big GPS Scoring button under the score rows goes away.
+7. **GPS Scoring switch.** Play round setup, Group page, beside Stats: "GPS Scoring", off by default, kept in the round's setup (no SQL). Trips keep no GPS Scoring (not built for trips yet); they can still show the plain GPS button.
+8. **Unchanged:** Edit Stats after submit (Next Hole + Save Stats), the tuck-away bar, the live sheet itself, Round Settings, trip locking and corrections rules, the recap after submit.
+9. **Simulators:** the Play, Import Round and Scorecard simulators follow the new flow (Submit Hole, Finish Round, Round Summary, GPS on / off / scoring).
+
+**Data / services:** no new tables, no SQL, no new server routes. Trips still save each hole through the same queue; it just fills on Submit Hole instead of on each tap.
+
+**Done looks like:** open a round, hole 1 shows par, press Submit Hole 17 times without touching anything and the live sheet shows 17 pars; hole 18 reads Finish Round; it opens the Round Summary with me and the player I mark; Submit Round saves the round and shows the recap. With GPS Scoring on, the top-left button opens the shot map; with it off on a 3D course it opens the 3D hole; on a plain course the spot is empty. Tests for the new rules pass, type check passes.
