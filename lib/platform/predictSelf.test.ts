@@ -18,6 +18,11 @@ test("score and stats lines (owner 2026-12-08): over is worse for strokes / putt
 test("yes / no and pick-one bets: No on you for good ones, Yes on you for bad ones", () => {
   assert.equal(worseForMe("topThree:Cam", 1, "Cam"), true);
   assert.equal(worseForMe("topThree:Cam", 0, "Cam"), false);
+  assert.equal(worseForMe("bottomThree:Cam", 0, "Cam"), true);
+  assert.equal(worseForMe("bottomThree:d2:Cam", 0, "Cam"), true);
+  assert.equal(worseForMe("bottomThree:Cam", 1, "Cam"), false);
+  assert.equal(worseForMe("bottomThree:Cam", 0, "Cade"), false);
+  assert.equal(worseForMe("bottomPointEarner", 0, "Cam", ["Cam", "Cade"]), true);
   assert.equal(worseForMe("individualWinner|no:2", 1, "Cam", ["Cam Yes", "Cam No"], ["Ace", "Bo", "Cam"]), true, "No on Cam winning");
   assert.equal(worseForMe("individualWinner|no:1", 1, "Cam", undefined, ["Ace", "Bo", "Cam"]), false, "No on Bo is fine");
   assert.equal(worseForMe("lowRoundToday@net:r2|no:0", 1, "Cam", undefined, ["Cam", "Bo"]), true);

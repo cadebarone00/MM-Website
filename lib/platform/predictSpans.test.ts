@@ -23,7 +23,7 @@ test("every bet for the trip, the day and the session (owner 2026-12-08)", () =>
   assert.ok(!keys.has("individualWinner:s0"), "a Session's winner is Low Round");
   const h2h = markets.find((m) => m.kind === "headToHead");
   assert.ok(h2h && h2h.kind === "headToHead" && h2h.day === 1 && h2h.pairs[0].day?.length, "Head To Head has Day lines");
-  assert.ok(poolsFor(h2h!).some((p) => p.key.includes(":day:") && p.title.startsWith("Day 1")));
+  assert.ok(poolsFor(h2h!).some((p) => p.key.includes(":day1:") && p.title.startsWith("Day 1")));
   const dayTeam = markets.find((m) => marketKey(m) === "teamWinner:d1")!;
   assert.equal(poolsFor(dayTeam)[0].title, "Team Winner (Day 1)");
 });

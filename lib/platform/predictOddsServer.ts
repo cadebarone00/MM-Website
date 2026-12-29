@@ -8,15 +8,16 @@ import { tripSchedule } from "@/lib/platform/tripScheduleView";
 import { readLiveTripScoring, tripToday } from "@/lib/platform/tripScoringServer";
 import { predictSettingsFrom, tripGolfView } from "@/lib/platform/tripHome";
 import { tripSetupFromPreview } from "@/lib/platform/predictFromPreview";
-import { memberPlaceIds, savedTeamStrokes, savedTripMatchesByName } from "@/lib/platform/predictFromSaved";
-import { predictStamp, runPredictServer, SERVER_SIMS } from "@/lib/platform/predictRun";
+import { savedTeamStrokes, savedTripMatchesByName } from "@/lib/platform/predictFromSaved";
+import { predictStamp, runPredictServer, SERVER_SIMS, shortStamp } from "@/lib/platform/predictRun";
 import { roundsDone, type Market } from "@/lib/platform/predictBets";
 import { daySettled } from "@/lib/platform/predictResults";
 import { todaysTripRounds } from "@/lib/platform/tripScoring";
-import { headlineKeys, poolsFor } from "@/lib/platform/predictPools";
-import { liquidity, marketPrices } from "@/lib/platform/predictMarket";
+import { headlineKeys, poolByKey, poolsFor } from "@/lib/platform/predictPools";
+import { alignBook, heldKeys } from "@/lib/platform/predictPicks";
+import { modelPrice } from "@/lib/platform/predictMarket";
 import { loadPredictProfiles, newestRoundDates } from "@/lib/platform/predictProfilesServer";
-import { lastRealPrices, recordCandles, savedModelVersion, tripFlow, REAL_MOVE } from "@/lib/platform/predictBookServer";
+import { changeWallets, lastRealPrices, recordCandles, savedModelVersion, serverOdds, tripWallets, upToDate, REAL_MOVE } from "@/lib/platform/predictBookServer";
 import { MODEL_KEY } from "@/lib/platform/predictMovers";
 import { forgetHistory } from "@/lib/platform/tripCardOddsServer";
 import { oddsUpToDateRule, waitBeforeRun, WAIT_BUDGET_MS, type RefreshRow } from "@/lib/platform/predictRefreshRules";
@@ -39,7 +40,7 @@ const lastRun = new Map<string, number>();
  * numbers, owner 2026-12-07). The first refresh on a new version resets the charts' starting point instead of counting the
  * shift as moves; today's moves are re-worked with the new model (midnight → now) when the phone sends its midnight.
  */
-const MODEL_VERSION = 9; // 9 = Team Winner carries each team's average final points, the team box's PROJECTED (owner 2026-12-21); 8 = no rounds counts as the trip's average, not an 18 (owner 2026-12-20); 3 = the stats bets' own random numbers too; 4 = random pairings for unpaired players; 5 = 8,000 simulated trips on the server; 6 = Day and Session versions of every bet; 7 = 1,000 simulated trips on the server (owner 2026-12-16)
+const MODEL_VERSION = 10; // 10 = lists in a fixed order, past trips count 2x, Top 3 Finish carries Bottom 3 (owner 2026-12-29); 9 = Team Winner carries each team's average final points, the team box's PROJECTED (owner 2026-12-21); 8 = no rounds counts as the trip's average, not an 18 (owner 2026-12-20); 3 = the stats bets' own random numbers too; 4 = random pairings for unpaired players; 5 = 8,000 simulated trips on the server; 6 = Day and Session versions of every bet; 7 = 1,000 simulated trips on the server (owner 2026-12-16)
 const SPACING_MS = 30_000;
 
 /** A hole saved within 30 seconds of the last refresh waits for them to pass, then runs once for everything saved meanwhile. */
@@ -96,24 +97,41 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
   const days = [...tripSchedule(values, snapshot.basis).slots].sort((x, y) => x.number - y.number).map((slot) => Number(slot.key.split("-")[0]));
   // The odds snapshot every phone downloads (owner 2026-12-08): worked out again only when what they depend on changed
   // (a score, a round, a player, a pairing) or the model did; otherwise the saved odds are used as they are.
-  const setup = tripSetupFromPreview(golf.match, golf.structure, {}, profiles, saved, days, strokes), stamp = predictStamp(setup);
+  const setup = tripSetupFromPreview(golf.match, golf.structure, {}, profiles, saved, days, strokes);
   const kept = await loadOddsSnapshot(tripId);
-  const reuse = kept && kept.stamp === stamp && kept.modelVersion === MODEL_VERSION;
-  const markets = reuse ? kept.markets : runPredictServer(setup);
+  // Odds from before lists had a fixed order: tie every open bet to who it's on now, before those odds are replaced
+  // (owner 2026-12-29). If that can't be saved, the old odds stay until it can.
+  if (kept && kept.modelVersion !== MODEL_VERSION) {
+    const old = serverOdds(kept.markets), tied = await changeWallets(tripId, (book) => alignBook(book, old.pools, old.h2h));
+    if (!tied.ok) return "failed: couldn't tie the open bets to their picks; the odds were left as they were";
+  }
+  // The lines people hold stay priced until they're decided, so every bet pays (owner 2026-12-29). A held line the saved
+  // odds don't have (a bet placed while they were being worked out) means working them out again, once.
+  const held = heldKeys(((await tripWallets(tripId)) ?? []).map((w) => w.book));
+  const unpriced = (list: Market[]) => { if (!held.length) return ""; const pools = serverOdds(list).pools, gone = held.filter((k) => !poolByKey(pools, k)); return gone.length ? `~${shortStamp(gone.join("|"))}` : ""; };
+  const base = predictStamp(setup);
+  const reuse = kept && kept.modelVersion === MODEL_VERSION && kept.stamp === `${base}${unpriced(kept.markets)}`;
+  const markets = reuse ? kept.markets : runPredictServer({ ...setup, held });
+  const stamp = reuse ? kept.stamp : `${base}${unpriced(markets)}`;
   // Odds saved before Team Winner was kept on its own (owner 2026-12-08: the team bars showed nothing): fill it in.
   const needsTeam = reuse && markets.some((m) => m.bet === "teamWinner" && !m.span && !m.variant) && await teamMissing(tripId);
   const snapshotError = reuse && !needsTeam ? null : await saveOddsSnapshot(tripId, stamp, markets);
+  if (snapshotError) return `failed: ${snapshotError}`; // no bet is paid from odds nobody can see
+  // Decided bets pay out here, from the real scores (owner 2026-12-29). The wallets as they stood just before are kept for
+  // the results notifications below.
+  const odds = serverOdds(markets), walletsBefore = reuse ? null : await tripWallets(tripId);
+  const paid = await changeWallets(tripId, (book) => upToDate(book, odds, setup.rounds));
+  if (paid.changed) notifyPredictChanged(tripId, "market");
   // New odds saved: every open Predict on the trip downloads them now (owner 2026-12-16: told, not asking on a timer).
   if (!reuse && !snapshotError) notifyPredictChanged(tripId, "odds");
   const heads = new Set(markets.flatMap(headlineKeys));
-  const flow = await tripFlow(tripId), b = liquidity(Math.max(2, memberPlaceIds(view.trip.members).length));
   // Today's earlier changes (owner 2026-12-07: "why can't we see the changes from rounds from today"): with nothing saved
   // from before today, the odds as of the phone's midnight (rounds played before today, holes entered before then) are
   // saved as a real candle at midnight, so the charts and Biggest Movers show what today's rounds moved.
   const errors: string[] = snapshotError ? [`snapshot: ${snapshotError}`] : [];
   let morningSaved = 0;
   const fresh = markets.flatMap(poolsFor).filter((p) => heads.has(p.key)).flatMap((p) =>
-    marketPrices(p.chances, flow[p.key] ?? [], b).map((price, outcome) => ({ key: p.key, outcome, price: Math.round(price * 10000) / 10000 })));
+    p.chances.map((chance, outcome) => ({ key: p.key, outcome, price: Math.round(modelPrice(chance) * 10000) / 10000 })));
   // Worked out on opening Predict at most once an hour per trip (re-saving the same midnight prices is harmless), and
   // logged: the day it counts as "today", the newest round it sees, and how many bets differ from now.
   let morningNote = "";
@@ -121,7 +139,7 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
     const morning = await loadPredictProfiles(view.trip, tripId, startOfDay.asOf, startOfDay.day);
     const early = runPredictServer(tripSetupFromPreview(golf.match, golf.structure, {}, morning, saved, days, strokes));
     const rows = early.flatMap(poolsFor).filter((p) => heads.has(p.key)).flatMap((p) =>
-      marketPrices(p.chances, flow[p.key] ?? [], b).map((price, outcome) => ({ key: p.key, outcome, price: Math.round(price * 10000) / 10000, volume: REAL_MOVE })));
+      p.chances.map((chance, outcome) => ({ key: p.key, outcome, price: Math.round(modelPrice(chance) * 10000) / 10000, volume: REAL_MOVE })));
     const nowOf = new Map(fresh.map((r) => [`${r.key}#${r.outcome}`, r.price]));
     const diffs = rows.map((r) => Math.abs((nowOf.get(`${r.key}#${r.outcome}`) ?? r.price) - r.price));
     const newest = (await newestRoundDates(view.trip)).join(", ");
@@ -137,7 +155,7 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
       const morning = await loadPredictProfiles(view.trip, tripId, startOfDay.asOf, startOfDay.day);
       const early = runPredictServer(tripSetupFromPreview(golf.match, golf.structure, {}, morning, saved, days, strokes));
       const rows = early.flatMap(poolsFor).filter((p) => heads.has(p.key)).flatMap((p) =>
-        marketPrices(p.chances, flow[p.key] ?? [], b).map((price, outcome) => ({ key: p.key, outcome, price: Math.round(price * 10000) / 10000, volume: 0 })));
+        p.chances.map((chance, outcome) => ({ key: p.key, outcome, price: Math.round(modelPrice(chance) * 10000) / 10000, volume: 0 })));
       for (let i = 0; i < rows.length; i += 400) { const e = await recordCandles(tripId, rows.slice(i, i + 400)); if (e) errors.push(`model start: ${e}`); }
       starts = rows.length;
     }
@@ -157,14 +175,13 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
   for (let i = 0; i < after.length; i += 400) { const e = await recordCandles(tripId, after.slice(i, i + 400)); if (e) errors.push(`after: ${e}`); }
   // The notifications a price move sets off (Predict notifications Part 2, owner 2026-12-21), after the reply; only when
   // something changed. Not on a model update above (a one-time shift, not a move). `round` = the live round, if any.
-  if (changed.length) pushPredictMoves({ trip: view.trip, pools: markets.flatMap(poolsFor), flow, b, changed, round: live?.roundNumber ?? null });
+  if (changed.length) pushPredictMoves({ trip: view.trip, pools: markets.flatMap(poolsFor), changed, round: live?.roundNumber ?? null });
   // How picks turned out (Part 3, owner 2026-12-21): whenever the odds were worked out again, changed prices or not.
   if (!reuse) {
-    const h2h = markets.find((m) => m.kind === "headToHead");
     // Biggest Winner of the Day goes out with this run once every round dated today is finished (owner 2026-12-24).
     const today = await tripToday(tripId).catch(() => null);
     const settled = !!today && daySettled(roundsDone(setup), todaysTripRounds(view.trip.rounds, today).map((r) => r.roundNumber));
-    pushPredictResults({ trip: view.trip, oldPools: kept ? kept.markets.flatMap(poolsFor) : null, pools: markets.flatMap(poolsFor), flow, b, h2h: h2h?.kind === "headToHead" ? h2h : null, daySettled: settled });
+    pushPredictResults({ trip: view.trip, oldPools: kept ? kept.markets.flatMap(poolsFor) : null, pools: markets.flatMap(poolsFor), wallets: walletsBefore?.map((w) => ({ ...w, book: alignBook(w.book, odds.pools, odds.h2h) })) ?? null, daySettled: settled });
   }
   // One log line with everything needed to see what happened (owner 2026-12-07: charts / movers not showing).
   return `${reuse ? "odds unchanged" : "odds worked out"}; recorded ${changed.length} changed prices (${fresh.length} prices, ${last.size} saved before, ${before.length} befores, midnight ${morningSaved}${morningNote})${errors.length ? ` ERRORS: ${errors.slice(0, 3).join(" | ")}` : ""}`;

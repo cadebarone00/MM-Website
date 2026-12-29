@@ -9,7 +9,7 @@ import type { Book } from "@/lib/platform/predictBook";
 import type { CandleRow } from "@/lib/platform/predictMovers";
 import { walletPnl } from "@/lib/platform/predictLeaderboard";
 import { DAY_WINDOW, pct } from "@/lib/platform/predictMomentum";
-import { badBeat, calledIt, decidedFor, decidedId, hotHandLevel, newlyDecided, passes, settledMessage, winStreak, type DecidedItem } from "@/lib/platform/predictResults";
+import { badBeat, calledIt, decidedFor, hotHandLevel, newlyDecided, passes, settledMessage, winStreak, type DecidedItem } from "@/lib/platform/predictResults";
 import { claim, labels, pickWords, predictMembers, sendPredict } from "./predictPushes.ts";
 import { inBackground } from "./background.ts";
 
@@ -52,18 +52,18 @@ function highOf(rows: CandleRow[], key: string, outcome: number): number | null 
  * Predict notifications, round 2, Part 3 (owner 2026-12-21): after the server works the odds out again (refreshPredictOdds,
  * new odds), any pool that is now decided and wasn't before is claimed once (`predict-decided:<trip>:<key>`), and every
  * open single on it gets its result by the phone's rule — #10 Bet Settled (one message per person), #11 Bad Beat, #19
- * Called It, #18 Hot Hand — then #13 Leaderboard Change (the Predict board on the old odds vs the new). Payouts are not
- * changed: the phone still pays out. Runs after the reply, never throws.
+ * Called It, #18 Hot Hand — then #13 Leaderboard Change (the Predict board on the old odds vs the new). The refresh has
+ * already paid the bets (owner 2026-12-29). Runs after the reply, never throws.
  */
 export function pushPredictResults(input: {
-  trip: SavedGolfTrip; oldPools: Pool[] | null; pools: Pool[]; flow: Record<string, number[]>; b: number;
-  /** The trip's Head To Head market: its "today" / "day" pools keep their keys round after round (predictResults decidedId). */
-  h2h?: { round: number; scoreRound?: number; day?: number } | null;
+  trip: SavedGolfTrip; oldPools: Pool[] | null; pools: Pool[];
+  /** Everyone's wallet just before the decided bets were paid (null = read them now). */
+  wallets?: { profileId: string; book: Book; granted: number }[] | null;
   /** Every round dated today is finished (predictResults daySettled): Biggest Winner of the Day goes out now, once. */
   daySettled?: boolean;
 }): void {
   inBackground(async () => {
-    const { trip, oldPools, pools, flow, b, h2h } = input;
+    const { trip, oldPools, pools } = input;
     const tripId = trip.trip.id, now = Date.now();
     const poolMap = new Map(pools.map((p) => [p.key, p]));
     const members = predictMembers(trip).flatMap((m) => (m.profileId ? [{ profileId: m.profileId, displayName: m.displayName }] : []));
@@ -71,19 +71,19 @@ export function pushPredictResults(input: {
     const nameOf = (id: string) => members.find((m) => m.profileId === id)?.displayName;
     const pickOf = (key: string, outcome: number) => pickWords(key, outcome, labels(poolMap, key));
     const link = (key: string, outcome: number) => ({ Bet: encodeBetKey(key), Outcome: outcome });
-    let wallets: Wallets | null | undefined;
+    let wallets: Wallets | null | undefined = input.wallets ?? undefined;
 
     // Decided pools: claimed before the wallets are read, so two servers never both tell the same bet.
     const won = new Set<string>();
     if (pools.some((p) => p.done)) {
       const known = await knownDecided(tripId);
-      const fresh = known ? newlyDecided(pools, known, (key) => decidedId(key, h2h)) : [];
-      const claimed = await Promise.all(fresh.map((key) => claim(`${decidedPrefix(tripId)}${decidedId(key, h2h)}`)));
+      const fresh = known ? newlyDecided(pools, known) : [];
+      const claimed = await Promise.all(fresh.map((key) => claim(`${decidedPrefix(tripId)}${key}`)));
       fresh.forEach((key, i) => { if (claimed[i]) won.add(key); });
     }
 
     if (won.size) {
-      wallets = await tripWallets(tripId);
+      wallets ??= await tripWallets(tripId);
       const isNews = (i: DecidedItem) => !i.position.settled || now - i.position.settled.at <= OLD_SETTLE_MS;
       const holders = (wallets ?? []).map((w) => ({ w, items: decidedFor(w.book, won, poolMap).filter(isNews) })).filter((h) => h.items.length);
       const lostKeys = holders.flatMap((h) => h.items.filter((i) => i.result === "lost").flatMap((i) => { const no = splitNoKey(i.position.key); return no ? [i.position.key, no.base] : [i.position.key]; }));
@@ -148,7 +148,7 @@ export function pushPredictResults(input: {
     const books = new Map(wallets.map((w) => [w.profileId, w]));
     const board = (models: Map<string, Pool>) => [...members].sort((x, y) => x.displayName.localeCompare(y.displayName)).map((m) => {
       const w = books.get(m.profileId);
-      return { id: m.profileId, pnl: w ? Math.round(walletPnl(w.book, models, flow, b, w.granted).pnl) : 0 };
+      return { id: m.profileId, pnl: w ? Math.round(walletPnl(w.book, models, w.granted).pnl) : 0 };
     });
     const passed = passes(board(oldMap), board(poolMap));
     if (!passed.length) return;

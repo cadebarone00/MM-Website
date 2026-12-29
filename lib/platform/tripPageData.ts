@@ -16,7 +16,6 @@ import type { TripRoundScoring } from "./tripScoring";
 import type { TripCorrections } from "./tripCorrections";
 import type { ImportedEditing } from "@/components/platform/EditImportedResults";
 import { predictTeamChances } from "./predictTeamOddsServer";
-import { memberPlaceIds } from "./predictFromSaved";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import type { ImportedTrip } from "./pastTripModel";
 import { tripModOf } from "./tripModServer";
@@ -97,7 +96,7 @@ export async function loadTripPageData(tripId: string, askedRound?: number, opts
     planSnapshot: await loadSavedTripTravel(view.trip, view.viewer),
     flightSummary: flightSummary(mine.status === "ok" ? mine.flights : [], new Date().toISOString().slice(0, 10)),
     scoring: live.status === "ok" ? { tripId, profileId: live.profileId, scoring: live.scoring, corrections } : null,
-    predictTeam: await predictTeamChances(tripId, memberPlaceIds(view.trip.members).length).catch(() => null),
+    predictTeam: await predictTeamChances(tripId).catch(() => null),
     played, netInputs,
     handoff: await handoff.then((h) => h && h.toProfile === view.viewer.profileId ? { fromName: h.fromName, leave: h.leave } : null),
   };

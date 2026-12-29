@@ -1,22 +1,19 @@
 import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
-import { tripFlow } from "./predictBookServer";
-import { liquidity, marketPrices } from "./predictMarket";
 import { poolsFor } from "./predictPools";
 import type { Market } from "./predictBets";
 
 /**
  * Predict's Team Winner odds for the whole trip (owner 2026-12-08: "put the odds of the team winning from Predict onto
- * that percent bar", on My Trips and the trip board): the model's saved team odds moved by everyone's bets — the same
- * price Predict's Team Winner card shows. [team 1, tie, team 2]; null when there are none yet (or the column isn't added).
- * `players` = the trip's member places (the market's size, as the bets use).
+ * that percent bar", on My Trips and the trip board): the model's saved team odds, which is what
+ * Predict's Team Winner card shows (bets don't move them, owner 2026-12-29). [team 1, tie, team 2]; null when there are none yet (or the column isn't added).
  */
-export async function predictTeamChances(tripId: string, players: number): Promise<[number, number, number] | null> {
-  return (await predictTeamSaved(tripId, players))?.chances ?? null;
+export async function predictTeamChances(tripId: string): Promise<[number, number, number] | null> {
+  return (await predictTeamSaved(tripId))?.chances ?? null;
 }
 
 /** The same, plus `expected` (owner 2026-12-21): each team's average final points [team 1, team 2] (null = odds saved before it). */
-export async function predictTeamSaved(tripId: string, players: number): Promise<{ chances: [number, number, number]; expected: [number, number] | null } | null> {
+export async function predictTeamSaved(tripId: string): Promise<{ chances: [number, number, number]; expected: [number, number] | null } | null> {
   const db = createSupabaseServiceRoleClient();
   const { data, error } = await db.from("golf_trip_predict_odds").select("team").eq("golf_trip_id", tripId).maybeSingle();
   let team = !error ? (data as { team?: { outcomes?: unknown; chances?: unknown; expected?: unknown } | null } | null)?.team : null;
@@ -34,7 +31,7 @@ export async function predictTeamSaved(tripId: string, players: number): Promise
   }
   if (!team || !Array.isArray(team.chances) || !Array.isArray(team.outcomes) || team.chances.length < 2) return null;
   const outcomes = team.outcomes as string[];
-  const prices = marketPrices(team.chances as number[], (await tripFlow(tripId))["teamWinner"] ?? [], liquidity(Math.max(2, players)));
+  const prices = team.chances as number[];
   const tie = outcomes.indexOf("Tie");
   const e = team.expected;
   const expected = Array.isArray(e) && e.length === 2 && e.every((n) => typeof n === "number" && Number.isFinite(n)) ? [e[0], e[1]] as [number, number] : null;

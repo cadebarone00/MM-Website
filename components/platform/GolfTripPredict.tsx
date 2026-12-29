@@ -2,8 +2,9 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Coins, X } from "lucide-react";
 import { marketRound, BET_CATEGORIES, betDef, type BetCategory, type Market, type PlayerLine } from "@/lib/platform/predictBets";
-import { parseBook, STARTING_COINS, type Trade } from "@/lib/platform/predictBook";
-import { buyShares, marketPrices, sellValue } from "@/lib/platform/predictMarket";
+import { parseBook, type Trade } from "@/lib/platform/predictBook";
+import { buyShares, pricedPool } from "@/lib/platform/predictMarket";
+import { pickIdOf, poolOfPick, positionValue } from "@/lib/platform/predictPicks";
 import { poolsFor, type Pool, statRound } from "@/lib/platform/predictPools";
 import { STAT_LABELS, type StatKey } from "@/lib/platform/predictStats";
 import { usePredictSettings } from "@/lib/platform/predictSetting";
@@ -35,7 +36,7 @@ const device: DeviceWallet = {
   markMoved: () => { try { localStorage.setItem(MOVED_KEY, "1"); } catch { /* private mode */ } },
 };
 const requestFor = (tripId: string): WalletRequest => async (method, body) => {
-  const response = await fetch(`/api/golf-trips/${tripId}/predict-book`, { method, cache: "no-store", ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}) });
+  const response = await fetch(`/api/golf-trips/${tripId}/predict-book?picks=1`, { method, cache: "no-store", ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}) });
   return { status: response.status, body: await response.json().catch(() => ({})) };
 };
 
@@ -58,6 +59,9 @@ function usePredictWallet(tripId: string | null, request: WalletRequest | null, 
   return { ...state, busy, trade };
 }
 
+/** The order a list bet shows in: best odds first (the lists themselves keep one fixed order); teams and margins as listed. */
+const shownOrder = (bet: string, pool: Pool) => { const all = pool.outcomes.map((_, i) => i).filter((i) => bet !== "matchMargin" || pool.chances[i] > 0); return bet === "teamWinner" || bet === "matchMargin" ? all : all.sort((a, b) => pool.chances[b] - pool.chances[a] || a - b); };
+
 /** `markets`: the trip's odds, worked out once in the background by Home (useTripMarkets) and shared with the leaderboard's
  *  win-odds line. null = still being worked out (the Wallet shows, the numbers fill in a moment later). */
 export function GolfTripPredict({ markets: ready }: { markets: Market[] | null }) {
@@ -74,33 +78,28 @@ export function GolfTripPredict({ markets: ready }: { markets: Market[] | null }
   const request = useMemo(() => tripId ? requestFor(tripId) : null, [tripId]);
   const wallet = usePredictWallet(tripId, request, device);
   const book = wallet.book;
-  // The house's prices (owner 2026-12-04, predictMarket.ts): the model moved by everyone's bets; trades send the model's chances.
-  const pools = useMemo(() => new Map([...models].map(([key, p]) => [key, wallet.flow[key] ? { ...p, chances: marketPrices(p.chances, wallet.flow[key], wallet.liquidity) } : p])), [models, wallet.flow, wallet.liquidity]);
+  // The prices shown and paid: the model's (owner 2026-12-29, predictMarket.ts). Trades send the model's chances.
+  const pools = useMemo(() => new Map([...models].map(([key, p]) => [key, pricedPool(p)])), [models]);
   const priceOf = (pool: Pool) => pool.chances;
   const [tab, setTab] = useState<BetCategory>("Winners");
   const [trade, setTrade] = useState<{ pool: Pool; outcome: number } | null>(null);
 
   async function buy(pool: Pool, outcome: number, spend: number) {
     const chances = models.get(pool.key)?.chances;
-    const shares = buyShares(chances ?? pool.chances, wallet.flow[pool.key] ?? [], wallet.liquidity, outcome, spend);
-    if (await wallet.trade({ kind: "buy", key: pool.key, outcome, chance: chances?.[outcome] ?? pool.chances[outcome], chances, spend, price: shares > 0 ? spend / shares : pool.chances[outcome] })) setTrade(null);
+    const shares = buyShares((chances ?? pool.chances)[outcome], spend);
+    if (await wallet.trade({ kind: "buy", key: pool.key, outcome, pick: pickIdOf(models, pool.key, outcome), chance: chances?.[outcome] ?? pool.chances[outcome], chances, spend, price: shares > 0 ? spend / shares : pool.chances[outcome] })) setTrade(null);
   }
   /** Cash out at the model's current chance (100% = paid in full, 0% = nothing back). */
   function sell(index: number) {
-    const pos = book.positions[index], pool = pools.get(pos.key);
-    const chances = models.get(pos.key)?.chances;
-    const value = chances ? sellValue(chances, wallet.flow[pos.key] ?? [], wallet.liquidity, pos.outcome, pos.shares) : 0;
-    if (pool) void wallet.trade({ kind: "sell", index, key: pos.key, chance: chances?.[pos.outcome] ?? pool.chances[pos.outcome], chances, ...(value > 0 ? { price: value / pos.shares } : {}) });
+    const pos = book.positions[index], on = poolOfPick(pos, models), { value } = positionValue(pos, models);
+    if (on && !pos.legs) void wallet.trade({ kind: "sell", index, key: pos.key, chance: on.pool.chances[on.outcome], ...(value > 0 ? { price: value / pos.shares } : {}) });
   }
 
-  const open = book.positions.map((pos, i) => {
-    const pool = pools.get(pos.key);
-    const model = models.get(pos.key);
-    const value = model ? sellValue(model.chances, wallet.flow[pos.key] ?? [], wallet.liquidity, pos.outcome, pos.shares) : 0;
-    return { ...pos, index: i, pool, value };
-  }).filter((p) => p.pool && !p.settled); // paid-out bets aren't open (their coins are in the balance)
+  // The same value rule as the app and the leaderboard (predictPicks.ts). A bet with no price right now counts at what was paid.
+  const open = book.positions.map((pos, i) => ({ ...pos, index: i, on: poolOfPick(pos, models), ...positionValue(pos, models) }))
+    .filter((p) => !p.settled); // paid-out bets aren't open (their coins are in the balance)
   const invested = open.reduce((a, p) => a + p.value, 0);
-  const profit = book.balance + invested - STARTING_COINS;
+  const profit = book.balance + invested - wallet.granted;
 
   return <div className={styles.wrap}>
     {/* Wallet (owner 2026-11-13): "Wallet" with the coins top right, In play and Profit/Loss under it, then the bet tabs
@@ -133,14 +132,14 @@ export function GolfTripPredict({ markets: ready }: { markets: Market[] | null }
     {open.length > 0 && <section className={styles.positions} aria-label="My positions">
       <h3 className={styles.sectionTitle}>My positions</h3>
       {open.map((p) => <div key={p.index} className={styles.positionRow}>
-        <span><b>{p.pool!.outcomes[p.outcome]}</b><small>{p.pool!.title}, {p.shares.toFixed(1)} shares, pays {coins(p.shares)} if right</small></span>
+        <span><b>{p.legs ? `${p.legs.length}-leg parlay` : p.on ? p.on.pool.outcomes[p.on.outcome] : p.pick ?? "Your pick"}</b><small>{p.legs ? "Parlay" : p.on?.pool.title ?? "No price right now"}, {p.shares.toFixed(1)} shares, pays {coins(p.shares)} if right</small></span>
         <span className={styles.positionValue}><b className={p.value >= p.paid ? styles.up : styles.down}>{coins(p.value)}</b><small>paid {coins(p.paid)}</small></span>
-        <button type="button" className={styles.sell} disabled={wallet.busy} onClick={() => sell(p.index)}>Sell</button>
+        <button type="button" className={styles.sell} disabled={wallet.busy || !p.priced || !!p.legs || !(p.value > 0)} title={p.legs ? "Sell parlays in the app" : undefined} onClick={() => sell(p.index)}>Sell</button>
       </div>)}
     </section>}
 
     {trade && <TradeSheet pool={trade.pool} outcome={trade.outcome} balance={book.balance} busy={wallet.busy}
-      preview={(spend) => buyShares(models.get(trade.pool.key)?.chances ?? trade.pool.chances, wallet.flow[trade.pool.key] ?? [], wallet.liquidity, trade.outcome, spend)}
+      preview={(spend) => buyShares((models.get(trade.pool.key)?.chances ?? trade.pool.chances)[trade.outcome], spend)}
       onBuy={(spend) => buy(trade.pool, trade.outcome, spend)} onClose={() => setTrade(null)} />}
   </div>;
 }
@@ -195,7 +194,7 @@ function MarketCard({ market, spread, pools, priceOf, onPick }: { market: Market
     const pool = pools.get(market.bet)!;
     body = <>
       {spreadBody && <p className={styles.subhead}>Moneyline</p>}
-      {topThree(pool.outcomes.map((o, i) => row(pool, i, o, i)))}
+      {topThree(shownOrder(market.bet, pool).map((i) => row(pool, i, pool.outcomes[i], i)))}
       {spreadBody && <><p className={styles.subhead}>Spread</p>{spreadBody}</>}
     </>;
   }
@@ -205,7 +204,7 @@ function MarketCard({ market, spread, pools, priceOf, onPick }: { market: Market
       <div className={styles.switch} role="group" aria-label="Most or fewest">
         {(["most", "least"] as const).map((s) => <button key={s} type="button" aria-pressed={side === s} onClick={() => setSide(s)}>{s === "most" ? "Most" : "Fewest"}</button>)}
       </div>
-      {topThree(pool.outcomes.map((o, i) => row(pool, i, o, `${side}-${i}`)))}
+      {topThree(shownOrder(market.bet, pool).map((i) => row(pool, i, pool.outcomes[i], `${side}-${i}`)))}
     </>;
   } else if (market.kind === "ladder" && !market.lines.length) {
     // Every line is already (nearly) certain, e.g. the rounds it depends on are played: nothing left to bet on.

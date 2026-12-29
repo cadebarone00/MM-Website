@@ -1,5 +1,5 @@
 import { applyTrade, freshBook, parseBook, STARTING_COINS, untouched, type Book, type Trade } from "./predictBook";
-import { flowFrom, liquidity as liquidityFor, parseFlow, volumeFrom, type Flow } from "./predictMarket";
+import { parseVolume, volumeFrom, type Volume } from "./predictMarket";
 
 /**
  * Golf → Predict wallet for one trip, on the account (project_specs.md "Predict follows the account"): the loading and
@@ -11,20 +11,17 @@ import { flowFrom, liquidity as liquidityFor, parseFlow, volumeFrom, type Flow }
  */
 export type WalletRequest = (method: "GET" | "PUT", body?: unknown) => Promise<{ status: number; body: unknown }>;
 export interface DeviceWallet { read(): Book | null; write(book: Book): void; moved(): boolean; markMoved(): void }
-/** `flow` / `liquidity`: the trip's market (owner 2026-12-04): everyone's open shares, so prices can show the house's price. */
 /** `granted` (owner 2026-12-17): every coin given (start + round bonuses), what profit counts against. */
-export type WalletState = { book: Book; version: number; mode: "loading" | "account" | "device"; error: string | null; flow: Flow; liquidity: number; volume: Flow; granted: number };
+export type WalletState = { book: Book; version: number; mode: "loading" | "account" | "device"; error: string | null; volume: Volume; granted: number };
 
-const DEFAULT_LIQUIDITY = liquidityFor(8);
-export const loadingWallet = (): WalletState => ({ book: freshBook(), version: 0, mode: "loading", error: null, flow: {}, liquidity: DEFAULT_LIQUIDITY, volume: {}, granted: STARTING_COINS });
-const deviceState = (device: DeviceWallet, error: string | null = null): WalletState => ({ book: device.read() ?? freshBook(), version: 0, mode: "device", error, flow: {}, liquidity: DEFAULT_LIQUIDITY, volume: {}, granted: STARTING_COINS });
+export const loadingWallet = (): WalletState => ({ book: freshBook(), version: 0, mode: "loading", error: null, volume: {}, granted: STARTING_COINS });
+const deviceState = (device: DeviceWallet, error: string | null = null): WalletState => ({ book: device.read() ?? freshBook(), version: 0, mode: "device", error, volume: {}, granted: STARTING_COINS });
 
-type Body = { book?: unknown; version?: unknown; error?: unknown; flow?: unknown; liquidity?: unknown; volume?: unknown; granted?: unknown } | null;
+type Body = { book?: unknown; version?: unknown; error?: unknown; volume?: unknown; granted?: unknown } | null;
 const walletOf = (body: Body) => {
   const book = parseBook(body?.book);
-  const liquidity = typeof body?.liquidity === "number" && body.liquidity > 0 && body.liquidity < 1e6 ? body.liquidity : DEFAULT_LIQUIDITY;
   const granted = typeof body?.granted === "number" && body.granted >= STARTING_COINS && body.granted < 1e6 ? body.granted : STARTING_COINS;
-  return book && Number.isInteger(body?.version) ? { book, version: body!.version as number, flow: parseFlow(body?.flow), liquidity, volume: parseFlow(body?.volume), granted } : null;
+  return book && Number.isInteger(body?.version) ? { book, version: body!.version as number, volume: parseVolume(body?.volume), granted } : null;
 };
 /** "No connection" for both callers: a thrown fetch (website) or status 0 (app's apiRaw). */
 const offline = (status: number) => status === 0;
@@ -53,11 +50,10 @@ export async function openWallet(request: WalletRequest | null, device: DeviceWa
 /** One buy or sell. Never pretends: a pick that wasn't saved leaves the wallet as it was and says why. */
 export async function walletTrade(state: WalletState, trade: Trade, request: WalletRequest | null, device: DeviceWallet): Promise<{ state: WalletState; ok: boolean }> {
   if (state.mode === "device") {
-    // This phone's own coins: the house prices it from just this wallet's bets.
-    const result = applyTrade(state.book, trade, { sold: trade.kind === "parlay" || trade.kind === "settle" ? [] : state.flow[trade.key] ?? [], b: state.liquidity, flow: state.flow });
+    const result = applyTrade(state.book, trade);
     if (!result.ok) return { ok: false, state: { ...state, error: result.error } };
     device.write(result.book);
-    return { ok: true, state: { ...state, book: result.book, error: null, flow: flowFrom([result.book]), volume: volumeFrom([result.book]) } };
+    return { ok: true, state: { ...state, book: result.book, error: null, volume: volumeFrom([result.book]) } };
   }
   if (state.mode !== "account" || !request) return { ok: false, state };
   try {

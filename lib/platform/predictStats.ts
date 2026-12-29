@@ -60,11 +60,12 @@ export function playerRates(rounds: ProfileHistoryRound[], index: number | null,
 
 /** Each player's over / under on a stat, for round `round` (0-based) or the whole trip. */
 /** `scope`: one round, the trip, or several rounds (a Day, owner 2026-12-08). */
-export function statLines(setup: TripSetup, scope: number | number[] | "trip", sims = 4000, seed = 3): Record<StatKey, PlayerLine[]> {
+/** `held`: lines someone has a bet on (owner 2026-12-29), priced even when they'd no longer be offered. */
+export function statLines(setup: TripSetup, scope: number | number[] | "trip", sims = 4000, seed = 3, held: (stat: StatKey, id: string) => number[] = () => []): Record<StatKey, PlayerLine[]> {
   const out: Record<StatKey, PlayerLine[]> = { gir: [], fairways: [], putts: [], threePutts: [] };
   for (const { player, known, samples } of statSamples(setup, scope, sims, seed)) for (const key of Object.keys(out) as StatKey[]) {
     const line = evenLine(samples[key], known[key]);
-    out[key].push({ id: player.id, name: player.name, line, over: samples[key].filter((v) => v > line).length / sims, count: known[key], lines: lineRange(samples[key], known[key], line) });
+    out[key].push({ id: player.id, name: player.name, line, over: samples[key].filter((v) => v > line).length / sims, count: known[key], lines: lineRange(samples[key], known[key], line, held(key, player.id)) });
   }
   return out;
 }
@@ -139,14 +140,16 @@ export function evenLine(samples: number[], floor: number): number {
  * about 2% over, plus always at least 2 lines above the 50 / 50 one (the long shot, e.g. 2 doubles for a low handicap),
  * never below what's already been made (`floor` + 0.5), always including the 50 / 50 `center` line. Each with its over chance.
  */
-export function lineRange(samples: number[], floor: number, center: number): { line: number; over: number }[] {
+/** `held`: lines someone has a bet on, always kept (owner 2026-12-29: a line that dropped off left its bets unpaid). */
+export function lineRange(samples: number[], floor: number, center: number, held: number[] = []): { line: number; over: number }[] {
   const sorted = sortedCopy(samples);
   const over = (line: number) => countAbove(sorted, line) / sorted.length;
   const lines: { line: number; over: number }[] = [];
   for (let line = center; line - 1 >= floor + 0.5 && over(line - 1) <= 0.98; line -= 1) lines.unshift({ line: line - 1, over: over(line - 1) });
   lines.push({ line: center, over: over(center) });
   for (let line = center + 1, extra = 0; over(line) >= 0.02 || extra < 2; line += 1, extra++) lines.push({ line, over: over(line) });
-  return lines;
+  const extra = held.filter((h) => !lines.some((l) => l.line === h));
+  return extra.length ? [...lines, ...extra.map((line) => ({ line, over: over(line) }))].sort((a, b) => a.line - b.line) : lines;
 }
 
 /**

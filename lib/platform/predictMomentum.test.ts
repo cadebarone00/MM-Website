@@ -83,7 +83,7 @@ test("cashOutsIn: open, sellable bets on this pool worth 1.5× and 50+ profit; n
     { key: "k", outcome: 5, shares: 1000, paid: 300, at: old }, // an outcome the chances don't cover
     { key: "other", outcome: 0, shares: 1000, paid: 300, at: old },
   ] };
-  const out = cashOutsIn(book, "k", [0.8, 0.2], { sold: [], b: 320 }, now);
+  const out = cashOutsIn(book, "k", [0.8, 0.2], now);
   assert.equal(out.length, 1);
   assert.equal(out[0].at, old);
   assert.ok(out[0].value >= 450 && out[0].value - out[0].paid >= 50, String(out[0].value));

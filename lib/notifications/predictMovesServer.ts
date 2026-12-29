@@ -25,11 +25,11 @@ const fmt = (coins: number) => Math.round(coins).toLocaleString("en-US");
  * Runs after the reply, never throws; every send is claimed once and goes through the 3-an-hour cap. One score = at most one
  * push per person (owner 2026-12-21): 2+ for the same person become one grouped push (predictMovesGrouped).
  */
-export function pushPredictMoves(input: { trip: SavedGolfTrip; pools: Pool[]; flow: Record<string, number[]>; b: number; changed: Changed[]; round: number | null }): void {
+export function pushPredictMoves(input: { trip: SavedGolfTrip; pools: Pool[]; changed: Changed[]; round: number | null }): void {
   const keys = movesWorthChecking(input.changed);
   if (!keys.length) return;
   inBackground(async () => {
-    const { trip, flow, b, changed, round } = input;
+    const { trip, changed, round } = input;
     const tripId = trip.trip.id, now = Date.now();
     // "Once a day" = the trip's own day (owner 2026-12-21), not UTC.
     const day = await tripToday(tripId).catch(() => new Date(now).toISOString().slice(0, 10));
@@ -95,7 +95,7 @@ export function pushPredictMoves(input: { trip: SavedGolfTrip; pools: Pool[]; fl
       for (const key of keys) {
         const pool = pools.get(key);
         if (!pool || pool.done) continue; // a decided pool isn't sold, it pays out
-        for (const c of cashOutsIn(w.book, key, pool.chances, { sold: flow[key] ?? [], b }, now)) {
+        for (const c of cashOutsIn(w.book, key, pool.chances, now)) {
           if (await claim(`predict-cashout:${tripId}:${w.profileId}:${key}:${c.outcome}:${c.at}`)) {
             hold([w.profileId], { kind: "predictCashOut", values: { ...link(key, c.outcome), Pick: pickOf(key, c.outcome), Profit: fmt(c.value - c.paid), Value: fmt(c.value) }, subject: subjectOf(key, c.outcome), dir: 0, size: 0 });
           }

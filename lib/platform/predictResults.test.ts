@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  badBeat, calledIt, daySettled, dayWinner, decidedFor, decidedId, decidedPoolKey, hotHandLevel, msSinceMidnight, newlyDecided, passes, resultOf, settledMessage, winStreak,
+  badBeat, calledIt, daySettled, dayWinner, decidedFor, decidedPoolKey, hotHandLevel, msSinceMidnight, newlyDecided, passes, resultOf, settledMessage, winStreak,
 } from "./predictResults";
 import type { Book } from "./predictBook";
 import type { Pool } from "./predictPools";
@@ -23,17 +23,7 @@ test("newlyDecided skips known and open pools", () => {
   assert.deepEqual(newlyDecided([pool("a", [0, 1])], new Set(["a"])), []);
 });
 
-test("a Head To Head today / day pool is decided once per round / day, not once per trip", () => {
-  const h2h = { round: 2, day: 1 };
-  assert.equal(decidedId("headToHead:today:A:B:0", h2h), "headToHead:today:A:B:0@r2");
-  assert.equal(decidedId("headToHead:today:A:B:0", { round: 3, scoreRound: 2 }), "headToHead:today:A:B:0@r2");
-  assert.equal(decidedId("headToHead:day:A:B:0", h2h), "headToHead:day:A:B:0@d1");
-  assert.equal(decidedId("headToHead:trip:A:B:0", h2h), "headToHead:trip:A:B:0");
-  assert.equal(decidedId("individualWinner@net", h2h), "individualWinner@net");
-  // Round 1's claim doesn't hide Round 2's result on the same pair and spread.
-  const id = (k: string) => decidedId(k, h2h);
-  assert.deepEqual(newlyDecided([pool("headToHead:today:A:B:0", [1, 0])], new Set(["headToHead:today:A:B:0@r1"]), id), ["headToHead:today:A:B:0"]);
-  assert.deepEqual(newlyDecided([pool("headToHead:today:A:B:0", [1, 0])], new Set(["headToHead:today:A:B:0@r2"]), id), []);
+test("old Head To Head claims still read back to their pool key", () => {
   assert.equal(decidedPoolKey("headToHead:today:A:B:0@r2"), "headToHead:today:A:B:0");
   assert.equal(decidedPoolKey("headToHead:day:A:B:0@d3"), "headToHead:day:A:B:0");
   assert.equal(decidedPoolKey("individualWinner@net"), "individualWinner@net");

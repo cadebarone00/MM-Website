@@ -89,10 +89,10 @@ export function notePrices(pools: Iterable<Pool>) {
 /**
  * Predict → tap a card (owner 2026-12-04, project_specs.md "Predict: a Kalshi-style market"): the bet at the top with its
  * price, a candlestick chart (one candle per 10 minutes: open / high / low / close, green up, red down) with the coins
- * traded under it, then every outcome to buy. Prices are the house's (the model moved by everyone's bets).
+ * traded under it, then every outcome to buy. Prices are the odds model's (owner 2026-12-29: bets don't move them).
  * `items`: the pools this card can chart (e.g. each line or player), picked from the drop-down on the title.
  */
-export function PredictBetSheet({ tripId, title: titleProp, category: categoryProp, when: startsAtProp, h2h: h2hProp, poolOf, items: itemsProp, total: totalProp, after: afterProp, listTitle: listTitleProp, periods, startAt, startKey, sample, volume = {}, focus, money = "price", teamColors, modelOf, onBuy, onClose }: {
+export function PredictBetSheet({ tripId, title: titleProp, category: categoryProp, when: startsAtProp, h2h: h2hProp, poolOf, items: itemsProp, total: totalProp, after: afterProp, listTitle: listTitleProp, periods, startAt, startKey, sample, volume = {}, focus, money = "price", teamColors, onBuy, onClose }: {
   tripId: string; title: string;
   /** The same bet for the Trip, each Day and each Round (owner 2026-12-24): word tabs under the chart, a row per day / round. */
   periods?: SheetPeriod[];
@@ -117,8 +117,6 @@ export function PredictBetSheet({ tripId, title: titleProp, category: categoryPr
   money?: "price" | "multiple";
   /** Each team's line color on a match's chart (left, right). */
   teamColors?: [string, string];
-  /** The odds model's own chances for a pool (before betting moves them), shown next to the price (owner 2026-12-04). */
-  modelOf?: (key: string) => number[] | undefined;
   onBuy: (pool: Pool, outcome: number) => void; onClose: () => void;
 }) {
   const colors = useTripColors();
@@ -558,7 +556,7 @@ export function PredictBetSheet({ tripId, title: titleProp, category: categoryPr
             {(pool.outcomes.length === 2
               ? [{ at: undefined as number | undefined, name: pool.outcomes[0] === "Yes" ? items[Math.min(item, items.length - 1)].label : pool.outcomes[0], yes: () => onBuy(pool, 0), no: () => onBuy(pool, 1), price: pool.chances[0],
                 coins: (volume[pool.key]?.[0] ?? 0) + (volume[pool.key]?.[1] ?? 0) }]
-              : pool.outcomes.map((name, i) => ({ at: i as number | undefined, name, yes: () => onBuy(pool, i), no: () => onBuy(yesNoPool(pool, i), 1), price: pool.chances[i],
+              : (pool.ids && !/^(teamWinner|matchMargin)/.test(pool.key) ? bestFirst(pool.chances) : pool.outcomes.map((_, i) => i).filter((i) => !pool.key.startsWith("matchMargin") || pool.chances[i] > 0)).map((i) => ({ at: i as number | undefined, name: pool.outcomes[i], yes: () => onBuy(pool, i), no: () => onBuy(yesNoPool(pool, i), 1), price: pool.chances[i],
                 coins: (volume[pool.key]?.[i] ?? 0) + (volume[noKey(pool.key, i)]?.[0] ?? 0) + (volume[noKey(pool.key, i)]?.[1] ?? 0) }))
             ).map((row, i) => (
               <View key={i} style={styles.row}>

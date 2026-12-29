@@ -16,6 +16,7 @@ test("whale (owner 2026-12-08): 200+ coins on a bet about one player tells that 
   assert.deepEqual(plannedBetPushes({ key: "roundScore:1:Cam:71.5", outcome: 1, spend: 500, bettor: "Cam", ...plain }), {}, "never about your own bet on yourself");
   assert.equal(betAbout("tripStats:putts:Cade:30.5", 1, ["Cade over 30.5 putts", "Cade under 30.5 putts"])?.pick, "on you to have under 30.5 putts");
   assert.equal(betAbout("topThree:Cade", 0)?.pick, "on you to finish top 3");
+  assert.equal(betAbout("bottomThree:Cade", 0)?.pick, "on you to finish bottom 3");
   assert.deepEqual(betAbout("individualWinner", 2, ["Ace", "Bo", "Cade"]), { player: "Cade", pick: "on you to win the trip" });
   assert.deepEqual(betAbout("individualWinner|no:2", 1, undefined, ["Ace", "Bo", "Cade"]), { player: "Cade", pick: "on you not to win the trip" });
   assert.equal(betAbout("lowRoundToday@net:r1", 0, ["Cade", "Bo"])?.pick, "on you to shoot the low round");

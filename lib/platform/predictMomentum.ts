@@ -69,9 +69,9 @@ export const openSingles = (positions: Position[]): Position[] => positions.filt
  * Cash Out Window (#9): one wallet's open bets on pool `key` that would sell now for 1.5× what was paid and 50+ coins
  * profit, with that value. Only bets old enough to sell (SELL_HOLD_MS) and on an outcome `chances` covers.
  */
-export function cashOutsIn(book: { positions: Position[] }, key: string, chances: number[], market: { sold: number[]; b: number }, now: number): { outcome: number; at: number; paid: number; value: number }[] {
+export function cashOutsIn(book: { positions: Position[] }, key: string, chances: number[], now: number): { outcome: number; at: number; paid: number; value: number }[] {
   return openSingles(book.positions).filter((p) => p.key === key && p.outcome < chances.length && now - p.at! >= SELL_HOLD_MS).flatMap((p) => {
-    const value = sellValue(chances, market.sold, market.b, p.outcome, p.shares);
+    const value = sellValue(chances[p.outcome], p.shares);
     return cashOutDue(p.paid, value) ? [{ outcome: p.outcome, at: p.at!, paid: p.paid, value }] : [];
   });
 }

@@ -140,12 +140,20 @@ export function sameCourse(round: Pick<ProfileHistoryRound, "course">, key: Cour
  * playing. Stacks with the same-course weight.
  */
 export const TRIP_ROUND_WEIGHT = 3;
+/**
+ * Rounds from past trips count more (owner 2026-12-29: "weigh heavier on past trips"): PAST_TRIP_WEIGHT times a casual
+ * round, since they show how someone plays on a trip. On top of age and the same-course weight. Past trips = any other golf
+ * trip, a Maroon Masters, a trip added in History, and the rounds from the original Maroon system.
+ */
+export const PAST_TRIP_WEIGHT = 2;
+const TRIP_SOURCES = new Set<string>(["trip", "tournament", "history", "legacy"]);
 /** What a player's odds are for: the trip round's course, and the trip. */
 export interface WeightFocus { course?: CourseKey | null; tripId?: string | null }
-/** A round's weight: its age, times SAME_COURSE_WEIGHT when it was at the course, times TRIP_ROUND_WEIGHT when on this trip. */
+/** A round's weight: its age, times SAME_COURSE_WEIGHT when it was at the course, times TRIP_ROUND_WEIGHT when on this trip
+ *  (PAST_TRIP_WEIGHT when on an earlier one). */
 export function roundWeightAt(round: ProfileHistoryRound, asOf: number, focus?: WeightFocus | null): number {
   return roundWeight(round.datePlayed, asOf) * (sameCourse(round, focus?.course) ? SAME_COURSE_WEIGHT : 1)
-    * (focus?.tripId && round.tripId === focus.tripId ? TRIP_ROUND_WEIGHT : 1);
+    * (focus?.tripId && round.tripId === focus.tripId ? TRIP_ROUND_WEIGHT : TRIP_SOURCES.has(round.source) ? PAST_TRIP_WEIGHT : 1);
 }
 
 /**

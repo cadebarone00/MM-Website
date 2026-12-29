@@ -1,3 +1,4 @@
+- 2026-12-29 Predict prices come only from the odds model: no bet, buy or sell, moves a price (replaces "75/25 with fading" and slippage from 2026-12-04). Any size of bet fills at the price shown, and PnL stays 0 until the odds change (owner, App + Server).
 - 2026-12-24 Predict individual bets clean-up (owner, App): no Last Place box (it is Individual Finish's Last side). Individual Finish = winner / last for the trip, a two-round day and each round (Low Round / High Round), with Winning Margin and Top 3 Finish as parts of its pick page (Top 5 needs a new bet from the server). "Round Score" (lowest / highest) is gone as a box; Total Scores = each player's score line for the trip, day and round (Player Score Trip + Player Score). Total To Par and Total To Par Line are no longer offered. Front 9, Back 9 and Round Of The Trip moved to Props. Head To Head stays in Individual. Individual tab order: Individual Finish, Points Earned, Total Scores, Head To Head.
 - 2026-12-24 Two rounds in one day: after I submit my morning card the trip moves me to the afternoon round (Start Round, scorecard, golf box, Live Activity); the organizer can turn the afternoon round on from Live Round settings while still playing; the recap still shows the round I just finished. Predict's Biggest Winner of the Day now sends when the day's last round is settled, not at 9 PM (owner, Server + App).
 - 2026-12-24 Golf Trips card, my match (2 Teams): a snapshot of its match box. Over it the match's format (no "Next Match", round, course or match number); then each side's names as the match box has them (a pair stacked) with "vs" between them. No odds bar on this row any more. Built ready for, but waiting on the server sending: the tee time (beside the format) and the live score (in place of "vs"). Proj number 11pt and 3pt from the odds bar (owner, App).
@@ -31,6 +32,82 @@
 - 2026-12-20 Live round stats: the numbers in the stat boxes get taller lines so their tops aren't cut off.
 - 2026-12-20 Trip scoring sheet shows each hole's yards (from the round's course and tee) on the hole header and the Scorecard tab.
 - **Home round card: smaller course and tee time (owner 2026-12-20, App):** 24 to 19 points.
+
+## Predict: every bet that can have a last / fewest side has one (owner 2026-12-29) — BUILT 2026-12-29 (uncommitted; not phone-checked; no SQL; website deploy first, then an app build)
+**Side:** App + Server
+
+Owner: "look for other bets and if there could be a last/least then add it as well." All bets were checked; two were missing the other side.
+
+- **Points Earned: Most | Fewest**, for the trip, each day and each round, on its box and its pick page. The server already made these odds (`bottomPointEarner`); the app had hidden them since 2026-12-24.
+- **Bottom 3 Finish**, under Top 3 Finish on Individual Finish's pick page: Yes / No per player, wherever Top 3 shows (4 or more players). Ties share the spots, like Top 3.
+- You can't pick yourself to earn the fewest points or to finish bottom 3.
+
+**Already two-sided:** Individual Finish, Round Of The Trip, birdies, doubles, greens, fairways, putts.
+**Left alone:** over / under lines (scores, front / back 9, 3-putts), spreads, margins, matches, head to head and hole in one: their other side is already Under, No or the opponent.
+
+**How:** Bottom 3's odds ride on the Top 3 bet (`bottom` on `topThree`), with their own pools (`bottomThree:<player>`), not a new bet id: installed apps crash on a bet id they don't know. `MODEL_VERSION` 10 makes the server refresh every trip's odds.
+
+**Note:** Points Earned has the "bets switch players" bug on both sides until that fix is live. Bottom 3 doesn't: its bets are saved by player.
+
+## Predict: every bet keeps its pick, always pays, and PnL is right (owner 2026-12-29) — WAITING FOR APPROVAL
+**Side:** Server + App (the website's Predict page uses the same shared code)
+
+**How it was tested:** two pretend trips through the real odds engine (8 players, 4 rounds over 3 days, one gross and one net). Every bet offered before the trip was bought (about 33,000), then checked every 9 holes and at the end. Plus about 60,000 random buys, sells and parlays, and hand-made edge cases.
+
+**What works:** buying, selling and parlays never create profit or loss by themselves (0 mistakes); odds are always valid and add up to 100%; match winner, hole in one and Top 3 bets kept their pick and paid.
+
+**What's broken**
+1. **Bets switch players.** A bet saves its place in a list that is sorted by best odds. In the pick-one-from-a-list bets (winner, points earned, last place, low / high round, birdies, stat leaders, match margin…) about 9 in 10 pointed at a different pick at some checkpoint, and about 1 in 5 paid out on the wrong pick. Price charts are saved by the same place number, so they mix players too.
+2. **Many line bets never pay.** Lines that become near-certain drop off the list, and a bet on a missing line is never settled. About 3 in 4 of all bets offered at the start never paid, mostly lines: head to head, scores, stats, winning margin, trip totals, some team spreads, and a Tie pick once ties are impossible.
+3. **A missing bet shows wrong PnL.** The app hides it and counts it as a full loss, while the leaderboard counts it at what was paid.
+4. **A dead Tie pick can be sold at 50%.** 100 coins on a 5% Tie, once ties are impossible, sells for 1,000.
+5. **A pick that can't win any more still has a 1% price.** 1,000 coins on a 0.1% longshot bought at 1% can be sold for the full 1,000 after its chance hits 0.
+6. **The phone is trusted.** The server believes the odds and the win / loss the phone sends, so an altered app could claim an open bet won or buy a favourite at 1%.
+7. **PnL jumps at payout.** A decided winner counts at 99% and a loser at 1% until paid. A tie counts as a share of the win, then pays only the stake back (a 10% pick in a two-way tie: +4,000 shown, 0 paid).
+8. **Head To Head "today" and "day" bets use the same name every round,** so one not yet paid can carry over to the next round (found by reading the code).
+
+**The fix**
+1. **A bet saves who or what was picked,** and is always found by that. Lists keep one fixed order behind the scenes, so charts stay with one pick too. The app still shows best odds first.
+2. **Every line someone holds stays priced** until it is decided, even when it is no longer offered to buy.
+3. **The server decides results** from the real scores and pays every decided bet, without anyone opening the app. The phone can't send a result.
+4. **The server uses its own odds** for every buy, sell and parlay. The phone sends only the pick, the coins and the price it showed.
+5. **Dead picks are worth 0 and can't be sold. Decided winners count at 100%, and ties at the stake back,** so PnL doesn't jump at payout.
+6. **A bet with no price right now stays on Slips,** counted at what was paid, with Sell off. My PnL and the leaderboard use one shared function, so they always match.
+7. **Head To Head bets carry their round or day.**
+
+**Bets already placed:** their pick can't be known for sure, because the list has moved since. The Maroon Masters 2027 is reset (script ready). For other trips with open bets, the owner chooses: reset them, or keep each bet on the player it points at when the fix goes live.
+
+**Older app builds:** they send a place in the list, not a pick. The server matches it against the fixed order. Tested before going live.
+
+**Order:** this and the "prices come only from the model" change go live together, then the Maroon Masters reset, then Thomas Garrett's bet, then the app build. The build step checks whether any SQL is needed and explains it first.
+
+**Done looks like:** the pretend trips become permanent tests, run on several random trips: 0 bets change pick, 0 go unpaid, 0 pay the wrong pick, and my PnL equals the leaderboard at every checkpoint. Tests cover each bug above. All Predict tests and both typechecks pass, and the owner checks it on a phone.
+
+## Predict: prices come only from the model, bets don't move them (owner 2026-12-29) — APPROVED + BUILT 2026-12-29 (uncommitted; tests pass; needs a website deploy first, then an app build; not phone-checked; no SQL)
+**Side:** App + Server (the website's Predict page uses the same shared code, so it follows)
+
+**The problem (owner):** a big bet before the trip buys at a price pushed up by the bet itself, then the price fades back to the model, so the bet shows a big loss when nothing changed. Worked out with today's code, 8-player trip, 1,000 coins on a 20% underdog: average price paid 35¢, price shown right after 40¢, back to 20¢ once the push fades = **-436 PnL** with no golf played.
+
+**The rule:** price = the odds model's chance. Nobody's bet, buy or sell, moves any price. Prices move only when the model's odds do (scores, rounds, players, pairings, weather, a model update). Replaces "75/25 with fading" and the market maker (owner 2026-12-04).
+
+**What changes**
+1. **Buying:** contracts = coins ÷ the model's price, whatever the size of the bet. The same bet above pays 20¢ and shows 0 PnL until the odds change.
+2. **Selling and PnL:** contracts × the model's price now. Same for parlay legs, the leaderboard, Cash Out and results notifications.
+3. **Price shown = price paid:** screens and trades use one shared function. The 1% to 99% limits stay.
+4. **Removed:** the 25% betting weight, the 30-minute fade, slippage and liquidity (`lib/platform/predictMarket.ts` and the code that passes them around).
+5. **Charts and Biggest Movers:** new prices follow the model only. Volume (coins bet) still shows.
+6. **Apps already installed:** they work out prices from the `flow` and `liquidity` the server sends. The server keeps sending both, as an empty flow and a very high liquidity, so old builds also show and pay the model's price and their big bets aren't refused as "The price changed".
+
+**Stays the same:** 10-minute hold before selling, odds under 2 minutes old, the "price changed" check, no betting against yourself, no house cut, no coin limit, round bonuses, how bets settle.
+
+**Good to know**
+- **Longshots pay much more.** The price push also limited big payouts. 1,000 coins on a 5% pick in an 8-player trip pays about 4,300 today and would pay 20,000. No bet limit is added unless the owner asks for one.
+- **Bets already placed** keep the contracts they bought, so one bought at a pushed-up price keeps showing that loss. No wallets are rewritten.
+- **Old chart history** keeps its past spikes.
+
+**Order:** the server goes live first, then the app build. No SQL to run.
+
+**Done looks like:** tests show that a bet of any size fills at the model's price, PnL is 0 right after and hours later with the same odds, one player's bet doesn't change another's price, a sale pays the model's price, parlays and the leaderboard agree, and an older app build's big bet goes through. Existing Predict tests are updated to the new rule, both typechecks pass, and the owner checks it on a phone.
 
 ## Two rounds in one day: the afternoon round opens — APPROVED + BUILT 2026-12-24 (uncommitted; tests pass; not phone-checked; needs a website deploy, and a TestFlight build for the two app touches; no SQL)
 **Side:** Server (which round each player is on) + App (Trip Home golf box, Start Round, scorecard follow it)

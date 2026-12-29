@@ -82,8 +82,8 @@ export async function sendPredict(input: { trip: SavedGolfTrip; to: (string | nu
  */
 export function pushPredictBet(input: {
   trip: SavedGolfTrip; bettorId: string; key: string; outcome: number; spend: number; price: number; payout: number; coinsBefore: number;
-  /** The pool's model chances the phone sent (null = can't price a sale: no Cash Out); `market` = the pool after the trade. */
-  chances: number[] | null; market: { sold: number[]; b: number };
+  /** The pool's model chances the phone sent (null = can't price a sale: no Cash Out). */
+  chances: number[] | null;
 }) {
   inBackground(async () => {
     const { trip, bettorId, key, outcome, spend, price, payout, coinsBefore } = input;
@@ -148,7 +148,7 @@ export function pushPredictBet(input: {
     if (input.chances && wallets) {
       for (const w of wallets) {
         if (w.profileId === bettorId) continue;
-        for (const p of cashOutsIn(w.book, key, input.chances, input.market, now)) {
+        for (const p of cashOutsIn(w.book, key, input.chances, now)) {
           if (await claim(`predict-cashout:${tripId}:${w.profileId}:${key}:${p.outcome}:${p.at}`)) {
             await send([w.profileId], "predictCashOut", { Outcome: p.outcome, Pick: pickWords(key, p.outcome, l), Profit: fmt(p.value - p.paid), Value: fmt(p.value) });
           }

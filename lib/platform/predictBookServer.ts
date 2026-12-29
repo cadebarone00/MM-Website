@@ -1,8 +1,12 @@
 import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
-import { freshBook, grantedCoins, importTo, parseBook, ROUND_BONUS, roundsStarted, tradeOn, type Book, type Trade, type Wallet, type WalletStore } from "./predictBook";
+import { applyTrade, freshBook, grantedCoins, importTo, parseBook, ROUND_BONUS, roundsStarted, tradeOn, type Book, type Trade, type Wallet, type WalletStore } from "./predictBook";
 import { MODEL_KEY, moversFrom, MOVER_WINDOW_MS, newestPrices, sparkSteps, type CandleRow, type Mover } from "./predictMovers";
-import { flowFrom, liquidity, marketPrices, poolChances, volumeFrom, type Flow } from "./predictMarket";
+import { modelPrice, OLD_APP_MARKET, poolChances, volumeFrom } from "./predictMarket";
+import type { Market } from "./predictBets";
+import { alignBook, dueItems, headToHeadNow } from "./predictPicks";
+import { poolsFor } from "./predictPools";
+import { trustedTrade, type ServerOdds } from "./predictTrust";
 
 /**
  * Predict wallets on the account (supabase/golf_trip_predict_books.sql, project_specs.md "Predict follows the account").
@@ -85,17 +89,12 @@ export const loadWallet = (tripId: string, profileId: string, due = 0): ReturnTy
 
 async function tripBooks(tripId: string): Promise<Book[] | null> {
   const { data, error } = await table().select("positions").eq("golf_trip_id", tripId);
-  if (error) { if (!missing(error.code)) console.error("predict flow load failed:", error.message); return null; }
+  if (error) { if (!missing(error.code)) console.error("predict bets load failed:", error.message); return null; }
   return ((data ?? []) as { positions: unknown }[]).map((row) => parseBook({ balance: 0, positions: row.positions }) ?? { balance: 0, positions: [] });
 }
-/** Everyone's open shares on the trip, per pool and outcome (the house's sold shares). Empty when it can't be read. */
-export async function tripFlow(tripId: string): Promise<Flow> {
-  return flowFrom((await tripBooks(tripId)) ?? []);
-}
-/** The trip's market for a reply: everyone's open shares (`flow`) and the coins bet on each outcome (`volume`). */
-export async function tripMarket(tripId: string): Promise<{ flow: Flow; volume: Flow }> {
-  const books = (await tripBooks(tripId)) ?? [];
-  return { flow: flowFrom(books), volume: volumeFrom(books) };
+/** The trip's market for a reply: the coins bet on each outcome (`volume`), plus what older app builds need. */
+export async function tripMarket(tripId: string) {
+  return { ...OLD_APP_MARKET, volume: volumeFrom((await tripBooks(tripId)) ?? []) };
 }
 
 // 1-minute candles (owner 2026-12-04: "for the one hour I want the candles to move every 1 minute"); the chart merges
@@ -112,44 +111,108 @@ export async function recordCandles(tripId: string, rows: { key: string; outcome
   return error ? `${error.code ?? "?"} ${error.message}` : null;
 }
 
+/** The odds as the server's rules need them. */
+export const serverOdds = (markets: Market[]): ServerOdds => ({ pools: new Map(markets.flatMap(poolsFor).map((p) => [p.key, p])), h2h: headToHeadNow(markets) });
+/** The last odds read for a few trips, so a burst of bets doesn't download them again each time. */
+const oddsKept = new Map<string, { at: string; odds: ServerOdds }>();
+/** The trip's saved odds for pricing bets (null = none yet, or they can't be read). */
+export async function loadServerOdds(tripId: string): Promise<ServerOdds | null> {
+  const row = () => createSupabaseServiceRoleClient().from("golf_trip_predict_odds");
+  const { data: time } = await row().select("computed_at").eq("golf_trip_id", tripId).maybeSingle();
+  const at = (time as { computed_at?: string } | null)?.computed_at;
+  if (!at) return null;
+  const kept = oddsKept.get(tripId);
+  if (kept?.at === at) return kept.odds;
+  const { data } = await row().select("markets, computed_at").eq("golf_trip_id", tripId).maybeSingle();
+  const saved = data as { markets?: unknown; computed_at?: string } | null;
+  if (!saved || !Array.isArray(saved.markets)) return null;
+  const odds = serverOdds(saved.markets as Market[]);
+  if (oddsKept.size >= 5) oddsKept.delete(oddsKept.keys().next().value!);
+  oddsKept.set(tripId, { at: saved.computed_at ?? at, odds });
+  return odds;
+}
+
+type StatRounds = Parameters<typeof dueItems>[2];
+/** A wallet brought up to date: every bet tied to its pick, decided bets paid. The same book back when nothing changed. */
+export function upToDate(book: Book, odds: ServerOdds, rounds: StatRounds = [], now = Date.now()): Book {
+  const aligned = alignBook(book, odds.pools, odds.h2h), items = dueItems(aligned, odds.pools, rounds);
+  if (!items.length) return aligned;
+  const paid = applyTrade(aligned, { kind: "settle", items }, now);
+  return paid.ok ? paid.book : aligned;
+}
+
+export type TripWallet = { profileId: string; book: Book; granted: number };
 /**
- * One buy or sell, priced by the house (owner 2026-12-04): the model's chances the phone sent, moved by everyone's open
- * bets on that pool (`players` sets the liquidity). Afterwards the pool's new prices go on its candle.
+ * Runs `change` over every wallet on the trip and saves the ones it changed (owner 2026-12-29: the server pays decided
+ * bets, nobody has to open the app). A wallet saved by its owner in the meantime is read again and redone. `ok` false =
+ * something couldn't be read or saved. `changed` = how many were saved.
+ */
+export async function changeWallets(tripId: string, change: (book: Book) => Book): Promise<{ ok: boolean; changed: number }> {
+  const { data, error } = await table().select("profile_id, balance, positions, version").eq("golf_trip_id", tripId);
+  if (error) { if (missing(error.code)) return { ok: true, changed: 0 }; console.error("predict wallets read failed:", error.message); return { ok: false, changed: 0 }; }
+  type Row = { profile_id: string; balance: unknown; positions: unknown; version: number };
+  let changed = 0, ok = true;
+  for (let row of (data ?? []) as Row[]) for (let attempt = 0; ; attempt++) {
+    const book = parseBook(row);
+    if (!book) { console.error("predict wallet not readable, left as it is:", row.profile_id); break; }
+    const next = change(book);
+    if (next === book) break;
+    const saved = await table().update({ balance: next.balance, positions: next.positions, version: row.version + 1, updated_at: new Date().toISOString() })
+      .eq("golf_trip_id", tripId).eq("profile_id", row.profile_id).eq("version", row.version).select("version");
+    if (saved.error) { console.error("predict wallet update failed:", saved.error.message); ok = false; break; }
+    if (saved.data?.length) { changed++; break; }
+    const again = attempt < 4 ? await table().select("profile_id, balance, positions, version").eq("golf_trip_id", tripId).eq("profile_id", row.profile_id).maybeSingle() : null;
+    if (!again?.data) { ok = false; break; }
+    row = again.data as Row;
+  }
+  return { ok, changed };
+}
+
+/**
+ * One buy or sell at the server's own odds (owner 2026-12-29): the phone's odds and results are never used
+ * (predictTrust.ts). A buy puts its coins on the pool's candle as volume.
  */
 /** `due`: rounds started (owner 2026-12-17, round bonus); 0 never takes a bonus away. */
-export async function tradeWallet(tripId: string, profileId: string, version: number, trade: Trade, players: number, due = 0) {
-  const b = liquidity(players);
-  let flow: Flow = {};
+export async function tradeWallet(tripId: string, profileId: string, version: number, trade: Trade, due = 0, odds: ServerOdds | null = null) {
   const wallet = store(tripId, profileId, due);
-  const result = await tradeOn(wallet, version, trade, async (t) => {
-    flow = await tripFlow(tripId);
-    return { sold: t.kind === "parlay" || t.kind === "settle" ? [] : flow[t.key] ?? [], b, flow };
+  let filled = trade;
+  const result = await tradeOn(wallet, version, trade, (current, asked) => {
+    if (!odds) return { book: current, error: "The odds are being worked out. Try again in a moment." };
+    const book = upToDate(current, odds), checked = trustedTrade(asked, book, odds);
+    if (!checked.ok) return { book, error: checked.error };
+    filled = checked.trade;
+    return { book, trade: checked.trade };
   });
-  if (result.ok) result.wallet.granted = wallet.granted();
-  if (!result.ok) return { result, flow, liquidity: b };
-  const after = await tripFlow(tripId);
-  // The pool's new prices on its candle; a buy adds its coins to the volume. (A sell from an older phone that didn't send
-  // the pool's chances is skipped: its outcome's price can't be worked out.)
-  if (trade.kind === "parlay" || trade.kind === "settle" || (trade.kind === "sell" && trade.legs)) return { result, flow: after, liquidity: b }; // parlays don't move prices: no candle
-  const chances = trade.kind === "buy" ? poolChances(trade.chance, trade.outcome, trade.chances) : trade.chances;
-  if (chances) {
-    // The price just before the bet first (no coins), then after it: the candle shows the bet's jump (Biggest Movers reads it).
-    await recordCandles(tripId, marketPrices(chances, flow[trade.key] ?? [], b).map((price, i) => ({ key: trade.key, outcome: i, price, volume: 0 })));
-    const prices = marketPrices(chances, after[trade.key] ?? [], b);
-    await recordCandles(tripId, prices.map((price, i) => ({ key: trade.key, outcome: i, price, volume: trade.kind === "buy" && i === trade.outcome ? trade.spend : 0 })));
+  if (!result.ok) return result;
+  result.wallet.granted = wallet.granted();
+  if (filled.kind === "buy") {
+    const { key, outcome, chance: own, chances, spend } = filled;
+    await recordCandles(tripId, poolChances(own, outcome, chances).map((chance, i) => ({ key, outcome: i, price: modelPrice(chance), volume: i === outcome ? spend : 0 })));
   }
-  return { result, flow: after, liquidity: b };
+  return result;
 }
 export const importWallet = (tripId: string, profileId: string, book: Book, due = 0) => importTo(store(tripId, profileId, due), book);
 export type { Wallet };
 
 export interface Candle { outcome: number; t: string; o: number; h: number; l: number; c: number; v: number }
+/**
+ * List bets' charts start at the first odds with a fixed list order (model version 10, owner 2026-12-29): before that a
+ * chart's line was a place in a list sorted by odds, so it mixed players. Null = no such odds yet.
+ */
+const LIST_BETS = new Set(["individualWinner", "topPointEarner", "bottomPointEarner", "lowTotal", "highTotalPlayer", "lowRoundToday", "highRoundToday", "lastPlace", "birdies", "doubles",
+  "greensLeader", "fairwaysLeader", "puttsLeader", "matchMargin"]);
+async function fixedOrderSince(tripId: string): Promise<string | null> {
+  const { data } = await createSupabaseServiceRoleClient().from("golf_trip_predict_candles").select("bucket")
+    .eq("golf_trip_id", tripId).eq("bet_key", MODEL_KEY).gte("close", 0.095).order("bucket", { ascending: true }).limit(1);
+  return ((data ?? [])[0] as { bucket: string } | undefined)?.bucket ?? null;
+}
 /** One pool's candles (every outcome), oldest first. Empty when the table isn't there yet. */
 export async function loadCandles(tripId: string, key: string): Promise<Candle[]> {
   // The newest candles first, a page at a time (the database hands back 1,000 rows a call: oldest-first left new ones off
   // the chart, owner 2026-12-07), then put back in order.
+  const since = LIST_BETS.has(key.split(":")[0].split("@")[0]) ? await fixedOrderSince(tripId) : null;
   const data = (await allRows<{ outcome: number; bucket: string; open: number; high: number; low: number; close: number; volume: number }>((from, to) => createSupabaseServiceRoleClient().from("golf_trip_predict_candles")
-    .select("outcome, bucket, open, high, low, close, volume").eq("golf_trip_id", tripId).eq("bet_key", key).order("bucket", { ascending: false }).range(from, to), 10)).reverse();
+    .select("outcome, bucket, open, high, low, close, volume").eq("golf_trip_id", tripId).eq("bet_key", key).gte("bucket", since ?? "1970-01-01T00:00:00Z").order("bucket", { ascending: false }).range(from, to), 10)).reverse();
   return (data as { outcome: number; bucket: string; open: number; high: number; low: number; close: number; volume: number }[])
     .map((r) => ({ outcome: r.outcome, t: r.bucket, o: r.open, h: r.high, l: r.low, c: r.close, v: r.volume }));
 }
@@ -248,7 +311,7 @@ export { REAL_MOVE, type Mover } from "./predictMovers";
 
 /** Every wallet on the trip with its owner (the Predict leaderboard). Null when it can't be read. */
 /** `due`: rounds started (owner 2026-12-17): each wallet's coins include the round bonuses it's owed; `granted` = all it was given. */
-export async function tripWallets(tripId: string, due = 0): Promise<{ profileId: string; book: Book; granted: number }[] | null> {
+export async function tripWallets(tripId: string, due = 0): Promise<TripWallet[] | null> {
   let bonusColumn = true;
   const q = (cols: string) => table().select(cols).eq("golf_trip_id", tripId);
   let { data, error } = await q("profile_id, balance, positions, bonus_rounds");

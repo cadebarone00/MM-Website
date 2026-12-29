@@ -130,7 +130,8 @@ export interface TripLive { holes?: Record<string, (number | null)[][]>; roundTo
 /** Shown when Predict is switched on for a trip (owner 2026-12-10). */
 export const PREDICT_DISCLAIMER = "Predict's odds are built from each player's posted rounds. The more rounds everyone enters, the more accurate the odds become.";
 
-export interface TripSetup { players: TripPlayer[]; rounds: TripRound[]; teamNames: [string, string]; teamEvent: boolean; live?: TripLive; currentRound?: number; net?: boolean;
+/** `held` (owner 2026-12-29): the pool keys people have open bets on. Their lines stay priced until decided, even when they're no longer offered. */
+export interface TripSetup { held?: string[]; players: TripPlayer[]; rounds: TripRound[]; teamNames: [string, string]; teamEvent: boolean; live?: TripLive; currentRound?: number; net?: boolean;
   /** Team wins by strokes (owner 2026-12-10, lib/platform/teamWin.ts): each round (by index) counted or not and net or not,
    *  and how many scores count per team per round. Team Winner / Spread then go by the lower team total. */
   teamStrokes?: TeamStrokesSetup }
@@ -181,9 +182,10 @@ type MarketBody =
   /** `round`: null = the whole trip. */
   | { bet: BetId; kind: "statLines"; round: number | null; stats: Record<StatKey, PlayerLine[]> }
   /** Each player: chance of Yes (e.g. finishes top 3). */
-  | { bet: BetId; kind: "playerYesNo"; rows: { id: string; name: string; chance: number }[] }
+  /** Top 3 Finish. `bottom`: each player's chance to finish bottom 3 (owner 2026-12-29). It rides on this bet, not a bet id of its own, because installed apps crash on an id they don't know. */
+  | { bet: BetId; kind: "playerYesNo"; rows: { id: string; name: string; chance: number }[]; bottom?: { id: string; name: string; chance: number }[] }
   /** Every pair of players, today (`round`) and for the trip. */
-  | { bet: BetId; kind: "headToHead"; round: number; /** The round its "today" lines are for, when not `round` (a shared-ball day: the last round that counts). */ scoreRound?: number; pairs: HeadToHeadPair[]; /** The golf day its Day lines are for. */ day?: number };
+  | { bet: BetId; kind: "headToHead"; round: number; /** The round its "today" lines are for, when not `round` (a shared-ball day: the last round that counts). */ scoreRound?: number; pairs: HeadToHeadPair[]; /** Lines someone holds from another round or day (owner 2026-12-29): priced until decided, not offered. */ held?: HeldPairLine[]; /** The golf day its Day lines are for. */ day?: number };
 
 /**
  * Two players, who shoots lower (owner 2026-12-03): `spread` = strokes added to A's side (−1.5 = A must win by 2+);
@@ -192,6 +194,8 @@ type MarketBody =
 /** `day`: lines for both of today's golf day sessions added up (owner 2026-12-08), when the day has two. */
 export interface HeadToHeadPair { a: string; b: string; names: [string, string]; today: SpreadLine[]; trip: SpreadLine[]; day?: SpreadLine[] }
 export interface SpreadLine { spread: number; chanceA: number }
+/** `scope`: "round2" / "day1", as in its pool key. */
+export interface HeldPairLine { scope: string; a: string; b: string; names: [string, string]; spread: number; chanceA: number; done?: boolean }
 
 /** One player's over / under for this round: the half-number line closest to 50 / 50, and the chance of going over. */
 /** `line` / `over` = the 50 / 50 line; `lines` = every .5 line on the Over / Under wheel (includes `line`). */
@@ -257,10 +261,30 @@ function statLeaderMarkets(setup: TripSetup, scope: number[] | "trip", span?: Ma
   return ([["greensLeader", "gir"], ["fairwaysLeader", "fairways"], ["puttsLeader", "putts"]] as const).map(([bet, key]) => {
     const most = runs.map(() => 0), least = runs.map(() => 0);
     for (let s = 0; s < sims; s++) { const v = runs.map((r) => r.samples[key][s]); shareWins(v, false, most); shareWins(v, true, least); }
-    const list = (wins: number[]) => runs.map((r, i) => ({ id: r.player.id, label: r.player.name, chance: wins[i] / sims })).sort((a, b) => b.chance - a.chance);
+    const list = (wins: number[]) => runs.map((r, i) => ({ id: r.player.id, label: r.player.name, chance: wins[i] / sims })).sort(byId);
     return { bet, kind: "twoSided" as const, ...(span ? { span } : {}), ...(round !== undefined ? { round } : {}), most: list(most), least: list(least) };
   });
 }
+
+/**
+ * A list bet's options are always in the same order (by id), never by odds (owner 2026-12-29: sorted by odds, a bet's place
+ * in the list became someone else as the odds moved). The screens put the best odds first themselves.
+ */
+const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+/** The lines people hold, by the start of their pool key: "roundScore:0:Cam" → [72.5]. */
+function heldLines(keys: string[] = []): (prefix: string) => number[] {
+  const map = new Map<string, number[]>();
+  for (const key of keys) {
+    // A match's margin line has no ":" before its number ("todayMatches:0:1:m-1.5").
+    const m = key.match(/^(.*:m)(-?\d+(?:\.\d+)?)$/) ?? key.match(/^(.*):(-?\d+(?:\.\d+)?)$/);
+    if (m) map.set(m[1], [...(map.get(m[1]) ?? []), Number(m[2])]);
+  }
+  return (prefix) => map.get(prefix) ?? [];
+}
+const withHeld = (lines: number[], held: number[]) => [...new Set([...lines, ...held])].sort((a, b) => a - b);
+/** Someone holds the Tie: it stays in the list at 0 once a tie can't happen (else it drops out, as before). */
+const tieHeld = (keys: string[] | undefined, pool: string) => !!keys?.some((k) => k === pool || k === `${pool}|no:2`);
 
 function shareWins(values: number[], pickLow: boolean, wins: number[]) {
   const best = pickLow ? Math.min(...values) : Math.max(...values);
@@ -270,18 +294,15 @@ function shareWins(values: number[], pickLow: boolean, wins: number[]) {
 
 /** Up to `count` evenly spaced whole-number lines where the yes chance is between 5% and 95%. */
 /**
- * Largest match margin as separate results, each with its chance (they add up to 1), smallest first: "2&1 or smaller",
- * then one row per margin that can happen (m up with m - 1 to play: "5&4"), until what's left is under 2%, which is one
- * last row ("X or bigger", or just "X" when nothing bigger can happen: a decided margin is a single exact row).
+ * Largest match margin as separate results, smallest first, each with its chance (they add up to 1): "2&1 or smaller",
+ * "3&2" … "8&7", "9&8 or bigger". Always the same rows (owner 2026-12-29): "5&4 or bigger" used to split into smaller rows
+ * as the odds moved, which changed what a bet on it meant.
  */
 export function marginOutcomes(maxLead: number[]): Outcome[] {
   const n = maxLead.length || 1, share = (test: (m: number) => boolean) => maxLead.filter(test).length / n;
-  const label = (m: number) => `${m}&${m - 1}`;
-  const rows: Outcome[] = [{ id: "margin:2-", label: "2&1 or smaller", chance: share((m) => m <= 2) }];
-  let m = 3;
-  for (; m < 9 && share((x) => x > m) >= 0.02; m++) if (share((x) => x === m) > 0) rows.push({ id: `margin:${m}`, label: label(m), chance: share((x) => x === m) });
-  rows.push({ id: `margin:${m}+`, label: share((x) => x > m) > 0 ? `${label(m)} or bigger` : label(m), chance: share((x) => x >= m) });
-  return rows.filter((r) => r.chance > 0);
+  return [{ id: "margin:2-", label: "2&1 or smaller", chance: share((m) => m <= 2) },
+    ...[3, 4, 5, 6, 7, 8].map((m) => ({ id: `margin:${m}`, label: `${m}&${m - 1}`, chance: share((x) => x === m) })),
+    { id: "margin:9+", label: "9&8 or bigger", chance: share((x) => x >= 9) }];
 }
 
 /** The ladder's wheel lines (owner 2026-12-02): every .5 line (no ties) between about 5% and 95% likely, one apart. */
@@ -516,8 +537,9 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
   const upset = UPSET_SHARE * Math.max(0, 1 - holesPlayed / Math.max(1, holesTotal));
   // A finished round's bets keep no upset slice: their chances are the result (settlement, owner 2026-12-07).
   const done = roundsDone(setup), tripDone = done.every(Boolean);
-  const outcomes = (wins: number[], decided = false): Outcome[] => players.map((p, i) => ({ id: p.id, label: p.name, chance: decided ? wins[i] / n : (1 - upset) * (wins[i] / n) + upset / players.length })).sort((a, b) => b.chance - a.chance);
+  const outcomes = (wins: number[], decided = false): Outcome[] => players.map((p, i) => ({ id: p.id, label: p.name, chance: decided ? wins[i] / n : (1 - upset) * (wins[i] / n) + upset / players.length })).sort(byId);
   const markets: Market[] = [];
+  const heldAt = heldLines(setup.held);
   const hasMatches = rounds.some((r) => r.matches.length > 0 || !!r.fill || !!r.counting) || !!setup.teamStrokes?.rounds.some(Boolean);
 
   if (setup.teamEvent && hasMatches) {
@@ -527,7 +549,7 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
     for (const m of margins) { if (m > 0) a++; else if (m < 0) b++; else tie++; }
     markets.push({ bet: "teamWinner", kind: "outcomes", outcomes: [
       { id: "team0", label: setup.teamNames[0], chance: a / n }, { id: "team1", label: setup.teamNames[1], chance: b / n },
-      ...(tie ? [{ id: "tie", label: "Tie", chance: tie / n }] : [])],
+      ...(tie || tieHeld(setup.held, "teamWinner") ? [{ id: "tie", label: "Tie", chance: tie / n }] : [])],
       ...(setup.teamStrokes ? {} : { expected: [0, 1].map((t) => Math.round(teamPoints.reduce((sum, run) => sum + (run[t] ?? 0), 0) / Math.max(1, teamPoints.length) * 100) / 100) as [number, number], pointsTotal: fixedPointsTotal(teamPoints) }) });
     // Spreads in half points (no pushes): Team A -1.5 = A wins by 2 or more.
     const maxPts = Math.max(1, ...margins.map(Math.abs));
@@ -536,7 +558,8 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
     const useful = lines.filter((l) => l.chanceA > 0.02 && l.chanceA < 0.98);
     const shown = useful.length ? useful : lines;
     const defaultSpread = shown.reduce((best, l) => Math.abs(l.chanceA - 0.5) < Math.abs(best.chanceA - 0.5) ? l : best).spread;
-    markets.push({ bet: "teamSpread", kind: "spread", teams: setup.teamNames, lines: shown, defaultSpread });
+    const kept = withHeld(shown.map((l) => l.spread), heldAt("teamSpread"));
+    markets.push({ bet: "teamSpread", kind: "spread", teams: setup.teamNames, lines: kept.map((spread) => ({ spread, chanceA: margins.filter((m) => m + spread > 0).length / n })), defaultSpread });
     // Point earners and match margins only when there are matches (a strokes-only trip has no points to earn).
     if (rounds.some((r) => r.matches.length > 0 || !!r.fill || !!r.counting)) {
       const top = players.map(() => 0), bottom = players.map(() => 0);
@@ -575,14 +598,14 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
     const off = (i: number, ri: number) => (net ? roundStrokes[i][ri] : 0);
     const variant = net ? { variant: "net" as const } : {};
     const lowRounds = sim.results.map((s) => Math.min(...s.flatMap((rs, i) => rs.flatMap((r, ri) => counted[ri] ? [r.total - off(i, ri)] : []))));
-    markets.push({ bet: "lowRound", ...variant, kind: "ladder", lines: ladderLines(lowRounds, true).map((l) => ({ label: `Under ${l}`, line: l, chance: lowRounds.filter((v) => v < l).length / n })) });
+    markets.push({ bet: "lowRound", ...variant, kind: "ladder", lines: withHeld(ladderLines(lowRounds, true), heldAt(marketKey({ bet: "lowRound", ...variant }))).map((l) => ({ label: `Under ${l}`, line: l, chance: lowRounds.filter((v) => v < l).length / n })) });
     // Lowest Total Line (owner 2026-12-15): the best trip total to par, Under each line — the other side of Highest.
     const lowTotals = toParTotals.map((t) => Math.min(...t.map((x, i) => x - (net ? strokes[i] : 0))));
-    markets.push({ bet: "lowTotalLine", ...variant, kind: "ladder", lines: ladderLines(lowTotals, true).map((l) => ({ label: `Under ${toPar(l)}`, line: l, chance: lowTotals.filter((v) => v < l).length / n })) });
+    markets.push({ bet: "lowTotalLine", ...variant, kind: "ladder", lines: withHeld(ladderLines(lowTotals, true), heldAt(marketKey({ bet: "lowTotalLine", ...variant }))).map((l) => ({ label: `Under ${toPar(l)}`, line: l, chance: lowTotals.filter((v) => v < l).length / n })) });
     const highTotals = toParTotals.map((t) => Math.max(...t.map((x, i) => x - (net ? strokes[i] : 0))));
-    markets.push({ bet: "highTotal", ...variant, kind: "ladder", lines: ladderLines(highTotals, false).map((l) => ({ label: `Over ${toPar(l)}`, line: l, chance: highTotals.filter((v) => v > l).length / n })) });
+    markets.push({ bet: "highTotal", ...variant, kind: "ladder", lines: withHeld(ladderLines(highTotals, false), heldAt(marketKey({ bet: "highTotal", ...variant }))).map((l) => ({ label: `Over ${toPar(l)}`, line: l, chance: highTotals.filter((v) => v > l).length / n })) });
     const highRounds = sim.results.map((s) => Math.max(...s.flatMap((rs, i) => rs.flatMap((r, ri) => counted[ri] ? [r.total - coursePars[ri] - off(i, ri)] : []))));
-    markets.push({ bet: "highRound", ...variant, kind: "ladder", lines: ladderLines(highRounds, false).map((l) => ({ label: `Over ${toPar(l)}`, line: l, chance: highRounds.filter((v) => v > l).length / n })) });
+    markets.push({ bet: "highRound", ...variant, kind: "ladder", lines: withHeld(ladderLines(highRounds, false), heldAt(marketKey({ bet: "highRound", ...variant }))).map((l) => ({ label: `Over ${toPar(l)}`, line: l, chance: highRounds.filter((v) => v > l).length / n })) });
   }
 
   // Most / least (switch on the card).
@@ -605,7 +628,7 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
         return strokes == null ? a : a + (key === "birdies" ? Number(strokes < par) : Number(strokes >= par + 2));
       }, 0);
       const line = evenLine(samples, played);
-      return { id: p.id, name: p.name, line, over: samples.filter((v) => v > line).length / n, count: played, lines: lineRange(samples, played, line) };
+      return { id: p.id, name: p.name, line, over: samples.filter((v) => v > line).length / n, count: played, lines: lineRange(samples, played, line, heldAt(`${bet}:${r}:${p.id}`)) };
     }) });
   }
 
@@ -622,7 +645,7 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
       const samples = (scope === null ? totals.map((t) => t[i]) : sim.results.map((s) => s[i][scope].total)).map((v) => v - off);
       const made = scope === null ? rounds.reduce((a, _, r) => a + (counted[r] ? strokesSoFar(p.id, r) : 0), 0) : strokesSoFar(p.id, scope);
       const line = nearMiddleLine(samples, Math.max(0, made - off));
-      return { id: p.id, name: p.name, line, over: samples.filter((v) => v > line).length / n, count: net ? 0 : made, lines: lineRange(samples, Math.max(0, made - off), line),
+      return { id: p.id, name: p.name, line, over: samples.filter((v) => v > line).length / n, count: net ? 0 : made, lines: lineRange(samples, Math.max(0, made - off), line, heldAt(`${scope === null ? "tripScore" : "roundScore"}${net ? "@net" : ""}:${scope}:${p.id}`)),
         ...(scope === null ? { parSoFar: rounds.reduce((a, _, r) => a + (counted[r] ? parPlayed(p.id, r) : 0), 0) } : {}) };
     }) });
   }
@@ -631,11 +654,11 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
   // Fewer runs for rounds other than today's (they're further off and it keeps the odds quick on a phone).
   // A round with stats off has none (owner 2026-12-09); the trip's lines only count rounds with stats.
   for (const r of everyRound) if (rounds[r].stats !== false) {
-    markets.push({ bet: "roundStats", kind: "statLines", round: r, stats: statLines(setup, r, r === today ? 4000 : 1500, 3 + r) });
+    markets.push({ bet: "roundStats", kind: "statLines", round: r, stats: statLines(setup, r, r === today ? 4000 : 1500, 3 + r, (stat, id) => heldAt(`roundStats:${r}:${stat}:${id}`)) });
     if (individual && players.length >= 2) markets.push(...statLeaderMarkets(setup, [r], undefined, r)); // the round's stat leaders (owner 2026-12-15)
   }
   if (individual && rounds.some((r) => r.stats !== false && r.ownBall !== false)) {
-    markets.push({ bet: "tripStats", kind: "statLines", round: null, stats: statLines(setup, "trip") });
+    markets.push({ bet: "tripStats", kind: "statLines", round: null, stats: statLines(setup, "trip", 4000, 3, (stat, id) => heldAt(`tripStats:${stat}:${id}`)) });
     if (players.length >= 2) markets.push(...statLeaderMarkets(setup, "trip"));
   }
 
@@ -653,7 +676,7 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
   if (individual && players.length >= 2) {
     // Winning Margin: runner-up minus winner (0 = a tie for first), Over each .5 line.
     const margins = standing.map((t) => { const [first, second] = [...t].sort((a, b) => a - b); return second - first; });
-    markets.push({ bet: "winMargin", kind: "ladder", lines: ladderLines(margins, false).filter((l) => l > 0).map((l) => ({ label: `Over ${l}`, line: l, chance: margins.filter((v) => v > l).length / n })) });
+    markets.push({ bet: "winMargin", kind: "ladder", lines: withHeld(ladderLines(margins, false).filter((l) => l > 0), heldAt("winMargin")).map((l) => ({ label: `Over ${l}`, line: l, chance: margins.filter((v) => v > l).length / n })) });
     // Last Place: the highest standing total (ties split).
     const last = players.map(() => 0);
     for (const t of standing) shareWins(t, false, last);
@@ -678,16 +701,31 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
       today: spreadLines(todayStanding.map((t) => t[b] - t[a])), trip: spreadLines(standing.map((t) => t[b] - t[a])),
       ...(dayStanding ? { day: spreadLines(dayStanding.map((t) => t[b] - t[a])) } : {}),
     });
-    markets.push({ bet: "headToHead", kind: "headToHead", round: today, ...(h2hRound !== today ? { scoreRound: h2hRound } : {}), pairs, ...(dayStanding ? { day: todayDay } : {}) });
+    // Lines people hold that aren't offered now: another round or day, or a spread that's gone too one-sided (owner 2026-12-29).
+    const offeredNow = new Set(pairs.flatMap((p) => [...p.today.map((l) => `round${h2hRound + 1}:${p.a}:${p.b}:${l.spread}`), ...(p.day ?? []).map((l) => `day${todayDay}:${p.a}:${p.b}:${l.spread}`), ...p.trip.map((l) => `trip:${p.a}:${p.b}:${l.spread}`)]));
+    const held = (setup.held ?? []).flatMap((key): HeldPairLine[] => {
+      const [bet, scope, a, b, line] = key.split(":"), spread = Number(line), x = index.get(a), y = index.get(b);
+      if (bet !== "headToHead" || line === undefined || !Number.isFinite(spread) || x === undefined || y === undefined || offeredNow.has(key.slice("headToHead:".length))) return [];
+      const n = Number(scope.match(/^(?:round|day)(\d+)$/)?.[1]);
+      const rs = scope === "trip" ? rounds.flatMap((_, r) => (counted[r] ? [r] : [])) : scope.startsWith("round") ? [n - 1] : byDay.get(n) ?? [];
+      if (!rs.length || rs.some((r) => !counted[r])) return [];
+      const total = (run: (typeof sim.results)[number], i: number) => rs.reduce((sum, r) => sum + run[i][r].total - (setup.net ? roundStrokes[i][r] : 0), 0);
+      return [{ scope, a, b, names: [players[x].name, players[y].name], spread, chanceA: sim.results.filter((run) => total(run, y) - total(run, x) + spread > 0).length / sim.results.length,
+        ...((scope === "trip" ? tripDone : rs.every((r) => done[r])) ? { done: true } : {}) }];
+    });
+    markets.push({ bet: "headToHead", kind: "headToHead", round: today, ...(h2hRound !== today ? { scoreRound: h2hRound } : {}), pairs, ...(held.length ? { held } : {}), ...(dayStanding ? { day: todayDay } : {}) });
   }
   if (individual && players.length >= 4) {
     // Top 3 Finish: places 1–3 in the standings; a tie across 3rd shares the spot (two tied for 3rd = half each).
-    const top = players.map(() => 0);
+    // Bottom 3 is the same from the other end.
+    const top = players.map(() => 0), bottom = players.map(() => 0);
     for (const t of standing) t.forEach((x, i) => {
-      const better = t.filter((y) => y < x).length, tied = t.filter((y) => y === x).length;
+      const better = t.filter((y) => y < x).length, worse = t.filter((y) => y > x).length, tied = t.filter((y) => y === x).length;
       if (better < 3) top[i] += Math.min(1, (3 - better) / tied);
+      if (worse < 3) bottom[i] += Math.min(1, (3 - worse) / tied);
     });
-    markets.push({ bet: "topThree", kind: "playerYesNo", rows: players.map((p, i) => ({ id: p.id, name: p.name, chance: (1 - upset) * top[i] / n + upset * 3 / players.length })).sort((x, y) => y.chance - x.chance) });
+    const rowsOf = (wins: number[]) => players.map((p, i) => ({ id: p.id, name: p.name, chance: (1 - upset) * wins[i] / n + upset * 3 / players.length })).sort((x, y) => y.chance - x.chance);
+    markets.push({ bet: "topThree", kind: "playerYesNo", rows: rowsOf(top), bottom: rowsOf(bottom) });
   }
   // Low Round: each round's best score (net on a net trip).
   for (const r of everyRound) {
@@ -706,7 +744,7 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
       const made = (setup.live?.holes?.[p.id]?.[r] ?? []).slice(nine * 9, nine * 9 + 9).reduce<number>((a, x) => a + (x ?? 0), 0);
       const finished = setup.live?.roundTotals?.[p.id]?.[r] != null;
       const line = nearMiddleLine(samples, finished ? 0 : made);
-      return { id: p.id, name: p.name, line, over: samples.filter((v) => v > line).length / n, count: made, lines: lineRange(samples, finished ? 0 : made, line) };
+      return { id: p.id, name: p.name, line, over: samples.filter((v) => v > line).length / n, count: made, lines: lineRange(samples, finished ? 0 : made, line, heldAt(`${bet}:${r}:${p.id}`)) };
     }) });
   }
 
@@ -727,6 +765,10 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
         const chanceA = leads.length ? countAbove(leads, -spread) / leads.length : 0.5;
         if (decided || (chanceA >= 0.03 && chanceA <= 0.97)) margins.push({ spread, chanceA });
       }
+      const matchKey = `todayMatches:${r}:${i}`;
+      // Lines people hold stay priced after they stop being offered (owner 2026-12-29).
+      for (const spread of heldAt(`${matchKey}:m`)) if (leads.length && !margins.some((l) => l.spread === spread)) margins.push({ spread, chanceA: countAbove(leads, -spread) / leads.length });
+      margins.sort((x, y) => x.spread - y.spread);
       // Ends By: each side wins and it's over by hole N (N + .5 lines from 9.5 to 17.5), 3%–97% unless decided.
       const ends = matchEnds[r][i], holes = rounds[r].course.par.length || 18;
       const endDecided = ends.length > 0 && ends.every((e) => e.win === ends[0].win && e.hole === ends[0].hole);
@@ -734,7 +776,7 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
         const lines: EndLine[] = [];
         for (let hole = Math.ceil(holes / 2); hole < holes; hole++) {
           const chance = ends.length ? ends.filter((e) => e.win === side && e.hole <= hole).length / ends.length : 0;
-          if (endDecided || (chance >= 0.03 && chance <= 0.97)) lines.push({ line: hole + 0.5, chance });
+          if (endDecided || (chance >= 0.03 && chance <= 0.97) || heldAt(`${matchKey}:e${side}`).includes(hole + 0.5)) lines.push({ line: hole + 0.5, chance });
         }
         return lines;
       }) as [EndLine[], EndLine[]];
@@ -742,9 +784,9 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
       const favLines = endsBy[favorite];
       const defaultEnd = favLines.length ? favLines.reduce((b, l) => Math.abs(l.chance - 0.5) < Math.abs(b.chance - 0.5) ? l : b).line : undefined;
       const defaultMargin = margins.length ? margins.reduce((b, l) => Math.abs(l.chanceA - 0.5) < Math.abs(b.chanceA - 0.5) ? l : b).spread : 0.5;
-      const team = (samples: number[], sideName: string): MatchTeamLine => {
+      const team = (samples: number[], sideName: string, side: 0 | 1): MatchTeamLine => {
         const line = nearMiddleLine(samples, 0);
-        return { name: sideName, line, over: samples.filter((v) => v > line).length / (samples.length || 1), lines: lineRange(samples, 0, line) };
+        return { name: sideName, line, over: samples.filter((v) => v > line).length / (samples.length || 1), lines: lineRange(samples, 0, line, heldAt(`${matchKey}:t${side}`)) };
       };
       const state = matchState(match, setup, r, rounds[r].course.par.length, match.net ? received[r] : null);
       const shownMargins = margins.length ? margins : [{ spread: 0.5, chanceA: 0.5 }];
@@ -765,7 +807,7 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
         endsBy: state.result === null ? endsBy : endsBy.map((lines, side) => lines.map((l) => ({ ...l,
           chance: state.result !== (side ? 2 : 0) ? 0 : l.line >= state.closedAt ? 1 : state.complete ? 0 : l.chance }))) as [EndLine[], EndLine[]],
         favorite, ...(defaultEnd !== undefined ? { defaultEnd } : {}), ...(state.result !== null ? { decided: true } : {}), ...(state.result !== null && state.complete ? { complete: true } : {}),
-        teams: [team(teamScores[r][i][0], leftName), team(teamScores[r][i][1], rightName)],
+        teams: [team(teamScores[r][i][0], leftName, 0), team(teamScores[r][i][1], rightName, 1)],
       };
     }) });
   }
@@ -792,11 +834,11 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
       const pointsTotal = strokesHere ? undefined : fixedPointsTotal(Array.from({ length: n }, (_, s) => [0, 1].map((t) => rs.reduce((x, r) => x + (roundTeam[r][s]?.[t] ?? 0), 0))));
       markets.push({ bet: "teamWinner", kind: "outcomes", span, outcomes: [
         { id: "team0", label: setup.teamNames[0], chance: a / n }, { id: "team1", label: setup.teamNames[1], chance: b / n },
-        ...(tie ? [{ id: "tie", label: "Tie", chance: tie / n }] : [])], ...(pointsTotal !== undefined ? { pointsTotal } : {}) });
+        ...(tie || tieHeld(setup.held, marketKey({ bet: "teamWinner", span })) ? [{ id: "tie", label: "Tie", chance: tie / n }] : [])], ...(pointsTotal !== undefined ? { pointsTotal } : {}) });
       const maxPts = Math.max(1, ...margins.map(Math.abs)), lines = [];
       for (let sp = -Math.ceil(maxPts) - 0.5; sp <= Math.ceil(maxPts) + 0.5; sp += 1) lines.push({ spread: sp, chanceA: margins.filter((m) => m + sp > 0).length / n });
       const useful = lines.filter((l) => l.chanceA > 0.02 && l.chanceA < 0.98), shownLines = useful.length ? useful : lines;
-      markets.push({ bet: "teamSpread", kind: "spread", span, teams: setup.teamNames, lines: shownLines, defaultSpread: shownLines.reduce((best, l) => Math.abs(l.chanceA - 0.5) < Math.abs(best.chanceA - 0.5) ? l : best).spread });
+      markets.push({ bet: "teamSpread", kind: "spread", span, teams: setup.teamNames, lines: withHeld(shownLines.map((l) => l.spread), heldAt(marketKey({ bet: "teamSpread", span }))).map((spread) => ({ spread, chanceA: margins.filter((m) => m + spread > 0).length / n })), defaultSpread: shownLines.reduce((best, l) => Math.abs(l.chanceA - 0.5) < Math.abs(best.chanceA - 0.5) ? l : best).spread });
       if (rs.some((r) => rounds[r].matches.length || rounds[r].fill || rounds[r].counting)) {
         const top = players.map(() => 0), bottom = players.map(() => 0);
         for (let s = 0; s < n; s++) { const pts = players.map((_, i) => rs.reduce((x, r) => x + (roundPlayer[r][s]?.[i] ?? 0), 0)); shareWins(pts, false, top); shareWins(pts, true, bottom); }
@@ -828,19 +870,20 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
       }
       const highs = tot.map((t) => Math.max(...t.map((x, i) => x - parSum - (setup.net ? off[i] : 0))));
       const lows = tot.map((t) => Math.min(...t.map((x, i) => x - parSum - (setup.net ? off[i] : 0))));
-      markets.push({ bet: "lowTotalLine", kind: "ladder", span, lines: ladderLines(lows, true).map((l) => ({ label: `Under ${toPar(l)}`, line: l, chance: lows.filter((v) => v < l).length / n })) });
-      markets.push({ bet: "highTotal", kind: "ladder", span, lines: ladderLines(highs, false).map((l) => ({ label: `Over ${toPar(l)}`, line: l, chance: highs.filter((v) => v > l).length / n })) });
+      markets.push({ bet: "lowTotalLine", kind: "ladder", span, lines: withHeld(ladderLines(lows, true), heldAt(marketKey({ bet: "lowTotalLine", span }))).map((l) => ({ label: `Under ${toPar(l)}`, line: l, chance: lows.filter((v) => v < l).length / n })) });
+      markets.push({ bet: "highTotal", kind: "ladder", span, lines: withHeld(ladderLines(highs, false), heldAt(marketKey({ bet: "highTotal", span }))).map((l) => ({ label: `Over ${toPar(l)}`, line: l, chance: highs.filter((v) => v > l).length / n })) });
       if (players.length >= 2) {
         const gaps = stand.map((t) => { const [first, second] = [...t].sort((x, y) => x - y); return second - first; });
-        markets.push({ bet: "winMargin", kind: "ladder", span, lines: ladderLines(gaps, false).filter((l) => l > 0).map((l) => ({ label: `Over ${l}`, line: l, chance: gaps.filter((v) => v > l).length / n })) });
+        markets.push({ bet: "winMargin", kind: "ladder", span, lines: withHeld(ladderLines(gaps, false).filter((l) => l > 0), heldAt(marketKey({ bet: "winMargin", span }))).map((l) => ({ label: `Over ${l}`, line: l, chance: gaps.filter((v) => v > l).length / n })) });
         const last = players.map(() => 0);
         for (const t of stand) shareWins(t, false, last);
         markets.push({ bet: "lastPlace", kind: "outcomes", span, outcomes: pick(last) });
       }
       if (players.length >= 4) {
-        const top3 = players.map(() => 0);
-        for (const t of stand) t.forEach((x, i) => { const better = t.filter((y) => y < x).length, tied = t.filter((y) => y === x).length; if (better < 3) top3[i] += Math.min(1, (3 - better) / tied); });
-        markets.push({ bet: "topThree", kind: "playerYesNo", span, rows: players.map((p, i) => ({ id: p.id, name: p.name, chance: decided ? top3[i] / n : (1 - upset) * top3[i] / n + upset * 3 / players.length })).sort((x, y) => y.chance - x.chance) });
+        const top3 = players.map(() => 0), bottom3 = players.map(() => 0);
+        for (const t of stand) t.forEach((x, i) => { const better = t.filter((y) => y < x).length, worse = t.filter((y) => y > x).length, tied = t.filter((y) => y === x).length; if (better < 3) top3[i] += Math.min(1, (3 - better) / tied); if (worse < 3) bottom3[i] += Math.min(1, (3 - worse) / tied); });
+        const rowsOf = (wins: number[]) => players.map((p, i) => ({ id: p.id, name: p.name, chance: decided ? wins[i] / n : (1 - upset) * wins[i] / n + upset * 3 / players.length })).sort((x, y) => y.chance - x.chance);
+        markets.push({ bet: "topThree", kind: "playerYesNo", span, rows: rowsOf(top3), bottom: rowsOf(bottom3) });
       }
       for (const [bet, key] of [["birdies", "birdies"], ["doubles", "doubles"]] as const) {
         const most = players.map(() => 0), least = players.map(() => 0);
@@ -852,7 +895,7 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
         markets.push({ bet: "roundScore", kind: "playerLines", span, round: null, rows: players.map((p, i) => {
           const samples = tot.map((t) => t[i]), made = crs.reduce((x, r) => x + strokesSoFar(p.id, r), 0);
           const line = nearMiddleLine(samples, made);
-          return { id: p.id, name: p.name, line, over: samples.filter((v) => v > line).length / n, count: made, lines: lineRange(samples, made, line) };
+          return { id: p.id, name: p.name, line, over: samples.filter((v) => v > line).length / n, count: made, lines: lineRange(samples, made, line, heldAt(`${marketKey({ bet: "roundScore", span })}:null:${p.id}`)) };
         }) });
         for (const [bet, key] of [["roundBirdies", "birdies"], ["roundDoubles", "doubles"]] as const) {
           markets.push({ bet, kind: "playerLines", span, round: null, rows: players.map((p, i) => {
@@ -862,11 +905,11 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
               return st == null ? a : a + (key === "birdies" ? Number(st < par) : Number(st >= par + 2));
             }, 0), 0);
             const line = evenLine(samples, played);
-            return { id: p.id, name: p.name, line, over: samples.filter((v) => v > line).length / n, count: played, lines: lineRange(samples, played, line) };
+            return { id: p.id, name: p.name, line, over: samples.filter((v) => v > line).length / n, count: played, lines: lineRange(samples, played, line, heldAt(`${marketKey({ bet, span })}:null:${p.id}`)) };
           }) });
         }
         if (crs.some((r) => rounds[r].stats !== false && rounds[r].ownBall !== false)) {
-          markets.push({ bet: "roundStats", kind: "statLines", span, round: null, stats: statLines(setup, crs, 1500, 50 + span.n) });
+          markets.push({ bet: "roundStats", kind: "statLines", span, round: null, stats: statLines(setup, crs, 1500, 50 + span.n, (stat, id) => heldAt(`${marketKey({ bet: "roundStats", span })}:${stat}:${id}`)) });
           if (players.length >= 2) markets.push(...statLeaderMarkets(setup, crs, span));
         }
       }

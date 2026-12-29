@@ -1,8 +1,8 @@
-import { marketPrices, poolChances, type Flow } from "./predictMarket";
+import { modelPrice, poolChances } from "./predictMarket";
 
 /**
  * Predict parlays (owner 2026-12-07): 2–5 picks ("legs") from different bets on one stake, paid only if every leg comes
- * true. Fixed when placed: each leg at its house price then, payout = stake ÷ (the leg prices multiplied). A parlay is a
+ * true. Fixed when placed: each leg at its price then, payout = stake ÷ (the leg prices multiplied). A parlay is a
  * slip in the same wallet (`positions`), keyed `parlay:<id>` with its legs, so older app builds just skip it. It doesn't
  * move any bet's price. Its value before it finishes = payout × (each leg's price now, multiplied); it sells at that.
  */
@@ -13,17 +13,19 @@ export const PARLAY_MAX_LEGS = 5;
 export const LEG_MIN = 0.03, LEG_MAX = 0.97;
 
 /** A leg as stored on the slip: the pick and the price it was locked in at. */
-export type ParlayLeg = { key: string; outcome: number; price: number };
+/** `pick`: who or what was picked in a list bet (predictPicks.ts). */
+export type ParlayLeg = { key: string; outcome: number; price: number; pick?: string };
 /** A leg as sent with a trade: the model's chances (so the server can price it) and the price the player saw. */
-export type ParlayLegTrade = { key: string; outcome: number; chance: number; chances?: number[]; price: number };
+export type ParlayLegTrade = { key: string; outcome: number; chance: number; chances?: number[]; price: number; pick?: string };
+/** A saved or sent pick id, if well formed. */
+export const pickOk = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 120;
 
 export const isParlayKey = (key: string) => key.startsWith(PARLAY_PREFIX);
 export const newParlayKey = (now: number) => `${PARLAY_PREFIX}${now.toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
 /** The parlay's price: every leg's price multiplied (the chance they all come true, as if unrelated). */
 export const parlayPrice = (prices: number[]) => prices.reduce((a, b) => a * b, 1);
-/** A leg's house price now: its model chances moved by everyone's open bets on that pool. */
-export const legPrice = (leg: Pick<ParlayLegTrade, "key" | "outcome" | "chance" | "chances">, flow: Flow, b: number) =>
-  marketPrices(poolChances(leg.chance, leg.outcome, leg.chances), flow[leg.key] ?? [], b)[leg.outcome];
+/** A leg's price now: the model's (predictMarket.ts). */
+export const legPrice = (leg: Pick<ParlayLegTrade, "outcome" | "chance" | "chances">) => modelPrice(poolChances(leg.chance, leg.outcome, leg.chances)[leg.outcome]);
 
 const finite = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
 const chanceOk = (n: unknown): n is number => finite(n) && n >= 0 && n <= 1;
@@ -33,9 +35,9 @@ export function parseLegs(value: unknown): ParlayLeg[] | null {
   if (!Array.isArray(value) || value.length < PARLAY_MIN_LEGS || value.length > PARLAY_MAX_LEGS) return null;
   const legs: ParlayLeg[] = [];
   for (const l of value) {
-    const { key, outcome, price } = (l ?? {}) as Partial<ParlayLeg>;
+    const { key, outcome, price, pick } = (l ?? {}) as Partial<ParlayLeg>;
     if (typeof key !== "string" || !key || key.length > 200 || !Number.isInteger(outcome) || (outcome as number) < 0 || (outcome as number) > 50 || !chanceOk(price)) return null;
-    legs.push({ key, outcome: outcome as number, price });
+    legs.push({ key, outcome: outcome as number, price, ...(pickOk(pick) ? { pick } : {}) });
   }
   return legs;
 }
@@ -48,7 +50,7 @@ export function parseLegTrades(value: unknown, min = PARLAY_MIN_LEGS): ParlayLeg
     const t = (l ?? {}) as Record<string, unknown>;
     if (typeof t.key !== "string" || !t.key || t.key.length > 200 || !Number.isInteger(t.outcome) || (t.outcome as number) < 0 || (t.outcome as number) > 50 || !chanceOk(t.chance) || !chanceOk(t.price)) return null;
     const chances = Array.isArray(t.chances) && t.chances.length >= 2 && t.chances.length <= 51 && t.chances.every(chanceOk) ? t.chances as number[] : undefined;
-    legs.push({ key: t.key, outcome: t.outcome as number, chance: t.chance, price: t.price, ...(chances ? { chances } : {}) });
+    legs.push({ key: t.key, outcome: t.outcome as number, chance: t.chance, price: t.price, ...(chances ? { chances } : {}), ...(pickOk(t.pick) ? { pick: t.pick } : {}) });
   }
   return legs;
 }

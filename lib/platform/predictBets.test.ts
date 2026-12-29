@@ -25,6 +25,8 @@ const teamTrip: TripSetup = {
   ],
 };
 const get = <K extends Market["kind"]>(markets: Market[], bet: string) => markets.find((m) => m.bet === bet) as Extract<Market, { kind: K }>;
+/** Lists keep one fixed order (owner 2026-12-29), so the favorite is the one with the best odds, not the first. */
+const best = (xs: { id: string; chance: number }[]) => xs.reduce((a, b) => (b.chance > a.chance ? b : a)).id;
 const sum = (xs: { chance: number }[]) => xs.reduce((a, x) => a + x.chance, 0);
 
 test("33 bets in 4 tabs; team bets aren't offered for individual-only trips", () => {
@@ -45,12 +47,11 @@ test("team bets: the stronger team is favoured, chances add up, spreads move wit
   for (let i = 1; i < spread.lines.length; i++) assert.ok(spread.lines[i].chanceA >= spread.lines[i - 1].chanceA, "giving Maroon more points only helps");
   assert.ok(spread.lines.some((l) => l.spread === spread.defaultSpread));
   const top = get<"outcomes">(markets, "topPointEarner");
-  assert.equal(top.outcomes[0].id, "a");
+  assert.equal(best(top.outcomes), "a");
   assert.ok(Math.abs(sum(top.outcomes) - 1) < 1e-9);
   // Largest match margin: separate results (smallest first) whose chances add up to 1.
   const margin = get<"outcomes">(markets, "matchMargin");
-  assert.ok(margin.outcomes.every((o) => o.chance > 0), "results that can't happen are left out");
-  assert.ok(margin.outcomes.at(-1)!.label.endsWith("or bigger") || margin.outcomes.length === 1);
+  assert.ok(margin.outcomes.at(-1)!.label.endsWith("or bigger"));
   assert.ok(Math.abs(sum(margin.outcomes) - 1) < 1e-9);
 });
 
@@ -63,10 +64,10 @@ test("scoring ladders, most / least and the net winner", () => {
   const high = get<"ladder">(markets, "highTotal");
   for (let i = 1; i < high.lines.length; i++) assert.ok(high.lines[i].chance <= high.lines[i - 1].chance);
   const birdies = get<"twoSided">(markets, "birdies");
-  assert.equal(birdies.most[0].id, "a");
-  assert.equal(birdies.least[0].id, "d");
+  assert.equal(best(birdies.most), "a");
+  assert.equal(best(birdies.least), "d");
   const gross = get<"outcomes">(markets, "lowTotal"), net = get<"outcomes">(markets, "individualWinner");
-  assert.equal(gross.outcomes[0].id, "a");
+  assert.equal(best(gross.outcomes), "a");
   assert.ok(net.outcomes.find((o) => o.id === "d")!.chance > gross.outcomes.find((o) => o.id === "d")!.chance, "handicaps help the high handicapper");
 });
 
@@ -145,14 +146,13 @@ test("player score and greens / fairways / putts over / unders: better players g
   assert.ok(a.count > 0 && a.line > round.rows[0].line && a.line > a.count);
 });
 
-test("largest match margin: each result once, smallest first, the long tail grouped", () => {
-  const leads = [1, 2, 2, 3, 3, 3, 4, 4, 5, 9];
-  assert.deepEqual(marginOutcomes(leads).map((o) => [o.label, o.chance]),
-    [["2&1 or smaller", 0.3], ["3&2", 0.3], ["4&3", 0.2], ["5&4", 0.1], ["9&8", 0.1]]);
-  // Decided: one exact row.
-  assert.deepEqual(marginOutcomes([6, 6, 6]).map((o) => [o.label, o.chance]), [["6&5", 1]]);
-  // A long tail of unlikely blowouts is grouped.
-  assert.deepEqual(marginOutcomes([...Array(99).fill(3), 8]).map((o) => o.label), ["3&2 or bigger"]);
+test("largest match margin: always the same results, smallest first (owner 2026-12-29)", () => {
+  const rows = (leads: number[]) => marginOutcomes(leads).map((o) => [o.label, o.chance]);
+  assert.deepEqual(rows([1, 2, 2, 3, 3, 3, 4, 4, 5, 9]),
+    [["2&1 or smaller", 0.3], ["3&2", 0.3], ["4&3", 0.2], ["5&4", 0.1], ["6&5", 0], ["7&6", 0], ["8&7", 0], ["9&8 or bigger", 0.1]]);
+  // Decided: the same rows, one of them at 1, so a bet on any of them pays or loses.
+  assert.deepEqual(rows([6, 6, 6]).filter(([, c]) => c), [["6&5", 1]]);
+  assert.deepEqual(marginOutcomes([6]).map((o) => o.id), marginOutcomes([3, 10]).map((o) => o.id));
 });
 
 test("over / under wheel: every line ends in .5, one apart, odds fall as the line rises, pools for each", async () => {
@@ -200,8 +200,16 @@ test("new bets (owner 2026-12-03): winning margin, top 3, last place, head to he
   const top = get<"playerYesNo">(markets, "topThree");
   assert.ok(Math.abs(top.rows.reduce((a, r) => a + r.chance, 0) - 3) < 0.01, "three top-3 spots");
   assert.equal(top.rows[0].id, "a", "the best player is the most likely top 3");
+  assert.ok(Math.abs(top.bottom!.reduce((a, r) => a + r.chance, 0) - 3) < 0.01, "three bottom-3 spots");
+  assert.equal(top.bottom![3].id, "a", "the best player is the least likely bottom 3");
+  const topPools = poolsFor(top), bottomPools = topPools.filter((p) => p.key.startsWith("bottomThree:"));
+  assert.equal(new Set(topPools.map((p) => p.key)).size, 8, "a top 3 and a bottom 3 pool per player, no shared keys");
+  assert.deepEqual([bottomPools[0].key, bottomPools[0].title.startsWith("Bottom 3 Finish "), bottomPools[0].chances[0]], [`bottomThree:${top.bottom![0].id}`, true, top.bottom![0].chance]);
+  assert.equal(poolsFor({ ...top, bottom: undefined }).length, 4, "odds saved before Bottom 3 still work");
+  const dayPools = poolsFor({ ...top, span: { kind: "day", n: 2 } });
+  assert.ok(dayPools.some((p) => p.key === "bottomThree:d2:d" && p.title.startsWith("Bottom 3 Finish (Day 2) ")));
   const last = get<"outcomes">(markets, "lastPlace");
-  assert.equal(last.outcomes[0].id, "d", "the highest handicap is the most likely last");
+  assert.equal(best(last.outcomes), "d", "the highest handicap is the most likely last");
   const h2h = get<"headToHead">(markets, "headToHead");
   assert.equal(h2h.pairs.length, 6, "every pair of 4 players");
   const ad = h2h.pairs.find((p) => p.a === "a" && p.b === "d")!;
@@ -209,7 +217,7 @@ test("new bets (owner 2026-12-03): winning margin, top 3, last place, head to he
   assert.ok(middle.spread < -10, `the 4 gives the 20 lots of strokes over the trip: ${middle.spread}`);
   assert.ok(ad.trip.every((l) => Math.abs(l.spread % 1) === 0.5));
   const low = get<"outcomes">(markets, "lowRoundToday");
-  assert.equal(low.outcomes[0].id, "a");
+  assert.equal(best(low.outcomes), "a");
   const front = get<"playerLines">(markets, "frontNine"), back = get<"playerLines">(markets, "backNine");
   assert.ok(front.rows.every((r) => r.line % 1 === 0.5) && back.rows[0].line < back.rows[3].line);
   const stats = get<"statLines">(markets, "roundStats");
@@ -342,8 +350,8 @@ test("stats off for a round (owner 2026-12-09): no Greens, Fairways & Putts bets
 test("every leader bet has its worst side (owner 2026-12-15)", () => {
   const markets = priceTrip(teamTrip, 3000, 8);
   const high = get<"outcomes">(markets, "highTotalPlayer"), low = get<"outcomes">(markets, "lowTotal");
-  assert.equal(high.outcomes[0].id, "d", "the highest handicap most likely has the highest total");
-  assert.equal(low.outcomes[0].id, "a");
+  assert.equal(best(high.outcomes), "d", "the highest handicap most likely has the highest total");
+  assert.equal(best(low.outcomes), "a");
   assert.ok(Math.abs(sum(high.outcomes) - 1) < 1e-9);
   const highRound = markets.filter((m) => m.bet === "highRoundToday");
   assert.equal(highRound.length, 2, "one per round");

@@ -29,6 +29,10 @@ export function predictStamp(setup: TripSetup): string {
   const totals = Object.keys(setup.live?.roundTotals ?? {}).sort().map((id) => [id, setup.live!.roundTotals![id]]);
   const rounds = setup.rounds.map((r) => [r.course.par, r.course.rating, r.course.slope, r.matches, r.fill ?? null, r.counting ?? null, r.ownBall ?? null, r.day ?? null, r.stats ?? null]);
   const text = JSON.stringify([players, holes, totals, rounds, setup.currentRound ?? 0, setup.net ?? null, setup.teamEvent]);
+  return shortStamp(text);
+}
+/** A short stamp of a text: no crypto needed (not a secret, just "same or not"). */
+export function shortStamp(text: string): string {
   // FNV-1a, two passes with different seeds: a short stamp, no crypto needed (not a secret, just "same or not").
   const fnv = (seed: number) => { let h = seed >>> 0; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); };
   return `${fnv(2166136261)}${fnv(374761393)}${text.length.toString(36)}`;

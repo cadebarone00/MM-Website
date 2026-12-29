@@ -34,7 +34,7 @@ test("a player with no rounds and no handicap is never the favorite over players
     { id: "ghost", name: "Ghost", team: null, rounds: [], handicapIndex: null },
   ]), net: true }, 4000);
   for (const bet of ["lowTotal", "individualWinner"]) {
-    assert.notEqual(outcomes(m, bet)[0].id, "ghost", `${bet}: no data isn't the favorite`);
+    assert.notEqual([...outcomes(m, bet)].sort((a, b) => b.chance - a.chance)[0].id, "ghost", `${bet}: no data isn't the favorite`);
   }
 });
 

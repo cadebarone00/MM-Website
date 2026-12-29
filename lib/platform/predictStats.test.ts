@@ -32,6 +32,16 @@ test("rounds at the trip round's course count 3x, but other rounds still count (
   assert.equal(sameCourse({ course: { ref: "lib:1", name: "A", place: "" } } as never, { ref: "lib:1", name: "B" }), true, "same library course");
 });
 
+test("rounds from past trips count 2x a casual round, less than this trip's (owner 2026-12-29)", async () => {
+  const { PAST_TRIP_WEIGHT, roundWeightAt } = await import("./predictModel");
+  assert.equal(PAST_TRIP_WEIGHT, 2);
+  const asOf = Date.parse("2026-12-02T12:00:00Z"), focus = { tripId: "now" };
+  const weight = (source: string, tripId?: string) => Math.round(roundWeightAt({ datePlayed: "2026-12-02", source, tripId, course: { ref: null, name: "A", place: "" } } as never, asOf, focus) * 100) / 100;
+  assert.deepEqual(["personal", "league", "tourney"].map((s) => weight(s)), [1, 1, 1], "everyday golf as before");
+  assert.deepEqual([weight("trip", "before"), weight("tournament"), weight("history"), weight("legacy")], [2, 2, 2, 2], "every kind of past trip");
+  assert.equal(weight("trip", "now"), 3, "this trip's own rounds still count most");
+});
+
 test("this trip's submitted rounds count 3x for its later rounds (owner 2026-12-17)", async () => {
   const { playerRates } = await import("./predictStats");
   const { TRIP_ROUND_WEIGHT } = await import("./predictModel");

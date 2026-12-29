@@ -6,15 +6,15 @@ import { worseForMe } from "@/lib/platform/predictSelf";
 import { PredictTicker, TICKER_HEIGHT, type TickerItem } from "./PredictTicker.tsx";
 import { PredictLeaderboardSheet } from "./PredictLeaderboardSheet.tsx";
 import * as SecureStore from "expo-secure-store";
-import { statsBetCancelled } from "@/lib/platform/predictStats";
-import { betDef, marketKey, marketRound, TEAM_SCORING_LABEL, toParText, type BetId, type Market, type SpreadLine, type PlayerLine, type TeamStrokesSetup, type TripMatch, type TripSetup } from "@/lib/platform/predictBets";
+import { dueItems, legNow, pickIdOf, poolOfPick, positionValue } from "@/lib/platform/predictPicks";
+import { betDef, BETS, marketKey, marketRound, TEAM_SCORING_LABEL, toParText, type BetId, type Market, type SpreadLine, type PlayerLine, type TeamStrokesSetup, type TripMatch, type TripSetup } from "@/lib/platform/predictBets";
 import { parseBook, type Book, type Position, type Trade } from "@/lib/platform/predictBook";
 import { tripSetupFromPreview } from "@/lib/platform/predictFromPreview";
 import { predictProfilesFromJson, type PredictProfiles } from "@/lib/platform/predictProfiles";
 import { roundDay, teeMinutes } from "@/lib/platform/golfTab";
-import { endsByLabel, headlineKeys, headToHeadKey, noKey, periodOf, poolByKey, poolsFor, rowLines, splitNoKey, statRound, yesNoPool, type Pool } from "@/lib/platform/predictPools";
+import { BOTTOM_THREE, bottomThreeKey, endsByLabel, headlineKeys, headToHeadKey, noKey, periodOf, poolByKey, poolsFor, rowLines, splitNoKey, statRound, yesNoPool, type Pool } from "@/lib/platform/predictPools";
 import { LEG_MAX, LEG_MIN, legsConflict, namesIn, PARLAY_MAX_LEGS, PARLAY_MIN_LEGS, parlayPrice, type LegInfo } from "@/lib/platform/predictParlay";
-import { buyShares, marketPrices, sellValue } from "@/lib/platform/predictMarket";
+import { buyShares, canBuy, pricedPool } from "@/lib/platform/predictMarket";
 import { runPredictServer } from "@/lib/platform/predictRun";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { STAT_LABELS, type StatKey } from "@/lib/platform/predictStats";
@@ -228,7 +228,7 @@ function usePredictWallet(tripId: string | null, request: WalletRequest | null, 
   const [state, setState] = useState<WalletState>(loadingWallet);
   const [busy, setBusy] = useState(false);
   const reload = useRef<() => void>(() => undefined);
-  // Everyone's bets move the prices (owner 2026-12-04): reload the trip's market when someone bets (owner 2026-12-16: was
+  // Reload the trip's Volume (coins bet) when someone bets (owner 2026-12-16: was
   // every minute). A failed reload keeps what's shown.
   useWhenChanged(request ? tripId : null, { market: true }, () => reload.current());
   useEffect(() => {
@@ -273,7 +273,7 @@ function useCandleTicks(tripId: string | null, markets: Market[], pools: Map<str
         const pool = map.get(key);
         return pool ? pool.chances.flatMap((price, outcome) => {
           const id = `${key}#${outcome}`, before = sent.get(id);
-          // A tenth of a cent counts (owner 2026-12-04: no grey candles right after a bet): the fade after a bet shows minute by minute.
+          // A tenth of a cent counts (owner 2026-12-04).
           if (before !== undefined && Math.abs(before - price) < 0.001) return [];
           sent.set(id, price);
           return [{ key, outcome, price: Math.round(price * 10000) / 10000, ...(real ? { real: true } : {}) }];
@@ -288,12 +288,13 @@ function useCandleTicks(tripId: string | null, markets: Market[], pools: Map<str
 
 /** A bet title without its leading "Round 2" / "Trip". */
 const afterScope = (title: string) => title.replace(/^(Round \d+|Session \d+|Day \d+|Trip) /, "");
+const isBottomThree = (pool: Pool) => pool.key.startsWith("bottomThree");
 /** A chart chip's short label: the line, the player or the side, from the pool. */
 function chartLabel(market: Market, pool: Pool, fallback: string): string {
   switch (market.kind) {
     case "playerLines": return pool.outcomes[0].split(" over ")[0];
     case "statLines": return `${pool.outcomes[0].split(" over ")[0]} ${afterScope(pool.title)}`;
-    case "playerYesNo": return pool.title.slice(betDef(market.bet).title.length).trim() || fallback;
+    case "playerYesNo": return pool.title.slice((isBottomThree(pool) ? BOTTOM_THREE : betDef(market.bet).title).length).trim() || fallback;
     case "matches": return afterScope(pool.title) || fallback;
     case "ladder": return pool.title.split(": ").pop() ?? fallback;
     case "spread": return pool.outcomes[0];
@@ -335,14 +336,14 @@ type Grouped = PeriodMarket & { m: Market };
 type OpenedBet = { title: string; category?: string; when?: string; h2h?: HeadToHeadInfo; items: { label: string; pool: Pool }[]; focus?: { key: string; outcome: number };
   /** The bet's group (its bet id) and the period it opens on. */ group?: string; at?: { scope: PeriodScope; n: number };
   /** Opened from its own card: that period shows exactly what the card had picked (Gross / Net, Highest / Lowest). */ own?: boolean };
-// Points Earned (the most-points bet) sits under Individual (owner 2026-12-24); its Lowest side is gone (a No on a player does that job).
+// Points Earned (the most-points bet) sits under Individual (owner 2026-12-24); its Fewest side is back on the same box (owner 2026-12-29).
 const TEAM_BETS = new Set<BetId>(["teamWinner", "teamSpread", "matchMargin", "todayMatches"]);
 /** Bets no longer offered as their own box. Bets already placed on them still show on Slips and still pay out. */
 // Owner 2026-12-24 clean-up: Total To Par and Total To Par Line (highest / lowest) say the same as each player's score, so they go too.
-const RETIRED_BETS = new Set<BetId>(["bottomPointEarner", "lowTotal", "highTotalPlayer", "lowTotalLine", "highTotal"]);
+const RETIRED_BETS = new Set<BetId>(["lowTotal", "highTotalPlayer", "lowTotalLine", "highTotal"]);
 /**
  * Bets with no box of their own because they live inside Individual Finish (owner 2026-12-24): Last Place is its Last
- * side; Winning Margin and Top 3 Finish are parts of its pick page.
+ * side; Winning Margin, Top 3 Finish and Bottom 3 Finish are parts of its pick page.
  */
 const NO_BOX = new Set<BetId>(["lastPlace", "winMargin", "topThree"]);
 /**
@@ -378,6 +379,7 @@ const PROP_BETS = new Set<BetId>(["birdies", "doubles", "holeInOne", "tripStats"
 // The card's own name (owner 2026-12-15: "Point Earner", not "Highest Point Earner"), then the switch's words.
 const WORST_OF: Partial<Record<BetId, [BetId, string, string, string]>> = {
   individualWinner: ["lastPlace", "Winner", "Last", "Individual Finish"],
+  topPointEarner: ["bottomPointEarner", "Most", "Fewest", "Points Earned"],
   lowRound: ["highRound", "Lowest", "Highest", "Round Of The Trip"],
   // A round's winner and last (owner 2026-12-24: part of Individual Finish, not a "Round Score" box).
   lowRoundToday: ["highRoundToday", "Winner", "Last", "Individual Finish"],
@@ -439,10 +441,10 @@ const cap = (w: string) => w ? w[0].toUpperCase() + w.slice(1) : w;
  */
 function moverWords(market: Market, pool: Pool, outcome: number): { bet: string; who: string; what: string } {
   // A Head To Head trip line has no round (its card's round is for its round lines).
-  const r = market.kind === "headToHead" && (pool.key.includes(":trip:") || pool.key.includes(":day:")) ? null : market.kind === "headToHead" ? (market.scoreRound ?? market.round) : marketRound(market);
+  const r = market.kind === "headToHead" && (pool.key.includes(":trip:") || /:day\d+:/.test(pool.key)) ? null : market.kind === "headToHead" ? (market.scoreRound ?? market.round) : marketRound(market);
   // "R2" for a round, "D2" for a day (owner 2026-12-08).
   const prefix = market.span ? `${market.span.kind === "day" ? "D" : "R"}${market.span.kind === "day" ? market.span.n : market.span.n + 1} `
-    : market.kind === "headToHead" && pool.key.includes(":day:") ? `D${market.day ?? ""} ` : r === null ? "" : `R${r + 1} `;
+    : market.kind === "headToHead" && /:day\d+:/.test(pool.key) ? `D${market.day ?? ""} ` : r === null ? "" : `R${r + 1} `;
   const bet = `${prefix}${SHORT_BET[market.bet]}${market.variant === "net" ? " Net" : ""}`;
   const pick = pool.outcomes[outcome] ?? "";
   const overUnder = pick.match(/^(.*) (over|under) (.+)$/);
@@ -450,7 +452,7 @@ function moverWords(market: Market, pool: Pool, outcome: number): { bet: string;
   switch (market.kind) {
     case "twoSided": return { bet, who: pick, what: pool.key.endsWith(":most") ? "Most" : "Fewest" };
     case "ladder": return { bet, who: pool.title.split(": ").pop() ?? pick, what: pick };
-    case "playerYesNo": return { bet, who: pool.title.slice(betDef(market.bet).title.length).trim(), what: pick };
+    case "playerYesNo": return isBottomThree(pool) ? { bet: `${prefix}Bottom 3`, who: pool.title.slice(BOTTOM_THREE.length).trim(), what: pick } : { bet, who: pool.title.slice(betDef(market.bet).title.length).trim(), what: pick };
     case "yesNo": return { bet, who: betDef(market.bet).title, what: pick };
     case "spread": case "headToHead": case "matches": {
       const m = pick.match(/^(.*) ([+-]\d+(\.\d+)?)$/);
@@ -480,16 +482,16 @@ export function TripPredict({ tripId, tripName, match, structure, off, sample = 
   const loading = ready === null;
   const markets = useMemo(() => ready ?? [], [ready]);
   const shown = markets.filter((m) => !off.includes(m.bet));
-  // The model's chances (sent with every trade), and the house's prices shown everywhere (owner 2026-12-04): the model
-  // moved by everyone's bets on the trip (predictMarket.ts).
+  // The model's chances (sent with every trade), and the prices shown everywhere: the same chances, kept between 1% and
+  // 99%. Bets don't move them (owner 2026-12-29, predictMarket.ts).
   const models = useMemo(() => new Map(markets.flatMap(poolsFor).map((p) => [p.key, p])), [markets]);
   const device = useMemo(() => deviceFor(tripId), [tripId]);
   // A sample trip (Building blocks) has no server wallet: its coins stay on this phone.
-  const request = useMemo<WalletRequest | null>(() => sample ? null : (method, body) => apiRaw<unknown>(`/api/golf-trips/${tripId}/predict-book`, { method, body }), [tripId, sample]);
+  const request = useMemo<WalletRequest | null>(() => sample ? null : (method, body) => apiRaw<unknown>(`/api/golf-trips/${tripId}/predict-book?picks=1`, { method, body }), [tripId, sample]);
   const wallet = usePredictWallet(tripId, request, device);
   const book = wallet.book;
   const placeKey = sample || wallet.mode === "loading" ? null : `${book.positions.length}:${Math.round(book.balance)}`;
-  const pools = useMemo(() => new Map([...models].map(([key, p]) => [key, wallet.flow[key] ? { ...p, chances: marketPrices(p.chances, wallet.flow[key], wallet.liquidity) } : p])), [models, wallet.flow, wallet.liquidity]);
+  const pools = useMemo(() => new Map([...models].map(([key, p]) => [key, pricedPool(p)])), [models]);
   const tradeOf = (key: string) => poolByKey(models, key)?.chances; // the model's chances for a trade (Yes / No pools too)
   // The live candle's opening price: fully loaded prices only, and only the bets the charts show (each bet's headline lines),
   // not every line on every arrow, so the phone's memory stays small (owner 2026-12-07: a crash while the odds loaded).
@@ -514,8 +516,7 @@ export function TripPredict({ tripId, tripName, match, structure, off, sample = 
   // Shared by the whole app and kept until switched back, even after logging out (owner 2026-12-21).
   const [money, setMoney] = usePredictMoney();
   const [bet, setBet] = useState<OpenedBet | null>(null);
-  // Only once the odds and the wallet (everyone's bets) have both loaded (owner 2026-12-04: after a reload the half-loaded
-  // model-only price was sent, then the full price, so the chart showed a rise with no activity).
+  // Only once the odds and the wallet have both loaded (owner 2026-12-04).
   useCandleTicks(sample || loading || wallet.mode === "loading" ? null : tripId, shownOf(markets, off), pools, changedAt);
   const [groupPick, setGroup] = useState<Group | null>(null);
   const [teamPane, setTeamPane] = useState<"Matches" | "Overall">("Overall");
@@ -558,19 +559,13 @@ export function TripPredict({ tripId, tripName, match, structure, off, sample = 
   const onPlayer = sample ? undefined : (name: string) => { if (usernames.has(name)) setPlayer(name); };
   const tappable = (name: string) => !sample && usernames.has(name);
 
-  // Any wallet's bets valued at today's prices (mine, or someone's from the leaderboard, owner 2026-12-08).
+  // Any wallet's bets valued at today's prices (mine, or someone's from the leaderboard, owner 2026-12-08), by the same rule
+  // as the leaderboard (predictPicks.ts positionValue). A bet with no price right now stays, at what was paid, with no Sell.
   const valued = (positions: Position[]) => positions.map((pos, index) => {
-    // A parlay (owner 2026-12-07): worth its payout × each leg's house price now, multiplied (a leg not showing: its bought price).
-    if (pos.legs) {
-      const legPools = pos.legs.map((l) => poolByKey(pools, l.key));
-      const known = legPools.every((lp, i) => lp && pos.legs![i].outcome < lp.outcomes.length);
-      const price = parlayPrice(pos.legs.map((l, i) => known ? legPools[i]!.chances[l.outcome] : l.price));
-      return { ...pos, index, pool: undefined, legPools, known, price, value: pos.shares * price };
-    }
-    const pool = poolByKey(pools, pos.key);
-    const model = poolByKey(models, pos.key);
-    return { ...pos, index, pool, legPools: undefined, known: true, price: 0, value: model ? sellValue(model.chances, wallet.flow[pos.key] ?? [], wallet.liquidity, pos.outcome, pos.shares) : 0 };
-  }).filter((p) => p.pool || p.legs || p.settled);
+    const { value, priced } = positionValue(pos, models);
+    if (pos.legs) return { ...pos, index, on: null, legsOn: pos.legs.map((l) => poolOfPick(l, models)), priced, value };
+    return { ...pos, index, on: poolOfPick(pos, models), legsOn: undefined, priced, value };
+  });
   const all = valued(book.positions);
   // Paid-out bets (settlement, owner 2026-12-07) stay on Slips as receipts; their coins are already in the balance.
   const open = all.filter((p) => !p.settled);
@@ -665,7 +660,7 @@ export function TripPredict({ tripId, tripName, match, structure, off, sample = 
     const from = def && m.kind === "twoSided" ? shown.find((x) => def.lines.includes(x.bet) && !x.variant && whenKey(x) === whenKey(m)) : undefined;
     return def && from ? linesOf(from, def.stat, def.title, def.noun) : undefined;
   };
-  /** Individual Finish's other parts for the same trip / day / round (owner 2026-12-24): Winning Margin, then Top 3 Finish. */
+  /** Individual Finish's other parts for the same trip / day / round (owner 2026-12-24): Winning Margin, Top 3 Finish, then Bottom 3 Finish. */
   const finishParts = (m: Market): SheetExtra[] => {
     if ((GROUP_AS[m.bet] ?? m.bet) !== "individualWinner") return [];
     const at = whenKey(m), parts: SheetExtra[] = [];
@@ -680,6 +675,8 @@ export function TripPredict({ tripId, tripName, match, structure, off, sample = 
     if (top?.kind === "playerYesNo") {
       const rows = top.rows.map((r) => ({ name: r.name, key: `${marketKey(top)}:${r.id}` })).filter((r) => pools.has(r.key));
       if (rows.length) parts.push({ kind: "yesNo", title: "Top 3 Finish", rows });
+      const last = (top.bottom ?? []).map((r) => ({ name: r.name, key: `${bottomThreeKey(marketKey(top))}:${r.id}` })).filter((r) => pools.has(r.key));
+      if (last.length) parts.push({ kind: "yesNo", title: BOTTOM_THREE, rows: last });
     }
     return parts;
   };
@@ -697,7 +694,7 @@ export function TripPredict({ tripId, tripName, match, structure, off, sample = 
       ...tagged(worst, words?.[2], way(worstAlt, false)), ...tagged(worstAlt, words?.[2], way(worstAlt, true))];
     const after = finishParts(m);
     return { scope: p.scope, n: p.n, tag: periodTag(g.periods, p), title: page.title, category: categoryOf(m), when: whenOf(m), h2h: page.h2h, total: totalOf(m), items,
-      ...(after.length ? { after } : {}), ...((GROUP_AS[m.bet] ?? m.bet) === "individualWinner" && words ? { listTitle: `${words[1]} and ${words[2]}` } : {}) };
+      ...(after.length ? { after } : {}), ...(((GROUP_AS[m.bet] ?? m.bet) === "individualWinner" || (m.bet === "topPointEarner" && worst)) && words ? { listTitle: `${words[1]} and ${words[2]}` } : {}) };
   }).filter((x) => x.items.length > 0);
   /** A pool's pick page from anywhere (Biggest Movers, a notification): on the tab and row that pool's bet belongs to. */
   const openPool = (pool: Pool, outcome: number, title: string, owner: Market | undefined) => {
@@ -755,6 +752,7 @@ export function TripPredict({ tripId, tripName, match, structure, off, sample = 
   // No betting on yourself to do worse (owner 2026-12-08): those sides show 🔒; any other way in is stopped here.
   const locked = (pool: Pool, outcome: number) => worseForMe(pool.key, outcome, me, pool.outcomes, splitNoKey(pool.key) ? pools.get(splitNoKey(pool.key)!.base)?.outcomes : undefined);
   const pick = (pool: Pool, outcome: number) => {
+    if (!canBuy(pool.chances[outcome])) { showToast("That pick is as good as decided"); return; }
     if (locked(pool, outcome)) { showToast("Can't bet against yourself"); return; }
     if (!parlay.length) { setTrade({ pool, outcome }); return; }
     const on = parlay.findIndex((l) => l.key === pool.key && l.outcome === outcome);
@@ -769,13 +767,13 @@ export function TripPredict({ tripId, tripName, match, structure, off, sample = 
   const sheetOpen = !!(trade || bet || slips || board || viewing || player || placingParlay) || covered || !onScreen;
   const cents = (p: number) => `${Math.round(p * 100)}¢`;
   const slipFormat = money === "price" ? cents : times;
-  const slipsOf = (list: ReturnType<typeof valued>): Slip[] => list.map((p) => p.legs ? {
-    id: p.key, index: p.index, at: p.at, paid: p.paid, payout: p.shares, value: p.settled?.pays ?? p.value, canSell: p.known, settled: p.settled,
-    lines: p.legs.map((l, i) => ({ name: p.legPools![i] ? pickName(p.legPools![i]!, l.outcome) : "—", bet: p.legPools![i]?.title ?? "", price: l.price })),
-  } : {
-    id: `${p.index}`, index: p.index, at: p.at, paid: p.paid, payout: p.shares, value: p.settled?.pays ?? p.value, canSell: true, settled: p.settled,
-    lines: [{ name: p.pool ? pickName(p.pool, p.outcome) : "—", bet: p.pool?.title ?? "", price: p.shares > 0 ? p.paid / p.shares : 0 }],
-  });
+  // A bet with no odds right now still says who it's on and what the bet is.
+  const slipLine = (p: { key: string; outcome: number; pick?: string }, on: ReturnType<typeof poolOfPick>, price: number) =>
+    ({ name: on ? pickName(on.pool, on.outcome) : p.pick ?? "Your pick", bet: on?.pool.title ?? `${BETS.find((b) => b.id === p.key.split(/[:@|]/)[0])?.title ?? "Bet"} (no price right now)`, price });
+  const slipsOf = (list: ReturnType<typeof valued>): Slip[] => list.map((p) => ({
+    id: p.legs ? p.key : `${p.index}`, index: p.index, at: p.at, paid: p.paid, payout: p.shares, value: p.settled?.pays ?? p.value, canSell: p.priced && p.value > 0, settled: p.settled,
+    lines: p.legs ? p.legs.map((l, i) => slipLine(l, p.legsOn?.[i] ?? null, l.price)) : [slipLine(p, p.on, p.shares > 0 ? p.paid / p.shares : 0)],
+  }));
   const slipList = slipsOf(all);
   const openSlipsOf = async (id: string, name: string, stats?: PnlRow) => {
     const r = await apiRaw<{ positions?: Position[] }>(`/api/golf-trips/${tripId}/predict-leaderboard?member=${encodeURIComponent(id)}`);
@@ -785,52 +783,24 @@ export function TripPredict({ tripId, tripName, match, structure, off, sample = 
   const sell = (index: number) => {
     const p = book.positions[index], held = open.find((o) => o.index === index);
     if (!p || !held || wallet.busy) return;
+    const price = p.shares > 0 ? held.value / p.shares : undefined;
+    // The server prices the sale itself; the chances are for a sample trip, whose coins stay on this phone.
     if (p.legs) {
-      const legs = p.legs.map((l) => { const m = tradeOf(l.key); return { key: l.key, outcome: l.outcome, chance: m?.[l.outcome] ?? l.price, ...(m ? { chances: m } : {}), price: priceNow(l.key, l.outcome, l.price) }; });
-      void wallet.trade({ kind: "sell", index, key: p.key, chance: held.price, price: held.price, legs, oddsAt: loadedAt });
+      const legs = p.legs.map((l) => { const now = legNow(l, models) ?? l.price; return { key: l.key, outcome: l.outcome, chance: now, price: now }; });
+      void wallet.trade({ kind: "sell", index, key: p.key, chance: price ?? 0, price, legs, oddsAt: loadedAt });
       return;
     }
-    void wallet.trade({ kind: "sell", index, key: p.key, chance: tradeOf(p.key)?.[p.outcome] ?? 0.5, chances: tradeOf(p.key), price: p.shares > 0 ? held.value / p.shares : undefined, oddsAt: loadedAt });
+    if (held.on) void wallet.trade({ kind: "sell", index, key: p.key, chance: held.on.pool.chances[held.on.outcome], price, oddsAt: loadedAt });
   };
-  // Settlement (owner 2026-12-07: "payouts should go to winner, the users shouldn't have to sell"): once a bet is decided
-  // (every player finished its round, or the trip), my slips on it pay out by themselves — 1 coin a contract if it won, 0 if
-  // it lost, the stake back on a tie (push). A parlay pays when every leg is decided (pushed legs drop out), or ends at 0 as
-  // soon as one leg loses. Selling before then still works.
-  const settleTried = useRef(new Set<string>());
+  // Settlement: decided bets pay out by themselves. The server does it from the real scores (owner 2026-12-29); only a
+  // wallet kept on this phone (the sample trip) is paid here, by the same rule.
   useEffect(() => {
-    if (loading || wallet.mode === "loading" || wallet.busy) return;
-    // Full value, nothing, or a push (owner 2026-12-07): a pick that came true pays 1 a contract, one that didn't pays 0, and
-    // a tie is a push — the coins bet come back, no profit. (Works for "No" picks too: a tie leaves No in between as well.)
-    // Stats switched off for a bet's round after it was placed (owner 2026-12-09): cancelled, the coins given back.
-    const dayRank = roundDays ? [...new Set(roundDays)].sort((a, b) => a - b) : [];
-    const statRounds = (profiles?.rounds ?? []).map((r, i) => ({ stats: r.stats, ...(roundDays?.[i] !== undefined ? { day: dayRank.indexOf(roundDays[i]) + 1 } : {}) }));
-    const result = (key: string, outcome: number): "won" | "lost" | "push" | null => {
-      if (statsBetCancelled(key, statRounds)) return "push";
-      const m = poolByKey(models, key);
-      if (!m?.done || outcome >= m.chances.length) return null;
-      const chance = m.chances[outcome];
-      return chance > 1 - 1e-9 ? "won" : chance < 1e-9 ? "lost" : "push";
-    };
-    const items = book.positions.flatMap((p, index) => {
-      if (p.settled || settleTried.current.has(`${p.key}@${p.at}`)) return [];
-      // `rate` = coins per contract: won 1, lost 0, a push the price paid (the stake back). A parlay drops its pushed legs:
-      // the rest pay at their own odds (all pushed = the stake back).
-      let rate: number | null;
-      if (p.legs) {
-        const results = p.legs.map((l) => result(l.key, l.outcome));
-        rate = results.includes("lost") ? 0 : results.includes(null) ? null : parlayPrice(p.legs.filter((_, i) => results[i] === "push").map((l) => l.price));
-      } else {
-        const r = result(p.key, p.outcome);
-        rate = r === null ? null : r === "won" ? 1 : r === "lost" ? 0 : p.shares > 0 ? p.paid / p.shares : 0;
-      }
-      return rate === null ? [] : [{ index, key: p.key, rate: Math.min(1, Math.max(0, rate)), id: `${p.key}@${p.at}` }];
-    });
-    if (!items.length) return;
-    items.forEach((i) => settleTried.current.add(i.id)); // one try per slip per visit: a refusal doesn't loop
-    void wallet.trade({ kind: "settle", items: items.map(({ index, key, rate }) => ({ index, key, rate })) });
-  }, [loading, wallet, book.positions, models, profiles, roundDays]);
+    if (loading || wallet.mode !== "device" || wallet.busy) return;
+    const items = dueItems(book, models, profiles?.rounds.map((r) => ({ stats: r.stats })) ?? []);
+    if (items.length) void wallet.trade({ kind: "settle", items });
+  }, [loading, wallet, book, models, profiles]);
   const placeParlay = async (spend: number) => {
-    const legs = parlay.map((l) => { const m = tradeOf(l.key); return { key: l.key, outcome: l.outcome, chance: m?.[l.outcome] ?? l.price, ...(m ? { chances: m } : {}), price: priceNow(l.key, l.outcome, l.price) }; });
+    const legs = parlay.map((l) => { const m = tradeOf(l.key), who = pickIdOf(models, l.key, l.outcome); return { key: l.key, outcome: l.outcome, ...(who !== undefined ? { pick: who } : {}), chance: m?.[l.outcome] ?? l.price, ...(m ? { chances: m } : {}), price: priceNow(l.key, l.outcome, l.price) }; });
     if (await wallet.trade({ kind: "parlay", legs, spend, oddsAt: loadedAt })) { setParlay([]); setPlacingParlay(false); }
   };
 
@@ -915,13 +885,13 @@ export function TripPredict({ tripId, tripName, match, structure, off, sample = 
         // whole-trip bet, then the pick.
         const owner = poolOwner.get(trade.yes.pool.key), key = trade.yes.pool.key;
         const kind = !owner ? trade.yes.pool.title : owner.kind === "matches" ? `Match ${Number(key.split(":")[2] ?? 0) + 1}` : betPageOf(owner, pools, { spread: spreadOf(owner), title: worstOf(owner) ? WORST_OF[owner.bet]?.[3] : undefined, onlyStats: statsLeft }).title;
-        const span = !owner ? "" : owner.kind === "headToHead" ? (key.includes(":trip:") ? "Trip" : key.includes(":day:") ? `Day ${owner.day ?? ""}` : `Round ${(owner.scoreRound ?? owner.round) + 1}`) : periodOf(owner);
+        const span = !owner ? "" : owner.kind === "headToHead" ? (key.includes(":trip:") ? "Trip" : /:day\d+:/.test(key) ? `Day ${owner.day ?? ""}` : `Round ${(owner.scoreRound ?? owner.round) + 1}`) : periodOf(owner);
         const flip = (side: "yes" | "no") => { const to = side === "no" ? trade.no : trade.yes; if (locked(to.pool, to.outcome)) { showToast("Can't bet against yourself"); return; } setTradeState((t) => (t ? { ...t, no: side === "no" } : t)); };
         return <PredictKeypadSheet title={kind} period={span === "Trip" ? tripName || "Whole trip" : span} pick={trade.yes.pool.outcomes[trade.yes.outcome]} side={trade.side} onSide={flip} legs={[{ name: pickName(trade.pool, trade.outcome), bet: trade.pool.title, price: trade.pool.chances[trade.outcome] }]}
         balance={book.balance} busy={wallet.busy} error={wallet.error} format={slipFormat}
-        payoutFor={(spend) => buyShares(tradeOf(trade.pool.key) ?? trade.pool.chances, wallet.flow[trade.pool.key] ?? [], wallet.liquidity, trade.outcome, spend)}
-        onPlace={async (spend) => { const chances = tradeOf(trade.pool.key); const shown = trade.pool.chances[trade.outcome], shares = buyShares(chances ?? trade.pool.chances, wallet.flow[trade.pool.key] ?? [], wallet.liquidity, trade.outcome, spend);
-          if (await wallet.trade({ kind: "buy", key: trade.pool.key, outcome: trade.outcome, chance: chances?.[trade.outcome] ?? shown, chances, spend, price: shares > 0 ? spend / shares : shown, oddsAt: loadedAt })) setTrade(null); }}
+        payoutFor={(spend) => buyShares((tradeOf(trade.pool.key) ?? trade.pool.chances)[trade.outcome], spend)}
+        onPlace={async (spend) => { const chances = tradeOf(trade.pool.key); const shown = trade.pool.chances[trade.outcome], shares = buyShares((chances ?? trade.pool.chances)[trade.outcome], spend);
+          if (await wallet.trade({ kind: "buy", key: trade.pool.key, outcome: trade.outcome, pick: pickIdOf(models, trade.pool.key, trade.outcome), chance: chances?.[trade.outcome] ?? shown, chances, spend, price: shares > 0 ? spend / shares : shown, oddsAt: loadedAt })) setTrade(null); }}
         onParlay={() => { addLeg(trade.pool, trade.outcome); setTrade(null); }}
         parlayOff={parlayOff} onClose={() => setTrade(null)} />;
       })()}
@@ -946,9 +916,9 @@ export function TripPredict({ tripId, tripName, match, structure, off, sample = 
         const list = g && bet.at ? periodsOf(g).map((x) => !here(x) || x.items.some((it) => it.pool.key === wantKey) ? x : { ...x, title: bet.own ? bet.title : x.title, h2h: bet.own ? bet.h2h : undefined, items: fresh }) : [];
         const startAt = list.findIndex(here), periods = list.length > 1 && startAt >= 0 ? list : undefined;
         // A new bet opened over an open page (a second notification) starts fresh.
-        return <PredictBetSheet key={`${bet.group ?? bet.title}:${wantKey ?? ""}`} startKey={wantKey} tripId={tripId} sample={sample} title={bet.title} category={bet.category} when={bet.when} h2h={bet.h2h} poolOf={(key) => pools.get(key)} volume={wallet.volume} focus={bet.focus} money={money} teamColors={teamColors} modelOf={(key) => poolByKey(models, key)?.chances}
+        return <PredictBetSheet key={`${bet.group ?? bet.title}:${wantKey ?? ""}`} startKey={wantKey} tripId={tripId} sample={sample} title={bet.title} category={bet.category} when={bet.when} h2h={bet.h2h} poolOf={(key) => pools.get(key)} volume={wallet.volume} focus={bet.focus} money={money} teamColors={teamColors}
           items={fresh} periods={periods} startAt={periods ? startAt : undefined} total={periods ? undefined : list[0]?.total} after={periods ? undefined : list[0]?.after} listTitle={periods ? undefined : list[0]?.listTitle}
-        onClose={() => setBet(null)} onBuy={(pool, outcome) => { if (locked(pool, outcome)) { showToast("Can't bet against yourself"); return; } setBet(null); if (parlay.length) pick(pool, outcome); else setTimeout(() => setTrade({ pool, outcome }), 450); }} />;
+        onClose={() => setBet(null)} onBuy={(pool, outcome) => { if (!canBuy(pool.chances[outcome])) { showToast("That pick is as good as decided"); return; } if (locked(pool, outcome)) { showToast("Can't bet against yourself"); return; } setBet(null); if (parlay.length) pick(pool, outcome); else setTimeout(() => setTrade({ pool, outcome }), 450); }} />;
       })()}
     </View>
     </PriceFormat.Provider>
@@ -998,11 +968,11 @@ function ScoringCard({ market: best, alt: bestAlt, worst, worstAlt, ...rest }: {
 /** One bet's card (same layout rules as the website: a moneyline's spread sits under it; long player lists show the top 3). */
 /** `locked`: a side you can't buy (betting on yourself to do worse, owner 2026-12-08): shows 🔒 and can't be tapped. */
 function MarketCard({ market, spread, matchAt, teamColors, pools, onPick, toggle, net = false, player, onOpen, locked, title, periodNote, place, whenText, volume, onlyStats }: { title?: string; periodNote?: string; place?: number; whenText?: string; volume?: Record<string, number[]>; onlyStats?: StatKey[]; market: Market; /** A match bet: only this match, as its own card. */ matchAt?: number; teamColors?: [string, string]; spread?: Market; pools: Map<string, Pool>; onPick: (pool: Pool, outcome: number) => void; toggle?: ReactNode; net?: boolean; player?: PlayerTap; onOpen?: OpenBet; locked?: (pool: Pool, outcome: number) => boolean }) {
-  const isLocked = (pool: Pool, outcome: number) => !!pool.done || !!locked?.(pool, outcome);
+  const isLocked = (pool: Pool, outcome: number) => !!pool.done || !canBuy(pool.chances[outcome]) || !!locked?.(pool, outcome);
   // A decided bet (owner 2026-12-21): the winning box lit up, everything else dimmed; no more betting on it.
   const won = (pool: Pool, outcome: number) => !!pool.done && pool.chances[outcome] > 1 - 1e-9;
   const settled = (pool: Pool, outcome: number) => pool.done ? (won(pool, outcome) ? styles.wonBox : styles.offLimits) : null;
-  const shownPrice = (pool: Pool, outcome: number) => pool.done ? (won(pool, outcome) ? "Won" : "–") : locked?.(pool, outcome) ? "🔒" : pct(pool.chances[outcome]);
+  const shownPrice = (pool: Pool, outcome: number) => pool.done ? (won(pool, outcome) ? "Won" : "–") : !canBuy(pool.chances[outcome]) ? "–" : locked?.(pool, outcome) ? "🔒" : pct(pool.chances[outcome]);
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const glass = useGlass();
@@ -1123,7 +1093,7 @@ function MarketCard({ market, spread, matchAt, teamColors, pools, onPick, toggle
     const tieAt = pool.outcomes.findIndex((o) => o === "Tie"), teamBet = market.bet === "teamWinner";
     const colorOf = (i: number) => !teamBet ? undefined : i === tieAt ? white(0.45) : teamColors?.[tieAt >= 0 && i > tieAt ? i - 1 : i];
     // Best odds at the top (owner 2026-12-24: "7&6 should be at the top, then 8&7"), so the top 3 are the likeliest. Team Winner keeps its teams' order.
-    body = topThree((teamBet ? pool.outcomes.map((_, i) => i) : bestFirst(pool.chances)).map((i) => row(pool, i, pool.outcomes[i], i, colorOf(i))));
+    body = topThree((teamBet ? pool.outcomes.map((_, i) => i) : bestFirst(pool.chances).filter((i) => market.bet !== "matchMargin" || pool.chances[i] > 0)).map((i) => row(pool, i, pool.outcomes[i], i, colorOf(i))));
   } else if (market.kind === "twoSided") {
     const pool = pools.get(`${bet}:${side}`)!;
     body = <>{switcher([["most", "Most"], ["least", "Fewest"]], side, setSide, "Most or fewest")}{topThree(bestFirst(pool.chances).map((i) => row(pool, i, pool.outcomes[i], `${side}-${i}`)))}</>;
@@ -1264,7 +1234,7 @@ function MarketCard({ market, spread, matchAt, teamColors, pools, onPick, toggle
       <Text style={styles.h2hChevron}>{h2h.picking === side ? "▴" : "▾"}</Text>
     </Pressable>;
     const chosen = h2h.picking === "a" ? a : b;
-    const pool = pairFound && line ? pools.get(headToHeadKey(bet, h2h.scope, pairFound, line.spread)) : undefined;
+    const pool = pairFound && line ? pools.get(headToHeadKey(market, h2h.scope, pairFound, line.spread)) : undefined;
     h2hPool = pool;
     body = <>
       <View style={styles.h2hRow}>{select("a", a)}<Text style={styles.small}>vs</Text>{select("b", b)}</View>

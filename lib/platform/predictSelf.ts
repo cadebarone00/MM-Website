@@ -32,6 +32,8 @@ export function worseForMe(key: string, outcome: number, me: string | null | und
   }
   // Top 3: No on you.
   if (bet === "topThree") return parts.slice(1).join(":") === me && outcome === 1;
+  // Bottom 3: Yes on you.
+  if (bet === "bottomThree") return parts.slice(1).join(":") === me && outcome === 0;
   // Score / birdies / doubles lines: bet:round:name:line.
   if (bet in LINE_WORSE && parts.length >= 4) return parts.slice(2, -1).join(":") === me && outcome === LINE_WORSE[bet];
   // Stats lines: bet[:round]:stat:name:line.

@@ -75,6 +75,7 @@ function betAboutPlain(bet: string, base: string, parts: string[], no: { base: s
     return { player, pick: `on you to have ${shown}` };
   }
   if (bet === "topThree") return { player: parts.slice(1).join(":"), pick: outcome === 0 ? "on you to finish top 3" : "on you to miss the top 3" };
+  if (bet === "bottomThree") return { player: parts.slice(1).join(":"), pick: outcome === 0 ? "on you to finish bottom 3" : "on you to stay out of the bottom 3" };
   const pool = base.replace(/@[a-z]+/, "").replace(/:r\d+(?=:|$)/, "");
   const words = POOL_WORDS[pool];
   if (!words) return null;
