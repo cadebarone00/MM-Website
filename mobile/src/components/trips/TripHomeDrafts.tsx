@@ -78,6 +78,21 @@ export function TripHomeDrafts({ drafts, hasTeams, isOrganizer, onSettings, onMa
   );
 }
 
+/**
+ * Home's Match Selection look for one round, used by the Golf tab (owner 2026-12-30: "have it match the look of the one
+ * on home"): the title on the left, the gold-outlined round box, then the two cream buttons. Same styles as Home's cards.
+ */
+export function MatchSelectionCard({ number, course, format, onOpen, onMock }: { number: number; course: string; format: string; onOpen?: () => void; onMock?: () => void }) {
+  const styles = useTripColors() === defaultColors ? defaultStyles : modStyles;
+  return <View style={[styles.block, styles.blockGolfTab]}>
+    <Text style={styles.blockTitle} accessibilityRole="header">Match Selection</Text>
+    <View style={{ gap: 8, marginTop: 10 }}>
+      <View style={styles.boardInset}><MatchSelectionBoard outlined number={number} course={course} format={format} when={null} target={null} onOpen={onOpen} /></View>
+      <View style={styles.rooms}><Room label="Mock Selection" onPress={() => onMock?.()} disabled={!onMock} /><Room label="Selection Room" onPress={() => onOpen?.()} disabled={!onOpen} /></View>
+    </View>
+  </View>;
+}
+
 function Block({ title, children, onPress, onGear }: { title: string; children: React.ReactNode; onPress?: () => void; onGear?: () => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -155,6 +170,8 @@ function DraftStrip({ heading, format, countdown, selected = false, blocked = nu
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   blockHead: { flexDirection: "row", alignItems: "center", gap: 8 },
   block: { paddingHorizontal: gutter, marginTop: 28 },
+  // On the Golf tab the card sits under the round's header, closer than Home's sections sit to each other.
+  blockGolfTab: { marginTop: 14 },
   blockTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   card: { padding: 14, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorder, backgroundColor: colors.boardTop, gap: 6 },
   status: { alignItems: "center", gap: 10, paddingTop: 18, paddingBottom: 18, paddingHorizontal: 14 },

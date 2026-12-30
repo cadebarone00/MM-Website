@@ -4,7 +4,7 @@ This is the definition. Every event type (Play, Trips, Tourneys, Leagues) offers
 
 | Mode | Who enters scores | Stats | Who submits | What makes a card final |
 |---|---|---|---|---|
-| **Scorekeeper** | One person enters everyone's scores. | The scorekeeper's own only. | The scorekeeper submits the round. | The scorekeeper's card is final. There is no attesting. After the scorekeeper submits, the round goes **straight into each player's profile** and counts. A player who disagrees can **appeal** it, the way an imported trip's round is appealed: they send the correct score, the scorekeeper Accepts or Declines, and the round does not count while the appeal is open. |
+| **Scorekeeper** | One person enters everyone's scores. | The scorekeeper's own only. | The scorekeeper submits the round. | The scorekeeper's card is final. There is no attesting. After the scorekeeper submits, the round goes **straight into each player's profile** and counts. A player who disagrees has a way to fix their round, by event type: **League and Tourney** rounds can be **appealed**, the way an imported trip's round is (they send the correct score, the scorekeeper Accepts or Declines, the round does not count while the appeal is open, and they can take the appeal back); a **Play** round they can edit themselves on their own saved copy; a **trip** round goes through Corrections (the organizer approves, the scorekeeper fixes it, the trip's result changes with it). |
 | **Individual** | Everyone has their own card on their own phone and enters only their own score. | Each player's own. | Each player submits their own card. | The player's own submit. |
 | **Attesting** | The same as Individual, and each player is also assigned **one other player** to keep score for. That second score is the score only, no stats. In a group of 3 or 5 the assignments go round in a loop. | Each player's own. | Each player submits their own card. | Both rows green: my card matches what my attester wrote for me, AND the card I keep matches that player's own card. If either is red or grey there is no submit. The organizer's End Round Early and organizer score edit are the only way round it. |
 
@@ -21,7 +21,7 @@ The point of offering three: the group picks how strict it wants to be. Attestin
 ## Not built yet, known gaps
 
 - **Scorekeeper on trips** (Part 5c).
-- **Appeal a scorekeeper's round.** Today only an imported trip's round can be appealed (`supabase/imported_round_appeals.sql`). Part 5c widens it to any round a scorekeeper submitted (Play, Leagues, Trips, Tourneys).
+- **Appeal a scorekeeper's round** (Leagues and Tourneys): built 2026-12-30, `supabase/scored_round_appeals.sql`.
 - **Tourneys on the round sheet** with these three modes (Part 5b).
 - **Leagues** offer only Scorekeeper today.
 

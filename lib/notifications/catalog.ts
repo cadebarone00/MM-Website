@@ -126,7 +126,7 @@ export const NOTIFICATION_CATALOG = [
     { title: "Quiet out there", body: "Nobody has entered a Round {Round} score in 30 minutes. Start a delay?" },
     { title: "Is Round {Round} on hold?", body: "No scores for 30 minutes. Add a delay if play stopped." },
   ] },
-  { kind: "setupCheck", name: "Round not set up", switch: "scoresPosted", icon: "alertTriangle", audience: "The organizer and co-organizers", trigger: "The night before a round (6–8 PM) and about an hour before its first tee time, if the course, tee times, groups or teams are still missing (owner 2026-12-21)", link: `${TRIP}/settings`, surfaces: ["phone", "bell"], approved: true, wording: [
+  { kind: "setupCheck", name: "Round not set up", switch: "scoresPosted", icon: "alertTriangle", audience: "The organizer and co-organizers", trigger: "The night before a round (6–8 PM) and about an hour before its first tee time, if the course, tee times, groups or teams are still missing (owner 2026-12-21); on a net round also when a player has no handicap or the course has no hole handicaps (owner 2026-12-30)", link: `${TRIP}/settings`, surfaces: ["phone", "bell"], approved: true, wording: [
     { title: "Round {Round} isn't set up yet", body: "{Missing}. Tap to finish it in Trip Settings." },
     { title: "Before Round {Round}: {Count} to fix", body: "{Missing}." },
     { title: "Round {Round} needs a few things", body: "{Missing}. Fix it before the first tee time." },

@@ -75,3 +75,15 @@ export function netStrokes(inputs: RoundInputs | undefined, ids: string[], nameO
   const byName = <T,>(pick: (id: string) => T | undefined) => Object.fromEntries(ids.flatMap((id) => { const value = pick(id); return value === undefined ? [] : [[nameOf.get(id) ?? id, value] as const]; }));
   return inputs.perHole ? { received: byName((id) => inputs.strokes[id]) } : { totals: byName((id) => inputs.courseHandicap[id]) };
 }
+
+/**
+ * What a NET round is still missing, in the organizer's words, for the "Round isn't set up yet" warning (owner
+ * 2026-12-30). Empty = all set. Pars are not checked here: before a round starts they come with the course.
+ */
+export function netSetupGaps(course: Pick<RoundCourse, "strokeIndex">, players: string[], handicaps: Record<string, number | null | undefined>): string[] {
+  const gaps: string[] = [];
+  const none = players.filter((id) => typeof handicaps[id] !== "number" || !Number.isFinite(handicaps[id] as number)).length;
+  if (none) gaps.push(`${none} ${none === 1 ? "player has" : "players have"} no handicap, so they get no strokes`);
+  if (!validIndex(course.strokeIndex)) gaps.push("the course has no hole handicaps, so net matches and skins play gross");
+  return gaps;
+}

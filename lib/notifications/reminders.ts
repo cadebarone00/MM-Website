@@ -311,20 +311,46 @@ export const SETUP_CHECK_WINDOW: [number, number] = [45, 65];
  * and again about an hour before the first tee time (7:00–9:00 AM that day when there's no tee time). Only rounds with
  * something missing; the job sends each key once.
  */
-export function dueSetupChecks(tripId: string, values: Record<string, unknown>, basis: SetupBasis, memberIds: (string | null)[], nowLocal: string): SetupCheck[] {
-  const hour = Number(nowLocal.slice(11, 13));
+/** `extra`: more gaps per round number, found by the server (a net round's handicap and course gaps, `netRoundsToCheck`). */
+export function dueSetupChecks(tripId: string, values: Record<string, unknown>, basis: SetupBasis, memberIds: (string | null)[], nowLocal: string, extra: Record<number, string[]> = {}): SetupCheck[] {
   const out: SetupCheck[] = [];
   for (const slot of tripSchedule(values, basis).slots) {
-    if (!slot.date) continue;
-    const first = slot.teeTimes.filter((t): t is string => !!t).sort()[0];
-    let when: SetupCheck["when"] | null = null;
-    if (nowLocal.slice(0, 10) === dayBefore(slot.date) && hour >= 18 && hour < 20) when = "tomorrow";
-    else if (first ? inWindow(`${slot.date}T${first}`, nowLocal, SETUP_CHECK_WINDOW) : nowLocal.slice(0, 10) === slot.date && hour >= 7 && hour < 9) when = "soon";
+    const when = setupCheckWhen(slot, nowLocal);
     if (!when) continue;
-    const gaps = roundSetupGaps(values, basis, memberIds, slot.number);
+    const gaps = [...roundSetupGaps(values, basis, memberIds, slot.number), ...(extra[slot.number] ?? [])];
     if (gaps.length) out.push({ key: `setup:${tripId}:${slot.key}:${when}`, round: slot.number, course: slot.course, gaps, when });
   }
   return out;
+}
+
+/** Is a round in one of its two setup-check windows right now? */
+function setupCheckWhen(slot: { date: string | null; teeTimes: (string | null | undefined)[] }, nowLocal: string): SetupCheck["when"] | null {
+  if (!slot.date) return null;
+  const hour = Number(nowLocal.slice(11, 13));
+  const first = slot.teeTimes.filter((t): t is string => !!t).sort()[0];
+  if (nowLocal.slice(0, 10) === dayBefore(slot.date) && hour >= 18 && hour < 20) return "tomorrow";
+  if (first ? inWindow(`${slot.date}T${first}`, nowLocal, SETUP_CHECK_WINDOW) : nowLocal.slice(0, 10) === slot.date && hour >= 7 && hour < 9) return "soon";
+  return null;
+}
+
+/**
+ * The rounds whose NET setup should be looked at right now (owner 2026-12-30, strokes + pars truth): a round in a
+ * setup-check window that plays net, meaning a competition round scored Net or Both, or a round with net skins. Gross
+ * rounds never appear, so an all-gross trip costs nothing. The night before, only the first 15 minutes of the window
+ * (the check is sent once, on the first run), so the handicap lookup isn't repeated every 5 minutes for two hours.
+ */
+export function netRoundsToCheck(values: Record<string, unknown>, basis: SetupBasis, nowLocal: string): number[] {
+  const formats = (values.compFormats ?? {}) as Record<string, { scoring?: unknown } | undefined>;
+  const included = (values.compRounds ?? {}) as Record<string, boolean>;
+  const skinsRounds = (values.skinsRounds ?? {}) as Record<string, boolean>;
+  const netSkins = values.skinsOn === true && values.skinsScoring === "Net";
+  return tripSchedule(values, basis).slots.flatMap((slot) => {
+    const when = setupCheckWhen(slot, nowLocal);
+    if (!when || (when === "tomorrow" && !(nowLocal.slice(11, 13) === "18" && Number(nowLocal.slice(14, 16)) < 15))) return [];
+    const scoring = formats[slot.key]?.scoring;
+    const netComp = included[slot.key] !== false && (scoring === "Net" || scoring === "Both");
+    return netComp || (netSkins && skinsRounds[slot.key] !== false) ? [slot.number] : [];
+  });
 }
 
 /** "Tee times missing, 2 players aren't in a group and teams not set" (capital first letter). */

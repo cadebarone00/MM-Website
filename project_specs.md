@@ -15034,3 +15034,10 @@ Owner rule: scores go in and produce the truths (results, stats and records, odd
 ## Trip Home golf box: no "Opens on round day" (owner 2026-12-30) — BUILT, uncommitted, not phone-checked
 
 **Side:** App. The words "Opens on round day" under the faded Start Round button (a round still days away) are gone. The line's space stays, so the box keeps its size. `mobile/src/components/trips/TripGolfBox.tsx`.
+
+**2026-12-30 later: Appeal a scorekeeper's round, after review.** It covers League and Tourney rounds only. A Play round a scorekeeper saved can already be edited by its player; a trip round goes through Corrections. A player can take a waiting appeal back (tap Under Appeal). Fixed on the way: the Appeal button could never show from Profile, imported trips included, because the app sent the round's key where the server wanted its id.
+- Lane 2 item 3, Predict on the results engine (finished bets are decided from the results engine and the stats truth, never from the simulation; the forecast uses the engine's rules; one win chance everywhere): DRAFT 2026-12-30, waiting for approval + four decisions. docs/superpowers/specs/2026-12-30-predict-on-the-engine-design.md
+
+## Golf tab Match Selection: the same look as Home's (owner 2026-12-30) — BUILT, uncommitted, not phone-checked
+
+**Side:** App. Under a round on the Golf tab, Match Selection (shown until that round's matches are picked) now looks like Home's: "Match Selection" as a title on the left, the gold-outlined round box under it (Round n, the course, the format), then two cream buttons, Mock Selection and Selection Room. Before: the title sat inside a box with no outline and the buttons were the standard ones, the first named Mock Draft. Same taps as before. One shared piece: `MatchSelectionCard` in `mobile/src/components/trips/TripHomeDrafts.tsx`, used by `MatchDraftLine` in `TripGolf.tsx`.

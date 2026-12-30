@@ -2,7 +2,7 @@
 
 **Side:** Server + shared logic (`lib/`). No new screens. No SQL.
 
-**Status:** The three decisions are in (2026-12-30). Step 1 is built (new files only, nothing a player sees has changed): `lib/platform/roundInputs/` with 8 tests, three of them PROOF tests that confirm the audit. Steps 2 to 6 wait for the owner's OK because they change net results.
+**Status:** APPROVED by the owner 2026-12-30 ("go"). Built, uncommitted: the module; Counting Scores, team strokes and Pairs; trip skins; the results engine's inputs (a player with no handicap plays as a 0; a tee with no rating or slope still plays net off the handicap index). LEFT: trip games on the phone (done with money games, Lane 3 item 3, because the game scorer takes a handicap number, not strokes); the made-up par 72 in Lane 2's files (`tripResults/types.ts`, `predictFromSaved.ts`, `predictFromPreview.ts`) and in `tournamentToGolfTrip.ts`; Pairs on a course with no hole handicaps plays gross even for stroke totals; the organizer warning for 'no handicap' and 'no hole handicaps' is not wired into the 'round is not set up' push yet.
 
 **Lane:** 3, item 2 of `docs/architecture/truths-work-split-2026-12-30.md`. Findings are in section 4 of `docs/architecture/truths-audit-2026-12-30.md` ("Shared inputs").
 

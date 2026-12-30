@@ -3,8 +3,10 @@ import { refreshPlayIslands } from "./playIslandPushServer.ts";
 import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { validSetup } from "@/lib/platform/savedTripSetup";
-import { DEFAULT_TRIP_TIME_ZONE, dueDraft, dueGroupWaiting, dueQuiet, dueTripDayReminder, roundTeeGroups, teeChangeDue, type QuietRound, dueMatchReminders, dueNightBefore, dueSetupChecks, setupGapsText, dueStartPrompts, dueTeeTimes, isTimeZone, localNow, myTripRounds, tripPlaceIds } from "./reminders.ts";
+import { DEFAULT_TRIP_TIME_ZONE, dueDraft, dueGroupWaiting, dueQuiet, dueTripDayReminder, roundTeeGroups, teeChangeDue, type QuietRound, dueMatchReminders, dueNightBefore, dueSetupChecks, netRoundsToCheck, setupGapsText, dueStartPrompts, dueTeeTimes, isTimeZone, localNow, myTripRounds, tripPlaceIds } from "./reminders.ts";
 import { catalogEntry } from "./catalog.ts";
+import { tripRoundCourses } from "@/lib/platform/boardTripNetServer";
+import { netSetupGaps } from "@/lib/platform/roundInputs/roundInputs";
 import { sendPush } from "./pushServer.ts";
 import { selectionRoomTeams } from "@/lib/platform/matchSelectionSetup";
 import { loadCoCaptains } from "@/lib/platform/golfTripCoCaptainsServer";
@@ -166,7 +168,16 @@ export async function runReminders(now = new Date()): Promise<ReminderRun> {
     }
     // Not set up right (owner 2026-12-21), worked out first: the night before, "Matches not picked" folds into it for the
     // organizers it goes to (owner 2026-12-24: one 6 PM message, not two).
-    const setupDue = catalogEntry("setupCheck").approved ? dueSetupChecks(trip.id, values, setup.basis as never, placeIds, nowLocal) : [];
+    // Net rounds also say when a player has no handicap or the course has no hole handicaps (owner 2026-12-30). Looked up
+    // only for a net round inside its check window, so gross trips and quiet hours cost nothing.
+    const netGaps: Record<number, string[]> = {};
+    const netRounds = catalogEntry("setupCheck").approved ? netRoundsToCheck(values, setup.basis as never, nowLocal) : [];
+    if (netRounds.length) {
+      const asTrip = { trip: { id: trip.id }, rounds: setup.basis.rounds, members: tripMembers.map((m) => ({ profileId: m.profile_id, role: m.role, invitationStatus: m.invitation_status })) } as never;
+      const courses = await tripRoundCourses(asTrip, nowLocal.slice(0, 10), []).catch(() => null);
+      for (const round of netRounds) { const found = courses?.get(round); if (found) netGaps[round] = netSetupGaps(found.course, everyone, found.handicapById); }
+    }
+    const setupDue = catalogEntry("setupCheck").approved ? dueSetupChecks(trip.id, values, setup.basis as never, placeIds, nowLocal, netGaps) : [];
     const setupTonight = new Set(setupDue.filter((c) => c.when === "tomorrow").map((c) => c.round));
     const foldedMatches = new Set<number>();
     // Matches not picked (owner 2026-12-16): the captains, co-captains and organizer, the night before and 3 hours out.

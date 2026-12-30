@@ -39,7 +39,7 @@ import { roundFormatLine } from "@/lib/platform/tripTeeSheet";
 import { Avatar } from "~/components/Avatar.tsx";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { GoldBox } from "./GoldBox.tsx";
-import { MatchSelectionBoard } from "./MatchSelectionBoard.tsx";
+import { MatchSelectionCard } from "./TripHomeDrafts.tsx";
 import { TripPlayerCard, TripPlayerLive, setPlayerCardMatchSheet } from "./TripPlayerCard.tsx";
 import { TripGames, type TripGamesContext } from "./TripGames.tsx";
 import { sideGameOnRound, sideGamesOn } from "@/lib/platform/tripSideGames";
@@ -1003,13 +1003,8 @@ setPlayerCardMatchSheet(MatchSheet);
 
 /** Keep selection above the round's planned and assigned match boxes. */
 function MatchDraftLine({ match, onOpen, onMock }: { match: GolfMatchPreview; onOpen?: () => void; onMock?: () => void }) {
-  return <View style={{ marginHorizontal: gutter, marginTop: 14, gap: 10 }}>
-    <MatchSelectionBoard heading="Match Selection" number={match.round} course={match.course} format={match.format} when={null} target={null} onOpen={onOpen} />
-    <View style={{ flexDirection: "row", gap: 10 }}>
-      <View style={{ flex: 1 }}><Button label="Mock Draft" onPress={() => onMock?.()} disabled={!onMock} /></View>
-      <View style={{ flex: 1 }}><Button label="Selection Room" onPress={() => onOpen?.()} disabled={!onOpen} /></View>
-    </View>
-  </View>;
+  // The same look as Home's Match Selection (owner 2026-12-30): title, gold-outlined round box, two cream buttons.
+  return <MatchSelectionCard number={match.round} course={match.course} format={match.format} onOpen={onOpen} onMock={onMock} />;
 }
 
 function Empty({ text }: { text: string }) {

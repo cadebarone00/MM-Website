@@ -105,3 +105,10 @@ test("no pars: nothing is worked out and the round is never final", async () => 
   const result = countingResult({ teams: [["Ann"], ["Ben"]], holes: { Ann: PARS, Ben: PARS }, par: [], count: 1, points: 1 });
   assert.deepEqual([result.final, result.points, result.teams[0].toPar], [false, [0, 0], null]);
 });
+
+test("net setup gaps, in the organizer's words", async () => {
+  const { netSetupGaps } = await import("./roundInputs.ts");
+  assert.deepEqual(netSetupGaps(course, ["a", "b"], { a: 4, b: 12 }), []);
+  assert.deepEqual(netSetupGaps(course, ["a", "b", "c"], { a: 4 }), ["2 players have no handicap, so they get no strokes"]);
+  assert.deepEqual(netSetupGaps({ strokeIndex: null }, ["a", "b"], { a: 4 }), ["1 player has no handicap, so they get no strokes", "the course has no hole handicaps, so net matches and skins play gross"]);
+});
