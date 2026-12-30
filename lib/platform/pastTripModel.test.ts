@@ -97,7 +97,7 @@ function statsDraft(): TripDraft {
   d.rounds = [{ number: 1, date: "2025-06-06", course: "Straits", format: "Stroke Play", par: null, holePars: pars }];
   const holes = pars.map((p, h) => p + (h < 4 ? 1 : 0)); // bogeys on 1-4: 76
   d.scores = [{ round: 1, player: "a", total: null, holes, putts: holes.map(() => 2),
-    fairway: pars.map((p, h) => p === 3 ? null : h % 2 ? "center" : "left"), green: pars.map((_, h) => h < 9 ? "center" : "right") }];
+    fairway: pars.map((p, h) => p === 3 ? null : h % 2 ? "center" : "left"), green: pars.map((_, h) => h >= 4 && h < 9 ? "center" : "right") }]; // greens hit on five of the pars, never on a bogey
   return d;
 }
 
@@ -140,9 +140,12 @@ test("stats: a player adds their own putts later; only the organizer changes hol
   const d = statsDraft();
   d.scores[0].putts = null;
   const trip = checkDraft(d, TODAY).trip!;
-  const putts = Array(18).fill(1);
+  const putts = Array(18).fill(1).map((one, h) => (h >= 4 && h < 9 ? 2 : one)); // two putts on the greens hit
   const mine = applyResultChanges(trip, { scores: [{ ...trip.scores[0], putts }], matches: [] }, { memberId: "a", organizer: false }, TODAY);
-  assert.ok(mine.ok && mine.trip.scores[0].putts!.every((x) => x === 1));
+  assert.ok(mine.ok && mine.trip.scores[0].putts!.join("") === putts.join(""));
+  // A green ticked hit with one putt on a par is not possible (owner 2026-12-30): the change is refused with the words.
+  const bad = applyResultChanges(trip, { scores: [{ ...trip.scores[0], putts: Array(18).fill(1) }], matches: [] }, { memberId: "a", organizer: false }, TODAY);
+  assert.deepEqual(bad, { ok: false, error: "Round 1, Ann: hole 5: Green & Putts are not possible." });
   const pars = [{ round: 1, holePars: Array(18).fill(4) }];
   assert.equal(applyResultChanges(trip, { scores: [], matches: [], pars }, { memberId: "a", organizer: false }, TODAY).ok, false);
   const org = applyResultChanges(trip, { scores: [], matches: [], pars }, { memberId: "a", organizer: true }, TODAY);

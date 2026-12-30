@@ -16,14 +16,14 @@ test("only rounds with a hole-by-hole card can have stats edited", () => {
 });
 
 test("adds stats and keeps every score, par and hole number exactly", () => {
-  const out = withEditedStats({ holes }, [{ putts: 2, fairway: "left", green: "center", penalties: { fairway: true, green: false } }, none]);
-  assert.deepEqual(out[0], { number: 1, par: 4, strokes: 5, putts: 2, fairway: "left", green: "center", penalties: { fairway: true, green: false } });
+  const out = withEditedStats({ holes }, [{ putts: 3, fairway: "left", green: "center", penalties: { fairway: true, green: false } }, none]);
+  assert.deepEqual(out[0], { number: 1, par: 4, strokes: 5, putts: 3, fairway: "left", green: "center", penalties: { fairway: true, green: false } });
   // Clearing stats removes them (and the old penalty).
   assert.deepEqual(out[1], { number: 2, par: 3, strokes: 3, putts: null, fairway: null, green: null });
 });
 
 test("no fairway on a par 3", () => {
-  const out = withEditedStats({ holes }, [none, { putts: 1, fairway: "center", green: "center", penalties: { fairway: true, green: false } }]);
+  const out = withEditedStats({ holes }, [none, { putts: 2, fairway: "center", green: "center", penalties: { fairway: true, green: false } }]);
   assert.equal(out[1].fairway, null);
   assert.equal(out[1].penalties, undefined);
 });
@@ -33,6 +33,9 @@ test("bad stats are refused", () => {
   assert.throws(() => withEditedStats({ holes }, "x"), /every hole/);
   assert.throws(() => withEditedStats({ holes }, [{ ...none, putts: 6 }, none]), /Score & Putts are not possible/);
   assert.throws(() => withEditedStats({ holes }, [{ ...none, putts: holes[0].strokes }, none]), /Score & Putts are not possible/); // equal to the score: not possible either
+  // A green ticked hit on a bogey 5 with two putts is not possible; ticked as missed it is fine (owner 2026-12-30).
+  assert.throws(() => withEditedStats({ holes }, [{ ...none, putts: 2, green: "center" }, none]), /Hole 1: Green & Putts are not possible/);
+  assert.equal(withEditedStats({ holes }, [{ ...none, putts: 2, green: "left" }, none])[0].green, "left");
   assert.throws(() => withEditedStats({ holes }, [{ ...none, putts: 1.5 }, none]), /0–10/);
   assert.throws(() => withEditedStats({ holes }, [{ ...none, putts: -1 }, none]), /0–10/);
   assert.throws(() => withEditedStats({ holes }, [{ ...none, green: "hit" }, none]), /fairway or green/);

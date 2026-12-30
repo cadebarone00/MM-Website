@@ -32,7 +32,8 @@ const NEEDS_FULL_SIDE = new Set(["Alternate Shot", "Chapman"]);
 function decided(r: MatchResult, rule: RoundRules, winner: 0 | 1 | "half" | null, text: string): MatchResult {
   const total = rule.nassau && r.kind === "match" ? (rule.nassauPoints ?? [rule.pointsPerMatch / 2, rule.pointsPerMatch / 2, rule.pointsPerMatch]).reduce((x, y) => x + y, 0) : rule.pointsPerMatch;
   const points: [number, number] = winner === null ? [0, 0] : winner === "half" ? [total / 2, total / 2] : winner === 0 ? [total, 0] : [0, total];
-  return { ...r, finished: true, points, projected: points, text, lead: winner === 0 ? 1 : winner === 1 ? -1 : 0 };
+  // The holes that were played stay listed (r.holes); the result is the organizer's choice, not the holes.
+  return { ...r, finished: true, points, projected: points, text, lead: winner === 0 ? 1 : winner === 1 ? -1 : 0, decidedBy: winner === null ? "nullified" : "forfeit" };
 }
 
 export interface TripResults {

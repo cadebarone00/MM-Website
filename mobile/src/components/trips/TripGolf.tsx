@@ -771,10 +771,15 @@ function Matches({ configured, full, match, course, format, roundStarted, showSt
       {!pending.length && !!sitOut && <Text style={styles.sitOutLine} accessibilityRole="summary">{sitOut}</Text>}
       {views.map((view, i) =>
         // What each box shows comes from lib/platform/matchBoxView.ts (also the match slide-up's top box).
-        <MatchCard key={i} number={offset + i + 1} status={view.status} leader={view.leader} paint={paint} onPress={pending.length ? undefined : () => setOpened(i)}
+        // A match with no players yet opens too (owner 2026-12-30): the same slide-up, blank and waiting for the players.
+        <MatchCard key={i} number={offset + i + 1} status={view.status} leader={view.leader} paint={paint} onPress={() => setOpened(i)}
           left={view.left} right={view.right} winPct={view.winPct} stats={view.stats} sideStats={pending.length ? null : sideStatsOf(view)} />)}
       {opened !== null && original[opened] && <MatchSheet match={full} pairing={original[opened]} number={offset + opened + 1} net={showNet} teamNames={pairs ? pairNames(original[opened]) : teamNames}
         paint={paint} predictOn={predictOn} showStats={showStats} roundStarted={roundStarted} course={course} format={format} onClose={() => setOpened(null)} />}
+      {/* No players yet: nobody's scores, and only this round's own pars (the round being played); another round's stay blank. */}
+      {opened !== null && pending[opened] && <MatchSheet waiting={pending[opened]} pairing={{ left: { name: "TBD", golfers: [] }, right: { name: "TBD", golfers: [] }, gross: null, net: null, round: match.round }}
+        match={{ ...full, round: match.round, matches: [], leaderboard: [], par: match.round === full.round && full.par.length ? full.par : Array<number>(18).fill(0) }}
+        number={offset + opened + 1} net={showNet} teamNames={teamNames} paint={paint} predictOn={false} showStats={false} roundStarted={false} course={course} format={format} onClose={() => setOpened(null)} />}
     </View>
     </MatchesStarting.Provider>
   );
@@ -906,13 +911,15 @@ export function MatchBox({ number, course, format, teamNames, view, paint, comme
  * The match slide-up, opened from the Golf tab's match list and from Home's My Day: the match box on top, then the scorecard
  * and the chance to win, each in its own box (TripMatchDetail). The box shows what the Golf tab's list shows for the match.
  */
-export function MatchSheet({ match, pairing, number, net, teamNames, paint, predictOn, showStats, roundStarted, course, format, onClose }: {
+export function MatchSheet({ match, pairing, number, net, teamNames, paint, predictOn, showStats, roundStarted, course, format, onClose, waiting }: {
   match: GolfMatchPreview; pairing: GolfMatchPairing; number: number; net: boolean; teamNames: [string, string]; paint: [TeamPaint, TeamPaint];
   predictOn: boolean; showStats: boolean; roundStarted: boolean; course: string | null; format: string | null; onClose: () => void;
+  /** A match with no players yet (owner 2026-12-30): its Golf tab box as it is (TBD, tee time); everything under it blank. */
+  waiting?: MatchBoxView;
 }) {
   // Standing, thru and result worked out from the hole scores, as the Golf tab's list does.
   const scored = withHoleStandings({ ...match, matches: [pairing] }).matches[0];
-  const view = matchBoxView(scored, { net, roundStarted, predictOn, showStats });
+  const view = waiting ?? matchBoxView(scored, { net, roundStarted, predictOn, showStats });
   // A placeholder ("Course TBD", "Format not set") says nothing: leave the line out.
   const real = (text: string | null) => text && !/^(Course TBD|Format not set)$/i.test(text.trim()) ? text : null;
   const formatLine = [real(format), net ? "Net" : null].filter(Boolean).join(" · ") || null;
@@ -937,7 +944,7 @@ export function MatchSheet({ match, pairing, number, net, teamNames, paint, pred
     <Button label="Share" icon={SHARE_ICON} variant="primary" disabled={story.busy} onPress={shareMatch} />
     {story.element}
   </View> : undefined;
-  return <TripMatchDetail match={match} pairing={pairing} net={net} teamNames={teamNames} paint={paint} onClose={onClose} footer={footer}
+  return <TripMatchDetail match={match} pairing={pairing} net={net} teamNames={teamNames} paint={paint} onClose={onClose} footer={footer} waiting={!!waiting}
     header={<MatchBox number={number} course={real(course)} format={formatLine} teamNames={teamNames} view={view} paint={paint} comments={comments} />} />;
 }
 

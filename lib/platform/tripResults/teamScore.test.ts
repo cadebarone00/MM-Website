@@ -8,7 +8,7 @@ import type { MatchResult } from "./types.ts";
 
 const m = (round: number, index: number, over: Partial<MatchResult> = {}): MatchResult => ({
   round, index, a: ["A"], b: ["B"], kind: "match", mode: "gross", lead: 0, thru: 18, finished: true, text: "AS", nassau: null,
-  points: [0, 0], projected: [0, 0], ...over,
+  points: [0, 0], projected: [0, 0], holes: [], order: [], players: [], decidedBy: "holes", ...over,
 });
 
 test("points: two rounds of matches add up; available = matches × points (× 2 with Nassau: front ½, back ½, overall 1)", () => {

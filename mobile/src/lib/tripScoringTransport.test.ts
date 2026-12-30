@@ -24,3 +24,18 @@ test("preserves pending work on offline and account failures", async () => {
     assert.deepEqual(await send(batch), { ok: false, reason });
   }
 });
+
+test("a scorekeeper's score for another player goes to the scorekeeping route; a refusal there is kept, never resent", async () => {
+  const kept: QueuedOp = { ...op, opId: "k", scoredProfileId: "cam", kind: "keeper" };
+  let path = "", sent: unknown;
+  const send = tripScoringTransport("t", "p", async (to, init) => { path = to; sent = init.body; return { status: 200, body: { ok: true, results: [{ opId: "k", status: "applied", version: 1 }], scoring: null } }; });
+  assert.equal((await send({ groupId: "g", scoredProfileId: "cam", ops: [kept] })).ok, true);
+  assert.equal(path, "/api/app/golf-trips/t/scorekeeping");
+  assert.deepEqual([(sent as { action: string }).action, (sent as { scoredProfileId: string }).scoredProfileId, (sent as { expectedProfileId: string }).expectedProfileId], ["scores", "cam", "p"]);
+  // My own card still goes the usual way.
+  await send(batch);
+  assert.equal(path, "/api/golf-trips/t/scoring");
+  // The organizer handed the scorecard to someone else: the server says no; the score stays on the phone, not resent.
+  const refused = tripScoringTransport("t", "p", async () => ({ status: 403, body: { ok: false, error: "Only your group's scorekeeper can enter scores." } }));
+  assert.deepEqual(await refused({ groupId: "g", scoredProfileId: "cam", ops: [kept] }), { ok: false, reason: "locked" });
+});

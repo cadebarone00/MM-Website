@@ -244,7 +244,8 @@ function SavedGolfTripHomeInner({ scoring, savedTrip, setupSnapshot: _setupSnaps
   function resolve(key: string, choice: "mine" | "saved") {
     const run = engine.current, op = run?.ops().find((o) => o.key === key);
     if (!run || !op) return;
-    if (choice === "saved" && op.server) {
+    // The website never queues a scorekeeper's score for another player (that is the app's Scorekeeper sheet).
+    if (choice === "saved" && op.server && op.kind !== "keeper") {
       // Put the saved score back on my card and keep it as what I last entered.
       known.current[op.kind] = mergeSent(known.current[op.kind], [op.kind === "own" ? op.server.entry : { hole: op.entry.hole, strokes: op.server.entry.strokes }]);
       setReset((r) => ({ token: (r?.token ?? 0) + 1, card: cardFromEntries(known.current.own, known.current.attest) }));

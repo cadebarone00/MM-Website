@@ -1,7 +1,8 @@
 import type { TripRoundScoring } from "../tripScoring.ts";
 import { ownStrokes } from "./holes.ts";
 import { isPressFormat, pressMatchKey, pressPart, pressRun, pressText } from "../tripPress.ts";
-import { SHARED_BALL_FORMATS, type MatchResult, type Mode, type PartResult, type RoundRules } from "./types.ts";
+import { SHARED_BALL_FORMATS, type MatchHole, type MatchPlayerRow, type MatchResult, type Mode, type PartResult, type RoundRules } from "./types.ts";
+import { bestBall, playOrder, walkHoles, type Walk } from "./walk.ts";
 
 const HOLES = 18;
 
@@ -14,13 +15,24 @@ export interface MatchInput {
   startHole?: number;
 }
 
+/** Every hole in card order with both sides' scores; the walk says which were counted, who won them and the lead after. */
+function holeList(par: number[], x: (number | null)[], y: (number | null)[], walk: Walk): MatchHole[] {
+  const at = new Map(walk.counted.map((c) => [c.hole, c]));
+  return Array.from({ length: HOLES }, (_, i): MatchHole => {
+    const c = at.get(i + 1);
+    return { hole: i + 1, par: par[i] ?? 4, a: x[i] ?? null, b: y[i] ?? null, won: c ? (Math.sign(c.diff) as -1 | 0 | 1) : null, lead: c ? c.lead : null };
+  });
+}
+const playerRows = (a: string[], b: string[], gross: (id: string) => (number | null)[], strokes: Record<string, number[]> | null): MatchPlayerRow[] =>
+  [...a.map((id) => ({ id, side: 0 as const })), ...b.map((id) => ({ id, side: 1 as const }))].map((p) => ({ ...p, gross: gross(p.id), strokes: strokes?.[p.id] ?? null }));
+
 /** One match (or stroke-play pairing): hole by hole in play order, then lead, text, points and projected points. */
 export function matchResult(input: MatchInput): MatchResult {
   const { rules, index, a, b, scoring } = input;
   if (isPressFormat(rules.format)) return pressMatchResult(input);
   const shared = SHARED_BALL_FORMATS.has(rules.format);
   const stroke = rules.matchType === "Stroke Play";
-  const start = input.startHole && input.startHole >= 1 && input.startHole <= HOLES ? input.startHole : 1;
+  const order = playOrder(input.startHole);
   const everyone = [...a, ...b];
   const own = input.strokes, sides = input.sideStrokes;
   const net = input.mode === "net" && (shared ? !!sides : !!own && everyone.every(id => !!own[id]));
@@ -39,18 +51,10 @@ export function matchResult(input: MatchInput): MatchResult {
     return raw === null ? null : raw - (net && shared ? sides![side][hole - 1] ?? 0 : 0);
   };
 
-  // Per hole in play order. diff > 0 = side a ahead (match play: hole won; stroke play: strokes saved).
-  const diffs: { hole: number; diff: number }[] = [];
-  let lead = 0;
-  for (let n = 1; n <= HOLES; n++) {
-    const hole = (start + n - 2) % HOLES + 1;
-    const x = sideScore(a, 0, hole), y = sideScore(b, 1, hole);
-    if (x === null || y === null) break;
-    const diff = stroke ? y - x : x < y ? 1 : x > y ? -1 : 0;
-    diffs.push({ hole, diff });
-    lead += diff;
-    if (!stroke && !rules.nassau && Math.abs(lead) > HOLES - n) break;
-  }
+  // Per hole in play order (walk.ts, the one rule). diff > 0 = side a ahead (match play: hole won; stroke play: strokes saved).
+  const scoresA = order.map((_, i) => sideScore(a, 0, i + 1)), scoresB = order.map((_, i) => sideScore(b, 1, i + 1));
+  const walk = walkHoles(scoresA, scoresB, order, { stroke, closeOut: !stroke && !rules.nassau });
+  const diffs = walk.counted, lead = walk.lead;
   const thru = diffs.length;
   // Ended early, counted as is (Step 5b): every match is over where it stands.
   const finished = !!rules.endedEarly || thru === HOLES || (!stroke && !rules.nassau && thru > 0 && Math.abs(lead) > HOLES - thru);
@@ -80,7 +84,9 @@ export function matchResult(input: MatchInput): MatchResult {
     if (stroke) text = finished ? (lead === 0 ? "Tied" : `Won by ${n}`) : (lead === 0 ? "All square" : `Leads by ${n}`);
     else text = lead === 0 ? (rules.endedEarly ? "Halved" : "AS") : finished && thru < HOLES && !rules.endedEarly ? `${n}&${HOLES - thru}` : `${n} UP`;
   } else if (rules.endedEarly) text = stroke ? "Tied" : "Halved";
-  return { round: rules.round, index, a, b, kind: stroke ? "stroke" : "match", mode, lead, thru, finished, text, nassau, points, projected };
+  return { round: rules.round, index, a, b, kind: stroke ? "stroke" : "match", mode, lead, thru, finished, text, nassau, points, projected,
+    holes: holeList(rules.par, scoresA, scoresB, walk), order, players: playerRows(a, b, (id) => cards.get(id)!, net && !shared ? own : null),
+    decidedBy: rules.endedEarly ? "endedEarly" : "holes" };
 }
 
 /**
@@ -112,8 +118,14 @@ function pressMatchResult(input: MatchInput): MatchResult {
     if (p.finished) { const f = share(p.lead); points[0] += f[0]; points[1] += f[1]; }
   }
   const text = whole.thru ? pressText(whole.a, whole.b) : "";
+  // Hole by hole: who won each hole (best ball, net when the result is net). The score above stays the press points.
+  const order = playOrder(input.startHole), given = net ? own : null;
+  const side = (ids: string[]) => bestBall(ids.map((id) => gross[id]), ids.map((id) => given?.[id] ?? null));
+  const scoresA = side(a), scoresB = side(b);
   return {
     round: rules.round, index, a, b, kind: "match", mode: net ? "net" : "gross", lead: overall.lead, thru: whole.thru, finished: whole.finished, text, nassau, points, projected,
     press: { a: whole.a, b: whole.b, awaiting: run.awaiting },
+    holes: holeList(rules.par, scoresA, scoresB, walkHoles(scoresA, scoresB, order, { stroke: false, closeOut: false })), order,
+    players: playerRows(a, b, (id) => gross[id], given), decidedBy: "press",
   };
 }

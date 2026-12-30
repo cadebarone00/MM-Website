@@ -24,17 +24,18 @@ type Curve = ReturnType<typeof winCurve>;
 const white = (alpha: number) => `rgba(255,255,255,${alpha})`;
 const CELL = 28;
 
-export function TripMatchDetail({ match, pairing, net, teamNames, paint, header, footer, onClose }: {
+export function TripMatchDetail({ match, pairing, net, teamNames, paint, header, footer, onClose, waiting = false }: {
   match: GolfMatchPreview; pairing: GolfMatchPairing; net: boolean; teamNames: [string, string];
   paint: [TeamPaint, TeamPaint]; /** The match box on top (MatchBox in TripGolf.tsx). */ header: ReactNode;
   /** Under everything (a finished match's Share button). */ footer?: ReactNode; onClose: () => void;
+  /** No players picked yet (owner 2026-12-30): the same boxes, blank: a TBD row each side, no scores, no odds. */ waiting?: boolean;
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const scored = (pairing.round ?? match.round) === match.round;
   const card = useMemo(() => matchCard(scored ? match : { ...match, leaderboard: [] }, pairing, net), [match, pairing, net, scored]);
   const published = net ? pairing.net : pairing.gross;
-  const replayEnabled = scored && canReplay(card, match.formatDef?.key ?? match.format, pairing.result)
+  const replayEnabled = !waiting && scored && canReplay(card, match.formatDef?.key ?? match.format, pairing.result)
     && match.roundScoring?.find((r) => r.round === match.round)?.matchPlay !== false
     && (!pairing.result || published?.leader === card.standing?.leader);
   const [selected, setSelected] = useState<number | null>(null);
@@ -51,11 +52,15 @@ export function TripMatchDetail({ match, pairing, net, teamNames, paint, header,
   const [curve, setCurve] = useState<Curve | null>(null);
   useEffect(() => {
     setCurve(null);
+    if (waiting) return; // nobody to work odds out for
     const timer = setTimeout(() => { try { setCurve(winCurve(match, card)); } catch { setCurve([]); } }, 350);
     return () => clearTimeout(timer);
-  }, [match, card]);
+  }, [match, card, waiting]);
   const now = curve?.at(-1);
-  const playerRow = (p: (typeof card.left)[number]) => <View key={p.name} style={styles.row}>
+  // Waiting for players: one empty TBD row on each side, so the card keeps its shape.
+  const tbd = { name: "TBD", hcp: null, holes: Array<null>(card.holes.length).fill(null), strokes: Array<number>(card.holes.length).fill(0) };
+  const leftRows = waiting && !card.left.length ? [tbd] : card.left, rightRows = waiting && !card.right.length ? [tbd] : card.right;
+  const playerRow = (p: (typeof card.left)[number], index: number) => <View key={`${p.name}${index}`} style={styles.row}>
     <Text style={[styles.rowLabel, styles.rowPlayer]} numberOfLines={1}>{p.name.split(/\s+/)[0]}</Text>
     {card.holes.map((h) => {
       const strokes = replayEnabled && h.hole > frame.hole ? null : p.holes[h.hole - 1];
@@ -79,25 +84,27 @@ export function TripMatchDetail({ match, pairing, net, teamNames, paint, header,
             <ScrollView ref={scoreScroll} horizontal showsHorizontalScrollIndicator={false} contentOffset={{ x: Math.max(0, (card.played - 5) * CELL), y: 0 }}>
               <View>
                 <View style={styles.row}><Text style={styles.rowLabel}>Hole</Text>{card.holes.map((h) => <Text key={h.hole} style={[styles.cell, { color: colors.avatarGold, fontSize: 12 }]}>{h.hole}</Text>)}</View>
-                <View style={styles.row}><Text style={styles.rowLabel}>Par</Text>{card.holes.map((h) => <Text key={h.hole} style={[styles.cell, { color: white(0.6) }]}>{h.par}</Text>)}</View>
+                <View style={styles.row}><Text style={styles.rowLabel}>Par</Text>{card.holes.map((h) => <Text key={h.hole} style={[styles.cell, { color: white(0.6) }]}>{h.par || ""}</Text>)}</View>
                 <View style={styles.rule} />
-                {card.left.map(playerRow)}
+                {leftRows.map(playerRow)}
                 <View style={[styles.row, styles.matchRow]}><Text style={styles.rowLabel}>Match</Text>
                   {card.holes.map((h) => <View key={h.hole} style={[styles.cellBox, selectedCell(h.hole)]}>
                     {h.lead !== null && (!replayEnabled || h.hole <= frame.hole) && <Text style={[styles.leadChip, h.lead > 0 && { backgroundColor: paint[0].base, color: paint[0].text }, h.lead < 0 && { backgroundColor: paint[1].base, color: paint[1].text }]}
                       accessibilityLabel={h.winner === "halved" ? "Hole halved" : `Hole won by ${h.winner === "left" ? teamNames[0] : teamNames[1]}`}>{h.lead === 0 ? "AS" : Math.abs(h.lead)}</Text>}
                   </View>)}
                 </View>
-                {card.right.map(playerRow)}
+                {rightRows.map(playerRow)}
               </View>
             </ScrollView>
-            {!scored ? <Text style={styles.note}>Hole-by-hole scores for this round aren't available yet.</Text>
+            {waiting ? <Text style={styles.note}>Waiting for players. Scores show here hole by hole once the match starts.</Text>
+              : !scored ? <Text style={styles.note}>Hole-by-hole scores for this round aren't available yet.</Text>
               : card.played === 0 && <Text style={styles.note}>Scores show here hole by hole once the match starts.</Text>}
           </GoldBox>
 
           <GoldBox outline="none" corner={0} style={styles.cardBox} accessibilityLabel="Chance to win">
             <Text style={styles.title}>Chance to win</Text>
-            {scored && curve === null ? <View style={{ height: 140, justifyContent: "center" }}><Text style={styles.note}>Working out the odds…</Text></View>
+            {waiting ? <Text style={styles.note}>Waiting for players. Odds show once the match is set.</Text>
+              : scored && curve === null ? <View style={{ height: 140, justifyContent: "center" }}><Text style={styles.note}>Working out the odds…</Text></View>
               : scored && curve && curve.length > 0 && now ? <>
               <WinChart curve={curve} holes={match.par.length || 18} teamNames={teamNames} paint={paint} />
               <View style={styles.chances}>

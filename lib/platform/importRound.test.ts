@@ -63,17 +63,19 @@ test("a tee with a bad rating or slope (e.g. 0 from course data) saves without t
 test("hole by hole with stats (owner 2026-12-03): putts, fairways, greens and penalties saved per hole; bad ones refused", () => {
   const strokes = PAR.map((p) => p + 1);
   const stats = {
-    putts: PAR.map(() => 2), fairways: PAR.map(() => "center" as const), greens: PAR.map((_, i) => (i % 2 ? "left" : "center") as "left" | "center"),
+    putts: PAR.map((_, i) => (i === 0 ? 3 : 2)), fairways: PAR.map(() => "center" as const), greens: PAR.map((_, i) => (i === 0 ? "center" : "left") as "left" | "center"), // hole 1: par 4, on in 2, three putts
     penalties: PAR.map((_, i) => ({ fairway: i === 0, green: false })),
   };
   const r = importedRound("p1", base({ nines: undefined, strokes, stats }), TODAY);
-  assert.deepEqual(r.holes[0], { number: 1, par: 4, strokes: 5, putts: 2, fairway: "center", green: "center", penalties: { fairway: true, green: false } });
+  assert.deepEqual(r.holes[0], { number: 1, par: 4, strokes: 5, putts: 3, fairway: "center", green: "center", penalties: { fairway: true, green: false } });
   assert.equal(r.holes[2].fairway, null, "no fairway on a par 3");
   assert.equal(r.holes[1].green, "left");
   // Not recorded = null.
   const partial = importedRound("p1", base({ nines: undefined, strokes, stats: { putts: PAR.map(() => null), fairways: PAR.map(() => null), greens: PAR.map(() => null) } }), TODAY);
   assert.equal(partial.holes[0].putts, null);
   assert.throws(() => importedRound("p1", base({ nines: undefined, strokes, stats: { ...stats, putts: PAR.map(() => 9) } }), TODAY), /Score & Putts are not possible/);
+  // A green ticked hit that the score and putts rule out (bogey, two putts) is refused; a ticked miss is fine (owner 2026-12-30).
+  assert.throws(() => importedRound("p1", base({ nines: undefined, strokes, stats: { ...stats, putts: PAR.map(() => 2) } }), TODAY), /Hole 1: Green & Putts are not possible/);
   // Putts equal to the score are not possible either (owner 2026-12-30).
   assert.throws(() => importedRound("p1", base({ nines: undefined, strokes, stats: { ...stats, putts: strokes } }), TODAY), /Score & Putts are not possible/);
   assert.throws(() => importedRound("p1", base({ nines: undefined, strokes, stats: { ...stats, putts: [2] } }), TODAY), /don't match/);

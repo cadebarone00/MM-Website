@@ -14,7 +14,8 @@ export interface QueuedOp extends QueueScope {
   opId: string;
   groupId: string;
   scoredProfileId: string;
-  kind: "own" | "attest";
+  /** "keeper" = a Scorekeeper round: the group's scorekeeper entering another player's score (lib/platform/tripScorekeeping.ts). */
+  kind: "own" | "attest" | "keeper";
   entry: HoleEntryInput;
   /** The server's version of this hole when I started editing it (0 = nothing saved yet). */
   baseVersion: number;
@@ -29,7 +30,7 @@ export interface QueuedOp extends QueueScope {
   correctionRequestId?: string;
 }
 export interface OpResult { opId: string; status: "applied" | "duplicate" | "conflict" | "locked"; version: number; server?: HoleEntryInput }
-export type QueueChange = QueueScope & { groupId: string; scoredProfileId: string; kind: "own" | "attest"; entry: HoleEntryInput; correctionRequestId?: string };
+export type QueueChange = QueueScope & { groupId: string; scoredProfileId: string; kind: "own" | "attest" | "keeper"; entry: HoleEntryInput; correctionRequestId?: string };
 
 export const opKey = (o: { profileId: string; groupId: string; scoredProfileId: string; entry: { hole: number } }) => `${o.profileId}|${o.groupId}|${o.scoredProfileId}|${o.entry.hole}`;
 

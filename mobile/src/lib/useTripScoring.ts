@@ -62,12 +62,15 @@ export function useTripScoring(tripId: string, profileId: string, initial: TripR
     const timer = setInterval(() => { if (AppState.currentState === "active") void syncRef.current?.(); }, every);
     return () => clearInterval(timer);
   }, [every]);
-  const edit = useCallback(async (kind: "own" | "attest", entry: HoleEntryInput, correctionRequestId?: string) => {
+  // `keptProfileId`: a Scorekeeper round, kind "keeper": the player in my group whose score I am entering. Their score
+  // is saved as THEIR own entry (supabase/golf_trip_scorekeeper.sql), so that is the version a change is based on.
+  const edit = useCallback(async (kind: "own" | "attest" | "keeper", entry: HoleEntryInput, correctionRequestId?: string, keptProfileId?: string) => {
     const engine = engineRef.current, current = liveRef.current;
     const view = engine && tripScoringCard(current, profileId, engine.ops());
-    const scoredProfileId = kind === "own" ? profileId : view?.seat.attesteeId;
+    const scoredProfileId = kind === "own" ? profileId : kind === "keeper" ? keptProfileId : view?.seat.attesteeId;
     if (!engine || !view || !scoredProfileId) return;
-    const version = current.entries.find(e => e.scoredProfileId === scoredProfileId && e.enteredByProfileId === profileId && e.hole === entry.hole)?.version ?? 0;
+    const enteredBy = kind === "keeper" ? scoredProfileId : profileId;
+    const version = current.entries.find(e => e.scoredProfileId === scoredProfileId && e.enteredByProfileId === enteredBy && e.hole === entry.hole)?.version ?? 0;
     setConnected(false);
     try {
       await engine.edit({ tripId, profileId, roundNumber: current.roundNumber, groupId: view.seat.groupId, scoredProfileId, kind, entry, ...(correctionRequestId ? { correctionRequestId } : {}) }, version);
@@ -88,5 +91,12 @@ export function useTripScoring(tripId: string, profileId: string, initial: TripR
     if (result.ok) await refresh();
     return result;
   }, [tripId, profileId, problem, refresh]);
-  return { scoring, ops, view: ops ? tripScoringCard(scoring, profileId, ops) : null, connected, problem, edit, resolve, refresh, submit };
+  /** Scorekeeper: send everything waiting on this phone, then say whether it all went (nothing pending, refused or in conflict). */
+  const flush = useCallback(async () => {
+    const engine = engineRef.current;
+    if (!engine || problem) return false;
+    try { await engine.sync(); } catch { return false; }
+    return engine.status() === "synced" && engine.ops().length === 0;
+  }, [problem]);
+  return { scoring, ops, view: ops ? tripScoringCard(scoring, profileId, ops) : null, connected, problem, edit, resolve, refresh, submit, flush };
 }

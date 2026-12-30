@@ -110,3 +110,85 @@ test("ended early: 2 UP thru 11 wins the point; level halves; an unplayed match 
   const none = matchResult({ rules: early, index: 0, a: ["A"], b: ["B"], scoring: card(1, { A: [], B: [] }), mode: "gross", strokes: null });
   assert.deepEqual([none.finished, none.text, none.points], [true, "Halved", [0.5, 0.5]]);
 });
+
+// Hole by hole (owner 2026-12-30, results truth Part A): the walk the engine already does, kept in the result.
+const counted = (r: ReturnType<typeof matchResult>) => r.holes.filter((h) => h.won !== null);
+const run = (over: Parameters<typeof rules>[0], cards: Record<string, (number | null)[]>, a: string[], b: string[], extra: Partial<Parameters<typeof matchResult>[0]> = {}, startHole?: number) =>
+  matchResult({ rules: rules(over), index: 0, a, b, scoring: card(1, cards, startHole), mode: "gross", strokes: null, ...extra });
+
+test("holes: all 18 in card order; the counted ones give the result; holes after a close-out keep their scores but aren't counted", () => {
+  const r = run({}, { A: Array(18).fill(3), B: Array(18).fill(4) }, ["A"], ["B"]);
+  assert.equal(r.holes.length, 18);
+  assert.deepEqual(r.holes[0], { hole: 1, par: 4, a: 3, b: 4, won: 1, lead: 1 });
+  assert.equal(r.holes[9].lead, 10);
+  assert.deepEqual([r.holes[10].a, r.holes[10].b, r.holes[10].won, r.holes[10].lead], [3, 4, null, null]);
+  assert.deepEqual([r.thru, r.lead, r.text, r.decidedBy], [10, 10, "10&8", "holes"]);
+  assert.equal(counted(r).length, r.thru);
+  assert.equal(counted(r).at(-1)!.lead, r.lead);
+  assert.deepEqual(r.order.slice(0, 3), [1, 2, 3]);
+  assert.deepEqual(r.players, [{ id: "A", side: 0, gross: Array(18).fill(3), strokes: null }, { id: "B", side: 1, gross: Array(18).fill(4), strokes: null }]);
+});
+
+test("holes: a back-nine start is walked in the order played, listed in card order", () => {
+  const a = Array(18).fill(4), b = Array(18).fill(4); a[9] = 3; // A wins hole 10, the first hole played
+  const r = run({}, { A: a, B: b }, ["A"], ["B"], { startHole: 10 }, 10);
+  assert.equal(r.order[0], 10);
+  assert.deepEqual([r.holes[9].hole, r.holes[9].won, r.holes[9].lead], [10, 1, 1]);
+  assert.equal(r.holes[0].lead, 1); // hole 1 is the 10th hole played: still 1 up
+  assert.deepEqual([r.text, r.thru], ["1 UP", 18]);
+});
+
+test("holes: fourball waits for every partner; nothing after the open hole is counted", () => {
+  const four = Array(18).fill(4), open = four.map((s, i) => (i === 2 ? null : s));
+  const r = run({ format: "Fourball" }, { A: Array(18).fill(3), A2: open, B: four, B2: four }, ["A", "A2"], ["B", "B2"]);
+  assert.equal(r.thru, 2);
+  assert.deepEqual(counted(r).map((h) => h.hole), [1, 2]);
+  assert.equal(r.holes[2].a, null);
+  assert.equal(r.holes[3].a, 3); // scored, shown, not counted yet
+  assert.equal(r.holes[3].won, null);
+});
+
+test("holes: a net result carries the strokes it gave and net side scores; the gross result of the same match carries none", () => {
+  const strokes = { A: Array(18).fill(0), B: [1, ...Array(17).fill(0)] };
+  const cards = { A: Array(18).fill(4), B: Array(18).fill(4) };
+  const net = run({ scoring: "Net" }, cards, ["A"], ["B"], { mode: "net", strokes });
+  assert.equal(net.mode, "net");
+  assert.deepEqual(net.players[1].strokes, strokes.B);
+  assert.deepEqual([net.holes[0].a, net.holes[0].b, net.holes[0].won], [4, 3, -1]);
+  const gross = run({ scoring: "Both" }, cards, ["A"], ["B"], { mode: "gross", strokes });
+  assert.deepEqual([gross.players[1].strokes, gross.holes[0].b, gross.holes[0].won], [null, 4, 0]);
+  // Net asked for but someone has no strokes: played gross, and no dots.
+  const fell = run({ scoring: "Net" }, cards, ["A"], ["B"], { mode: "net", strokes: { A: strokes.A } });
+  assert.deepEqual([fell.mode, fell.players[0].strokes], ["gross", null]);
+});
+
+test("holes: a shared-ball net match has side strokes, so no player has strokes of their own", () => {
+  const cards = { A: Array(18).fill(4), A2: Array(18).fill(4), B: Array(18).fill(4), B2: Array(18).fill(4) };
+  const r = run({ format: "Scramble", scoring: "Net" }, cards, ["A", "A2"], ["B", "B2"], { mode: "net", strokes: null, sideStrokes: [[1, ...Array(17).fill(0)], Array(18).fill(0)] });
+  assert.equal(r.mode, "net");
+  assert.ok(r.players.every((p) => p.strokes === null));
+  assert.deepEqual([r.holes[0].a, r.holes[0].b, r.holes[0].won], [3, 4, 1]);
+});
+
+test("holes: a stroke-play match lists the strokes saved and the running difference", () => {
+  const a = [3, 4, 6, ...Array(15).fill(4)], b = Array(18).fill(4);
+  const r = run({ matchType: "Stroke Play" }, { A: a, B: b }, ["A"], ["B"]);
+  assert.deepEqual(r.holes.slice(0, 3).map((h) => [h.won, h.lead]), [[1, 1], [0, 1], [-1, -1]]);
+  assert.equal(counted(r).length, 18);
+  assert.equal(r.kind, "stroke");
+});
+
+test("holes: Nassau plays all 18, and an ended-early round is decided where it stands", () => {
+  const nassau = run({ nassau: true }, { A: Array(18).fill(3), B: Array(18).fill(4) }, ["A"], ["B"]);
+  assert.equal(counted(nassau).length, 18);
+  const early = run({ endedEarly: true }, { A: Array(9).fill(3), B: Array(9).fill(4) }, ["A"], ["B"]);
+  assert.deepEqual([early.decidedBy, counted(early).length, early.finished], ["endedEarly", 9, true]);
+});
+
+test("holes: a Press match lists who won each hole; its score stays the press points", () => {
+  const r = run({ format: "Press Singles" }, { A: [3, ...Array(17).fill(4)], B: Array(18).fill(4) }, ["A"], ["B"]);
+  assert.equal(r.decidedBy, "press");
+  assert.equal(r.holes.length, 18);
+  assert.deepEqual([r.holes[0].won, r.holes[1].won], [1, 0]);
+  assert.ok(r.press);
+});

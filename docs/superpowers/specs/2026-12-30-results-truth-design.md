@@ -1,7 +1,7 @@
 # Results truth: every trip screen reads the one results engine
 
 **Side:** Server + App + Website (shared `lib/` code; no new screens, no SQL)
-**Status:** DRAFT 2026-12-30, waiting for the owner's approval and one decision (section 8). Nothing is built.
+**Status:** APPROVED by the owner 2026-12-30 (player points = the match's real points; the win-chance graph must work in every format, see Part B). Nothing is built yet.
 **Lane:** 2, item 2 in `docs/architecture/truths-work-split-2026-12-30.md`. Findings R1 to R12 in `docs/architecture/truths-audit-2026-12-30.md` section 1.
 **Builds on:** the trip results engine the owner and Cam approved on 2026-12-14 (`docs/superpowers/specs/2026-12-14-trip-results-engine-design.md`). That design stands; this finishes the job of making it the only place results are worked out.
 
@@ -87,7 +87,7 @@ All in `lib/platform/tripResults/`, with tests. Nothing reads the new outputs ye
 2. `GolfMatchPreview` carries the new outputs: each pairing's hole-by-hole list, team points by round, player points, TO WIN / RETAIN.
 3. Readers switched, old code deleted in the same change:
    - `matchCenter.ts` `matchCard`, `withHoleStandings`, `hasHoleScores`: deleted. The match page (`TripMatchDetail`, `MatchReplay`, `matchReplay.ts`), the scorecard's hole winners and the win-chance graph's "holes so far" read the engine's `holes`, `players` and `order`.
-   - **The win-chance graph.** Its simulation is an Odds finding (O11) and is not rewritten here. It only knows best-ball match play with an early close-out. Fed the engine's holes in the order played, it stays right for Singles and Fourball. For Nassau, stroke-play, shared-ball and Press matches it would contradict the engine's standing, so the graph is not shown on those matches until Predict's work replaces it.
+   - **The win-chance graph (owner 2026-12-30: "it should work no matter the format").** It is not hidden anywhere. In this part it keeps today's simulation, fed the engine's holes in the order played, so it is at least as right as today and now right for back-nine and Shotgun starts. Today's simulation only knows best-ball match play, so on Nassau, stroke-play, shared-ball and Press matches it can still disagree with the real standing, exactly as it does now. Making it right for every format is a requirement of Lane 2 item 3 (Predict on the engine): the graph becomes a picture of the Odds truth for that match, whatever the format, and its own simulation (audit finding O11) is deleted.
    - `teamPoints.ts`: the fallback and `dayTeamPoints` deleted; `teamPoints` reads the engine; "TODAY" reads `byRound`.
    - `golfTab.ts` `playerPoints`, `golfDay.ts`: read the engine's player points.
    - `golfBox.ts`, `mySnapshot.ts`, `roundRecap.ts` line 134 (Lane 3's file: Lane 2 hands over the one-line change), `bigBoard.ts`: read the preview's engine fields.
@@ -121,7 +121,6 @@ The engine's rules were approved on 2026-12-14; these are places a screen shows 
 | "TODAY" points pay stroke-play matches nothing and can drop the morning round's Nassau nines | Same rules as the trip total |
 | Points earned per player are 1 / ½ / 0 per match | The match's real points (section 8) |
 | The Live Activity never asks the engine: every real trip match reads all square, and its team points only count today's round | Shows the engine's standing for the round's scoring and the trip's real team points. Expect the numbers on the lock screen to jump the day this ships |
-| The win-chance graph shows on every match | Shown on Singles and Fourball only, until Predict's work replaces it (it cannot model the other formats) |
 | Balata Live can differ from the Golf tab | Same numbers |
 
 ## 7. Build order and done
@@ -138,9 +137,10 @@ Each part is its own plan, built and reviewed before the next. A fresh reviewer 
 - Parts B and C: the walk-through test in B.4 passes; `matchCard`, `withHoleStandings`, the `teamPoints` fallback, `dayTeamPoints` and flat `playerPoints` no longer exist (imported trips, Tourneys, the simulators and the TV view use the engine's walk through the adapter); a search of `lib/`, `mobile/src/` and `components/` finds no other code comparing two sides' hole scores for a trip match.
 - On the owner's test trip, on a phone: the Golf tab, a match page, the Live Activity and Balata Live show the same standing for a live net fourball that started on hole 10.
 
-## 8. One decision for the owner
+## 8. Decided by the owner (2026-12-30)
 
-**Points earned per player ("Pts Ern").** Today every finished match gives each winner 1 and each player in a halved match ½, whatever the match was worth. The engine knows the real points.
-
-- *Recommended: each player in a match gets that match's real team points.* Win a 2-point fourball and both partners show 2. A Nassau match pays its front, back and overall parts. This is how Ryder Cup records are kept. The players' numbers then add up to more than the team total when partners share a match, which is normal for this kind of table.
-- *Other choice: split a match's points between the partners.* Win a 2-point fourball and each partner shows 1. The players' numbers add up exactly to the team total, but a partner match is "worth less" to a player than a singles match with the same points.
+1. **Points earned per player:** each player in a match gets that match's real team points (win a 2-point fourball and both partners show 2; a Nassau match pays its front, back and overall parts; a halved match splits). The players' numbers can add up to more than the team total.
+2. **The win-chance graph works in every format.** Never hidden; made right for every format with the Predict work (Part B note above).
+3. **Balata Live is just another visual of the same data.** The server sends the engine's results; the watch screens only draw them.
+4. **Forfeits and withdrawals keep the holes that were played,** to be seen on the trip.
+5. **The engine says when its answer isn't whole.**

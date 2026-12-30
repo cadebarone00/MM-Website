@@ -15,7 +15,11 @@ test("Play submissions require complete played scores and enabled stats", () => 
   assert.equal(personalCardComplete({ ...setup, holes: "front" }, { ...card, strokes: card.strokes.slice(0, 9), putts: card.putts.slice(0, 9), fairways: card.fairways.slice(0, 9), greens: card.greens.slice(0, 9) }), true);
   assert.equal(personalCardComplete({ ...setup, stats: false }, { ...card, putts: [], fairways: [], greens: [] }), true);
   const par3 = { ...setup, course: { ...setup.course, par: setup.course.par.map((v, i) => i === 0 ? 3 : v) } };
-  assert.equal(personalCardComplete(par3, { ...card, fairways: card.fairways.map((v, i) => i === 0 ? null : v) }), true);
+  assert.equal(personalCardComplete(par3, { ...card, strokes: card.strokes.map((v, i) => i === 0 ? 3 : v), fairways: card.fairways.map((v, i) => i === 0 ? null : v) }), true);
+  // Impossible holes (owner 2026-12-30): putts equal to the score; a green ticked hit on a bogey with two putts.
+  assert.equal(personalCardComplete(setup, { ...card, putts: card.putts.map((v, i) => i === 0 ? 4 : v) }), false);
+  assert.equal(personalCardComplete(setup, { ...card, strokes: card.strokes.map((v, i) => i === 0 ? 5 : v) }), false);
+  assert.equal(personalCardComplete(setup, { ...card, strokes: card.strokes.map((v, i) => i === 0 ? 5 : v), greens: card.greens.map((v, i) => i === 0 ? "left" : v) }), true);
 });
 
 test("a 9-hole course (owner 2026-12-09: The Cradle) scores holes 1–9 only", () => {
