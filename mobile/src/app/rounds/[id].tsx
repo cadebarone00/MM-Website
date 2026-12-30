@@ -233,7 +233,9 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
         partner: partner ? { id: partner, name: partnerName, photo: state.photos?.[partner], host: partner === state.round.host } : null,
         host: { id: state.round.host, name: fullNames.get(state.round.host) ?? "Host" }, photos: state.photos ?? undefined })} />;
   }
-  const finishRound = () => Alert.alert("Finish Round?", "Unsubmitted cards are saved as they are.", [
+  // What Finish really does (lib/platform/sharedRoundSave.ts): a card with every hole in is saved; one with a hole
+  // missing, or an attest pair that doesn't match, is not.
+  const finishRound = () => Alert.alert("Finish Round?", "Cards with every hole scored are saved. A card with a hole missing, or scores that don't match its attester's, is not saved.", [
     { text: "Cancel", style: "cancel" },
     { text: "Finish", onPress: () => void hostAction({ action: "finish" }) },
   ]);

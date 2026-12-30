@@ -237,15 +237,19 @@ export function pushMoments(tripId: string) {
   quietly(() => sendMoments(tripId));
 }
 
-export type AppealPushInfo = { tripId: string; tripName: string; roundNumber: number; course: string; importedTotal: number; requestedTotal: number };
+/** `scored` = a round a scorekeeper submitted (no trip; `tripName` is the event's name): its own words, and it opens the chat / my rounds. */
+export type AppealPushInfo = { tripId: string | null; tripName: string; roundNumber: number; course: string; importedTotal: number; requestedTotal: number; scored?: boolean };
 
 /** Appeal an imported score (owner 2026-12-14): the importer hears it, opening the chat with the Accept / Decline card. */
 export function pushRoundAppealed(playerId: string, importerId: string, info: AppealPushInfo) {
   if (playerId === importerId) return;
   quietly(async () => {
     const who = await names([playerId]);
-    await sendPush({ to: [importerId], kind: "roundAppealed", groupId: info.tripId, values: { Player: who.get(playerId) ?? "A player", Trip: info.tripName,
-      Round: String(info.roundNumber), Course: info.course, Score: String(info.importedTotal), "New Score": String(info.requestedTotal), "Profile ID": playerId } });
+    const player = who.get(playerId) ?? "A player";
+    await sendPush({ to: [importerId], kind: "roundAppealed", groupId: info.tripId, values: { Player: player, Trip: info.tripName,
+      Round: String(info.roundNumber), Course: info.course, Score: String(info.importedTotal), "New Score": String(info.requestedTotal), "Profile ID": playerId },
+      // A scorekeeper's round was never "imported": say what happened.
+      ...(info.scored ? { words: { title: `${player} appealed a score`, body: `${info.tripName}: you entered ${info.importedTotal} for them and they say it should be ${info.requestedTotal}. Accept or decline.` } } : {}) });
   });
 }
 
@@ -254,9 +258,12 @@ export function pushRoundAppealAnswered(importerId: string, playerId: string, in
   if (playerId === importerId) return;
   quietly(async () => {
     const who = await names([importerId]);
+    const score = info.accepted ? info.requestedTotal : info.importedTotal;
     await sendPush({ to: [playerId], kind: "roundAppealAnswered", groupId: info.tripId, values: { Player: who.get(importerId) ?? "The organizer", Trip: info.tripName,
-      Round: String(info.roundNumber), Course: info.course, Score: String(info.accepted ? info.requestedTotal : info.importedTotal),
-      Answer: info.accepted ? "accepted" : "declined", "Trip ID": info.tripId } });
+      Round: String(info.roundNumber), Course: info.course, Score: String(score),
+      Answer: info.accepted ? "accepted" : "declined", "Trip ID": info.tripId ?? "" },
+      // A scorekeeper's round has no trip page to open: it opens my profile, where the round is.
+      ...(info.scored || !info.tripId ? { link: "/profile", words: { title: `Your appeal was ${info.accepted ? "accepted" : "declined"}`, body: `Your score for ${info.tripName} is ${score}.` } } : {}) });
   });
 }
 

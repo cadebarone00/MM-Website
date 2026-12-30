@@ -111,3 +111,23 @@ test("both green file: putts equal to the score are refused at submit, a hole in
     assert.deepEqual([refusal.status, refusal.reason, refusal.holes], ["rejected", "inconsistent", [3]]);
   } finally { await db.close(); }
 });
+
+test("both green file: a round with stats switched off is submitted on scores alone", async () => {
+  const db = await scoringDatabase([...CHAIN, "golf_trip_submit_both_green.sql"]);
+  try {
+    const { trip, cade, jake, mike } = await tripWithPlayers(db);
+    await call(db, "set_trip_attestation_required", cade, trip, 1, false);
+    const group = (await startScoring(db, cade, trip, [{ players: [
+      { profileId: cade, attesterProfileId: jake, side: null }, { profileId: jake, attesterProfileId: mike, side: null }, { profileId: mike, attesterProfileId: cade, side: null },
+    ] }])).groups[0].id;
+    await call(db, "start_trip_group", jake, trip, group);
+    const bare = own().map((o) => ({ ...o, entry: { hole: o.entry.hole, strokes: 4 } }));
+    const saved = (await ops(db, jake, group, jake, bare)).scoring as unknown as Entries;
+    // Stats on (nothing saved in Trip Settings): the same card is incomplete, as before.
+    assert.equal((await submit(db, jake, group, jake, cardVersion(saved, jake))).reason, "incomplete");
+    // The organizer switched this round's stats off (the two columns the check reads from supabase/golf_trip_setup.sql).
+    await db.exec("create table if not exists public.golf_trip_setup (golf_trip_id uuid primary key, settings jsonb not null default '{}')");
+    await db.query("insert into golf_trip_setup values ($1, $2)", [trip, JSON.stringify({ roundStats: { "1": false } })]);
+    assert.equal((await submit(db, jake, group, jake, cardVersion(saved, jake))).status, "submitted");
+  } finally { await db.close(); }
+});

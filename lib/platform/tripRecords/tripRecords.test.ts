@@ -28,13 +28,13 @@ const short = (trips: RecTrip | RecTrip[], id: string) => rec(trips, id).rows.ma
 const flat = (n = 0) => Array<number>(18).fill(n);
 const at = (base: number, changes: Record<number, number>) => flat(base).map((v, i) => changes[i + 1] ?? v);
 
-test("fix rules: score beats putts, greens follow the math", () => {
+test("reading a hole (owner 2026-12-30): nothing is corrected; the ticked green counts; putts that are not possible are not counted", () => {
   const notes: string[] = [], note = (f: { rule: string }) => notes.push(f.rule);
-  assert.equal(fixHole({ n: 1, par: 3, strokes: 2, putts: 2, fairway: null, green: true }, note).putts, 1);
-  assert.equal(fixHole({ n: 1, par: 3, strokes: 1, putts: 1, fairway: null, green: true }, note).putts, 0); // a hole in one
-  assert.deepEqual(notes, ["score-beats-putts", "score-beats-putts"]);
-  assert.equal(fixHole({ n: 1, par: 4, strokes: 4, putts: 2, fairway: "left", green: false }, note).gir, true);
-  assert.equal(fixHole({ n: 1, par: 4, strokes: 4, putts: 1, fairway: "left", green: true }, note).gir, false);
+  assert.equal(fixHole({ n: 1, par: 3, strokes: 2, putts: 2, fairway: null, green: true }, note).putts, null);
+  assert.equal(fixHole({ n: 1, par: 3, strokes: 1, putts: 1, fairway: null, green: true }, note).putts, null); // a hole in one has 0 putts
+  assert.deepEqual(notes, ["putts-not-possible", "putts-not-possible"]);
+  assert.equal(fixHole({ n: 1, par: 4, strokes: 4, putts: 2, fairway: "left", green: false }, note).gir, false); // ticked miss (fringe putts) stays a miss
+  assert.equal(fixHole({ n: 1, par: 4, strokes: 4, putts: 1, fairway: "left", green: true }, note).gir, true);   // the ticked box counts
   assert.equal(fixHole({ n: 1, par: 4, strokes: 4, putts: null, fairway: null, green: true }, note).gir, true); // no putts: as marked
   assert.equal(fixHole({ n: 1, par: 4, strokes: 4, putts: 2, fairway: null, green: null }, note).gir, null); // greens not tracked
   assert.equal(fixHole({ n: 1, par: 3, strokes: 3, putts: 2, fairway: "center", green: null }, note).fairway, null); // no fairway on a par 3
@@ -167,10 +167,10 @@ test("live trip: only submitted cards count, and a match once everyone in it has
   assert.equal(short(both, "feat.win10and8").length, 1);
 });
 
-test("live trip: shotgun order, fix rules, and half-played cards", () => {
+test("live trip: shotgun order, putts that are not possible, and half-played cards", () => {
   const t = live({ a: PARS, c: PARS }, ["a", "c"], 10, 4);
   assert.deepEqual([t.cards[0].holes[0].n, t.cards[0].holes[17].n], [10, 9]);
-  assert.equal(t.cards[0].holes.find((h) => h.n === 4)!.putts, 2); // 4 putts on a 3
+  assert.equal(t.cards[0].holes.find((h) => h.n === 4)!.putts, null); // 4 putts on a 3: not counted, never changed to a guess
   const halfway = live({ a: [...PARS.slice(0, 9), ...Array(9).fill(null)], c: PARS }, []);
   assert.deepEqual([halfway.cards, halfway.matches], [[], []]);
 });

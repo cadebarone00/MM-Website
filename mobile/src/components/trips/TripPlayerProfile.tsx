@@ -1,4 +1,5 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
+import { roundsSummary } from "@/lib/platform/tripStats";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "~/components/Text.tsx";
@@ -28,14 +29,12 @@ export function TripPlayerProfile({ name, photo, tripId, total, position, onClos
   const all: ProfileHistoryRound[] = data?.rounds.status === "ok" ? data.rounds.value : [];
   const rounds = all.filter((round) => round.source === "trip" && round.tripId === tripId);
   const card = rounds.find((round) => round.id === selected) ?? rounds[0];
-  const avg = all.length ? (all.reduce((sum, round) => sum + round.total, 0) / all.length).toFixed(1) : "—";
-  const low = all.length ? String(Math.min(...all.map((round) => round.total))) : "—";
-  const holes = rounds.flatMap((round) => round.holes);
-  const puttRounds = rounds.filter((round) => round.holes.length > 0 && round.holes.every((hole) => hole.putts !== null));
-  const putts = puttRounds.length ? (puttRounds.reduce((sum, round) => sum + round.holes.reduce((n, hole) => n + (hole.putts ?? 0), 0), 0) / puttRounds.length).toFixed(1) : "—";
-  const fairways = holes.filter((hole) => hole.par !== 3 && hole.fairway !== null), greens = holes.filter((hole) => hole.green !== null);
-  const percent = (total: number, hits: number) => total ? `${Math.round(hits / total * 100)}%` : "—";
-  const stats = [["Rounds", String(rounds.length)], ["Avg", rounds.length ? (rounds.reduce((n, round) => n + round.total, 0) / rounds.length).toFixed(1) : "—"], ["Putts", putts], ["FWY", percent(fairways.length, fairways.filter((h) => h.fairway === "center").length)], ["GIR", percent(greens.length, greens.filter((h) => h.green === "center").length)]];
+  // Every number is the Stats truth's (owner 2026-12-30): this screen only words them. Averages use real 18-hole rounds.
+  const career = roundsSummary(all), here = roundsSummary(rounds);
+  const one = (n: number | null) => n === null ? "—" : n.toFixed(1), pct = (n: number | null) => n === null ? "—" : `${n}%`;
+  const avg = one(career.scoringAvg);
+  const low = career.low === null ? "—" : String(career.low);
+  const stats = [["Rounds", String(rounds.length)], ["Avg", one(here.scoringAvg)], ["Putts", one(here.puttsAvg)], ["FWY", pct(here.fairwayPct)], ["GIR", pct(here.greenPct)]];
   return <SlideUp onClose={onClose}>
     <SafeAreaView style={styles.page} edges={["bottom"]}>
       <ScrollView contentContainerStyle={styles.content}>

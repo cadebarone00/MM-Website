@@ -1,5 +1,5 @@
-import { isBirdieOrBetter } from "../golf/holeResult";
-import { playerStats, type TripRound } from "./tripInsights";
+import { statsFor } from "./stats/count";
+import { playerStats, statCard, type TripRound } from "./tripInsights";
 
 /**
  * Balata Live TV mode, stats side panel (owner 2026-12-14): little individual leaderboards, always the top 12 players,
@@ -23,8 +23,8 @@ export function shortPlayerName(name: string): string {
 /** Which board each pair shows, in the order they rotate. */
 const PAIRS: { id: string; title: string; unit: TvStatUnit }[][] = [
   [{ id: "par3", title: "Par 3 scoring", unit: "toPar" }, { id: "par4", title: "Par 4 scoring", unit: "toPar" }],
-  [{ id: "par5", title: "Par 5 scoring", unit: "toPar" }, { id: "birdies", title: "Birdies per round", unit: "dec" }],
-  [{ id: "birdieTotal", title: "Birdie or better", unit: "count" }, { id: "parTotal", title: "Pars", unit: "count" }],
+  [{ id: "par5", title: "Par 5 scoring", unit: "toPar" }, { id: "birdies", title: "Birdies or better per round", unit: "dec" }],
+  [{ id: "birdieTotal", title: "Birdies or better", unit: "count" }, { id: "parTotal", title: "Pars", unit: "count" }],
   [{ id: "scrambling", title: "Scrambling %", unit: "pct" }, { id: "doubleTotal", title: "Most double bogeys or worse", unit: "count" }],
   [{ id: "puttsPerGreen", title: "Putts per green", unit: "dec" }, { id: "threePuttTotal", title: "Most 3-putts or worse", unit: "count" }],
   [{ id: "fairways", title: "Fairways hit %", unit: "pct" }, { id: "gir", title: "Greens in regulation %", unit: "pct" }],
@@ -40,23 +40,20 @@ export function tvStatPairs(rounds: TripRound[], nameOf: (id: string) => string,
   // Ranked boards the Stats tab already computes (best first, with its minimum-sample rules).
   for (const stat of playerStats(rounds, nameOf)) boards.set(stat.id, stat.ranking);
 
-  // New boards: counts across every saved round, and putts per green.
+  // Count boards and Putts per Green: every number is the Stats truth's (owner 2026-12-30); this file only ranks them.
   const byPlayer = new Map<string, TripRound[]>();
   for (const round of rounds) byPlayer.set(round.profileId, [...(byPlayer.get(round.profileId) ?? []), round]);
   const counts: Record<"birdieTotal" | "parTotal" | "doubleTotal" | "threePuttTotal", { name: string; value: number }[]> = { birdieTotal: [], parTotal: [], doubleTotal: [], threePuttTotal: [] };
   const puttsPerGreen: { name: string; value: number }[] = [];
   for (const [profileId, list] of byPlayer) {
-    const name = nameOf(profileId);
-    const holes = list.flatMap((round) => round.holes);
-    if (!holes.length) continue;
-    const over = (hole: (typeof holes)[number]) => hole.strokes - hole.par;
-    counts.birdieTotal.push({ name, value: holes.filter((h) => isBirdieOrBetter(over(h))).length });
-    counts.parTotal.push({ name, value: holes.filter((h) => over(h) === 0).length });
-    counts.doubleTotal.push({ name, value: holes.filter((h) => over(h) >= 2).length });
-    const puttHoles = holes.filter((h) => h.putts !== null);
-    if (puttHoles.length) {
-      counts.threePuttTotal.push({ name, value: puttHoles.filter((h) => (h.putts ?? 0) >= 3).length });
-      if (puttHoles.length >= 9) puttsPerGreen.push({ name, value: Math.round(puttHoles.reduce((sum, h) => sum + (h.putts ?? 0), 0) / puttHoles.length * 100) / 100 });
+    const name = nameOf(profileId), stats = statsFor(list.map(statCard));
+    if (!stats.holes) continue;
+    counts.birdieTotal.push({ name, value: stats.birdiesOrBetter });
+    counts.parTotal.push({ name, value: stats.mix.pars });
+    counts.doubleTotal.push({ name, value: stats.mix.doubles });
+    if (stats.putts) {
+      counts.threePuttTotal.push({ name, value: stats.putts.threePutts });
+      if (stats.putts.holes >= 9) puttsPerGreen.push({ name, value: Math.round(stats.putts.perHole * 100) / 100 });
     }
   }
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);

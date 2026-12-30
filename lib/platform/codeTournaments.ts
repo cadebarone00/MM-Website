@@ -14,6 +14,8 @@ import { attestStatus, rowStatus, savedStatus, type RowStatus } from "./holeStat
 export interface CodeRoundSetup { course: Pick<ScoringCourse, "ref" | "name" | "place" | "par" | "strokeIndex">; tee: PlayerRoundTee | null }
 export interface CodeTournament {
   id: string; code: string; name: string; organizer: string; organizerPlays: boolean; scoring: "Gross" | "Net"; status: "live" | "ended"; createdAt: string;
+  /** Scorekeeper rounds can be picked (supabase/tournament_scorekeeper.sql is installed). Missing = only the attesting On / Off switch. */
+  scorekeeperAvailable?: boolean;
   /** The read-only code (supabase/watch_codes.sql); sent to the organizer only. */
   watchCode?: string;
   /** The organizer's cut (supabase/tournament_cuts.sql); none = everyone plays every round. */
@@ -25,7 +27,9 @@ export interface CodeTournament {
   /** The organizer's Info PDF (supabase/tournament_documents.sql): a storage path, or (simulator sample) a local file's
    *  address. Adds the Info tab (players only). */
   infoPdf?: string | null;
-  rounds: { number: number; setup: CodeRoundSetup; date: string; scoringStartedAt?: string | null; attestationRequired?: boolean; /** Set by the organizer (supabase/tournament_tee_sheets.sql); none = automatic foursomes. */ teeSheet?: TeeSheet | null;
+  rounds: { number: number; setup: CodeRoundSetup; date: string; scoringStartedAt?: string | null; attestationRequired?: boolean;
+    /** Players the organizer picked to keep their group's card in place of its first player (supabase/tournament_scorekeeper.sql). */ scorekeepers?: string[];
+    /** How the round is scored when attesting is off: "scorekeeper" once picked (supabase/tournament_scorekeeper.sql). Read through tourneyRoundMode. */ scoringMode?: "scorekeeper" | "individual" | "attesting"; /** Set by the organizer (supabase/tournament_tee_sheets.sql); none = automatic foursomes. */ teeSheet?: TeeSheet | null;
     /** This round's Pin Sheet PDF, like `infoPdf` (supabase/tournament_documents.sql). */ pinSheetPdf?: string | null }[];
   players: { profileId: string; name: string; username: string | null; handicap: number | null }[];
   holes: { profileId: string; round: number; hole: number; strokes: number }[];
@@ -102,6 +106,56 @@ export function attestAgrees(t: CodeTournament, player: string, round: number): 
   if (!attester) return false;
   const mine = cardFor(t, player, round), theirs = attestCard(t, attester, player, round);
   return mine.every((s, i) => s !== null && s === theirs[i]);
+}
+
+/**
+ * How a round is scored (docs/architecture/scoring-modes.md). The old attesting switch is the truth for attesting
+ * (on = Attesting, whatever else is saved); with it off the round is Scorekeeper when that was picked, else Individual.
+ * The same rule as the database's code_tournament_round_mode.
+ */
+export function tourneyRoundMode(t: CodeTournament, round: number): "scorekeeper" | "individual" | "attesting" {
+  const r = t.rounds.find((x) => x.number === round);
+  return r?.attestationRequired !== false ? "attesting" : r.scoringMode === "scorekeeper" ? "scorekeeper" : "individual";
+}
+
+/**
+ * My place in a Scorekeeper round: my tee sheet group, its scorekeeper, whether that is me, and the other players.
+ * The scorekeeper is the group's FIRST player, unless the organizer handed the card to another player of the group
+ * (the round's `scorekeepers` list; any time, e.g. a phone died). null = the round isn't in Scorekeeper mode, or I'm
+ * not in a group.
+ */
+export function tourneyScorekeeperSeat(t: CodeTournament, me: string, round: number) {
+  if (tourneyRoundMode(t, round) !== "scorekeeper") return null;
+  const group = roundTeeSheet(t, round).groups.find((g) => g.players.includes(me));
+  if (!group || !group.players.length) return null;
+  const picked = t.rounds.find((r) => r.number === round)?.scorekeepers ?? [];
+  const keeperId = group.players.find((id) => picked.includes(id)) ?? group.players[0];
+  const nameOf = (id: string) => t.players.find((p) => p.profileId === id)?.name ?? "Player";
+  return { keeperId, iKeep: keeperId === me, keeperName: nameOf(keeperId), players: [...group.players], hole: group.hole,
+    others: group.players.filter((id) => id !== keeperId).map((id) => ({ profileId: id, name: nameOf(id), submitted: submitted(t, id, round) })) };
+}
+
+/** The round's `scorekeepers` list after the organizer picks `keeper` for a group: that group's old pick goes, the new one is added unless it is the group's first player (the default). */
+export function scorekeepersAfterPick(current: string[], group: string[], keeper: string): string[] {
+  const others = current.filter((id) => !group.includes(id));
+  return keeper === group[0] || !group.includes(keeper) ? others : [...others, keeper];
+}
+
+/**
+ * The scorekeeper's sheet: every player of the group (the scorekeeper included), their saved scores with any number
+ * still on this phone (`typed`, by player then hole index) on top. Green = saved, grey = not saved yet, never red.
+ * `ready` = every card that is still open has a saved score on every hole.
+ */
+export function tourneyKeeperRows(t: CodeTournament, round: number, players: string[], typed: Record<string, Record<number, number | null> | undefined>) {
+  const holes = t.rounds.find((r) => r.number === round)?.setup.course.par.length ?? 18;
+  const strokes: Record<string, (number | null)[]> = {}, rows: Record<string, RowStatus> = {};
+  for (const id of players) {
+    const saved = cardFor(t, id, round), edits = typed[id];
+    const shown = Array.from({ length: 18 }, (_, h) => (edits && h in edits ? edits[h] : saved[h] ?? null));
+    strokes[id] = shown;
+    rows[id] = rowStatus(shown.map((s, h) => savedStatus(s, !(edits && h in edits))), [0, holes]);
+  }
+  return { strokes, rows, ready: players.every((id) => submitted(t, id, round) || rows[id].done) };
 }
 
 /**

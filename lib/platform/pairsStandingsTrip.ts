@@ -9,9 +9,8 @@ import { pairsModeOf, pairsStandings, type PairRow, type PairsMode, type PairsRo
 
 /**
  * A Pairs trip's standings from its saved settings and round scores (pure). Shared by the real server
- * (pairsStandingsServer.ts loads the rounds + handicaps) and the Trip simulator's pretend server (owner 2026-12-16).
+ * (pairsStandingsServer.ts loads the rounds + the strokes answer) and the Trip simulator's pretend server (owner 2026-12-16).
  */
-const DEFAULT_PAR = [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5];
 
 /** The trip's pairs (profile ids) from the team draft / Settings → Teams: every team of exactly 2 known members. */
 export function tripPairs(values: Record<string, unknown>, placeIds: (string | null)[]): string[][] {
@@ -40,8 +39,9 @@ export function pairsTripRounds(input: PairsTripInput): { mode: PairsMode; pairs
   const everyone = pairIds.flat();
   const rounds = tripSchedule(values, basis).slots.filter((slot) => included[slot.key] !== false).flatMap((slot) => {
     const scoring = input.scoring(slot.number);
-    if (!scoring) return [];
-    const par = scoring.pars?.pars?.length === 18 ? scoring.pars.pars : DEFAULT_PAR;
+    // A round counts once it has scoring and its pars (owner 2026-12-30: no made-up course; a playable round always has pars).
+    if (!scoring || scoring.pars?.pars?.length !== 18) return [];
+    const par = scoring.pars.pars;
     const holes: Record<string, (number | null)[]> = {};
     for (const id of everyone) holes[nameOf.get(id) ?? id] = par.map((_, h) => scoring.entries.find((e) => e.scoredProfileId === id && e.enteredByProfileId === id && e.hole === h + 1)?.strokes ?? null);
     const comp = formats[slot.key] ?? defaultRoundComp(0);

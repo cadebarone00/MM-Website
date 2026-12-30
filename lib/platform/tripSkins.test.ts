@@ -28,10 +28,10 @@ test("settings: skins off = none; rounds on unless switched off; players are ros
   assert.deepEqual(on, [{ round: 1, players: null, net: false }, { round: 3, players: ["Cam", "Cade"], net: false }]);
 });
 
-test("net skins: handicap strokes come off on the hardest holes before the low score is found", () => {
+test("net skins: the round's strokes come off before the low score is found; the leaderboard's own hcp is never used", () => {
   const scratch = { ...row("Cam", PAR.map((p) => p)) };
   const eighteen = { ...row("Drew", PAR.map((p) => p)), golfer: { ...row("Drew", []).golfer, hcp: 18 } };
-  const m = (net: boolean) => field([scratch, eighteen], [{ round: 1, players: null, net }]);
+  const m = (net: boolean) => field([scratch, eighteen], [{ round: 1, players: null, net, strokes: { Cam: Array(18).fill(0), Drew: Array(18).fill(1) } }]);
   assert.deepEqual(Object.fromEntries(skinsCount(m(false))!), { Cam: 0, Drew: 0 }, "gross: every hole halved");
   assert.deepEqual(Object.fromEntries(skinsCount(m(true))!), { Cam: 0, Drew: 18 }, "net: Drew's stroke on every hole wins it");
 });
@@ -51,7 +51,15 @@ test("Games skins cards: each hole's winner per round, past rounds from saved st
   assert.equal(initialsOf("Drew"), "DR");
 });
 
-test("net skins on a real trip: the round's handicaps (by name) are used, since the leaderboard's hcp is 0 there", () => {
-  const m = field([row("Cam", PAR.map((p) => p)), row("Drew", PAR.map((p) => p))], [{ round: 1, players: null, net: true, handicaps: { Cam: 0, Drew: 18 } }]);
+test("net skins: the round's strokes (by name) come off; skins never works a handicap out itself", () => {
+  const one = Array(18).fill(1), none = Array(18).fill(0);
+  const m = field([row("Cam", PAR.map((p) => p)), row("Drew", PAR.map((p) => p))], [{ round: 1, players: null, net: true, strokes: { Cam: none, Drew: one } }]);
   assert.deepEqual(Object.fromEntries(skinsCount(m)!), { Cam: 0, Drew: 18 });
+  // A stroke on 17 only: that is the hole the skin is won on, not hole 1.
+  const on17 = none.map((_, h) => (h === 16 ? 1 : 0));
+  const hard = field([row("Cam", PAR.map((p) => p)), row("Drew", PAR.map((p) => p))], [{ round: 1, players: null, net: true, strokes: { Cam: none, Drew: on17 } }]);
+  assert.deepEqual(skinsCards(hard)[0].winners.flatMap((w, h) => (w ? [[h + 1, w]] : [])), [[17, "Drew"]]);
+  // No strokes with the round (a course with no hole handicaps): net skins play gross.
+  const gross = field([row("Cam", PAR.map((p) => p)), row("Drew", PAR.map((p) => p))], [{ round: 1, players: null, net: true }]);
+  assert.deepEqual(Object.fromEntries(skinsCount(gross)!), { Cam: 0, Drew: 0 });
 });

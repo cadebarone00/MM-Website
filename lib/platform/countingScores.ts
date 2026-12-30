@@ -29,6 +29,10 @@ export const stablefordPoints = (strokes: number, par: number) => Math.max(0, 2 
  * is to par over the holes they've played; the team's score adds its best `count` (all of them when it has fewer).
  */
 export function countingResult(input: { teams: [string[], string[]]; holes: Record<string, (number | null)[]>; par: number[]; count: number; points: number; received?: Record<string, number[]>;
+  /** Net on a course with no hole handicaps (owner 2026-12-30): each player's whole course handicap, taken off their
+   *  stroke total once their card is full. Strokes are never placed on holes without hole handicaps, so a Stableford
+   *  round there counts gross. */
+  totals?: Record<string, number>;
   /** Stableford (owner 2026-12-16): each player's Stableford points, the team's best `count` added, most points wins. */
   by?: CountBy }): CountingResult {
   const by: CountBy = input.by === "stableford" ? "stableford" : "strokes";
@@ -48,6 +52,7 @@ export function countingResult(input: { teams: [string[], string[]]; holes: Reco
         points += stablefordPoints(net, input.par[h]);
         thru++;
       }
+      if (thru === holeCount && holeCount > 0 && typeof input.totals?.[name] === "number") toPar -= input.totals[name];
       return { name, toPar: thru ? toPar : null, thru, counted: false, points: by === "stableford" && thru ? points : null };
     });
     // Best scores first (lower to par, or more Stableford points); players who haven't started can't count yet.
@@ -60,7 +65,8 @@ export function countingResult(input: { teams: [string[], string[]]; holes: Reco
       points: by === "stableford" && counting.length ? counting.reduce((a, p) => a + (p.points as number), 0) : null, players };
   };
   const teams: [CountingTeam, CountingTeam] = [team(input.teams[0]), team(input.teams[1])];
-  const final = input.teams.every((names) => names.length > 0) && teams.every((t) => t.players.every((p) => p.thru === holeCount));
+  // A round with no pars (`par` empty) is never final: nothing is worked out without the course (owner 2026-12-30).
+  const final = holeCount > 0 && input.teams.every((names) => names.length > 0) && teams.every((t) => t.players.every((p) => p.thru === holeCount));
   let points: [number, number] = [0, 0];
   // Strokes: the lower total wins; Stableford: the higher. A tie splits the points.
   const [a, b] = by === "stableford" ? [teams[0].points, teams[1].points].map((p) => p === null ? null : -p) : [teams[0].toPar, teams[1].toPar];

@@ -29,6 +29,15 @@ export function cardFromSavedRound(round: SavedRound, who: string, notes: StatNo
   };
 }
 
+/**
+ * A card from a plain list of scored holes (a leaderboard row's hole details, a team's entries). `submitted` says whether
+ * it is a finished card; live screens pass false and ask the counter to include cards in progress.
+ */
+export function cardFromHoles(id: string, who: string, holes: SavedRound["holes"], submitted: boolean, extra: Partial<StatCard> = {}): StatCard {
+  return { id, who, source: "trip", date: null, size: 18, submitted, ...extra,
+    holes: holes.map((h) => readHole({ n: h.number, par: h.par, strokes: h.strokes, putts: h.putts, fairway: h.fairway, green: h.green })) };
+}
+
 /** The parts of a trip round's saved scoring (lib/platform/tripScoring.ts `TripRoundScoring`) the stats need. */
 export interface TripRoundCards {
   roundNumber: number; pars?: { pars?: number[] } | null;

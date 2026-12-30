@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "~/components/Text.tsx";
 import type { ScoreEdit } from "@/lib/platform/playerRounds";
 import { courseInsights, playerStats, PLAYER_STAT_DEFS, type HoleStat, type PlayerStat, type StretchStat, type TripRound } from "@/lib/platform/tripInsights";
-import type { TripStatsRow, TripStatsTotals } from "@/lib/platform/tripStats";
+import { roundLine, type TripStatsRow, type TripStatsTotals } from "@/lib/platform/tripStats";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, withAlpha, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { GoldBox } from "./GoldBox.tsx";
@@ -57,13 +57,10 @@ export function TripStats({ stats: given, changes = [], spectator = false }: { s
     </Pressable>
   );
   const roundsOf = (id: string) => rounds.filter((r) => r.profileId === id).map((r, i) => {
-    const toParN = r.holes.reduce((a, h) => a + h.strokes - h.par, 0);
-    const putts = r.holes.length && r.holes.every((h) => h.putts !== null) ? r.holes.reduce((a, h) => a + (h.putts ?? 0), 0) : null;
-    const fw = r.holes.filter((h) => h.par !== 3 && h.fairway), gir = r.holes.filter((h) => h.green);
-    const pctOf = (list: typeof r.holes, hit: (h: (typeof r.holes)[number]) => boolean) => list.length ? `${Math.round(list.filter(hit).length / list.length * 100)}%` : "—";
+    const line = roundLine(r); // the Stats truth's numbers for this one round; nothing is worked out here
     return <View key={`${id}:${i}`} style={[styles.tr, styles.roundRow]}>
-      <Text style={[styles.th, styles.roundName]} numberOfLines={1}>{shortCourse(r.course.name)} {toPar(toParN, 0)}</Text>
-      {["", String(r.total), putts === null ? "—" : String(putts), pctOf(fw, (h) => h.fairway === "center"), pctOf(gir, (h) => h.green === "center")].map((cell, j) => <Text key={j} style={styles.td}>{cell}</Text>)}
+      <Text style={[styles.th, styles.roundName]} numberOfLines={1}>{shortCourse(r.course.name)} {line.toPar === null ? "" : toPar(line.toPar, 0)}</Text>
+      {["", String(r.total), line.putts === null ? "—" : String(line.putts), show(line.fairwayPct, "%"), show(line.greenPct, "%")].map((cell, j) => <Text key={j} style={styles.td}>{cell}</Text>)}
     </View>;
   });
   return (

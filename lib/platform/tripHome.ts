@@ -39,6 +39,7 @@ import type { BoardNetInputs } from "./boardTripMatches";
 import { resultsInputFromTrip } from "./tripResults/fromTrip";
 import { tripResults } from "./tripResults/index";
 import { liveProjected, tripResultsPreview } from "./tripResults/preview";
+import { roundInputs } from "./roundInputs/roundInputs";
 
 /**
  * Trip Home (project_specs.md Golf Trips part 2c): everything the Home tab shows for a saved trip, worked out from the

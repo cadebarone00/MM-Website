@@ -27,7 +27,7 @@ async function setup(): Promise<PGlite> {
 const save = (db: PGlite, who: string, r: ReturnType<typeof round>) => db.query("select save_player_round($1, $2)", [who, JSON.stringify(playerRoundPayload(r, null))]);
 const list = async (db: PGlite, who: string) => playerRoundsFromJson((await db.query<{ r: unknown }>("select list_my_player_rounds($1) as r", [who])).rows[0].r);
 const edit = (db: PGlite, who: string, holes: PlayerRoundHole[]) => db.query<{ r: unknown }>("select update_my_player_round_stats($1, $2, $3) as r", [who, KEY, JSON.stringify(holes)]);
-const stats = (n: number) => Array.from({ length: n }, (_, i) => ({ putts: 2, fairway: i % 2 ? "left" as const : "center" as const, green: "center" as const, penalties: i === 0 ? { fairway: true, green: false } : null }));
+const stats = (n: number) => Array.from({ length: n }, (_, i) => ({ putts: 2, fairway: i % 2 ? "left" as const : "center" as const, green: "left" as const /* a bogey with two putts is a missed green */, penalties: i === 0 ? { fairway: true, green: false } : null }));
 
 test("adding stats later changes only my stats: scores, total and handicap stay", async () => {
   const db = await setup();

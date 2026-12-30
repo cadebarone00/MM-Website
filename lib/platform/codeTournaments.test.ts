@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyChange, attestAgrees, attestCard, attestPairs, tournamentMoved, tourneyCardRows, cleanCode, currentRound, cutFrom, cutStatus, DEFAULT_TIMING, formatCode, foursomes, randomTeeSheet, roundTeeSheet, scoreTeeSheet, teeTimeLabel, tournamentPreview, type CodeTournament } from "./codeTournaments.ts";
+import { applyChange, attestAgrees, attestCard, attestPairs, tournamentMoved, tourneyCardRows, scorekeepersAfterPick, tourneyKeeperRows, tourneyRoundMode, tourneyScorekeeperSeat, cleanCode, currentRound, cutFrom, cutStatus, DEFAULT_TIMING, formatCode, foursomes, randomTeeSheet, roundTeeSheet, scoreTeeSheet, teeTimeLabel, tournamentPreview, type CodeTournament } from "./codeTournaments.ts";
 import { rankLeaderboard } from "./golfLeaderboardOrder.ts";
 
 const PAR = Array(18).fill(4);
@@ -165,4 +165,38 @@ test("a save refused only because someone else saved at the same moment is tried
   assert.equal(tournamentMoved("refused", "That card has already been submitted."), false);
   assert.equal(tournamentMoved("failed", "The tournament changed. Refresh your card and try again."), false);
   assert.equal(tournamentMoved(null, ""), false);
+});
+
+test("Tourney Scorekeeper: the mode, who keeps a group's card, and the scorekeeper's rows (owner 2026-12-30)", () => {
+  const fours = Array(18).fill(4);
+  const base = tournament("Gross", [...card("a", 1, fours), ...card("b", 1, fours)]);
+  const withRound = (part: object) => ({ ...base, rounds: base.rounds.map((r) => (r.number === 1 ? { ...r, ...part } : r)) }) as CodeTournament;
+  // The old switch is the truth for attesting; with it off, Scorekeeper only when that was picked.
+  assert.equal(tourneyRoundMode(base, 1), "attesting");
+  assert.equal(tourneyRoundMode(withRound({ attestationRequired: false }), 1), "individual");
+  assert.equal(tourneyRoundMode(withRound({ attestationRequired: false, scoringMode: "scorekeeper" }), 1), "scorekeeper");
+  assert.equal(tourneyRoundMode(withRound({ attestationRequired: true, scoringMode: "scorekeeper" }), 1), "attesting");
+
+  const keeper = withRound({ attestationRequired: false, scoringMode: "scorekeeper" });
+  // One automatic group of three (a, b, c): the first player keeps the card.
+  const mine = tourneyScorekeeperSeat(keeper, "a", 1)!;
+  assert.deepEqual([mine.keeperId, mine.iKeep, mine.players, mine.others.map((p) => p.profileId)], ["a", true, ["a", "b", "c"], ["b", "c"]]);
+  const theirs = tourneyScorekeeperSeat(keeper, "b", 1)!;
+  assert.deepEqual([theirs.keeperId, theirs.iKeep, theirs.keeperName], ["a", false, "Cam Latto"]);
+  assert.equal(tourneyScorekeeperSeat(base, "a", 1), null, "not a Scorekeeper round");
+  // The organizer handed the card to b (a phone died): b keeps it now, and the picker's next list is worked out for them.
+  const handed = withRound({ attestationRequired: false, scoringMode: "scorekeeper", scorekeepers: ["b", "zz"] });
+  assert.deepEqual([tourneyScorekeeperSeat(handed, "a", 1)!.keeperId, tourneyScorekeeperSeat(handed, "b", 1)!.iKeep], ["b", true]);
+  assert.deepEqual(scorekeepersAfterPick(["b", "zz"], ["a", "b", "c"], "c"), ["zz", "c"]);
+  assert.deepEqual(scorekeepersAfterPick(["b", "zz"], ["a", "b", "c"], "a"), ["zz"], "the group's first player needs no entry");
+  assert.equal(tourneyScorekeeperSeat(keeper, "stranger", 1), null);
+
+  // Rows: b is all in (green), c has nothing (grey); a number still on the phone shows but is grey; never red.
+  const rows = tourneyKeeperRows(keeper, 1, ["a", "b", "c"], { b: { 2: 6 } });
+  assert.deepEqual([rows.rows.a.done, rows.rows.b.done, rows.rows.b.holes[2], rows.strokes.b[2], rows.rows.c.open.length, rows.ready], [true, false, "open", 6, 18, false]);
+  const all = tourneyKeeperRows({ ...keeper, holes: [...keeper.holes, ...card("c", 1, fours)] }, 1, ["a", "b", "c"], {});
+  assert.deepEqual([all.ready, all.rows.c.mismatch], [true, []]);
+  // A player whose card is already in stays green and is never asked again.
+  const done = tourneyKeeperRows({ ...keeper, cards: [{ profileId: "c", round: 1, submittedAt: "" }] }, 1, ["a", "b", "c"], {});
+  assert.equal(done.ready, true);
 });

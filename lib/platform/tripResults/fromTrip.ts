@@ -8,6 +8,7 @@ import { tripSchedule } from "../tripScheduleView.ts";
 import { countOf, defaultRoundComp, isCountingScores, roundPointsAvailable, type RoundCompSettings } from "../roundCompetition.ts";
 import { countByOf } from "../countingScores.ts";
 import { courseHandicap, strokesReceived } from "../roundGames.ts";
+import { roundInputs } from "../roundInputs/roundInputs.ts";
 import { selectionTeamsFrom } from "../matchSelectionSetup.ts";
 import { teamWinOf } from "../teamWin.ts";
 import { indiRoundCounts, indiRoundState } from "../indiRounds.ts";
@@ -55,14 +56,12 @@ export function resultsInputFromTrip(trip: SavedGolfTrip, setup: TripSetupSnapsh
     const inputs = net[slot.number];
     const course = inputs && inputs.par.length === 18 && inputs.strokeIndex.length === 18
       ? { par: inputs.par, rating: inputs.rating, slope: inputs.slope, strokeIndex: inputs.strokeIndex } : null;
-    const handicapOf = (id: string): number | null => course && Number.isFinite(inputs.handicapById[id]) ? inputs.handicapById[id] : null;
+    // THE strokes answer (lib/platform/roundInputs, Lane 3, owner 2026-12-30): every player in the round gets their
+    // strokes on the hardest holes. A player with no handicap plays as a 0 (no strokes); everyone else still plays net.
+    const handicapOf = (id: string): number => course && Number.isFinite(inputs.handicapById[id]) ? inputs.handicapById[id] : 0;
     const strokesFor = (handicap: number) => strokesReceived(courseHandicap(handicap, course!, [0, 18]), course!, [0, 18]);
 
-    if (course) {
-      const own: Record<string, number[]> = {};
-      for (const id of players) { const h = handicapOf(id); if (h !== null) own[id] = strokesFor(h); }
-      if (Object.keys(own).length) strokes[slot.number] = own;
-    }
+    if (course) strokes[slot.number] = roundInputs({ pars: inputs.par, rating: inputs.rating, slope: inputs.slope, strokeIndex: inputs.strokeIndex }, players, inputs.handicapById).strokes;
 
     const shared = SHARED_BALL_FORMATS.has(comp.format);
     const teamFor = (ids: string[]) => teams?.find(roster => ids.every(id => roster.includes(id))) ?? null;
@@ -70,8 +69,8 @@ export function resultsInputFromTrip(trip: SavedGolfTrip, setup: TripSetupSnapsh
       const out: ResultsInput["matches"][number][number] = { a: pair.a, b: pair.b };
       if (shared && course) {
         const left = teamFor(pair.a), right = teamFor(pair.b);
-        if (left && right && left !== right && [...left, ...right].every(id => handicapOf(id) !== null)) {
-          const average = (ids: string[]) => ids.reduce((sum, id) => sum + (handicapOf(id) as number), 0) / ids.length;
+        if (left && right && left !== right) {
+          const average = (ids: string[]) => ids.reduce((sum, id) => sum + handicapOf(id), 0) / ids.length;
           out.sideStrokes = [strokesFor(average(left)), strokesFor(average(right))];
         }
       }

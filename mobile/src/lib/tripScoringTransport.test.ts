@@ -36,6 +36,9 @@ test("a scorekeeper's score for another player goes to the scorekeeping route; a
   await send(batch);
   assert.equal(path, "/api/golf-trips/t/scoring");
   // The organizer handed the scorecard to someone else: the server says no; the score stays on the phone, not resent.
-  const refused = tripScoringTransport("t", "p", async () => ({ status: 403, body: { ok: false, error: "Only your group's scorekeeper can enter scores." } }));
+  const refused = tripScoringTransport("t", "p", async () => ({ status: 403, body: { ok: false, reason: "locked", error: "Only your group's scorekeeper can enter scores." } }));
   assert.deepEqual(await refused({ groupId: "g", scoredProfileId: "cam", ops: [kept] }), { ok: false, reason: "locked" });
+  // A refusal that can pass later ("Start the round first") keeps the score waiting, to be sent again.
+  const later = tripScoringTransport("t", "p", async () => ({ status: 403, body: { ok: false, error: "Start the round first." } }));
+  assert.deepEqual(await later({ groupId: "g", scoredProfileId: "cam", ops: [kept] }), { ok: false, reason: "error" });
 });

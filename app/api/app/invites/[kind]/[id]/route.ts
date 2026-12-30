@@ -40,8 +40,9 @@ async function answerAppeal(me: string, appealId: string, accept: boolean) {
     if (!said) console.error(error.message);
     return json({ ok: false, error: said ? error.message : "Couldn't answer. Try again." }, said ? 400 : 500);
   }
-  const d = data as { playerId: string; accepted: boolean; tripId: string; tripName: string; roundNumber: number; course: string; requestedTotal: number; importedTotal: number };
+  // tripId is null for a round a scorekeeper submitted (supabase/scored_round_appeals.sql).
+  const d = data as { playerId: string; accepted: boolean; tripId: string | null; tripName: string; roundNumber: number; course: string; requestedTotal: number; importedTotal: number };
   refreshPredictOddsForPlayerAfter(d.playerId); // the corrected / restored round counts again
-  pushRoundAppealAnswered(me, d.playerId, { ...d });
+  pushRoundAppealAnswered(me, d.playerId, { ...d, scored: d.tripId === null });
   return json({ ok: true, eventId: null });
 }

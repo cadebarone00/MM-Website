@@ -11,7 +11,7 @@ const row = (name: string, holes: PlayerRoundHole[], putts?: (number | null)[]) 
   holes: holes.map((h) => h.strokes), holeDetails: holes, ...(putts ? { putts } : {}),
 }) as GolfLeaderboardEntry;
 
-test("one player: fairways skip par 3s, GIR counts every green, PPG = putts per holed-out green", () => {
+test("one player: fairways skip par 3s, GIR counts every green, PPG = putts per hole with putts", () => {
   const board = [row("Cade", [hole(4, 2, "center", "center"), hole(3, 1, "center", "left"), hole(5, 3, "left", "center"), hole(4, null, null, null)])];
   // Fairways: par 4 center + par 5 left = 1 of 2. Greens: 2 of 3. Putts: 2+1+3 over 3 holes.
   assert.deepEqual(matchSideStats(["Cade"], board), { fwy: "50%", gir: "67%", ppg: "2.00" });
@@ -33,6 +33,6 @@ test("players with nothing recorded are left out of the average; nothing at all 
 });
 
 test("the row's putts column wins over the hole details (saved trips carry both)", () => {
-  const board = [row("A", [hole(4, null, "center", "center")], [1, 2, null])];
+  const board = [row("A", [hole(4, null, "center", "center"), { ...hole(4, null, "center", "center"), number: 2 }], [1, 2, null])];
   assert.equal(matchSideStats(["A"], board).ppg, "1.50");
 });

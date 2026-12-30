@@ -164,3 +164,10 @@ test("putts must be lower than the score to submit: equal is refused too (owner 
   const ace = full().map((e) => (e.hole === 3 && e.enteredByProfileId === ME ? { ...e, strokes: 1, putts: 0 } : e.hole === 3 ? { ...e, strokes: 1 } : e));
   assert.deepEqual(submissionCheck(scoring(ace), ME, ME), { ok: true });
 });
+
+test("a round with stats switched off needs only the scores (owner 2026-12-30: it could never be submitted before)", () => {
+  const bare = full().map((e) => (e.enteredByProfileId === ME ? { ...e, putts: null, fairway: null, green: null } : e));
+  assert.deepEqual(submissionCheck(scoring(bare), ME, ME, [], false), { ok: true });
+  assert.equal(submissionCheck(scoring(bare), ME, ME).ok, false, "with stats on, the same card is incomplete");
+  assert.deepEqual(submissionCheck(scoring(bare.filter((e) => !(e.hole === 9 && e.enteredByProfileId === ME))), ME, ME, [], false), { ok: false, reason: "incomplete", holes: [9] });
+});

@@ -25,8 +25,6 @@ export function tripScoringTransport(tripId: string, profileId: string, request:
     const body = reply.body && typeof reply.body === "object" ? reply.body as { ok?: unknown; reason?: unknown } : null;
     if (reply.status === 409 && body?.reason === "wrong-account") return { ok: false, reason: "wrong-account" };
     if (reply.status === 403 && body?.reason === "locked") return { ok: false, reason: "locked" };
-    // The scorekeeper was changed, or that card is in: these scores can never apply. Kept on the phone, not resent.
-    if (keeper && reply.status === 403) return { ok: false, reason: "locked" };
     if (reply.status < 200 || reply.status >= 300 || body?.ok !== true) return { ok: false, reason: "error" };
     const parsed = opResultsFromJson(reply.body);
     if (!parsed || parsed.results.length !== batch.ops.length || new Set(parsed.results.map(result => result.opId)).size !== batch.ops.length || parsed.results.some(result => !batch.ops.some(op => op.opId === result.opId))) return { ok: false, reason: "error" };

@@ -69,9 +69,11 @@ export function TripGolfBox({ box, paint, startRound, startReady, onStartRound, 
           {countdown}
         </View>)}
       </View>
+      {/* COMPETITION, left, under the course (owner 2026-12-30): it parts the course info from the comp info. */}
+      {box.sections.length > 0 && <><View style={styles.line} /><Text style={styles.label} accessibilityRole="header">COMPETITION</Text></>}
       {/* One section per comp, team above individual. */}
       {box.sections.map((section, i) => <View key={i}>
-        <View style={styles.line} />
+        <View style={i === 0 ? styles.underTitle : styles.line} />
         <Section section={section} onOpenMatch={box.round ? (index) => onOpenMatch(box.round!, index) : undefined} />
       </View>)}
       {<StartRow box={box} startRound={startRound} startReady={startReady} onStartRound={onStartRound} scoringRound={scoringRound} onOpenScoring={onOpenScoring} suspended={suspended} />}
@@ -91,16 +93,16 @@ function Countdown({ target, now: fixed }: { target: string; now?: string }) {
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /**
- * One comp's section (owner 2026-12-29): "ROUND n/N" top left, TEAM or INDIVIDUAL in the middle, the format top right,
+ * One comp's section (owner 2026-12-30): TEAM or INDIVIDUAL top left, "ROUND n/N" in the middle, the format top right,
  * then what's in it: "Matches not selected yet" or my match for the team comp; nothing more for the individual.
  */
 function Section({ section, onOpenMatch }: { section: GolfBoxSection; onOpenMatch?: (matchIndex: number) => void }) {
   const styles = useTripColors() === defaultColors ? defaultStyles : modStyles;
   const format = section.kind === "team" ? section.title : section.format;
-  // Equal sides keep the type dead centre whatever the format's length; a long format wraps, never "...".
+  // Equal sides keep the round dead centre whatever the format's length; a long format wraps, never "...".
   const head = <View style={styles.sectionHead}>
-    <Text style={[styles.label, { flex: 1 }]}>{section.round.toUpperCase()}</Text>
-    <Text style={styles.label}>{section.kind === "indi" ? "INDIVIDUAL" : "TEAM"}</Text>
+    <Text style={[styles.label, { flex: 1 }]}>{section.kind === "indi" ? "INDIVIDUAL" : "TEAM"}</Text>
+    <Text style={styles.label}>{section.round.toUpperCase()}</Text>
     <Text style={[styles.label, { flex: 1, textAlign: "right" }]}>{format.toUpperCase()}</Text>
   </View>;
   // A picked match = the Golf tab match box (owner 2026-12-16): MATCH n, THRU n while playing, F when done, the match
@@ -178,7 +180,7 @@ function StartRow({ box, startRound, startReady, onStartRound, scoringRound, onO
   if (box.state === "today" && startReady && onStartRound && startRound === box.round) return row(<GoldButton label="Start Round" accessibilityLabel={`Start round ${box.round}`} onPress={onStartRound} />);
   // Two rounds in one day (owner 2026-12-24): my finished round is still showing, and the next one is ready to start.
   if (box.state === "today" && box.phase === "final" && startReady && onStartRound && startRound !== null && startRound !== box.round) return row(<GoldButton label={`Start Round ${startRound}`} onPress={onStartRound} />);
-  if (box.state === "next") return row(<GoldButton label="Start Round" accessibilityLabel="Start Round. Opens on round day" />, "Opens on round day");
+  if (box.state === "next") return row(<GoldButton label="Start Round" accessibilityLabel="Start Round. Opens on round day" />); // no "Opens on round day" words under it (owner 2026-12-30)
   if (box.phase === "final") return row(<GoldButton label="Round Complete" />);
   if (box.phase === "live") return row(<GoldButton label="Round in Progress" />);
   return row(<GoldButton label="Start Round" accessibilityLabel="Start Round. Waiting for the organizer to start" />, "Waiting for the organizer to start");
@@ -194,7 +196,10 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   teeSide: { alignItems: "flex-end" },
   tee: { marginTop: 4, fontFamily: fonts.bold, fontSize: 19, lineHeight: 24, color: colors.cream },
   countdown: { marginTop: 2, fontFamily: fonts.semibold, fontSize: 13, color: colors.tripLabel, fontVariant: ["tabular-nums"] },
-  line: { height: StyleSheet.hairlineWidth, marginVertical: 12, backgroundColor: colors.tripLineFaint },
+  // No line drawn between the sections (owner 2026-12-30): only the same space it took, so the box keeps its size.
+  line: { height: StyleSheet.hairlineWidth, marginVertical: 12 },
+  // The room between COMPETITION and the first comp under it.
+  underTitle: { height: 8 },
   section: { gap: 8 },
   matchRow: { flexDirection: "row", alignItems: "center", minHeight: 41 },
   middle: { width: 72, alignItems: "center" },

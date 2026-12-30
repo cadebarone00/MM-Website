@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Alert, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { Text } from "~/components/Text.tsx";
 import { appealHeading, type AppealInfo } from "@/lib/platform/roundAppeals";
 import { SlideUp } from "~/components/SlideUp.tsx";
@@ -14,12 +14,18 @@ import { showToast } from "~/components/Toast.tsx";
  * an Appeal button sits left of the gear. The form shows the round, course, date and imported score; I enter the correct
  * score (hole by hole when the round has holes) and Send. The importer gets a chat card with Accept / Decline; while it's
  * open the button says Under Appeal. The importer's own round is fixed straight away.
+ * A League or Tourney round a scorekeeper submitted for me (owner 2026-12-30, supabase/scored_round_appeals.sql) gets
+ * the same button: the appeal goes to that scorekeeper, and I can take it back while it waits. (A Play round I can
+ * edit myself; a trip round goes through Corrections.)
+ * `roundId` = the saved round's own id (a uuid), NOT its key: null until the sheet has loaded it.
  */
-export function useRoundAppeal(roundId: string, source: string, mine: boolean) {
+export function useRoundAppeal(roundId: string | null, source: string, mine: boolean) {
   const [info, setInfo] = useState<AppealInfo | null>(null);
   const [open, setOpen] = useState(false);
   const load = useCallback(async () => {
-    if (!mine || source !== "trip") { setInfo(null); return; }
+    // Any of my own rounds: the server says whether it can be appealed (an imported trip's, or one a scorekeeper submitted).
+    void source;
+    if (!mine || !roundId) { setInfo(null); return; }
     const reply = await apiGet<AppealInfo | null>(`/api/app/rounds/${encodeURIComponent(roundId)}/appeal`);
     setInfo(reply.ok ? reply.data : null);
   }, [roundId, source, mine]);
@@ -27,13 +33,22 @@ export function useRoundAppeal(roundId: string, source: string, mine: boolean) {
 
   if (!info) return { appealButton: null, appealSheet: null };
   const pending = info.appeal?.status === "pending";
+  // My own waiting appeal on a scorekeeper's round can be taken back (the round counts again as it did).
+  const canWithdraw = pending && info.kind === "scored";
+  const withdraw = () => Alert.alert("Take Your Appeal Back?", "Your round will count again with the score it has now.", [
+    { text: "Keep Waiting", style: "cancel" },
+    { text: "Take It Back", style: "destructive", onPress: () => void apiJson(`/api/app/rounds/${encodeURIComponent(roundId ?? "")}/appeal`, { method: "DELETE" }).then((reply) => {
+      showToast(reply.ok ? "Appeal taken back. Your round counts again." : reply.error);
+      void load();
+    }) },
+  ]);
   const appealButton = (
-    <Pressable accessibilityRole="button" accessibilityLabel={pending ? "Under appeal" : "Appeal score"} hitSlop={6} disabled={pending} onPress={() => setOpen(true)}
+    <Pressable accessibilityRole="button" accessibilityLabel={canWithdraw ? "Under appeal. Take it back" : pending ? "Under appeal" : "Appeal score"} hitSlop={6} disabled={pending && !canWithdraw} onPress={() => (canWithdraw ? withdraw() : setOpen(true))}
       style={({ pressed }) => [styles.pill, pending && styles.pillWaiting, pressed && styles.pressed]}>
       <Text style={[styles.pillText, pending && styles.pillTextWaiting]}>{pending ? "Under Appeal" : "Appeal"}</Text>
     </Pressable>
   );
-  const appealSheet = open ? <SlideUp onClose={() => setOpen(false)}>
+  const appealSheet = open && roundId ? <SlideUp onClose={() => setOpen(false)}>
     <AppealForm info={info} roundId={roundId} onDone={() => { setOpen(false); void load(); }} />
   </SlideUp> : null;
   return { appealButton, appealSheet };
@@ -49,6 +64,7 @@ function AppealForm({ info, roundId, onDone }: { info: AppealInfo; roundId: stri
   const GAP = 5;
   const cellWidth = gridWidth > 0 ? Math.floor((gridWidth - GAP * 8) / 9) : 0;
   const byHole = info.holes !== null;
+  const scored = info.kind === "scored";
   const numbers = holes.map((h) => Number(h));
   const newTotal = byHole ? (numbers.every((n) => Number.isInteger(n) && n >= 1 && n <= 20) ? numbers.reduce((a, b) => a + b, 0) : null) : (/^\d+$/.test(total.trim()) ? Number(total) : null);
 
@@ -61,7 +77,7 @@ function AppealForm({ info, roundId, onDone }: { info: AppealInfo; roundId: stri
     setBusy(false);
     if (!reply.ok) { setProblem(reply.error); return; }
     if (reply.body.data.applied) showToast(`Score updated. Round ${info.roundNumber} now counts as ${newTotal}.`);
-    else showToast("Appeal sent. The trip's importer can accept or decline it.");
+    else showToast(scored ? `Appeal sent. ${info.answererName ?? "The scorekeeper"} can accept or decline it.` : "Appeal sent. The trip's importer can accept or decline it.");
     onDone();
   }
 
@@ -69,9 +85,10 @@ function AppealForm({ info, roundId, onDone }: { info: AppealInfo; roundId: stri
     <GoldBox outline="none" style={styles.box}>
       <Text style={styles.title}>Appeal Score</Text>
       <Text style={styles.trip}>{info.tripName}</Text>
-      <Text style={styles.line}>{appealHeading(info)}</Text>
+      <Text style={styles.line}>{appealHeading({ ...info, scored })}</Text>
+      {scored && <Text style={styles.line}>{`Scored by ${info.answererName ?? "your scorekeeper"}. They can accept or decline your correction. The round doesn't count while it waits.`}</Text>}
       <View style={styles.scores}>
-        <View style={styles.score}><Text style={styles.label}>Imported</Text><Text style={styles.big}>{info.total}</Text></View>
+        <View style={styles.score}><Text style={styles.label}>{scored ? "Scored" : "Imported"}</Text><Text style={styles.big}>{info.total}</Text></View>
         <View style={styles.score}><Text style={styles.label}>Correct</Text><Text style={[styles.big, styles.gold]}>{newTotal ?? "—"}</Text></View>
       </View>
       {byHole ? (

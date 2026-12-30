@@ -11,6 +11,16 @@ const byLastName = (a: GolfLeaderboardEntry, b: GolfLeaderboardEntry) =>
   lastName(a.golfer.name).localeCompare(lastName(b.golfer.name), "en", { sensitivity: "base", numeric: true })
   || a.golfer.name.localeCompare(b.golfer.name, "en", { sensitivity: "base", numeric: true });
 
+/**
+ * The order before the trip's first score goes in (owner 2026-12-30): best chance to win on top (Predict's odds, by
+ * player name); ties and anyone without odds by last name A–Z. No odds at all (Predict off) = simply last name A–Z.
+ * Once anyone has a score the board is ranked by score (rankLeaderboard).
+ */
+export function preTripOrder(rows: GolfLeaderboardEntry[], chances: Map<string, number>): GolfLeaderboardEntry[] {
+  const chance = (row: GolfLeaderboardEntry) => chances.get(row.golfer.name) ?? -1;
+  return [...rows].sort((a, b) => chance(b) - chance(a) || byLastName(a, b));
+}
+
 /** A to-par label ("-3", "E", "+2") or points as a number; null when there's no score yet ("—", blank). */
 function scoreOf(row: GolfLeaderboardEntry, net: boolean, stableford: boolean, today: boolean): number | null {
   const points = today ? row.pointsToday : row.pointsTotal;

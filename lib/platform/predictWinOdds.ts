@@ -29,6 +29,14 @@ export function winLineLabel(chance: number, money: "price" | "multiple"): strin
   return money === "multiple" ? `${(1 / chance).toFixed(1)}× to win` : winOddsLabel(chance);
 }
 
+/**
+ * The number alone, for the leaderboard's Predict line (owner 2026-12-30): "24%" (under 1% reads "<1%"), or "4.1×" as a
+ * payout multiple. "" when there is no chance to show.
+ */
+export function winLineValue(chance: number, money: "price" | "multiple"): string {
+  return winLineLabel(chance, money).replace(/ to win$/, "");
+}
+
 /** "24% to win"; under 1% reads "<1% to win" (never "0%" for someone still in it). */
 export function winOddsLabel(chance: number): string {
   if (!(chance > 0)) return "";

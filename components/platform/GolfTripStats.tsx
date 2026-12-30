@@ -2,7 +2,7 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useState } from "react";
 import type { ScoreEdit } from "@/lib/platform/playerRounds";
-import type { TripStatsRow, TripStatsTotals } from "@/lib/platform/tripStats";
+import { roundLine, type TripStatsRow, type TripStatsTotals } from "@/lib/platform/tripStats";
 import { courseInsights, playerStats, type HoleStat, type PlayerStat, type StretchStat, type TripRound } from "@/lib/platform/tripInsights";
 import styles from "./GolfTripStats.module.css";
 
@@ -36,13 +36,10 @@ export function GolfTripStats({ stats, changes = [] }: { stats: TripStatsView; c
   </tr>;
   // A player's rounds, one row each, in the table's own columns: score under Avg, putts under Putts, and so on.
   const roundsOf = (id: string) => rounds.filter((r) => r.profileId === id).map((r, i) => {
-    const toParN = r.holes.reduce((a, h) => a + h.strokes - h.par, 0);
-    const putts = r.holes.every((h) => h.putts !== null) && r.holes.length ? r.holes.reduce((a, h) => a + (h.putts ?? 0), 0) : null;
-    const fw = r.holes.filter((h) => h.par !== 3 && h.fairway), gir = r.holes.filter((h) => h.green);
-    const pctOf = (list: typeof r.holes, hit: (h: (typeof r.holes)[number]) => boolean) => list.length ? `${Math.round(list.filter(hit).length / list.length * 100)}%` : "—";
+    const line = roundLine(r); // the Stats truth's numbers for this one round; nothing is worked out here
     return <tr key={`${id}:round:${i}`} className={styles.roundLine}>
-      <th scope="row">{shortCourse(r.course.name)} <small>{toPar(toParN, 0)}</small></th><td /><td>{r.total}</td><td>{putts ?? "—"}</td>
-      <td>{pctOf(fw, (h) => h.fairway === "center")}</td><td>{pctOf(gir, (h) => h.green === "center")}</td>
+      <th scope="row">{shortCourse(r.course.name)} <small>{line.toPar === null ? "" : toPar(line.toPar, 0)}</small></th><td /><td>{r.total}</td><td>{line.putts ?? "—"}</td>
+      <td>{show(line.fairwayPct, "%")}</td><td>{show(line.greenPct, "%")}</td>
     </tr>;
   });
   return <>

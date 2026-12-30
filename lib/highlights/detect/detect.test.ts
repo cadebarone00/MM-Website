@@ -34,10 +34,14 @@ test("HL-002 / 003 / 004: eagle (2 under), albatross (3 under), hole-in-one — 
   assert.ok(!summary(moments).includes("HL-003@cam:1"), "an ace on a par 4 is not also an albatross");
 });
 
-test("negative: pars, bogeys, a single eagle among birdies, gaps, disagreements and missing attesters don't fire", () => {
-  assert.deepEqual(detect({ jake: card(PARS_72, {}), pete: card(PARS_72, { 2: 1, 3: 2, 8: 3 }) }).moments, [], "pars and bogeys");
+test("an eagle keeps a birdie streak going (owner 2026-12-30): the eagle is announced on its hole, the streak on its birdies", () => {
   // Holes 9–13 are par 5, 4, 4, 3, 4: birdie, birdie, EAGLE (2 on a par 4), birdie, birdie.
-  assert.deepEqual(detect({ jake: card(PARS_72, { 9: -1, 10: -1, 11: -2, 12: -1, 13: -1 }) }).moments.map((m) => m.ruleId), ["HL-002"], "an eagle breaks the streak (2 + 2, no 3)");
+  const moments = summary(detect({ jake: card(PARS_72, { 9: -1, 10: -1, 11: -2, 12: -1, 13: -1 }) }).moments);
+  assert.deepEqual([...moments].sort(), ["HL-001×4@jake:12", "HL-001×5@jake:13", "HL-002@jake:11"]);
+});
+
+test("negative: pars, bogeys, gaps, disagreements and missing attesters don't fire", () => {
+  assert.deepEqual(detect({ jake: card(PARS_72, {}), pete: card(PARS_72, { 2: 1, 3: 2, 8: 3 }) }).moments, [], "pars and bogeys");
   assert.deepEqual(detect({ jake: card(PARS_72, { 3: -1, 4: -1, 6: -1, 7: -1 }) }).moments, [], "a par on 5 breaks it");
   assert.deepEqual(detect(birdieRun, { unattested: { jake: [5] } }).moments, [], "hole 5 not attested yet → 2 + 2");
   assert.deepEqual(detect(birdieRun, { disagree: { jake: { 5: 6 } } }).moments, [], "attester disagrees on 5 → 2 + 2, no streak");

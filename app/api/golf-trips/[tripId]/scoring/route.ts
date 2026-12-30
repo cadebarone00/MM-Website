@@ -3,6 +3,7 @@ import { getCurrentProfileForRequest } from "@/lib/profile/currentProfile";
 import { isGolfTripId } from "@/lib/platform/golfTripCreate";
 import { holeEntriesFromBody, holeOpsFromBody } from "@/lib/platform/tripScoring";
 import { checkTripScoringWriteScope, getTripRoundScoring, saveTripHoleOps, saveTripHoleScores } from "@/lib/platform/tripScoringServer";
+import { scorekeeperOfGroup } from "@/lib/platform/tripScorekeepingServer";
 import { pushHighlights } from "@/lib/notifications/highlightPushes";
 import { notifyRoundChanged } from "@/lib/platform/tripLiveSignal";
 import { getGolfTripForProfile } from "@/lib/platform/golfTripsServer";
@@ -47,6 +48,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
       const scope = await checkTripScoringWriteScope(request, tripId, ops.groupId);
       if (scope === "failed") return NextResponse.json({ ok: false, error: "Couldn't save the score. Try again." }, { status: 500 });
       if (scope !== "ok") return NextResponse.json({ ok: false, error: "Round not found." }, { status: 404 });
+      // A Scorekeeper round (docs/architecture/scoring-modes.md): only the group's scorekeeper writes, and here only
+      // their own card. Anyone else (an older app build, the website) is told the card is kept for them.
+      const keeper = await scorekeeperOfGroup(ops.groupId);
+      if (keeper === "unknown") return NextResponse.json({ ok: false, error: "Couldn't save the score. Try again." }, { status: 503 });
+      if (keeper && (keeper !== current.profile.profileId || ops.scoredProfileId !== keeper)) {
+        return NextResponse.json({ ok: false, reason: "locked", error: "Your group's scorekeeper keeps this card." }, { status: 403 });
+      }
       const saved = await saveTripHoleOps(current.profile.profileId, ops.groupId, ops.scoredProfileId, ops.ops);
       if (!saved.ok) {
         if (saved.status >= 500) console.error("save_hole_score_ops failed:", saved.error);
@@ -65,6 +73,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
     const scope = await checkTripScoringWriteScope(request, tripId, parsed.groupId);
     if (scope === "failed") return NextResponse.json({ ok: false, error: "Couldn't save the score. Try again." }, { status: 500 });
     if (scope !== "ok") return NextResponse.json({ ok: false, error: "Round not found." }, { status: 404 });
+    const keeper = await scorekeeperOfGroup(parsed.groupId);
+    if (keeper === "unknown") return NextResponse.json({ ok: false, error: "Couldn't save the score. Try again." }, { status: 503 });
+    if (keeper && (keeper !== current.profile.profileId || parsed.scoredProfileId !== keeper)) {
+      return NextResponse.json({ ok: false, reason: "locked", error: "Your group's scorekeeper keeps this card." }, { status: 403 });
+    }
     const saved = await saveTripHoleScores(current.profile.profileId, parsed.groupId, parsed.scoredProfileId, parsed.clientUpdatedAt, parsed.entries);
     if (!saved.ok) {
       if (saved.status >= 500) console.error("save_hole_scores failed:", saved.error);

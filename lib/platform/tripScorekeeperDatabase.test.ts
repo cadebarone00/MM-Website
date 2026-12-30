@@ -149,3 +149,48 @@ test("the scorekeeper's own card still needs their stats, and putts lower than t
     assert.deepEqual([bad.status, bad.reason, bad.holes], ["rejected", "inconsistent", [3]]);
   } finally { await db.close(); }
 });
+
+test("review fixes: the old switch wins, the scorekeeper's Start is the group's, a withdrawn player never blocks, a correction is resubmitted", async () => {
+  const { db, trip, cade, jake, mike, group } = await scorekeeperRound();
+  try {
+    // An older app build flips only the old switch: the round is exactly what that switch says, and a saved Scorekeeper
+    // pick is forgotten (On then Off is Individual, never a surprise Scorekeeper). The organizer picks Scorekeeper again.
+    await call(db, "set_trip_attestation_required", cade, trip, 1, true);
+    assert.equal((await call<Keeping>(db, "get_trip_scorekeeping", cade, trip, 1)).mode, "attesting");
+    await call(db, "set_trip_attestation_required", cade, trip, 1, false);
+    assert.equal((await call<Keeping>(db, "get_trip_scorekeeping", cade, trip, 1)).mode, "individual");
+    assert.equal(await call(db, "set_trip_scoring_mode", cade, trip, 1, "scorekeeper"), "scorekeeper");
+    assert.equal((await call<Keeping>(db, "get_trip_scorekeeping", cade, trip, 1)).mode, "scorekeeper");
+    assert.deepEqual(await call(db, "trip_group_scorekeeping", group), { mode: "scorekeeper", scorekeeperId: cade });
+
+    // Only the scorekeeper presses Start; their first score for someone else starts the whole group.
+    await call(db, "start_trip_group", cade, trip, group);
+    await keep(db, cade, group, jake, [keptOp(1)]);
+    assert.ok((await db.query<{ started_at: string | null }>("select started_at from scoring_groups where id = $1", [group])).rows[0].started_at);
+
+    // Mike withdrew after two holes: the round can still be submitted, and his card closes as it stands.
+    await keep(db, cade, group, jake, all18((h) => keptOp(h, 4, h === 1 ? 1 : 0)));
+    await keep(db, cade, group, mike, [keptOp(1), keptOp(2)]);
+    await ops(db, cade, group, cade, all18((h) => ownOp(h)));
+    assert.equal((await call<{ reason: string }>(db, "submit_scorekeeper_group", cade, group)).reason, "incomplete");
+    await db.exec("create table if not exists public.golf_trip_withdrawals (golf_trip_id uuid not null, profile_id uuid not null)");
+    await db.query("insert into golf_trip_withdrawals values ($1, $2)", [trip, mike]);
+    assert.deepEqual((await call<{ status: string; players: number }>(db, "submit_scorekeeper_group", cade, group)).status, "submitted");
+    assert.equal((await db.query<{ n: number }>("select count(*)::int n from scoring_group_players where group_id = $1 and submitted_at is not null", [group])).rows[0].n, 3);
+
+    // Jake asks for a correction on hole 5; the organizer approves; his card reopens for the scorekeeper.
+    await db.query("update golf_trip_rounds set play_date = current_date - 1 where golf_trip_id = $1", [trip]);
+    const asked = await call<{ request: { id: string } }>(db, "request_scorecard_correction", jake, group, jake, [5], "It was a 5");
+    await call(db, "decide_scorecard_correction", cade, asked.request.id, true, null);
+    assert.equal((await db.query<{ submitted_at: string | null }>("select submitted_at from scoring_group_players where group_id = $1 and profile_id = $2", [group, jake])).rows[0].submitted_at, null);
+    // Only the approved hole can change.
+    assert.equal((await keep(db, cade, group, jake, [keptOp(6, 9, 1)])).results[0].status, "locked");
+    const five = (await db.query<{ version: number }>("select version from hole_score_entries where group_id = $1 and scored_profile_id = $2 and entered_by_profile_id = $2 and hole = 5", [group, jake])).rows[0].version;
+    assert.equal((await keep(db, cade, group, jake, [keptOp(5, 5, five)])).results[0].status, "applied");
+    assert.equal((await call<{ status: string }>(db, "submit_scorekeeper_group", cade, group)).status, "submitted");
+    const card = await db.query<{ revision: number; reopened_at: string | null; submitted_by: string }>("select revision, reopened_at, submitted_by from scorecard_submissions where group_id = $1 and golfer_profile_id = $2", [group, jake]);
+    assert.deepEqual([card.rows[0].revision, card.rows[0].reopened_at, card.rows[0].submitted_by === cade], [2, null, true]);
+    assert.equal((await db.query<{ status: string }>("select status from scorecard_correction_requests where id = $1", [asked.request.id])).rows[0].status, "resubmitted");
+    assert.equal((await db.query<{ total: number }>("select total from player_rounds where profile_id = $1 and golf_trip_id = $2", [jake, trip])).rows[0].total, 73);
+  } finally { await db.close(); }
+});

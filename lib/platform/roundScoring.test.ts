@@ -14,7 +14,9 @@ test("score boxes step from par and stay between 1 and 15", () => {
   assert.equal(stepStrokes(null, 4, 1), 5);
   assert.equal(stepStrokes(null, 4, -1), 3);
   assert.equal(stepStrokes(1, 3, -1), 1);
-  assert.equal(stepStrokes(15, 4, 1), 15);
+  assert.equal(stepStrokes(15, 4, 1), 16);
+  assert.equal(stepStrokes(20, 4, 1), 20); // 1 to 20, as the server allows
+  assert.equal(stepStrokes(17, 4, 1), 18); // a score an organizer set above 15 is never pulled down by a tap
 });
 
 test("Wolf: rotates in order, words for you and others, partners exclude the Wolf", () => {

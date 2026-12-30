@@ -14965,3 +14965,72 @@ Owner rule: scores go in and produce the truths (results, stats and records, odd
 **What it does:** the top middle of a match box stacks three small things: MATCH n, the label (TEE TIME / STARTING / THRU) and the value (the time, the holes, or F). The label floated right under MATCH n and ran into it. Now there is 10 points of air under MATCH n, so it stands alone as the box's title, and the label sits tight on top of its value as one pair. Every match box is 10 points taller, the same in every state (tee time, thru, final), so nothing shifts.
 
 **Where:** `mobile/src/components/trips/TripGolf.tsx` styles `matchRow` and `matchAbove`.
+
+## Match slide-up for a match with no players yet (owner 2026-12-30) — BUILT, uncommitted, not phone-checked
+
+**Side:** App (Golf tab → Matches). No server change, no SQL.
+
+**What it does:** a match box whose players are still TBD now opens the same match slide-up as a real match, blank and waiting: the match box on top as it is on the Golf tab (MATCH n, TBD each side, the tee time), the scorecard with one empty TBD row on each side and "Waiting for players. Scores show here hole by hole once the match starts.", and Chance to win with "Waiting for players. Odds show once the match is set." Pars show only for the round being played; another round's pars are never borrowed (blank). No comments row, no Share, no odds work.
+
+**Where:** `mobile/src/components/trips/TripGolf.tsx` (`Matches`, `MatchSheet` `waiting`), `mobile/src/components/trips/TripMatchDetail.tsx` (`waiting`).
+
+## Golf tab team board: Projected lower, no Retain, Today level (owner 2026-12-30) — BUILT, uncommitted, not phone-checked
+
+**Side:** App. No server change, no SQL.
+
+- The PROJECTED row (the word and each team's projected points) sits 6 points lower: 2 above the win % instead of 8. The board keeps its height.
+- Only TO WIN and its number, centered. RETAIN is never shown on the board, even when the tie breaker is Retain (the setting itself is unchanged).
+- Today's two numbers sit 1.5 points higher so they are level with the word TODAY.
+
+**Where:** `mobile/src/components/trips/TripGolf.tsx` (`TeamSummary`; styles `projectedMid`, `todayLift`).
+
+**2026-12-30 later: Part 5c build 1 (Scorekeeper on Trips) BUILT (uncommitted, not phone-checked, SQL not run).** Trip Settings, Player Scoring: Scorekeeper / Individual / Attesting per round (locks once the round starts), and a scorekeeper per group (the first player unless the organizer picks another). The scorekeeper's round sheet shows every player in the group; Submit Round submits for the whole group; each card goes straight to its player's profile. Everyone else sees their own card, read only, with "Cam is keeping score for your group." Trip simulator: Scorekeeper control. Owner runs `supabase/golf_trip_scorekeeper.sql` (after golf_trip_round_moments.sql and golf_trip_attestation_setting.sql); until then the app shows the old attesting On / Off switch. Still to build: Scorekeeper on Tourneys, then Appeal a scorekeeper's round.
+
+## Play round sheet: the top laid out like a trip sheet, left box only (owner 2026-12-30) — BUILT, uncommitted, not phone-checked
+
+**Side:** App. No server change, no SQL.
+
+**What it does:** a Play round's sheet (live and saved) has the same top as a Trip / Tourney / League round sheet: photo, name and numbers, the date line, the course name across the whole width, the three tee / yardage / rating lines, then the gold box row. The row holds only the left box (Tot, +/−, Thru), the same size and in the same spot as a trip sheet's left box, with no header over it. There is no right box (no Trip / Tourney / League box); its half stays empty. Before, the Play box sat under the photo and was as wide as the photo. Later the same day: the Play box moved up so it starts 16 points below the course name, on the left beside the tee / yardage / rating lines (a trip sheet's boxes stay where they were).
+
+**Where:** `mobile/src/components/trips/TripPlayerCard.tsx` (the `solo` header no longer has its own layout; style `snapshotSpaceSolo`).
+
+**2026-12-30 later: Part 5c builds 1 and 2 BUILT (uncommitted, not phone-checked, SQL not run), plus fixes from a review and an audit.** Scorekeeper in Tourneys: Tournament settings show Scorekeeper / Individual / Attesting per round; the first player of each tee sheet group keeps the whole group's card and submits for everyone; others see their own row, read only. Owner runs `supabase/tournament_scorekeeper.sql` (after tournament_attestation_setting.sql). Fixes: a trip round with stats switched off can now be submitted (it never could); the score box goes to 20; Tourney and League sheets start on the group's starting hole; the ordinary trip routes refuse non-scorekeepers in a Scorekeeper round; a correction in a Scorekeeper round is resubmitted by the scorekeeper; a withdrawn player never blocks the group. `supabase/golf_trip_submit_both_green.sql` and `supabase/golf_trip_scorekeeper.sql` both changed again: run the current files. Still to build: Appeal a scorekeeper's round (build 3).
+
+## Trip individual leaderboard: the win chance is a Predict line (owner 2026-12-30) — BUILT, uncommitted, not phone-checked
+
+**Side:** App (trip Golf tab leaderboard). No server change, no SQL.
+
+**What it does:** under a player's name and username, "3% to win" with its arrow becomes a Predict line: the number alone ("3%", "<1%", or "4.1×" when Predict shows multiples), left aligned with the name, and under it a thin line. The line starts at the name's left edge; a full line (100%) ends 24 points from the TOT column (16 points from the HCP column when Net shows one), and the gold part is that player's chance. Tapping it still opens that player's Individual Winner pick in Predict.
+
+**Where:** `lib/platform/predictWinOdds.ts` `winLineValue` (tested); `mobile/src/components/trips/TripGolf.tsx` (`Leaderboard`; styles `lbWinLine`, `lbWinTrack`, `lbWinFill`).
+
+## Trip individual leaderboard: the order before the first score (owner 2026-12-30) — BUILT, uncommitted, not phone-checked
+
+**Side:** App (trip Golf tab leaderboard). No server change, no SQL.
+
+**What it does:** before anyone has a score in the trip, the players are listed by their chance to win, best on top (Predict's Individual Winner odds; ties and anyone without odds by last name A to Z). With Predict off there are no odds, so the list is simply A to Z by last name. As soon as the first score of round 1 goes in, the board is ranked by score, best on top, as before. Before: the order they joined. POS still reads 1 to n before the first score.
+
+**Where:** `lib/platform/golfLeaderboardOrder.ts` `preTripOrder` (tested); `mobile/src/components/trips/TripGolf.tsx` (`Leaderboard`).
+
+## Trip leaderboards: the whole word THRU (owner 2026-12-30) — BUILT, uncommitted, not phone-checked
+
+**Side:** App. The THRU column label was cut off (its column is 34 wide and the word is a little wider). The label now gets 6 more points on each side, taken from the gaps beside it, so the whole word shows, still centered over its column. No column moves. Individual and Pairs leaderboards. `mobile/src/components/trips/TripGolf.tsx` style `lbThruHead`.
+
+
+## One strokes answer and one pars reader (2026-12-30, DRAFT)
+
+**Side:** Server + shared logic. Lane 3 item 2 of docs/architecture/truths-work-split-2026-12-30.md. Full spec: docs/superpowers/specs/2026-12-30-strokes-and-pars-truth-design.md. Waiting for owner approval and three decisions (a player with no handicap, a round with no pars, a course with no hole handicaps). Nothing built.
+
+## Trip Home golf box: no lines between the sections (owner 2026-12-30) — BUILT, uncommitted, not phone-checked
+
+**Side:** App. The thin lines that separated the sections of the golf box on Trip Home are gone. The space they took stays, so the box is the same size and nothing moves. `mobile/src/components/trips/TripGolfBox.tsx` style `line`.
+
+**2026-12-30 later: Part 5c build 3 (Appeal a scorekeeper's round) BUILT (uncommitted, not phone-checked, SQL not run).** On any of my saved rounds that someone else scored (a Play scorekeeper, a league scorer, a trip or Tourney scorekeeper) an Appeal button sits on the round sheet, as it does for imported trips. I enter the correct score and Send; the scorekeeper gets a notification and a message card with Accept / Decline; the round says Under Appeal and doesn't count meanwhile. Accept puts the corrected score in my round; Decline puts it back exactly as it was. The event's own result does not change. Owner runs `supabase/scored_round_appeals.sql` (after imported_round_appeals.sql). Also: an organizer can hand a Tourney group's scorecard to another player at any time (Tournament settings). `supabase/golf_trip_scorekeeper.sql` and `supabase/tournament_scorekeeper.sql` were re-run by the owner in their updated form.
+
+## Trip Home golf box: COMPETITION header, comp type on the left (owner 2026-12-30) — BUILT, uncommitted, not phone-checked
+
+**Side:** App. Under the course, left aligned, the word COMPETITION parts the course info from the comp info (only when the round has a comp). Each comp's row under it now reads: TEAM or INDIVIDUAL on the left, ROUND n/N in the middle, the format on the right (before: the round on the left and the type in the middle). Team first, then Individual, when the round has both. `mobile/src/components/trips/TripGolfBox.tsx`.
+
+## Trip Home golf box: no "Opens on round day" (owner 2026-12-30) — BUILT, uncommitted, not phone-checked
+
+**Side:** App. The words "Opens on round day" under the faded Start Round button (a round still days away) are gone. The line's space stays, so the box keeps its size. `mobile/src/components/trips/TripGolfBox.tsx`.

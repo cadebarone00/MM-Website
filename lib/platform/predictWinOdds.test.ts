@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Market } from "./predictBets";
-import { teamProjected, winLineLabel, winLinesByName, winOddsByName, winOddsLabel } from "./predictWinOdds";
+import { teamProjected, winLineLabel, winLineValue, winLinesByName, winOddsByName, winOddsLabel } from "./predictWinOdds";
 
 const winner = (chances: number[], extra: Partial<Market> = {}) => ({ bet: "individualWinner", kind: "outcomes",
   outcomes: ["Cade", "Cam", "Ty"].map((label, i) => ({ label, chance: chances[i] })), ...extra }) as Market;
@@ -30,6 +30,11 @@ test("the win % is a Predict line: the pick it opens, and Predict's price style"
   assert.equal(winLineLabel(0.243, "price"), "24% to win");
   assert.equal(winLineLabel(0.243, "multiple"), "4.1× to win");
   assert.equal(winLineLabel(0, "multiple"), "");
+  // The leaderboard's Predict line shows the number alone, over its line.
+  assert.equal(winLineValue(0.03, "price"), "3%");
+  assert.equal(winLineValue(0.001, "price"), "<1%");
+  assert.equal(winLineValue(0.243, "multiple"), "4.1×");
+  assert.equal(winLineValue(0, "price"), "");
 });
 
 test("winOddsLabel", () => {

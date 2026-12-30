@@ -3,6 +3,7 @@ import { getCurrentProfileForRequest } from "@/lib/profile/currentProfile";
 import { isGolfTripId } from "@/lib/platform/golfTripCreate";
 import { checkTripScoringWriteScope, submitTripScorecard } from "@/lib/platform/tripScoringServer";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { scorekeeperOfGroup } from "@/lib/platform/tripScorekeepingServer";
 import { pushCardMismatch, pushCardSubmitted } from "@/lib/notifications/tripPushes";
 import { pushIslands } from "@/lib/notifications/islandPushServer";
 import { refreshPredictOddsAfter, tripLoader } from "@/lib/platform/predictOddsServer";
@@ -51,6 +52,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
     if (player.error) return NextResponse.json({ ok: false, error: "Couldn't submit the card. Try again." }, { status: 500 });
     if (!player.data) return NextResponse.json({ ok: false, error: "Round not found." }, { status: 404 });
     if (player.data.profile_id !== current.profile.profileId) return NextResponse.json({ ok: false, error: "Couldn't submit the card. Try again." }, { status: 500 });
+    // A Scorekeeper round is submitted for the whole group by its scorekeeper (the scorekeeping route), never card by card.
+    const keeper = await scorekeeperOfGroup(groupId);
+    if (keeper === "unknown") return NextResponse.json({ ok: false, error: "Couldn't submit the card. Try again." }, { status: 503 });
+    if (keeper) return NextResponse.json({ ok: false, error: "Your group's scorekeeper submits this round." }, { status: 403 });
     const submitted = await submitTripScorecard(current.profile.profileId, groupId, golferProfileId, cardVersion);
     if (!submitted.ok) {
       if (submitted.status >= 500) console.error("submit_trip_scorecard failed:", submitted.error);

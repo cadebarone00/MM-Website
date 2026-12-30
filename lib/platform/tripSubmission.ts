@@ -23,7 +23,8 @@ export type SubmissionCheck =
   | { ok: false; reason: "incomplete" | "inconsistent" | "mismatch" | "unattested"; holes: number[] };
 
 /** `correctionHoles`: the holes of my approved correction while my card is reopened (their old attestation was cleared). */
-export function submissionCheck(scoring: TripRoundScoring, actorId: string, golferId: string, correctionHoles: number[] = []): SubmissionCheck {
+/** `statsOn` false = the round has stats switched off (roundStatsOn): the card needs a score on every hole, nothing else. */
+export function submissionCheck(scoring: TripRoundScoring, actorId: string, golferId: string, correctionHoles: number[] = [], statsOn = true): SubmissionCheck {
   if (actorId !== golferId) return { ok: false, reason: "not-yours" };
   const me = scoring.groups.flatMap((g) => g.players).find((p) => p.profileId === golferId);
   if (!me) return { ok: false, reason: "not-yours" };
@@ -32,7 +33,7 @@ export function submissionCheck(scoring: TripRoundScoring, actorId: string, golf
   const row = (by: string, hole: number) => scoring.entries.find((e) => e.scoredProfileId === golferId && e.enteredByProfileId === by && e.hole === hole);
   // No fairway on a par 3 (the round's confirmed pars say which holes are); with no pars, every hole asks for one.
   const par3 = (h: number) => scoring.pars?.pars?.[h - 1] === 3;
-  const incomplete = HOLES.filter((h) => { const e = row(golferId, h); return !e || e.strokes === null || e.putts === null || (e.fairway === null && !par3(h)) || e.green === null; });
+  const incomplete = HOLES.filter((h) => { const e = row(golferId, h); return !e || e.strokes === null || (statsOn && (e.putts === null || (e.fairway === null && !par3(h)) || e.green === null)); });
   if (incomplete.length) return { ok: false, reason: "incomplete", holes: incomplete };
   // Putts must be lower than the score (the one rule, lib/platform/stats/hole.ts puttsFit; owner 2026-12-30).
   const inconsistent = HOLES.filter((h) => { const e = row(golferId, h); return e !== undefined && e.putts !== null && e.strokes !== null && !puttsFit(e.strokes, e.putts); });

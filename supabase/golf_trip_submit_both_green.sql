@@ -7,6 +7,8 @@
 -- Replaces submit_trip_scorecard only. It is the same function as golf_trip_optional_attestation_submission.sql (the
 -- newest one, 2026-11-30) with ONE block added: the "Both green" check, which answers
 --   { status: 'rejected', reason: 'attest-mismatch', holes: [...] },
+-- ONE check loosened: a round with stats switched off (Trip Settings) asks for the score only, where it used to demand
+-- putts, fairway and green on every hole and so could never be submitted;
 -- and ONE check tightened: putts must be LOWER than the score on every hole (reason 'inconsistent'; putts equal to the
 -- score used to pass). Scores are still SAVED with any putts, so a score entered offline is never stranded; the card
 -- just cannot be submitted until the hole is fixed.
@@ -17,6 +19,22 @@
 -- golf_trip_optional_attestation_submission.sql (or any older file that replaces submit_trip_scorecard) is ever run
 -- again, run this file again after it. Until this file is run, the app still enforces the rule on the phone.
 begin;
+
+-- Does this round keep stats? Off when the trip's Player Stats switch is off, or this round's is (Trip Settings, saved in
+-- golf_trip_setup.settings: playerStats = false, or roundStats."<round number>" = false). The same rule as the app's
+-- roundStatsOn (lib/platform/roundStatsSetting.ts). No setup saved (or that table isn't installed) = stats on.
+create or replace function public.trip_round_stats_on(p_trip uuid, p_round_number integer) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare v_settings jsonb;
+begin
+  if to_regclass('public.golf_trip_setup') is null then return true; end if;
+  execute 'select settings from public.golf_trip_setup where golf_trip_id = $1' into v_settings using p_trip;
+  if v_settings is null then return true; end if;
+  if v_settings->'playerStats' = 'false'::jsonb then return false; end if;
+  return (v_settings->'roundStats'->(p_round_number::text)) is distinct from 'false'::jsonb;
+end $$;
+revoke all on function public.trip_round_stats_on(uuid, integer) from public, anon, authenticated;
+grant execute on function public.trip_round_stats_on(uuid, integer) to service_role;
 
 create or replace function public.submit_trip_scorecard(p_profile uuid, p_group uuid, p_golfer uuid, p_card_version integer)
 returns jsonb
@@ -58,9 +76,12 @@ begin
 
   select coalesce(array_agg(h order by h), '{}') into v_holes from generate_series(1, 18) h
     where not exists (select 1 from hole_score_entries e where e.group_id = p_group and e.scored_profile_id = p_golfer
-      and e.entered_by_profile_id = p_golfer and e.hole = h and e.strokes is not null and e.putts is not null and e.green is not null
+      and e.entered_by_profile_id = p_golfer and e.hole = h and e.strokes is not null
+      -- A round with stats switched off asks for the score only (owner 2026-12-30: the phone already let such a card
+      -- through and this check then refused every hole, so a stats-off round could never be submitted).
+      and (not trip_round_stats_on(v_group.golf_trip_id, v_round_number) or (e.putts is not null and e.green is not null
       -- No fairway on a par 3 (golf_trip_par3_fairway.sql): the round's confirmed par for the hole says so.
-      and (e.fairway is not null or (select r.momentum_pars[h] from golf_trip_rounds r where r.id = v_group.golf_trip_round_id) = 3));
+      and (e.fairway is not null or (select r.momentum_pars[h] from golf_trip_rounds r where r.id = v_group.golf_trip_round_id) = 3))));
   if cardinality(v_holes) > 0 then
     return jsonb_build_object('status', 'rejected', 'reason', 'incomplete', 'holes', to_jsonb(v_holes),
       'scoring', get_trip_round_scoring(p_profile, v_group.golf_trip_id, v_round_number));

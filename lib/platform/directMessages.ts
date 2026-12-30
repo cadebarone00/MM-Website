@@ -11,7 +11,8 @@ export type DmSummary = { other: DmPerson; box: DmBox; lastText: string; lastAt:
 export type DmInviteCard = {
   kind: "trip" | "tourney" | "league" | "appeal"; inviteId: string; eventId: string | null; name: string;
   /** kind "appeal" (owner 2026-12-14): a score appeal on an imported trip, answered by the importer. */
-  appeal?: { round: number; course: string; date: string; imported: number; requested: number };
+  /** `scored` = a round a scorekeeper submitted, not an imported one (supabase/scored_round_appeals.sql). */
+  appeal?: { round: number; course: string; date: string; imported: number; requested: number; scored?: boolean };
   /** resent = sent again later in this chat; only the newest card can be answered (supabase/invites_cleanup.sql). */
   status: "waiting" | "accepted" | "declined" | "closed" | "resent"; needsHandicap: boolean; scoring: "Gross" | "Net" | null;
 };

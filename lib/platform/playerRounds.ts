@@ -141,10 +141,12 @@ export function cardFromHoles(holes: PlayerRoundHole[]): ScoredCard {
 }
 
 type HandicapRound = Pick<PlayerRound, "id" | "datePlayed" | "holesPlayed" | "format" | "tee" | "holes" | "total" | "enteredBy" | "countsForHandicap" | "differential">
-  & { removedFromProfile?: boolean };
+  & { removedFromProfile?: boolean; notCountedReason?: string | null };
 
 /** A 9-hole round that will count once it's combined with another: the player's own ball, all 9 holes, a rated tee. */
 export function nineHoleQualifies(round: HandicapRound): boolean {
+  // A round under appeal doesn't count until it is answered (18-hole rounds are held out by countsForHandicap; a 9 is paired here).
+  if (round.notCountedReason === "Under appeal") return false;
   if (round.holesPlayed !== 9 || round.removedFromProfile || round.enteredBy === "organizer" || TEAM_FORMAT.test(round.format) || (round.holes.length !== 0 && round.holes.length !== 9)) return false;
   const { tee } = round;
   return Boolean(tee && tee.rating !== null && tee.slope !== null && tee.slope >= 55 && tee.slope <= 155);

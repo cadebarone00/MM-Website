@@ -56,8 +56,9 @@ export function InviteCard({ card, fromMe, onAnswered }: { card: DmInviteCard; f
         <Text style={styles.kind}>SCORE APPEAL</Text>
         <Text style={styles.text}><Text style={styles.bold}>{card.name}</Text></Text>
         {appeal && <>
-          <Text style={styles.text}>{appealHeading({ roundNumber: appeal.round, course: appeal.course, date: appeal.date })}</Text>
-          <Text style={styles.text}>Imported <Text style={styles.bold}>{appeal.imported}</Text> → Should Be <Text style={styles.bold}>{appeal.requested}</Text></Text>
+          <Text style={styles.text}>{appealHeading({ roundNumber: appeal.round, course: appeal.course, date: appeal.date, scored: appeal.scored })}</Text>
+          {/* A round a scorekeeper submitted was scored, not imported. */}
+          <Text style={styles.text}>{appeal.scored ? "Scored" : "Imported"} <Text style={styles.bold}>{appeal.imported}</Text> → Should Be <Text style={styles.bold}>{appeal.requested}</Text></Text>
         </>}
       </> : <>
         <Text style={styles.kind}>{EVENT_KIND_LABEL[card.kind].toUpperCase()} INVITE</Text>

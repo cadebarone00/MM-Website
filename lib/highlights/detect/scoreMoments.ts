@@ -1,6 +1,6 @@
 import type { HoleScoreEntry, TripRoundScoring } from "../../platform/tripScoring.ts";
 import type { TemplateValues } from "../template.ts";
-import { classifyHole } from "../../golf/holeResult.ts";
+import { classifyHole, isBirdieOrBetter } from "../../golf/holeResult.ts";
 import type { MatchFormat } from "../engine/evaluate.ts";
 import type { MatchSetup } from "./matchMoments.ts";
 import type { TeamDetectionInput } from "./teamMoments.ts";
@@ -15,8 +15,9 @@ import type { TripMomentsInput } from "./tripMoments.ts";
  * triggers use the same rule). Per entry, the newest version wins, so replays and offline re-sends are harmless.
  * Everything is recomputed from the whole round, in hole order — so entry order never matters, and a correction simply
  * produces a different set of moments (shadow.ts withdraws the ones that disappeared).
- * One hole earns one moment: a hole-in-one is never also an eagle / albatross. Birdie streaks count exactly-one-under
- * holes in a row; an eagle, a missing / unconfirmed hole or anything over a birdie breaks the run (spec 2026-10-09).
+ * One hole earns one moment: a hole-in-one is never also an eagle / albatross. Birdie streaks count holes in a row that
+ * are no worse than birdie (owner 2026-12-30: an eagle keeps the run going); a par or worse, or a missing / unconfirmed
+ * hole, breaks it. Birdie, birdie, eagle, birdie = the eagle, then "4 in a row" on the last birdie.
  * Shotgun starts: each group plays from its starting hole (e.g. 7 → 18, then 1 → 6); streaks follow that playing order,
  * so a run can carry from 18 to 1 and never links the last hole played back to the first.
  * Pars must come from a CONFIRMED per-round snapshot (roundPars.ts) — never guessed; without one only aces are possible.
@@ -122,9 +123,12 @@ export function detectRoundMoments(input: DetectionInput): DetectionResult {
         const ruleId = single[result];
         moments.push({ key: keyOf(ruleId, profileId, hole), ruleId, tier: null, profileId, playerName: names.get(profileId) ?? "", hole, at: score.at, values: { ...base(profileId), Hole: String(hole) } });
       }
-      // Birdie streak: exactly one under, hole after hole.
+      // Birdie streak (owner 2026-12-30, lib/platform/stats/definitions.ts): holes in a row no worse than birdie. An eagle
+      // (or better) is an upgrade on a birdie, so it keeps the run going; only a par or worse, or a missing hole, ends it.
+      // The eagle hole itself announces the eagle (one hole, one moment); the streak is announced on its birdies.
       const birdie = result === "birdie";
-      run = birdie ? run + 1 : 0;
+      const under = !!score && parsOk && isBirdieOrBetter(score.strokes - pars![i]);
+      run = under ? run + 1 : 0;
       if (birdie && run >= STREAK_MIN && run <= STREAK_MAX) {
         moments.push({ key: keyOf("HL-001", profileId, hole, `:${run}`), ruleId: "HL-001", tier: run, profileId, playerName: names.get(profileId) ?? "", hole, at: score!.at,
           values: { ...base(profileId), Hole: String(hole), Count: String(run) } });

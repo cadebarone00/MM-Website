@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { lastName, rankLeaderboard } from "./golfLeaderboardOrder";
+import { lastName, preTripOrder, rankLeaderboard } from "./golfLeaderboardOrder";
 import type { GolfLeaderboardEntry } from "./golfTripPreviewFixture";
 
 const row = (name: string, total: string, extra: Partial<GolfLeaderboardEntry> = {}): GolfLeaderboardEntry => ({
@@ -53,4 +53,13 @@ test("Not in Contention rows always go last with no place, even with the best sc
 test("DNF (imported trips, owner 2026-12-14): below everyone who finished, ordered by what they posted, POS reads DNF", () => {
   const rows = [row("Al Low", "-9", { inContention: false, dnf: true }), row("Bo Mid", "+2"), row("Cy Top", "-1"), row("Di Out", "+4", { inContention: false, dnf: true })];
   assert.deepEqual(order(rankLeaderboard(rows)), ["1 Cy Top", "2 Bo Mid", "DNF Al Low", "DNF Di Out"]);
+});
+
+test("before the first score: best chance to win on top, ties and no odds by last name; no odds at all = A to Z", () => {
+  const rows = [row("Cam Latto", "—"), row("Nate Wojciechowski", "—"), row("Drew Weisser", "—"), row("Collin Ross", "—")];
+  const names = (list: GolfLeaderboardEntry[]) => list.map((r) => r.golfer.name);
+  assert.deepEqual(names(preTripOrder(rows, new Map([["Cam Latto", 0.2], ["Nate Wojciechowski", 0.5], ["Drew Weisser", 0.2]]))),
+    ["Nate Wojciechowski", "Cam Latto", "Drew Weisser", "Collin Ross"]);
+  assert.deepEqual(names(preTripOrder(rows, new Map())), ["Cam Latto", "Collin Ross", "Drew Weisser", "Nate Wojciechowski"]);
+  assert.deepEqual(names(rows), ["Cam Latto", "Nate Wojciechowski", "Drew Weisser", "Collin Ross"], "the given list is left alone");
 });

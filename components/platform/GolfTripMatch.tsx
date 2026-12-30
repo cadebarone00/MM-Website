@@ -370,7 +370,7 @@ function PlayerPublicTripProfile({ match, name, avatarUrl, username, round, roun
       <h4>Their game</h4>
       <dl>
         {([["Fairways", stats?.driving ? `${stats.driving.fairwayPct}%` : null], ["Greens", stats?.approach ? `${stats.approach.girPct}%` : null],
-          ["Putts / round", stats?.putting ? stats.putting.perRound.toFixed(1) : null], ["3-putts", stats?.putting ? `${stats.putting.threePuttPct}%` : null]] as const).map(([label, value]) =>
+          ["Putts / round", stats?.putting?.perRound != null ? stats.putting.perRound.toFixed(1) : null], ["3-putts", stats?.putting ? `${stats.putting.threePuttPct}%` : null]] as const).map(([label, value]) =>
           <div key={label}><dt>{label}</dt><dd>{value ?? "\u2014"}</dd></div>)}
       </dl>
       <p>From their rounds on Balata.</p>

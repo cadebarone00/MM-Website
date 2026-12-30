@@ -44,6 +44,11 @@ export const STAT_DEFINITIONS = {
     context: "Owner 2026-12-30: an impossible number is never corrected quietly. The player is stopped when entering it ('Score & Putts are not possible'). The same goes for a green ticked as hit that the score and putts rule out ('Green & Putts are not possible'); a green ticked as missed is always allowed, because players putt from the fringe.",
   },
   puttsPerRound: { label: "Putts per Round", meaning: "Average putts over full 18-hole rounds where every hole has putts.", context: "Owner 2026-12-14: per-round averages use real 18-hole rounds only (no 9-hole rounds, no par-3 courses)." },
+  puttsPerGreen: {
+    label: "Putts per Green",
+    meaning: "PPG: putts divided by the greens played, which is every hole that has putts entered.",
+    context: "Owner 2026-12-30: 'PPG is Putts Per Green.' Every hole has a green, so this is putts over holes played, not only over greens hit in regulation.",
+  },
   puttsPerGreenHit: { label: "Putts per Green Hit", meaning: "Average putts on the greens the player hit. Putts per hole, over every hole with putts, is a separate number." },
   scrambling: { label: "Scrambling", meaning: "Par or better on holes where the green was missed." },
   scoringAverage: { label: "Scoring Average", meaning: "Average score over real 18-hole rounds." },

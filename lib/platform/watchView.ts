@@ -59,7 +59,8 @@ export function spectatorTournament(t: CodeTournament): CodeTournament {
 export function spectatorLeague(league: League, watchId: string): League {
   const ids = new Map<string, string>(league.players.map((p, i) => [p.profileId, `p${i + 1}`]));
   ids.set(league.id, watchId);
-  const shown: League = { ...league, code: "", organizer: "", groups: league.groups.map((g) => ({ ...g, time: "", hole: 1 })) };
+  const shown: League = { ...league, code: "", organizer: "", // The starting hole stays (it isn't private, and the live sheet needs it to show holes in playing order); the tee time goes.
+    groups: league.groups.map((g) => ({ ...g, time: "" })) };
   delete (shown as Partial<League> & { watchCode?: string }).watchCode;
   return swapIds(shown, ids);
 }

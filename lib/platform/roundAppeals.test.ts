@@ -17,3 +17,7 @@ test("appeal body: every hole 1–20 for a hole-by-hole round, else a total 18�
 test("appeal heading: round, course, date", () => {
   assert.equal(appealHeading({ roundNumber: 2, course: "Pine Ridge GC", date: "2024-05-16" }), "Round 2 · Pine Ridge GC · May 16, 2024");
 });
+
+test("a scorekeeper's round has no round number in its heading", () => {
+  assert.equal(appealHeading({ roundNumber: 1, course: "Pine Ridge Golf Club", date: "2026-12-30", scored: true }), "Pine Ridge GC, Dec 30, 2026");
+});

@@ -30,6 +30,38 @@ export const addCodeTournamentRound = (organizer: string, id: string, round: New
 export const findCodeTournament = (me: string, code: string) => rpc<CodeTournamentLookup | null>("find_code_tournament", { p_profile: me, p_code: code });
 export const joinCodeTournament = (me: string, code: string, handicap: number | null) => rpc<string>("join_code_tournament", { p_profile: me, p_code: code, p_handicap: handicap });
 export const getCodeTournament = (me: string, id: string) => rpc<CodeTournament | null>("get_code_tournament", { p_profile: me, p_tournament: id });
+/**
+ * Scorekeeper in Tourneys (owner 2026-12-30, supabase/tournament_scorekeeper.sql). The tournament with each round's
+ * `scoringMode` on it. Before that file is run (or if the read fails) the tournament comes back as it always did, and
+ * every round reads Individual or Attesting from the old switch.
+ */
+export async function getCodeTournamentWithModes(me: string, id: string): Promise<Result<CodeTournament | null>> {
+  const found = await getCodeTournament(me, id);
+  if (!found.ok || !found.value) return found;
+  const modes = await rpc<Record<string, { mode?: unknown; scorekeepers?: unknown } | string> | null>("get_code_tournament_scoring_modes", { p_profile: me, p_tournament: id });
+  if (!modes.ok || !modes.value) return found;
+  const saved = modes.value;
+  return { ok: true, value: { ...found.value, scorekeeperAvailable: true, rounds: found.value.rounds.map((r) => {
+    const row = saved[String(r.number)];
+    // { mode, scorekeepers }; the first version of the SQL answered with the mode alone.
+    const mode = typeof row === "string" ? row : row?.mode;
+    const keepers = typeof row === "object" && row && Array.isArray(row.scorekeepers) ? row.scorekeepers.filter((id): id is string => typeof id === "string") : [];
+    return mode === "scorekeeper" ? { ...r, scoringMode: "scorekeeper" as const, scorekeepers: keepers } : r;
+  }) } };
+}
+/** The organizer picks how a round is scored: Scorekeeper, Individual or Attesting (until scoring starts in it). */
+export const setCodeTournamentScoringMode = (organizer: string, id: string, round: number, mode: string) =>
+  rpc<string>("set_code_tournament_scoring_mode", { p_organizer: organizer, p_tournament: id, p_round: round, p_mode: mode });
+/** The organizer hands groups' cards to other players: the round's whole list of picked scorekeepers. */
+export const setCodeTournamentScorekeepers = (organizer: string, id: string, round: number, keepers: string[]) =>
+  rpc<string[]>("set_code_tournament_scorekeepers", { p_organizer: organizer, p_tournament: id, p_round: round, p_keepers: keepers });
+/** The scorekeeper writes one hole for a player of their group (their own card too; null clears it). */
+export const setCodeTournamentStrokesFor = (keeper: string, id: string, round: number, player: string, hole: number, strokes: number | null) =>
+  rpc<null>("set_code_tournament_strokes_for", { p_keeper: keeper, p_tournament: id, p_round: round, p_player: player, p_hole: hole, p_strokes: strokes });
+/** The scorekeeper submits every card in their group. */
+export const submitCodeTournamentGroup = (keeper: string, id: string, round: number, players: string[]) =>
+  rpc<{ status: "submitted"; players: number } | { status: "rejected"; reason: "incomplete"; missing: { profileId: string; holes: number[] }[] }>(
+    "submit_code_tournament_group", { p_keeper: keeper, p_tournament: id, p_round: round, p_players: players });
 export const listMyCodeTournaments = (me: string) => rpc<MyCodeTournament[]>("list_my_code_tournaments", { p_profile: me });
 /** supabase/leave_tourney_league.sql: a player leaves (off their list; everyone else sees no change). Not the organizer. */
 export const leaveCodeTournament = (me: string, id: string) => rpc<null>("leave_code_tournament", { p_profile: me, p_tournament: id });
