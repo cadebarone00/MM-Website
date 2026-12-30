@@ -86,7 +86,9 @@ export function matchResult(input: MatchInput): MatchResult {
   } else if (rules.endedEarly) text = stroke ? "Tied" : "Halved";
   return { round: rules.round, index, a, b, kind: stroke ? "stroke" : "match", mode, lead, thru, finished, text, nassau, points, projected,
     holes: holeList(rules.par, scoresA, scoresB, walk), order, players: playerRows(a, b, (id) => cards.get(id)!, net && !shared ? own : null),
-    decidedBy: rules.endedEarly ? "endedEarly" : "holes" };
+    // "endedEarly" only when the organizer's End Round Early is what finished it: a match that went all 18, or was closed
+    // out, was decided by its holes even in a round that was ended early.
+    decidedBy: rules.endedEarly && !(thru === HOLES || (!stroke && !rules.nassau && thru > 0 && Math.abs(lead) > HOLES - thru)) ? "endedEarly" : "holes" };
 }
 
 /**

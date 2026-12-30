@@ -76,16 +76,30 @@ export function individualBoard(input: {
     };
   });
 
-  for (const r of rows) if (wd.has(r.id)) { r.withdrawn = true; r.position = "WD"; }
-  const ranked = rows.filter(r => r.inContention && r.gross !== null && !r.withdrawn);
-  const key = (r: IndividualRow) => kind === "Stableford" ? -(r.points ?? 0) : r.gross ?? 0;
-  ranked.sort((a, b) => key(a) - key(b));
+  for (const r of rows) if (wd.has(r.id)) r.withdrawn = true;
+  return rankIndividual(rows, { stableford: kind === "Stableford" });
+}
+
+/**
+ * THE one ranking of the individual board (owner 2026-12-30, results truth): the rows in board order with their place
+ * for this view. Gross by default; `net` and `today` pick the column; `stableford` ranks most points first. Ranked rows
+ * first ("1", "T2" for a tie), then players still in contention with no score in this view ("—"), then Not in Contention
+ * (no place), then withdrawn ("WD"). Ties keep the order given. The rows passed in are not changed.
+ */
+export function rankIndividual(rows: IndividualRow[], view: { net?: boolean; stableford?: boolean; today?: boolean } = {}): IndividualRow[] {
+  const value = (r: IndividualRow): number | null => {
+    if (view.stableford) { const p = view.today ? r.todayPoints : r.points; return p === null ? null : -p; }
+    return view.today ? (view.net ? r.todayNet : r.todayGross) : (view.net ? r.net : r.gross);
+  };
+  const all = rows.map(r => ({ ...r, position: "" }));
+  const live = all.filter(r => r.inContention && !r.withdrawn);
+  const ranked = live.filter(r => value(r) !== null).sort((a, b) => value(a)! - value(b)!);
   ranked.forEach(r => {
-    const first = ranked.findIndex(o => key(o) === key(r));
-    const tied = ranked.filter(o => key(o) === key(r)).length > 1;
+    const first = ranked.findIndex(o => value(o) === value(r));
+    const tied = ranked.filter(o => value(o) === value(r)).length > 1;
     r.position = `${tied ? "T" : ""}${first + 1}`;
   });
-  const noHoles = rows.filter(r => r.inContention && r.gross === null && !r.withdrawn).map(r => { r.position = "—"; return r; });
-  const notIn = rows.filter(r => !r.inContention && !r.withdrawn);
-  return [...ranked, ...noHoles, ...notIn, ...rows.filter(r => r.withdrawn)];
+  const noScore = live.filter(r => value(r) === null).map(r => ({ ...r, position: "—" }));
+  const notIn = all.filter(r => !r.inContention && !r.withdrawn);
+  return [...ranked, ...noScore, ...notIn, ...all.filter(r => r.withdrawn).map(r => ({ ...r, position: "WD" }))];
 }

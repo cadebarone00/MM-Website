@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { individualBoard, outOfContention } from "./individual.ts";
+import { individualBoard, outOfContention, rankIndividual, type IndividualRow } from "./individual.ts";
 import { card, rules } from "./fixtures.test-helpers.ts";
 import { DEFAULT_PAR } from "./types.ts";
 
@@ -60,4 +60,39 @@ test("net totals use the round's strokes; rounds without strokes give net = gros
   assert.equal(withS[0].gross, 18); assert.equal(withS[0].net, 14);
   const none = individualBoard({ ...base, players: ["a"], rounds, scores });
   assert.equal(none[0].net, none[0].gross);
+});
+
+// Results truth Part A (owner 2026-12-30): one ranking function for every view of the board.
+const irow = (id: string, over: Partial<IndividualRow> = {}): IndividualRow => ({ id, position: "", inContention: true, gross: null, net: null, points: null,
+  todayGross: null, todayNet: null, todayPoints: null, thru: "", rounds: 0, ...over });
+const BOARD = [
+  irow("a", { gross: 5, net: 1, points: 30, todayGross: 2, todayNet: 0, todayPoints: 16 }),
+  irow("b", { gross: 3, net: 1, points: 34, todayGross: null, todayNet: null, todayPoints: null }),
+  irow("c", { gross: 3, net: -2, points: 34, todayGross: 4, todayNet: 2, todayPoints: 14 }),
+  irow("d"),
+  irow("e", { gross: 1, net: 0, points: 36, inContention: false }),
+  irow("f", { gross: -4, net: -6, points: 40, withdrawn: true }),
+];
+const view = (v: Parameters<typeof rankIndividual>[1]) => rankIndividual(BOARD, v).map((r) => `${r.id}:${r.position}`);
+
+test("rankIndividual: gross is the default; ties share a place; no score, Not in Contention and WD go last in that order", () => {
+  assert.deepEqual(view({}), ["b:T1", "c:T1", "a:3", "d:—", "e:", "f:WD"]);
+});
+
+test("rankIndividual: net, today and Stableford each re-rank by their own column", () => {
+  assert.deepEqual(view({ net: true }), ["c:1", "a:T2", "b:T2", "d:—", "e:", "f:WD"]);
+  assert.deepEqual(view({ today: true }), ["a:1", "c:2", "b:—", "d:—", "e:", "f:WD"]);
+  assert.deepEqual(view({ today: true, net: true }), ["a:1", "c:2", "b:—", "d:—", "e:", "f:WD"]);
+  assert.deepEqual(view({ stableford: true }), ["b:T1", "c:T1", "a:3", "d:—", "e:", "f:WD"]);
+  assert.deepEqual(view({ stableford: true, today: true }), ["a:1", "c:2", "b:—", "d:—", "e:", "f:WD"]);
+});
+
+test("rankIndividual: the rows passed in are not changed, and the board's own order is this function's default view", () => {
+  const before = JSON.stringify(BOARD);
+  rankIndividual(BOARD, { net: true });
+  assert.equal(JSON.stringify(BOARD), before);
+  const par = Array(18).fill(4);
+  const board = individualBoard({ players: ["x", "y", "z"], rounds: [rules({ format: "Stroke Play", par })], scores: { 1: card(1, { x: par.map((p) => p + 1), y: par, z: par }) }, strokes: {}, kind: "Stroke Play", liveRound: 1 });
+  assert.deepEqual(board.map((r) => `${r.id}:${r.position}`), ["y:T1", "z:T1", "x:3"]);
+  assert.deepEqual(rankIndividual(board, {}).map((r) => `${r.id}:${r.position}`), ["y:T1", "z:T1", "x:3"]);
 });

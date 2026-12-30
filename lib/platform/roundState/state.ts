@@ -39,7 +39,8 @@ const seatsOf = (r: RoundFacts): SeatFacts[] => {
   return r.seats;
 };
 /** Out of the competition in this round: they withdrew (or were a No Show) in it or in an earlier one. */
-const out = (trip: TripFacts, round: number, id: string) => { const from = trip.withdrawn[id]; return from !== undefined && from <= round; };
+export const withdrawnBy = (withdrawn: Record<string, number>, round: number, id: string): boolean => { const from = withdrawn[id]; return from !== undefined && from <= round; };
+const out = (trip: TripFacts, round: number, id: string) => withdrawnBy(trip.withdrawn, round, id);
 
 /** The players in a round: a seat in one of its groups, and not withdrawn. No seat = sitting out. */
 export function playersIn(trip: TripFacts, round: number): SeatFacts[] {

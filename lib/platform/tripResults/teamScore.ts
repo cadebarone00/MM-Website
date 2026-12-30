@@ -7,31 +7,54 @@ export interface TeamScore {
   won: [number, number] | null; projected: [number, number] | null; available: number | null;
   /** Strokes trips: each team's total to par (null = nothing yet) and how many scores count per team. */
   strokes: [number | null, number | null] | null; counted: number | null;
+  /** Points trips: each competition round that has a result, in round order (they add up to `won` / `projected`). Strokes trips: none. */
+  byRound: { round: number; won: [number, number]; projected: [number, number] }[];
+  /** Points trips: the points a team needs to win outright (half of what's available plus a half) and to keep the title on a tie (half). */
+  toWin: number | null; retain: number | null;
 }
 
 /**
- * Team points. `matches` may hold a gross and a net result per match ("Both" rounds); only the mode that decides points
- * counts: Gross rounds → gross, Net / Both → net. `counting` = Counting Scores rounds (already worked out, points won
- * when final). Rounds left out of the competition don't count.
+ * The results that decide points. `matches` may hold a gross and a net result per match ("Both" rounds): Gross rounds count
+ * gross, Net / Both count net; a net round with no strokes yet only has the gross result, so that one counts. Rounds left
+ * out of the competition never count. THE one place this is decided: team points, player points and records all ask here.
+ */
+export function decidingMatches(matches: MatchResult[], rounds: RoundRules[]): MatchResult[] {
+  const ruleOf = new Map(rounds.map((r) => [r.round, r]));
+  return matches.filter((match) => {
+    const rule = ruleOf.get(match.round);
+    if (!rule?.inCompetition) return false;
+    const want = rule.scoring === "Gross" ? "gross" : "net";
+    const onlyGross = match.mode === "gross" && !matches.some((o) => o.round === match.round && o.index === match.index && o.mode === "net");
+    return match.mode === want || onlyGross;
+  });
+}
+
+/** One day's team points (the Golf tab's "TODAY"): the points won in those rounds. null = none of them has a result yet. */
+export function dayPoints(team: TeamScore, rounds: number[]): [number, number] | null {
+  const day = team.byRound.filter((r) => rounds.includes(r.round));
+  return day.length ? [day.reduce((sum, r) => sum + r.won[0], 0), day.reduce((sum, r) => sum + r.won[1], 0)] : null;
+}
+
+/**
+ * Team points, from the results that decide them (decidingMatches). `counting` = Counting Scores rounds (already worked
+ * out, points won when final). Rounds left out of the competition don't count.
  */
 export function teamPointsScore(matches: MatchResult[], counting: { round: number; points: [number, number]; final: boolean; available: number }[], rounds: RoundRules[],
   /** Each round's match count from the setup (rounds not played yet too). Left out: the matches that have results. */
   matchCounts?: Record<number, number>): TeamScore {
   const ruleOf = new Map(rounds.map((r) => [r.round, r]));
   const won: [number, number] = [0, 0], projected: [number, number] = [0, 0];
-  for (const match of matches) {
-    const rule = ruleOf.get(match.round);
-    if (!rule?.inCompetition) continue;
-    // Gross rounds count gross, Net / Both count net. A net round with no strokes yet only has the gross result: count that.
-    const want = rule.scoring === "Gross" ? "gross" : "net";
-    const onlyGross = match.mode === "gross" && !matches.some((o) => o.round === match.round && o.index === match.index && o.mode === "net");
-    if (match.mode !== want && !onlyGross) continue;
-    for (const s of [0, 1] as const) { won[s] += match.points[s]; projected[s] += match.projected[s]; }
-  }
+  const perRound = new Map<number, { round: number; won: [number, number]; projected: [number, number] }>();
+  const add = (round: number, w: [number, number], p: [number, number]) => {
+    const at = perRound.get(round) ?? { round, won: [0, 0] as [number, number], projected: [0, 0] as [number, number] };
+    for (const s of [0, 1] as const) { won[s] += w[s]; projected[s] += p[s]; at.won[s] += w[s]; at.projected[s] += p[s]; }
+    perRound.set(round, at);
+  };
+  for (const match of decidingMatches(matches, rounds)) add(match.round, match.points, match.projected);
   for (const round of counting) {
     if (!ruleOf.get(round.round)?.inCompetition) continue;
     // Still being played: half its points to each team in Projected (like a match with no lead yet).
-    for (const s of [0, 1] as const) { won[s] += round.points[s]; projected[s] += round.final ? round.points[s] : round.available / 2; }
+    add(round.round, round.points, round.final ? round.points : [round.available / 2, round.available / 2]);
   }
   // TO WIN covers the whole trip (every competition round, played or not): matches × points (× 2 Nassau: ½ + ½ + 1); a Counting
   // Scores round pays its points; a round with no matches set yet uses its settings' total (teamPoints.ts roundScoringFrom).
@@ -47,7 +70,8 @@ export function teamPointsScore(matches: MatchResult[], counting: { round: numbe
       : rule.pointsPerMatch;
     available += count > 0 ? count * pointsPerMatch : rule.pointsAvailable ?? 0;
   }
-  return { by: "points", won, projected, available, strokes: null, counted: null };
+  return { by: "points", won, projected, available, strokes: null, counted: null,
+    byRound: [...perRound.values()].sort((x, y) => x.round - y.round), toWin: available / 2 + 0.5, retain: available / 2 };
 }
 
 /**
@@ -72,5 +96,5 @@ export function teamStrokesScore(win: TeamWin, teams: [string[], string[]], roun
     const team = (ids: string[], round: number) => best(ids.flatMap((id) => { const x = toPar[round]?.[id]; return x == null ? [] : [x]; }));
     strokes = teamStrokeTotals(live.map((r) => ({ result: { teams: [{ toPar: team(teams[0], r.round) }, { toPar: team(teams[1], r.round) }] as never } })));
   }
-  return { by: win.by, won: null, projected: null, available: null, strokes, counted };
+  return { by: win.by, won: null, projected: null, available: null, strokes, counted, byRound: [], toWin: null, retain: null };
 }

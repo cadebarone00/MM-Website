@@ -7,6 +7,7 @@ import { getGolfTripForProfile } from "@/lib/platform/golfTripsServer";
 import { validSetup } from "@/lib/platform/savedTripSetup";
 import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
 import { tripGolfView } from "@/lib/platform/tripHome";
+import { loadEngineInputs } from "@/lib/platform/tripResults/server";
 import { readTodaysTripScoring } from "@/lib/platform/tripScoringServer";
 import { myScoringToday } from "@/lib/platform/tripScoring";
 import { isBundleId } from "./apnsLiveActivity.ts";
@@ -69,12 +70,22 @@ export async function sendTripIslands(tripId: string, now = new Date()): Promise
   const todays = await readTodaysTripScoring(view.trip, people[0], nowLocal.slice(0, 10));
   const snapshot = await loadSavedTripSetup(view.trip);
   const startRound = await startRoundInstalled();
+  // The results engine's numbers, like the Golf tab (owner 2026-12-30, one truth). Worked out once per round being
+  // played, not once per player: everyone on the same round shares it (only the name differs).
+  const inputs = await loadEngineInputs(view.trip, snapshot, people[0], nowLocal.slice(0, 10), todays);
+  // A played round couldn't be read: team points would be missing it. Send nothing this time (the phones keep what they
+  // show; the next score save or the 5-minute timer tries again).
+  if (inputs.notLoaded.length) return 0;
+  const engine = { ...inputs, played: [...inputs.played, ...todays] };
+  const golfOf = new Map<number, ReturnType<typeof tripGolfView>>();
   const players = new Map<string, MyLiveRound | null>();
   for (const profileId of people) {
-    const live = myScoringToday(todays, profileId);
-    const golf = tripGolfView(view.trip, snapshot.values as Record<string, unknown>, live, profileId);
+    const live = myScoringToday(todays, profileId), at = live?.roundNumber ?? 0;
+    const golf = golfOf.get(at) ?? tripGolfView(view.trip, snapshot.values as Record<string, unknown>, live, profileId, engine);
+    golfOf.set(at, golf);
+    const me = golf.accepted.find((m) => m.profileId === profileId)?.displayName ?? null;
     players.set(profileId, myLiveRound({
-      tripId, tripName: view.trip.trip.name, tripCode: view.trip.trip.trip_code ?? null, meId: profileId, me: golf.viewerName, rounds: myTripRounds(values, basis as never, placeIds, profileId),
+      tripId, tripName: view.trip.trip.name, tripCode: view.trip.trip.trip_code ?? null, meId: profileId, me, rounds: myTripRounds(values, basis as never, placeIds, profileId),
       scoring: live, match: golf.match, structure: golf.structure, setup: snapshot.values as Record<string, unknown>, now, nowLocal, startRound,
     }));
   }

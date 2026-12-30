@@ -1,5 +1,5 @@
 import { courseDisplayName } from "@/lib/platform/courseShortName";
-import { normalizeCompetitor, type GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
+import { matchScoring, normalizeCompetitor, type GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
 import { teamPaint } from "@/lib/platform/teamPaint";
 import { teamPoints } from "@/lib/platform/teamPoints";
 import type { LeaderboardRow, LiveRoundActivity } from "./types.ts";
@@ -50,7 +50,12 @@ export function liveActivityFromMatch(input: MatchActivityInput): LiveRoundActiv
     if (pairing) {
       const other = myIndex === 0 ? pairing.right : pairing.left;
       const opponents = other ? normalizeCompetitor(other).golfers.map((g) => g.name) : [];
-      const standing = scored ? pairing.gross : null;
+      // The standing that decides the points (the results engine's rule, tripResults/teamScore.ts decidingMatches): gross
+      // on a Gross round, net on a Net or Both round. A real trip's preview comes from the engine (it has `teamResult`),
+      // which fills only the standings that count, while its `scoring` field always says "Gross" (savedTripPresentation):
+      // so there the net standing, when there is one, is the one. A simulator preview follows its own `scoring`.
+      const net = !!match.teamResult || matchScoring(match) !== "Gross";
+      const standing = scored ? (net ? pairing.net ?? pairing.gross : pairing.gross) : null;
       const lead = !standing || standing.leader === null ? 0 : (standing.leader === "left") === (myIndex === 0) ? standing.up : -standing.up;
       myMatch = { status: lead === 0 ? "AS" : `${Math.abs(lead)} ${lead > 0 ? "UP" : "DN"}`, opponents };
       if (state === "over" || state === "final") {
@@ -69,15 +74,17 @@ export function liveActivityFromMatch(input: MatchActivityInput): LiveRoundActiv
   };
 }
 
-/** "-4" → -4, "+2" → 2, "E" / "—" / blank → 0. */
+/** "-4" or "−4" (the engine writes a real minus sign) → -4, "+2" → 2, "E" / "—" / blank → 0. */
 export function toPar(text: string | undefined): number {
-  const value = Number((text ?? "").replace("+", ""));
+  const cleaned = (text ?? "").trim().replace("−", "-").replace("+", "");
+  const value = cleaned === "" ? NaN : Number(cleaned);
   return Number.isFinite(value) ? value : 0;
 }
 
-/** "9" → 9, "F" → 18, "—" → 0. */
-function thruHoles(text: string | undefined): number {
-  if (text === "F") return 18;
-  const value = Number(text);
-  return Number.isFinite(value) ? value : 0;
+/** "9" or "Thru 9" (the engine's label) → 9, "F" → 18, "—" → 0. */
+export function thruHoles(text: string | undefined): number {
+  const cleaned = (text ?? "").trim();
+  if (cleaned === "F") return 18;
+  const value = Number(cleaned.replace(/^thru\s+/i, ""));
+  return cleaned !== "" && Number.isFinite(value) ? Math.min(18, Math.max(0, value)) : 0;
 }

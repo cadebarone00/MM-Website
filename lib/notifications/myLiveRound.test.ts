@@ -68,7 +68,7 @@ test("live shows my score, thru, match and the teams", () => {
   assert.equal(live.toPar, -1);
   assert.equal(live.thru, 12);
   assert.equal(live.position, "1");
-  assert.equal(live.match?.status, "2 UP");
+  assert.equal(live.match?.status, "1 UP"); // a handicap round with no scoring set is "Both": the net standing decides (was the gross "2 UP" before 2026-12-30)
   assert.equal(live.teams?.mine.name, "Team Alex");
   assert.equal(live.leaderboard?.length, 8);
   assert.equal(live.course, "Canyon Ridge");
@@ -86,7 +86,7 @@ test("over when my whole group has submitted, with the next round; gone 60 minut
   assert.equal(over.state, "over");
   assert.equal(over.teeTime, "2027-04-24T09:10");
   assert.equal(over.nextCourse, "Mesa Links");
-  assert.equal(over.result, "W 2 UP");
+  assert.equal(over.result, "W 1 UP"); // net, as above
   assert.equal(myLiveRound(at("2027-04-23T14:20", { scoring: done })), null); // 19:20Z: an hour after
   // Only one of us submitted: still live.
   assert.equal(myLiveRound(at("2027-04-23T13:50", { scoring: sheet([entry("p1", 18)], ["2027-04-23T18:00:00.000Z", null]) }))!.activity.state, "live");

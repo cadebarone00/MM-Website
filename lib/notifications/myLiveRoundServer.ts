@@ -5,6 +5,7 @@ import { getGolfTripForProfile, getUserGolfTripsForProfile } from "@/lib/platfor
 import { validSetup } from "@/lib/platform/savedTripSetup";
 import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
 import { tripGolfView } from "@/lib/platform/tripHome";
+import { loadEngineInputs } from "@/lib/platform/tripResults/server";
 import { readLiveTripScoring } from "@/lib/platform/tripScoringServer";
 import { myLiveRound, pickLiveRound, startPromptDue, type MyLiveRound, type StartPrompt } from "./myLiveRound.ts";
 import { myLiveSharedRound, getSharedRound } from "@/lib/platform/sharedRoundsServer";
@@ -74,7 +75,19 @@ export async function loadMyLiveRound(now = new Date(), request?: Request): Prom
     const live = await readLiveTripScoring(view.trip, meId, nowLocal.slice(0, 10));
     startRound ??= await startRoundInstalled();
     const snapshot = await loadSavedTripSetup(view.trip);
-    const golf = tripGolfView(view.trip, snapshot.values as Record<string, unknown>, live, meId);
+    // The results engine's numbers, like the Golf tab (owner 2026-12-30, one truth): every played round + handicap inputs.
+    // Without them every match read all square and the team points only counted today's round.
+    // If a played round can't be read, or the engine fails, this request falls back to the view without them (what the
+    // Live Activity showed before): never a 503 for the whole route, never team points missing a round.
+    const shown = snapshot.values as Record<string, unknown>;
+    let golf: ReturnType<typeof tripGolfView>;
+    try {
+      const results = await loadEngineInputs(view.trip, snapshot, meId, nowLocal.slice(0, 10), live ? [live] : []);
+      golf = tripGolfView(view.trip, shown, live, meId, results.notLoaded.length ? undefined : results);
+    } catch (e) {
+      console.error("Live Activity: results engine failed, showing without it:", e instanceof Error ? e.message : e);
+      golf = tripGolfView(view.trip, shown, live, meId);
+    }
     const mine = myLiveRound({
       tripId, tripName: view.trip.trip.name, tripCode: view.trip.trip.trip_code ?? null, meId, me: golf.viewerName, rounds, scoring: live,
       match: golf.match, structure: golf.structure, setup: snapshot.values as Record<string, unknown>, now, nowLocal, startRound,
