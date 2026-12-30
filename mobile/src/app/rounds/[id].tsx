@@ -26,7 +26,7 @@ import { LiveRoundSheet } from "~/components/friends/LiveRoundSheet.tsx";
 import { PLAY_PEEK, ScoringSheet } from "~/components/round/ScoringSheet.tsx";
 import { StartRoundPage } from "~/components/round/StartRoundPage.tsx";
 import { playStartRoundData } from "~/lib/startRoundData.ts";
-import { attestCheck, attestPartner } from "@/lib/platform/playAttest";
+import { attestCheck, attestPartner, attestRows } from "@/lib/platform/playAttest";
 import { TUCKED_HEIGHT } from "~/components/round/TuckSheet.tsx";
 import { apiGet, apiJson } from "~/lib/api.ts";
 import { readPhoneRound, saveBuiltPars, savePhoneRound, type PhoneRound } from "~/lib/roundStore.ts";
@@ -180,6 +180,15 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
   const mergedAttest = [...(state.round.attestHoles ?? []).filter((a) => a.attesterId !== state.me),
     ...(partner ? copyStrokes.map((strokes, h) => ({ attesterId: state.me, playerId: partner, hole: h + 1, strokes })) : [])];
   const attest = partner ? attestCheck({ setup, holes: state.round.holes, attestHoles: mergedAttest }, state.me, scoring.strokesOf(state.me)) : null;
+  // The same check hole by hole, for the round sheet's colours (owner 2026-12-30): green = both phones agree, red = they
+  // differ, grey = not finished. A number of mine the server doesn't have yet is grey, never green.
+  const mineNow = scoring.strokesOf(state.me);
+  const allHoles = Array.from({ length: 18 }, (_, h) => h);
+  const attestStatusRows = partner && attestKey ? attestRows({ setup, holes: state.round.holes, attestHoles: mergedAttest }, state.me, mineNow, {
+    own: allHoles.filter((h) => mineNow[h] != null && mineNow[h] !== (state.round.holes.find((x) => x.profileId === state.me && x.hole === h + 1)?.strokes ?? null)).map((h) => h + 1),
+    attest: allHoles.filter((h) => copyStrokes[h] != null && copyStrokes[h] !== serverCopy(h)).map((h) => h + 1),
+  }) : null;
+  const statusRows = attestStatusRows && attestKey ? { [state.me]: attestStatusRows.own, [attestKey]: attestStatusRows.attest } : undefined;
   const firstOf = (name: string) => name.trim().split(/\s+/)[0] || name;
   const setCopy = (hole: number, strokes: number | null) => {
     if (!partner) return;
@@ -320,7 +329,7 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
         inputs={scoring.inputs} gameFits={view.gameFits} onAction={hostAction} onExit={exit} problem={actionProblem} />
       {canScore && (
         <>
-          <ScoringSheet liveProfile={{ profileId: state.me, expectedKey: `play:${state.round.id}` }} open={sheetOpen} onOpenChange={setSheetOpen} people={sheetPeople} cardPeople={cardPeople} gamePeople={people} photoOf={(key) => state.photos?.[key]} wolves={wolves} mustScore={everyone ? [state.me, ...guestKeys, ...(attestKey ? [attestKey] : [])] : undefined} meKey={state.me} par={view.par} yardage={holeYardsFor(setup, state.me)} range={range} stats={roundStats(setup)} startHole={setup.startHole}
+          <ScoringSheet rows={statusRows} liveProfile={{ profileId: state.me, expectedKey: `play:${state.round.id}` }} open={sheetOpen} onOpenChange={setSheetOpen} people={sheetPeople} cardPeople={cardPeople} gamePeople={people} photoOf={(key) => state.photos?.[key]} wolves={wolves} mustScore={everyone ? [state.me, ...guestKeys, ...(attestKey ? [attestKey] : [])] : undefined} meKey={state.me} par={view.par} yardage={holeYardsFor(setup, state.me)} range={range} stats={roundStats(setup)} startHole={setup.startHole}
             myName={state.round.players.find((p) => p.profileId === state.me)?.name} parDefault
             myStats={myStats} onMyStats={changeStats} onStrokes={(key, hole, strokes) => {
               if (key === attestKey) { setCopy(hole, strokes); return; }

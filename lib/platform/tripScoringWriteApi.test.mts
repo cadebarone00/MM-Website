@@ -94,6 +94,8 @@ async function fixture(options: Options = {}) {
   if (options.cookie) await cookie.auth.setSession({ access_token: token(options.cookie), refresh_token: "synthetic" });
   const service = { async rpc(name: string, args: Record<string, unknown>) {
     if (name === "account_deletion_state") return { data: { state: null }, error: null };
+    // Balata Press choices ride along with every saved round (withPressDecisions, 2026-12-17): none here.
+    if (name === "get_golf_trip_press") return { data: null, error: null };
     assert.ok(["save_hole_scores", "save_hole_score_ops"].includes(name));
     calls.push({ name, args });
     if (options.throws) throw new Error("PRIVATE backend detail");

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { changedEntries, holeEntriesFromBody, liveTripRound, myRoundState, myRoundToday, myScoringSeat, myScoringToday, nextRoundToTurnOn, playerStarted, todaysTripRounds, tripGroupsPayload, tripScoringFromJson, type HoleEntryInput, type TripRoundScoring } from "./tripScoring.ts";
+import { changedEntries, groupFollowsRoundStart, holeEntriesFromBody, liveTripRound, myRoundState, myRoundToday, myScoringSeat, myScoringToday, nextRoundToTurnOn, playerStarted, todaysTripRounds, tripGroupsPayload, tripScoringFromJson, type HoleEntryInput, type TripRoundScoring } from "./tripScoring.ts";
 
 const member = (n: number, extra: Partial<{ profileId: string | null; invitationStatus: string; role: "organizer" | "member" }> = {}) => ({
   id: `m${n}`, profileId: `p${n}`, displayName: `Player ${n}`, email: null, role: "member" as const, invitationStatus: "accepted", ...extra,
@@ -252,4 +252,15 @@ test("a database without per-player Start: the group's start counts", () => {
   const old = { ...seat("me", null, null) } as { startedAt?: string | null }; delete old.startedAt;
   const r1: TripRoundScoring = { roundId: "r1", roundNumber: 1, entries: [], groups: [{ id: "g", groupNumber: 1, lockedAt: null, startedAt: T, players: [{ ...(old as ReturnType<typeof seat>), submittedAt: T }] }] };
   assert.equal(myRoundToday([myRoundState(r1, 1, "me"), myRoundState(null, 2, "me")]), 2);
+});
+
+test("groupFollowsRoundStart: the round's start hole reaches every group that hasn't started (owner 2026-12-30)", () => {
+  const f = groupFollowsRoundStart;
+  assert.equal(f({ groupHole: 1, roundHole: 7, started: false, scored: false }), true);
+  assert.equal(f({ groupHole: 7, roundHole: 1, started: false, scored: false }), true); // back to hole 1
+  assert.equal(f({ groupHole: 7, roundHole: 7, started: false, scored: false }), false); // already there
+  assert.equal(f({ groupHole: 1, roundHole: 7, started: true, scored: false }), false);
+  assert.equal(f({ groupHole: 1, roundHole: 7, started: false, scored: true }), false);
+  assert.equal(f({ groupHole: 10, roundHole: undefined, started: false, scored: false }), false);
+  assert.equal(f({ groupHole: 1, roundHole: 19, started: false, scored: false }), false);
 });

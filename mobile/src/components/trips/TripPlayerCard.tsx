@@ -27,6 +27,7 @@ import { Avatar } from "~/components/Avatar.tsx";
 import { ScoreMark } from "~/components/round/Leaderboard.tsx";
 import { RoundGraphs } from "~/components/friends/RoundGraphs.tsx";
 import { hasLiveStats, type LiveRoundHole } from "@/lib/platform/liveRounds";
+import type { HoleStatus } from "@/lib/platform/holeStatus";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { roundKey } from "@/lib/platform/liveRoundEngagement";
 import { useEngagementUi } from "~/components/friends/useEngagementUi.tsx";
@@ -638,8 +639,11 @@ const blankStats = (par: (number | null)[]): LiveRoundHole[] => par.map((p, i) =
  * THE trip scorecard (the player sheet's; also a record's drop-down, owner 2026-12-24). `lit` = hole numbers outlined in
  * gold (the holes that set a record); `putts` adds a Putts row. A nine with no par (a 9-hole card) is left off.
  */
-export function Scorecard({ par, holes, stats, lit, putts, keepEmpty = false }: { par: (number | null)[]; holes: (number | null)[]; stats?: LiveRoundHole[]; lit?: number[]; putts?: (number | null)[];
-  /** No pars in hand yet (they are still loading): keep both nines on screen with empty boxes, so the card never goes away and comes back (owner 2026-12-24). */ keepEmpty?: boolean }) {
+export function Scorecard({ par, holes, stats, lit, putts, keepEmpty = false, scoreLabel, status, extraRows }: { par: (number | null)[]; holes: (number | null)[]; stats?: LiveRoundHole[]; lit?: number[]; putts?: (number | null)[];
+  /** No pars in hand yet (they are still loading): keep both nines on screen with empty boxes, so the card never goes away and comes back (owner 2026-12-24). */ keepEmpty?: boolean;
+  /** Round Summary (owner 2026-12-30): the Score row's name ("YOU"), each hole's attest status (green / red / grey box, 18 long),
+   *  and more score rows right under it (the player I keep score for). All optional: without them the card is as it always was. */
+  scoreLabel?: string; status?: HoleStatus[]; extraRows?: { label: string; holes: (number | null)[]; status?: HoleStatus[] }[] }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const sum = (values: (number | null | undefined)[]) => { const played = values.filter((v): v is number => typeof v === "number"); return played.length ? played.reduce((a, b) => a + b, 0) : null; };
@@ -652,21 +656,35 @@ export function Scorecard({ par, holes, stats, lit, putts, keepEmpty = false }: 
   // A nine with no pars is a nine that isn't played (a 9-hole round), so it is left out.
   const withPars = both.filter((columns) => columns.some((c) => !c.total && c.par !== null));
   const rows = withPars.length || !keepEmpty ? withPars : both;
-  const keys = ["label", "par", "score", ...(putts ? ["putts" as const] : [])] as const;
-  const head = { label: "Hole", par: "Par", score: "Score", putts: "Putts" } as const;
+  // The rows, top to bottom: Hole, Par, Score, any extra score rows (the player I keep), Putts.
+  type Line = { key: "label" | "par" | "score" | "putts"; id: string; head: string; scores?: (number | null)[]; status?: HoleStatus[] };
+  const lines: Line[] = [
+    { key: "label", id: "label", head: "Hole" }, { key: "par", id: "par", head: "Par" },
+    { key: "score", id: "score", head: scoreLabel ?? "Score", status },
+    ...(extraRows ?? []).map((row, r): Line => ({ key: "score", id: `extra${r}`, head: row.label, scores: row.holes, status: row.status })),
+    ...(putts ? [{ key: "putts", id: "putts", head: "Putts" } as Line] : []),
+  ];
+  const statusWord = { agreed: "scores match", mismatch: "scores don't match", open: "not finished" } as const;
   return <View style={{ gap: 12 }} accessibilityLabel="Scorecard">
     {rows.map((columns, n) => <View key={n} accessibilityLabel={columns[0].label === "1" ? "Front nine" : "Back nine"}>
-      {keys.map((key, k) => <View key={key} style={styles.scRow}>
-        <Text style={styles.scHead}>{head[key]}</Text>
+      {lines.map((line, k) => <View key={line.id} style={styles.scRow}>
+        <Text style={styles.scHead} numberOfLines={1}>{line.head}</Text>
         {columns.map((c, i) => {
-          const value = c[key];
+          // An extra row carries its own scores; its OUT / IN is the sum of its nine. `from` = this nine's first hole
+          // index: on a back-nine card the only row shown is holes 10 to 18, so the row's position can't be used.
+          const from = Number(columns[0].label) - 1;
+          const own = line.scores ? (c.total ? sum(line.scores.slice(from, from + 9)) : line.scores[from + i] ?? null) : null;
+          const value = line.scores ? own : c[line.key];
           const text = value === null || value === "" ? "" : String(value);
-          const mark = key === "score" && !c.total && c.score !== null && c.par !== null ? c.score - c.par : 0;
+          const mark = line.key === "score" && !c.total && typeof value === "number" && c.par !== null ? value - c.par : 0;
           // A record's holes: a thin gold column outline down the nine's rows.
-          const litStyle = c.lit && [styles.scLit, k === 0 && styles.scLitTop, k === keys.length - 1 && styles.scLitBottom];
-          return <View key={i} style={[styles.scCell, c.total && styles.scTotal, litStyle]}>
-            {mark ? <ScoreMark value={c.score!} par={c.par!} size={22} fontSize={15} color={colors.white} ringColor={cream(0.75)} />
-              : <Text style={[styles.scText, key === "label" && { color: colors.avatarGold, fontSize: 13 }, key === "par" && { color: cream(0.7) }, c.total && { fontFamily: fonts.bold }]}>{text}</Text>}
+          const litStyle = c.lit && [styles.scLit, k === 0 && styles.scLitTop, k === lines.length - 1 && styles.scLitBottom];
+          // Attest status (Round Summary): a tint behind the box, never a size change.
+          const state = !c.total && c.par !== null ? line.status?.[from + i] : undefined;
+          return <View key={i} style={[styles.scCell, c.total && styles.scTotal, litStyle, state && styles.scState, state === "agreed" && styles.scAgreed, state === "mismatch" && styles.scMismatch, state === "open" && styles.scOpen]}
+            {...(state ? { accessible: true, accessibilityLabel: `Hole ${c.label}: ${text || "no score"}, ${statusWord[state]}` } : null)}>
+            {mark ? <ScoreMark value={value as number} par={c.par!} size={22} fontSize={15} color={colors.white} ringColor={cream(0.75)} />
+              : <Text style={[styles.scText, line.key === "label" && { color: colors.avatarGold, fontSize: 13 }, line.key === "par" && { color: cream(0.7) }, c.total && { fontFamily: fonts.bold }]}>{text}</Text>}
           </View>;
         })}
       </View>)}
@@ -952,6 +970,11 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   scCell: { flex: 1, alignItems: "center", justifyContent: "center", minWidth: 0 },
   scTotal: { flex: 1.3 },
   scLit: { alignSelf: "stretch", borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.goldBright, backgroundColor: withAlpha(colors.goldBright, 0.12) },
+  // Attest status behind a score box (owner 2026-12-30): green = both phones agree, red = they differ, grey = not finished.
+  scState: { alignSelf: "stretch", marginHorizontal: 1, borderRadius: 5 },
+  scAgreed: { backgroundColor: withAlpha(colors.gainOnDark, 0.34) },
+  scMismatch: { backgroundColor: withAlpha(colors.missingScore, 0.55) },
+  scOpen: { backgroundColor: withAlpha(colors.white, 0.1) },
   scLitTop: { borderTopWidth: 1, borderTopLeftRadius: 5, borderTopRightRadius: 5 },
   scLitBottom: { borderBottomWidth: 1, borderBottomLeftRadius: 5, borderBottomRightRadius: 5 },
   /** Lifted the same ~2px as ScoreMark's numbers so plain and shaped scores sit on one straight line (owner 2026-12-13). */

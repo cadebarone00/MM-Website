@@ -77,7 +77,7 @@ export function RoundSettings({ open, onClose, round, me, inviteCode, ordered, i
     const [first, last] = holeRange(setup.holes);
     let next = first;
     while (next < last && ordered.every((p) => p.strokes[next] != null)) next++;
-    return next === first || next === last || setup.startHole === 10 ? undefined : next;
+    return next === first || next === last || (setup.startHole ?? 1) !== 1 ? undefined : next;
   };
   const nextHoleNumber = () => { const i = nextHoleIndex(); return i === undefined ? null : i + 1; };
 
@@ -92,8 +92,8 @@ export function RoundSettings({ open, onClose, round, me, inviteCode, ordered, i
     const [first, last] = holeRange(setup.holes);
     let next = first;
     while (next < last && ordered.every((p) => p.strokes[next] != null)) next++;
-    // Nothing played yet, no old game, or a round that started on 10 (holes aren't in number order): from the start.
-    if (next === first || next === last || !setup.game || setup.startHole === 10) { save(); return; }
+    // Nothing played yet, no old game, or a round that didn't start on hole 1 (10 or a shotgun hole: holes aren't in number order): from the start.
+    if (next === first || next === last || !setup.game || (setup.startHole ?? 1) !== 1) { save(); return; }
     showActionSheet({ title: game === setup.game?.id ? "Start The Change When?" : "Start The New Game When?", choices: [
       { label: `Hole ${next + 1}`, onPress: () => save(next) },
       { label: "From The Start", onPress: () => save() },

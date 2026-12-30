@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { attestCheck, attestPartner, attestProblem, holesWords, validAttestPairs } from "./playAttest.ts";
+import { attestCheck, attestPartner, attestRows, attestProblem, holesWords, validAttestPairs } from "./playAttest.ts";
 import type { PersonalRoundSetup } from "./personalRound.ts";
 import type { SharedRound } from "./sharedRoundTypes.ts";
 
@@ -79,4 +79,27 @@ test("hole lists read naturally", () => {
   assert.equal(holesWords([4]), "hole 4");
   assert.equal(holesWords([4, 7]), "holes 4 and 7");
   assert.equal(holesWords([2, 4, 7]), "holes 2, 4 and 7");
+});
+
+test("attestRows: my row and the row I keep, hole by hole (owner 2026-12-30)", () => {
+  const mine = [4, 5, 3, 5, 4, 4, 3, 6, 4];
+  const good = attestRows(round(), "me", card(mine))!;
+  assert.deepEqual([good.partner, good.own.done, good.attest.done], ["cam", true, true]);
+  // A front-nine round: the back nine is never judged or coloured.
+  assert.equal(good.own.holes[12], "open");
+  assert.deepEqual(good.own.open, []);
+
+  // My copy of Cam is wrong on hole 4: my own row is still green, the row I keep is red there.
+  const wrong = attestRows(round({ myCopyOfCam: [5, 4, 4, 6, 4, 5, 3, 5, 4] }), "me", card(mine))!;
+  assert.deepEqual([wrong.own.done, wrong.attest.mismatch, wrong.attest.done], [true, [4], false]);
+
+  // Cam has me at a different score on hole 2.
+  const off = attestRows(round({ camCopyOfMe: [4, 6, 3, 5, 4, 4, 3, 6, 4] }), "me", card(mine))!;
+  assert.deepEqual([off.own.mismatch, off.attest.done], [[2], true]);
+
+  // A hole of mine that hasn't reached the server is grey even when the numbers match.
+  const unsent = attestRows(round(), "me", card(mine), { own: [3], attest: [5] })!;
+  assert.deepEqual([unsent.own.holes[2], unsent.own.done, unsent.attest.holes[4]], ["open", false, "open"]);
+
+  assert.equal(attestRows(round(), "zoe", card([])), null);
 });

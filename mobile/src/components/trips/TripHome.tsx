@@ -644,7 +644,7 @@ function Roster({ players, teams: savedTeams, unassigned: savedUnassigned, allot
         </View>}
         <View style={styles.teamColumns}>
         {teams.map((team, i) => <View key={i} style={styles.teamColumn} accessibilityLabel={team.name}>
-          {onEditTeam ? <TeamHeading name={team.name} color={paint[i].base} onSave={(edit) => onEditTeam(i as 0 | 1, edit)} /> : <Text style={styles.teamLabel}>{team.name}</Text>}
+          {onEditTeam && !(locked && onLock) ? <TeamHeading name={team.name} color={paint[i].base} onSave={(edit) => onEditTeam(i as 0 | 1, edit)} /> : <Text style={styles.teamLabel}>{team.name}</Text>}
           {team.players.map((p, n) => row(p, n, i as 0 | 1))}
           {Array.from({ length: team.open }, (_, n) => <OpenRow key={`open-${n}`} index={team.players.length + n} half />)}
         </View>)}

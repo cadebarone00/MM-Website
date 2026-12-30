@@ -1,4 +1,4 @@
-import type { PersonalRoundSetup } from "@/lib/platform/personalRound";
+import { validStartHole, type PersonalRoundSetup } from "@/lib/platform/personalRound";
 import { SCORE_TYPE_LABELS } from "@/lib/platform/playerRounds";
 import { gameDef } from "@/lib/platform/roundGames";
 import type { StartRoundData, StartRoundKind, StartRoundPlayer } from "~/components/round/StartRoundPage.tsx";
@@ -18,8 +18,9 @@ export function dayWords(day: string): string {
 export const greeting = (now: Date) => (now.getHours() < 12 ? "Good Morning" : "Good Afternoon");
 export const firstNameOf = (name?: string | null) => (name?.trim().split(/\s+/)[0] || "there");
 const holesWords = (holes: PersonalRoundSetup["holes"]) => (holes === "18" ? "18 Holes" : holes === "front" ? "Front 9" : "Back 9");
-/** Where this player tees off: hole 10 on a back nine or a round started on 10, otherwise hole 1. */
-const startHole = (setup: Pick<PersonalRoundSetup, "holes" | "startHole">) => (setup.holes === "back" || (setup.holes === "18" && setup.startHole === 10) ? "10" : "1");
+/** Where this player tees off: hole 10 on a back nine; an 18-hole round's own start hole (1, 10 or a Shotgun hole); otherwise hole 1. */
+const startHole = (setup: Pick<PersonalRoundSetup, "holes" | "startHole">) =>
+  setup.holes === "back" ? "10" : setup.holes === "18" && validStartHole(setup.startHole) ? String(setup.startHole) : "1";
 
 /**
  * A Play round's Start Round page. `me` / `partner` = who's holding the phone and (attesting on) the player they mark.
@@ -108,7 +109,7 @@ export type TripRoundPreviewInput = {
   trip: { name: string; destination: string | null; startDate: string; endDate: string };
   roundNumber: number; roundCount: number; date: string | null; firstTee: string | null;
   course: string | null; place: string | null; tee: { name: string; yards?: number | null; rating?: number | null; slope?: number | null } | null;
-  startHole: 1 | 10; teamComp: string | null; individualComp: string | null; format: string | null; inComp: boolean;
+  startHole: number; teamComp: string | null; individualComp: string | null; format: string | null; inComp: boolean;
 };
 
 /** "2027-04-22" + "2027-04-25" → "Apr 22 – 25, 2027" (different months: "Apr 29 – May 2, 2027"). */

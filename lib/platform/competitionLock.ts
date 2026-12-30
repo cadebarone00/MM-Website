@@ -58,6 +58,8 @@ export function competitionLockError(before: Record<string, unknown>, after: Rec
   if (was.team && now.team) {
     if (tb.team !== ta.team) return "The team competition has started, so its type can't change. Switching it starts a new competition.";
     if (!same(before.submittedTeams, after.submittedTeams)) return "The team competition has started, so the teams are locked.";
+    if (!same(before.teamNames, after.teamNames) || !same(before.teamColors, after.teamColors)) return "The team competition has started, so team names and colors are locked.";
+    if (before.teamsSaved === true && after.teamsSaved !== true) return "The team competition has started, so the teams are locked.";
     const [wb, wa] = [teamWinOf(before), teamWinOf(after)];
     if (wb.by !== wa.by || (wb.by !== "points" && wb.count !== wa.count)) return "The team competition has started, so how it's won is locked.";
   }

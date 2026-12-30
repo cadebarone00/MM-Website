@@ -1,5 +1,5 @@
 import { courseDisplayName } from "./courseDisplayName.ts";
-import { ALL_STATS, holeRange, NO_STATS, STAT_TYPES, type HolesChoice, type PersonalRoundSetup, type RoundGuest, type RoundPlayer, type ScoringCourse, type TrackedStats } from "./personalRound.ts";
+import { ALL_STATS, holeRange, NO_STATS, STAT_TYPES, validStartHole, type HolesChoice, type PersonalRoundSetup, type RoundGuest, type RoundPlayer, type ScoringCourse, type TrackedStats } from "./personalRound.ts";
 import type { GolfPresets } from "../profile/preferences.ts";
 import { allowsDoubles, gameDef, hasBonuses, stakeUnit, type GameConfig, type GameId } from "./roundGames.ts";
 import type { SideGames } from "./sideGames.ts";
@@ -95,8 +95,8 @@ export interface RoundSetupForm {
   teams: number[];
   rating: string;
   slope: string;
-  /** 18 holes only: 1 or 10 (the app's setup page). Missing = 1. */
-  startHole?: 1 | 10;
+  /** 18 holes only: 1, 10 or a Shotgun hole, 1 to 18 (the app's setup page). Missing = 1. */
+  startHole?: number;
   /** Which stats to track (the app's Stats switches). Missing = all four while stats is on (the website). */
   statsTracked?: TrackedStats;
   /** Who enters scores (owner 2026-11-30): the host (default) or everyone their own. */
@@ -199,7 +199,7 @@ export function buildRoundSetup(form: RoundSetupForm) {
   const allStats = STAT_TYPES.every(({ id }) => tracked[id]);
   const setup: PersonalRoundSetup | null = course ? { course, tee: chosenTee, holes, stats: statsOn, countForHandicap: !teamFormat, datePlayed: form.datePlayed, players,
     myHandicap: handicapValue(form.myHandicap), game, ...(guests.length ? { guests } : {}), ...(statsOn ? { playerStats: true } : {}),
-    ...(statsOn && !allStats ? { statsTracked: { ...tracked } } : {}), ...(holes === "18" && form.startHole === 10 ? { startHole: 10 as const } : {}),
+    ...(statsOn && !allStats ? { statsTracked: { ...tracked } } : {}), ...(holes === "18" && validStartHole(form.startHole) && form.startHole !== 1 ? { startHole: form.startHole } : {}),
     ...(Object.keys(sideGames).length ? { sideGames } : {}), ...(form.scoring === "everyone" ? { scoring: "everyone" as const } : {}),
     ...(form.playerOrder?.length ? { playerOrder: [...form.playerOrder] } : {}), ...(form.engagement === false ? { engagement: false } : {}),
     ...(form.gpsScoring ? { gpsScoring: true } : {}) } : null;
@@ -213,7 +213,7 @@ export function reviewLines(form: RoundSetupForm, built: ReturnType<typeof build
   if (!setup) return [];
   const lines = [
     { label: "Course", value: `${courseDisplayName(setup.course.name)}${chosenTee ? ` · ${chosenTee.name}` : ""}` },
-    { label: "Round", value: [holesChoiceLabel(form.holes), new Date(`${form.datePlayed}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" }), setup.stats ? "Stats on" : null, setup.startHole === 10 ? "Start on 10" : null, setup.countForHandicap ? "Counts" : "Practice"].filter(Boolean).join(" · ") },
+    { label: "Round", value: [holesChoiceLabel(form.holes), new Date(`${form.datePlayed}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" }), setup.stats ? "Stats on" : null, setup.startHole && setup.startHole !== 1 ? `Start on ${setup.startHole}` : null, setup.countForHandicap ? "Counts" : "Practice"].filter(Boolean).join(" · ") },
     { label: "Players", value: names.join(", ") },
     { label: "Game", value: def ? [def.name, game?.stake ? `${money(game.stake).slice(1)} per ${game.matchPay === "stroke" ? "stroke" : stakeUnit(def.id)}` : null, game?.nassauStakes ? `$${game.nassauStakes.join(" / $")}` : null, game?.bbbStakes ? `$${game.bbbStakes.join(" / $")}` : null,
       game?.autoPress ? "presses" : null, game?.nassauScoring === "stroke" ? "stroke play" : null, game?.birdiesDouble ? "birdies ×2" : null, game?.eaglesTriple ? "eagles ×3" : null, game?.carryovers === false ? "no carryovers" : null, game?.doubles ? "doubles" : null, game?.wolfLast === "losing" ? "last holes: who's losing" : null, game?.vegasTeams === "hole" ? "teams each hole" : null, game?.id === "sixes" && game.sixesPairs ? "partners picked" : null, game?.stablefordPoints ? `points ${game.stablefordPoints.join("/")}` : null,

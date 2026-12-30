@@ -30,7 +30,10 @@ test("after the lock: type, teams, how it's won and started rounds' formats are 
   const formats = (k: string, over: object) => base({ compFormats: { ...before.compFormats, [k]: { ...singles, ...over } } });
   assert.match(competitionLockError(before, formats(keys[0], { pointsPerMatch: 2 }), basis, [1])!, /Round 1 has started/);
   assert.equal(competitionLockError(before, formats(keys[2], { format: "Fourball" }), basis, [1]), null, "Round 3 not started: editable");
-  assert.equal(competitionLockError(before, base({ teamNames: ["Maroon", "Gold Rush"] }), basis, [1]), null, "team names aren't locked");
+  assert.match(competitionLockError(before, base({ teamNames: ["Maroon", "Gold Rush"] }), basis, [1])!, /names and colors are locked/);
+  assert.match(competitionLockError(before, base({ teamColors: ["green", "white"] }), basis, [1])!, /names and colors are locked/);
+  assert.match(competitionLockError(base({ teamsSaved: true }), base({ teamsSaved: false }), basis, [1])!, /teams are locked/);
+  assert.equal(competitionLockError(before, base({ teamNames: ["New", "Names"], teamColors: ["green", "white"] }), basis, []), null);
   assert.equal(competitionLockError(before, base({ compRounds: { [keys[0]]: false } }), basis, [1]), null, "Don't count it is allowed");
   // Individual comp per round (owner 2026-12-29): locked on a started round, free on a later one.
   assert.match(competitionLockError(before, base({ indiRounds: { [keys[0]]: false } }), basis, [1])!, /counts for the Individual is locked/);

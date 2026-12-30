@@ -1,3 +1,4 @@
+import { attestStatus, rowStatus, type RowStatus } from "./holeStatus.ts";
 import { holeRange, type PersonalRoundSetup } from "./personalRound.ts";
 import type { SharedRound } from "./sharedRoundTypes.ts";
 
@@ -67,6 +68,27 @@ export function attestCheck(round: AttestRound, me: string, myStrokes: (number |
     else if (mine !== theirCopyOfMe || theirs !== myCopyOfThem) mismatched.push(hole);
   }
   return { partner, missing, mismatched };
+}
+
+/**
+ * The same check as two rows of hole statuses for the round sheet (owner 2026-12-30, lib/platform/holeStatus.ts): `own` =
+ * my score against my partner's copy of it, `attest` = my copy of my partner's score against their own. `myStrokes` as in
+ * attestCheck. `unsent` = hole numbers (1 to 18) of mine, per row, that haven't reached the server yet: grey, never green.
+ * null when I'm not in a pair.
+ */
+export function attestRows(round: AttestRound, me: string, myStrokes: (number | null)[], unsent: { own?: number[]; attest?: number[] } = {}): { partner: string; own: RowStatus; attest: RowStatus } | null {
+  const partner = attestPartner(round.setup, me);
+  if (!partner) return null;
+  const copy = (attester: string, player: string, hole: number) =>
+    round.attestHoles?.find((a) => a.attesterId === attester && a.playerId === player && a.hole === hole)?.strokes ?? null;
+  const own = (player: string, hole: number) => round.holes.find((h) => h.profileId === player && h.hole === hole)?.strokes ?? null;
+  const range = holeRange(round.setup.holes);
+  const all = Array.from({ length: 18 }, (_, h) => h);
+  return {
+    partner,
+    own: rowStatus(all.map((h) => attestStatus(myStrokes[h] ?? null, copy(partner, me, h + 1), !unsent.own?.includes(h + 1))), range),
+    attest: rowStatus(all.map((h) => attestStatus(copy(me, partner, h + 1), own(partner, h + 1), !unsent.attest?.includes(h + 1))), range),
+  };
 }
 
 /** "hole 4" / "holes 4 and 7" / "holes 2, 4 and 7". */

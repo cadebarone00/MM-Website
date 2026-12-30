@@ -1,0 +1,228 @@
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  .dw-wrap { display:flex; gap:32px; align-items:flex-start; flex-wrap:wrap; }
+  .dw-notes { flex:1; min-width:260px; max-width:420px; }
+  .dw-notes li { margin-bottom:8px; }
+  .phone { width:390px; height:820px; border-radius:44px; border:10px solid #0b0b0b; overflow:hidden; flex:none; background:#123c2d; box-shadow:0 20px 50px rgba(0,0,0,.4); position:relative; }
+  .scr { height:100%; overflow-y:auto; font-family:'Spectral',serif; color:#fbf8f1; background:#123c2d; scrollbar-width:none; position:relative; }
+  .scr::-webkit-scrollbar, .row::-webkit-scrollbar { display:none; }
+
+  /* living light at the top */
+  .light { position:absolute; top:-60px; left:0; right:0; height:300px; overflow:hidden; pointer-events:none; }
+  .light i { position:absolute; border-radius:50%; filter:blur(46px); opacity:.5; animation:drift 14s ease-in-out infinite alternate; }
+  .light i:nth-child(1){ width:260px; height:150px; left:-40px; top:10px; background:#c9a86e; }
+  .light i:nth-child(2){ width:220px; height:130px; right:-50px; top:50px; background:#4fd67a; opacity:.28; animation-duration:18s; }
+  .light i:nth-child(3){ width:180px; height:90px; left:110px; top:-10px; background:#fbf8f1; opacity:.22; animation-duration:11s; }
+  @keyframes drift { from{ transform:translateX(-30px) } to{ transform:translateX(40px) } }
+
+  .top { position:sticky; top:0; z-index:5; display:flex; align-items:center; padding:46px 16px 10px; background:linear-gradient(180deg,rgba(18,60,45,.96) 60%,rgba(18,60,45,0)); }
+  .top .x { font-size:24px; width:32px; }
+  .top .ttl { flex:1; text-align:center; margin-right:32px; }
+  .top .ttl b { display:block; font-size:21px; font-weight:700; }
+  .top .ttl span { font-size:12px; letter-spacing:2.5px; color:#c9a86e; }
+
+  /* the lifted box: lit top, darker bottom, thin gold line, two shadows */
+  .lb { position:relative; border-radius:16px; background:linear-gradient(180deg,#205440,#174330); border:.5px solid rgba(201,168,110,.7);
+        box-shadow:0 1px 2px rgba(0,0,0,.5), 0 10px 22px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.10); overflow:hidden; }
+  /* corner glow: soft wash + a bright line hugging the corner */
+  .lb.g::before { content:""; position:absolute; top:-40px; right:-40px; width:170px; height:140px; background:radial-gradient(closest-side,var(--g,#e3c27f),transparent); opacity:.38; pointer-events:none; }
+  .lb.g::after { content:""; position:absolute; inset:0; border-radius:inherit; border-top:1.5px solid var(--g,#e3c27f); border-right:1.5px solid var(--g,#e3c27f);
+        -webkit-mask:radial-gradient(circle at 100% 0, #000 0, #000 30%, transparent 78%); mask:radial-gradient(circle at 100% 0, #000 0, #000 30%, transparent 78%); pointer-events:none; }
+  .lb.gl::before { right:auto; left:-40px; }
+  .lb.gl::after { border-right:0; border-left:1.5px solid var(--g,#e3c27f); -webkit-mask:radial-gradient(circle at 0 0, #000 0, #000 30%, transparent 78%); mask:radial-gradient(circle at 0 0, #000 0, #000 30%, transparent 78%); }
+  .green { --g:#4fd67a; } .cold { --g:#9fb7ff; }
+  .lb > * { position:relative; z-index:1; }
+
+  h4.s { font-size:17px; font-weight:600; margin:22px 16px 10px; color:#fbf8f1; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:0 16px; }
+  .row { display:flex; gap:8px; overflow-x:auto; padding:6px 16px 14px; scroll-snap-type:x mandatory; scrollbar-width:none; }
+  .row > * { flex:none; scroll-snap-align:start; }
+
+  .av { width:34px; height:34px; border-radius:50%; border:1px solid rgba(220,196,149,.6); background:rgba(220,196,149,.12); color:#e3c27f; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:600; flex:none; }
+  .av.b { width:44px; height:44px; font-size:15px; }
+  .lab { font-size:10px; letter-spacing:1.8px; color:#c9a86e; font-weight:600; }
+  .mut { font-size:12px; color:rgba(251,248,241,.66); }
+  .num { font-size:30px; font-weight:700; line-height:1; }
+  .red { color:#ef4444; } .br { color:#e3c27f; }
+
+  /* headline */
+  .head { margin:6px 16px 0; padding:16px; }
+  .head .line { display:flex; align-items:center; justify-content:space-between; }
+  .head .t { flex:1; text-align:center; }
+  .head .n { font-size:46px; font-weight:700; line-height:1; }
+  .head .nm { font-size:11px; letter-spacing:2px; margin-top:4px; }
+  .head .foot { text-align:center; margin-top:12px; padding-top:10px; border-top:.5px solid rgba(201,168,110,.3); }
+
+  /* best / worst */
+  .bw { padding:12px; }
+  .bw .p { display:flex; align-items:center; gap:8px; margin:8px 0 10px; font-size:17px; font-weight:600; }
+  .bw .b { display:flex; align-items:flex-end; justify-content:space-between; }
+
+  /* small tall cards, 5 across like Sleeper */
+  .tc { width:66px; padding:10px 4px 10px; text-align:center; border-radius:14px; }
+  .tc .av { margin:0 auto 6px; }
+  .tc .nm { font-size:12px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tc .num { font-size:24px; margin:8px 0 2px; }
+  .tc .lab { font-size:9px; letter-spacing:1px; }
+
+  /* awards */
+  .aw { padding:12px; }
+  .aw .p { display:flex; align-items:center; gap:8px; margin-top:10px; }
+  .aw .p b { font-size:15px; display:block; line-height:1.1; }
+  .aw .num { margin-top:8px; }
+
+  /* matches */
+  .mt { width:236px; padding:12px 14px; border-radius:22px; background:rgba(255,255,255,.07); backdrop-filter:blur(10px); border:.5px solid rgba(255,255,255,.22); box-shadow:none; }
+  .mrow { display:flex; justify-content:space-between; align-items:center; padding:4px 0; font-size:15px; }
+  .mrow.l { opacity:.5; }
+  .mrow span:last-child { font-weight:700; }
+
+  /* bars */
+  .bar { display:flex; align-items:center; gap:10px; padding:0 16px; margin-bottom:10px; }
+  .bar .pos { width:14px; font-size:13px; color:rgba(251,248,241,.66); }
+  .bar .body { flex:1; }
+  .bar .nm { font-size:14px; font-weight:600; display:flex; justify-content:space-between; }
+  .track { height:12px; border-radius:999px; background:rgba(0,0,0,.28); margin-top:4px; overflow:hidden; box-shadow:inset 0 1px 2px rgba(0,0,0,.5); }
+  .fill { height:100%; border-radius:999px; background:linear-gradient(90deg,#c9a86e,#e3c27f); box-shadow:0 0 10px rgba(227,194,127,.6); }
+
+  /* board */
+  .board { margin:0 16px; }
+  .brow { display:flex; align-items:center; gap:10px; padding:9px 12px; border-bottom:.5px solid rgba(201,168,110,.22); }
+  .brow:last-child { border:0; }
+  .bp { width:26px; text-align:center; font-size:14px; }
+  .bp small { display:block; font-size:10px; }
+  .up { color:#7fd39a; } .dn { color:#ff9a9a; }
+  .brow .nm { flex:1; font-size:15px; font-weight:600; line-height:1.15; }
+  .brow .nm small { display:block; font-weight:400; }
+  .col { width:44px; text-align:right; font-size:15px; }
+  .colh { display:flex; justify-content:flex-end; gap:0; padding:0 28px 4px 0; }
+  .colh span { width:44px; text-align:right; font-size:10px; letter-spacing:1.5px; color:#c9a86e; }
+  .share { margin:22px 16px 40px; padding:14px; border-radius:999px; background:linear-gradient(180deg,#e3c27f,#c9a86e); color:#102a20; text-align:center; font-weight:700; font-size:16px; box-shadow:0 0 22px rgba(227,194,127,.45), 0 6px 14px rgba(0,0,0,.4); }
+</style>
+
+<h2>Day Wrapped, second pass: our depth and glow, Sleeper's sizing</h2>
+<p class="subtitle">Scroll down inside the phone. Rows slide sideways. Numbers are made up.</p>
+
+<div class="dw-wrap">
+<div class="phone"><div class="scr">
+  <div class="light"><i></i><i></i><i></i></div>
+
+  <div class="top"><div class="x">✕</div><div class="ttl"><b>Day Wrapped</b><span>DAY 2, FRIDAY</span></div></div>
+
+  <div class="lb g green head">
+    <div class="line">
+      <div class="t"><div class="n" style="color:#4fd67a">4½</div><div class="nm">GREEN</div></div>
+      <div class="lab">TODAY</div>
+      <div class="t"><div class="n">3½</div><div class="nm">GOLD</div></div>
+    </div>
+    <div class="foot mut">Trip so far: Green 8, Gold 8</div>
+  </div>
+
+  <h4 class="s">Rounds Of The Day</h4>
+  <div class="two">
+    <div class="lb g bw"><div class="lab">LOW ROUND</div>
+      <div class="p"><div class="av b">CL</div>Cam</div>
+      <div class="b"><div class="num br">74</div><div class="mut">+2, Stadium</div></div></div>
+    <div class="lb g gl cold bw"><div class="lab">HIGH ROUND</div>
+      <div class="p"><div class="av b">GM</div>Garrett</div>
+      <div class="b"><div class="num">97</div><div class="mut">+25, Stadium</div></div></div>
+  </div>
+
+  <h4 class="s">Leaders Of The Day</h4>
+  <div class="row">
+    <div class="lb tc"><div class="av">CL</div><div class="nm">Cam</div><div class="num red">4</div><div class="lab">BIRDIES</div></div>
+    <div class="lb tc"><div class="av">CB</div><div class="nm">Cade</div><div class="num">12</div><div class="lab">PARS</div></div>
+    <div class="lb tc"><div class="av">WH</div><div class="nm">Will</div><div class="num">11</div><div class="lab">FAIRWAYS</div></div>
+    <div class="lb tc"><div class="av">CL</div><div class="nm">Cam</div><div class="num">10</div><div class="lab">GREENS</div></div>
+    <div class="lb tc"><div class="av">DR</div><div class="nm">Drew</div><div class="num">27</div><div class="lab">PUTTS</div></div>
+    <div class="lb tc"><div class="av">NT</div><div class="nm">Nick</div><div class="num">3</div><div class="lab">ONE PUTTS</div></div>
+  </div>
+
+  <h4 class="s" style="margin-top:8px">Strugglers Of The Day</h4>
+  <div class="row">
+    <div class="lb tc"><div class="av">TY</div><div class="nm">Ty</div><div class="num">9</div><div class="lab">BOGEYS</div></div>
+    <div class="lb tc"><div class="av">GM</div><div class="nm">Garrett</div><div class="num">6</div><div class="lab">DOUBLES</div></div>
+    <div class="lb tc"><div class="av">JK</div><div class="nm">Jake</div><div class="num">3</div><div class="lab">FAIRWAYS</div></div>
+    <div class="lb tc"><div class="av">GM</div><div class="nm">Garrett</div><div class="num">2</div><div class="lab">GREENS</div></div>
+    <div class="lb tc"><div class="av">TY</div><div class="nm">Ty</div><div class="num">5</div><div class="lab">3 PUTTS</div></div>
+  </div>
+
+  <h4 class="s" style="margin-top:8px">The Matches</h4>
+  <div class="row" style="gap:10px">
+    <div class="mt"><div class="lab">AM FOURBALL</div>
+      <div class="mrow"><span>Cade and Cam</span><span style="color:#4fd67a">5 &amp; 4</span></div>
+      <div class="mrow l"><span>Garrett and Jake</span><span></span></div>
+      <div class="mut">Never trailed. Won 7 holes.</div></div>
+    <div class="mt"><div class="lab">AM FOURBALL</div>
+      <div class="mrow l"><span>Will and Drew</span><span></span></div>
+      <div class="mrow"><span>Nick and Ty</span><span class="br">1 up</span></div>
+      <div class="mut">Decided on the 18th green.</div></div>
+    <div class="mt"><div class="lab">PM ALT SHOT</div>
+      <div class="mrow"><span>Cade and Will</span><span>Halved</span></div>
+      <div class="mrow"><span>Jake and Nick</span><span></span></div>
+      <div class="mut">Gold was 3 down with 5 to play.</div></div>
+  </div>
+
+  <h4 class="s" style="margin-top:8px">Match Awards</h4>
+  <div class="two">
+    <div class="lb g aw"><div class="lab">BIGGEST WIN</div><div class="num br">5 &amp; 4</div>
+      <div class="p"><div class="av">CB</div><div><b>Cade and Cam</b><span class="mut">AM Fourball</span></div></div></div>
+    <div class="lb g gl cold aw"><div class="lab">LONGEST DROUGHT</div><div class="num">14</div>
+      <div class="p"><div class="av">GM</div><div><b>Garrett</b><span class="mut">holes without a win</span></div></div></div>
+    <div class="lb g aw"><div class="lab">MOST HOLES WON</div><div class="num br">11</div>
+      <div class="p"><div class="av">NT</div><div><b>Nick</b><span class="mut">two matches</span></div></div></div>
+    <div class="lb g gl cold aw"><div class="lab">FEWEST HOLES WON</div><div class="num">2</div>
+      <div class="p"><div class="av">JK</div><div><b>Jake</b><span class="mut">two matches</span></div></div></div>
+  </div>
+
+  <h4 class="s">Streaks</h4>
+  <div class="two">
+    <div class="lb g aw"><div class="lab">BIRDIE STREAK</div><div class="num red">3</div>
+      <div class="p"><div class="av">CL</div><div><b>Cam</b><span class="mut">holes 12 to 14</span></div></div></div>
+    <div class="lb g gl cold aw"><div class="lab">BOGEY STREAK</div><div class="num">6</div>
+      <div class="p"><div class="av">TY</div><div><b>Ty</b><span class="mut">holes 2 to 7</span></div></div></div>
+  </div>
+
+  <h4 class="s">Pars Or Better</h4>
+  <div class="bar"><div class="pos">1</div><div class="av">CL</div><div class="body"><div class="nm"><span>Cam</span><span class="br">26 of 36</span></div><div class="track"><div class="fill" style="width:72%"></div></div></div></div>
+  <div class="bar"><div class="pos">2</div><div class="av">CB</div><div class="body"><div class="nm"><span>Cade</span><span class="br">24 of 36</span></div><div class="track"><div class="fill" style="width:67%"></div></div></div></div>
+  <div class="bar"><div class="pos">3</div><div class="av">WH</div><div class="body"><div class="nm"><span>Will</span><span class="br">21 of 36</span></div><div class="track"><div class="fill" style="width:58%"></div></div></div></div>
+  <div class="bar"><div class="pos">4</div><div class="av">NT</div><div class="body"><div class="nm"><span>Nick</span><span class="br">18 of 36</span></div><div class="track"><div class="fill" style="width:50%"></div></div></div></div>
+  <div class="bar"><div class="pos">5</div><div class="av">DR</div><div class="body"><div class="nm"><span>Drew</span><span class="br">17 of 36</span></div><div class="track"><div class="fill" style="width:47%"></div></div></div></div>
+  <div class="mut" style="padding:0 16px">and 3 more</div>
+
+  <h4 class="s">Standings</h4>
+  <div class="colh"><span>TODAY</span><span>TRIP</span></div>
+  <div class="lb g board">
+    <div class="brow"><div class="bp">1<small class="up">+2</small></div><div class="av">CL</div><div class="nm">Cam<small class="mut">Green</small></div><div class="col">+2</div><div class="col br">+5</div></div>
+    <div class="brow"><div class="bp">2<small class="dn">-1</small></div><div class="av">CB</div><div class="nm">Cade<small class="mut">Green</small></div><div class="col">+5</div><div class="col">+7</div></div>
+    <div class="brow"><div class="bp">3</div><div class="av">WH</div><div class="nm">Will<small class="mut">Green</small></div><div class="col">+6</div><div class="col">+11</div></div>
+    <div class="brow"><div class="bp">T4<small class="up">+3</small></div><div class="av">NT</div><div class="nm">Nick<small class="mut">Gold</small></div><div class="col">+4</div><div class="col">+14</div></div>
+    <div class="brow"><div class="bp">T4<small class="dn">-2</small></div><div class="av">DR</div><div class="nm">Drew<small class="mut">Green</small></div><div class="col">+9</div><div class="col">+14</div></div>
+    <div class="brow"><div class="bp">6</div><div class="av">JK</div><div class="nm">Jake<small class="mut">Gold</small></div><div class="col">+10</div><div class="col">+18</div></div>
+    <div class="brow"><div class="bp">7<small class="dn">-1</small></div><div class="av">TY</div><div class="nm">Ty<small class="mut">Gold</small></div><div class="col">+13</div><div class="col">+22</div></div>
+    <div class="brow"><div class="bp">8<small class="dn">-1</small></div><div class="av">GM</div><div class="nm">Garrett<small class="mut">Gold</small></div><div class="col">+25</div><div class="col">+25</div></div>
+  </div>
+
+  <div class="share">Share Day 2</div>
+</div></div>
+
+<div class="dw-notes">
+  <h3>What changed</h3>
+  <ul>
+    <li><b>Our boxes:</b> lifted off the page, lit top edge, thin gold line, shadow under, corner glow.</li>
+    <li><b>Good and bad side by side:</b> good on the left glows gold, bad on the right glows cool blue. Same idea as the Records page.</li>
+    <li><b>Small cards, five across</b> for the stat leaders, like Sleeper's Players Of The Week.</li>
+    <li><b>Match boxes</b> are the frosted glass from the Golf tab.</li>
+    <li><b>Gold bars</b> like Sleeper's Team Performance.</li>
+    <li><b>Standings</b> with the small +2 / -1 move under the place.</li>
+    <li><b>Drifting light</b> at the top, same as Trips.</li>
+  </ul>
+  <h3>Tell me in the terminal</h3>
+  <ul>
+    <li>Is the glow the right strength, or too much with this many boxes?</li>
+    <li>Is cool blue right for the bad side, or should it be something else?</li>
+    <li>Any section to add, drop or move?</li>
+  </ul>
+</div>
+</div>

@@ -7,7 +7,7 @@ import { setupForViewer } from "./savedTripSetup.ts";
 import { loadSavedTripSetup } from "./savedTripSetupServer.ts";
 import { getTripRoundScoring } from "./tripScoringServer.ts";
 import { getLeague } from "./leaguesServer.ts";
-import { spectatorLeague, spectatorTournament, spectatorTrip, tripLivePlace, type WatchView } from "./watchView.ts";
+import { spectatorLeague, spectatorTournament, spectatorTrip, tripLivePlace, watchRoundNumber, type WatchView } from "./watchView.ts";
 
 /**
  * Watch codes (supabase/watch_codes.sql): anyone with the code, signed in or not, gets a read-only view. The server
@@ -17,7 +17,7 @@ import { spectatorLeague, spectatorTournament, spectatorTrip, tripLivePlace, typ
 
 export type WatchLoad = { status: "ok"; view: WatchView } | { status: "missing" } | { status: "not_installed" } | { status: "failed" };
 
-export async function loadWatch(code: string, today = new Date().toISOString().slice(0, 10)): Promise<WatchLoad> {
+export async function loadWatch(code: string): Promise<WatchLoad> {
   const db = createSupabaseServiceRoleClient();
   const { data, error } = await db.rpc("find_watch_code", { p_code: code });
   if (error) {
@@ -27,14 +27,14 @@ export async function loadWatch(code: string, today = new Date().toISOString().s
   }
   const found = data as { kind: "tournament" | "trip" | "league"; id: string; organizer: string | null } | null;
   if (!found?.organizer) return { status: "missing" };
-  return viewFor({ kind: found.kind, id: found.id, organizer: found.organizer }, `watch-${code.toUpperCase().replace(/[^A-Z0-9]/g, "")}`, today);
+  return viewFor({ kind: found.kind, id: found.id, organizer: found.organizer }, `watch-${code.toUpperCase().replace(/[^A-Z0-9]/g, "")}`);
 }
 
 /**
  * The same stripped view by event id, for a signed-in viewer the caller already checked may see the event (the live
  * round sheet, project_specs.md "Live round profile", owner 2026-12-07). No watch code is involved or returned.
  */
-export async function loadEventView(kind: "trip" | "tourney" | "league", id: string, today = new Date().toISOString().slice(0, 10)): Promise<WatchLoad> {
+export async function loadEventView(kind: "trip" | "tourney" | "league", id: string): Promise<WatchLoad> {
   const db = createSupabaseServiceRoleClient();
   let organizer: string | null = null;
   if (kind === "trip") {
@@ -45,10 +45,31 @@ export async function loadEventView(kind: "trip" | "tourney" | "league", id: str
     organizer = (data as { organizer?: string | null } | null)?.organizer ?? null;
   }
   if (!organizer) return { status: "missing" };
-  return viewFor({ kind: kind === "tourney" ? "tournament" : kind, id, organizer }, `event-${kind}`, today);
+  return viewFor({ kind: kind === "tourney" ? "tournament" : kind, id, organizer }, `event-${kind}`);
 }
 
-async function viewFor(found: { kind: "tournament" | "trip" | "league"; id: string; organizer: string }, watchId: string, today: string): Promise<WatchLoad> {
+/**
+ * The trip's round numbers that are under way: the organizer turned the round on, or a group started or has a score
+ * (assignments_locked_at is stamped by the first hole entry). Two small reads; no scores are loaded to find out.
+ * A database without started_at (golf_trip_start_round.sql) is read on the first-score stamp alone. Never throws.
+ */
+async function activeRoundNumbers(tripId: string): Promise<number[]> {
+  const db = createSupabaseServiceRoleClient();
+  type Row = { assignments_locked_at: string | null; started_at?: string | null; golf_trip_rounds: { round_number: number } | { round_number: number }[] | null };
+  let { data, error } = await db.from("scoring_groups").select("assignments_locked_at, started_at, golf_trip_rounds(round_number)").eq("golf_trip_id", tripId);
+  if (error) ({ data, error } = await db.from("scoring_groups").select("assignments_locked_at, golf_trip_rounds(round_number)").eq("golf_trip_id", tripId) as unknown as { data: typeof data; error: typeof error });
+  if (error) { console.error("watch round pick failed:", error.message); return []; }
+  const played = ((data ?? []) as unknown as Row[]).flatMap((group) => {
+    const round = Array.isArray(group.golf_trip_rounds) ? group.golf_trip_rounds[0] : group.golf_trip_rounds;
+    return round && (group.assignments_locked_at || group.started_at) ? [round.round_number] : [];
+  });
+  // A round the organizer turned on for everyone (golf_trip_round_moments.sql) counts before its first group starts.
+  // A database without that column: the groups alone decide.
+  const on = await db.from("golf_trip_rounds").select("round_number").eq("golf_trip_id", tripId).not("turned_on_at", "is", null);
+  return [...played, ...(on.error ? [] : ((on.data ?? []) as { round_number: number }[]).map((r) => r.round_number))];
+}
+
+async function viewFor(found: { kind: "tournament" | "trip" | "league"; id: string; organizer: string }, watchId: string): Promise<WatchLoad> {
   const db = createSupabaseServiceRoleClient();
   if (found.kind === "tournament") {
     const result = await getCodeTournament(found.organizer, found.id);
@@ -68,9 +89,10 @@ async function viewFor(found: { kind: "tournament" | "trip" | "league"; id: stri
   if (!saved) return { status: "missing" };
   // Photos only where the player shows them publicly (an empty viewer id is nobody's own profile).
   const trip = { ...saved, members: await withMemberPhotos(saved.members, "") };
-  // Today's round, else the latest round already played; its saved groups and scores (read only, nothing is created).
-  const round = trip.rounds.find((r) => r.playDate === today) ?? [...trip.rounds].reverse().find((r) => r.playDate && r.playDate < today);
-  const scoring = round ? await getTripRoundScoring(found.organizer, found.id, round.roundNumber) : null;
+  // The latest round that has been started or has a score, else the first round (owner 2026-12-30: no clock; the page
+  // shows what the scores say). Its saved groups and scores (read only, nothing is created).
+  const roundNumber = watchRoundNumber(trip.rounds, await activeRoundNumbers(found.id));
+  const scoring = roundNumber !== null ? await getTripRoundScoring(found.organizer, found.id, roundNumber) : null;
   const setup = setupForViewer(await loadSavedTripSetup(trip), false);
   // The location only rides along for a Public trip (it's in the directory then): TV mode shows it under the name.
   return { status: "ok", view: { kind: "trip", trip: { ...spectatorTrip(trip, scoring === "failed" ? null : scoring, setup, watchId), place: tripLivePlace(saved.trip) } } };

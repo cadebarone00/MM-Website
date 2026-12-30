@@ -314,8 +314,9 @@ export function TeamsEditor({ values, write, saveWith, trip, readOnly, onDraftSw
   // The competition lock (Round Moments Step 5d): once its first counting round is turned on, the teams can't change.
   const compLocked = compLocks(values, basis, turnedOnRounds(trip)).team;
   return <>
-    <TeamNames values={values} write={write} trip={trip} readOnly={readOnly} teamType={team} />
-    {compLocked && !readOnly && <Text style={styles.muted}>The competition has started, so the teams are locked. Team names can still change.</Text>}
+    <TeamNames values={values} write={write} trip={trip} readOnly={readOnly || selectionRunning || compLocked || (values.teamSelection === "Manual" && teamsAreSaved(values))} teamType={team} />
+    {compLocked && !readOnly && <Text style={styles.muted}>The competition has started, so players, team names and colors are locked.</Text>}
+    {!compLocked && !selectionRunning && !readOnly && values.teamSelection === "Manual" && teamsAreSaved(values) && <Text style={styles.muted}>Unlock Teams to change players, team names or colors.</Text>}
     {selectionRunning && !readOnly && !compLocked && <Text style={styles.muted}>A match selection is running, so the teams are locked. Reset it in the Selection Room to change the teams.</Text>}
     <Teams values={values} write={write} saveWith={saveWith} trip={trip} readOnly={readOnly || selectionRunning || compLocked} teamType={team} onDraftSwitchConfirmed={onDraftSwitchConfirmed} />
   </>;
@@ -458,7 +459,7 @@ function TeamNames({ values, write, trip, readOnly, teamType }: { values: Record
         return <View key={i} style={styles.nameBox}>
           <TextInput value={names[i] ?? ""} editable={!readOnly} placeholder={`Team ${teamLetter(i)}`} placeholderTextColor={colors.searchFaint} maxLength={120} style={styles.input}
             accessibilityLabel={`Team ${teamLetter(i)} name`} onChangeText={(t) => typed(i, t)}
-            onEndEditing={() => write("teamNames", Array.from({ length: count }, (_, j) => (names[j] ?? "").trim()))} />
+            onEndEditing={() => { if (!readOnly) void write("teamNames", Array.from({ length: count }, (_, j) => (names[j] ?? "").trim())); }} />
           <Pressable accessibilityRole="button" accessibilityLabel={`Team ${teamLetter(i)} color: ${selected?.name ?? "Not set"}`} disabled={readOnly} onPress={() => setPickingColor(i)}
             style={[styles.colorButton, readOnly && styles.dim]}>
             <View style={[styles.colorSwatch, { backgroundColor: selected?.base ?? "transparent" }]} />
@@ -473,7 +474,7 @@ function TeamNames({ values, write, trip, readOnly, teamType }: { values: Record
           <View style={styles.colorPickerHead}><Text style={styles.colorPickerTitle}>Team {pickingColor === null ? "" : teamLetter(pickingColor)} color</Text><SheetClose onPress={() => setPickingColor(null)} /></View>
           <View style={styles.colorGrid}>{TEAM_COLORS.map((color) => <Pressable key={color.id} accessibilityRole="button" accessibilityLabel={color.name}
             accessibilityState={{ selected: pickingColor !== null && (teamColors[pickingColor] ?? (pickingColor === 0 ? "maroon" : pickingColor === 1 ? "white" : null)) === color.id }}
-            onPress={() => { if (pickingColor === null) return; const next = [...teamColors]; while (next.length <= pickingColor) next.push(null); next[pickingColor] = color.id; void write("teamColors", next); setPickingColor(null); }}
+            onPress={() => { if (readOnly || pickingColor === null) return; const next = [...teamColors]; while (next.length <= pickingColor) next.push(null); next[pickingColor] = color.id; void write("teamColors", next); setPickingColor(null); }}
             style={[styles.colorChoice, { backgroundColor: color.base }]}><Text style={[styles.colorChoiceText, { color: color.text }]}>{color.name}</Text></Pressable>)}</View>
         </View>
       </View>

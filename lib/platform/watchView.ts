@@ -68,6 +68,18 @@ export function spectatorLeague(league: League, watchId: string): League {
  * A golf trip for spectators: only accepted players (name and the photo they show publicly), the rounds and courses,
  * the competition settings and one round's scores. `watchId` stands in for the trip id.
  */
+/**
+ * Which round a watcher sees (owner 2026-12-30: no clock, the page is a picture of the scores). `active` = the round
+ * numbers that have a started group or a score in. The highest of those; when nothing has started, the trip's first
+ * round (its groups and tee times). null = the trip has no rounds.
+ */
+export function watchRoundNumber(rounds: { roundNumber: number }[], active: number[]): number | null {
+  const numbers = rounds.map((r) => r.roundNumber);
+  if (!numbers.length) return null;
+  const played = active.filter((n) => numbers.includes(n));
+  return played.length ? Math.max(...played) : Math.min(...numbers);
+}
+
 export function spectatorTrip(trip: SavedGolfTrip, scoring: TripRoundScoring | null, setup: TripSetupSnapshot, watchId: string): SpectatorTrip {
   const accepted = trip.members.filter((m) => m.invitationStatus === "accepted" && m.profileId);
   const ids = new Map<string, string>(accepted.map((m, i) => [m.profileId as string, `p${i + 1}`]));

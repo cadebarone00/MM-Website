@@ -80,6 +80,8 @@ import { useTripPlans } from "~/lib/useTripPlans.ts";
 import { TeamDragArea, TeamDragScrollView } from "~/components/trips/TeamDrag.tsx";
 import { editTeam, lockTeams, placeOnTeam } from "~/lib/placeOnTeam.ts";
 import { canPlaceOnTeam } from "@/lib/platform/teamsSaved";
+import { compLocks } from "@/lib/platform/competitionLock";
+import { runningBoxIds } from "@/lib/platform/matchSelectionBoxes";
 import { useTripRoleMenu } from "~/lib/useTripRoleMenu.ts";
 import { sideGamesOn } from "@/lib/platform/tripSideGames";
 import { showToast } from "~/components/Toast.tsx";
@@ -398,6 +400,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
     </SafeAreaView></TripModContext.Provider>;
   }
 
+  const teamsInPlay = !!live && (runningBoxIds(live.setupSnapshot.values).length > 0 || compLocks(live.setupSnapshot.values, live.setupSnapshot.basis, live.savedTrip.rounds.filter((round) => !!round.turnedOnAt).map((round) => round.roundNumber)).team);
   return (
     <TripModContext.Provider value={maroonMod}><SafeAreaView style={[styles.page, maroonMod && { backgroundColor: maroonMastersColors.page }]} edges={["top"]} {...menuSwipe}>
       {live && <NoSwipeBack onBack={() => setMenuOpen(true)} />}
@@ -457,9 +460,9 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
             onOpenItinerary={() => setTab("Itinerary")}
             onOpenFlights={() => setFlightsOpen(true)} onSettings={settings} onMatchSettings={matchSettings}
             onRoom={(which, roundKey) => { setSelectionRound(roundKey ?? null); setRoom(which); }} onOpenLive={() => setTab("Golf")} roleActionsFor={holdActionsFor}
-            onPlace={live && canPlaceOnTeam(live.setupSnapshot.values as Record<string, unknown>) ? async (name, team) => teamSaved(await placeOnTeam(live.savedTrip, name, team, coCaptains)) : undefined}
-            onEditTeam={live ? async (team, edit) => teamSaved(await editTeam(live.savedTrip.trip.id, team, edit)) : undefined}
-            onLockTeams={live ? async (lock) => teamSaved(await lockTeams(live.savedTrip, lock)) : undefined}
+            onPlace={live && !teamsInPlay && canPlaceOnTeam(live.setupSnapshot.values as Record<string, unknown>) ? async (name, team) => teamSaved(await placeOnTeam(live.savedTrip, name, team, coCaptains)) : undefined}
+            onEditTeam={live && !teamsInPlay ? async (team, edit) => teamSaved(await editTeam(live.savedTrip.trip.id, team, edit)) : undefined}
+            onLockTeams={live && !teamsInPlay ? async (lock) => teamSaved(await lockTeams(live.savedTrip, lock)) : undefined}
             startRound={startView?.round ?? null} startRoundReady={!!startView?.ready && (startView.turnedOn || runsRounds) && !myGroupStarted} onStartRound={startView ? () => setStartOpen(true) : undefined}
             suspended={todayScoring?.delay ? delayLabel(todayScoring.delay) : null}
             liveSettings={runsRounds && todayScoring && !(todayScoring.groups.length > 0 && todayScoring.groups.every((g) => g.players.every((p) => !!p.submittedAt)))
@@ -526,7 +529,8 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
         {/* Until the group starts, Start Round is available in Trip Home's MOM box. */}
         {live.scoring && live.scoring.profileId === live.viewer.profileId && (myGroupStarted
           ? <TripScoringSheet onVisibilityChange={onScoringVisible} key={`${live.scoring.scoring.roundId}:${live.viewer.profileId}`} tripId={id} profileId={live.viewer.profileId} initial={live.scoring.scoring} initialCorrections={live.scoring.corrections} openAtStart={openFor === live.scoring.scoring.roundId} openSignal={scorecardOpens} onSubmitted={(roundId) => void cardSubmitted(roundId)} match={view?.match ?? null} sideGames={sideGamesOn(live.setupSnapshot.values as Record<string, unknown>, tripSchedule(live.setupSnapshot.values as Record<string, unknown>, live.setupSnapshot.basis).slots.find((slot) => slot.number === live.scoring!.scoring.roundNumber)?.key ?? null)}
-            statsOn={roundStatsOn(live.setupSnapshot.values as Record<string, unknown>, live.scoring.scoring.roundNumber)} press={pressMatches} />
+            statsOn={roundStatsOn(live.setupSnapshot.values as Record<string, unknown>, live.scoring.scoring.roundNumber)} press={pressMatches}
+            withdrawn={(live.savedTrip?.withdrawals ?? []).map((w) => w.profileId)} />
           : null)}
         {startOpen && startView && <TripStartRound photoOf={(profileId) => live?.savedTrip.members.find((m) => m.profileId === profileId)?.avatarUrl} view={startView} tripId={id} onClose={() => setStartOpen(false)}
           runsRounds={runsRounds}

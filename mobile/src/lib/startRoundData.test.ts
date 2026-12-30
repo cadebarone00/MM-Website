@@ -68,6 +68,7 @@ test("the group (owner 2026-12-12): Scorekeeper on top, Individual puts me last,
 test("starting hole: 10 on a back nine or an 18 started on 10", () => {
   assert.equal(playStartRoundData({ setup: setup({ holes: "back" }), me }).me.hole, "10");
   assert.equal(playStartRoundData({ setup: setup({ startHole: 10 }), me }).me.hole, "10");
+  assert.equal(playStartRoundData({ setup: setup({ startHole: 7 }), me }).me.hole, "7"); // a Shotgun hole (owner 2026-12-30)
   assert.equal(playStartRoundData({ setup: setup({ holes: "front" }), me }).snapshot.chips[1], "Front 9");
 });
 

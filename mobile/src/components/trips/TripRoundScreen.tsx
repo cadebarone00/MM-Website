@@ -25,6 +25,9 @@ import { tripSchedule, type ScheduleSlot } from "@/lib/platform/tripScheduleView
 import type { TripRoundScoring } from "@/lib/platform/tripScoring";
 import { SearchBar, SearchNote, SearchProblem, SearchRow } from "~/components/Search.tsx";
 import { WizardNote } from "~/components/setup/Wizard.tsx";
+import { ShotgunHolePicker } from "~/components/setup/ShotgunHolePicker.tsx";
+import { startChoiceOf, startHoleNote } from "~/lib/startHoleChoice.ts";
+import { validStartHole } from "@/lib/platform/personalRound";
 import { PAIR_FORMATS, RoundFormat, RoundUnlock, StartGroups } from "./TripSetupEditors.tsx";
 import { stablefordMixError } from "@/lib/platform/countingScores";
 import { useDragToClose } from "~/components/dragToClose.ts";
@@ -90,7 +93,9 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
   const [parsSaved, setParsSaved] = useState(false); // the round already has confirmed pars, unchanged
   const [editPars, setEditPars] = useState(false);
   const [cardMissing, setCardMissing] = useState(false); // the picked course loaded, and it has no 18-hole scorecard on file
-  const [startHole, setStartHole] = useState<1 | 10>(key && (values.roundStartHoles as Record<string, number> | undefined)?.[key] === 10 ? 10 : 1);
+  // Hole 1, Hole 10 or a Shotgun hole (any hole, owner 2026-12-30).
+  const [startHole, setStartHole] = useState<number>(() => { const saved = key ? (values.roundStartHoles as Record<string, number> | undefined)?.[key] : undefined; return validStartHole(saved) ? saved : 1; });
+  const [shotgunOpen, setShotgunOpen] = useState(false);
   const [teeTimes, setTeeTimes] = useState<string[]>(slot?.teeTimes ?? []);
   // The round's team comp is changed right here on the Comp tab and saved with the round (owner 2026-12-16, replacing the
   // 2026-11-30 "only in Trip Settings → Team Competition"). A new round still saves with a format so it's ready.
@@ -426,6 +431,12 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
             <View style={styles.rowText}><Text style={styles.rowTitle}>Hole {h}</Text>{h === 10 && <Text style={styles.rowSub}>Play 10 through 18, then 1 through 9</Text>}</View>
             {startHole === h && <SymbolView name="checkmark" size={16} weight="semibold" tintColor={colors.gold} />}
           </Pressable>)}
+          <Pressable accessibilityRole="radio" accessibilityState={{ checked: startChoiceOf(startHole) === "shotgun" }} onPress={() => setShotgunOpen(true)} style={({ pressed }) => [styles.option, startChoiceOf(startHole) === "shotgun" && styles.optionOn, pressed && styles.pressed]}>
+            <View style={styles.rowText}><Text style={styles.rowTitle}>{startChoiceOf(startHole) === "shotgun" ? `Shotgun, Hole ${startHole}` : "Shotgun"}</Text>
+              <Text style={styles.rowSub}>{startChoiceOf(startHole) === "shotgun" ? startHoleNote(startHole)?.replace("You'll play", "Play").replace(/\.$/, "") : "Pick any hole to start on"}</Text></View>
+            {startChoiceOf(startHole) === "shotgun" && <SymbolView name="checkmark" size={16} weight="semibold" tintColor={colors.gold} />}
+          </Pressable>
+          <ShotgunHolePicker visible={shotgunOpen} hole={startHole} onClose={() => setShotgunOpen(false)} onDone={(hole) => { setStartHole(hole); setShotgunOpen(false); }} />
         </ScrollView>
       </Modal>}
       {sheet === "scorecard" && course && <ScorecardSheet course={courseDisplayName(course.name)} tee={tee} pars={pars} yards={tee ? yards[tee] ?? null : null} confirmed={parsSaved}

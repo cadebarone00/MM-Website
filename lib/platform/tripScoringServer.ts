@@ -3,7 +3,7 @@ import { getCurrentProfile } from "@/lib/profile/currentProfile";
 import type { SavedGolfTrip } from "./golfTripCreate.ts";
 import { submitResultFromJson } from "./tripSubmission.ts";
 import { correctionsFromJson, tripCorrectionListFromJson, type TripCorrectionList, type TripCorrections } from "./tripCorrections.ts";
-import { groupStarted, myRoundState, myRoundToday, myScoringToday, opResultsFromJson, parsReady, todaysTripRounds, tripGroupsPayload, tripScoringFromJson, withTeeTimes, type HoleEntryInput, type HoleOpInput, type TripRoundScoring } from "./tripScoring.ts";
+import { groupFollowsRoundStart, groupStarted, myRoundState, myRoundToday, myScoringToday, opResultsFromJson, parsReady, todaysTripRounds, tripGroupsPayload, tripScoringFromJson, withTeeTimes, type HoleEntryInput, type HoleOpInput, type TripRoundScoring } from "./tripScoring.ts";
 import { loadSavedTripSetup } from "./savedTripSetupServer";
 import { roundSlotKeys } from "./tripRoundPars.ts";
 import { setGroupStartHole } from "./tripRoundParsServer";
@@ -71,9 +71,10 @@ async function openTripRound(trip: SavedGolfTrip, roundNumber: number, profileId
 }
 
 /**
- * Golf Schedule → a round → Starting hole (setting `roundStartHoles`, 1 or 10): the round's groups tee off there. Only
- * groups still on hole 1 or 10 that haven't started or scored follow it (a shotgun hole the organizer set per group in
- * Round pars stays). Saved as the organizer, the only one allowed to set start holes. Never throws.
+ * Golf Schedule → a round → Starting hole (setting `roundStartHoles`: 1, 10 or a Shotgun hole, 1 to 18): the round's
+ * groups tee off there. Every group that hasn't started or scored follows it (owner 2026-12-30), so a hole set per group
+ * in Round pars is replaced by the round's choice until that group starts. Saved as the organizer, the only one allowed
+ * to set start holes. Never throws.
  */
 async function withRoundStartHole(trip: SavedGolfTrip, scoring: TripRoundScoring): Promise<TripRoundScoring> {
   try {
@@ -81,12 +82,12 @@ async function withRoundStartHole(trip: SavedGolfTrip, scoring: TripRoundScoring
     const key = roundSlotKeys(setup.basis, setup.values as Record<string, unknown>)[scoring.roundNumber - 1];
     const hole = key ? (setup.values.roundStartHoles as Record<string, number> | undefined)?.[key] : undefined;
     const organizer = trip.members.find((m) => m.role === "organizer" && m.invitationStatus === "accepted")?.profileId;
-    if ((hole !== 1 && hole !== 10) || !organizer) return scoring;
+    if (hole === undefined || !organizer) return scoring;
     const scoredPlayers = new Set(scoring.entries.map((e) => e.scoredProfileId));
     const groups = await Promise.all(scoring.groups.map(async (g) => {
       const now = g.startHole ?? 1;
       const scored = g.players.some((p) => scoredPlayers.has(p.profileId));
-      if (now === hole || (now !== 1 && now !== 10) || groupStarted(g) || scored) return g;
+      if (!groupFollowsRoundStart({ groupHole: now, roundHole: hole, started: groupStarted(g), scored })) return g;
       return (await setGroupStartHole(organizer, trip.trip.id, g.id, hole)) === true ? { ...g, startHole: hole } : g;
     }));
     return { ...scoring, groups };

@@ -1,6 +1,7 @@
 import type { HolePenalties, ShotResult } from "@/lib/platform/playerRounds";
 import type { HoleInput } from "@/lib/platform/roundGames";
 import type { MyStats } from "./useRoundScoring.ts";
+import { puttsFit, puttsMisfitMessage } from "@/lib/platform/stats/hole";
 
 /**
  * Submit Hole (owner 2026-12-29): what I tap on a hole stays on my screen (a draft) until I press Submit Hole. Every
@@ -32,6 +33,12 @@ export function holeToSubmit(people: { key: string; strokes: (number | null)[] }
   }
   return { strokes, changed, stats: draft?.stats ? withHoleStats(myStats, hole, draft.stats) : myStats, statsChanged: !!draft?.stats };
 }
+
+/**
+ * Putts must be lower than the score (owner 2026-12-30, Stats truth S2): the words that stop Submit Hole when they
+ * aren't ("Score 2 and Putts 2 do not align"), or null when the hole is fine or has no putts in. Never corrected quietly.
+ */
+export const puttsStop = (strokes: number, putts: number | null): string | null => (putts === null || puttsFit(strokes, putts) ? null : puttsMisfitMessage(strokes, putts));
 
 /** The bottom button on a hole: Round Summary on the last hole of play (it saves the hole, then opens the summary), Submit Hole on every other. */
 export const holeButton = (order: number[], hole: number): "Round Summary" | "Submit Hole" => (hole === order[order.length - 1] ? "Round Summary" : "Submit Hole");

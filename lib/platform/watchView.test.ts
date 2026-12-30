@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spectatorTournament, spectatorTrip } from "./watchView.ts";
+import { spectatorTournament, spectatorTrip, watchRoundNumber } from "./watchView.ts";
 import type { CodeTournament } from "./codeTournaments.ts";
 import type { SavedGolfTrip } from "./golfTripCreate.ts";
 
@@ -61,4 +61,14 @@ test("a watched league keeps names, handicaps, groups and scores but no ids, joi
   assert.equal(shown.organizer, "");
   assert.equal(shown.id, "watch-W4K9PZ");
   assert.equal("watchCode" in shown, false, "the share code itself isn't sent back");
+});
+
+test("the watched round is picked by what's been played, never by the clock (owner 2026-12-30)", () => {
+  const rounds = [1, 2, 3].map((roundNumber) => ({ roundNumber }));
+  assert.equal(watchRoundNumber(rounds, [1, 2]), 2);
+  assert.equal(watchRoundNumber(rounds, [2, 1, 2]), 2);
+  assert.equal(watchRoundNumber(rounds, []), 1); // nothing started: the first round's groups and tee times
+  assert.equal(watchRoundNumber(rounds, [9]), 1); // a stray number is ignored
+  assert.equal(watchRoundNumber([{ roundNumber: 2 }, { roundNumber: 4 }], []), 2);
+  assert.equal(watchRoundNumber([], [1]), null);
 });

@@ -21,7 +21,8 @@ const input = (latest: Record<string, unknown>, over: Partial<RoundSaveInput> = 
 
 test("a new round lands in the day's next slot with the app's starting settings", () => {
   const d = roundSaveDefaults(values, null, 12);
-  assert.deepEqual(d, { comp: defaultRoundComp(12), inComp: true, skins: false, drive: sideGameOnRound(values, "drive", null), pin: sideGameOnRound(values, "pin", null) });
+  // inIndi: "Counts for Individual" starts on (owner 2026-12-29).
+  assert.deepEqual(d, { inIndi: true, comp: defaultRoundComp(12), inComp: true, skins: false, drive: sideGameOnRound(values, "drive", null), pin: sideGameOnRound(values, "pin", null) });
   const out = roundSavePatch(values, basis, { key: null, day: 1, course: { ref: "123", name: " Indian Wells ", place: "Indian Wells, CA", par: 72 }, tee: "Blue", teeFacts: { rating: 71, slope: 128 }, teeTimes: ["13:00"], startHole: 10, competitive: true, players: 12, ...d })!;
   assert.equal(out.key, "1-0");
   assert.deepEqual(out.patch.roundsPerDay, { 0: 1, 1: 1, 2: 0 });

@@ -100,6 +100,9 @@ test("runningBoxIds: started and not every round confirmed", () => {
 
 test("matchSelectionLockError: a started box keeps its rounds, method, type and first team, and can't be deleted", () => {
   const before = startedSetup();
+  assert.match(matchSelectionLockError(before, { ...before, teamNames: ["New", "Names"] }) ?? "", /teams are locked/);
+  assert.match(matchSelectionLockError(before, { ...before, teamColors: ["green", "white"] }) ?? "", /teams are locked/);
+  assert.match(matchSelectionLockError({ ...before, teamsSaved: true }, { ...before, teamsSaved: false }) ?? "", /teams are locked/);
   const withB1 = (patch: Partial<MatchSelectionBox>) => ({ ...before, matchSelectionBoxes: [box({ firstTeam: 0, ...patch }), box({ id: "b2", rounds: ["2-0"] })] });
   assert.equal(matchSelectionLockError(before, before), null);
   // Day, time and timers can still change.

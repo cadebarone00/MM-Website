@@ -76,8 +76,9 @@ const nestedChecks: Record<string, (value: unknown) => boolean> = {
   endedEarly: value => mapOf(value, item => typeof item === "boolean"),
   // Stats per round (owner 2026-12-09): round number → false (stats off); a round not listed has stats.
   roundStats: value => mapOf(value, item => item === false),
-  // Golf Schedule → a round → Starting hole (2026-11-29): the whole round tees off on 1 or 10 (shotgun stays per group).
-  roundStartHoles: value => mapOf(value, item => item === 1 || item === 10),
+  // Golf Schedule → a round → Starting hole (2026-11-29): the whole round tees off there. Any hole 1 to 18 (owner
+  // 2026-12-30: Hole 1, Hole 10 or a Shotgun hole).
+  roundStartHoles: value => mapOf(value, item => int(item, 1, 18)),
   skinsPlayers: value => mapOf(value, item => setOf(item, player => int(player, 0, MAX_TRIP_PLAYERS - 1))),
   compFormats: value => mapOf(value, roundFormat),
   matchSelections: value => mapOf(value, matchChoice), allRoundsMatch: matchChoice,

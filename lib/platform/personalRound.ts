@@ -67,8 +67,8 @@ export interface PersonalRoundSetup {
   playerOrder?: string[];
   /** Side games, each with the $ its winner collects from every other player (lib/platform/sideGames.ts). */
   sideGames?: SideGames;
-  /** 18 holes only: start on hole 10 and go around (10→18, then 1→9). Missing = hole 1 (older rounds). */
-  startHole?: 1 | 10;
+  /** 18 holes only: the hole the round starts on, 1 to 18, going around from there (10→18, then 1→9). Missing = hole 1 (older rounds). */
+  startHole?: number;
   /** Home / Away / Competition (Round Setup, owner 2026-12-06): saved on every player's round. Missing = not picked (older rounds). */
   scoreType?: ScoreType;
   /** Attest pairs (profile ids): two people who attest each other; Everyone rounds only (lib/platform/playAttest.ts). */
@@ -98,11 +98,17 @@ export function roundStats(setup: Pick<PersonalRoundSetup, "stats" | "statsTrack
   return setup.stats ? setup.statsTracked ?? ALL_STATS : NO_STATS;
 }
 
-/** Hole indexes in the order they're played: 18 holes from 10 = 10→18 then 1→9; anything else in number order. */
+/** A starting hole a round can tee off on: a whole number 1 to 18 (1, 10, or a shotgun hole; owner 2026-12-30). */
+export const validStartHole = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 18;
+
+/**
+ * Hole indexes in the order they're played. 18 holes from hole N = N→18, then 1→N-1 (10 = the back nine first; any
+ * other hole = a shotgun start). A 9-hole round, or a start hole that isn't 1 to 18, plays in number order.
+ */
 export function playOrder(range: [number, number], startHole: number | undefined): number[] {
   const holes = Array.from({ length: range[1] - range[0] }, (_, i) => range[0] + i);
-  if (startHole !== 10 || range[0] !== 0 || range[1] !== 18) return holes;
-  return [...holes.slice(9), ...holes.slice(0, 9)];
+  if (!validStartHole(startHole) || range[0] !== 0 || range[1] !== 18) return holes;
+  return [...holes.slice(startHole - 1), ...holes.slice(0, startHole - 1)];
 }
 
 /** A 9-hole course: only "front" (holes 1–9) can be played on it. */

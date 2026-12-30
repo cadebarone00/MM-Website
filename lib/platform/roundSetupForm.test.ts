@@ -188,3 +188,11 @@ test("gameConfigFrom / gameFormOf: the options panel builds a whole game and rea
   assert.deepEqual(nassau.nassauStakes, [5, 5, 10]);
   assert.deepEqual(gameFormOf(nassau, 2).nassau, ["5", "5", "10"]);
 });
+
+test("a Shotgun start hole is saved on an 18-hole round only (owner 2026-12-30)", () => {
+  assert.equal(buildRoundSetup(form({ startHole: 7 })).setup?.startHole, 7);
+  assert.equal(buildRoundSetup(form({ startHole: 10 })).setup?.startHole, 10);
+  assert.equal(buildRoundSetup(form({ startHole: 1 })).setup?.startHole, undefined);
+  assert.equal(buildRoundSetup(form({ startHole: 19 })).setup?.startHole, undefined);
+  assert.equal(buildRoundSetup(form({ holes: "front", startHole: 7 })).setup?.startHole, undefined);
+});

@@ -1,4 +1,5 @@
 import { scorePressRound } from "../games/pressRound.ts";
+import { playOrder as holeOrder } from "./personalRound.ts";
 import type { PressResult } from "../games/pressMatch.ts";
 
 /**
@@ -40,9 +41,9 @@ export interface PressRun {
 
 const HOLES = 18;
 
+/** Hole numbers (1 to 18) in playing order from a start hole: the one shared order (personalRound.playOrder). */
 export function playOrder(startHole = 1): number[] {
-  const start = Number.isInteger(startHole) && startHole >= 1 && startHole <= HOLES ? startHole : 1;
-  return Array.from({ length: HOLES }, (_, n) => (start + n - 1) % HOLES + 1);
+  return holeOrder([0, HOLES], startHole).map((index) => index + 1);
 }
 
 /** Scores one Press match as far as it can go (stops at a missing score or a choice still to make). */

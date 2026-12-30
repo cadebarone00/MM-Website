@@ -22,7 +22,8 @@ export type RoundSaveInput = {
   /** Rating and slope looked up for `tee` this time, if any. */
   teeFacts?: { rating?: number | null; slope?: number | null; yards?: number | null };
   teeTimes: string[];
-  startHole: 1 | 10;
+  /** 1 to 18 (Hole 1, Hole 10 or a Shotgun hole). */
+  startHole: number;
   /** The trip has an individual or team competition. */
   competitive: boolean;
   /** Accepted players, for a new round's default format. */

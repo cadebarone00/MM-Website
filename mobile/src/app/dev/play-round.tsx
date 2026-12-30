@@ -7,7 +7,7 @@ import { SimButton, SimRow, SimulatorShell } from "~/components/dev/SimulatorShe
 import { PhoneRoundScreen, SharedRoundScreen } from "~/app/rounds/[id].tsx";
 import { NewRoundPage } from "~/app/rounds/new.tsx";
 import { useAuth } from "~/lib/auth.tsx";
-import { SIM_ROUND_ID, setMockPartnerOff, startMockScoring, startMockSharedRound, stopMockScoring } from "~/lib/mockScoringServer.ts";
+import { PARTNER_NOT_IN, SIM_ROUND_ID, setMockPartnerOff, startMockScoring, startMockSharedRound, stopMockScoring } from "~/lib/mockScoringServer.ts";
 import { SAMPLE_SCORING_COURSE, sampleStats, sampleStrokes, type SampleStart } from "~/lib/scoringSamples.ts";
 import { emptyStats } from "~/lib/useRoundScoring.ts";
 
@@ -46,13 +46,15 @@ export default function PlayRoundSimulator() {
   const [start, setStart] = useState<SampleStart>("empty");
   const [saveFails, setSaveFails] = useState(false);
   const [friend, setFriend] = useState(true);
-  const [partnerOff, setPartnerOff] = useState(false);
+  // 0 = Cam's copy matches, 4 = hole 4 is one off, PARTNER_NOT_IN = Cam hasn't written mine down.
+  const [partnerCopy, setPartnerCopy] = useState<number>(0);
+  const partnerOff = partnerCopy === 0 ? null : partnerCopy;
   const [seed, setSeed] = useState(1);
   // The setup made on the simulator's setup pages (Start Round), used by the round until a pick changes.
   const [fromSetup, setFromSetup] = useState<PersonalRoundSetup | null>(null);
   useEffect(() => { startMockScoring({ saveFails }); }, [saveFails]);
   useEffect(() => () => stopMockScoring(), []);
-  useEffect(() => { setMockPartnerOff(partnerOff ? 4 : null); }, [partnerOff]);
+  useEffect(() => { setMockPartnerOff(partnerOff); }, [partnerOff]);
   const withFriends = !!fromSetup?.players?.length;
   const sim = useMemo(() => {
     const course = SAMPLE_SCORING_COURSE;
@@ -71,7 +73,7 @@ export default function PlayRoundSimulator() {
     if (setup.players?.length) {
       // I already started from the Start Round page on the setup pages, like the real Start Round.
       void AsyncStorage.setItem(`balata-start-round:${SIM_ROUND_ID}:${me}`, "1").catch(() => {});
-      startMockSharedRound(pretendRound(setup, me), me, partnerOff ? 4 : null);
+      startMockSharedRound(pretendRound(setup, me), me, partnerOff);
     } else startMockSharedRound(null, me, null);
     setFromSetup(setup);
     setSeed((n) => n + 1);
@@ -83,7 +85,8 @@ export default function PlayRoundSimulator() {
       <>
         <SimRow label="Screen" items={SCREENS} value={screen} onChange={(v) => { setFromSetup(null); setScreen(v); }} />
         <SimRow label="Friend" items={[[true, "Cam (to attest)"], [false, "None"]]} value={friend} onChange={(v) => { setFromSetup(null); setFriend(v); setSeed((n) => n + 1); }} />
-        <SimRow label="Partner's copy" items={[[false, "Matches"], [true, "Hole 4 off"]]} value={partnerOff} onChange={setPartnerOff} />
+        {/* The round sheet's green / red / grey (owner 2026-12-30): green when it matches, red on hole 4, grey while Cam isn't in. Save → Fails shows "not sent". */}
+        <SimRow label="Partner's copy" items={[[0, "Matches"], [4, "Hole 4 off"], [PARTNER_NOT_IN, "Not in yet"]]} value={partnerCopy} onChange={setPartnerCopy} />
         <SimRow label="Stats" items={[[false, "Off"], [true, "On"]]} value={stats} onChange={pickRound(setStats)} />
         <SimRow label="Holes" items={HOLES} value={holes} onChange={pickRound(setHoles)} />
         <SimRow label="Start at" items={STARTS} value={start} onChange={pickRound(setStart)} />

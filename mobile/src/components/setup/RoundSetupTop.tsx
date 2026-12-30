@@ -14,6 +14,8 @@ import { ScrollView } from "~/components/ScrollView.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { GlassBacking, useGlass } from "~/components/Glass.tsx";
 import { WizardChoices, WizardNote } from "~/components/setup/Wizard.tsx";
+import { ShotgunHolePicker } from "~/components/setup/ShotgunHolePicker.tsx";
+import { startChoiceOf, startHoleNote } from "~/lib/startHoleChoice.ts";
 import { colors, fonts, gutter, radius, withAlpha } from "~/lib/theme.ts";
 
 /**
@@ -168,7 +170,7 @@ function teeLine(course: ScoringCourse, tee: ScoringCourse["tees"][number] | und
   return [`Par ${par}`, tee?.yards ? `${tee.yards.toLocaleString()} yds` : null, tee?.rating ?? null, tee?.slope ?? null].filter((x) => x !== null).join(" / ");
 }
 
-const holesTitle = (holes: HolesChoice, startHole?: 1 | 10) =>
+const holesTitle = (holes: HolesChoice, startHole?: number) =>
   holes === "18" ? (startHole ? `18 Holes | Starting Hole ${startHole}` : "18 Holes") : holes === "front" ? "Front 9" : "Back 9";
 
 /**
@@ -180,11 +182,12 @@ export function RoundSetupTop({ date, onDate, picked, onCourse, course, teeIndex
   date: Date; onDate: (date: Date) => void;
   picked: { name: string; place?: string } | null; onCourse: () => void;
   course: ScoringCourse | null; teeIndex: number | null; onTee: (index: number) => void; customTee?: ReactNode;
-  holes: HolesChoice; onHoles: (holes: HolesChoice) => void; startHole?: 1 | 10; onStartHole?: (start: 1 | 10) => void;
+  holes: HolesChoice; onHoles: (holes: HolesChoice) => void; startHole?: number; onStartHole?: (start: number) => void;
   /** Under the course row (loading / no scorecard notes). */
   children?: ReactNode;
 }) {
   const [sheet, setSheet] = useState<null | "tee" | "holes">(null);
+  const [shotgun, setShotgun] = useState(false);
   const tee = course && teeIndex !== null ? course.tees[teeIndex] : undefined;
   return (
     <View>
@@ -213,8 +216,11 @@ export function RoundSetupTop({ date, onDate, picked, onCourse, course, teeIndex
           {holes === "18" && onStartHole && (
             <>
               <Text style={styles.sheetLabel}>Starting Hole</Text>
-              <WizardChoices hideLabel label="Starting Hole" value={startHole ?? 1} options={[[1, "Hole 1"], [10, "Hole 10"]]} onChange={onStartHole} />
-              {startHole === 10 && <WizardNote>You&apos;ll play 10 through 18, then 1 through 9.</WizardNote>}
+              <WizardChoices hideLabel label="Starting Hole" value={startChoiceOf(startHole)}
+                options={[["1", "Hole 1"], ["10", "Hole 10"], ["shotgun", startChoiceOf(startHole) === "shotgun" ? `Shotgun ${startHole}` : "Shotgun"]]}
+                onChange={(choice) => { if (choice === "shotgun") setShotgun(true); else onStartHole(choice === "10" ? 10 : 1); }} />
+              {startHoleNote(startHole) && <WizardNote>{startHoleNote(startHole)}</WizardNote>}
+              <ShotgunHolePicker visible={shotgun} hole={startHole} onClose={() => setShotgun(false)} onDone={(hole) => { onStartHole(hole); setShotgun(false); }} />
             </>
           )}
         </SetupSheet>

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { holeButton, holeStatsOf, holeToSubmit, holesToFinish, skippedHoles, withHoleStats } from "./holeSubmit.ts";
+import { puttsStop, holeButton, holeStatsOf, holeToSubmit, holesToFinish, skippedHoles, withHoleStats } from "./holeSubmit.ts";
 
 const blank = <T,>() => Array.from({ length: 18 }, () => null as T | null);
 const noStats = () => ({ putts: blank<number>(), fairways: blank<"center">(), greens: blank<"center">(), penalties: blank<{ fairway: boolean; green: boolean }>() });
@@ -76,4 +76,12 @@ test("the summary lists the hole I'm on and the ones behind me, never the ones a
   assert.deepEqual(holesToFinish(from1, has(from1), has(from1), 17), []);
   // Looking back at hole 2 after scoring through 6: still everything up to 6.
   assert.deepEqual(holesToFinish(from1, has([0, 1, 2, 3, 5]), has([0, 1, 2, 3, 5]), 1), [4]);
+});
+
+test("puttsStop: putts equal to or above the score stop the hole (owner 2026-12-30)", () => {
+  assert.equal(puttsStop(4, 2), null);
+  assert.equal(puttsStop(4, null), null);
+  assert.equal(puttsStop(1, 0), null); // hole in one
+  assert.match(puttsStop(2, 2) ?? "", /Score 2 and Putts 2/);
+  assert.match(puttsStop(3, 4) ?? "", /Score 3 and Putts 4/);
 });

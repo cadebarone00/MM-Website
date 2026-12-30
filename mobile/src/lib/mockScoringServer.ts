@@ -33,7 +33,9 @@ export function stopMockScoring(): void { sim = null; shared = null; gps = null;
 export function startMockSharedRound(round: SharedRound | null, me: string, partnerOffHole: number | null): void {
   shared = round ? { round: structuredClone(round), me, partnerOffHole } : null;
 }
-/** SIM → Partner's copy: Matches (null) or one hole off. Re-copies what I've entered so far. */
+/** The partner hasn't written my scores down yet (SIM → Partner's copy: Not in yet): every hole of mine stays grey. */
+export const PARTNER_NOT_IN = -1;
+/** SIM → Partner's copy: Matches (null), one hole off, or PARTNER_NOT_IN. Re-copies what I've entered so far. */
 export function setMockPartnerOff(hole: number | null): void {
   if (!shared) return;
   shared.partnerOffHole = hole;
@@ -49,7 +51,7 @@ function copyMine(hole: number, strokes: number | null) {
   const partner = attestPartner(shared.round.setup, shared.me);
   if (!partner) return;
   const list = shared.round.attestHoles ??= [];
-  const value = strokes === null ? null : strokes + (hole === shared.partnerOffHole ? 1 : 0);
+  const value = strokes === null || shared.partnerOffHole === PARTNER_NOT_IN ? null : strokes + (hole === shared.partnerOffHole ? 1 : 0);
   const at = list.findIndex((a) => a.attesterId === partner && a.playerId === shared!.me && a.hole === hole);
   if (at >= 0) list[at] = { ...list[at], strokes: value }; else list.push({ attesterId: partner, playerId: shared.me, hole, strokes: value });
 }

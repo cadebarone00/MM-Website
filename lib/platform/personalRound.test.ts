@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { GolfCourse } from "./golfGps/domain";
-import { holeRange, holeYardsFor, personalRound, scoringCourse, type PersonalRoundSetup } from "./personalRound";
+import { holeRange, holeYardsFor, personalRound, playOrder, scoringCourse, validStartHole, type PersonalRoundSetup } from "./personalRound";
 
 const PAR = [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5];
 const course = (holes = PAR) => ({
@@ -95,4 +95,26 @@ test("Round Setup score type (Home / Away / Competition) is saved on the round, 
   assert.equal(personalRound("p1", setup({ scoreType: "competition", countForHandicap: false }), card, "t3").scoreType, "competition");
   assert.equal(personalRound("p1", setup({ scoreType: "junk" as never }), card, "t3").scoreType, undefined);
   assert.equal("scoreType" in personalRound("p1", setup(), card, "t3"), false);
+});
+
+const ALL_HOLES = [...Array(18).keys()];
+test("playOrder: any start hole on 18", () => {
+  assert.deepEqual(playOrder([0, 18], undefined), ALL_HOLES);
+  assert.deepEqual(playOrder([0, 18], 1), ALL_HOLES);
+  assert.deepEqual(playOrder([0, 18], 10).slice(0, 3), [9, 10, 11]);
+  assert.equal(playOrder([0, 18], 10).at(-1), 8);
+  assert.deepEqual(playOrder([0, 18], 7), [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(playOrder([0, 18], 18), [17, ...Array(17).keys()]);
+});
+test("playOrder: a 9-hole round ignores the start hole", () => {
+  assert.deepEqual(playOrder([0, 9], 7), [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.deepEqual(playOrder([9, 18], 10), [9, 10, 11, 12, 13, 14, 15, 16, 17]);
+});
+test("playOrder: a bad start hole plays 1 to 18", () => {
+  assert.deepEqual(playOrder([0, 18], 0), ALL_HOLES);
+  assert.deepEqual(playOrder([0, 18], 19), ALL_HOLES);
+});
+test("validStartHole", () => {
+  assert.equal(validStartHole(7), true); assert.equal(validStartHole(18), true);
+  assert.equal(validStartHole(0), false); assert.equal(validStartHole(1.5), false); assert.equal(validStartHole("7"), false);
 });

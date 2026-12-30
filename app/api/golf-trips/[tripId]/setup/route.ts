@@ -7,7 +7,7 @@ import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
 import { fillRoundPars, forgetRoundParsAttempts } from "@/lib/platform/tripRoundParsServer";
 import { setupForViewer, setupPlan, validSetup } from "@/lib/platform/savedTripSetup";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
-import { teamsAreSaved } from "@/lib/platform/teamsSaved";
+import { teamIdentityLockError, teamsAreSaved } from "@/lib/platform/teamsSaved";
 import { matchSelectionLockError } from "@/lib/platform/matchSelectionBoxes";
 import { stablefordMixError } from "@/lib/platform/countingScores";
 import { pushTeamRole, pushTeamRoleRemoved, pushTeamsChanged, pushTeamsSet } from "@/lib/notifications/eventPushes";
@@ -47,6 +47,8 @@ async function savePUT(request: Request, { params }: { params: Promise<{ tripId:
   const compLocked = turned.error ? null : competitionLockError((snapshot.values ?? {}) as Record<string, unknown>, body.values, snapshot.basis,
     ((turned.data ?? []) as { round_number: number }[]).map((r) => r.round_number));
   if (compLocked) return NextResponse.json({ error: compLocked, code: "locked" }, { status: 409 });
+  const identityLocked = teamIdentityLockError((snapshot.values ?? {}) as Record<string, unknown>, body.values);
+  if (identityLocked) return NextResponse.json({ error: identityLocked, code: "locked" }, { status: 409 });
   const before = (snapshot.values ?? null) as Record<string, unknown> | null;
   const memberIds = view.trip.members.filter(member => member.invitationStatus === "accepted" && member.profileId).map(member => member.profileId!);
   body.values = withLockedTeams(before, body.values, memberIds);

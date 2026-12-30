@@ -157,7 +157,7 @@ export function matchSelectionLockError(before: Record<string, unknown>, after: 
     if (!sameRounds(was.rounds, now.rounds) || was.method !== now.method || was.draftType !== now.draftType || (was.firstTeam ?? 0) !== (now.firstTeam ?? 0))
       return "That match selection has started, so its rounds, method and pick type are locked. Reset it in the Selection Room to change them.";
   }
-  if (runningBoxIds(before).length && JSON.stringify(before.submittedTeams ?? null) !== JSON.stringify(after.submittedTeams ?? null))
+  if (runningBoxIds(before).length && (["submittedTeams", "teamNames", "teamColors"].some((key) => JSON.stringify(before[key] ?? null) !== JSON.stringify(after[key] ?? null)) || (before.teamsSaved === true && after.teamsSaved !== true)))
     return "A match selection is running, so the teams are locked. Reset it in the Selection Room to change the teams.";
   return null;
 }

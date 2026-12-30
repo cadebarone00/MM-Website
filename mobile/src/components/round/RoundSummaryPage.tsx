@@ -10,19 +10,25 @@ import { Scorecard } from "~/components/trips/TripPlayerCard.tsx";
 import type { TrackedStats } from "@/lib/platform/personalRound";
 import type { LiveRoundHole } from "@/lib/platform/liveRounds";
 import { toParText } from "@/lib/platform/roundScoring";
+import { rowStatusLine, type RowStatus } from "@/lib/platform/holeStatus";
 import type { MyStats } from "~/lib/useRoundScoring.ts";
-import { colors, fonts, gutter, radius } from "~/lib/theme.ts";
+import { colors, fonts, gutter, radius, withAlpha } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
 type Person = { key: string; name: string; strokes: (number | null)[] };
 
 /**
- * Round Summary (owner 2026-12-29): the entire page after Finish Round (it was a pop-up for an hour). My scorecard exactly as the
- * round sheet draws it (with my stats rows when the round tracks them), then the scorecard of anyone I am scoring for
- * under it, with no stats. Submit Round is greyed out until every score and every stat the round asks for is in. Keep Editing (or the back arrow) goes back to the holes; Submit Round is the real submit.
+ * Round Summary (owner 2026-12-29): the entire page after Finish Round (it was a pop-up for an hour). ONE card (owner
+ * 2026-12-30): my scorecard as the round sheet draws it, with the score row of anyone I am scoring for right under my own
+ * row, then my stats rows when the round tracks them. With `rows` (attesting, or a round that saves hole by hole) every
+ * score box is green (saved and the other phone agrees), red (the two phones differ) or grey (not finished), and a line
+ * per row under the card says where it stands. Submit Round is greyed out until every score and every stat the round asks
+ * for is in and every row is green. Keep Editing (or the back arrow) goes back to the holes; Submit Round is the real submit.
  */
-export function RoundSummaryPage({ visible, people, meKey, par, range, tracked, myStats, notice, missing = null, onKeepEditing, onSubmit, submitting, canSubmit }: {
+export function RoundSummaryPage({ visible, people, meKey, par, range, tracked, myStats, rows, notice, missing = null, onKeepEditing, onSubmit, submitting, canSubmit }: {
   visible: boolean; people: Person[]; meKey: string; par: number[]; range: [number, number]; tracked: TrackedStats; myStats: MyStats;
+  /** Each row's hole statuses, by person key. Missing = no colours and no status lines. */
+  rows?: Record<string, RowStatus>;
   /** Under the cards: what stands in the way of submitting, a trip's status and corrections. */
   notice?: ReactNode;
   /** Above Keep Editing: the holes not completed that I am on or went past, "Hole 4, 7". */
@@ -50,13 +56,29 @@ export function RoundSummaryPage({ visible, people, meKey, par, range, tracked, 
     const total = played.reduce((a, x) => a + x.s, 0);
     return `${total}  (${toParText(total - played.reduce((a, x) => a + x.p, 0))})`;
   };
+  const first = (name: string) => name.trim().split(/\s+/)[0] || name;
+  // The row's short name down the card's left side (the head column is narrow).
+  const rowLabel = (name: string) => first(name).slice(0, 5).toUpperCase();
+  const toneStyle = { good: styles.good, bad: styles.bad, quiet: styles.quiet } as const;
+  const statusLine = (person: Person) => {
+    const row = rows?.[person.key];
+    if (!row) return null;
+    const line = rowStatusLine(row);
+    return <Text key={person.key} style={[styles.statusLine, toneStyle[line.tone]]} accessibilityLiveRegion="polite">{`${person.key === meKey ? "Your card" : `${first(person.name)}'s card`}: ${line.text}`}</Text>;
+  };
   const card = (person: Person, stats?: LiveRoundHole[]) => (
     <View key={person.key} style={styles.card}>
       <View style={styles.nameRow}>
         <Text style={styles.name} numberOfLines={1}>{person.name}</Text>
         <Text style={styles.total}>{totalLine(person)}</Text>
       </View>
-      <Scorecard par={shownPar} holes={holesOf(person)} stats={stats} />
+      <Scorecard par={shownPar} holes={holesOf(person)} stats={stats} scoreLabel={others.length || rows ? "YOU" : undefined} status={rows?.[person.key]?.holes}
+        extraRows={others.map((other) => ({ label: rowLabel(other.name), holes: holesOf(other), status: rows?.[other.key]?.holes }))} />
+      {others.map((other) => <View key={other.key} style={styles.nameRow}>
+        <Text style={styles.otherName} numberOfLines={1}>{other.name}</Text>
+        <Text style={styles.otherTotal}>{totalLine(other)}</Text>
+      </View>)}
+      {rows && <View style={styles.statusLines}>{[person, ...others].map(statusLine)}</View>}
     </View>
   );
   const button = (text: string, onPress: () => void) => (
@@ -74,7 +96,6 @@ export function RoundSummaryPage({ visible, people, meKey, par, range, tracked, 
         </View>
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
           {me && card(me, anyStat ? myHoleStats : undefined)}
-          {others.map((person) => card(person))}
           {notice && <View style={styles.notice}>{notice}</View>}
         </ScrollView>
         <View style={styles.actions}>
@@ -105,6 +126,13 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8 },
   name: { flex: 1, fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
   total: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
+  otherName: { flex: 1, fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
+  otherTotal: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
+  statusLines: { gap: 4, marginTop: 4 },
+  statusLine: { fontFamily: fonts.semibold, fontSize: 14 },
+  good: { color: colors.gainOnDark },
+  bad: { color: colors.lossOnDark },
+  quiet: { color: withAlpha(colors.cream, 0.7) },
   notice: { backgroundColor: colors.cream, borderRadius: radius.control, padding: 12 },
   actions: { paddingHorizontal: gutter, paddingTop: 10, gap: 8 },
   button: { alignSelf: "stretch", height: 46, alignItems: "center", justifyContent: "center", borderRadius: radius.control },

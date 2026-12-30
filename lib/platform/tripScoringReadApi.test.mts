@@ -63,6 +63,8 @@ async function fixture(options: Options = {}) {
   if (options.cookie) await cookie.auth.setSession({ access_token: token(options.cookie), refresh_token: "synthetic" });
   const service = { async rpc(name: string, args: Record<string, unknown>) {
     if (name === "account_deletion_state") return { data: { state: null }, error: null };
+    // Balata Press choices ride along with every loaded round (withPressDecisions, 2026-12-17): none here.
+    if (name === "get_golf_trip_press") return { data: null, error: null };
     assert.equal(name, "get_trip_round_scoring");
     calls.push(args);
     if (options.throws) throw new Error("PRIVATE failure");

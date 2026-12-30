@@ -1,3 +1,4 @@
+- 2026-12-30 Day Wrapped + Trip Wrapped (owner, App + Server): TABLED by the owner until the truths audit is done, nothing built. A Sleeper-style page per finished trip day and one for the whole trip: scroll down, rows slide sideways; records-style golf numbers for the day (low / high round, stat leaders and strugglers, streaks, toughest hole), the competition story (matches, biggest win, longest drought), standings with moves, Share. Same math as Records, nothing stored, no SQL. Full design: docs/superpowers/specs/2026-12-30-day-trip-wrapped-design.md; mockup: docs/superpowers/specs/mockups/2026-12-30-day-wrapped.html.
 - 2026-12-29 Predict Head To Head charts: the server now saves each matchup's prices (each player to win outright, and the Tie) when the odds change (round, day and trip; moves of a point or more), so its chart has a history. Matchups stay out of Biggest Movers and price alerts. History starts when this goes live; nothing earlier was saved (owner, Server + App; no SQL; website deploy first, then an app build).
 - 2026-12-29 Predict slider cards (Total Scores, 3-Putts and other over / under rows): tapping a player's row opens the pick page on that player and the line showing on the row (chart, name and slider), not always the first player. Title tap, price buttons and name taps unchanged (owner, App; no server change).
 - 2026-12-29 Predict prices come only from the odds model: no bet, buy or sell, moves a price (replaces "75/25 with fading" and slippage from 2026-12-04). Any size of bet fills at the price shown, and PnL stays 0 until the odds change (owner, App + Server).
@@ -14896,3 +14897,26 @@ Applies to the one scorecard (`mobile/src/components/round/ScoringSheet.tsx`): P
 - Opening the app showed N/A for Avg Score, Handicap and Rounds until the profile arrived. The profile is now asked for while the loading screen is up, and the loading screen stays until it's in, **3 seconds at most** after the account check (`mobile/src/lib/homeProfile.ts`, `auth.tsx`).
 - Slower than that: the Play home opens anyway with a dash (–) that fills in. N/A now means there really is no number, or it couldn't load.
 - Coming back to Play with a failed refresh keeps the numbers already showing.
+
+## Scoring: one system, trusted attesting (owner 2026-12-30) — DRAFT, waiting for approval, nothing built
+
+**Side:** App + Server. Full spec: `docs/superpowers/specs/2026-12-30-scoring-one-system-design.md`.
+
+- Part 1: Round Summary is ONE card (my row, the player I attest under it); each hole green / red / grey; same colours on the hole slider; Submit Round needs BOTH rows green; Round Summary button on every hole.
+- Part 2: Starting hole 1, 10 or Shotgun (plus/minus pop-up, any hole); the trip sheet obeys it.
+- Part 3: public watch page picks the round by scores / started, never by the clock.
+- Part 4: fix the 12 failing trip scoring tests.
+- Later (own spec): Part 5 one save engine for Play, Trips, Tourneys, Leagues + Scorekeeper on trips.
+
+
+## Stats truth: one place that counts a scorecard (2026-12-30, DRAFT)
+
+**Side:** Server + shared logic. Lane 3 item 1 of docs/architecture/truths-work-split-2026-12-30.md. Full spec: docs/superpowers/specs/2026-12-30-stats-truth-design.md. Waiting for owner approval and four decisions (green in regulation, putts correction, birdies include eagles, stat edits change the trip). Nothing built.
+
+
+## Truths work (owner 2026-12-30)
+**Side:** Server (shared lib code; no new screens)
+Owner rule: scores go in and produce the truths (results, stats and records, odds); a screen shows a truth and never does its own math. Audit: docs/architecture/truths-audit-2026-12-30.md. Who does what (three tabs): docs/architecture/truths-work-split-2026-12-30.md (split APPROVED 2026-12-30).
+- Lane 2 item 1, one answer for "round finished / day finished / trip over / today" + organizer No Show (a withdrawal) + End Competition button (the comp ends, never the trip): APPROVED 2026-12-30, nothing built. docs/superpowers/specs/2026-12-30-round-state-truth-design.md
+
+**2026-12-30 later: Parts 1 to 4 BUILT (uncommitted, not phone-checked).** Round Summary one card + green / red / grey + both-green Submit Round (trips and Play) + Round Summary button on every hole; Starting Hole 1 / 10 / Shotgun (Play setup, trip round Holes sheet), trip sheet plays in that order; watch page round pick with no clock; putts stop on Submit Hole ("Score 2 and Putts 2 do not align"); trip scoring API tests fixed. New SQL for the owner to run: `supabase/golf_trip_submit_both_green.sql` (after `golf_trip_optional_attestation_submission.sql`; tested on a practice database). Simulators: Building blocks → Scorecard simulator (Hole colours, Start hole) and Play simulator (Partner copy: Not in yet). Not built: Part 5 (one save engine, Scorekeeper on trips).

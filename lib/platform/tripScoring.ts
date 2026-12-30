@@ -1,4 +1,5 @@
 import { pressSavedFromJson } from "./tripPress.ts";
+import { attestStatus, rowStatus, savedStatus, type RowStatus } from "./holeStatus.ts";
 import type { HolePenalties, ShotResult } from "./playerRounds";
 import { assignAttesters, groupTripPlayers } from "./roundGroups";
 import type { SavedGolfTrip } from "./golfTripCreate";
@@ -26,6 +27,16 @@ export interface TripScoringGroup { id: string; groupNumber: number; lockedAt: s
   teeIndex?: number | null; teeAt?: string | null }
 /** Has this group pressed Start round (or the organizer started it)? A database without Start round counts as started. */
 export const groupStarted = (group: Pick<TripScoringGroup, "startedAt">) => group.startedAt !== null;
+/**
+ * Does a group take the round's starting hole (Golf Schedule → a round → Starting Hole: 1, 10 or a Shotgun hole, owner
+ * 2026-12-30)? Yes until it has started or has a score in: the round's choice reaches every group that hasn't teed off,
+ * going back to hole 1 included. A round with no (or a bad) saved hole changes nothing.
+ */
+export function groupFollowsRoundStart(input: { groupHole: number; roundHole: number | undefined; started: boolean; scored: boolean }): boolean {
+  const { groupHole, roundHole, started, scored } = input;
+  if (typeof roundHole !== "number" || !Number.isInteger(roundHole) || roundHole < 1 || roundHole > HOLES) return false;
+  return !started && !scored && groupHole !== roundHole;
+}
 /**
  * Have I pressed Start (Round Moments Step 2, owner 2026-12-17)? My scorecard opens right after MY Start, even before
  * my group counts as started (all but one). A database without per-player Start: the group's start counts.
@@ -351,20 +362,28 @@ function compareColumn(mine: (number | null)[], theirs: (number | null)[]) {
 }
 
 /**
- * The card's check against the other phones (website and app, Player & Attest): my strokes vs what my attester entered
- * for me (this one must match before I can submit), and the column I keep vs my attestee's own strokes (shown, never
- * blocks me). Par is reference only, so an untouched hole is never filled in. `status` is the one line the sheet shows;
- * "Verified" only once everything of mine is synced, the phone is connected and my attester agrees on every hole.
+ * The card's check against the other phones (app, Player & Attest). Both rows must be green before I can submit (owner
+ * 2026-12-30): my strokes vs what my attester entered for me (`own`), AND the row I keep vs my attestee's own strokes
+ * (`attest`). Each hole is agreed / mismatch / open (lib/platform/holeStatus.ts); a hole of mine still waiting to send
+ * (`extra.pendingOwn` / `pendingAttest`, hole numbers) or a phone that is offline is open, never green.
+ * `attest` is null when there is no row to keep: attesting is off, I have no attestee, or my attestee withdrew
+ * (`extra.attesteeOut`). With attesting off my own row is green once it is saved. `status` is the one line the sheet
+ * shows; "Verified" only once everything is synced, the phone is connected and both rows agree on every hole.
  */
 export function tripCardCheck(seat: NonNullable<ReturnType<typeof myScoringSeat>>, card: { holes: (number | null)[]; opponentHoles: (number | null)[] },
-  sync: { connected: boolean; pending: boolean; conflict: boolean; complete: boolean }, attestationRequired = true) {
+  sync: { connected: boolean; pending: boolean; conflict: boolean; complete: boolean }, attestationRequired = true,
+  extra: { pendingOwn?: number[]; pendingAttest?: number[]; attesteeOut?: boolean } = {}) {
   const mine = compareColumn(card.holes, seat.attestedForMe);
   const theirs = compareColumn(card.opponentHoles, seat.attesteeOwn);
   const verified = sync.connected && !sync.pending && !sync.conflict;
-  const ready = !seat.submitted && verified && sync.complete && card.holes.every((h) => h !== null) && (!attestationRequired || (mine.mismatch.length === 0 && seat.attestedForMe.every((h, i) => h === card.holes[i])));
+  const sent = (pending: number[] | undefined, h: number) => sync.connected && !pending?.includes(h + 1);
+  const own: RowStatus = rowStatus(card.holes.map((s, h) => attestationRequired ? attestStatus(s, seat.attestedForMe[h], sent(extra.pendingOwn, h)) : savedStatus(s, sent(extra.pendingOwn, h))), [0, HOLES]);
+  const attest: RowStatus | null = attestationRequired && seat.attesteeId && !extra.attesteeOut
+    ? rowStatus(card.opponentHoles.map((s, h) => attestStatus(s, seat.attesteeOwn[h], sent(extra.pendingAttest, h))), [0, HOLES]) : null;
+  const ready = !seat.submitted && verified && sync.complete && own.done && (attest === null || attest.done);
   const status = seat.submitted ? "Submitted" : sync.conflict ? "Conflict" : sync.pending ? "Saved locally · Pending sync" : !sync.connected ? "Waiting for connection"
     : ready ? (attestationRequired ? "Verified" : "Ready") : "Synced";
-  return { mine, theirs, verified, ready, status };
+  return { mine, theirs, own, attest, verified, ready, status };
 }
 
 /** Each scoring group's tee time: the tee time group its first player is in (groupsFromTees keeps them together). */

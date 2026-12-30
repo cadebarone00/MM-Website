@@ -55,7 +55,7 @@ export const submitBodyFrom = (groupId: string, golferProfileId: string, version
 
 export type SubmitResult =
   | { status: "submitted" | "already-submitted"; submittedAt: string; scoring: TripRoundScoring | null }
-  | { status: "rejected"; reason: "incomplete" | "inconsistent" | "mismatch" | "unattested" | "stale" | "no-attester"; holes: number[]; scoring: TripRoundScoring | null };
+  | { status: "rejected"; reason: "incomplete" | "inconsistent" | "mismatch" | "attest-mismatch" | "unattested" | "stale" | "no-attester"; holes: number[]; scoring: TripRoundScoring | null };
 
 /** submit_trip_scorecard's answer, checked; null for anything unexpected. */
 export function submitResultFromJson(value: unknown): SubmitResult | null {
@@ -63,7 +63,7 @@ export function submitResultFromJson(value: unknown): SubmitResult | null {
   const v = value as Record<string, unknown>;
   const scoring = v.scoring === null || v.scoring === undefined ? null : tripScoringFromJson(v.scoring);
   if ((v.status === "submitted" || v.status === "already-submitted") && typeof v.submittedAt === "string") return { status: v.status, submittedAt: v.submittedAt, scoring };
-  if (v.status === "rejected" && ["incomplete", "inconsistent", "mismatch", "unattested", "stale", "no-attester"].includes(String(v.reason)) && Array.isArray(v.holes) && v.holes.every((h) => Number.isInteger(h)))
+  if (v.status === "rejected" && ["incomplete", "inconsistent", "mismatch", "attest-mismatch", "unattested", "stale", "no-attester"].includes(String(v.reason)) && Array.isArray(v.holes) && v.holes.every((h) => Number.isInteger(h)))
     return { status: "rejected", reason: v.reason as "incomplete", holes: v.holes as number[], scoring };
   return null;
 }
@@ -73,6 +73,8 @@ export function submitRefusal(result: Extract<SubmitResult, { status: "rejected"
   if (result.reason === "incomplete") return `Finish hole ${result.holes.join(", ")} before submitting.`;
   if (result.reason === "inconsistent") return `Putts exceed total strokes on hole ${result.holes.join(", ")}. Check the score and putts.`;
   if (result.reason === "mismatch") return `Your attester's score doesn't match yours on hole ${result.holes.join(", ")}.`;
+  // Both green (owner 2026-12-30, supabase/golf_trip_submit_both_green.sql): the card I keep must match my player's own.
+  if (result.reason === "attest-mismatch") return `The scores you kept for your player don't match their card on hole ${result.holes.join(", ")}. Check with them and fix whichever is wrong.`;
   if (result.reason === "unattested") return `Your attester hasn't re-attested hole ${result.holes.join(", ")} for this correction yet. They need to enter ${result.holes.length === 1 ? "it" : "them"} again before you can resubmit.`;
   if (result.reason === "stale") return "Scores changed while you were submitting. Check the card and submit again.";
   return "This card has no attester, so it can't be submitted.";

@@ -11,6 +11,13 @@ export function teamsAreSaved(values: Record<string, unknown> | null | undefined
   return values.teamSelection === "Manual" ? values.teamsSaved === true : values.teamSelection === "Draft" || values.teamSelection === "Random";
 }
 
+/** Manual roster edits require an explicit unlock; names and colors follow the same rule. */
+export function teamIdentityLockError(before: Record<string, unknown>, after: Record<string, unknown>): string | null {
+  if (before.teamSelection !== "Manual" || !teamsAreSaved(before)) return null;
+  return ["teamNames", "teamColors"].some((key) => JSON.stringify(before[key] ?? null) !== JSON.stringify(after[key] ?? null))
+    ? "Unlock Teams before changing team names or colors." : null;
+}
+
 /**
  * Taking a player off a team. Returns the settings to save: the new picks + teams, `teamsSaved: false`, and the team's
  * captain cleared if it was them. (Their co-captain role is cleared separately, before this saves.)

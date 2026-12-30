@@ -84,7 +84,7 @@ test("a par 3 needs no fairway when the round's pars are confirmed; without pars
   assert.deepEqual(submissionCheck(scoring(entries), ME, ME), { ok: false, reason: "incomplete", holes: [3, 5] });
 });
 
-test("card check: my score must match my attester's before submit; my attestee's column is shown, never blocks", async () => {
+test("card check: my score must match my attester's before submit", async () => {
   const { tripCardCheck } = await import("./tripScoring.ts");
   const blank = () => Array<number | null>(18).fill(null);
   const seat = { submitted: false, attestedForMe: Array(18).fill(4), attesteeOwn: blank() } as never;
@@ -93,8 +93,9 @@ test("card check: my score must match my attester's before submit; my attestee's
   const solo = tripCardCheck({ ...(seat as object), attestedForMe: blank() } as never, card, ok, false);
   assert.deepEqual([solo.ready, solo.status], [true, "Ready"]);
   assert.equal(tripCardCheck(seat, card, { ...ok, pending: true }, false).ready, false);
+  // No attestee in my seat (nobody for me to keep): only my own row counts.
   const all = tripCardCheck(seat, card, ok);
-  assert.deepEqual([all.ready, all.status, all.theirs.waiting], [true, "Verified", [1]]);
+  assert.deepEqual([all.ready, all.status, all.theirs.waiting, all.attest], [true, "Verified", [1], null]);
   const off = tripCardCheck({ ...(seat as object), attestedForMe: [5, ...Array(17).fill(4)] } as never, card, ok);
   assert.deepEqual([off.ready, off.mine.mismatch, off.status], [false, [1], "Synced"]);
   assert.equal(tripCardCheck(seat, card, { ...ok, pending: true }).status, "Saved locally · Pending sync");
@@ -111,4 +112,48 @@ test("attestation disabled needs only a complete own card and its versions", () 
   assert.equal(cardVersion(independent, ME), entries.reduce((sum, entry) => sum + entry.version, 0));
   assert.equal(submissionCheck({ ...independent, entries: entries.slice(1) }, ME, ME).ok, false);
   assert.equal(submissionCheck({ ...independent, attestationRequired: true }, ME, ME).ok, false);
+});
+
+test("card check, both green (owner 2026-12-30): the card I keep for my player must match theirs too", async () => {
+  const { tripCardCheck } = await import("./tripScoring.ts");
+  const fours = () => Array<number | null>(18).fill(4);
+  const seat = (part: object = {}) => ({ submitted: false, attesteeId: "p2", attestedForMe: fours(), attesteeOwn: fours(), ...part }) as never;
+  const card = (opponent = fours()) => ({ holes: fours(), opponentHoles: opponent });
+  const ok = { connected: true, pending: false, conflict: false, complete: true };
+
+  const good = tripCardCheck(seat(), card(), ok);
+  assert.deepEqual([good.ready, good.status, good.own.done, good.attest?.done], [true, "Verified", true, true]);
+
+  // My row matches, but I have my player at 5 on hole 6 and they have 4: I can't submit.
+  const wrong = tripCardCheck(seat(), card(fours().map((s, h) => (h === 5 ? 5 : s))), ok);
+  assert.deepEqual([wrong.ready, wrong.own.done, wrong.attest?.mismatch, wrong.status], [false, true, [6], "Synced"]);
+
+  // My player hasn't entered hole 18 yet: grey, and I wait.
+  const waiting = tripCardCheck(seat({ attesteeOwn: fours().map((s, h) => (h === 17 ? null : s)) }), card(), ok);
+  assert.deepEqual([waiting.ready, waiting.attest?.open], [false, [18]]);
+
+  // My player withdrew: their row is not required, even when it disagrees.
+  const out = tripCardCheck(seat(), card(fours().map(() => 9)), ok, true, { attesteeOut: true });
+  assert.deepEqual([out.ready, out.attest], [true, null]);
+
+  // A hole of mine still waiting to send is grey even when the last known numbers match.
+  const pending = tripCardCheck(seat(), card(), { ...ok, pending: true }, true, { pendingOwn: [3], pendingAttest: [7] });
+  assert.deepEqual([pending.ready, pending.own.holes[2], pending.own.holes[3], pending.attest?.holes[6]], [false, "open", "agreed", "open"]);
+
+  // Offline: nothing is green.
+  const offline = tripCardCheck(seat(), card(), { ...ok, connected: false });
+  assert.deepEqual([offline.ready, offline.own.done, offline.attest?.done], [false, false, false]);
+
+  // Attesting off: no attest row, never red, green = saved.
+  const solo = tripCardCheck(seat({ attestedForMe: Array(18).fill(9) }), card(), ok, false);
+  assert.deepEqual([solo.ready, solo.attest, solo.own.done, solo.own.mismatch], [true, null, true, []]);
+});
+
+test("both green on the server: an attest-mismatch refusal is read and put in words", async () => {
+  const { submitResultFromJson, submitRefusal } = await import("./tripSubmission.ts");
+  const result = submitResultFromJson({ status: "rejected", reason: "attest-mismatch", holes: [6, 14], scoring: null });
+  assert.deepEqual(result, { status: "rejected", reason: "attest-mismatch", holes: [6, 14], scoring: null });
+  assert.match(submitRefusal(result as never), /kept for your player don't match their card on hole 6, 14/);
+  // A reason this build doesn't know is never read as a success.
+  assert.equal(submitResultFromJson({ status: "rejected", reason: "something-new", holes: [] }), null);
 });

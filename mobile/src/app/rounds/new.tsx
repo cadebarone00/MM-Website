@@ -39,6 +39,8 @@ import { playStartRoundData } from "~/lib/startRoundData.ts";
 import { attestPartner, type AttestPair } from "@/lib/platform/playAttest";
 import { Wizard, WizardChoices, WizardField, WizardNote } from "~/components/setup/Wizard.tsx";
 import { DateRow, holesFrom, Segments, SetupSection, SetupSheet, TeeDropdown, type ScoreType } from "~/components/setup/RoundSetupTop.tsx";
+import { ShotgunHolePicker } from "~/components/setup/ShotgunHolePicker.tsx";
+import { startChoiceOf, startHoleNote } from "~/lib/startHoleChoice.ts";
 import { apiGet, apiJson } from "~/lib/api.ts";
 import type { MyProfileReply } from "~/lib/profileTypes.ts";
 import { builtPars, readPhoneRound, savePhoneRound, takePickedCourse, type PhoneRound, type PickedCourse } from "~/lib/roundStore.ts";
@@ -83,6 +85,8 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
   useLightStatusBar();
   const params = useLocalSearchParams<{ ref?: string; name?: string; place?: string; inviteId?: string; inviteName?: string; inviteHcp?: string; lobbyId?: string }>();
   const [form, setForm] = useState<RoundSetupForm>(() => ({ ...emptyRoundSetupForm(dayText(new Date())), startHole: 1, scoring: "everyone", statsTracked: { ...ALL_STATS }, ...(sim ? { course: sim.course, players: sim.players ?? [] } : {}) }));
+  // The Shotgun pop-up (Starting Hole). Up here with the other state: a hook below the early returns crashes the page.
+  const [shotgunOpen, setShotgunOpen] = useState(false);
   const [picked, setPicked] = useState<PickedCourse | null>(sim ? { ref: sim.course.ref, name: sim.course.name, place: sim.course.place } : null);
   const [load, setLoad] = useState<CourseLoad>(sim ? { status: "ready" } : { status: "none" });
   const [page, setPage] = useState<"group" | "start">("group");
@@ -530,9 +534,15 @@ export function NewRoundPage({ sim }: { sim?: PlaySetupSim } = {}) {
                     onChange={(count) => { if (count === "18") { set({ startHole: startShown }); setHoles("18"); } else if (count === "9") setHoles(holesFrom("9", startShown)); }} />
                 </SetupSection>
                 {!nineHoleCourse(course) && <SetupSection title="Starting Hole">
-                  <Segments label="Starting Hole" value={startShown} options={[{ value: 1, label: "Hole 1" }, { value: 10, label: "Hole 10" }]}
-                    onChange={(start) => { if (form.holes === "18") set({ startHole: start }); else setHoles(holesFrom("9", start)); }} />
-                  {form.holes === "18" && startShown === 10 && <WizardNote>You&apos;ll play 10 through 18, then 1 through 9.</WizardNote>}
+                  {/* 18 holes: Hole 1, Hole 10 or Shotgun (any hole, owner 2026-12-30). 9 holes: 1 = front nine, 10 = back nine. */}
+                  {form.holes === "18"
+                    ? <Segments label="Starting Hole" value={startChoiceOf(form.startHole)}
+                        options={[{ value: "1", label: "Hole 1" }, { value: "10", label: "Hole 10" }, { value: "shotgun", label: startChoiceOf(form.startHole) === "shotgun" ? `Shotgun ${form.startHole}` : "Shotgun" }]}
+                        onChange={(choice) => { if (choice === "shotgun") setShotgunOpen(true); else set({ startHole: choice === "10" ? 10 : 1 }); }} />
+                    : <Segments label="Starting Hole" value={startShown} options={[{ value: 1, label: "Hole 1" }, { value: 10, label: "Hole 10" }]}
+                        onChange={(start) => setHoles(holesFrom("9", start))} />}
+                  {form.holes === "18" && startHoleNote(form.startHole) && <WizardNote>{startHoleNote(form.startHole)}</WizardNote>}
+                  <ShotgunHolePicker visible={shotgunOpen} hole={form.startHole} onClose={() => setShotgunOpen(false)} onDone={(hole) => { set({ startHole: hole }); setShotgunOpen(false); }} />
                 </SetupSection>}
               </>
             )}

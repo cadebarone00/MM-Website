@@ -33,18 +33,21 @@ const holeList = (holes: number[]) => holes.length === 1 ? `hole ${holes[0]}` : 
 
 /**
  * Player & Attest scoring in the app (project_specs.md Golf Trips part 2d slice 3): the same native tuck-in sheet as Play,
- * two across (my score and the player I attest). Par is reference only: an untouched hole stays unentered. Shown only to
+ * two across (my score and the player I attest). Every hole starts at par and saves on Submit Hole. Shown only to
  * a member seated in today's round with an attestee and once the organizer has confirmed the course's 18 pars.
  *   - Every change is saved on this phone first (per account, trip and round) and sent when there's a connection; a phone
  *     signed in to another account never sends them (useTripScoring / tripScoringTransport).
  *   - The status line: Saved locally · Pending sync / Synced / Verified / Conflict / Submitted. My score is checked against
- *     what my attester entered for me, hole by hole; the column I keep is checked against my attestee's own card.
- *   - Submit & Save only once the card is complete, synced and my attester agrees on all 18; the server checks again.
+ *     what my attester entered for me, hole by hole; the row I keep is checked against my attestee's own card. Each hole
+ *     is green / red / grey on the hole chips and the Round Summary (owner 2026-12-30, lib/platform/holeStatus.ts).
+ *   - Submit Round only once the card is complete, synced and BOTH rows are green on all 18 (my attester agrees with
+ *     me, and my attestee's card agrees with the row I keep; a withdrawn attestee's row isn't needed); the server checks again.
  *   - Corrections (slice 4): after submitting I can ask to correct holes; once the organizer approves, only those holes
  *     of my card reopen, my attester enters them again (made for that request) and I resubmit. Locked holes never change.
  */
-export function TripScoringSheet({ tripId, profileId, initial, initialCorrections, onVisibilityChange, openAtStart = false, openSignal = 0, onSubmitted, match, statsOn = true, sideGames = [], press = [] }: { tripId: string; profileId: string; initial: TripRoundScoring; initialCorrections?: TripCorrections | null; onVisibilityChange?: (open: boolean) => void;
+export function TripScoringSheet({ tripId, profileId, initial, initialCorrections, onVisibilityChange, openAtStart = false, openSignal = 0, onSubmitted, match, statsOn = true, sideGames = [], press = [], withdrawn = [] }: { tripId: string; profileId: string; initial: TripRoundScoring; initialCorrections?: TripCorrections | null; onVisibilityChange?: (open: boolean) => void;
   /** This round asks for putts, fairways and greens (owner 2026-12-09: stats on / off per round). */ statsOn?: boolean;
+  /** Profile ids of players who withdrew (WD): a withdrawn attestee's row never blocks my Submit Round. */ withdrawn?: string[];
   /** Longest Drive / Closest to the Pin on (Extras): their holes ask for my distance (owner 2026-12-16). */ sideGames?: SideKind[];
   /** Balata Press round (owner 2026-12-17): its matches, so a won hole asks Bank or Press. */ press?: PressMatchSetup[];
   /** The trip's board (everyone's scores), for Wolf's Who's Losing on the game picks. */ match?: GolfMatchPreview | null;
@@ -97,8 +100,12 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
   const reopened = (open.own?.length ?? 0) > 0 || (open.attest?.length ?? 0) > 0;
   const conflicts = ops.filter((op) => op.status === "conflict");
   const rejected = ops.filter((op) => op.status === "rejected");
+  // Holes of mine still on this phone (waiting to send, or changed on another phone): grey until the server has them.
+  const waitingHoles = (kind: "own" | "attest") => ops.filter((op) => op.kind === kind && op.status !== "rejected").map((op) => op.entry.hole);
   const check = tripCardCheck(seat, card, { connected: score.connected && !score.problem, pending: ops.some((op) => op.status === "pending"), conflict: conflicts.length > 0,
-    complete: cardDone({ range: [0, 18], par: pars, ...myStats, stats: statsOn }) }, attestationRequired);
+    complete: cardDone({ range: [0, 18], par: pars, ...myStats, stats: statsOn }) }, attestationRequired,
+    { pendingOwn: waitingHoles("own"), pendingAttest: waitingHoles("attest"), attesteeOut: !!attesteeId && withdrawn.includes(attesteeId) });
+  const rows = { [profileId]: check.own, ...(check.attest && attesteeId ? { [attesteeId]: check.attest } : {}) };
 
   const ownEntry = (hole: number, stats: MyStats = myStats): HoleEntryInput => ({ hole: hole + 1, strokes: card.holes[hole], putts: stats.putts[hole], fairway: pars[hole] === 3 ? null : stats.fairways[hole], green: stats.greens[hole], penaltyFairway: stats.penalties[hole]?.fairway ?? false, penaltyGreen: stats.penalties[hole]?.green ?? false });
   const send = async (kind: "own" | "attest", entry: HoleEntryInput) => {
@@ -131,9 +138,11 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
     <Text style={[styles.status, check.status === "Verified" || check.status === "Submitted" ? styles.good : check.status === "Conflict" ? styles.bad : null]} accessibilityLiveRegion="polite">
       {score.problem || check.status}
     </Text>
-    {attestationRequired && !seat.submitted && check.verified && check.mine.mismatch.length > 0 && <Text style={[styles.text, styles.bad]}>Your score on {holeList(check.mine.mismatch)} doesn't match {attesterName}'s card. Check with them and fix whichever is wrong.</Text>}
-    {attestationRequired && !seat.submitted && check.mine.waiting.length > 0 && <Text style={styles.text}>Waiting for {attesterName} to enter {holeList(check.mine.waiting)}.</Text>}
-    {attestationRequired && !seat.submitted && check.verified && check.theirs.mismatch.length > 0 && <Text style={styles.text}>{seat.attesteeName ?? "Their"}'s own card has a different score on {holeList(check.theirs.mismatch)} than you entered.</Text>}
+    {/* Who to talk to (the Round Summary's lines under the card say which holes; owner 2026-12-30: both rows must match). */}
+    {attestationRequired && !seat.submitted && check.own.mismatch.length > 0 && <Text style={[styles.text, styles.bad]}>Your score on {holeList(check.own.mismatch)} doesn't match what {attesterName} has for you. Check with them and fix whichever is wrong.</Text>}
+    {attestationRequired && !seat.submitted && check.mine.waiting.length > 0 && <Text style={styles.text}>Waiting for {attesterName} to enter {holeList(check.mine.waiting)} for you.</Text>}
+    {!seat.submitted && check.attest && check.attest.mismatch.length > 0 && <Text style={[styles.text, styles.bad]}>Your score for {seat.attesteeName ?? "your player"} on {holeList(check.attest.mismatch)} doesn't match their card. Check with them and fix whichever is wrong.</Text>}
+    {!seat.submitted && check.attest && check.theirs.waiting.length > 0 && <Text style={styles.text}>Waiting for {seat.attesteeName ?? "your player"} to enter {holeList(check.theirs.waiting)}.</Text>}
     {rejected.length > 0 && <Text style={[styles.text, styles.bad]}>A score was refused because the card is locked. It wasn't saved.</Text>}
     {conflicts.map((op) => <View key={op.key} style={styles.conflict}>
       <Text style={styles.text}>Hole {op.entry.hole} · {op.kind === "own" ? "Your score" : seat.attesteeName} was changed on another phone.</Text>
@@ -225,7 +234,9 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
     gps={folder3d ? { kind: "view", available: () => true, onOpen: (hole) => router.push({ pathname: "/courses/scout", params: { folder: folder3d, hole: String(hole + 1) } }) } : undefined}
     onFinish={() => {}} holeAlert={(h) => card.holes[h] != null && (myGames.some((g) => holePickMissing(g.config, g.inputs[h])) || pressWaiting.includes(h + 1))} holeExtra={holeExtra}
     game={null} gameFits={false} sideGames={undefined} inputs={[]} onPick={() => {}}
-    onSubmit={() => void submit()} submitting={submitting} cardNotice={cardNotice}
+    onSubmit={() => void submit()} submitting={submitting} cardNotice={cardNotice} rows={rows}
+    // My group's starting hole (1, 10 or a shotgun hole): the sheet plays in that order (owner 2026-12-30).
+    startHole={myGroup?.startHole ?? 1}
     locked={sheetLocked} yardage={yardage} />;
 }
 

@@ -23,7 +23,8 @@ import { RoundSummaryPage } from "./RoundSummaryPage.tsx";
 import { TuckSheet } from "./TuckSheet.tsx";
 import { allScoresEntered, inconsistentPuttHoles } from "~/lib/scoringCompleteness.ts";
 import type { MyStats } from "~/lib/useRoundScoring.ts";
-import { holeButton, holeStatsOf, holeToSubmit, holesToFinish, skippedHoles, withHoleStats, type HoleDraft, type HoleStats, type HoleSubmission } from "~/lib/holeSubmit.ts";
+import { chipStatus, type RowStatus } from "@/lib/platform/holeStatus";
+import { puttsStop, holeButton, holeStatsOf, holeToSubmit, holesToFinish, skippedHoles, withHoleStats, type HoleDraft, type HoleStats, type HoleSubmission } from "~/lib/holeSubmit.ts";
 import { colors, maroonMastersColors, fonts, radius, withAlpha } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { showToast } from "~/components/Toast.tsx";
@@ -54,7 +55,7 @@ const myLabel = (name?: string) => {
  * and tuck it away (TuckSheet); `page` shows the same page plainly, no tuck (Import Round: you're "in a round").
  */
 export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, stats, myStats, onMyStats, onStrokes, onFinish, holeAlert,
-  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole, mustScore, myName, parDefault = true, cardPeople, gamePeople, wolves, holeExtra, photoOf, page, initialView = "scoring", yardage, liveProfile, simulatedLiveProfile, fieldPosition, statsEdit = false, gps, onSubmitHole, submitted = false }: {
+  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole, mustScore, myName, parDefault = true, cardPeople, gamePeople, wolves, holeExtra, photoOf, page, initialView = "scoring", yardage, liveProfile, simulatedLiveProfile, fieldPosition, statsEdit = false, gps, onSubmitHole, rows }: {
   open: boolean; onOpenChange: (open: boolean) => void; people: Person[]; meKey: string; par: number[]; range: [number, number]; stats: boolean | TrackedStats;
   myStats: MyStats; onMyStats: (next: MyStats) => void; onStrokes: (key: string, hole: number, strokes: number) => void;
   onFinish: (hole: number) => void; holeAlert: (hole: number) => boolean; game: GameConfig | null; gameFits: boolean; sideGames: SideGames | undefined;
@@ -93,8 +94,13 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   gps?: { kind: "view" | "scoring"; available(hole: number): boolean; scored?(hole: number): boolean; onOpen(hole: number): void };
   /** Submit Hole as one save (trips: my score and stats go in one entry). Default: onMyStats, then onStrokes for each new score. */
   onSubmitHole?: (hole: number, entry: HoleSubmission) => void;
-  /** My card is already in (trips, leagues): the bottom also offers Round Summary, where its status and corrections live. */
+  /** My card is already in (trips, leagues). The Round Summary button is on every hole now, so this changes nothing here; callers still pass it. */
   submitted?: boolean;
+  /**
+   * Each row's hole statuses, by person key (owner 2026-12-30, lib/platform/holeStatus.ts): green = saved and the other
+   * phone agrees, red = the two phones differ, grey = not finished. Colours the hole chips and the Round Summary. Missing = no colours.
+   */
+  rows?: Record<string, RowStatus>;
 }) {
   const insets = useSafeAreaInsets();
   const tripColors = useTripColors();
@@ -121,6 +127,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   // Closing the sheet always goes back to scoring (owner 2026-11-30: it stayed on Card and the tucked peek broke).
   useEffect(() => { if (!open) setView("scoring"); }, [open]);
   const holes = order;
+  const rowList = useMemo(() => Object.values(rows ?? {}), [rows]);
   const { thru, toPar } = thruAndToPar(me?.strokes ?? [], par, range);
   const go = (next: number) => { if (order.includes(next)) { pick(); setHole(next); } };
   /** The hole before / after this one in playing order. */
@@ -184,7 +191,16 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
     dropDraft(hole);
     return entry.strokes;
   };
+  /** Putts equal to or above my score: a small haptic and the words, and the hole doesn't go in until one is fixed (owner 2026-12-30). */
+  const puttsStopped = () => {
+    const stop = on.putts ? puttsStop(draft?.strokes?.[meKey] ?? me?.strokes[hole] ?? holePar, holeStats.putts) : null;
+    if (!stop) return false;
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+    showToast(stop);
+    return true;
+  };
   const pressSubmitHole = () => {
+    if (puttsStopped()) return;
     tap();
     const sent = submitHole();
     // Balata Press: a won hole asks Bank 1 or Press before the next one, so stay here until it's chosen.
@@ -201,6 +217,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   };
   /** Finish Round (last hole): save the hole, then the Round Summary. The hole just sent isn't in `people` yet, so it isn't "missing". */
   const pressFinish = () => {
+    if (puttsStopped()) return;
     tap();
     submitHole();
     setView("card");
@@ -281,10 +298,12 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             {holes.map((h) => {
               const filled = me?.strokes[h] != null;
+              // Both phones agree on every row I keep (green), or disagree on one (red rim). A skipped hole keeps its red square.
+              const state = filled ? chipStatus(rowList, h) : null;
               return (
-                <Pressable hitSlop={1} key={h} accessibilityRole="button" accessibilityLabel={`Hole ${h + 1}${skipped.includes(h) ? ", missing information" : ""}${holeAlert(h) ? ", game pick missing" : ""}`} accessibilityState={{ selected: h === hole }}
-                  onPress={() => go(h)} style={[styles.chip, filled && styles.chipFilled, h === hole && styles.chipActive, skipped.includes(h) && styles.chipMissing, holeAlert(h) && styles.chipAlert]}>
-                  <Text style={[styles.chipText, filled && !skipped.includes(h) && styles.chipTextFilled]}>{h + 1}</Text>
+                <Pressable hitSlop={1} key={h} accessibilityRole="button" accessibilityLabel={`Hole ${h + 1}${skipped.includes(h) ? ", missing information" : ""}${holeAlert(h) ? ", game pick missing" : ""}${state === "agreed" ? ", scores match" : state === "mismatch" ? ", scores don't match" : ""}`} accessibilityState={{ selected: h === hole }}
+                  onPress={() => go(h)} style={[styles.chip, filled && styles.chipFilled, state === "agreed" && styles.chipAgreed, h === hole && styles.chipActive, state === "mismatch" && styles.chipMismatch, skipped.includes(h) && styles.chipMissing, holeAlert(h) && styles.chipAlert]}>
+                  <Text style={[styles.chipText, filled && !skipped.includes(h) && state !== "mismatch" && styles.chipTextFilled]}>{h + 1}</Text>
                 </Pressable>
               );
             })}
@@ -348,13 +367,14 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   // Me first (with my stats rows when the round tracks them), then whoever I score for, with no stats.
   const summaryPeople = [...people.filter((p) => p.key === meKey), ...people.filter((p) => p.key !== meKey)];
   const summary = !statsEdit && (
-    <RoundSummaryPage visible={view === "card"} people={summaryPeople} meKey={meKey} par={par} range={range} tracked={on} myStats={myStats} notice={cardNotice}
+    <RoundSummaryPage visible={view === "card"} people={summaryPeople} meKey={meKey} par={par} range={range} tracked={on} myStats={myStats} rows={rows} notice={cardNotice}
       onKeepEditing={() => { pick(); setView("scoring"); }} onSubmit={locked ? undefined : submitRound} submitting={submitting} canSubmit={canSubmit && roundReady}
       // "Hole 4, 7": holes I am on or went past that aren't complete, in number order; never holes still to come.
       missing={toFinish.length ? `Hole ${toFinish.map((h) => h + 1).join(", ")}` : null} />
   );
 
-  // The bottom buttons: Submit Hole (Finish Round on the last hole), plus Round Summary once my card is in or locked.
+  // The bottom buttons: Submit Hole (Round Summary on the last hole, which saves that hole first), plus a Round Summary
+  // button on every other hole (owner 2026-12-30: get to it easily). That one only opens the summary; it never saves or submits.
   // Edit Stats keeps Next Hole + Save Stats.
   const nextHole = () => { tap(); const next = step(hole, 1); if (next !== undefined) setHole(next); };
   const button = (text: string, onPress: () => void, disabled = false) => (
@@ -379,7 +399,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
           </LiftedBox>
         </Pressable>
       ) : button(holeLabel, pressSubmitHole, submitting))}
-      {(locked || (submitted && holeLabel !== "Round Summary")) && button("Round Summary", () => { pick(); setView("card"); })}
+      {(locked || holeLabel !== "Round Summary") && button("Round Summary", () => { pick(); setView("card"); })}
     </>}
   </View>;
   const screen = <View style={styles.page} onTouchStartCapture={() => { touchedCompass.current = false; }} onTouchEndCapture={() => { if (!touchedCompass.current) closeStatChoices(); }}>{content}{actions}</View>;
@@ -538,6 +558,9 @@ const makeScoringStyles = (theme: typeof colors) => {
   chip: { width: 42, height: 42, borderRadius: 10, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.sheetLineSoft, backgroundColor: colors.sheetTop },
   chipFilled: { backgroundColor: colors.gold, borderColor: colors.gold },
   chipActive: { borderWidth: 2, borderColor: colors.gold },
+  // Attest status (owner 2026-12-30): green = both phones agree on this hole, red rim = they differ. Same size as every chip.
+  chipAgreed: { backgroundColor: colors.gainOnDark, borderColor: colors.gainOnDark },
+  chipMismatch: { borderWidth: 2, borderColor: colors.missingScore, backgroundColor: withAlpha(colors.missingScore, 0.28) },
   chipAlert: { borderWidth: 2, borderColor: colors.missingScore },
   // A hole I went past with a score or stat missing: a see-through red square round the number (owner 2026-12-29).
   chipMissing: { borderWidth: 2, borderColor: colors.missingScore, backgroundColor: withAlpha(colors.missingScore, 0.28) },

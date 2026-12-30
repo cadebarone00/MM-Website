@@ -73,3 +73,10 @@ test("tie breaker (owner 2026-12-21): playoff or scorecard, team and individual"
   assert.equal(validSetup({ teamTieBreaker: "tied" }), true);
   assert.equal(validSetup({ indiTieBreaker: "retain" }), false, "Retain is teams only");
 });
+
+test("roundStartHoles: any hole 1 to 18 (Shotgun, owner 2026-12-30)", () => {
+  assert.equal(validSetup({ roundStartHoles: { "1-0": 7 } }), true);
+  assert.equal(validSetup({ roundStartHoles: { "1-0": 10 } }), true);
+  assert.equal(validSetup({ roundStartHoles: { "1-0": 19 } }), false);
+  assert.equal(validSetup({ roundStartHoles: { "1-0": 0 } }), false);
+});

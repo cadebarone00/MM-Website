@@ -1,6 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canPlaceOnTeam, lockTeamsPatch, moveToTeamPatch, removeFromTeamPatch, teamsAreSaved, withOrganizerCaptain } from "./teamsSaved.ts";
+import { canPlaceOnTeam, lockTeamsPatch, moveToTeamPatch, removeFromTeamPatch, teamIdentityLockError, teamsAreSaved, withOrganizerCaptain } from "./teamsSaved.ts";
+
+test("manual team identity requires a separately saved unlock, including stale or combined edits", () => {
+  const before = { teamSelection: "Manual", teamsSaved: true, submittedTeams: [[0], [1]], teamNames: ["A", "B"], teamColors: ["maroon", "white"] };
+  for (const edit of [{ teamNames: ["New", "B"] }, { teamColors: ["green", "white"] }]) {
+    assert.match(teamIdentityLockError(before, { ...before, ...edit })!, /Unlock Teams/);
+    assert.match(teamIdentityLockError(before, { ...before, teamsSaved: false, ...edit })!, /Unlock Teams/);
+    const unlocked = { ...before, teamsSaved: false };
+    assert.equal(teamIdentityLockError(unlocked, { ...unlocked, ...edit }), null);
+  }
+  assert.equal(teamIdentityLockError(before, { ...before, teamsSaved: false }), null);
+  assert.equal(teamIdentityLockError(before, { ...before }), null);
+});
 
 test("Manual teams count as saved only after Save Teams, with every team filled", () => {
   const manual = { teamSelection: "Manual", submittedTeams: [[0, 2], [1, 3]] };
