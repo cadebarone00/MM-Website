@@ -67,7 +67,7 @@ function SpectatorTrip({ trip, problem, toolbar, brand, chrome }: { trip: Specta
   const { savedTrip, scoring, setup, draft } = trip;
   const values = setup.values;
   const types = values.localCompetitionType as { individual: string | null; team: string | null } | undefined;
-  const previewMatch = { ...savedTripPresentation(savedTrip, scoring, undefined, values.teamNames),
+  const previewMatch = trip.match ?? { ...savedTripPresentation(savedTrip, scoring, undefined, values.teamNames),
     roundScoring: roundScoringFrom(savedTrip.rounds.map((r) => ({ number: r.roundNumber, dayNumber: r.dayNumber })), values.compFormats as Record<string, RoundCompSettings> | undefined,
       values.compRounds as Record<string, boolean> | undefined, Number(values.playerTotal) || savedTrip.members.length) };
   return <SavedTripSetupProvider tripId={savedTrip.trip.id} snapshot={setup} editable={false}>

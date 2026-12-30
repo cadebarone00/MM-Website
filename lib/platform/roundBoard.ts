@@ -2,6 +2,7 @@ import { holeRange, playOrder, type PersonalRoundSetup } from "./personalRound.t
 import { gameDef, moneyByHole, scoreGame, type GameResult, type HoleInput } from "./roundGames.ts";
 import { sideGameMoney } from "./sideGames.ts";
 import { guestStrokes, playerStrokes } from "./sharedRoundCards.ts";
+import { orderKeys, playBallSides, sideStrokes } from "./playSharedBall.ts";
 import type { SharedRound } from "./sharedRoundTypes.ts";
 
 /**
@@ -27,10 +28,16 @@ export function roundPeople(round: Pick<SharedRound, "host" | "players" | "holes
   const active = round.players.filter((p) => p.status === "invited" || p.status === "joined").sort((a, b) => a.position - b.position);
   const teeFor = (profileId: string) => profileId === round.host ? setup.tee ?? null : setup.players?.find((x) => x.profileId === profileId)?.tee ?? setup.tee ?? null;
   const handicapFor = (profileId: string) => profileId === round.host ? setup.myHandicap ?? null : setup.players?.find((x) => x.profileId === profileId)?.handicap ?? null;
-  return [
+  const people = [
     ...active.map((p) => ({ key: p.profileId, name: p.profileId === me ? "You" : firstName(p.name), handicap: handicapFor(p.profileId), strokes: strokesOf(p.profileId), tee: teeFor(p.profileId) })),
     ...(setup.guests ?? []).map((g) => ({ key: g.id, name: firstName(g.name), handicap: g.handicap, strokes: guestRow(g.id), tee: g.tee ?? setup.tee ?? null })),
   ];
+  // A shared ball (Scramble, Alternate Shot, Chapman): every player on a side has the side's one score.
+  const sides = playBallSides(round);
+  if (!sides) return people;
+  const rowOf = (id: string) => people.find((p) => p.key === id)?.strokes ?? [];
+  const scores = new Map(sides.flatMap((side) => { const strokes = sideStrokes(side, rowOf); return side.players.map((p) => [p.id, strokes] as const); }));
+  return people.map((p) => ({ ...p, strokes: scores.get(p.key) ?? p.strokes }));
 }
 
 /**
@@ -57,8 +64,7 @@ export const picksByHole = (picks: SharedRound["picks"]) => Array.from({ length:
 
 /** The playing order (Round settings): the host's chosen / shuffled order, else players then guests. */
 export function orderPeople(people: BoardPerson[], playerOrder: string[] | undefined): BoardPerson[] {
-  const orderOf = (key: string) => { const i = playerOrder?.indexOf(key) ?? -1; return i < 0 ? 100 + people.findIndex((x) => x.key === key) : i; };
-  return [...people].sort((a, b) => orderOf(a.key) - orderOf(b.key));
+  return orderKeys(people.map((p) => p.key), playerOrder).map((key) => people.find((p) => p.key === key)!);
 }
 
 /** The game, side games and money for the round right now (what's actually been entered, no par for untouched holes). */

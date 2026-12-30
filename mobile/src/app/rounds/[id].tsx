@@ -11,6 +11,8 @@ import { holeRange, holeYardsFor, playOrder, roundStats, type PersonalRoundSetup
 import type { PlayerRound, ShotResult } from "@/lib/platform/playerRounds";
 import { wolvesFor, type HoleInput } from "@/lib/platform/roundGames";
 import { orderPeople, picksByHole, roundGameView, roundPeople, type BoardPerson, snakeStatsInputs } from "@/lib/platform/roundBoard";
+import { playBallSides, sideStrokes, withSideHoles, type PlaySide } from "@/lib/platform/playSharedBall";
+import { sideName } from "@/lib/platform/sharedBall";
 import { submitCard, holePickMissing } from "@/lib/platform/roundScoring";
 import { gameMatchOutcome, gameRecap, playGamesRecap, playMatchRecap, sideGamesRecap } from "@/lib/platform/roundRecap";
 import { firstName } from "@/lib/platform/roundSetupForm";
@@ -21,6 +23,7 @@ import { PageHeader } from "~/components/PageHeader.tsx";
 import { Leaderboard } from "~/components/round/Leaderboard.tsx";
 import { LiveRecap, RoundRecapFor, type RecapExtra } from "~/components/RoundRecap.tsx";
 import { recapIds } from "~/lib/roundRecap.ts";
+import { SideKeeper } from "~/components/round/SideKeeper.tsx";
 import { RoundSettings } from "~/components/round/RoundSettings.tsx";
 import { LiveRoundSheet } from "~/components/friends/LiveRoundSheet.tsx";
 import { PLAY_PEEK, ScoringSheet } from "~/components/round/ScoringSheet.tsx";
@@ -99,7 +102,10 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
   const { state } = useLiveRound(id);
   const round = state.status === "ready" ? state.round : null;
   const me = state.status === "ready" ? state.me : null;
-  const scoring = useRoundScoring(id, round, me);
+  // Scramble, Alternate Shot, Chapman: a side plays one ball, so one player enters its score (owner 2026-12-30).
+  const sides = useMemo(() => (round ? playBallSides(round) : null), [round]);
+  const mySide = sides?.find((s) => s.players.some((p) => p.id === me)) ?? null;
+  const scoring = useRoundScoring(id, round, me, mySide?.id ?? me);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [liveOpen, setLiveOpen] = useState(false);
   const [myStats, setMyStats] = useState<MyStats>(emptyStats);
@@ -112,7 +118,7 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
   // who can ever score this round (canEverScore, below with canScore). It stays on after I submit or the round ends, so
   // shots still waiting to send are not dropped; the GPS buttons and screen follow canScore. Holes are 0-based here.
   // Owner 2026-12-29: only when the round has GPS Scoring turned on (round setup, beside Stats).
-  const gpsCourse = state.status === "ready" && state.round.setup.gpsScoring === true && canEverScore(state.round, state.me) ? state.round.setup.course.ref : null;
+  const gpsCourse = state.status === "ready" && !sides && state.round.setup.gpsScoring === true && canEverScore(state.round, state.me) ? state.round.setup.course.ref : null;
   const gps = useGpsRound(id, gpsCourse, local);
   // The plain GPS button (the course's 3D holes), for when GPS Scoring isn't taking the top-left spot.
   const folder3d = useCourse3dFolder(state.status === "ready" ? state.round.setup.course.ref : null);
@@ -128,7 +134,7 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
     [endedForMe]);
   useEffect(() => { readMyStats(local).then(setMyStats); }, [local]);
   // Friends watching see my stats as I enter them (owner 2026-12-20).
-  const sendsStats = !!round && !!me && round.status === "live" && !saved && canEverScore(round, me) && !round.players.find((p) => p.profileId === me)?.submittedAt;
+  const sendsStats = !!round && !!me && !sides && round.status === "live" && !saved && canEverScore(round, me) && !round.players.find((p) => p.profileId === me)?.submittedAt;
   useLiveStats(id, round, me, myStats, sendsStats ? roundStats(round.setup) : null);
   const changeStats = useCallback((next: MyStats) => { setMyStats(next); void saveMyStats(local, next); }, [local]);
   // You're Scoring For: shown once per round on this phone (the host already saw it on Round Setup).
@@ -170,34 +176,52 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
   const canScore = !ended && !saved && !iSubmitted && canEverScore(state.round, state.me);
   const guestKeys = (setup.guests ?? []).map((g) => g.id);
   // Attesting: in my pair I also keep my partner's score (a second column, "attest:<id>"); both cards must match to submit.
-  const partner = everyone ? attestPartner(setup, state.me) : null;
-  const partnerName = partner ? fullNames.get(partner) ?? "Your partner" : "";
+  // A shared ball: it's side against side, and only the player keeping my side's score does it.
+  const actor = mySide?.id ?? state.me;
+  const nameOfSide = (s: PlaySide) => sideName(s.players.map((p) => fullNames.get(p.id) ?? p.name));
+  const strokesOfSide = (s: PlaySide) => sideStrokes(s, (key) => (guestKeys.includes(key) ? scoring.guestRow(key) : scoring.strokesOf(key)));
+  const iKeep = sides?.filter((s) => s.editorId === state.me) ?? [];
+  const partner = everyone && (!sides || (mySide && iKeep.includes(mySide))) ? attestPartner(setup, actor) : null;
+  const partnerSide = sides?.find((s) => s.id === partner);
+  const partnerName = partnerSide ? nameOfSide(partnerSide) : partner ? fullNames.get(partner) ?? "Your partner" : "";
+  const roundHoles = sides ? withSideHoles(state.round, sides).holes : state.round.holes;
   const attestKey = partner ? `attest:${partner}` : null;
   // My copy of my partner's score: what I entered (kept on this phone until the round has it), else the round's copy.
   const copyStrokes = partner ? scoring.attestRow(partner) : Array.from({ length: 18 }, () => null as number | null);
-  const mergedAttest = [...(state.round.attestHoles ?? []).filter((a) => a.attesterId !== state.me),
-    ...(partner ? copyStrokes.map((strokes, h) => ({ attesterId: state.me, playerId: partner, hole: h + 1, strokes })) : [])];
-  const attest = partner ? attestCheck({ setup, holes: state.round.holes, attestHoles: mergedAttest }, state.me, scoring.strokesOf(state.me)) : null;
+  const mergedAttest = [...(state.round.attestHoles ?? []).filter((a) => a.attesterId !== actor),
+    ...(partner ? copyStrokes.map((strokes, h) => ({ attesterId: actor, playerId: partner, hole: h + 1, strokes })) : [])];
+  const mineNow = mySide ? strokesOfSide(mySide) : scoring.strokesOf(state.me);
+  const attest = partner ? attestCheck({ setup, holes: roundHoles, attestHoles: mergedAttest }, actor, mineNow) : null;
   // The same check hole by hole, for the round sheet's colours (owner 2026-12-30): green = both phones agree, red = they
   // differ, grey = not finished. A number of mine the server doesn't have yet is grey, never green.
-  const mineNow = scoring.strokesOf(state.me);
   const allHoles = Array.from({ length: 18 }, (_, h) => h);
   const attestStatusRows = partner && attestKey
-    ? attestRows({ setup, holes: state.round.holes, attestHoles: mergedAttest }, state.me, mineNow, { own: scoring.unsent("p", state.me), attest: scoring.unsent("a", partner) }) : null;
+    ? attestRows({ setup, holes: roundHoles, attestHoles: mergedAttest }, actor, mineNow, { own: scoring.unsent("p", state.me), attest: scoring.unsent("a", partner) }) : null;
   const statusRows = attestStatusRows && attestKey ? { [state.me]: attestStatusRows.own, [attestKey]: attestStatusRows.attest } : undefined;
-  const firstOf = (name: string) => name.trim().split(/\s+/)[0] || name;
+  const firstOf = (name: string) => name.includes(" / ") ? name : name.trim().split(/\s+/)[0] || name;
   // Kept on this phone and sent like any score (owner 2026-12-30): no signal never loses it.
   const setCopy = (hole: number, strokes: number | null) => { if (partner) scoring.setAttest(partner, hole, strokes); };
   const attestLines = attest ? attest.mismatched.map((hole) => {
     const h = hole - 1;
-    const mine = scoring.strokesOf(state.me)[h], theirCopy = state.round.attestHoles?.find((a) => a.attesterId === partner && a.playerId === state.me && a.hole === hole)?.strokes;
-    const theirs = state.round.holes.find((x) => x.profileId === partner && x.hole === hole)?.strokes, myCopy = copyStrokes[h];
+    const mine = mineNow[h], theirCopy = state.round.attestHoles?.find((a) => a.attesterId === partner && a.playerId === actor && a.hole === hole)?.strokes;
+    const theirs = roundHoles.find((x) => x.profileId === partner && x.hole === hole)?.strokes, myCopy = copyStrokes[h];
     const parts = [mine !== theirCopy ? `You ${mine} · ${firstOf(partnerName)} has you at ${theirCopy}` : null,
       theirs !== myCopy ? `${firstOf(partnerName)} ${theirs} · you have ${myCopy}` : null].filter(Boolean);
     return `Hole ${hole}: ${parts.join(" · ")}`;
   }) : [];
   const attestBlocked = !!attest && (attest.missing.length > 0 || attest.mismatched.length > 0);
-  const basePeople = !everyone ? people : people.filter((p) => p.key === state.me || (isHost && guestKeys.includes(p.key)));
+  // A shared ball: one box per side. Mine first, then any side I keep (a scorekeeper keeps them all).
+  const sideRow = (s: PlaySide) => ({ key: s.rowId, name: nameOfSide(s), handicap: null, strokes: strokesOfSide(s) });
+  const sideRows = sides && mySide ? [mySide, ...iKeep.filter((s) => s !== mySide)].map(sideRow) : null;
+  const canEnter = (key: string) => !sides || iKeep.some((s) => s.rowId === key);
+  // Only looking on: nothing to tap, unless I'm the host and the side games' taps are mine to make.
+  const lookingOn = !!sides && !iKeep.length && !(isHost && setup.sideGames);
+  const handTo = async (side: PlaySide, to: string) => {
+    if (scoring.hasPending) { showToast("Scores are still being saved. Try again in a moment."); return; }
+    const reply = await apiJson(`/api/rounds/shared/${encodeURIComponent(id)}`, { method: "POST", body: { action: "handOver", side: side.id, to } });
+    showToast(reply.ok ? "Done. The scorecard switches in a few seconds." : reply.error || "Couldn't hand over. Try again when you're online.");
+  };
+  const basePeople = sideRows ?? (!everyone ? people : people.filter((p) => p.key === state.me || (isHost && guestKeys.includes(p.key))));
   const sheetPeople = partner && attestKey ? [...basePeople, { key: attestKey, name: partnerName, handicap: null, strokes: copyStrokes }] : basePeople;
   // GPS scoring on my own card: the button on the sheet, the hole screen, and Submit Hole filling the card.
   const gpsReady = gps.state.status === "ready" ? gps.state : null;
@@ -245,7 +269,7 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
     const unsent = await gps.flush();
     // My own tee on my card (tees per player); the host's is setup.tee.
     const mine = isHost ? setup : { ...setup, tee: setup.players?.find((p) => p.profileId === meKey)?.tee ?? setup.tee };
-    const result = await submitRound(withoutStats ? noStats(mine) : mine, scoring.strokesOf(state.status === "ready" ? state.me : ""), myStats, id);
+    const result = await submitRound(withoutStats || sides ? noStats(mine) : mine, mineNow, myStats, id);
     setSubmitting(false);
     if (!result.ok) { setSaveError(result.message); return; }
     void saveMyStats(local, null);
@@ -276,7 +300,7 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
   // Live recap (owner 2026-11-30): my holes so far, with my stats when I'm keeping them, and the game so far.
   const meIndex = people.findIndex((p) => p.key === meKey);
   const myStrokes = meIndex >= 0 ? people[meIndex].strokes : [];
-  const withStats = !!setup.stats;
+  const withStats = !!setup.stats && !sides;
   const liveHoles = Array.from({ length: range[1] - range[0] }, (_, i) => range[0] + i).flatMap((h) => myStrokes[h] == null ? [] : [{
     number: h + 1, par: view.par[h], strokes: myStrokes[h] as number,
     putts: withStats ? myStats.putts[h] ?? null : null, fairway: withStats ? myStats.fairways[h] ?? null : null, green: withStats ? myStats.greens[h] ?? null : null,
@@ -313,7 +337,7 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
             <>
               <Text style={styles.note}>{hostName} is keeping score. When they submit, this round is saved to your profile.</Text>
               <Button label="Open live sheet" onPress={() => setLiveOpen(true)} style={styles.gap} />
-              {setup.playerStats && <FriendStats round={state.round} me={state.me} send={scoring.sendStats} />}
+              {setup.playerStats && !sides && <FriendStats round={state.round} me={state.me} send={scoring.sendStats} />}
             </>
           )} />
       {liveOpen && <LiveRoundSheet profileId={state.me} expectedKey={`play:${state.round.id}`} onClose={() => setLiveOpen(false)} />}
@@ -321,17 +345,20 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
         inputs={scoring.inputs} gameFits={view.gameFits} onAction={hostAction} onExit={exit} problem={actionProblem} />
       {canScore && (
         <>
-          <ScoringSheet rows={statusRows} liveProfile={{ profileId: state.me, expectedKey: `play:${state.round.id}` }} open={sheetOpen} onOpenChange={setSheetOpen} people={sheetPeople} cardPeople={cardPeople} gamePeople={people} photoOf={(key) => state.photos?.[key]} wolves={wolves} mustScore={everyone ? [state.me, ...guestKeys, ...(attestKey ? [attestKey] : [])] : undefined} meKey={state.me} par={view.par} yardage={holeYardsFor(setup, state.me)} range={range} stats={roundStats(setup)} startHole={setup.startHole}
+          <ScoringSheet rows={statusRows} liveProfile={{ profileId: state.me, expectedKey: `play:${state.round.id}` }} open={sheetOpen} onOpenChange={setSheetOpen} people={sheetPeople} cardPeople={sides ? sides.map(sideRow) : cardPeople} gamePeople={people} photoOf={(key) => state.photos?.[key]} wolves={wolves} mustScore={everyone && !sides ? [state.me, ...guestKeys, ...(attestKey ? [attestKey] : [])] : undefined} meKey={mySide?.rowId ?? state.me} par={view.par} yardage={holeYardsFor(setup, state.me)} range={range} stats={sides ? false : roundStats(setup)} startHole={setup.startHole}
+            holeExtra={mySide && everyone ? () => <SideKeeper players={mySide.players.filter((p) => !p.guest && p.joined)} editorId={mySide.editorId} me={state.me} canChange={!submitting} onPick={(to) => void handTo(mySide, to)} /> : undefined}
+            lockedPeople={sideRows?.filter((r) => !canEnter(r.key)).map((r) => r.key)}
             myName={state.round.players.find((p) => p.profileId === state.me)?.name} parDefault
             myStats={myStats} onMyStats={changeStats} onStrokes={(key, hole, strokes) => {
               if (key === attestKey) { setCopy(hole, strokes); return; }
+              if (!canEnter(key)) return;
               // Changing a GPS-scored hole's score on the card: the dots are kept, the hole counts as typed.
               if (key === state.me && becomesManual(gpsSaved(hole), strokes)) gps.markManual(hole + 1);
               scoring.setStrokes(key, hole, strokes);
             }} onFinish={() => {}} gps={gpsSheet}
             holeAlert={(h) => (isHost && view.gameFits && holePickMissing(setup.game, scoring.inputs[h]) && people.every((p) => p.strokes[h] != null)) || !!attest?.mismatched.includes(h + 1)}
             game={isHost ? setup.game ?? null : null} gameFits={isHost && view.gameFits} sideGames={isHost ? setup.sideGames : undefined} inputs={scoring.inputs} onPick={scoring.setPick}
-            onParChange={isHost ? changePar : undefined} onSubmit={(opts) => void submit(!!opts?.withoutStats)} submitting={submitting} locked={ended} canSubmit={!scoring.hasPending && !scoring.problem && !state.problem && !attestBlocked}
+            onParChange={isHost ? changePar : undefined} onSubmit={(opts) => void submit(!!opts?.withoutStats)} submitting={submitting} locked={ended || lookingOn} canSubmit={(!mySide || iKeep.includes(mySide)) && !scoring.hasPending && !scoring.problem && !state.problem && !attestBlocked}
             cardNotice={scoring.hasPending ? <Text style={styles.note}>{scoring.waitingToSend ?? "Waiting for score changes to be confirmed."}</Text>
               : attest && attestLines.length ? <View>{[`Your card and ${firstOf(partnerName)}'s don't match yet.`, ...attestLines].map((line) => <Text key={line} style={styles.attestMismatch}>{line}</Text>)}</View>
               : attest && attest.missing.length ? <Text style={styles.note}>{`Waiting until you and ${firstOf(partnerName)} both have every score in.`}</Text>

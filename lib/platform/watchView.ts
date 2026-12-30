@@ -4,6 +4,7 @@ import { savedTripAsDraft, type SavedGolfTrip } from "./golfTripCreate.ts";
 import type { GolfTripDraft } from "./golfTripDraft.ts";
 import type { TripSetupSnapshot } from "./savedTripSetup.ts";
 import type { TripRoundScoring } from "./tripScoring.ts";
+import type { GolfMatchPreview } from "./golfTripPreviewFixture.ts";
 
 /**
  * Watch codes (project_specs.md, "Feature: Watch codes"): what a spectator's phone is allowed to receive. Everything
@@ -13,7 +14,10 @@ import type { TripRoundScoring } from "./tripScoring.ts";
 
 export interface SpectatorTrip { savedTrip: SavedGolfTrip; scoring: TripRoundScoring | null; setup: TripSetupSnapshot; draft: GolfTripDraft;
   /** The trip's location text for TV mode, only when the trip is Public (the directory already shows it then); otherwise none. */
-  place?: string | null }
+  place?: string | null;
+  /** The whole trip's leaderboard, matches and team score, worked out on the server like the trip's own Golf tab. Absent =
+   *  only the shown round's hole scores (older replies, the live round sheet). */
+  match?: GolfMatchPreview }
 
 /** A trip's location for watchers: its destination text when the trip is Public, else nothing (never coordinates). */
 export function tripLivePlace(trip: Pick<SavedGolfTrip["trip"], "destination" | "live_visibility">): string | null {
@@ -80,10 +84,16 @@ export function watchRoundNumber(rounds: { roundNumber: number }[], active: numb
   return played.length ? Math.max(...played) : Math.min(...numbers);
 }
 
-export function spectatorTrip(trip: SavedGolfTrip, scoring: TripRoundScoring | null, setup: TripSetupSnapshot, watchId: string): SpectatorTrip {
+/** When the group, or its first player, pressed Start round; nothing until then. */
+function startOf(group: TripRoundScoring["groups"][number]): { startedAt?: string } {
+  const at = group.startedAt ?? group.players.find((player) => player.startedAt)?.startedAt;
+  return at ? { startedAt: at } : {};
+}
+
+export function spectatorTrip(trip: SavedGolfTrip, scoring: TripRoundScoring | null, setup: TripSetupSnapshot, watchId: string, match?: GolfMatchPreview): SpectatorTrip {
   const accepted = trip.members.filter((m) => m.invitationStatus === "accepted" && m.profileId);
   const ids = new Map<string, string>(accepted.map((m, i) => [m.profileId as string, `p${i + 1}`]));
-  trip.members.forEach((m, i) => ids.set(m.id, `m${i + 1}`));
+  trip.members.forEach((m, i) => { ids.set(m.id, `m${i + 1}`); if (m.withdrawnProfileId) ids.set(m.withdrawnProfileId, `w${i + 1}`); });
   ids.set(trip.trip.id, watchId);
   const t = trip.trip;
   const savedTrip: SavedGolfTrip = {
@@ -104,7 +114,7 @@ export function spectatorTrip(trip: SavedGolfTrip, scoring: TripRoundScoring | n
     roundId: watchId + "-round-" + scoring.roundNumber, roundNumber: scoring.roundNumber,
     pars: scoring.pars ? { pars: scoring.pars.pars, source: scoring.pars.source, courseName: scoring.pars.courseName, courseRef: null, tee: null, confirmedBy: null, confirmedAt: null, lockedAt: scoring.pars.lockedAt } : null,
     groups: scoring.groups.map((group, index) => ({ id: watchId + "-group-" + (index + 1), groupNumber: group.groupNumber ?? index + 1,
-      lockedAt: group.lockedAt ?? null, startHole: group.startHole,
+      lockedAt: group.lockedAt ?? null, startHole: group.startHole, ...startOf(group),
       players: group.players.filter(player => acceptedIds.has(player.profileId)).map(player => ({
         profileId: player.profileId, displayName: accepted.find(member => member.profileId === player.profileId)!.displayName,
         playOrder: player.playOrder, side: player.side ?? null, submittedAt: player.submittedAt ?? null,
@@ -116,5 +126,5 @@ export function spectatorTrip(trip: SavedGolfTrip, scoring: TripRoundScoring | n
       penaltyFairway: entry.penaltyFairway ?? false, penaltyGreen: entry.penaltyGreen ?? false, clientUpdatedAt: "", version: 1,
     })),
   } : null;
-  return swapIds({ savedTrip, scoring: publicScoring, setup: publicSetup, draft }, ids);
+  return swapIds({ savedTrip, scoring: publicScoring, setup: publicSetup, draft, ...(match ? { match } : {}) }, ids);
 }

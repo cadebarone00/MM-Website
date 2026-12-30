@@ -4,7 +4,8 @@ import { isGolfTripId } from "@/lib/platform/golfTripCreate";
 import { holeOpsFromBody } from "@/lib/platform/tripScoring";
 import { checkTripScoringWriteScope } from "@/lib/platform/tripScoringServer";
 import { isScoringMode } from "@/lib/platform/tripScorekeeping";
-import { getTripScorekeeping, saveScorekeeperHoleOps, setTripGroupScorekeeper, setTripScoringMode, submitScorekeeperGroup } from "@/lib/platform/tripScorekeepingServer";
+import { getTripScorekeeping, saveBallOps, saveScorekeeperHoleOps, setBallEditor, setTripGroupScorekeeper, setTripScoringMode, sharedBallReady, submitBallSide, submitScorekeeperGroup, tripSharedBall } from "@/lib/platform/tripScorekeepingServer";
+import { getGolfTripForProfile } from "@/lib/platform/golfTripsServer";
 import { notifyGroupRoundChanged, notifyRoundChanged } from "@/lib/platform/tripLiveSignal";
 import { pushIslands } from "@/lib/notifications/islandPushServer";
 import { pushMoments } from "@/lib/notifications/tripPushes";
@@ -24,6 +25,9 @@ const fail = (error: string, status: number, extra: object = {}) => NextResponse
  *   "keeper" { groupId, profileId }          the organizer picks a group's scorekeeper
  *   "scores" { groupId, scoredProfileId, expectedProfileId, ops }   the scorekeeper's queued scores for another player
  *   "submit" { groupId }                     the scorekeeper submits the round for the whole group
+ *   "ball-scores" { round, groupId, scoredProfileId (a side's id), expectedProfileId, ops }   a side's one shared score
+ *   "ball-editor" { round, groupId, sideId, profileId }   Hand Over: who enters that side's score
+ *   "ball-submit" { round, groupId, sideId }              one submit for the side (supabase/golf_trip_shared_ball.sql)
  * Who may do what is decided by the database functions; this route only checks the request and the trip scope.
  */
 export async function GET(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
@@ -37,7 +41,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ trip
     if (keeping === "not_installed") return NextResponse.json({ ok: true, installed: false, scorekeeping: null }, { headers });
     if (keeping === "failed") return fail("Couldn't load how this round is scored.", 500);
     if (!keeping) return fail("Round not found.", 404);
-    return NextResponse.json({ ok: true, installed: true, scorekeeping: keeping }, { headers });
+    // Alternate Shot, Scramble, Chapman: the sides that share one score. A failure here must not turn into "score your own card".
+    let sharedBall = null;
+    if (await sharedBallReady()) {
+      const trip = await getGolfTripForProfile(tripId, current);
+      if (trip.status !== "ok") return fail("Couldn't load how this round is scored.", 500);
+      sharedBall = await tripSharedBall(current.profile.profileId, tripId, trip.trip, round, keeping);
+    }
+    return NextResponse.json({ ok: true, installed: true, scorekeeping: keeping, sharedBall }, { headers });
   } catch { return fail("Couldn't load how this round is scored.", 500); }
 }
 
@@ -86,6 +97,49 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
         return fail(saved.error, saved.status, "reason" in saved && saved.reason ? { reason: saved.reason } : {});
       }
       // The same follow-ups as any saved score (they never wait and never change this answer).
+      if (saved.scoring) notifyRoundChanged(tripId, saved.scoring.roundNumber);
+      pushMoments(tripId); pushIslands(tripId);
+      refreshTripCardOddsAfter(tripId, true);
+      refreshPredictOddsAfter(tripId, tripLoader(tripId, current), false);
+      return NextResponse.json({ ok: true, results: saved.results, scoring: saved.scoring }, { headers });
+    }
+
+    if (body.action === "ball-scores" || body.action === "ball-editor" || body.action === "ball-submit") {
+      const round = body.round as number;
+      if (!Number.isInteger(round) || round < 1 || round > 62) return fail("Invalid request.", 400);
+      const ops = body.action === "ball-scores" ? holeOpsFromBody(body) : null;
+      if (ops && !ops.ok) return fail(ops.error, 400);
+      if (ops?.ok && ops.expectedProfileId !== me) return fail("These scores were entered under a different account.", 409, { reason: "wrong-account" });
+      const [trip, keeping] = await Promise.all([getGolfTripForProfile(tripId, current), getTripScorekeeping(me, tripId, round)]);
+      if (trip.status !== "ok" || !keeping || typeof keeping === "string") return fail("Couldn't reach the round. Try again.", 500);
+      const ball = await tripSharedBall(me, tripId, trip.trip, round, keeping);
+      const sideId = ops?.ok ? ops.scoredProfileId : body.sideId;
+      const side = ball?.sides.find((s) => s.groupId === groupId && s.id === sideId);
+      if (!ball || !side) return fail("That side changed. Close the scorecard and open it again.", 409);
+      const mine = ball.sides.find((s) => s.groupId === groupId && s.players.includes(me)) ?? null;
+
+      if (body.action === "ball-editor") {
+        if (typeof body.profileId !== "string" || !UUID.test(body.profileId)) return fail("Pick a player.", 400);
+        const saved = await setBallEditor(me, tripId, side, body.profileId);
+        if (!saved.ok) return fail(saved.error, saved.status);
+        notifyRoundChanged(tripId, round);
+        return NextResponse.json({ ok: true, editorId: saved.editorId }, { headers });
+      }
+      if (body.action === "ball-submit") {
+        const submitted = await submitBallSide(me, ball, side);
+        if (!submitted.ok) { if (submitted.status >= 500) console.error("submit_trip_ball_side failed:", submitted.error); return fail(submitted.error, submitted.status); }
+        if (submitted.result.status === "submitted") { refreshPredictOddsAfter(tripId, tripLoader(tripId, current), true); notifyGroupRoundChanged(tripId, groupId); pushIslands(tripId); }
+        return NextResponse.json({ ok: true, ...submitted.result }, { headers });
+      }
+      if (!ops?.ok) return fail("Invalid request.", 400);
+      // Another side's score, from a player who isn't its editor: the copy my side keeps of it (Attesting).
+      const copy = ball.mode === "attesting" && side !== mine;
+      if (copy && mine?.keepsId !== side.id) return fail("Your side doesn't keep that side's score.", 403);
+      const saved = await saveBallOps(me, ball.format, side, copy ? mine : null, ops.ops);
+      if (!saved.ok) {
+        if (saved.status >= 500) console.error("save_trip_ball_ops failed:", saved.error);
+        return fail(saved.error, saved.status, "reason" in saved && saved.reason ? { reason: saved.reason } : {});
+      }
       if (saved.scoring) notifyRoundChanged(tripId, saved.scoring.roundNumber);
       pushMoments(tripId); pushIslands(tripId);
       refreshTripCardOddsAfter(tripId, true);

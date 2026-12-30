@@ -35,7 +35,8 @@ const pick = () => { Haptics.selectionAsync().catch(() => {}); };
 /** Score card label: first name, upper case (website ScoreCard). */
 /** Play: how much of the tucked sheet shows above its handle, enough for the hole number and par. */
 export const PLAY_PEEK = 56;
-const label = (name: string) => (name.trim().split(/\s+/)[0] || name).toUpperCase();
+const isSide = (name: string) => name.includes(" / "); // a shared ball's side, "Cam / Drew": shown whole
+const label = (name: string) => (isSide(name) ? name : name.trim().split(/\s+/)[0] || name).toUpperCase();
 /** My score's label: "CAM L." (first name, last initial). */
 const myLabel = (name?: string) => {
   const parts = name?.trim().split(/\s+/) ?? [];
@@ -314,7 +315,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
 
           <View {...swipe.panHandlers} style={[styles.scoreSplit, people.length === 1 && styles.scoreSplitOne]}>
             {people.map((person) => (
-              <ScoreCard key={person.key} solo={people.length === 1} parDefault label={person.key === meKey ? myLabel(myName) : label(person.name)} strokes={draft?.strokes?.[person.key] ?? person.strokes[hole] ?? holePar} par={holePar} disabled={locked || statsEdit || !!lockedPeople?.includes(person.key)} referencePar={referencePar}
+              <ScoreCard key={person.key} solo={people.length === 1} parDefault label={person.key === meKey && !isSide(person.name) ? myLabel(myName) : label(person.name)} strokes={draft?.strokes?.[person.key] ?? person.strokes[hole] ?? holePar} par={holePar} disabled={locked || statsEdit || !!lockedPeople?.includes(person.key)} referencePar={referencePar}
                 setPar={() => editDraft({ strokes: { ...draft?.strokes, [person.key]: holePar } })}
                 step={(delta) => editDraft({ strokes: { ...draft?.strokes, [person.key]: stepStrokes(draft?.strokes?.[person.key] ?? person.strokes[hole], holePar, delta) } })} />
             ))}
@@ -455,7 +456,7 @@ export function ScoreCard({ label: text, strokes, par, step, setPar, disabled, s
   const styles = useScoringStyles();
   return (
     <View style={[styles.scoreCard, solo && styles.scoreCardSolo]}>
-      <Text style={styles.scoreLabel} numberOfLines={1}>{text}</Text>
+      <Text style={styles.scoreLabel} numberOfLines={1} adjustsFontSizeToFit={isSide(text)} minimumFontScale={0.6}>{text}</Text>
       <View style={styles.stepper}>
         <Pressable accessibilityRole="button" accessibilityLabel={`One less stroke for ${text}`} hitSlop={2} disabled={disabled} onPress={() => { tap(); step(-1); }} style={[styles.stepButton, disabled && styles.off]}>
           <Text style={styles.stepText}>{"\u2212"}</Text>

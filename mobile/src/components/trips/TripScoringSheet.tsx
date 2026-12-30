@@ -26,6 +26,10 @@ import { useTripScoring } from "~/lib/useTripScoring.ts";
 import { useTripScorekeeping } from "~/lib/useTripScorekeeping.ts";
 import { scorekeeperRefusal, scorekeeperRows, scorekeeperSeat, scorekeeperSubmitFromJson } from "@/lib/platform/tripScorekeeping";
 import { apiRaw } from "~/lib/api.ts";
+import type { TripBallSide, TripSharedBall } from "@/lib/platform/sharedBall";
+import { ballRefusal, ballRow, ballSubmitFromJson, sideName } from "@/lib/platform/sharedBall";
+import { emptyStats } from "~/lib/useRoundScoring.ts";
+import { SideKeeper } from "~/components/round/SideKeeper.tsx";
 import { TripCorrectionsPanel } from "./TripCorrections.tsx";
 import { colors as defaultColors, maroonMastersColors, fonts, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
@@ -47,10 +51,13 @@ const holeList = (holes: number[]) => holes.length === 1 ? `hole ${holes[0]}` : 
  *   - Scorekeeper rounds (owner 2026-12-30, docs/architecture/scoring-modes.md): the group's scorekeeper sees every player
  *     in the group as a row beside theirs (score only for the others), and Submit Round submits for the whole group.
  *     Everyone else sees their own row, read only, with "{Name} is keeping score for your group."
+ *   - Alternate Shot, Scramble, Chapman (owner 2026-12-30, lib/platform/sharedBall.ts): the same sheet with one row per
+ *     side ("Cam / Drew"). One player enters it, their partners see it read only and can take over (SideKeeper).
  *   - Corrections (slice 4): after submitting I can ask to correct holes; once the organizer approves, only those holes
  *     of my card reopen, my attester enters them again (made for that request) and I resubmit. Locked holes never change.
  */
-export function TripScoringSheet({ tripId, profileId, initial, initialCorrections, onVisibilityChange, openAtStart = false, openSignal = 0, onSubmitted, match, statsOn = true, sideGames = [], press = [], withdrawn = [] }: { tripId: string; profileId: string; initial: TripRoundScoring; initialCorrections?: TripCorrections | null; onVisibilityChange?: (open: boolean) => void;
+export function TripScoringSheet({ tripId, profileId, initial, initialCorrections, onVisibilityChange, openAtStart = false, openSignal = 0, onSubmitted, match, statsOn = true, sideGames = [], press = [], withdrawn = [], ballRound = false }: { tripId: string; profileId: string; initial: TripRoundScoring; initialCorrections?: TripCorrections | null; onVisibilityChange?: (open: boolean) => void;
+  /** A one-ball format (Alternate Shot, Scramble, Chapman): wait to hear who keeps each side's score before showing a card. */ ballRound?: boolean;
   /** This round asks for putts, fairways and greens (owner 2026-12-09: stats on / off per round). */ statsOn?: boolean;
   /** Profile ids of players who withdrew (WD): a withdrawn attestee's row never blocks my Submit Round. */ withdrawn?: string[];
   /** Longest Drive / Closest to the Pin on (Extras): their holes ask for my distance (owner 2026-12-16). */ sideGames?: SideKind[];
@@ -96,7 +103,10 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
   const view = score.view;
   const pars = score.scoring.pars?.pars ?? [];
   const attestationRequired = score.scoring.attestationRequired !== false;
-  if (!view || pars.length !== 18 || (attestationRequired && !view.seat.attesteeId)) return null;
+  // A shared ball: one row per side, never a card each.
+  if (ballRound && !keeping.loaded) return null;
+  const ball = keeping.ball, ballSide = ball?.sides.find((s) => s.players.includes(profileId)) ?? null;
+  if (!view || pars.length !== 18 || (attestationRequired && !view.seat.attesteeId && !ballSide)) return null;
   // A round with attesting off is Individual or Scorekeeper: wait to know which before showing a card (a player who
   // isn't the scorekeeper must never get an Individual card to type into).
   if (!attestationRequired && !keeping.loaded) return null;
@@ -165,6 +175,7 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
   };
 
   const cardNotice = <View style={styles.notice}>
+    {ballRound && keeping.installed && !ball && <Text style={styles.text}>This round is one ball a side, but its matchups aren't set. Ask the organizer to set them in Trip Settings so your side shares one score.</Text>}
     {kept && keeperSeat && <Text style={styles.text}>{firstOf(keeperSeat.keeperName)} is keeping score for your group. Your scores show here as they go in.</Text>}
     {iKeep && keeperSeat && !seat.submitted && <Text style={styles.text}>You're the scorekeeper. Submit Round submits for {keeperSeat.others.map((p) => firstOf(p.displayName)).join(", ")} too.</Text>}
     {score.scoring.delay && <Text style={[styles.status, styles.bad]} accessibilityLiveRegion="polite">{`Play suspended: ${delayLabel(score.scoring.delay)}. Scores can still go in.`}</Text>}
@@ -263,6 +274,7 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
     void score.edit("keeper", { hole: hole + 1, strokes }, undefined, playerId).catch(() => showToast("Couldn't save. Try again when your phone can save scores."));
   };
   const others = iKeep && keeperSeat && keeperRows ? keeperSeat.others.map((p) => ({ key: p.profileId, name: p.displayName, strokes: keeperRows.strokes[p.profileId] })) : [];
+  if (ball && ballSide) return ballSheet(ball, ballSide);
   return <ScoringSheet liveProfile={{ profileId, expectedKey: `trip:${tripId}:${initial.roundNumber}` }} open={sheetOpen} onOpenChange={setSheetOpen} referencePar
     canSubmit={!kept && check.ready && (keeperRows?.ready ?? true)}
     people={[{ key: profileId, name: seat.myName, strokes: card.holes }, ...(attestationRequired && attesteeId ? [{ key: attesteeId, name: seat.attesteeName || "Player", strokes: card.opponentHoles }] : []), ...others]}
@@ -283,6 +295,80 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
     // My group's starting hole (1, 10 or a shotgun hole): the sheet plays in that order (owner 2026-12-30).
     startHole={myGroup?.startHole ?? 1}
     locked={sheetLocked} yardage={yardage} />;
+
+  /** Alternate Shot, Scramble, Chapman: the same sheet, one row per side. `side` is mine. */
+  function ballSheet(round: TripSharedBall, side: TripBallSide) {
+    const group = score.scoring.groups.find((g) => g.id === side.groupId);
+    const playerOf = (id: string) => group?.players.find((p) => p.profileId === id);
+    const nameOfSide = (s: TripBallSide) => sideName(s.players.map((id) => playerOf(id)?.displayName ?? "Player"));
+    const here = round.sides.filter((s) => s.groupId === side.groupId);
+    const mine = side.editorId === profileId, scorekeeper = round.mode === "scorekeeper";
+    const kept = mine ? here.find((s) => s.id === side.keepsId) ?? null : null;
+    const queued = score.ops ?? [], connected = score.connected && !score.problem;
+    // My side, then (Attesting) the side I keep, or (Scorekeeper) every other side in the group.
+    const shown = [{ side, copy: false }, ...(kept ? [{ side: kept, copy: true }] : []), ...(scorekeeper && mine ? here.filter((s) => s !== side).map((s) => ({ side: s, copy: false })) : [])];
+    const lines = shown.map(({ side: s, copy }) => ({ side: s, copy, name: nameOfSide(s),
+      // My own side is checked against the side that keeps it; the side I keep, against their own score.
+      ...ballRow(score.scoring.entries, s, queued, connected, copy ? { by: side.id, against: s.id } : s === side && s.keptById ? { by: s.id, against: s.keptById } : null) }));
+    const submitted = !!playerOf(profileId)?.submittedAt;
+    const conflicts = queued.filter((op) => op.kind === "ball" && op.status === "conflict"), refused = queued.filter((op) => op.kind === "ball" && op.status === "rejected");
+    const url = `/api/app/golf-trips/${encodeURIComponent(tripId)}/scorekeeping`;
+    const enter = (key: string, hole: number, strokes: number | null) => {
+      const line = lines.find((l) => l.side.id === key);
+      if (!line) return;
+      setMessage(null);
+      void score.edit("ball", { hole: hole + 1, strokes }, undefined, key, line.copy ? side.id : undefined).catch(() => showToast("Couldn't save. Try again when your phone can save scores."));
+    };
+    const handTo = async (playerId: string) => {
+      // Everything typed here goes in first: once a partner has the score, this phone's can't.
+      if (mine && !(await score.flush())) { showToast("Scores are still being saved. Try again in a moment."); return; }
+      const reply = await apiRaw<{ ok?: boolean; error?: string }>(url, { method: "POST", body: { action: "ball-editor", round: initial.roundNumber, groupId: side.groupId, sideId: side.id, profileId: playerId } });
+      if (reply.status !== 200 || !reply.body?.ok) showToast(reply.body?.error || "Couldn't hand over. Try again when you're online.");
+      await Promise.all([keeping.refresh(), score.refresh()]);
+    };
+    const send = async () => {
+      setSubmitting(true);
+      const fail = (text: string) => { setSubmitting(false); setMessage(text); showToast(`Couldn't submit. ${text}`); };
+      if (!(await score.flush())) { fail("Scores are still being saved. Try again in a moment."); return; }
+      const reply = await apiRaw<{ ok?: boolean; error?: string }>(url, { method: "POST", body: { action: "ball-submit", round: initial.roundNumber, groupId: side.groupId, sideId: side.id } });
+      if (reply.status !== 200 || !reply.body?.ok) { fail(reply.body?.error || "Try again when you're online."); return; }
+      const result = ballSubmitFromJson(reply.body);
+      if (!result) { fail("Couldn't confirm the round went in. Refresh and check."); return; }
+      await score.refresh();
+      if (result.status === "rejected") { const other = here.find((s) => s.id === (result.reason === "mismatch" ? side.keptById : side.keepsId)); fail(ballRefusal(result, other ? nameOfSide(other) : "the other side")); return; }
+      setSubmitting(false); setMessage("");
+      setSheetOpen(false); onSubmitted?.(score.scoring.roundId);
+    };
+    const keeper = scorekeeper && !side.players.includes(side.editorId)
+      ? <Text style={styles.text}>{`${(playerOf(side.editorId)?.displayName ?? "Your scorekeeper").split(/\s+/)[0]} is keeping score for your group.`}</Text>
+      : <SideKeeper players={side.players.map((id) => ({ id, name: playerOf(id)?.displayName ?? "Player" }))} editorId={side.editorId} me={profileId} canChange={!submitted && !submitting && !scorekeeper} onPick={(id) => void handTo(id)} />;
+    const notice = <View style={styles.notice}>
+      {keeper}
+      {score.scoring.delay && <Text style={[styles.status, styles.bad]} accessibilityLiveRegion="polite">{`Play suspended: ${delayLabel(score.scoring.delay)}. Scores can still go in.`}</Text>}
+      {changedHoles.length > 0 && <Text style={styles.text}>Changed by the organizer: hole{changedHoles.length > 1 ? "s" : ""} {changedHoles.join(", ")}.</Text>}
+      <Text style={[styles.status, submitted ? styles.good : null]} accessibilityLiveRegion="polite">{score.problem || (submitted ? "Submitted" : queued.length ? "Saved on this phone. Sending." : connected ? "Synced" : "Connecting")}</Text>
+      {submitted && <Text style={styles.text}>If a hole is wrong, the organizer can fix it in Trip Settings.</Text>}
+      {refused.length > 0 && <Text style={[styles.text, styles.bad]}>{`${holeList(refused.map((op) => op.entry.hole).sort((a, b) => a - b)).replace(/^h/, "H")} didn't go in: someone else is keeping that score now, or the card is submitted.`}</Text>}
+      {conflicts.map((op) => <View key={op.key} style={styles.conflict}>
+        <Text style={styles.text}>Hole {op.entry.hole} · {lines.find((l) => l.side.id === op.scoredProfileId)?.name ?? "A side"} was changed on another phone.</Text>
+        <Text style={styles.text}>Mine: {op.entry.strokes ?? "—"} · Saved: {op.server?.entry.strokes ?? "—"}</Text>
+        <View style={styles.actions}>
+          <Pressable accessibilityRole="button" onPress={() => void score.resolve(op.key, "mine")}><Text style={styles.action}>Keep mine</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => void score.resolve(op.key, "saved")}><Text style={styles.action}>Use saved</Text></Pressable>
+        </View>
+      </View>)}
+      {message && <Text style={styles.text}>{message}</Text>}
+    </View>;
+    return <ScoringSheet liveProfile={{ profileId, expectedKey: `trip:${tripId}:${initial.roundNumber}` }} open={sheetOpen} onOpenChange={setSheetOpen} referencePar
+      people={lines.map((l) => ({ key: l.side.id, name: l.name, strokes: l.strokes }))} meKey={side.id} rows={mine ? Object.fromEntries(lines.map((l) => [l.side.id, l.status])) : undefined}
+      par={pars} range={[0, 18]} stats={false} myStats={emptyStats()} onMyStats={() => {}} onStrokes={enter} submitted={submitted}
+      gps={folder3d ? { kind: "view", available: () => true, onOpen: (hole) => router.push({ pathname: "/courses/scout", params: { folder: folder3d, hole: String(hole + 1) } }) } : undefined}
+      onFinish={() => {}} holeAlert={(h) => lines[0].strokes[h] != null && myGames.some((g) => holePickMissing(g.config, g.inputs[h]))}
+      holeExtra={(hole) => <View><View style={styles.side}>{keeper}</View>{holeExtra(hole)}</View>}
+      game={null} gameFits={false} sideGames={undefined} inputs={[]} onPick={() => {}}
+      canSubmit={mine && lines.every((l) => l.status.done)} onSubmit={() => void send()} submitting={submitting} cardNotice={notice}
+      startHole={group?.startHole ?? 1} locked={!mine || submitted || submitting || Boolean(score.problem) || conflicts.length > 0} yardage={yardage} />;
+  }
 }
 
 /** The course's yards per hole for one tee (null until loaded, or when the course has none). */
@@ -314,6 +400,7 @@ export function tripScoringNote(scoring: TripRoundScoring | null, profileId: str
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   notice: { gap: 10 },
+  side: { paddingHorizontal: 14 },
   game: { gap: 6 },
   pressRow: { flexDirection: "row", gap: 10 },
   pressChoice: { flex: 1, minHeight: 44, borderRadius: radius.control, borderWidth: 1, borderColor: colors.sheetInk, alignItems: "center", justifyContent: "center" },

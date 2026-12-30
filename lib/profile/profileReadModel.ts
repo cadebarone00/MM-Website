@@ -3,7 +3,7 @@ import type { ArchivedHandicapRound, HandicapSummary } from "../handicap/types";
 import { calculateHandicapIndex } from "../handicap/whs";
 import type { PlayerScorecard, Team, Tournament } from "../data/types";
 import type { ProfileHistoryRound } from "../platform/playerRoundsRows";
-import { countingDifferentials } from "../platform/playerRounds";
+import { countingDifferentials, ownBallRounds } from "../platform/playerRounds";
 import { DEFAULT_ROUNDS_VISIBILITY, type RoundsVisibility } from "../platform/playerRoundsPrivacy";
 import { playPath } from "../platform/tournamentHome";
 import type { ProfileId } from "./profileIdentity";
@@ -146,7 +146,7 @@ export function teamHistory(tournaments: ProfileTournamentEdition[], legacyYears
 /** Rounds played, 18-hole average and best, and the handicap index once enough rounds count. */
 export function modernStats(rounds: ProfileHistoryRound[]): ModernStats | null {
   if (!rounds.length) return null;
-  const eighteens = rounds.filter((r) => r.holesPlayed === 18).map((r) => r.total);
+  const eighteens = ownBallRounds(rounds).filter((r) => r.holesPlayed === 18).map((r) => r.total);
   // 18-hole rounds that count, and each pair of 9-hole rounds combined into one (countingDifferentials).
   const counting = countingDifferentials(rounds);
   return {

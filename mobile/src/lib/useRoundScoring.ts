@@ -32,17 +32,18 @@ export const saveMyStats = (roundId: string, stats: MyStats | null) =>
  * Keys: "p:<profile>:<hole>", "g:<guest>:<hole>", "a:<partner>:<hole>" (my attest copy), "pick:<hole>" (hole = index 0–17).
  * Anything else sent through `sendStats` (a friend's live stats, "stats:<hole>") is done once the server took it.
  */
-export function useRoundScoring(id: string, round: SharedRound | null, me: string | null) {
+export function useRoundScoring(id: string, round: SharedRound | null, me: string | null,
+  /** Whose name my attest copies are saved under: me, or my side's id when a side shares one ball. */ attester: string | null = me) {
   /** What the loaded round has for a key (undefined = nothing in the round to compare with). */
   const saved = useCallback((key: string): unknown => {
     if (!round) return undefined;
     const [kind, who, hole] = key.split(":");
     if (kind === "p") return playerStrokes(round, who)[Number(hole)];
     if (kind === "g") return guestStrokes(round, who)[Number(hole)];
-    if (kind === "a") return round.attestHoles?.find((a) => a.attesterId === me && a.playerId === who && a.hole === Number(hole) + 1)?.strokes ?? null;
+    if (kind === "a") return round.attestHoles?.find((a) => a.attesterId === attester && a.playerId === who && a.hole === Number(hole) + 1)?.strokes ?? null;
     if (kind === "pick") return picksByHole(round.picks)[Number(who)];
     return undefined;
-  }, [round, me]);
+  }, [round, attester]);
   const post = useCallback((body: unknown) => apiJson<unknown>(`/api/rounds/shared/${encodeURIComponent(id)}`, { method: "POST", body }), [id]);
   const { pending, send, unsent: unsentOf, problem, setProblem, waitingToSend, hasPending } = useScoreOutbox({ storageId: id, me, post, saved, data: round, onSent: nudgeMyLiveActivity });
 
@@ -59,10 +60,10 @@ export function useRoundScoring(id: string, round: SharedRound | null, me: strin
   /** Attesting: my copy of my partner's score, by hole index (what I entered, else what the round has). */
   const attestRow = useCallback((partner: string) => {
     const row = empty<number>();
-    for (const a of round?.attestHoles ?? []) if (a.attesterId === me && a.playerId === partner && a.hole >= 1 && a.hole <= 18) row[a.hole - 1] = a.strokes;
+    for (const a of round?.attestHoles ?? []) if (a.attesterId === attester && a.playerId === partner && a.hole >= 1 && a.hole <= 18) row[a.hole - 1] = a.strokes;
     for (const [key, value] of Object.entries(pending)) { const [kind, who, hole] = key.split(":"); if (kind === "a" && who === partner) row[Number(hole)] = value as number | null; }
     return row;
-  }, [round, pending, me]);
+  }, [round, pending, attester]);
   const inputs = useMemo<HoleInput[]>(() => {
     const base = round ? picksByHole(round.picks) : Array.from({ length: 18 }, () => ({}));
     return base.map((pick, h) => (pending[`pick:${h}`] as HoleInput | undefined) ?? pick);

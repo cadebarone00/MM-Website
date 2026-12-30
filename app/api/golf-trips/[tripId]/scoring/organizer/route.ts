@@ -6,6 +6,8 @@ import { tripScoringFromJson } from "@/lib/platform/tripScoring";
 import { scoringFailure } from "@/lib/platform/tripScoringServer";
 import { notifyRoundChanged } from "@/lib/platform/tripLiveSignal";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
+import { getGolfTripForProfile } from "@/lib/platform/golfTripsServer";
+import { getTripScorekeeping, sharedBallReady, tripSharedBall } from "@/lib/platform/tripScorekeepingServer";
 
 const headers = { "Cache-Control": "no-store" };
 
@@ -25,7 +27,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
     const parsed = organizerHoleEditFromBody(await request.json().catch(() => null));
     if (!parsed.ok) return NextResponse.json({ ok: false, error: parsed.error }, { status: 400, headers });
     const e = parsed.edit;
-    const { data, error } = await createSupabaseServiceRoleClient().rpc("organizer_set_trip_hole", {
+    // A shared ball (Alternate Shot, Scramble, Chapman): the change goes on every partner's card.
+    const side = await ballSideOf(current, tripId, e.groupId, e.golferProfileId);
+    const { data, error } = side ? await createSupabaseServiceRoleClient().rpc("organizer_set_trip_ball_hole", {
+      p_profile: current.profile.profileId, p_trip: tripId, p_group: e.groupId, p_players: side.players, p_kept_by: side.keptById, p_hole: e.hole, p_strokes: e.strokes,
+    }) : await createSupabaseServiceRoleClient().rpc("organizer_set_trip_hole", {
       p_profile: current.profile.profileId, p_trip: tripId, p_group: e.groupId, p_golfer: e.golferProfileId, p_hole: e.hole,
       p_strokes: e.strokes, p_putts: e.putts, p_fairway: e.fairway, p_green: e.green, p_penalty_fairway: e.penaltyFairway, p_penalty_green: e.penaltyGreen,
     });
@@ -41,6 +47,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
     console.error("Organizer score change failed:", error instanceof Error ? error.message : error);
     return NextResponse.json({ ok: false, error: "Couldn't save the change. Try again." }, { status: 503, headers });
   }
+}
+
+/** The side sharing a ball that this golfer is on, or null when they play their own. */
+async function ballSideOf(current: Parameters<typeof getGolfTripForProfile>[1] & { status: "ok" }, tripId: string, groupId: string, golferId: string) {
+  if (!(await sharedBallReady())) return null;
+  const db = createSupabaseServiceRoleClient();
+  const group = await db.from("scoring_groups").select("golf_trip_round_id").eq("id", groupId).eq("golf_trip_id", tripId).maybeSingle();
+  const round = group.data && await db.from("golf_trip_rounds").select("round_number").eq("id", (group.data as { golf_trip_round_id: string }).golf_trip_round_id).maybeSingle();
+  if (!round || !round.data) return null; // the save below answers "Round not found"
+  const number = (round.data as { round_number: number }).round_number, me = current.profile.profileId;
+  const [trip, keeping] = await Promise.all([getGolfTripForProfile(tripId, current), getTripScorekeeping(me, tripId, number)]);
+  if (trip.status !== "ok" || !keeping || typeof keeping === "string") return null;
+  return (await tripSharedBall(me, tripId, trip.trip, number, keeping))?.sides.find((s) => s.groupId === groupId && s.players.includes(golferId)) ?? null;
 }
 
 export async function GET(request: Request, { params }: { params: Promise<{ tripId: string }> }) {

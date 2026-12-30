@@ -318,7 +318,7 @@ export async function joinGolfTripByCode(code: string, caller?: CurrentProfile):
 }
 
 /** Round Moments Step 5c: the trip's withdrawn players (golf_trip_withdrawals.sql). Not installed / failed = undefined. */
-async function loadWithdrawals(tripId: string): Promise<TripWithdrawal[] | undefined> {
+export async function loadWithdrawals(tripId: string): Promise<TripWithdrawal[] | undefined> {
   const { data, error } = await createSupabaseServiceRoleClient().from("golf_trip_withdrawals")
     .select("profile_id, member_id, display_name, round_number, match_choice, removed").eq("golf_trip_id", tripId);
   if (error) return undefined;
@@ -327,7 +327,7 @@ async function loadWithdrawals(tripId: string): Promise<TripWithdrawal[] | undef
 }
 
 /** A removed WD player's row keeps its place with no account: remember who it was (memberPlaceIds reads it). */
-function withWithdrawnPlaces(members: SavedGolfTrip["members"], withdrawals: TripWithdrawal[] | undefined): SavedGolfTrip["members"] {
+export function withWithdrawnPlaces(members: SavedGolfTrip["members"], withdrawals: TripWithdrawal[] | undefined): SavedGolfTrip["members"] {
   if (!withdrawals?.some((w) => w.removed)) return members;
   const byMember = new Map(withdrawals.filter((w) => w.removed && w.memberId).map((w) => [w.memberId as string, w.profileId]));
   return members.map((m) => (!m.profileId && byMember.has(m.id) ? { ...m, withdrawnProfileId: byMember.get(m.id) } : m));

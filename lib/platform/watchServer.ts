@@ -2,10 +2,14 @@ import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { getCodeTournament } from "./codeTournamentsServer.ts";
 import type { SavedGolfTrip } from "./golfTripCreate.ts";
-import { withMemberPhotos } from "./golfTripsServer.ts";
-import { setupForViewer } from "./savedTripSetup.ts";
+import { loadWithdrawals, withMemberPhotos, withWithdrawnPlaces } from "./golfTripsServer.ts";
+import { setupForViewer, type TripSetupSnapshot } from "./savedTripSetup.ts";
 import { loadSavedTripSetup } from "./savedTripSetupServer.ts";
-import { getTripRoundScoring } from "./tripScoringServer.ts";
+import { getTripRoundScoring, tripToday } from "./tripScoringServer.ts";
+import type { TripRoundScoring } from "./tripScoring.ts";
+import type { BoardNetInputs } from "./boardTripMatches.ts";
+import { boardTripNetInputs } from "./boardTripNetServer.ts";
+import { watchedResults } from "./watchRound.ts";
 import { getLeague } from "./leaguesServer.ts";
 import { spectatorLeague, spectatorTournament, spectatorTrip, tripLivePlace, watchRoundNumber, type WatchView } from "./watchView.ts";
 
@@ -17,6 +21,10 @@ import { spectatorLeague, spectatorTournament, spectatorTrip, tripLivePlace, wat
 
 export type WatchLoad = { status: "ok"; view: WatchView } | { status: "missing" } | { status: "not_installed" } | { status: "failed" };
 
+/** Everyone watching one event shares its answer for this long, so 50 phones checking don't work the trip out 50 times. */
+const SHARED_MS = 10_000;
+const shared = new Map<string, { at: number; load: Promise<WatchLoad> }>();
+
 export async function loadWatch(code: string): Promise<WatchLoad> {
   const db = createSupabaseServiceRoleClient();
   const { data, error } = await db.rpc("find_watch_code", { p_code: code });
@@ -27,7 +35,17 @@ export async function loadWatch(code: string): Promise<WatchLoad> {
   }
   const found = data as { kind: "tournament" | "trip" | "league"; id: string; organizer: string | null } | null;
   if (!found?.organizer) return { status: "missing" };
-  return viewFor({ kind: found.kind, id: found.id, organizer: found.organizer }, `watch-${code.toUpperCase().replace(/[^A-Z0-9]/g, "")}`);
+  // The code is checked every time (above), so an event switched to Private stops at once.
+  const now = Date.now(), key = `${found.kind}:${found.id}`;
+  for (const [old, entry] of shared) if (now - entry.at >= SHARED_MS) shared.delete(old);
+  const kept = shared.get(key);
+  if (kept) return kept.load;
+  const load = viewFor({ kind: found.kind, id: found.id, organizer: found.organizer }, `watch-${code.toUpperCase().replace(/[^A-Z0-9]/g, "")}`, true);
+  shared.set(key, { at: now, load });
+  // A failed answer isn't kept: the next check tries again.
+  const drop = () => { if (shared.get(key)?.load === load) shared.delete(key); };
+  load.then((r) => { if (r.status !== "ok") drop(); }, drop);
+  return load;
 }
 
 /**
@@ -45,7 +63,7 @@ export async function loadEventView(kind: "trip" | "tourney" | "league", id: str
     organizer = (data as { organizer?: string | null } | null)?.organizer ?? null;
   }
   if (!organizer) return { status: "missing" };
-  return viewFor({ kind: kind === "tourney" ? "tournament" : kind, id, organizer }, `event-${kind}`);
+  return viewFor({ kind: kind === "tourney" ? "tournament" : kind, id, organizer }, `event-${kind}`, false);
 }
 
 /**
@@ -69,7 +87,7 @@ async function activeRoundNumbers(tripId: string): Promise<number[]> {
   return [...played, ...(on.error ? [] : ((on.data ?? []) as { round_number: number }[]).map((r) => r.round_number))];
 }
 
-async function viewFor(found: { kind: "tournament" | "trip" | "league"; id: string; organizer: string }, watchId: string): Promise<WatchLoad> {
+async function viewFor(found: { kind: "tournament" | "trip" | "league"; id: string; organizer: string }, watchId: string, results: boolean): Promise<WatchLoad> {
   const db = createSupabaseServiceRoleClient();
   if (found.kind === "tournament") {
     const result = await getCodeTournament(found.organizer, found.id);
@@ -88,12 +106,28 @@ async function viewFor(found: { kind: "tournament" | "trip" | "league"; id: stri
   const saved = tripData as SavedGolfTrip | null;
   if (!saved) return { status: "missing" };
   // Photos only where the player shows them publicly (an empty viewer id is nobody's own profile).
-  const trip = { ...saved, members: await withMemberPhotos(saved.members, "") };
+  const [photos, withdrawals] = await Promise.all([withMemberPhotos(saved.members, ""), results ? loadWithdrawals(found.id) : undefined]);
+  const trip: SavedGolfTrip = { ...saved, members: withWithdrawnPlaces(photos, withdrawals), ...(withdrawals ? { withdrawals } : {}) };
   // The latest round that has been started or has a score, else the first round (owner 2026-12-30: no clock; the page
   // shows what the scores say). Its saved groups and scores (read only, nothing is created).
-  const roundNumber = watchRoundNumber(trip.rounds, await activeRoundNumbers(found.id));
-  const scoring = roundNumber !== null ? await getTripRoundScoring(found.organizer, found.id, roundNumber) : null;
+  const active = await activeRoundNumbers(found.id);
+  const roundNumber = watchRoundNumber(trip.rounds, active);
+  // The whole trip's results (project_specs.md "Balata Live scores") need every round so far, not just the shown one.
+  const numbers = [...new Set([...(results ? active : []), ...(roundNumber !== null ? [roundNumber] : [])])].sort((a, b) => a - b);
+  // A round that can't be read is tried once more, then left out (like the trip page): one bad round never blanks the event.
+  const read = (n: number) => getTripRoundScoring(found.organizer, found.id, n).catch(() => "failed" as const);
+  const loaded = await Promise.all(numbers.map(async (n) => { const first = await read(n); return first === "failed" ? read(n) : first; }));
+  const scored = loaded.filter((s): s is TripRoundScoring => s !== null && s !== "failed");
+  const scoring = scored.find((s) => s.roundNumber === roundNumber) ?? null;
   const setup = setupForViewer(await loadSavedTripSetup(trip), false);
+  const match = results ? watchedResults(trip, setup, scored.filter((s) => s.groups.length > 0), roundNumber, await netInputsFor(trip, setup, scored)) : undefined;
   // The location only rides along for a Public trip (it's in the directory then): TV mode shows it under the name.
-  return { status: "ok", view: { kind: "trip", trip: { ...spectatorTrip(trip, scoring === "failed" ? null : scoring, setup, watchId), place: tripLivePlace(saved.trip) } } };
+  return { status: "ok", view: { kind: "trip", trip: { ...spectatorTrip(trip, scoring, setup, watchId, match), place: tripLivePlace(saved.trip) } } };
+}
+
+/** Handicap strokes, only when a round is scored Net or Both. They stay on the server: watchers get the net scores. */
+async function netInputsFor(trip: SavedGolfTrip, setup: TripSetupSnapshot, scored: TripRoundScoring[]): Promise<Record<number, BoardNetInputs>> {
+  const formats = Object.values((setup.values.compFormats ?? {}) as Record<string, { scoring?: string } | null>);
+  if (!formats.some((f) => f?.scoring === "Net" || f?.scoring === "Both")) return {};
+  return Object.fromEntries(await boardTripNetInputs(trip, await tripToday(trip.trip.id), scored).catch(() => new Map<number, BoardNetInputs>()));
 }

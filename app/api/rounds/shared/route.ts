@@ -4,6 +4,7 @@ import { pushRoundInvites } from "@/lib/notifications/roundPushes";
 import { pushFriendRoundStarted } from "@/lib/notifications/friendRoundPushes";
 import { attestReady, createSharedRound, myLiveSharedRound, scorekeeperReady, type Result } from "@/lib/platform/sharedRoundsServer";
 import { validAttestPairs } from "@/lib/platform/playAttest";
+import { ballAttestPairs, playBallSides } from "@/lib/platform/playSharedBall";
 import type { PersonalRoundSetup } from "@/lib/platform/personalRound";
 
 const reply = <T,>(result: Result<T>, value: (v: T) => object) => result.ok ? NextResponse.json({ ok: true, ...value(result.value) })
@@ -34,6 +35,11 @@ export async function POST(request: Request) {
     if (body.setup.scoring !== "everyone") return NextResponse.json({ ok: false, code: "refused", message: "Attesting needs everyone scoring." }, { status: 400 });
     if (!(await attestReady())) return NextResponse.json({ ok: false, code: "not_installed", message: "Attesting needs the database update (supabase/shared_round_attest.sql). Turn attesting off to start." }, { status: 503 });
   }
+  // A shared ball: attesting is side against side, and nobody has been handed a score yet.
+  delete body.setup.sideEditors;
+  const everyone = [user.id, ...invites].map((profileId, position) => ({ profileId, name: "", position, status: "joined" as const }));
+  const sides = playBallSides({ host: user.id, players: everyone, setup: body.setup });
+  if (sides) body.setup.attestPairs = ballAttestPairs(sides, body.setup.attestPairs);
   const created = await createSharedRound(user.id, body.setup, invites);
   if (created.ok) { pushRoundInvites(user.id, invites, body.setup.course.name); pushFriendRoundStarted(user.id); }
   return reply(created, (id) => ({ id }));

@@ -1,6 +1,6 @@
 import { calculateHandicapIndex, calculateLowIndex } from "@/lib/handicap/whs";
 import type { ProfileHistoryRound } from "@/lib/platform/playerRoundsRows";
-import { countingDifferentials } from "@/lib/platform/playerRounds";
+import { countingDifferentials, ownBallRounds } from "@/lib/platform/playerRounds";
 
 /**
  * Profile → Stats: everything the saved rounds can honestly tell us, worked out in one place so it's easy to test.
@@ -52,7 +52,7 @@ const pct = (part: number, whole: number) => whole ? Math.round((part / whole) *
 
 export function roundStats(rounds: ProfileHistoryRound[]): RoundStats | null {
   if (!rounds.length) return null;
-  const newestFirst = [...rounds].sort((a, b) => b.datePlayed.localeCompare(a.datePlayed) || b.id.localeCompare(a.id));
+  const newestFirst = ownBallRounds(rounds).sort((a, b) => b.datePlayed.localeCompare(a.datePlayed) || b.id.localeCompare(a.id));
   const eighteens = newestFirst.filter((r) => r.holesPlayed === 18);
   const nines = newestFirst.filter((r) => r.holesPlayed === 9);
   const counting = countingDifferentials(newestFirst);

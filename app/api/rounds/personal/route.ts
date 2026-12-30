@@ -6,7 +6,11 @@ import { personalCardComplete } from "@/lib/platform/personalCardComplete";
 import { saveMyPlayerRound } from "@/lib/platform/playerRoundsServer";
 import type { PlayerRound, ScoredCard } from "@/lib/platform/playerRounds";
 import { submitSharedCard } from "@/lib/platform/sharedRoundsServer";
-import { loadSharedRound, saveMembersRounds, saveRoundMoney } from "@/lib/platform/sharedRoundSave";
+import { loadSharedRound, saveMembersRounds, saveRoundMoney, saveSideCard } from "@/lib/platform/sharedRoundSave";
+import { playBallSides, savedSideStrokes, withSideHoles, type PlaySide } from "@/lib/platform/playSharedBall";
+import { sideCard } from "@/lib/platform/sharedRoundCards";
+import { sideName } from "@/lib/platform/sharedBall";
+import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
 import { pushPlayIslands } from "@/lib/notifications/playIslandPushServer";
 import { notifyPlayRoundChanged } from "@/lib/platform/liveSignalServer";
 import { pushFriendRoundFinished } from "@/lib/notifications/friendRoundPushes";
@@ -38,6 +42,9 @@ export async function POST(request: Request) {
   }
   try {
     const shared = await loadSharedRound(user.id, startedAt);
+    // A shared ball (Scramble, Alternate Shot, Chapman): one submit saves the side's one score for every partner.
+    const sides = shared && shared.status === "live" ? playBallSides(shared) : null;
+    if (shared && sides) return await submitShared(user.id, shared, sides);
     // Attesting (owner 2026-12-07): my card and my partner's must match on every hole, both ways, before anything saves.
     if (shared?.setup.scoring === "everyone") {
       const check = attestCheck(shared, user.id, body.card.strokes);
@@ -73,6 +80,42 @@ export async function POST(request: Request) {
     const notInstalled = error instanceof PlayerRoundSaveError && playerRoundSaveCode(error.databaseCode) === "not_installed";
     return NextResponse.json({ ok: false, code: notInstalled ? "not_installed" : "failed" }, { status: notInstalled ? 503 : 500 });
   }
+}
+
+/** Submit & Save in a shared-ball round. Everyone scoring: the side's editor submits for the side. Scorekeeper: the host, for all. */
+async function submitShared(me: string, shared: SharedRound, sides: PlaySide[]) {
+  const refuse = (code: string, message: string, status = 409) => NextResponse.json({ ok: false, code, message }, { status });
+  const everyone = shared.setup.scoring === "everyone";
+  const mine = sides.find((s) => s.players.some((p) => p.id === me)) ?? null;
+  if (!mine || mine.editorId !== me) return refuse("attest_mismatch", "Only the player keeping your side's score can submit it.", 403);
+  for (const side of everyone ? sides.filter((s) => s.editorId === me) : sides) {
+    if (!sideCard(shared.setup, savedSideStrokes(shared, side))) return refuse("attest_mismatch", `${sideName(side.players.map((p) => p.name))} still need a score on every hole.`);
+  }
+  const check = attestCheck(withSideHoles(shared, sides), mine.id, savedSideStrokes(shared, mine));
+  const problem = everyone ? attestProblem(check, sideName(sides.find((s) => s.id === check?.partner)?.players.map((p) => p.name) ?? ["the other side"])) : null;
+  if (problem) return refuse("attest_mismatch", problem);
+  // Every partner's card is saved before anyone is marked submitted, so if one fails nothing closes and it can be sent again.
+  const partners = everyone ? mine.players.filter((p) => !p.guest && p.joined && !p.submitted && p.id !== me) : [];
+  const [round, ...theirs] = await Promise.all([me, ...partners.map((p) => p.id)].map((id) => saveSideCard(shared, mine, id)));
+  if (!round || theirs.some((r) => !r)) return NextResponse.json({ ok: false, code: "failed" }, { status: 500 });
+  const finished = (profileId: string) => { const holes = round.holes; pushFriendRoundFinished(profileId, { kind: "play", sourceId: shared.id, course: shared.setup.course.name, strokes: holes.map((h) => h.strokes), pars: holes.map((h) => h.par) }); };
+  finished(me);
+  if (!everyone) {
+    const members = await saveMembersRounds(me, shared.id);
+    for (const p of shared.players) if (p.status === "joined" && p.profileId !== me && !p.submittedAt) finished(p.profileId);
+    pushPlayIslands(shared.id); notifyPlayRoundChanged(shared.id);
+    return NextResponse.json({ ok: true, round, members });
+  }
+  const members = partners.map((p) => ({ name: p.name, saved: true }));
+  let ended = false;
+  for (const id of [...partners.map((p) => p.id), me]) {
+    if (id !== me) finished(id);
+    const marked = await submitSharedCard(id, shared.id);
+    if (!marked.ok) console.error("Marking a shared round card submitted failed:", marked.code); else ended = marked.value;
+  }
+  if (ended) await saveRoundMoney(shared);
+  pushPlayIslands(shared.id); notifyPlayRoundChanged(shared.id);
+  return NextResponse.json({ ok: true, round, members, ended });
 }
 
 /** The card with my saved GPS shots attached; the card unchanged when shots aren't set up or fail to load. */
