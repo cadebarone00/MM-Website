@@ -13,6 +13,18 @@ export function roamLine(line: Spot[], behind = BEHIND_TEE, past = PAST_GREEN): 
   return [[tee[0] - ux * behind, tee[1] - uy * behind], ...line, [green[0] + ux * past, green[1] + uy * past]];
 }
 
+/** The mapped bends still ahead of `at`, then the green (owner 2026-12-30: the line plays the hole's shape). A bend closer than `skip` is behind you. */
+export function pointsAhead(line: Spot[], at: Spot, skip = 25): Spot[] {
+  let next = 1, least = Infinity;
+  for (let i = 1; i < line.length; i++) {
+    const on = nearest([line[i - 1], line[i]], at), away = Math.hypot(on[0] - at[0], on[1] - at[1]);
+    if (away < least) { least = away; next = i; }
+  }
+  const green = line.length - 1;
+  while (next < green && Math.hypot(line[next][0] - at[0], line[next][1] - at[1]) < skip) next++;
+  return line.slice(next);
+}
+
 function nearest(line: Spot[], [x, y]: Spot): Spot {
   let best: Spot = line[0], least = Infinity;
   for (let i = 1; i < line.length; i++) {

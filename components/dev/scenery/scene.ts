@@ -5,7 +5,7 @@
  */
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { eyeShare, keepNear, LOOK_SIDE, roamLine, type Spot } from "./roam";
+import { eyeShare, keepNear, LOOK_SIDE, pointsAhead, roamLine, type Spot } from "./roam";
 import { partUnder, bunkerBowls, bunkerCutter } from "./bunkers";
 import { courseSquares, SQUARE_SIDE } from "./squares";
 import { along, nearHoles } from "./nearHoles";
@@ -781,8 +781,11 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
     if (!current) return null;
     current.you = at;
     you.position.copy(onGround(at, 1.5)); target.visible = false;
-    const [gx, gy] = current.green, togo = Math.max(1, Math.hypot(gx - at[0], gy - at[1])), ux = (gx - at[0]) / togo, uy = (gy - at[1]) / togo;
-    setRoute(arc(onGround(at), onGround(current.green)));
+    const [gx, gy] = current.green, togo = Math.max(1, Math.hypot(gx - at[0], gy - at[1]));
+    // Free roam: the line and the view go to the next mapped bend, then on to the green.
+    const stops: Spot[] = roam ? pointsAhead(lineOf(n) as Spot[], at) : [current.green];
+    const aim = Math.max(1, Math.hypot(stops[0][0] - at[0], stops[0][1] - at[1])), ux = (stops[0][0] - at[0]) / aim, uy = (stops[0][1] - at[1]) / aim;
+    setRoute(stops.flatMap((stop, i) => arc(onGround(i ? stops[i - 1] : at), onGround(stop)).slice(i ? 1 : 0)));
     dirty = true;
     if (moveCamera) {
       fly = null;

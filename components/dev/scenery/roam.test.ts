@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BEHIND_TEE, EYE_SIDE, eyeShare, keepNear, LOOK_SIDE, PAST_GREEN, roamLine, type Spot } from "./roam";
+import { BEHIND_TEE, EYE_SIDE, eyeShare, keepNear, LOOK_SIDE, PAST_GREEN, pointsAhead, roamLine, type Spot } from "./roam";
 
 const hole: Spot[] = [[0, 0], [0, 200], [150, 320]]; // a dogleg right
 const line = roamLine(hole);
@@ -28,3 +28,13 @@ test("no direction leaves the hole", () => {
 });
 
 test("an eye over the hole keeps its distance", () => assert.equal(eyeShare(line, [0, 80], [0, -40]), 1));
+
+test("the line plays the bends still ahead, then the green", () => {
+  const [, bend, green] = hole;
+  assert.deepEqual(pointsAhead(hole, hole[0]), [bend, green]);          // on the tee
+  assert.deepEqual(pointsAhead(hole, [10, 120]), [bend, green]);        // short of the bend
+  assert.deepEqual(pointsAhead(hole, [0, 190]), [green]);               // at the bend
+  assert.deepEqual(pointsAhead(hole, [80, 264]), [green]);              // past the bend
+  assert.deepEqual(pointsAhead([hole[0], green], hole[0]), [green]);    // a straight hole
+  assert.deepEqual(pointsAhead(hole, green), [green]);                  // on the green
+});

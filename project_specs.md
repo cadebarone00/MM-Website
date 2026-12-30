@@ -44,13 +44,20 @@
 
 1. **Moving:** one finger slides along the hole; two fingers pinch to zoom and twist to turn; two fingers up or down tilts the view.
 2. **Bounds:** the view stays over this hole's land (about 90 m either side of the hole line, a little behind the tee and past the green). It never goes under the ground or through a tree top at its lowest, and never zooms out past the whole hole. At an edge it stops softly.
-3. **Opens** as it does now: behind the tee, looking at the green. A **Reset View** button goes back there.
+3. **Opens** as it does now: behind the tee, looking at the first bend. A **Reset View** button goes back there.
 4. **Yardages (owner 2026-12-30):** Back, Middle and Front stacked (back on top) in the top left corner with no card behind them, under the Back button, from the tee (from you at the course). No bunker or water list. Tapping a spot shows the yards to it and from it to the green right beside the dot.
 5. **Hole selector (owner 2026-12-30):** no card at the bottom and no instructions. A row of hole numbers sits on the view: swipe it, tap a number, the open hole is gold. Reset View is a small round button above it.
+6. **The line follows the hole (owner 2026-12-30):** the white line goes from you to each mapped bend still ahead, then the green, and the view opens facing the first bend. A tapped spot still gets a straight line, to match its two distances. Front, Middle and Back stay straight-line yardages.
 
-**Applies to** every 3D course (Pete Dye, Arnold Palmer, Dinah Shore when it is live).
+**Applies to** every 3D course (Pete Dye, Arnold Palmer, Dinah Shore).
 **Not in this plan:** the GPS Scoring air view, HQ's own free roam, roaming from one hole to the next (each hole is its own file).
 **Done when:** the slider is gone, the view can't leave the hole in any direction (tested), tap yardages still work, GPS Scoring and HQ are unchanged, and the owner has tried it on a phone before it is pushed.
+
+## 3D course: Mission Hills Dinah Shore Tournament (2026-12-30) - APPROVED + BUILT 2026-12-30
+
+**Side:** Website (3D course files; the app reads the course list, so no new app build)
+
+Built with the same steps as Arnold Palmer below. Hole 1 plays 375 yards from the traced tee (the old back tee is gone, owner), and hole 9's bunker that was traced twice is in once.
 
 ## 3D course: Mission Hills Arnold Palmer (2026-12-30) - APPROVED 2026-12-30 (holes 10 and 13 confirmed correct by the owner)
 
