@@ -37,6 +37,7 @@ const SAMPLE_GPS = sampleGpsCourse(SAMPLE_REF, SAMPLE_COURSE.par);
 /** Real GPS-ready courses the simulator can run on: add a course with one line (its name and library ref). */
 const REAL_COURSES: { name: string; ref: string }[] = [
   { name: "Pete Dye Challenge", ref: "maroon:8d216375-78d5-4c7a-aaa2-a70a947c7834" },
+  { name: "Arnold Palmer", ref: "maroon:7f18f8e4-62eb-4f1f-a479-e459bfb030fe" },
 ];
 const SAMPLE = "sample";
 type CourseChoice = string; // SAMPLE, or a real course's ref

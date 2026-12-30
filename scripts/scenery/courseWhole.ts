@@ -3,20 +3,23 @@
  * (so the browser never asks the US government's USGS server on every load) and a small 512 px copy of every
  * Gemini picture (so the scene can show them fast, then swap in the full size picture nearest-first).
  *   npx tsx scripts/scenery/courseWhole.ts
- * Needs public/dev/gemini/ and lib/dev/sceneryDye*.json. Writes public/course-3d/pete-dye/course.json, base.jpg and
+ * Add --course=arnold-palmer for another course (courses.ts); Pete Dye when left out.
+ * Needs public/dev/gemini/ and the course's files in lib/dev/. Writes public/course-3d/<course>/course.json, base.jpg and
  * small/. It never touches the one-hole files (courseHoles.ts) or the Gemini pictures themselves.
  */
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import sharp, { type OverlayOptions } from "sharp";
 import type { SceneryData, TracedShapes } from "../../components/dev/scenery/scene";
 import type { PictureFiles, WholeCourseFile } from "../../components/dev/scenery/wholeCourse";
+import { courseFromArgs } from "./courses";
 
-const COURSE = "pete-dye", GEMINI = "/dev/gemini", GEMINI_PREFIX = `${COURSE}-`, SITE = `/course-3d/${COURSE}`, OUT = `public${SITE}`;
+const { course } = courseFromArgs(process.argv.slice(2));
+const COURSE = course.name, GEMINI = "/dev/gemini", GEMINI_PREFIX = `${COURSE}-`, SITE = `/course-3d/${COURSE}`, OUT = `public${SITE}`;
 const PHOTO = "https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage";
 const PHOTO_WIDE = 4096, SERVICE_MAX = 4000, SMALL_WIDE = 512; // the service gives at most about 4000 pixels a side
 
-const scenery = JSON.parse(readFileSync("lib/dev/sceneryDye.json", "utf8")) as SceneryData;
-const shapes = JSON.parse(readFileSync("lib/dev/sceneryDyeShapes.json", "utf8")) as TracedShapes;
+const scenery = JSON.parse(readFileSync(course.scenery, "utf8")) as SceneryData;
+const shapes = JSON.parse(readFileSync(course.shapes, "utf8")) as TracedShapes;
 
 async function usgs(box: number[], w: number, h: number): Promise<Buffer> {
   const url = `${PHOTO}?bbox=${box.join(",")}&bboxSR=3857&imageSR=3857&size=${w},${h}&format=jpg&f=image`;

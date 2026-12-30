@@ -1,20 +1,20 @@
 /**
  * Saves the USGS photo of each course square that has golf in it, ready to give to Gemini (owner 2026-12-19).
- *   npx tsx scripts/scenery/exportSquares.ts scenery.json shapes.geojson outFolder
+ *   npx tsx scripts/scenery/exportSquares.ts --course=arnold-palmer [outFolder]
  * Finished pictures: scripts/scenery/addGeminiPictures.ts puts them on the map.
  */
 import { mkdirSync, readFileSync } from "node:fs";
 import sharp from "sharp";
 import { courseSquares, SQUARE_SIDE } from "../../components/dev/scenery/squares";
+import { courseFromArgs } from "./courses";
 
-const [sceneryFile, shapesFile, out] = process.argv.slice(2);
-if (!out) throw new Error("Usage: exportSquares.ts scenery.json shapes.geojson outFolder");
+const { course, rest } = courseFromArgs(process.argv.slice(2)), out = rest[0] ?? "out/gemini-squares";
 const PHOTO = "https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage";
 const SIZE = 2048;
 
 type Feature = { properties: { kind: string }; geometry: { type: string; coordinates: number[][][] } };
-const scenery = JSON.parse(readFileSync(sceneryFile, "utf8"));
-const shapes: Feature[] = JSON.parse(readFileSync(shapesFile, "utf8")).features;
+const scenery = JSON.parse(readFileSync(course.scenery, "utf8"));
+const shapes: Feature[] = JSON.parse(readFileSync(course.shapes, "utf8")).features;
 const [x0, y0, x1, y1] = scenery.mercatorBox as number[];
 const k = scenery.widthMeters / (x1 - x0), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
 const golf = shapes.filter((f) => ["fairway", "green", "tee", "bunker"].includes(f.properties.kind) && f.geometry.type === "Polygon")
@@ -44,7 +44,7 @@ async function main() {
     const box = [(s.cx - half) / k + mx, (s.cy - half) / k + my, (s.cx + half) / k + mx, (s.cy + half) / k + my];
     const url = `${PHOTO}?bbox=${box.join(",")}&bboxSR=3857&imageSR=3857&size=${SIZE},${SIZE}&format=png&interpolation=RSP_CubicConvolution&f=image`;
     const photo = await fetchPhoto(url, s.n);
-    const file = `${out}/pete-dye-square-${s.n}.png`;
+    const file = `${out}/${course.name}-square-${s.n}.png`;
     // Same light touch-up as the 3D page, so squares match the ground around them.
     await sharp(photo).removeAlpha().modulate({ saturation: 1.12 }).png().toFile(file);
     console.log(`square ${s.n}: ${points} golf points, saved ${file}`);

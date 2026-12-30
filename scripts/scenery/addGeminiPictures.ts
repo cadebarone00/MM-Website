@@ -1,11 +1,13 @@
 /**
  * Puts finished Gemini pictures on the 3D course (owner 2026-12-19). Names don't matter: each picture is compared with
  * the original square photos to find where it belongs, then checked in 49 spots for anything that moved.
- *   npx tsx scripts/scenery/addGeminiPictures.ts picture1.png picture2.jpg ...
+ *   npx tsx scripts/scenery/addGeminiPictures.ts --course=arnold-palmer picture1.png picture2.jpg ...
  * A replaced picture is kept in out/gemini-finished/.
  */
 import { copyFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import sharp from "sharp";
+import { courseFromArgs } from "./courses";
+import { plainGrass } from "./plainGrass";
 
 const ORIGINALS = "out/gemini-squares", MAP = "public/dev/gemini", OLD = "out/gemini-finished";
 const METERS = 400;
@@ -29,8 +31,9 @@ function alike(a: Float32Array, b: Float32Array, size: number, x0: number, y0: n
 }
 
 async function main() {
-  const files = process.argv.slice(2);
-  const originals = existsSync(ORIGINALS) ? readdirSync(ORIGINALS).filter((f) => /^pete-dye-square-\d+\.png$/.test(f)) : [];
+  const { course, rest: files } = courseFromArgs(process.argv.slice(2));
+  const squareName = new RegExp(`^${course.name}-square-(\\d+)\\.(png|jpg)$`), numberOf = (f: string) => Number(f.match(squareName)![1]);
+  const originals = existsSync(ORIGINALS) ? readdirSync(ORIGINALS).filter((f) => squareName.test(f) && f.endsWith(".png")) : [];
   if (!files.length || !originals.length) throw new Error("Give at least one picture, and run exportSquares.ts first.");
   mkdirSync(MAP, { recursive: true }); mkdirSync(OLD, { recursive: true });
   const small = await Promise.all(originals.map((f) => edges(`${ORIGINALS}/${f}`, 512)));
@@ -53,11 +56,12 @@ async function main() {
     if (checked < 15 || moved > 4) { console.log(`${file}: ${best.name}, but things moved (${moved} of ${checked} spots, up to ${worst.toFixed(1)} m). Not added.`); continue; }
     const target = best.name.replace(".png", ".jpg");
     if (existsSync(`${MAP}/${target}`)) copyFileSync(`${MAP}/${target}`, `${OLD}/${Date.now()}-${target}`);
-    await sharp(file).resize(2048, 2048, { fit: "fill" }).jpeg({ quality: 90, chromaSubsampling: "4:4:4" }).toFile(`${MAP}/${target}`);
+    const finished = course.plainGrass ? await plainGrass(`${ORIGINALS}/${best.name}`, file) : file;
+    await sharp(finished).resize(2048, 2048, { fit: "fill" }).jpeg({ quality: 90, chromaSubsampling: "4:4:4" }).toFile(`${MAP}/${target}`);
     console.log(`${file}: added as ${target} (${checked} spots checked, ${moved} moved, worst ${worst.toFixed(1)} m)`);
   }
-  const done = readdirSync(MAP).filter((f) => f.includes("square")).map((f) => Number(f.match(/\d+/)![0]));
-  const left = originals.map((f) => Number(f.match(/\d+/)![0])).filter((n) => !done.includes(n)).sort((p, q) => p - q);
+  const done = readdirSync(MAP).filter((f) => squareName.test(f)).map(numberOf);
+  const left = originals.map(numberOf).filter((n) => !done.includes(n)).sort((p, q) => p - q);
   console.log(left.length ? `Still to do: ${left.join(", ")}` : "Every square is done.");
 }
 void main().catch((error) => { console.error(error); process.exit(1); });
