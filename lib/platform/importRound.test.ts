@@ -73,7 +73,9 @@ test("hole by hole with stats (owner 2026-12-03): putts, fairways, greens and pe
   // Not recorded = null.
   const partial = importedRound("p1", base({ nines: undefined, strokes, stats: { putts: PAR.map(() => null), fairways: PAR.map(() => null), greens: PAR.map(() => null) } }), TODAY);
   assert.equal(partial.holes[0].putts, null);
-  assert.throws(() => importedRound("p1", base({ nines: undefined, strokes, stats: { ...stats, putts: PAR.map(() => 9) } }), TODAY), /putts can't be more/);
+  assert.throws(() => importedRound("p1", base({ nines: undefined, strokes, stats: { ...stats, putts: PAR.map(() => 9) } }), TODAY), /Score & Putts are not possible/);
+  // Putts equal to the score are not possible either (owner 2026-12-30).
+  assert.throws(() => importedRound("p1", base({ nines: undefined, strokes, stats: { ...stats, putts: strokes } }), TODAY), /Score & Putts are not possible/);
   assert.throws(() => importedRound("p1", base({ nines: undefined, strokes, stats: { ...stats, putts: [2] } }), TODAY), /don't match/);
 });
 

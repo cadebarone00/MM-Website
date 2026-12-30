@@ -12,6 +12,15 @@ export function parLabel(score: string): string {
   return value === 0 ? "E" : value > 0 ? `+${value}` : String(value);
 }
 
+/**
+ * The small mark at the top right of a THRU count (owner 2026-12-30): "*" when they started on hole 10, "s" for a
+ * shotgun hole (any other hole but 1), nothing for hole 1. THRU itself is always the number of holes completed.
+ */
+export function thruStartMark(startHole: number | undefined): "*" | "s" | "" {
+  if (typeof startHole !== "number" || !Number.isInteger(startHole) || startHole <= 1 || startHole > 18) return "";
+  return startHole === 10 ? "*" : "s";
+}
+
 /** Which color a to-par score gets: even (gold), under par (red), over par (plain). */
 export function parColor(score: string): "even" | "under" | "over" | undefined {
   if (score === "E") return "even";

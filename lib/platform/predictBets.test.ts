@@ -464,3 +464,34 @@ test("Team Winner carries the points both teams share, when it never changes (Te
   assert.equal(fixedPointsTotal([[2, 1], [4, 0]]), undefined, "a total that changes: no Points box");
   assert.equal(fixedPointsTotal([]), undefined);
 });
+
+test("round done comes from the shared round state when the server passes it (owner 2026-12-30, one truth)", async () => {
+  const { roundsDone } = await import("./predictBets");
+  const card = (over: number) => PAR.map((p) => p + over);
+  const lowRound = (trip: TripSetup) => priceTrip(trip, 200, 1).find((m) => m.bet === "lowRoundToday" && "round" in m && m.round === 0) as Extract<Market, { kind: "outcomes" }>;
+  // Every hole is in, but the cards aren't submitted: not decided yet.
+  const allIn: TripSetup = { ...teamTrip, live: { holes: { a: [card(0), []], b: [card(1), []], c: [card(2), []], d: [card(3), []] } }, currentRound: 0 };
+  assert.deepEqual(roundsDone({ ...allIn, finished: [false, false] }), [false, false]);
+  assert.ok(!lowRound({ ...allIn, finished: [false, false] }).done, "holes in, cards out: still open");
+  assert.ok(lowRound({ ...allIn, finished: [true, false] }).done, "cards in: decided");
+  // A list shorter than the rounds: the missing ones are not finished.
+  assert.deepEqual(roundsDone({ ...allIn, finished: [true] }), [true, false]);
+});
+
+test("a finished round with holes missing (sit-out, withdrawn, ended early) is never paid from made-up golf", async () => {
+  const { roundsDone } = await import("./predictBets");
+  const card = (over: number) => PAR.map((p) => p + over);
+  // Ace, the best player by far, sat the round out; the cards that were played are in and the round is finished.
+  const satOut: TripSetup = { ...teamTrip, live: { holes: { b: [card(1), []], c: [card(2), []], d: [card(3), []] } }, currentRound: 1, finished: [true, false] };
+  // Until Predict knows who is out of a round, that round stays open (as before): the model would otherwise invent Ace's
+  // holes and pay "Ace shot the low round" as a sure thing.
+  assert.deepEqual(roundsDone(satOut), [false, false]);
+  for (const m of priceTrip(satOut, 300, 1)) {
+    const round = "round" in m ? m.round : undefined;
+    if (round === 0 || m.span?.n === 0) assert.ok(!m.done, `${m.bet} for the unfinished-by-holes round must stay open`);
+  }
+  // A player who stopped after nine holes in a round the organizer ended early: the same.
+  const half = PAR.map((p, h) => (h < 9 ? p : null));
+  const endedEarly: TripSetup = { ...teamTrip, live: { holes: { a: [half, []], b: [card(1), []], c: [card(2), []], d: [card(3), []] } }, currentRound: 1, finished: [true, false] };
+  assert.deepEqual(roundsDone(endedEarly), [false, false]);
+});

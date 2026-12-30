@@ -148,7 +148,12 @@ export const PREDICT_DISCLAIMER = "Predict's odds are built from each player's p
 export interface TripSetup { held?: string[]; players: TripPlayer[]; rounds: TripRound[]; teamNames: [string, string]; teamEvent: boolean; live?: TripLive; currentRound?: number; net?: boolean;
   /** Team wins by strokes (owner 2026-12-10, lib/platform/teamWin.ts): each round (by index) counted or not and net or not,
    *  and how many scores count per team per round. Team Winner / Spread then go by the lower team total. */
-  teamStrokes?: TeamStrokesSetup }
+  teamStrokes?: TeamStrokesSetup;
+  /** Which rounds (by index) are finished, from lib/platform/roundState (owner 2026-12-30, one truth): every player in the
+   *  round has submitted, or the organizer ended it early. The server passes it for a real trip. It can only HOLD a
+   *  round open (cards not in yet), never close one with holes missing: see roundsDone. Absent (the sample trip, older
+   *  callers): the holes alone decide, as before. */
+  finished?: boolean[] }
 export interface TeamStrokesSetup { count: number; rounds: ({ net: boolean } | null)[] }
 
 export interface Outcome { id: string; label: string; chance: number }
@@ -169,9 +174,17 @@ export type Market = MarketBody & { variant?: "net" | "gross"; /** A round's bet
   done?: boolean; tripDone?: boolean;
   /** Every hole is in, but a card with stats left blank isn't submitted yet: not decided. */ waiting?: true };
 
-/** Which rounds every player has finished (all holes in, or a finished round's total). */
+/**
+ * Which rounds are decided for Predict: every player has all holes in (or a finished round's total) AND, on a real trip,
+ * lib/platform/roundState says the round is finished (`setup.finished`: the cards are submitted). So nothing pays
+ * before the cards are in.
+ *
+ * Both are needed. The model makes up any hole that isn't in, so a round that is finished with holes missing (a sit-out,
+ * a withdrawn player, a round ended early) would be paid from invented golf: it stays open instead, as it always has,
+ * until Predict is told who is out of a round (Lane 2 item 3, Predict on the results engine).
+ */
 export function roundsDone(setup: TripSetup): boolean[] {
-  return setup.rounds.map((round, r) => setup.players.length > 0 && setup.players.every((p) =>
+  return setup.rounds.map((round, r) => (!setup.finished || setup.finished[r] === true) && setup.players.length > 0 && setup.players.every((p) =>
     setup.live?.roundTotals?.[p.id]?.[r] != null || round.course.par.every((_, h) => setup.live?.holes?.[p.id]?.[r]?.[h] != null)));
 }
 /** The team points both teams share, when every simulated run hands out the same total (to the half point); else undefined. */

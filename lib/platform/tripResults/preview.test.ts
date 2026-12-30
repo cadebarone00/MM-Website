@@ -77,3 +77,11 @@ test("Best Players: the team box shows the engine's totals (E, not 0) with BEST 
   assert.equal(teamStrokesLabel({ win: { by: "strokes", count: 3 }, total: [null, null] }), "STROKES");
   assert.equal(engineTeamStrokes(tripResultsPreview(GOLF_MATCH_PREVIEW, tripResults(input()), people), win), null, "points trip: no strokes");
 });
+
+test("preview: a leaderboard row keeps the starting hole from the base row (THRU mark)", () => {
+  const base = { ...GOLF_MATCH_PREVIEW, leaderboard: [{ ...GOLF_MATCH_PREVIEW.leaderboard[0], golfer: { ...GOLF_MATCH_PREVIEW.leaderboard[0].golfer, name: "Ann" }, startHole: 10 }] };
+  const r = tripResults(input({ individual: "Stroke Play", liveRound: 1, scores: { 1: card(1, { a: holes(0, 3), b: holes(0, 3), c: holes(0, 3) }) } }));
+  const p = tripResultsPreview(base, r, people);
+  assert.equal(p.leaderboard.find(row => row.golfer.name === "Ann")?.startHole, 10);
+  assert.equal(p.leaderboard.find(row => row.golfer.name === "Bo")?.startHole, undefined);
+});

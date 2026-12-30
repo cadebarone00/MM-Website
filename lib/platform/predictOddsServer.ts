@@ -12,6 +12,7 @@ import { savedTeamStrokes, savedTripMatchesByName } from "@/lib/platform/predict
 import { predictStamp, runPredictServer, SERVER_SIMS, shortStamp } from "@/lib/platform/predictRun";
 import { roundsDone, type Market } from "@/lib/platform/predictBets";
 import { daySettled } from "@/lib/platform/predictResults";
+import { loadRoundsFinished } from "@/lib/platform/roundState/server";
 import { todaysTripRounds } from "@/lib/platform/tripScoring";
 import { headlineKeys, holePrices, matchupPrices, poolByKey, poolsFor } from "@/lib/platform/predictPools";
 import { alignBook, heldKeys } from "@/lib/platform/predictPicks";
@@ -98,7 +99,11 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
   const days = [...tripSchedule(values, snapshot.basis).slots].sort((x, y) => x.number - y.number).map((slot) => Number(slot.key.split("-")[0]));
   // The odds snapshot every phone downloads (owner 2026-12-08): worked out again only when what they depend on changed
   // (a score, a round, a player, a pairing) or the model did; otherwise the saved odds are used as they are.
-  const setup = tripSetupFromPreview(golf.match, golf.structure, {}, profiles, saved, days, strokes);
+  // "Is the round finished?" is lib/platform/roundState's answer (owner 2026-12-30, one truth): a round's bets are decided only once its
+  // cards are submitted, not when the last hole is typed in. (A round finished with holes missing still stays open: roundsDone.)
+  // If it can't be read, Predict's own count of the holes stands in for this run.
+  const finished = await loadRoundsFinished(view.trip, snapshot).catch(() => null);
+  const setup = { ...tripSetupFromPreview(golf.match, golf.structure, {}, profiles, saved, days, strokes), ...(finished ? { finished } : {}) };
   const kept = await loadOddsSnapshot(tripId);
   // Odds from before lists had a fixed order: tie every open bet to who it's on now, before those odds are replaced
   // (owner 2026-12-29). If that can't be saved, the old odds stay until it can.

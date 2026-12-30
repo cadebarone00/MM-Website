@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { isBirdieOrBetter } from "../../golf/holeResult.ts";
 import { roundStats } from "../../profile/roundStats.ts";
 import { liveTripStats } from "../liveTripStats.ts";
 import { playerRoundNumbers } from "../matchSideStats.ts";
@@ -41,10 +42,11 @@ test("S2 putts equal to the score: Records change them, Trip Stats count them. T
   assert.deepEqual([truth([round]).putts?.total, truth([round]).putts?.holes], [34, 17]);
 });
 
-test("S3 birdies: the Profile counts exactly birdies, Records and Predict count birdie or better. Truth = or better", () => {
+test("S3 birdies: the same word means two things today. Truth = Birdies is exact, Birdies or Better is its own name", () => {
   const round = saved("a", holesOf({ 4: { strokes: 3 }, 1: { strokes: 3 }, 2: { strokes: 3 } })); // an eagle and two birdies
-  assert.equal(roundStats([round])!.scoring!.birdies, 2); // per 18 holes, one 18-hole round
-  assert.equal(truth([round]).birdiesOrBetter, 3);
+  assert.equal(roundStats([round])!.scoring!.birdies, 2); // Profile "Birdies": exactly birdies (per 18 holes, one 18-hole round)
+  assert.equal(isBirdieOrBetter(-2), true);               // Golf → Stats, Records, Predict: their "birdies" count the eagle too (3)
+  assert.deepEqual([truth([round]).mix.birdies, truth([round]).birdiesOrBetter], [2, 3]);
 });
 
 test("S5 unsubmitted cards: the in-app Stats tab counts a full card nobody submitted. Truth = submitted only", () => {

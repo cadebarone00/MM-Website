@@ -1,7 +1,7 @@
 import type { HolePenalties, ShotResult } from "@/lib/platform/playerRounds";
 import type { HoleInput } from "@/lib/platform/roundGames";
 import type { MyStats } from "./useRoundScoring.ts";
-import { puttsFit, puttsMisfitMessage } from "@/lib/platform/stats/hole";
+import { holeStop } from "@/lib/platform/stats/hole";
 
 /**
  * Submit Hole (owner 2026-12-29): what I tap on a hole stays on my screen (a draft) until I press Submit Hole. Every
@@ -35,10 +35,13 @@ export function holeToSubmit(people: { key: string; strokes: (number | null)[] }
 }
 
 /**
- * Putts must be lower than the score (owner 2026-12-30, Stats truth S2): the words that stop Submit Hole when they
- * aren't ("Score 2 and Putts 2 do not align"), or null when the hole is fine or has no putts in. Never corrected quietly.
+ * An impossible hole stops Submit Hole (owner 2026-12-30, Stats truth): the words to show, or null when the hole is fine.
+ * Putts must be lower than the score ("Score & Putts are not possible"); a green ticked as hit must fit the score and
+ * putts ("Green & Putts are not possible"). Pass `par` and `green` only when the round tracks greens and the par is real.
+ * The rules themselves live in lib/platform/stats/hole.ts. Never corrected quietly.
  */
-export const puttsStop = (strokes: number, putts: number | null): string | null => (putts === null || puttsFit(strokes, putts) ? null : puttsMisfitMessage(strokes, putts));
+export const puttsStop = (strokes: number, putts: number | null, par: number | null = null, green: ShotResult | null = null): string | null =>
+  holeStop({ par, strokes, putts, greenHit: green === null ? null : green === "center" });
 
 /** The bottom button on a hole: Round Summary on the last hole of play (it saves the hole, then opens the summary), Submit Hole on every other. */
 export const holeButton = (order: number[], hole: number): "Round Summary" | "Submit Hole" => (hole === order[order.length - 1] ? "Round Summary" : "Submit Hole");

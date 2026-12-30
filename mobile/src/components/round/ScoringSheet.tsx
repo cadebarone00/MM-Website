@@ -55,7 +55,7 @@ const myLabel = (name?: string) => {
  * and tuck it away (TuckSheet); `page` shows the same page plainly, no tuck (Import Round: you're "in a round").
  */
 export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, stats, myStats, onMyStats, onStrokes, onFinish, holeAlert,
-  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole, mustScore, myName, parDefault = true, cardPeople, gamePeople, wolves, holeExtra, photoOf, page, initialView = "scoring", yardage, liveProfile, simulatedLiveProfile, fieldPosition, statsEdit = false, gps, onSubmitHole, rows }: {
+  game, gameFits, sideGames, inputs, onPick, onParChange, onSubmit, submitting, locked, referencePar = false, canSubmit = true, cardNotice, startHole, mustScore, myName, parDefault = true, cardPeople, gamePeople, wolves, holeExtra, photoOf, page, initialView = "scoring", yardage, liveProfile, simulatedLiveProfile, fieldPosition, statsEdit = false, gps, onSubmitHole, rows, lockedPeople }: {
   open: boolean; onOpenChange: (open: boolean) => void; people: Person[]; meKey: string; par: number[]; range: [number, number]; stats: boolean | TrackedStats;
   myStats: MyStats; onMyStats: (next: MyStats) => void; onStrokes: (key: string, hole: number, strokes: number) => void;
   onFinish: (hole: number) => void; holeAlert: (hole: number) => boolean; game: GameConfig | null; gameFits: boolean; sideGames: SideGames | undefined;
@@ -101,6 +101,8 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
    * phone agrees, red = the two phones differ, grey = not finished. Colours the hole chips and the Round Summary. Missing = no colours.
    */
   rows?: Record<string, RowStatus>;
+  /** People (keys) whose score can't change while the sheet itself is still open for the others: my own card once it is submitted, while I can still fix the score I keep for my player (Tourneys). */
+  lockedPeople?: string[];
 }) {
   const insets = useSafeAreaInsets();
   const tripColors = useTripColors();
@@ -191,9 +193,10 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
     dropDraft(hole);
     return entry.strokes;
   };
-  /** Putts equal to or above my score: a small haptic and the words, and the hole doesn't go in until one is fixed (owner 2026-12-30). */
+  /** An impossible hole (putts equal to or above my score, or a green ticked hit that the score and putts rule out): a small haptic and the words, and the hole doesn't go in until it is fixed (owner 2026-12-30). */
   const puttsStopped = () => {
-    const stop = on.putts ? puttsStop(draft?.strokes?.[meKey] ?? me?.strokes[hole] ?? holePar, holeStats.putts) : null;
+    const greenChecked = on.greens && !referencePar;
+    const stop = on.putts ? puttsStop(draft?.strokes?.[meKey] ?? me?.strokes[hole] ?? holePar, holeStats.putts, greenChecked ? holePar : null, greenChecked ? holeStats.green : null) : null;
     if (!stop) return false;
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
     showToast(stop);
@@ -311,7 +314,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
 
           <View {...swipe.panHandlers} style={[styles.scoreSplit, people.length === 1 && styles.scoreSplitOne]}>
             {people.map((person) => (
-              <ScoreCard key={person.key} solo={people.length === 1} parDefault label={person.key === meKey ? myLabel(myName) : label(person.name)} strokes={draft?.strokes?.[person.key] ?? person.strokes[hole] ?? holePar} par={holePar} disabled={locked || statsEdit} referencePar={referencePar}
+              <ScoreCard key={person.key} solo={people.length === 1} parDefault label={person.key === meKey ? myLabel(myName) : label(person.name)} strokes={draft?.strokes?.[person.key] ?? person.strokes[hole] ?? holePar} par={holePar} disabled={locked || statsEdit || !!lockedPeople?.includes(person.key)} referencePar={referencePar}
                 setPar={() => editDraft({ strokes: { ...draft?.strokes, [person.key]: holePar } })}
                 step={(delta) => editDraft({ strokes: { ...draft?.strokes, [person.key]: stepStrokes(draft?.strokes?.[person.key] ?? person.strokes[hole], holePar, delta) } })} />
             ))}

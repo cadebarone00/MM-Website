@@ -178,6 +178,8 @@ export type GolfLeaderboardEntry = {
   pointsTotal?: number;
   pointsToday?: number;
   holes: (number | null)[];
+  /** The hole they teed off on in the shown round, when it isn't hole 1 (10, or a shotgun hole): THRU gets a small mark. */
+  startHole?: number;
   /** Putts per hole from the scorecard, when entered (Games → Snake finds the last 3-putt from these). */
   putts?: (number | null)[];
   /** Recorded personal shot details from the same card as `holes`. */

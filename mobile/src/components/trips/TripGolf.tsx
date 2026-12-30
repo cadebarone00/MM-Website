@@ -22,7 +22,7 @@ import { plannedMatchBoxes } from "@/lib/platform/plannedMatchBoxes";
 import { competitionMatchOffset } from "@/lib/platform/competitionMatchNumber";
 import { resolveGolfFormat } from "@/lib/platform/formats";
 import { rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
-import { holesDone, pairingStatus, playerPoints, parColor, parLabel, roundDay, teeMinutes, teeSheet, teeTimeLabel } from "@/lib/platform/golfTab";
+import { holesDone, pairingStatus, playerPoints, parColor, parLabel, roundDay, teeMinutes, teeSheet, teeTimeLabel, thruStartMark } from "@/lib/platform/golfTab";
 import { formatToPar, minusSign } from "~/lib/playBoxLook.ts";
 import { plannedRounds, type GolfTripDraft } from "@/lib/platform/golfTripDraft";
 import { golfSections, type CompetitionStructure, type GolfTripSection } from "@/lib/platform/golfTripNavigation";
@@ -313,11 +313,13 @@ function Leaderboard({ match, byToday, tripStats, showStats, sample, winMarkets 
         <Text style={[styles.lbCol, styles.lbNum]}>{stableford ? "PTS" : "TOT"}</Text>
         <Text style={[styles.lbCol, styles.lbNum]} numberOfLines={1}>THRU</Text><Text style={[styles.lbCol, styles.lbNum]}>TDY</Text>
       </View>
-      {rows.map(({ position, golfer, total, thru, today, netTotal, netToday, pointsTotal, pointsToday, inContention, holes }, rowIndex) => {
+      {rows.map(({ position, golfer, total, thru, today, netTotal, netToday, pointsTotal, pointsToday, inContention, holes, startHole }, rowIndex) => {
         const tot = fresh ? (stableford ? "0" : "E") : stableford ? (pointsTotal !== undefined ? `${pointsTotal}` : total) : parLabel(showNet ? netTotal : total);
         const tdy = fresh ? "" : stableford ? (pointsToday !== undefined ? `${pointsToday}` : today) : parLabel(showNet ? netToday : today);
         const finished = fresh ? null : roundScore(holes, parLabel(showNet ? netToday : today));
         const thruText = fresh ? "" : finished ?? holesThru(thru);
+        // Holes completed, with a small mark at the top right while they play (owner 2026-12-30): * = started on 10, s = shotgun.
+        const thruMark = !fresh && !finished && /\d/.test(thruText) ? thruStartMark(startHole) : "";
         // Players who can't win the trip's individual prize (missed a round) sit under their own header (trip results engine).
         const firstOut = inContention === false && rows[rowIndex - 1]?.inContention !== false;
         const winLine = winLines.get(golfer.name);
@@ -335,7 +337,11 @@ function Leaderboard({ match, byToday, tripStats, showStats, sample, winMarkets 
           </Pressable>
           {showNet && <Text style={[styles.lbValue, styles.lbHcp]} accessibilityLabel={`Handicap ${golfer.hcp}`}>{golfer.hcp}</Text>}
           <Text style={[styles.lbValue, styles.lbNum, scoreColor(stableford ? undefined : parColor(tot), colors)]} accessibilityLabel={`Total ${tot}`}>{minusSign(tot)}</Text>
-          <Text style={[styles.lbValue, styles.lbNum]} accessibilityLabel={fresh ? "Not started" : finished ? `Round score ${finished}` : `Thru ${holesThru(thru)}`}>{thruText}</Text>
+          {thruMark ? <View style={styles.lbThru} accessible accessibilityLabel={`Thru ${holesThru(thru)}, ${thruMark === "*" ? "started on hole 10" : "shotgun start"}`}>
+            {/* The same mark, unseen, on the left keeps the number in the middle of its column. */}
+            <Text style={[styles.lbMark, { opacity: 0 }]}>{thruMark}</Text><Text style={styles.lbValue}>{thruText}</Text><Text style={[styles.lbMark, thruMark === "s" && styles.lbMarkS]}>{thruMark}</Text>
+          </View>
+            : <Text style={[styles.lbValue, styles.lbNum]} accessibilityLabel={fresh ? "Not started" : finished ? `Round score ${finished}` : `Thru ${holesThru(thru)}`}>{thruText}</Text>}
           <Text style={[styles.lbValue, styles.lbNum, scoreColor(stableford ? undefined : parColor(tdy), colors)]} accessibilityLabel={`Today ${tdy}`}>{minusSign(tdy)}</Text>
         </View>
         </Fragment>;
@@ -1073,7 +1079,9 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   matchBoxCourse: { marginTop: 8, paddingHorizontal: 14, textAlign: "center", fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, color: colors.cream },
   matchBoxFormat: { paddingHorizontal: 14, marginBottom: 6, textAlign: "center", fontFamily: fonts.regular, fontSize: 13, color: colors.avatarGold },
   matchNumber: { alignSelf: "center", fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.6, color: colors.tripGold },
-  matchRow: { flexDirection: "row", alignItems: "center", minHeight: 41, paddingHorizontal: 10 },
+  // 10 of air under MATCH n (owner 2026-12-30): the small THRU / TEE TIME label floats above the middle value and was
+  // running into the match number. Now MATCH n stands alone, and the label and its value read as one pair. Same in every state.
+  matchRow: { flexDirection: "row", alignItems: "center", minHeight: 41, marginTop: 10, paddingHorizontal: 10 },
   matchHalf: { flex: 1, flexDirection: "row", alignItems: "center", gap: 4, minWidth: 0 },
   // Nudged down 2px: with their tight lineHeight the names sat a touch above the match score / middle value.
   matchNames: { flex: 1, minWidth: 0, gap: 1, transform: [{ translateY: 2 }] },
@@ -1083,7 +1091,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   matchMiddle: { width: 64, alignItems: "center", justifyContent: "center" },
   matchMiddleFinal: { width: 26 },
   matchMiddlePast: { width: 10 },
-  matchAbove: { position: "absolute", bottom: "100%", left: -12, right: -12, marginBottom: 1, textAlign: "center" },
+  matchAbove: { position: "absolute", bottom: "100%", left: -12, right: -12, marginBottom: 0, textAlign: "center" },
   matchThru: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: colors.white },
   matchStatus: { fontFamily: fonts.bold, fontSize: 14, color: colors.white },
   winTeamBox: { paddingTop: 0 },
@@ -1107,6 +1115,11 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   lbCol: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.6, color: withAlpha(colors.white, 0.7), textAlign: "center" },
   lbPos: { width: 30, textAlign: "center" },
   lbNum: { width: 34, textAlign: "center" },
+  // THRU with a start mark: the same 34 column; the small mark sits at the top right of the number.
+  lbThru: { width: 34, flexDirection: "row", justifyContent: "center", alignItems: "flex-start" },
+  lbMark: { fontFamily: fonts.semibold, fontSize: 10, lineHeight: 12, color: colors.white },
+  // A lowercase s is a short letter: lifted so its top lines up with where the * sits (owner 2026-12-30).
+  lbMarkS: { marginTop: -2 },
   lbHcp: { width: 28, textAlign: "center" },
   // Same row as the Round leaderboard (components/round/Leaderboard.tsx): thin top line, rank in a cream chip.
   lbRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 12, borderTopWidth: 1, borderTopColor: withAlpha(colors.white, 0.08) },

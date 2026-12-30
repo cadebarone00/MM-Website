@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { pickCards, statsFor, wholePercent } from "./count.ts";
-import { puttsFit, puttsMisfitMessage, readHole } from "./hole.ts";
+import { STAT_DEFINITIONS } from "./definitions.ts";
+import { greenFits, holeStop, puttsFit, puttsMisfitMessage, readHole } from "./hole.ts";
 import { cardFromSavedRound, cardsFromTripRound, type TripRoundCards } from "./readers.ts";
 import type { StatCard, StatHole, StatNote } from "./types.ts";
 
@@ -18,7 +19,21 @@ test("putts fit only when they are lower than the score", () => {
   assert.equal(puttsFit(2, 2), false);
   assert.equal(puttsFit(2, 3), false);
   assert.equal(puttsFit(4, -1), false);
-  assert.equal(puttsMisfitMessage(2, 2), "Score 2 and Putts 2 do not align");
+  assert.equal(puttsMisfitMessage(2, 2), "Score & Putts are not possible");
+});
+
+test("a green ticked hit must fit the score and putts; a green ticked missed is always allowed (owner 2026-12-30)", () => {
+  assert.equal(greenFits(4, 4, 2, true), true);    // on in 2, two putts
+  assert.equal(greenFits(5, 4, 1, true), true);    // par 5, on in 3, one putt
+  assert.equal(greenFits(3, 1, 0, true), true);    // hole-in-one
+  assert.equal(greenFits(4, 5, 2, true), false);   // on in 3 is not a green in regulation
+  assert.equal(greenFits(4, 4, 1, true), false);   // on in 3, one putt: a great par, not a green hit
+  assert.equal(greenFits(4, 4, 2, false), true);   // putted from the fringe: the tick stands
+  assert.equal(greenFits(4, 5, null, true), true); // no putts, nothing to check
+  assert.equal(greenFits(null, 5, 2, true), true); // no par, nothing to check
+  assert.equal(holeStop({ par: 4, strokes: 4, putts: 4, greenHit: true }), "Score & Putts are not possible");
+  assert.equal(holeStop({ par: 4, strokes: 5, putts: 2, greenHit: true }), "Green & Putts are not possible");
+  assert.equal(holeStop({ par: 4, strokes: 5, putts: 2, greenHit: false }), null);
 });
 
 test("reading a hole corrects nothing: the ticked green counts, misfit putts are not entered and are reported", () => {
@@ -29,7 +44,7 @@ test("reading a hole corrects nothing: the ticked green counts, misfit putts are
   const misfit = readHole({ n: 7, par: 3, strokes: 2, putts: 2, fairway: null, green: true }, (detail) => said.push(detail));
   assert.equal(misfit.putts, null);
   assert.equal(misfit.strokes, 2);
-  assert.deepEqual(said, ["Score 2 and Putts 2 do not align"]);
+  assert.deepEqual(said, ["Score & Putts are not possible"]);
 });
 
 test("reading a hole: no fairway on a par 3 or an unknown par, up / down is a miss, no score means nothing counts", () => {
@@ -51,15 +66,20 @@ test("a level-par card: every number", () => {
   assert.deepEqual(stats.byPar, [{ par: 3, holes: 4, strokes: 12 }, { par: 4, holes: 10, strokes: 40 }, { par: 5, holes: 4, strokes: 20 }]);
 });
 
-test("S3: Birdies means birdie or better; the mix still lists eagles on their own", () => {
+test("S3: an eagle is not a birdie; Birdies or Better is the two together (owner 2026-12-30)", () => {
   const stats = statsFor([card("a", level({ 4: { strokes: 3 }, 1: { strokes: 3 }, 2: { strokes: 3 } }))]); // eagle on the par 5, two birdies
-  assert.equal(stats.birdiesOrBetter, 3);
-  assert.deepEqual([stats.mix.eagles, stats.mix.birdies], [1, 2]);
+  assert.equal(stats.mix.birdies, 2);       // "Birdies"
+  assert.equal(stats.mix.eagles, 1);        // "Eagles"
+  assert.equal(stats.birdiesOrBetter, 3);   // "Birdies or Better"
+  assert.equal(STAT_DEFINITIONS.birdiesOrBetter.label, "Birdies or Better");
 });
 
-test("S4: a birdie run keeps going through an eagle, and never crosses into the next card", () => {
-  const run = statsFor([card("a", level({ 3: { strokes: 2 }, 4: { strokes: 3 }, 5: { strokes: 3 }, 18: { strokes: 4 } })), card("b", level({ 1: { strokes: 3 } }), { round: 2 })]);
-  assert.equal(run.longestBirdieRun, 3);
+test("S4: birdie, birdie, birdie, eagle, birdie is a 5-hole streak, 6 under; a par ends it; it never crosses into the next card", () => {
+  // Holes 1-5 are par 4, 4, 3, 5, 4: birdie, birdie, birdie, eagle, birdie. Hole 18 (par 5) birdie, then the next card opens with a birdie.
+  const owner = statsFor([card("a", level({ 1: { strokes: 3 }, 2: { strokes: 3 }, 3: { strokes: 2 }, 4: { strokes: 3 }, 5: { strokes: 3 }, 18: { strokes: 4 } })), card("b", level({ 1: { strokes: 3 } }), { round: 2 })]);
+  assert.deepEqual(owner.birdieStreak, { holes: 5, underPar: 6 });
+  assert.deepEqual(statsFor([card("a", level({ 1: { strokes: 3 }, 2: { strokes: 4 }, 3: { strokes: 2 } }))]).birdieStreak, { holes: 1, underPar: 1 });
+  assert.deepEqual(statsFor([card("a", level())]).birdieStreak, { holes: 0, underPar: 0 });
 });
 
 test("S5: a card counts once it is submitted; cards in progress only when a live screen asks", () => {
@@ -146,7 +166,7 @@ test("a trip round with misfit putts or no pars: reported, not guessed", () => {
   round.entries[2] = { ...round.entries[2], strokes: 2, putts: 2 };
   const cards = cardsFromTripRound("t1", round, { date: null, ownBall: true }, notes);
   assert.equal(cards[0].holes[2].putts, null);
-  assert.deepEqual(notes, [{ card: "t1:1:cade", who: "cade", hole: 3, rule: "putts-do-not-fit", detail: "Score 2 and Putts 2 do not align" }]);
+  assert.deepEqual(notes, [{ card: "t1:1:cade", who: "cade", hole: 3, rule: "putts-do-not-fit", detail: "Score & Putts are not possible" }]);
   const stats = statsFor(cardsFromTripRound("t1", { ...tripRound("x"), pars: null }, { date: null, ownBall: true }));
   assert.deepEqual([stats.cards, stats.leftOut.length], [0, 1]);
 });

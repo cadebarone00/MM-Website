@@ -112,14 +112,28 @@ test("stats: hole pars set the round par; a full card with putts, fairways and g
 test("stats: impossible entries are refused", () => {
   const d = statsDraft();
   d.scores[0].putts![0] = 6;                 // 6 putts on a 5
+  d.scores[0].putts![1] = d.scores[0].holes![1]; // putts equal to the score (owner 2026-12-30: not possible either)
   d.scores[0].fairway![2] = "center";        // hole 3 is a par 3
   d.rounds[0].holePars![5] = 9;              // a par 9
   d.scores[0].holes![17] = null;             // stats on a hole with no score
   const messages = checkDraft(d, TODAY).problems.map((p) => p.message);
-  assert.ok(messages.includes("Round 1, Ann: hole 1 has more putts than strokes."));
+  assert.ok(messages.includes("Round 1, Ann: hole 1: Score & Putts are not possible."));
+  assert.ok(messages.includes("Round 1, Ann: hole 2: Score & Putts are not possible."));
   assert.ok(messages.includes("Round 1, Ann: hole 3 is a par 3, so it has no fairway."));
   assert.ok(messages.includes("Round 1: each hole's par should be 3, 4, 5 or 6."));
   assert.ok(messages.includes("Round 1, Ann: hole 18 has stats but no score."));
+});
+
+test("stats: no half-kept stats on a card (owner 2026-12-30); a stat left off the whole card is fine", () => {
+  const d = statsDraft();
+  d.scores[0].putts![4] = null;        // putts on 17 holes
+  d.scores[0].fairway![10 - 1] = null; // hole 10 is a par 4 with no fairway mark
+  d.scores[0].fairway![16] = null;     // so is hole 17
+  d.scores[0].green = null;            // greens not tracked at all: allowed
+  const messages = checkDraft(d, TODAY).problems.map((p) => p.message);
+  assert.deepEqual(messages, ["Round 1, Ann: putts missing on hole 5.", "Round 1, Ann: fairway missing on holes 10, 17."]);
+  // An edit to a saved trip only checks the cards being changed.
+  assert.deepEqual(checkDraft(d, TODAY, () => false).problems, []);
 });
 
 test("stats: a player adds their own putts later; only the organizer changes hole pars", () => {

@@ -8,8 +8,31 @@ import type { Fairway, StatHole } from "./types.ts";
  */
 export const puttsFit = (strokes: number, putts: number) => Number.isInteger(putts) && putts >= 0 && putts < strokes;
 
-/** The words shown when they do not fit ("Score 2 and Putts 2 do not align"). */
-export const puttsMisfitMessage = (strokes: number, putts: number) => `Score ${strokes} and Putts ${putts} do not align`;
+/** The words shown when they do not fit (owner 2026-12-30: name the two values, "X & Y are not possible"). */
+export const PUTTS_MISFIT = "Score & Putts are not possible";
+export const puttsMisfitMessage = (_strokes?: number, _putts?: number) => PUTTS_MISFIT;
+
+/**
+ * THE green-and-putts rule (owner 2026-12-30): the ticked box is the truth for a green, but a tick that cannot be true is
+ * stopped at entry like any other impossibility. A green hit in regulation means on the green in par minus 2 or fewer,
+ * and every stroke after that is a putt, so score minus putts can be at most par minus 2. A green ticked HIT with numbers
+ * that say otherwise (par 4, score 5, 2 putts) is not possible. The other way round is allowed: a green ticked MISS with
+ * "regulation" numbers happens whenever a player putts from the fringe.
+ * Nothing to check without putts, a known par, or a tick.
+ */
+export const greenFits = (par: number | null | undefined, strokes: number, putts: number | null | undefined, greenHit: boolean | null | undefined) =>
+  !(greenHit === true && typeof putts === "number" && isKnownPar(par) && strokes - putts > par - 2);
+export const GREEN_MISFIT = "Green & Putts are not possible";
+
+/**
+ * Why a hole cannot be submitted as entered, in the player's words, or null when it is fine. The round sheet, the
+ * stat-edit screen and imports all ask this one function, then stop (a small haptic and these words) until it is fixed.
+ */
+export function holeStop(hole: { par: number | null | undefined; strokes: number; putts: number | null | undefined; greenHit: boolean | null | undefined }): string | null {
+  if (typeof hole.putts === "number" && !puttsFit(hole.strokes, hole.putts)) return PUTTS_MISFIT;
+  if (!greenFits(hole.par, hole.strokes, hole.putts, hole.greenHit)) return GREEN_MISFIT;
+  return null;
+}
 
 export interface RawHole {
   n: number; par: number | null | undefined; strokes: number | null | undefined; putts: number | null | undefined;

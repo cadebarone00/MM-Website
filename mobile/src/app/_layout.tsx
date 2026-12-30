@@ -112,6 +112,7 @@ function Screens() {
             <Stack.Screen name="dev/match-selection-animation" />
             <Stack.Screen name="dev/import-round" />
             <Stack.Screen name="dev/play-round" />
+            <Stack.Screen name="dev/tourney-round" />
             <Stack.Screen name="dev/gps-scoring" />
             <Stack.Screen name="dev/play-two" />
             <Stack.Screen name="dev/start-round" />

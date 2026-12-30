@@ -6,11 +6,12 @@ import type { CardSource, StatCard, StatHole, StatNote } from "./types.ts";
  * The rules, one answer each (spec "Rules"):
  *  - a card counts once it is submitted (cards in progress only when asked);
  *  - a card with a scored hole whose par is unknown is left out and reported, never scored against a made-up par;
- *  - "Birdies" on any screen is `birdiesOrBetter`; the mix lists eagles (2 or more under) on their own line;
+ *  - "Birdies" is exactly birdies (`mix.birdies`); eagles are their own number; the two together are "Birdies or Better"
+ *    (`birdiesOrBetter`). Labels and meanings live in definitions.ts;
  *  - per-round averages use real 18-hole rounds only (all 18 scored, not a par-3 course); hole stats use every hole;
  *  - a green hit is the ticked box; a fairway hit is "center";
  *  - putts per green hit divides by greens hit only; putts per hole is its own number;
- *  - a birdie run keeps going through an eagle.
+ *  - a birdie streak keeps going through an eagle; only a par or worse ends it.
  */
 export interface Stats {
   cards: number;
@@ -20,11 +21,14 @@ export interface Stats {
   low18: number | null;
   /** Holes with a score, their strokes and strokes to par. */
   holes: number; strokes: number; toPar: number;
+  /** `mix.birdies` is exactly birdies: the number for anything labelled "Birdies". An eagle is never a birdie. */
   mix: { eagles: number; birdies: number; pars: number; bogeys: number; doubles: number };
+  /** Birdies plus eagles or better: always labelled "Birdies or Better". */
   birdiesOrBetter: number;
   parOrBetter: number;
-  /** Longest run of birdie-or-better holes in a row inside one card. */
-  longestBirdieRun: number;
+  /** The longest run of holes in a row, inside one card, each no worse than birdie, and how far under par it went.
+   *  An eagle keeps it going (birdie, birdie, birdie, eagle, birdie = 5 holes, 6 under). */
+  birdieStreak: { holes: number; underPar: number };
   putts: { holes: number; total: number; perHole: number; onePutts: number; threePutts: number;
     /** Average putts over real 18s where every hole has putts; null when there is none. */ perRound: number | null;
     /** Average putts on the greens hit; null when no hit green has putts. */ perGreenHit: number | null } | null;
@@ -68,12 +72,13 @@ export function statsFor(cards: StatCard[], options: StatsOptions = {}): Stats {
   const bucket = { eagle: "eagles", birdie: "birdies", par: "pars", bogey: "bogeys", "double-or-worse": "doubles" } as const;
   for (const h of holes) mix[bucket[markerForToPar(h.strokes - h.par)]]++;
 
-  let longestBirdieRun = 0;
+  let birdieStreak = { holes: 0, underPar: 0 };
   for (const card of counted) {
-    let run = 0;
+    let run = { holes: 0, underPar: 0 };
     for (const h of card.holes) {
-      run = h.strokes !== null && h.par !== null && isBirdieOrBetter(h.strokes - h.par) ? run + 1 : 0;
-      longestBirdieRun = Math.max(longestBirdieRun, run);
+      const under = h.strokes !== null && h.par !== null && isBirdieOrBetter(h.strokes - h.par) ? h.par - h.strokes : 0;
+      run = under ? { holes: run.holes + 1, underPar: run.underPar + under } : { holes: 0, underPar: 0 };
+      if (run.holes > birdieStreak.holes || (run.holes === birdieStreak.holes && run.underPar > birdieStreak.underPar)) birdieStreak = run;
     }
   }
 
@@ -93,7 +98,7 @@ export function statsFor(cards: StatCard[], options: StatsOptions = {}): Stats {
     mix,
     birdiesOrBetter: holes.filter((h) => isBirdieOrBetter(h.strokes - h.par)).length,
     parOrBetter: holes.filter((h) => isParOrBetter(h.strokes - h.par)).length,
-    longestBirdieRun,
+    birdieStreak,
     putts: putted.length ? {
       holes: putted.length, total: sum(putted.map((h) => h.putts!)), perHole: sum(putted.map((h) => h.putts!)) / putted.length,
       onePutts: putted.filter((h) => h.putts === 1).length, threePutts: putted.filter((h) => h.putts! >= 3).length,

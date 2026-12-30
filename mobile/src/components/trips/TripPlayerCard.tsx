@@ -316,7 +316,8 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
     {/* A small header on the top left of each box (owner 2026-12-23): Round # and Trip, so you can tell them apart. */}
     {/* A Play round has one box (owner 2026-12-24): no "This round" header, and it sits right under the photo. */}
     <SnapshotColumn compact hideTitle={solo} title={solo ? "This round" : `Round ${selected}`} cells={[["Tot", !teamRound && available ? roundTotal ?? "—" : "—"], ["+/−", !teamRound && available ? shown.roundScore || "—" : "—"], ["Thru", !teamRound && available ? shown.thru.replace(/^Thru\s*/i, "") || "—" : "—"]]} />
-    {!solo && <SnapshotColumn compact title="Trip" cells={[["Position", shown.position || "—"], ["+/−", shown.total || "—"]]} />}
+    {/* The Trip box is the whole competition as it stands now (owner 2026-12-30): the same on every round, never that round's standings. */}
+    {!solo && <SnapshotColumn compact title="Trip" cells={[["Position", snapshot.position || "—"], ["+/−", snapshot.total || "—"]]} />}
   </View> : null;
   const roundCount = Math.max(match.roundCount, round);
   // Scroll down: the big top (photo, name, numbers) tucks away and a slim bar (small photo + name, left) stays pinned;
@@ -482,7 +483,7 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
           <View style={styles.snapshot} accessibilityLabel="Round snapshot">
             <SnapshotColumn title={solo ? "This round" : `Round ${selected}`} cells={[["Tot", !teamRound && available ? roundTotal ?? "—" : "—"], ["+/−", !teamRound && available ? shown.roundScore || "—" : "—"], ["Thru", !teamRound && available ? shown.thru.replace(/^Thru\s*/i, "") || "—" : "—"]]} />
             {!solo && <View style={styles.snapDivider} />}
-            {!solo && <SnapshotColumn title="Overall" cells={[["Position", shown.position || "—"], ["+/−", shown.total || "—"]]} />}
+            {!solo && <SnapshotColumn title="Overall" cells={[["Position", snapshot.position || "—"], ["+/−", snapshot.total || "—"]]} />}
           </View>
           )}
           {(!atmosphericStats || statsPage === "Stats") ? <>

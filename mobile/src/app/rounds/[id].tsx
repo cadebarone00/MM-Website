@@ -131,8 +131,6 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
   const sendsStats = !!round && !!me && round.status === "live" && !saved && canEverScore(round, me) && !round.players.find((p) => p.profileId === me)?.submittedAt;
   useLiveStats(id, round, me, myStats, sendsStats ? roundStats(round.setup) : null);
   const changeStats = useCallback((next: MyStats) => { setMyStats(next); void saveMyStats(local, next); }, [local]);
-  // Attesting (owner 2026-12-07): my copy of my partner's score, as I enter it (sent to the round; the server's copy otherwise).
-  const [copyEdits, setCopyEdits] = useState<Record<number, number | null>>({});
   // You're Scoring For: shown once per round on this phone (the host already saw it on Round Setup).
   const [seenScoringFor, setSeenScoringFor] = useState<boolean | null>(null);
   // Per round and player (the two-player simulator shows both players on one phone).
@@ -175,8 +173,8 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
   const partner = everyone ? attestPartner(setup, state.me) : null;
   const partnerName = partner ? fullNames.get(partner) ?? "Your partner" : "";
   const attestKey = partner ? `attest:${partner}` : null;
-  const serverCopy = (h: number) => state.round.attestHoles?.find((a) => a.attesterId === state.me && a.playerId === partner && a.hole === h + 1)?.strokes ?? null;
-  const copyStrokes = Array.from({ length: 18 }, (_, h) => (h in copyEdits ? copyEdits[h] : serverCopy(h)));
+  // My copy of my partner's score: what I entered (kept on this phone until the round has it), else the round's copy.
+  const copyStrokes = partner ? scoring.attestRow(partner) : Array.from({ length: 18 }, () => null as number | null);
   const mergedAttest = [...(state.round.attestHoles ?? []).filter((a) => a.attesterId !== state.me),
     ...(partner ? copyStrokes.map((strokes, h) => ({ attesterId: state.me, playerId: partner, hole: h + 1, strokes })) : [])];
   const attest = partner ? attestCheck({ setup, holes: state.round.holes, attestHoles: mergedAttest }, state.me, scoring.strokesOf(state.me)) : null;
@@ -184,18 +182,12 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
   // differ, grey = not finished. A number of mine the server doesn't have yet is grey, never green.
   const mineNow = scoring.strokesOf(state.me);
   const allHoles = Array.from({ length: 18 }, (_, h) => h);
-  const attestStatusRows = partner && attestKey ? attestRows({ setup, holes: state.round.holes, attestHoles: mergedAttest }, state.me, mineNow, {
-    own: allHoles.filter((h) => mineNow[h] != null && mineNow[h] !== (state.round.holes.find((x) => x.profileId === state.me && x.hole === h + 1)?.strokes ?? null)).map((h) => h + 1),
-    attest: allHoles.filter((h) => copyStrokes[h] != null && copyStrokes[h] !== serverCopy(h)).map((h) => h + 1),
-  }) : null;
+  const attestStatusRows = partner && attestKey
+    ? attestRows({ setup, holes: state.round.holes, attestHoles: mergedAttest }, state.me, mineNow, { own: scoring.unsent("p", state.me), attest: scoring.unsent("a", partner) }) : null;
   const statusRows = attestStatusRows && attestKey ? { [state.me]: attestStatusRows.own, [attestKey]: attestStatusRows.attest } : undefined;
   const firstOf = (name: string) => name.trim().split(/\s+/)[0] || name;
-  const setCopy = (hole: number, strokes: number | null) => {
-    if (!partner) return;
-    setCopyEdits((all) => ({ ...all, [hole]: strokes }));
-    void apiJson(`/api/rounds/shared/${encodeURIComponent(id)}`, { method: "POST", body: { action: "attest", player: partner, hole: hole + 1, strokes } })
-      .then((reply) => setActionProblem(reply.ok ? null : reply.error || "Your copy of the score didn't save. Try again."));
-  };
+  // Kept on this phone and sent like any score (owner 2026-12-30): no signal never loses it.
+  const setCopy = (hole: number, strokes: number | null) => { if (partner) scoring.setAttest(partner, hole, strokes); };
   const attestLines = attest ? attest.mismatched.map((hole) => {
     const h = hole - 1;
     const mine = scoring.strokesOf(state.me)[h], theirCopy = state.round.attestHoles?.find((a) => a.attesterId === partner && a.playerId === state.me && a.hole === hole)?.strokes;
@@ -340,7 +332,7 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
             holeAlert={(h) => (isHost && view.gameFits && holePickMissing(setup.game, scoring.inputs[h]) && people.every((p) => p.strokes[h] != null)) || !!attest?.mismatched.includes(h + 1)}
             game={isHost ? setup.game ?? null : null} gameFits={isHost && view.gameFits} sideGames={isHost ? setup.sideGames : undefined} inputs={scoring.inputs} onPick={scoring.setPick}
             onParChange={isHost ? changePar : undefined} onSubmit={(opts) => void submit(!!opts?.withoutStats)} submitting={submitting} locked={ended} canSubmit={!scoring.hasPending && !scoring.problem && !state.problem && !attestBlocked}
-            cardNotice={scoring.hasPending ? <Text style={styles.note}>Waiting for score changes to be confirmed.</Text>
+            cardNotice={scoring.hasPending ? <Text style={styles.note}>{scoring.waitingToSend ?? "Waiting for score changes to be confirmed."}</Text>
               : attest && attestLines.length ? <View>{[`Your card and ${firstOf(partnerName)}'s don't match yet.`, ...attestLines].map((line) => <Text key={line} style={styles.attestMismatch}>{line}</Text>)}</View>
               : attest && attest.missing.length ? <Text style={styles.note}>{`Waiting until you and ${firstOf(partnerName)} both have every score in.`}</Text>
               : attest ? <Text style={styles.note}>{`Your card and ${firstOf(partnerName)}'s match on every hole.`}</Text> : undefined} />

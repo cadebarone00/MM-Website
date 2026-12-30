@@ -3,6 +3,7 @@ import { personalRound, type PersonalRoundSetup, type ScoringCourse } from "@/li
 import type { ScoredCard, ShotResult } from "@/lib/platform/playerRounds";
 import { attestCheck, attestPartner, attestProblem } from "@/lib/platform/playAttest";
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
+import { attestPairs, tourneyCardRows, type CodeTournament } from "@/lib/platform/codeTournaments";
 import type { CourseMapFeature, Position } from "@/lib/platform/golfGps/courseMap/features";
 import type { GpsScoringCourse } from "@/lib/platform/golfGps/courseMap/gpsScoringCourse";
 import type { GolfCoordinate } from "@/lib/platform/golfGps/domain";
@@ -23,12 +24,13 @@ import { parseHoleShots } from "@/lib/platform/golfGps/shots/parse";
  */
 type Reply = { status: number; text: string };
 type SimShared = { round: SharedRound; me: string; partnerOffHole: number | null };
-let sim: { saveFails: boolean } | null = null;
+let sim: { saveFails: boolean; noSignal?: boolean } | null = null;
 let shared: SimShared | null = null;
 
 export const SIM_ROUND_ID = "sim-round";
-export function startMockScoring(options: { saveFails: boolean }): void { sim = { ...options }; }
-export function stopMockScoring(): void { sim = null; shared = null; gps = null; }
+/** `noSignal` (SIM → Save: No signal): a score sent to the pretend round with friends never gets an answer, like a dead zone. */
+export function startMockScoring(options: { saveFails: boolean; noSignal?: boolean }): void { sim = { ...options }; }
+export function stopMockScoring(): void { sim = null; shared = null; gps = null; tourney = null; }
 /** The Play simulator's pretend round with friends (null = none). `me` = my profile id in it. */
 export function startMockSharedRound(round: SharedRound | null, me: string, partnerOffHole: number | null): void {
   shared = round ? { round: structuredClone(round), me, partnerOffHole } : null;
@@ -43,6 +45,57 @@ export function setMockPartnerOff(hole: number | null): void {
 }
 
 const json = (status: number, body: unknown): Reply => ({ status, text: JSON.stringify(body) });
+
+/**
+ * The Tourney simulator's pretend tournament (owner 2026-12-30, Part 5b): the REAL Tourney scoring screen runs against
+ * it. The player who attests me writes down what I enter (exactly, one hole off, or not at all: `partnerOffHole`, as in
+ * the Play simulator); the player I keep score for already has their own card in.
+ */
+export const SIM_TOURNEY_ID = "sim-tourney";
+let tourney: { t: CodeTournament; me: string; partnerOffHole: number | null } | null = null;
+export function startMockTourney(t: CodeTournament | null, me: string, partnerOffHole: number | null): void {
+  tourney = t ? { t: structuredClone(t), me, partnerOffHole } : null;
+}
+/** The pretend tournament as it stands (what a reload gives the screen). */
+export const mockTourney = (): CodeTournament | null => (tourney ? structuredClone(tourney.t) : null);
+/** SIM → Partner's copy. Re-copies what I've entered so far. */
+export function setMockTourneyPartnerOff(hole: number | null): void {
+  if (!tourney) return;
+  tourney.partnerOffHole = hole;
+  for (const h of tourney.t.holes.filter((x) => x.profileId === tourney!.me)) tourneyCopyMine(h.round, h.hole, h.strokes);
+}
+function tourneyCopyMine(round: number, hole: number, strokes: number | null) {
+  if (!tourney) return;
+  const attester = attestPairs(tourney.t, round).attesterOf(tourney.me);
+  if (!attester) return;
+  const list = (tourney.t.attests ??= []).filter((a) => !(a.attester === attester && a.player === tourney!.me && a.round === round && a.hole === hole));
+  if (strokes !== null && tourney.partnerOffHole !== PARTNER_NOT_IN) list.push({ attester, player: tourney.me, round, hole, strokes: strokes + (hole === tourney.partnerOffHole ? 1 : 0) });
+  tourney.t.attests = list;
+}
+function tourneyReply(method: string, body: unknown): Reply {
+  const s = tourney!;
+  if (method === "GET") return json(200, { ok: true, tournament: s.t });
+  const b = (body ?? {}) as { action?: string; round?: number; hole?: number; strokes?: number | null; player?: string };
+  const round = b.round ?? 1, hole = b.hole ?? 0;
+  if (s.t.cards.some((c) => c.profileId === s.me && c.round === round) && b.action === "strokes") return json(400, { ok: false, code: "refused", message: "Your card is submitted." });
+  switch (b.action) {
+    case "strokes":
+      s.t.holes = s.t.holes.filter((h) => !(h.profileId === s.me && h.round === round && h.hole === hole));
+      if (b.strokes != null) s.t.holes.push({ profileId: s.me, round, hole, strokes: b.strokes });
+      tourneyCopyMine(round, hole, b.strokes ?? null);
+      break;
+    case "attest":
+      s.t.attests = (s.t.attests ?? []).filter((a) => !(a.attester === s.me && a.player === b.player && a.round === round && a.hole === hole));
+      if (b.strokes != null && b.player) s.t.attests.push({ attester: s.me, player: b.player, round, hole, strokes: b.strokes });
+      break;
+    case "submit":
+      if (!tourneyCardRows(s.t, s.me, round).own.done) return json(400, { ok: false, code: "refused", message: "Your attester's scores don't match yours yet." });
+      s.t.cards.push({ profileId: s.me, round, submittedAt: new Date().toISOString() });
+      break;
+    default: return json(400, { ok: false, code: "bad_request" });
+  }
+  return json(200, { ok: true });
+}
 const SIM_ME = "simulator-me";
 
 /** The pretend partner writes down my score (or one more on the "off" hole). */
@@ -253,7 +306,16 @@ export function mockScoringReply(path: string, method: string, body: unknown): R
   const route = path.split("?")[0];
   const gpsAnswer = gps ? gpsReply(gps, route, method, body) : null;
   if (gpsAnswer) return gpsAnswer;
-  if (shared && route === `/api/rounds/shared/${encodeURIComponent(shared.round.id)}`) return sharedReply(method, body);
+  if (tourney && route === `/api/app/code-tournaments/${encodeURIComponent(tourney.t.id)}`) {
+    if (sim.noSignal && method === "POST") throw new Error("Simulator: no signal");
+    if (sim.saveFails && method === "POST") return json(400, { ok: false, code: "refused", message: "Couldn't save that score. (Simulator: Save = Fails)" });
+    return tourneyReply(method, body);
+  }
+  if (shared && route === `/api/rounds/shared/${encodeURIComponent(shared.round.id)}`) {
+    // No signal: the request never comes back (the app's request layer reads a throw as "no connection").
+    if (sim.noSignal && method === "POST") throw new Error("Simulator: no signal");
+    return sharedReply(method, body);
+  }
   if (method !== "POST") return null;
   if (route !== "/api/rounds/import" && route !== "/api/rounds/personal") return null;
   if (sim.saveFails) return json(500, { ok: false, code: "failed", error: "Couldn't save the round. Try again. (Simulator: Save = Fails)" });

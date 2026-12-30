@@ -1,4 +1,5 @@
 import { holeRange, type HolesChoice, type ScoringCourse } from "./personalRound.ts";
+import { holeStop, puttsMisfitMessage } from "./stats/hole.ts";
 import { buildPlayerRound, playerRoundId, scoreTypeFrom, type HolePenalties, type PlayerRound, type PlayerRoundTee, type ScoreType, type ShotResult } from "./playerRounds.ts";
 
 /**
@@ -18,7 +19,7 @@ export interface ImportRoundInput {
   nines?: number[];
   /**
    * Hole by hole with the Stats switch on (owner 2026-12-03): one entry per hole played, like a live round's card.
-   * null = not recorded for that hole. No fairway on a par 3; putts can't be more than the hole's strokes.
+   * null = not recorded for that hole. No fairway on a par 3; putts must be lower than the hole's strokes (stats/hole.ts puttsFit).
    */
   stats?: { putts: (number | null)[]; fairways: (ShotResult | null)[]; greens: (ShotResult | null)[]; penalties?: (HolePenalties | null)[] };
   /** Home / Away / Competition (Round Setup, owner 2026-12-06). Anything else is dropped. */
@@ -59,7 +60,10 @@ export function importedRound(profileId: string, input: ImportRoundInput, today:
       const par = input.course.par[start + i];
       if (!stats) return { number: start + i + 1, par, strokes, putts: null, fairway: null, green: null };
       const putts = stats.putts[i];
-      if (putts != null && (!isScore(putts, 0, 10) || putts > strokes)) throw new Error(`Hole ${start + i + 1}: putts can't be more than the score.`);
+      if (putts != null && !isScore(putts, 0, 10)) throw new Error(`Hole ${start + i + 1}: ${puttsMisfitMessage()}.`);
+      const green = shot(stats.greens[i]);
+      const stop = holeStop({ par, strokes, putts: putts ?? null, greenHit: green === null ? null : green === "center" });
+      if (stop) throw new Error(`Hole ${start + i + 1}: ${stop}.`);
       const pen = stats.penalties?.[i];
       return { number: start + i + 1, par, strokes, putts: putts ?? null, fairway: par === 3 ? null : shot(stats.fairways[i]), green: shot(stats.greens[i]),
         ...(stats.penalties ? { penalties: { fairway: par !== 3 && pen?.fairway === true, green: pen?.green === true } } : {}) };

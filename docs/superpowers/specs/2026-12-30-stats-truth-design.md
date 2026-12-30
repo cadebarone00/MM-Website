@@ -29,10 +29,21 @@ One new folder, `lib/platform/stats/`, plain TypeScript, usable by the server, t
 |---|---|---|
 | S1 | Green in regulation: the ticked box, or worked out? | **The ticked box, everywhere.** Records drop their "greens follow the math" rule (`fixCard.ts:19`) and their numbers change to match. |
 | S2 | Putts entered equal to or above the score | **Never corrected quietly. The player is stopped when they enter it:** a small haptic and an error that the score and putts do not align (for example "Score 2 and Putts 2 do not align"), and the hole cannot be submitted until one is fixed. Records drop their "score beats putts" correction (`fixCard.ts:14`). |
-| S3 | Does "birdies" include eagles? | **Yes: "Birdies" means birdie or better.** Eagles also get their own line where a screen lists the scoring mix. |
+| S3 | Does "birdies" include eagles? | **No (owner, refined 2026-12-30): an eagle is not a birdie.** "Birdies" is exactly birdies, "Eagles" is its own number, and the two together are always labelled **"Birdies or Better"**. Records, bets and leaders that mean "went under par" use Birdies or Better and say so. |
+| S4 | Does an eagle end a birdie streak? | **No.** An eagle is an upgrade on a birdie, so the streak keeps going; only a par or worse ends it. Birdie, birdie, birdie, eagle, birdie is a 5-hole streak, 6 under. The same rule for stats, notifications and Highlights. |
+| Fairways | A par 4 or 5 with no fairway mark | **On a past card that tracked fairways it is a miss** (fixed in the imported trip's data, not guessed by a reader). **Going forward it cannot be saved that way:** Import a Trip now refuses a card that keeps a stat on some holes and not others. |
+
+**Golf context lives in the code** (owner 2026-12-30): `lib/platform/stats/definitions.ts` holds each stat's label, meaning and the owner's reasoning. A screen takes its label from there and its number from the counter. New context the owner teaches is added there first.
 | S6 | A player edits stats after submitting | **The submitted card is the trip's one true value** (owner, refined 2026-12-30). Trip Stats, Records, Balata Live and Predict all read the card as submitted, so a bet can never be changed by an edit made afterwards. A later edit changes only the player's own profile numbers. Changes the organizer makes to the trip card itself (corrections) are official and do flow everywhere. The same score-and-putts check applies to the edit. |
 
 What S6 means for the readers: anything about a trip reads the trip's own saved card (the trip score entries). Anything about a player across all their golf reads `player_rounds`, which holds the edits. Today `tripStats.ts` reads `player_rounds` for the trip's Stats tab, so it moves to the trip card.
+
+**Impossible entries (owner, refined 2026-12-30): "the tick box counts, but impossibilities bring up a warning".** The words name the two values and say they are not possible, and the hole cannot be submitted until one is changed:
+
+- Putts equal to or above the score: **"Score & Putts are not possible"**.
+- A green ticked as HIT when score minus putts is more than par minus 2 (par 4, score 5, 2 putts): **"Green & Putts are not possible"**. A green ticked as MISSED is always allowed, because players putt from the fringe.
+
+Both rules are one function, `holeStop` in `lib/platform/stats/hole.ts`. It now guards the round sheet (Submit Hole and Round Summary), stat edits, Import Round, Import a Trip (new and changed cards) and the Play card check. Past imported cards keep their ticks: 41 old holes have a green ticked hit that the numbers rule out, and they stay as ticked.
 
 **S2, two parts to build:**
 
@@ -42,7 +53,6 @@ What S6 means for the readers: anything about a trip reads the trip's own saved 
 
 **Builder's calls (say so if you want any changed):**
 
-- S4 A birdie streak keeps going through an eagle.
 - S5 A card counts once it is submitted. Live screens may include cards in progress through the switch, and nothing else may.
 - S7 Putts per round uses full 18-hole rounds only (owner rule 2026-12-14). Percentages use every hole tracked, 9-hole rounds included.
 - S8 Putts per green hit divides by greens hit only. "Putts per hole" is its own stat.

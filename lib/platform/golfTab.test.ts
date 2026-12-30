@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { holesDone, pairingStatus, parColor, parLabel, roundDay, sideScore, teeMinutes, teeSheet, teeTimeLabel } from "./golfTab";
+import { holesDone, pairingStatus, parColor, parLabel, roundDay, sideScore, teeMinutes, teeSheet, teeTimeLabel, thruStartMark } from "./golfTab";
 
 test("to-par labels and colors", () => {
   assert.equal(parLabel("3"), "+3");
@@ -62,4 +62,14 @@ test("tee time label is one line like 9:00 AM", () => {
   assert.equal(teeTimeLabel("2026-10-16T14:24"), "2:24 PM");
   assert.equal(teeTimeLabel(""), "");
   assert.equal(teeTimeLabel("TBD"), "TBD");
+});
+
+test("THRU start mark: * for a hole 10 start, s for a shotgun hole, none for hole 1", () => {
+  assert.equal(thruStartMark(10), "*");
+  assert.equal(thruStartMark(7), "s");
+  assert.equal(thruStartMark(18), "s");
+  assert.equal(thruStartMark(1), "");
+  assert.equal(thruStartMark(undefined), "");
+  assert.equal(thruStartMark(19), "");
+  assert.equal(thruStartMark(2.5), "");
 });

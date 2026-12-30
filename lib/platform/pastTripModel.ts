@@ -1,5 +1,6 @@
 import { PAST_TRIP_KINDS, type PastTripKind } from "./pastTripTemplates.ts";
 import { matchPlay, matchPoints, strokesByHole, type MatchWinner, type PointValues } from "./pastMatchPlay.ts";
+import { GREEN_MISFIT, greenFits, puttsFit, puttsMisfitMessage } from "./stats/hole.ts";
 export { PAST_TRIP_KINDS, pastTripTemplate, type PastTripKind } from "./pastTripTemplates.ts";
 
 /**
@@ -300,7 +301,9 @@ const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().t
  * Every rule a past trip must meet, whichever way it came in (walkthrough or spreadsheet), in plain words with the step
  * to fix it at. Returns the finished trip only when there's nothing to fix.
  */
-export function checkDraft(draft: TripDraft, today: string): { trip: ImportedTrip | null; problems: DraftProblem[] } {
+/** `fullStats`: which cards the "no half-kept stats" rule looks at. A new import = every card; an edit to a saved trip =
+ *  only the cards being changed, so a fix elsewhere (hole pars, a match) is never blocked by an older card. */
+export function checkDraft(draft: TripDraft, today: string, fullStats: (score: { round: number; player: string }) => boolean = () => true): { trip: ImportedTrip | null; problems: DraftProblem[] } {
   const problems: DraftProblem[] = [];
   const flag = (step: DraftStep, message: string) => problems.push({ step, message });
   const kind = draft.kind;
@@ -449,10 +452,25 @@ export function checkDraft(draft: TripDraft, today: string): { trip: ImportedTri
       const putts = s.putts?.[h] ?? null, fairway = s.fairway?.[h] ?? null, green = s.green?.[h] ?? null;
       if ((putts !== null || fairway !== null || green !== null) && strokesOn(h) === null) { flag("scores", `${label}: hole ${h + 1} has stats but no score.`); continue; }
       if (putts !== null && (!Number.isInteger(putts) || putts < 0 || putts > 10)) flag("scores", `${label}: hole ${h + 1}'s putts should be 0 to 10.`);
-      else if (putts !== null && putts > (strokesOn(h) as number)) flag("scores", `${label}: hole ${h + 1} has more putts than strokes.`);
+      else if (putts !== null && !puttsFit(strokesOn(h) as number, putts)) flag("scores", `${label}: hole ${h + 1}: ${puttsMisfitMessage(strokesOn(h) as number, putts)}.`);
       if (fairway !== null && !["left", "center", "right"].includes(fairway)) flag("scores", `${label}: hole ${h + 1}'s fairway isn't valid.`);
       else if (fairway !== null && holePar(h) === 3) flag("scores", `${label}: hole ${h + 1} is a par 3, so it has no fairway.`);
       if (green !== null && !["center", "right"].includes(green)) flag("scores", `${label}: hole ${h + 1}'s green isn't valid.`);
+      // A green ticked hit that the score and putts rule out (owner 2026-12-30). New and changed cards only: older saved
+      // cards with one of these don't block a fix elsewhere on the trip.
+      else if (fullStats({ round: s.round as number, player: s.player }) && !greenFits(holePar(h), strokesOn(h) as number, putts, green === null ? null : green === "center")) flag("scores", `${label}: hole ${h + 1}: ${GREEN_MISFIT}.`);
+    }
+    // No half-kept stats (owner 2026-12-30): a card that keeps a stat keeps it on every hole played, so nothing has to be
+    // guessed later. A stat left off the whole card is fine (it wasn't tracked). Fairways: par 4s and 5s only.
+    if (r.stats !== false && fullStats({ round: s.round as number, player: s.player })) {
+      const scored = Array.from({ length: 18 }, (_, h) => h).filter((h) => strokesOn(h) !== null);
+      const gaps = (name: string, value: (h: number) => unknown, needs: (h: number) => boolean) => {
+        const holes = scored.filter(needs), missing = holes.filter((h) => (value(h) ?? null) === null);
+        if (missing.length && missing.length < holes.length) flag("scores", `${label}: ${name} missing on hole${missing.length > 1 ? "s" : ""} ${missing.map((h) => h + 1).join(", ")}.`);
+      };
+      gaps("putts", (h) => s.putts?.[h], () => true);
+      gaps("green", (h) => s.green?.[h], () => true);
+      gaps("fairway", (h) => s.fairway?.[h], (h) => holePar(h) !== null && (holePar(h) as number) >= 4);
     }
   });
 
@@ -605,7 +623,7 @@ export function applyResultChanges(trip: ImportedTrip, changes: ResultChanges, e
   }
   // A saved trip is in the past by definition, so its own end date can't trip the "hasn't finished" rule here.
   const dayAfterTrip = new Date(Date.parse(`${trip.endDate}T12:00:00Z`) + 86400000).toISOString().slice(0, 10);
-  const checked = checkDraft(draft, today > trip.endDate ? today : dayAfterTrip);
+  const checked = checkDraft(draft, today > trip.endDate ? today : dayAfterTrip, (card) => changes.scores.some((s) => s.round === card.round && s.player === card.player));
   if (!checked.trip) return { ok: false, error: checked.problems[0]?.message ?? "That change isn't valid." };
   // A round change never drops what was saved (owner 2026-12-24: "the saved matches and scores stay exactly as they are").
   if (rounds.length && (checked.trip.scores.length !== trip.scores.length || checked.trip.matches.length !== trip.matches.length)) return { ok: false, error: "That change would lose saved scores or matches, so it can't be saved." };

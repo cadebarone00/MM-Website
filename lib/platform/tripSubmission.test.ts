@@ -157,3 +157,10 @@ test("both green on the server: an attest-mismatch refusal is read and put in wo
   // A reason this build doesn't know is never read as a success.
   assert.equal(submitResultFromJson({ status: "rejected", reason: "something-new", holes: [] }), null);
 });
+
+test("putts must be lower than the score to submit: equal is refused too (owner 2026-12-30)", () => {
+  const equal = full().map((e) => (e.hole === 3 && e.enteredByProfileId === ME ? { ...e, strokes: 2, putts: 2 } : e.hole === 3 ? { ...e, strokes: 2 } : e));
+  assert.deepEqual(submissionCheck(scoring(equal), ME, ME), { ok: false, reason: "inconsistent", holes: [3] });
+  const ace = full().map((e) => (e.hole === 3 && e.enteredByProfileId === ME ? { ...e, strokes: 1, putts: 0 } : e.hole === 3 ? { ...e, strokes: 1 } : e));
+  assert.deepEqual(submissionCheck(scoring(ace), ME, ME), { ok: true });
+});

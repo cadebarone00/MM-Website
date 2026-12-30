@@ -6,6 +6,7 @@ import { sendPush } from "./pushServer.ts";
 import { inBackground } from "./background.ts";
 import { notifyFollowersRoundFinal } from "./followPushes.ts";
 import { markerSetRecipients } from "./markerSetRecipients.ts";
+import { cardSubmitNews, groupPlayers } from "./cardSubmitNews.ts";
 import type { HoleMarker } from "@/lib/platform/golfGps/shots/markers";
 import { catalogEntry, type NotificationKind } from "./catalog.ts";
 import { loadCoCaptains } from "@/lib/platform/golfTripCoCaptainsServer";
@@ -150,16 +151,20 @@ export function pushCardSubmitted(groupId: string, golferId: string) {
     const all = (players ?? []) as PlayerRow[];
     const who = await names([golferId]);
     const base = { Player: who.get(golferId) ?? "A golfer", Round: round.number, Course: round.course, "Trip ID": round.tripId };
-    const waiting = all.filter((p) => p.group_id === groupId && p.profile_id !== golferId && !p.submitted_at).map((p) => p.profile_id);
+    // "Is my group / the round done?" is lib/platform/roundState's answer (owner 2026-12-30, one truth): a withdrawn or
+    // No Show player is never waited on. A database without golf_trip_withdrawals = nobody withdrew.
+    const wd = await db().from("golf_trip_withdrawals").select("profile_id, round_number").eq("golf_trip_id", round.tripId);
+    const withdrawn = Object.fromEntries((wd.error ? [] : (wd.data ?? []) as { profile_id: string; round_number: number }[]).map((w) => [w.profile_id, w.round_number]));
+    const { waiting, groupDone, roundDone } = cardSubmitNews(all, withdrawn, round.number, groupId, golferId);
     if (waiting.length) await sendPush({ to: waiting, kind: "opponentSubmitted", values: base, groupId: round.tripId });
     // Round Moments Step 4: my whole group is in → "Your group is done" (once per group). Owner 2026-12-24 (no doubles):
     // not for the round's last group, whose news is "Round N is final"; on the trip's last round only "The trip is final".
-    const roundDone = all.length > 0 && all.every((p) => p.submitted_at);
-    const group = all.filter((p) => p.group_id === groupId);
-    if (approved("groupDone") && group.length && group.every((p) => p.submitted_at) && await claimOnce(`group-done:${groupId}`) && !roundDone) {
-      await sendPush({ to: group.map((p) => p.profile_id), kind: "groupDone", values: base, groupId: round.tripId });
+    if (approved("groupDone") && groupDone && await claimOnce(`group-done:${groupId}`) && !roundDone) {
+      await sendPush({ to: groupPlayers(all, withdrawn, round.number, groupId), kind: "groupDone", values: base, groupId: round.tripId });
     }
-    if (roundDone) {
+    // Once per round: a withdrawn player who keeps playing can submit after the round is already final, and the round
+    // must not be announced again. (A restart clears the key, see pushRoundRestarted.)
+    if (roundDone && await claimOnce(`round-final:${round.tripId}:${round.number}`)) {
       const { data: members } = await db().from("golf_trip_members").select("profile_id").eq("golf_trip_id", round.tripId).eq("invitation_status", "accepted");
       const everyone = ((members ?? []) as { profile_id: string | null }[]).flatMap((m) => (m.profile_id ? [m.profile_id] : []));
       const last = await db().from("golf_trip_rounds").select("round_number").eq("golf_trip_id", round.tripId).order("round_number", { ascending: false }).limit(1).maybeSingle();
@@ -334,7 +339,7 @@ export function pushRoundRestarted(tripId: string, roundNumber: number, actorId:
     if (!to.length || !await claimOnce(`restart:${tripId}:${roundNumber}:${Math.floor(Date.now() / 60_000)}`)) return;
     await sendPush({ to, kind: "roundRestarted", values: { Round: roundNumber, Course: course, "Trip ID": tripId }, groupId: tripId });
     // Turned on again later = a new "Round N is live".
-    await db().from("push_reminders_sent").delete().in("key", [`round-live:${tripId}:${roundNumber}`, `trip-final:${tripId}`]);
+    await db().from("push_reminders_sent").delete().in("key", [`round-live:${tripId}:${roundNumber}`, `round-final:${tripId}:${roundNumber}`, `trip-final:${tripId}`]);
   });
 }
 

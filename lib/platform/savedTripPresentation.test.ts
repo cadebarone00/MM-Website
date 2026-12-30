@@ -41,3 +41,13 @@ test("saved-trip presentation names the two sides with the organizer's saved tea
   assert.deepEqual(savedTripPresentation(trip, null, "2026-10-14", ["", "Palms"]).sides.map(side => side.name), ["Team A", "Palms"]);
   assert.deepEqual(savedTripPresentation(trip, null, "2026-10-14").sides.map(side => side.name), ["Team A", "Team B"]);
 });
+
+test("saved-trip presentation carries each player's starting hole when it isn't hole 1 (THRU mark)", () => {
+  const trip = { trip: { start_date: "2026-10-14" }, rounds: [{ roundNumber: 1, playDate: "2026-10-14", courseName: "Test course" }],
+    members: ["one", "two", "three", "four"].map(id => ({ profileId: id, displayName: id, invitationStatus: "accepted" })) } as SavedGolfTrip;
+  const player = (profileId: string) => ({ profileId, displayName: profileId, playOrder: 1, side: null, attesterProfileId: null, submittedAt: null });
+  const group = (id: string, startHole: number | undefined, who: string) => ({ id, groupNumber: 1, lockedAt: null, ...(startHole ? { startHole } : {}), players: [player(who)] });
+  const scoring = { roundId: "r", roundNumber: 1, entries: [], pars: null, groups: [group("g1", 10, "one"), group("g2", 7, "two"), group("g3", 1, "three"), group("g4", undefined, "four")] };
+  assert.deepEqual(savedTripPresentation(trip, scoring, "2026-10-14").leaderboard.map(row => row.startHole), [10, 7, undefined, undefined]);
+  assert.deepEqual(savedTripPresentation(trip, null, "2026-10-14").leaderboard.map(row => row.startHole), [undefined, undefined, undefined, undefined]);
+});

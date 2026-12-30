@@ -1,3 +1,4 @@
+import { puttsFit } from "./stats/hole.ts";
 import { tripScoringFromJson, type TripRoundScoring } from "./tripScoring";
 
 /**
@@ -33,7 +34,8 @@ export function submissionCheck(scoring: TripRoundScoring, actorId: string, golf
   const par3 = (h: number) => scoring.pars?.pars?.[h - 1] === 3;
   const incomplete = HOLES.filter((h) => { const e = row(golferId, h); return !e || e.strokes === null || e.putts === null || (e.fairway === null && !par3(h)) || e.green === null; });
   if (incomplete.length) return { ok: false, reason: "incomplete", holes: incomplete };
-  const inconsistent = HOLES.filter((h) => { const e = row(golferId, h); return e !== undefined && e.putts !== null && e.strokes !== null && e.putts > e.strokes; });
+  // Putts must be lower than the score (the one rule, lib/platform/stats/hole.ts puttsFit; owner 2026-12-30).
+  const inconsistent = HOLES.filter((h) => { const e = row(golferId, h); return e !== undefined && e.putts !== null && e.strokes !== null && !puttsFit(e.strokes, e.putts); });
   if (inconsistent.length) return { ok: false, reason: "inconsistent", holes: inconsistent };
   if (scoring.attestationRequired === false) return { ok: true };
   const unattested = correctionHoles.filter((h) => (row(me.attesterProfileId as string, h)?.strokes ?? null) === null);
@@ -71,7 +73,7 @@ export function submitResultFromJson(value: unknown): SubmitResult | null {
 /** A refusal in plain words for the Card. */
 export function submitRefusal(result: Extract<SubmitResult, { status: "rejected" }>): string {
   if (result.reason === "incomplete") return `Finish hole ${result.holes.join(", ")} before submitting.`;
-  if (result.reason === "inconsistent") return `Putts exceed total strokes on hole ${result.holes.join(", ")}. Check the score and putts.`;
+  if (result.reason === "inconsistent") return `Score and putts do not align on hole ${result.holes.join(", ")}. Putts must be lower than the score.`;
   if (result.reason === "mismatch") return `Your attester's score doesn't match yours on hole ${result.holes.join(", ")}.`;
   // Both green (owner 2026-12-30, supabase/golf_trip_submit_both_green.sql): the card I keep must match my player's own.
   if (result.reason === "attest-mismatch") return `The scores you kept for your player don't match their card on hole ${result.holes.join(", ")}. Check with them and fix whichever is wrong.`;

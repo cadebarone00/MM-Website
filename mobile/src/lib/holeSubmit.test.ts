@@ -82,6 +82,11 @@ test("puttsStop: putts equal to or above the score stop the hole (owner 2026-12-
   assert.equal(puttsStop(4, 2), null);
   assert.equal(puttsStop(4, null), null);
   assert.equal(puttsStop(1, 0), null); // hole in one
-  assert.match(puttsStop(2, 2) ?? "", /Score 2 and Putts 2/);
-  assert.match(puttsStop(3, 4) ?? "", /Score 3 and Putts 4/);
+  assert.equal(puttsStop(2, 2), "Score & Putts are not possible");
+  assert.equal(puttsStop(3, 4), "Score & Putts are not possible");
+  // A green ticked hit that the score and putts rule out (par 4, score 5, 2 putts); a ticked miss is always allowed.
+  assert.equal(puttsStop(5, 2, 4, "center"), "Green & Putts are not possible");
+  assert.equal(puttsStop(4, 2, 4, "center"), null);
+  assert.equal(puttsStop(4, 2, 4, "left"), null);
+  assert.equal(puttsStop(5, 2, null, "center"), null); // par not real or greens not tracked: nothing to check
 });

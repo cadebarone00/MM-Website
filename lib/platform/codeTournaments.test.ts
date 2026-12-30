@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyChange, attestAgrees, attestCard, attestPairs, cleanCode, currentRound, cutFrom, cutStatus, DEFAULT_TIMING, formatCode, foursomes, randomTeeSheet, roundTeeSheet, scoreTeeSheet, teeTimeLabel, tournamentPreview, type CodeTournament } from "./codeTournaments.ts";
+import { applyChange, attestAgrees, attestCard, attestPairs, tournamentMoved, tourneyCardRows, cleanCode, currentRound, cutFrom, cutStatus, DEFAULT_TIMING, formatCode, foursomes, randomTeeSheet, roundTeeSheet, scoreTeeSheet, teeTimeLabel, tournamentPreview, type CodeTournament } from "./codeTournaments.ts";
 import { rankLeaderboard } from "./golfLeaderboardOrder.ts";
 
 const PAR = Array(18).fill(4);
@@ -120,4 +120,49 @@ test("attesting: around each tee sheet group; my card can go in once my attester
   assert.equal(attestPairs(disabled, 1).attesteeOf("b"), null);
   assert.equal(attestPairs(alone, 1).attesteeOf("b"), "c");
   assert.equal(attestPairs(alone, 1).attesteeOf("c"), "b");
+});
+
+test("tourneyCardRows: my row against my attester, the row I keep against that player's own card (both green, owner 2026-12-30)", () => {
+  const fours = Array(18).fill(4);
+  const attest = (attester: string, player: string, strokes: number[]) => strokes.map((s, i) => ({ attester, player, round: 1, hole: i + 1, strokes: s }));
+  // One group of three in a loop: a keeps b, b keeps c, c keeps a.
+  const base = tournament("Gross", [...card("a", 1, fours), ...card("b", 1, fours)]);
+  const pairs = attestPairs(base, 1);
+  assert.deepEqual([pairs.attesteeOf("a"), pairs.attesterOf("a")], ["b", "c"]);
+
+  // Everything agrees: both rows green.
+  const good = tourneyCardRows({ ...base, attests: [...attest("c", "a", fours), ...attest("a", "b", fours)] }, "a", 1);
+  assert.deepEqual([good.attesteeId, good.attesterId, good.own.done, good.attest?.done, good.ready], ["b", "c", true, true, true]);
+
+  // I have b at 5 on hole 6: my own row is green, the row I keep is red there, no submit.
+  const wrong = tourneyCardRows({ ...base, attests: [...attest("c", "a", fours), ...attest("a", "b", fours.map((s, i) => (i === 5 ? 5 : s)))] }, "a", 1);
+  assert.deepEqual([wrong.own.done, wrong.attest?.mismatch, wrong.ready], [true, [6], false]);
+
+  // My attester hasn't written mine down yet: my row is grey.
+  const waiting = tourneyCardRows({ ...base, attests: attest("a", "b", fours) }, "a", 1);
+  assert.deepEqual([waiting.own.done, waiting.own.open.length, waiting.attest?.done, waiting.ready], [false, 18, true, false]);
+
+  // A hole of mine still on the phone is grey even when the numbers match; what I typed wins over what is saved.
+  const unsent = tourneyCardRows({ ...base, attests: [...attest("c", "a", fours), ...attest("a", "b", fours)] }, "a", 1, { own: { 2: 4 }, kept: { 7: 4 } });
+  assert.deepEqual([unsent.own.holes[2], unsent.attest?.holes[7], unsent.ready, unsent.mine[2], unsent.kept[7]], ["open", "open", false, 4, 4]);
+  const typed = tourneyCardRows(base, "a", 1, { own: { 0: 7 }, kept: {} });
+  assert.equal(typed.mine[0], 7);
+
+  // Attesting off for the round: one row, green once saved, never red.
+  const off = { ...base, rounds: base.rounds.map((r) => (r.number === 1 ? { ...r, attestationRequired: false } : r)) };
+  const solo = tourneyCardRows(off, "a", 1);
+  assert.deepEqual([solo.attesteeId, solo.attest, solo.own.done, solo.ready], [null, null, true, true]);
+
+  // Attesting on but nobody is assigned to me (a group of one): never green.
+  const alone = tourneyCardRows({ ...base, players: base.players.slice(0, 1) }, "a", 1);
+  assert.deepEqual([alone.attesterId, alone.own.done, alone.ready], [null, false, false]);
+});
+
+test("a save refused only because someone else saved at the same moment is tried again, not thrown away", () => {
+  assert.equal(tournamentMoved("refused", "The tournament changed. Refresh your card and try again."), true);
+  assert.equal(tournamentMoved("refused", "The tournament changed. Refresh your card and submit again."), true);
+  assert.equal(tournamentMoved("refused", "You don't keep score for that player this round."), false);
+  assert.equal(tournamentMoved("refused", "That card has already been submitted."), false);
+  assert.equal(tournamentMoved("failed", "The tournament changed. Refresh your card and try again."), false);
+  assert.equal(tournamentMoved(null, ""), false);
 });

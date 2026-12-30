@@ -40,6 +40,7 @@ All of them are facts from saved data. No timers.
 | **A round is finished** | The round has at least one player in it, and every player in it is done; **or** the organizer ended the round early. A player with a seat who never starts **is waited on** until the organizer marks them No Show (owner 2026-12-30). Sit-outs, withdrawn players and no-shows are never waited on. A deleted round is skipped by everything. |
 | **A day is finished** | The day has at least one round, and every round dated that day is finished. |
 | **The trip's rounds are complete** | Every round of the trip (not deleted) is finished. Math only; flips back if a round is added. |
+| **The competition's rounds are complete** | Every round that counts in the competition is finished. A practice round switched out of the competition never holds it up. This is what End Competition waits for (builder's call 2026-12-30, from the owner's "it is the comp that ends"). |
 | **The competition is final** | The organizer pressed End Competition (and has not reopened it). Never by date, never automatically. One press covers the trip's team and individual competitions together. |
 | **The trip is past** | Its end date has passed, in the trip's own time zone. Only decides upcoming / past lists and the Archive. Says nothing about results. |
 | **The live round right now** | For one player: the first of today's rounds they are in and not done with (today's `myRoundToday` rule). For the trip: the lowest-numbered round that has started and is not finished. |

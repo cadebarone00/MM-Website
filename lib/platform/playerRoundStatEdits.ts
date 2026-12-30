@@ -1,4 +1,5 @@
 import type { HolePenalties, PlayerRound, PlayerRoundHole, ShotResult } from "./playerRounds.ts";
+import { holeStop } from "./stats/hole.ts";
 
 /**
  * Edit my stats after a round is submitted (project_specs.md "Edit my stats after a round is submitted", owner
@@ -21,10 +22,12 @@ export function withEditedStats(round: Pick<PlayerRound, "holes">, stats: unknow
     if (!raw || typeof raw !== "object") throw new Error(`Hole ${hole.number}: bad stats.`);
     const putts = raw.putts ?? null;
     if (putts !== null && !(Number.isInteger(putts) && (putts as number) >= 0 && (putts as number) <= 10)) throw new Error(`Hole ${hole.number}: putts must be 0–10.`);
-    if (putts !== null && (putts as number) > hole.strokes) throw new Error(`Hole ${hole.number}: putts can't be more than your score.`);
     const fairway = raw.fairway ?? null;
     const green = raw.green ?? null;
     if ((fairway !== null && !SHOTS.has(fairway)) || (green !== null && !SHOTS.has(green))) throw new Error(`Hole ${hole.number}: bad fairway or green.`);
+    // Impossible numbers are stopped, never corrected (owner 2026-12-30): putts lower than the score; a green ticked hit must fit them.
+    const stop = holeStop({ par: hole.par, strokes: hole.strokes, putts: putts as number | null, greenHit: green === null ? null : green === "center" });
+    if (stop) throw new Error(`Hole ${hole.number}: ${stop}.`);
     const pen = raw.penalties ?? null;
     if (pen !== null && (typeof pen !== "object" || typeof (pen as HolePenalties).fairway !== "boolean" || typeof (pen as HolePenalties).green !== "boolean")) throw new Error(`Hole ${hole.number}: bad penalties.`);
     const par3 = hole.par === 3; // no fairway on a par 3 (the Scoring page greys it out)

@@ -44,7 +44,9 @@ export default function PlayRoundSimulator() {
   const [stats, setStats] = useState(false);
   const [holes, setHoles] = useState<HolesChoice>("18");
   const [start, setStart] = useState<SampleStart>("empty");
-  const [saveFails, setSaveFails] = useState(false);
+  // Save: works, the server says no, or no signal (scores stay on the phone and go through when it's back; owner 2026-12-30).
+  const [save, setSave] = useState<"works" | "fails" | "offline">("works");
+  const saveFails = save === "fails";
   const [friend, setFriend] = useState(true);
   // 0 = Cam's copy matches, 4 = hole 4 is one off, PARTNER_NOT_IN = Cam hasn't written mine down.
   const [partnerCopy, setPartnerCopy] = useState<number>(0);
@@ -52,7 +54,7 @@ export default function PlayRoundSimulator() {
   const [seed, setSeed] = useState(1);
   // The setup made on the simulator's setup pages (Start Round), used by the round until a pick changes.
   const [fromSetup, setFromSetup] = useState<PersonalRoundSetup | null>(null);
-  useEffect(() => { startMockScoring({ saveFails }); }, [saveFails]);
+  useEffect(() => { startMockScoring({ saveFails, noSignal: save === "offline" }); }, [saveFails, save]);
   useEffect(() => () => stopMockScoring(), []);
   useEffect(() => { setMockPartnerOff(partnerOff); }, [partnerOff]);
   const withFriends = !!fromSetup?.players?.length;
@@ -90,7 +92,7 @@ export default function PlayRoundSimulator() {
         <SimRow label="Stats" items={[[false, "Off"], [true, "On"]]} value={stats} onChange={pickRound(setStats)} />
         <SimRow label="Holes" items={HOLES} value={holes} onChange={pickRound(setHoles)} />
         <SimRow label="Start at" items={STARTS} value={start} onChange={pickRound(setStart)} />
-        <SimRow label="Save" items={[[false, "Works"], [true, "Fails"]]} value={saveFails} onChange={setSaveFails} />
+        <SimRow label="Save" items={[["works", "Works"], ["fails", "Fails"], ["offline", "No signal"]]} value={save} onChange={setSave} />
         <SimButton label="New round" onPress={() => { setFromSetup(null); setSeed((n) => n + 1); }} />
       </>
     )}>

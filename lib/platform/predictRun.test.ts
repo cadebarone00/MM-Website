@@ -25,3 +25,9 @@ test("odds stamp changes with a score, a handicap, a pairing or today's round", 
   const today = setup(); today.currentRound = 1;
   for (const changed of [score, hcp, pairing, today]) assert.notEqual(predictStamp(changed), base);
 });
+
+test("a round becoming finished (the last card submitted) changes the stamp, so the odds are worked out again", () => {
+  const open = { ...setup(), finished: [false] }, closed = { ...setup(), finished: [true] };
+  assert.notEqual(predictStamp(open), predictStamp(closed));
+  assert.equal(predictStamp(open), predictStamp({ ...setup(), finished: [false] }));
+});

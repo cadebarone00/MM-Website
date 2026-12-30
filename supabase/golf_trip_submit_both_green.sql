@@ -6,7 +6,10 @@
 --
 -- Replaces submit_trip_scorecard only. It is the same function as golf_trip_optional_attestation_submission.sql (the
 -- newest one, 2026-11-30) with ONE block added: the "Both green" check, which answers
---   { status: 'rejected', reason: 'attest-mismatch', holes: [...] }.
+--   { status: 'rejected', reason: 'attest-mismatch', holes: [...] },
+-- and ONE check tightened: putts must be LOWER than the score on every hole (reason 'inconsistent'; putts equal to the
+-- score used to pass). Scores are still SAVED with any putts, so a score entered offline is never stranded; the card
+-- just cannot be submitted until the hole is fixed.
 -- Not asked when: the round has attesting off, I keep nobody's card, my player withdrew (golf_trip_withdrawals, if that
 -- table exists), or the card is a reopened one being resubmitted after a correction.
 --
@@ -63,10 +66,11 @@ begin
       'scoring', get_trip_round_scoring(p_profile, v_group.golf_trip_id, v_round_number));
   end if;
 
-  -- A golfer cannot take more putts than total strokes on a hole.
+  -- Putts must be LOWER than the score on a hole (owner 2026-12-30, the one score-and-putts rule: at least one stroke
+  -- is not a putt; a hole-in-one is 1 stroke, 0 putts). Was "more putts than strokes"; equal is refused now too.
   select coalesce(array_agg(e.hole order by e.hole), '{}') into v_holes from hole_score_entries e
     where e.group_id = p_group and e.scored_profile_id = p_golfer and e.entered_by_profile_id = p_golfer
-      and e.putts > e.strokes;
+      and e.putts >= e.strokes;
   if cardinality(v_holes) > 0 then
     return jsonb_build_object('status', 'rejected', 'reason', 'inconsistent', 'holes', to_jsonb(v_holes),
       'scoring', get_trip_round_scoring(p_profile, v_group.golf_trip_id, v_round_number));

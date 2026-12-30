@@ -12,7 +12,8 @@ test("requires a real score for every player and every selected hole", () => {
 
 test("flags putts greater than strokes only within the played holes", () => {
   assert.deepEqual(inconsistentPuttHoles([3, null, 2], [4, 4, 3], [0, 2]), [1]);
-  assert.deepEqual(inconsistentPuttHoles([3], [3], [0, 1]), []);
+  assert.deepEqual(inconsistentPuttHoles([3], [3], [0, 1]), [1]); // equal is refused too (owner 2026-12-30)
+  assert.deepEqual(inconsistentPuttHoles([3, 1], [2, 0], [0, 2]), []); // a hole in one has no putts
 });
 
 test("submitting a hole records displayed par only for unentered players", () => {

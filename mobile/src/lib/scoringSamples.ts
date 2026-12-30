@@ -34,10 +34,12 @@ export function sampleStrokes(holes: HolesChoice, start: SampleStart): (number |
 
 /** Putts / fairway / green / penalties for every hole that has a score (no fairway on a par 3), like a real card. */
 export function sampleStats(strokes: (number | null)[]): MyStats {
+  // A possible card (owner 2026-12-30): putts lower than the score, and a green is hit only when score minus putts allows it.
+  const putts = strokes.map((s, h) => (s == null ? null : Math.min(s - 1, h % 3 === 0 ? 1 : 2)));
   return {
-    putts: strokes.map((s, h) => (s == null ? null : Math.min(s, h % 3 === 0 ? 1 : 2))),
+    putts,
     fairways: strokes.map((s, h) => (s == null || PAR[h] === 3 ? null : h % 4 === 1 ? "left" : "center")),
-    greens: strokes.map((s, h) => (s == null ? null : OFF[h] > 0 ? "down" : "center")),
+    greens: strokes.map((s, h) => (s == null ? null : s - (putts[h] ?? 0) <= PAR[h] - 2 ? "center" : "down")),
     penalties: strokes.map((s, h) => ({ fairway: s != null && OFF[h] === 2, green: false })),
   };
 }

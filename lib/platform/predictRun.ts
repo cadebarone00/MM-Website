@@ -29,7 +29,7 @@ export function predictStamp(setup: TripSetup): string {
   const totals = Object.keys(setup.live?.roundTotals ?? {}).sort().map((id) => [id, setup.live!.roundTotals![id]]);
   const rounds = setup.rounds.map((r) => [r.course.par, r.course.rating, r.course.slope, r.matches, r.fill ?? null, r.counting ?? null, r.ownBall ?? null, r.day ?? null, r.stats ?? null, r.fairwayHoles ?? null]);
   const cards = Object.keys(setup.live?.cards ?? {}).sort().map((id) => [id, setup.live!.cards![id]]);
-  const text = JSON.stringify([players, holes, totals, cards, rounds, setup.currentRound ?? 0, setup.net ?? null, setup.teamEvent]);
+  const text = JSON.stringify([players, holes, totals, cards, rounds, setup.currentRound ?? 0, setup.net ?? null, setup.teamEvent, ...(setup.finished ? [setup.finished] : [])]);
   return shortStamp(text);
 }
 /** A short stamp of a text: no crypto needed (not a secret, just "same or not"). */

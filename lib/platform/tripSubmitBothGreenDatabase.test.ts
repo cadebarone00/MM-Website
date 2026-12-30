@@ -95,3 +95,19 @@ test("both green: a player who withdrew never blocks the person keeping their ca
     assert.equal((await submit(db, jake, group, jake, version)).status, "submitted");
   } finally { await db.close(); }
 });
+
+test("both green file: putts equal to the score are refused at submit, a hole in one with no putts is fine", async () => {
+  const db = await scoringDatabase([...CHAIN, "golf_trip_submit_both_green.sql"]);
+  try {
+    const { trip, cade, jake, mike } = await tripWithPlayers(db);
+    await call(db, "set_trip_attestation_required", cade, trip, 1, false);
+    const group = (await startScoring(db, cade, trip, [{ players: [
+      { profileId: cade, attesterProfileId: jake, side: null }, { profileId: jake, attesterProfileId: mike, side: null }, { profileId: mike, attesterProfileId: cade, side: null },
+    ] }])).groups[0].id;
+    await call(db, "start_trip_group", jake, trip, group);
+    const card = own().map((o) => (o.entry.hole === 3 ? { ...o, entry: { ...o.entry, strokes: 2, putts: 2 } } : o.entry.hole === 7 ? { ...o, entry: { ...o.entry, strokes: 1, putts: 0 } } : o));
+    const saved = (await ops(db, jake, group, jake, card)).scoring as unknown as Entries;
+    const refusal = await submit(db, jake, group, jake, cardVersion(saved, jake));
+    assert.deepEqual([refusal.status, refusal.reason, refusal.holes], ["rejected", "inconsistent", [3]]);
+  } finally { await db.close(); }
+});

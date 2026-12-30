@@ -3,6 +3,7 @@ import type { GolfLeaderboardEntry, GolfMatchPreview, GolfMatchSide } from "./go
 import type { PlayerRoundTee } from "./playerRounds";
 import type { ScoringCourse } from "./personalRound";
 import { courseHandicap, strokesReceived } from "./roundGames";
+import { attestStatus, rowStatus, savedStatus, type RowStatus } from "./holeStatus.ts";
 
 /**
  * Tournaments by code (supabase/tournament_codes.sql; project_specs.md, "Feature: Tournaments by code"): the shapes the
@@ -101,6 +102,40 @@ export function attestAgrees(t: CodeTournament, player: string, round: number): 
   if (!attester) return false;
   const mine = cardFor(t, player, round), theirs = attestCard(t, attester, player, round);
   return mine.every((s, i) => s !== null && s === theirs[i]);
+}
+
+/**
+ * The server refused a save only because the tournament moved under it (someone else saved a score between its read and
+ * its write; supabase/tournament_atomic_attestation.sql raises "The tournament changed. …"). That is not a real no: the
+ * same save works a moment later, so the phone keeps the score and sends it again instead of taking it off the screen.
+ */
+export const tournamentMoved = (code: string | null | undefined, message: string | null | undefined): boolean =>
+  code === "refused" && /^The tournament changed\./.test(message ?? "");
+
+/**
+ * My card on the round sheet (owner 2026-12-30, the same rule as trips and Play; docs/architecture/scoring-modes.md).
+ * `mine` = my scores, `kept` = the scores I keep for the player I attest; `typed` = numbers still on this phone (by hole
+ * index), which show instead of the saved ones and are grey until the server has them.
+ *   - Attesting: `own` = my score against what my attester wrote for me; `attest` = what I wrote against that player's
+ *     own card. Both rows green to submit. Nobody assigned to attest me = my row can never go green.
+ *   - Individual (the round's attesting switch is off): `own` is green once saved; `attest` is null.
+ */
+export function tourneyCardRows(t: CodeTournament, me: string, round: number, typed: { own?: Record<number, number | null>; kept?: Record<number, number | null> } = {}): {
+  attesteeId: string | null; attesterId: string | null; mine: (number | null)[]; kept: (number | null)[]; own: RowStatus; attest: RowStatus | null; ready: boolean;
+} {
+  const holes = t.rounds.find((r) => r.number === round)?.setup.course.par.length ?? 18;
+  const attesting = t.rounds.find((r) => r.number === round)?.attestationRequired !== false;
+  const pairs = attestPairs(t, round);
+  const attesteeId = attesting ? pairs.attesteeOf(me) : null, attesterId = attesting ? pairs.attesterOf(me) : null;
+  const over = (saved: (number | null)[], edits: Record<number, number | null> | undefined) => Array.from({ length: 18 }, (_, h) => (edits && h in edits ? edits[h] : saved[h] ?? null));
+  const mine = over(cardFor(t, me, round), typed.own);
+  const kept = over(attesteeId ? attestCard(t, me, attesteeId, round) : [], typed.kept);
+  const sent = (edits: Record<number, number | null> | undefined, h: number) => !(edits && h in edits);
+  const forMe = attesterId ? attestCard(t, attesterId, me, round) : [];
+  const theirs = attesteeId ? cardFor(t, attesteeId, round) : [];
+  const own = rowStatus(mine.map((s, h) => (attesting ? attestStatus(s, forMe[h] ?? null, sent(typed.own, h)) : savedStatus(s, sent(typed.own, h)))), [0, holes]);
+  const attest = attesteeId ? rowStatus(kept.map((s, h) => attestStatus(s, theirs[h] ?? null, sent(typed.kept, h))), [0, holes]) : null;
+  return { attesteeId, attesterId, mine, kept, own, attest, ready: own.done && (attest === null || attest.done) };
 }
 
 /** The round to score now: the one dated today, else the first I haven't submitted, else the last. */

@@ -295,3 +295,51 @@ test("GPS: markers can start saved (Tee and pin saved), and stopping the simulat
   startMockScoring({ saveFails: false });
   assert.equal(mockScoringReply(`/api/rounds/shared/${GPS_ROUND}/markers`, "GET", undefined), null);
 });
+
+test("Save: No signal: a score sent to the pretend round never gets an answer, and goes through once signal is back", async () => {
+  const { SIM_ROUND_ID, mockScoringReply, startMockScoring, startMockSharedRound, stopMockScoring } = await import("./mockScoringServer.ts");
+  const round = { id: SIM_ROUND_ID, host: "me", status: "live", setup: { holes: "18" }, startedAt: "", players: [], holes: [], guestHoles: [], picks: [], attestHoles: [] };
+  const post = () => mockScoringReply(`/api/rounds/shared/${SIM_ROUND_ID}`, "POST", { action: "strokes", player: "me", hole: 1, strokes: 4 });
+  startMockScoring({ saveFails: false, noSignal: true });
+  startMockSharedRound(round as never, "me", null);
+  assert.throws(post, /no signal/);
+  // Reading the round still answers, and nothing was saved.
+  assert.equal(JSON.parse(mockScoringReply(`/api/rounds/shared/${SIM_ROUND_ID}`, "GET", null)!.text).round.holes.length, 0);
+  startMockScoring({ saveFails: false });
+  startMockSharedRound(round as never, "me", null);
+  assert.equal(post()?.status, 200);
+  stopMockScoring();
+});
+
+test("the pretend tournament: my attester copies my score (or is one off / not in), I keep my player's, and submit needs my row green", async () => {
+  const { PARTNER_NOT_IN, SIM_TOURNEY_ID, mockScoringReply, mockTourney, setMockTourneyPartnerOff, startMockScoring, startMockTourney, stopMockScoring } = await import("./mockScoringServer.ts");
+  const { tourneyCardRows } = await import("@/lib/platform/codeTournaments");
+  const par = Array(18).fill(4);
+  const t = { id: SIM_TOURNEY_ID, code: "SIM123", name: "Sim", organizer: "c", organizerPlays: true, scoring: "Gross", status: "live", createdAt: "",
+    rounds: [{ number: 1, setup: { course: { ref: "c", name: "C", place: "", par, strokeIndex: par.map((_, i) => i + 1) }, tee: null }, date: "2026-12-30" }],
+    players: ["me", "b", "c"].map((profileId) => ({ profileId, name: profileId, username: null, handicap: 0 })),
+    holes: par.map((p, i) => ({ profileId: "b", round: 1, hole: i + 1, strokes: p })), cards: [], attests: [] };
+  const post = (body: object) => mockScoringReply(`/api/app/code-tournaments/${SIM_TOURNEY_ID}`, "POST", body);
+  startMockScoring({ saveFails: false });
+  startMockTourney(t as never, "me", 4);
+  for (let hole = 1; hole <= 18; hole++) {
+    assert.equal(post({ action: "strokes", round: 1, hole, strokes: 4 })?.status, 200);
+    assert.equal(post({ action: "attest", round: 1, hole, player: "b", strokes: 4 })?.status, 200);
+  }
+  // Hole 4 is one off on my attester's copy: my row is red there, and the pretend server refuses the submit.
+  let rows = tourneyCardRows(mockTourney()!, "me", 1);
+  assert.deepEqual([rows.own.mismatch, rows.attest?.done], [[4], true]);
+  assert.equal(post({ action: "submit", round: 1 })?.status, 400);
+  setMockTourneyPartnerOff(PARTNER_NOT_IN);
+  assert.equal(tourneyCardRows(mockTourney()!, "me", 1).own.open.length, 18);
+  setMockTourneyPartnerOff(null);
+  rows = tourneyCardRows(mockTourney()!, "me", 1);
+  assert.equal(rows.ready, true);
+  assert.equal(post({ action: "submit", round: 1 })?.status, 200);
+  assert.equal(mockTourney()!.cards.length, 1);
+  // No signal: a save never gets an answer.
+  startMockScoring({ saveFails: false, noSignal: true });
+  assert.throws(() => post({ action: "attest", round: 1, hole: 1, player: "b", strokes: 5 }), /no signal/);
+  stopMockScoring();
+  assert.equal(mockTourney(), null);
+});

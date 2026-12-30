@@ -88,7 +88,7 @@ export function tripResultsPreview(base: GolfMatchPreview, results: TripResults,
       // Withdrawn (Step 5c): "WD" as their total (their scores stay on their card).
       total: row.withdrawn ? "WD" : toParLabel(row.gross), netTotal: row.withdrawn ? "WD" : toParLabel(row.net), today: toParLabel(row.todayGross), netToday: toParLabel(row.todayNet),
       ...(row.points !== null ? { pointsTotal: row.points } : {}), ...(row.todayPoints !== null ? { pointsToday: row.todayPoints } : {}),
-      holes: before?.holes ?? Array<null>(18).fill(null), ...(before?.putts ? { putts: before.putts } : {}), ...(before?.holeDetails ? { holeDetails: before.holeDetails } : {}),
+      holes: before?.holes ?? Array<null>(18).fill(null), ...(before?.putts ? { putts: before.putts } : {}), ...(before?.startHole ? { startHole: before.startHole } : {}), ...(before?.holeDetails ? { holeDetails: before.holeDetails } : {}),
       inContention: row.inContention,
     };
   });

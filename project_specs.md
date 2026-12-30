@@ -14920,3 +14920,48 @@ Owner rule: scores go in and produce the truths (results, stats and records, odd
 - Lane 2 item 1, one answer for "round finished / day finished / trip over / today" + organizer No Show (a withdrawal) + End Competition button (the comp ends, never the trip): APPROVED 2026-12-30, nothing built. docs/superpowers/specs/2026-12-30-round-state-truth-design.md
 
 **2026-12-30 later: Parts 1 to 4 BUILT (uncommitted, not phone-checked).** Round Summary one card + green / red / grey + both-green Submit Round (trips and Play) + Round Summary button on every hole; Starting Hole 1 / 10 / Shotgun (Play setup, trip round Holes sheet), trip sheet plays in that order; watch page round pick with no clock; putts stop on Submit Hole ("Score 2 and Putts 2 do not align"); trip scoring API tests fixed. New SQL for the owner to run: `supabase/golf_trip_submit_both_green.sql` (after `golf_trip_optional_attestation_submission.sql`; tested on a practice database). Simulators: Building blocks → Scorecard simulator (Hole colours, Start hole) and Play simulator (Partner copy: Not in yet). Not built: Part 5 (one save engine, Scorekeeper on trips).
+
+## Scoring Part 5a: a Play round never loses a score (owner 2026-12-30) — DRAFT, waiting for approval, nothing built
+
+**Side:** App. No server change, no SQL. Full spec: `docs/superpowers/specs/2026-12-30-scoring-part-5a-play-never-loses-a-score-design.md`. Part 5 is split in three: 5a Play saves on the phone first and resends (this), 5b Tourneys onto the round sheet, 5c Scorekeeper on trips.
+
+**2026-12-30 later: Part 5a BUILT (uncommitted, not phone-checked).** A Play round saves every score, attest score and game pick on the phone first and resends it (no signal, app closed); grey until the server has it; "Saved on this phone. Sending when you are back online." Play simulator: Save has a No signal state. Putts must be LOWER than the score at submit too (phone pre-check and `supabase/golf_trip_submit_both_green.sql`). The three scoring modes are defined in `docs/architecture/scoring-modes.md`. Part 5b spec (Tourneys on the round sheet): `docs/superpowers/specs/2026-12-30-scoring-part-5b-tourneys-on-the-round-sheet-design.md`, DRAFT.
+
+## Round sheet: the Trip box never changes round to round (owner 2026-12-30) — BUILT, uncommitted, not phone-checked
+
+**Side:** App. No server change, no SQL.
+
+**What it does:** on a round sheet inside a competition (Trip now; the same card is used by Tourneys and Leagues), the gold **Trip** box (Position and +/−) is the whole competition as it stands now. It adds up as the competition goes on and is the same number whichever round tab you look at. Before, picking an earlier round on an imported trip (Maroon Masters 2026) changed the Trip box to the standings as of that round. The **Round #** box next to it still changes with the round (Tot, +/−, Thru).
+
+**Where:** `mobile/src/components/trips/TripPlayerCard.tsx` (the Trip / Overall column reads the card's trip snapshot, never the picked round's standings).
+
+**Done when:** on Maroon Masters 2026, open a player's round sheet and tap through Round 1, 2, 3…: Position and +/− in the Trip box stay the same; the Round box changes.
+
+**2026-12-30 later: Part 5b BUILT (uncommitted, not phone-checked).** Tourneys score on THE round sheet (Individual and Attesting): par default, Submit Hole, Round Summary with green / red / grey, both rows green to submit (phone), saved on the phone first and resent. The old keypad screen is gone. No stats, Scorekeeper or starting hole in Tourneys yet. Simulator: Building blocks → Tourney scoring simulator. Spec: `docs/superpowers/specs/2026-12-30-scoring-part-5b-tourneys-on-the-round-sheet-design.md`. Next: Part 5c (Scorekeeper on trips and Tourneys + the accept step).
+
+## Leaderboard THRU: a mark for a hole 10 or shotgun start (owner 2026-12-30) — BUILT, uncommitted, not phone-checked
+
+**Side:** App (trip Golf tab leaderboard). No server change, no SQL.
+
+**What it does:** THRU is always the number of holes completed. While a player is out on the course, a small mark sits at the top right of that number when they did not start on hole 1: `*` = started on hole 10 (after the real hole 12 it reads 3*), `s` = shotgun start (any other hole). Hole 1 start: no mark. Once the round is complete THRU shows the round score (69), with no mark. The number stays in the middle of its column (fixed layout).
+
+**Where:** `lib/platform/golfTab.ts` `thruStartMark` (the rule, tested); each leaderboard row carries its scoring group's `startHole` (`lib/platform/savedTripPresentation.ts`, kept by `lib/platform/tripResults/preview.ts`); drawn in `mobile/src/components/trips/TripGolf.tsx`.
+
+**Not in this change:** Tourney and League leaderboards, the Play round leaderboard, the round sheet's Thru cell and the Big Board.
+
+**Done when:** a trip round set to Starting Hole 10 shows 3* after three holes; a Shotgun hole shows 3s; a Hole 1 start shows 3.
+
+## Scoring Part 5c: Scorekeeper everywhere + accepting a round (owner 2026-12-30) — DRAFT, waiting for approval, nothing built
+
+**Side:** App + Server (new SQL per step). Full spec: `docs/superpowers/specs/2026-12-30-scoring-part-5c-scorekeeper-and-accept-design.md`. Three builds: 1) the accept step (a round someone else scored waits in Profile, Rounds, To accept; Play and Leagues first), 2) Scorekeeper on Trips, 3) Scorekeeper on Tourneys. Terms: `docs/architecture/scoring-modes.md`.
+- Lane 2 item 2, every trip screen reads the one results engine (hole-by-hole results added to the engine; the second match engine, the team points back-up and screen math deleted; Live Activity + Balata Live on the engine): DRAFT 2026-12-30, waiting for approval + one decision. docs/superpowers/specs/2026-12-30-results-truth-design.md
+
+**2026-12-30 later: Part 5c decided and started.** Owner: a scorekeeper's round goes STRAIGHT into each player's profile; the accept part is an Appeal like imported trips. Build order: Scorekeeper on Trips, then Tourneys, then the appeal. Build 1 database half BUILT (uncommitted, SQL not run): `supabase/golf_trip_scorekeeper.sql`, tested on a practice database (`lib/platform/tripScorekeeperDatabase.test.ts`). App half not built yet.
+
+## Match box: air under MATCH n (owner 2026-12-30) — BUILT, uncommitted, not phone-checked
+
+**Side:** App (Golf tab match boxes and the match slide-up's top box, the same component). No server change, no SQL.
+
+**What it does:** the top middle of a match box stacks three small things: MATCH n, the label (TEE TIME / STARTING / THRU) and the value (the time, the holes, or F). The label floated right under MATCH n and ran into it. Now there is 10 points of air under MATCH n, so it stands alone as the box's title, and the label sits tight on top of its value as one pair. Every match box is 10 points taller, the same in every state (tee time, thru, final), so nothing shifts.
+
+**Where:** `mobile/src/components/trips/TripGolf.tsx` styles `matchRow` and `matchAbove`.
