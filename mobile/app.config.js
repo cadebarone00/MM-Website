@@ -1,7 +1,7 @@
 /**
  * The app's settings are in app.json; this only changes them for the test build (project_specs.md "Expo app Step 6").
  * APP_VARIANT=development (eas.json "development" profile): "Balata (Dev)" with its own app id, so it installs NEXT
- * TO the TestFlight app instead of replacing it. The production EAS profile selects the Christmas icon and loading theme.
+ * TO the TestFlight app instead of replacing it. The production EAS profile selects the regular icon and loading theme.
  */
 /**
  * Sign in with Google (owner 2026-12-21, docs/superpowers/specs/2026-12-21-app-apple-google-sign-in-design.md): the

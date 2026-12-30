@@ -81,7 +81,7 @@ export default function LeaderboardSim() {
   const [sponsors, setSponsors] = useState<Sponsors>("balata");
   const [ticker, setTicker] = useState<Ticker>("sponsor");
   const [run, setRun] = useState(0);
-  const [skin, setSkin] = useState<BoardSkin>("christmas-1");
+  const [skin, setSkin] = useState<BoardSkin>("general");
   const [santaKick, setSantaKick] = useState(0);
   const [skyTop, setSkyTop] = useState<string>(lift.shineTop);
   const top = Math.max(0, useSafeAreaInsets().top - 10);

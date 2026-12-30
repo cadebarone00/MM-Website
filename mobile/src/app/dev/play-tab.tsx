@@ -180,7 +180,7 @@ export default function PlayTabSimulator() {
   const [upNext, setUpNext] = useState<ComingChoice>("trip-7");
   const [daily, setDaily] = useState(8);
   const [newPlayer, setNewPlayer] = useState(false);
-  const [skin, setSkin] = useState<BoardSkin>("christmas-1");
+  const [skin, setSkin] = useState<BoardSkin>("general");
   const [santaKick, setSantaKick] = useState(0);
   // The sky's clock (earth-sky simulator): null = the real time. Picking a time / day sets it; Time speed runs it fast.
   const [simNow, setSimNow] = useState<number | null>(null);

@@ -31,10 +31,10 @@ test("without the Christmas build setting the regular icon remains", () => {
   finally { if (before === undefined) delete process.env.APP_LAUNCH_THEME; else process.env.APP_LAUNCH_THEME = before; }
 });
 
-test("production build selects Christmas 1 for TestFlight", () => {
-  assert.equal(eas.build.production.env?.APP_LAUNCH_THEME, "christmas-1");
+test("production build selects the general skin for TestFlight", () => {
+  assert.equal(eas.build.production.env?.APP_LAUNCH_THEME, "general");
   const before = process.env.APP_LAUNCH_THEME;
-  try { process.env.APP_LAUNCH_THEME = eas.build.production.env.APP_LAUNCH_THEME; const config = makeConfig({ config: base }); assert.equal(config.icon, "./assets/icon-christmas-green.png"); assert.equal((config.extra as Record<string, unknown>).appTheme, "christmas-1"); }
+  try { process.env.APP_LAUNCH_THEME = eas.build.production.env.APP_LAUNCH_THEME; const config = makeConfig({ config: base }); assert.equal(config.icon, "./assets/icon-green.png"); assert.equal((config.extra as Record<string, unknown>).appTheme, "general"); }
   finally { if (before === undefined) delete process.env.APP_LAUNCH_THEME; else process.env.APP_LAUNCH_THEME = before; }
 });
 
