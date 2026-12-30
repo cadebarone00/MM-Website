@@ -13,7 +13,7 @@ import { predictStamp, runPredictServer, SERVER_SIMS, shortStamp } from "@/lib/p
 import { roundsDone, type Market } from "@/lib/platform/predictBets";
 import { daySettled } from "@/lib/platform/predictResults";
 import { todaysTripRounds } from "@/lib/platform/tripScoring";
-import { headlineKeys, matchupPrices, poolByKey, poolsFor } from "@/lib/platform/predictPools";
+import { headlineKeys, holePrices, matchupPrices, poolByKey, poolsFor } from "@/lib/platform/predictPools";
 import { alignBook, heldKeys } from "@/lib/platform/predictPicks";
 import { predictMatchChances } from "@/lib/platform/tripCard";
 import { modelPrice } from "@/lib/platform/predictMarket";
@@ -41,7 +41,7 @@ const lastRun = new Map<string, number>();
  * numbers, owner 2026-12-07). The first refresh on a new version resets the charts' starting point instead of counting the
  * shift as moves; today's moves are re-worked with the new model (midnight → now) when the phone sends its midnight.
  */
-const MODEL_VERSION = 10; // 10 = lists in a fixed order, past trips count 2x, Top 3 Finish carries Bottom 3 (owner 2026-12-29); 9 = Team Winner carries each team's average final points, the team box's PROJECTED (owner 2026-12-21); 8 = no rounds counts as the trip's average, not an 18 (owner 2026-12-20); 3 = the stats bets' own random numbers too; 4 = random pairings for unpaired players; 5 = 8,000 simulated trips on the server; 6 = Day and Session versions of every bet; 7 = 1,000 simulated trips on the server (owner 2026-12-16)
+const MODEL_VERSION = 11; // 11 = each player's and everyone's birdies / doubles for the trip, hole 1 in Hole Bets (owner 2026-12-30); 10 = lists in a fixed order, past trips count 2x, Top 3 Finish carries Bottom 3 (owner 2026-12-29); 9 = Team Winner carries each team's average final points, the team box's PROJECTED (owner 2026-12-21); 8 = no rounds counts as the trip's average, not an 18 (owner 2026-12-20); 3 = the stats bets' own random numbers too; 4 = random pairings for unpaired players; 5 = 8,000 simulated trips on the server; 6 = Day and Session versions of every bet; 7 = 1,000 simulated trips on the server (owner 2026-12-16)
 const SPACING_MS = 30_000;
 
 /** A hole saved within 30 seconds of the last refresh waits for them to pass, then runs once for everything saved meanwhile. */
@@ -174,9 +174,9 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
   for (let i = 0; i < before.length; i += 400) { const e = await recordCandles(tripId, before.slice(i, i + 400)); if (e) errors.push(`before: ${e}`); }
   const after = changed.map((r) => ({ ...r, volume: REAL_MOVE }));
   for (let i = 0; i < after.length; i += 400) { const e = await recordCandles(tripId, after.slice(i, i + 400)); if (e) errors.push(`after: ${e}`); }
-  // Head To Head's charts (owner 2026-12-29): each matchup's one chart line, when it moved a full point or more. Kept apart
-  // from `changed`, so matchups never set off price alerts (Biggest Movers leaves them out too, in loadMovers).
-  const matchups = matchupPrices(markets).map((r) => ({ key: r.key, outcome: r.outcome, price: Math.round(modelPrice(r.chance) * 10000) / 10000, volume: REAL_MOVE }))
+  // Head To Head's and Hole Bets' charts (owner 2026-12-29 / 30): each one's chart line, when it moved a full point or more. Kept apart
+  // from `changed`, so they never set off price alerts (Biggest Movers leaves them out too, in loadMovers).
+  const matchups = [...matchupPrices(markets), ...holePrices(markets)].map((r) => ({ key: r.key, outcome: r.outcome, price: Math.round(modelPrice(r.chance) * 10000) / 10000, volume: REAL_MOVE }))
     .filter((r) => { const was = last.get(`${r.key}#${r.outcome}`); return was === undefined || Math.abs(was - r.price) >= 0.01; });
   for (let i = 0; i < matchups.length; i += 400) { const e = await recordCandles(tripId, matchups.slice(i, i + 400)); if (e) errors.push(`matchups: ${e}`); }
   // The notifications a price move sets off (Predict notifications Part 2, owner 2026-12-21), after the reply; only when
@@ -190,7 +190,7 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
     pushPredictResults({ trip: view.trip, oldPools: kept ? kept.markets.flatMap(poolsFor) : null, pools: markets.flatMap(poolsFor), wallets: walletsBefore?.map((w) => ({ ...w, book: alignBook(w.book, odds.pools, odds.h2h) })) ?? null, daySettled: settled });
   }
   // One log line with everything needed to see what happened (owner 2026-12-07: charts / movers not showing).
-  return `${reuse ? "odds unchanged" : "odds worked out"}; recorded ${changed.length} changed prices and ${matchups.length} matchups (${fresh.length} prices, ${last.size} saved before, ${before.length} befores, midnight ${morningSaved}${morningNote})${errors.length ? ` ERRORS: ${errors.slice(0, 3).join(" | ")}` : ""}`;
+  return `${reuse ? "odds unchanged" : "odds worked out"}; recorded ${changed.length} changed prices and ${matchups.length} matchups and holes (${fresh.length} prices, ${last.size} saved before, ${before.length} befores, midnight ${morningSaved}${morningNote})${errors.length ? ` ERRORS: ${errors.slice(0, 3).join(" | ")}` : ""}`;
 }
 
 /** The trip's saved odds snapshot (null = none yet, or the table isn't set up: supabase/golf_trip_predict_odds.sql). */

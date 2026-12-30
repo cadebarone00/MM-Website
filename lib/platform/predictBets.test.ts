@@ -29,8 +29,8 @@ const get = <K extends Market["kind"]>(markets: Market[], bet: string) => market
 const best = (xs: { id: string; chance: number }[]) => xs.reduce((a, b) => (b.chance > a.chance ? b : a)).id;
 const sum = (xs: { chance: number }[]) => xs.reduce((a, x) => a + x.chance, 0);
 
-test("35 bets in 4 tabs; team bets aren't offered for individual-only trips", () => {
-  assert.equal(BETS.length, 35);
+test("37 bets in 4 tabs; team bets aren't offered for individual-only trips", () => {
+  assert.equal(BETS.length, 37);
   assert.equal(betAllowed("teamWinner", false), false);
   assert.equal(betAllowed("birdies", false), true);
   const individual = priceTrip({ ...teamTrip, teamEvent: false, rounds: teamTrip.rounds.map((r) => ({ ...r, matches: [] })) }, 1500, 2);
@@ -239,7 +239,7 @@ test("Round tab (owner 2026-12-07): every round has its own round bets; today's 
   const { marketRound, marketKey } = await import("./predictBets");
   const markets = priceTrip({ ...teamTrip, currentRound: 1 }, 1500, 5);
   for (const bet of ["lowRoundToday", "roundScore", "roundBirdies", "frontNine", "roundStats", "todayMatches"]) {
-    const rounds = markets.filter((m) => m.bet === bet && !m.variant).map(marketRound).sort();
+    const rounds = markets.filter((m) => m.bet === bet && !m.variant).map(marketRound).filter((r) => r !== null).sort(); // (birdies also have a whole-trip version)
     assert.deepEqual(rounds, [0, 1], `${bet} for both rounds`);
   }
   // Today's round, or a Session / Day version that covers it (owner 2026-12-08).

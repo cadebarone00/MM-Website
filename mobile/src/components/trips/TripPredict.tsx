@@ -32,7 +32,7 @@ import { GlassBacking, useGlass } from "~/components/Glass.tsx";
 import { GlassSegments } from "./GlassSegments.tsx";
 import { LineWheel } from "./LineWheel.tsx";
 import { bestFirst, groupBets, openPeriod, periodLabel, periodTag, startsText, tagLabel, type BetGroup, type PeriodMarket, type PeriodScope } from "~/lib/predictPeriods.ts";
-import { boxesOf, familiesOf, familyWith } from "~/lib/predictFamilies.ts";
+import { BIRDIES_BOX, boxesOf, familiesOf, familyWith } from "~/lib/predictFamilies.ts";
 import type { HeadToHeadInfo, SheetExtra, SheetPeriod, TotalInfo } from "./PredictBetSheet.tsx";
 import { moveLabel, notePrices, PredictBetSheet } from "./PredictBetSheet.tsx";
 import { PredictHoleBets, type HolesMarket } from "./PredictHoleBets.tsx";
@@ -380,6 +380,7 @@ type Grouped = PeriodMarket & { m: Market };
 /** The pick page that's open: its bet, and (when the bet has more than one period) its group and the period to open on. */
 type OpenedBet = { /** Kept while switching between a shared box's bets, so the page stays open. */ sheetKey?: string; /** The two players of a Head To Head. */ matchup?: [string, string]; /** A match's Ends By and Team Score. */ after?: SheetExtra[]; title: string; category?: string; when?: string; h2h?: HeadToHeadInfo; items: { label: string; pool: Pool }[]; focus?: { key: string; outcome: number };
   /** The bet's group (its bet id) and the period it opens on. */ group?: string; at?: { scope: PeriodScope; n: number };
+  /** Opened from a player's total on the box (Birdies & Doubles): that line on the chart, its Total row open. */ openTotal?: string;
   /** Opened from its own card: that period shows exactly what the card had picked (Gross / Net, Highest / Lowest). */ own?: boolean };
 // Points Earned (the most-points bet) sits under Individual (owner 2026-12-24); its Fewest side is back on the same box (owner 2026-12-29).
 const TEAM_BETS = new Set<BetId>(["teamWinner", "teamSpread", "matchMargin", "todayMatches"]);
@@ -390,7 +391,9 @@ const RETIRED_BETS = new Set<BetId>(["lowTotal", "highTotalPlayer", "lowTotalLin
  * Bets with no box of their own because they live inside Individual Finish (owner 2026-12-24): Last Place is its Last
  * side; Winning Margin, Top 3 Finish and Bottom 3 Finish are parts of its pick page.
  */
-const NO_BOX = new Set<BetId>(["lastPlace", "winMargin", "topThree"]);
+const NO_BOX = new Set<BetId>(["lastPlace", "winMargin", "topThree", "groupBirdies", "groupDoubles"]);
+/** Everyone's total for the trip (owner 2026-12-30), a row on its most / fewest bet's page. */
+const GROUP_TOTAL: Partial<Record<BetId, { bet: BetId; title: string; noun: string }>> = { birdies: { bet: "groupBirdies", title: "Everyone's Birdies", noun: "birdies" }, doubles: { bet: "groupDoubles", title: "Everyone's Doubles Or Worse", noun: "doubles or worse" } };
 /**
  * Bets that are one box with another (owner 2026-12-24). Individual Finish: the trip's (and a two-round day's) winner /
  * last, and each round's (Low Round / High Round are a round's winner and last). Total Scores: each player's score line
@@ -399,8 +402,7 @@ const NO_BOX = new Set<BetId>(["lastPlace", "winMargin", "topThree"]);
 const GROUP_AS: Partial<Record<BetId, BetId>> = { lowRoundToday: "individualWinner", roundScore: "tripScore", roundStats: "tripStats" };
 /**
  * A most / fewest bet and the bets that hold each player's own line for the same stat (owner 2026-12-24): one pick page
- * for both: "Total Birdies" (each player's line), then "Most and Fewest". The line bets are worked out per round and day
- * only for birdies and doubles (no whole-trip line yet: that needs the odds run on the server to make it).
+ * for both: "Total Birdies" (each player's line), then "Most and Fewest", for the trip, each day and each round.
  */
 const TOTAL_OF: Partial<Record<BetId, { lines: BetId[]; stat?: StatKey; title: string; noun: string }>> = {
   birdies: { lines: ["roundBirdies"], title: "Total Birdies", noun: "birdies" },
@@ -416,7 +418,7 @@ const FOLDED_INTO: Partial<Record<BetId, BetId>> = { roundBirdies: "birdies", ro
 /** A box's name when it isn't the bet's own. */
 const BOX_TITLE: Partial<Record<BetId, string>> = { topPointEarner: "Points Earned", playerPoints: "Player Points", tripScore: "Total Scores", roundScore: "Total Scores", individualWinner: "Individual Finish", lowRoundToday: "Individual Finish" };
 // Front 9, Back 9 and Round Of The Trip are props (owner 2026-12-24).
-const PROP_BETS = new Set<BetId>(["holeBets", "birdies", "doubles", "holeInOne", "tripStats", "roundBirdies", "roundDoubles", "roundStats", "greensLeader", "fairwaysLeader", "puttsLeader", "frontNine", "backNine", "lowRound", "highRound"]);
+const PROP_BETS = new Set<BetId>(["holeBets", "birdies", "doubles", "groupBirdies", "groupDoubles", "holeInOne", "tripStats", "roundBirdies", "roundDoubles", "roundStats", "greensLeader", "fairwaysLeader", "puttsLeader", "frontNine", "backNine", "lowRound", "highRound"]);
 /**
  * Every leader bet with its worst side on one card (owner 2026-12-15): the best bet, its worst bet, and the switch's words.
  * A worst bet only shows on its own card when its best bet is off.
@@ -474,7 +476,7 @@ const SHORT_BET: Record<BetId, string> = {
   teamWinner: "Team Win", teamSpread: "Team Spread", individualWinner: "Winner", winMargin: "Win Margin", topThree: "Top 3",
   lastPlace: "Last Place", headToHead: "H2H", topPointEarner: "Points Earned", bottomPointEarner: "Fewest Points", playerPoints: "Points", holeBets: "Hole Bets",
   lowTotal: "Low Total", lowRound: "Low Round", lowTotalLine: "Low Total", highTotal: "High Total", highRound: "High Round", tripScore: "Trip Score",
-  birdies: "Birdies", doubles: "Doubles+", holeInOne: "Ace", matchMargin: "Match Margin", tripStats: "Trip Stats",
+  birdies: "Birdies", doubles: "Doubles+", groupBirdies: "Group Birdies", groupDoubles: "Group Doubles+", holeInOne: "Ace", matchMargin: "Match Margin", tripStats: "Trip Stats",
   todayMatches: "Match", roundBirdies: "Birdies", roundDoubles: "Doubles+", lowRoundToday: "Low Round", frontNine: "Front 9",
   backNine: "Back 9", roundScore: "Score", roundStats: "Stats",
   highTotalPlayer: "High Total", highRoundToday: "High Round", greensLeader: "Greens", fairwaysLeader: "Fairways", puttsLeader: "Putts",
@@ -564,6 +566,7 @@ export function TripPredict({ tripId, tripName, match, structure, off, sample = 
   // Only once the odds and the wallet have both loaded (owner 2026-12-04).
   useCandleTicks(sample || loading || wallet.mode === "loading" ? null : tripId, shownOf(markets, off), pools, changedAt);
   const [groupPick, setGroup] = useState<Group | null>(null);
+  const [holesOpen, setHolesOpen] = useState(false); // Hole Bets' chart page is up
   const [teamPane, setTeamPane] = useState<"Matches" | "Overall">("Overall");
   const [familyPick, setFamilyPick] = useState<Record<string, string>>({}); // the bet each shared box is on, by its id
   // The Matches rows that are open (owner 2026-12-24); null = just the live (or next) round.
@@ -669,7 +672,7 @@ export function TripPredict({ tripId, tripName, match, structure, off, sample = 
   // Hole Bets have a box of their own at the top of Props: the round being played, or the next one.
   const holesList = visible.filter((m): m is HolesMarket => m.kind === "holes" && !m.held && m.holes.some((x) => !x.held)).sort((a, b) => a.round - b.round);
   const holesMarket = holesList.find((m) => !m.done) ?? holesList.at(-1);
-  // Non Pars and Stats: several bets in one box and one pick page (owner 2026-12-29, lib/predictFamilies.ts).
+  // Birdies & Doubles and Stats: several bets in one box and one pick page (owner 2026-12-29, lib/predictFamilies.ts).
   const families = familiesOf(betGroups, statsLeft.length > 1 ? "Totals" : undefined);
   const spreadOf = (m: Market) => m.bet === "teamWinner" ? shown.find((x) => x.bet === "teamSpread" && sameScope(x, m)) : undefined;
   const sections = LAYOUT[group].map(([title, bets]) => ({ title, groups: bets.flatMap((b) => betGroups.filter((g) => g.bet === b)) })).filter((x) => x.groups.length);
@@ -717,6 +720,14 @@ export function TripPredict({ tripId, tripName, match, structure, off, sample = 
     if (m.bet === "topPointEarner") {
       const lines = shown.find((x) => x.bet === "playerPoints" && whenKey(x) === whenKey(m)), info = lines && linesOf(lines, undefined, "Player Points", "points");
       return info ? [{ kind: "total", info }] : [];
+    }
+    // Birdies, Doubles: everyone's total for the trip (owner 2026-12-30).
+    const all = GROUP_TOTAL[m.bet], sum = all && whenKey(m) === "trip" ? shown.find((x) => x.bet === all.bet) : undefined;
+    if (all && sum?.kind === "ladder") {
+      const lines = sum.lines.map((l) => ({ line: l.line, key: `${marketKey(sum)}:${l.line}`, chance: l.chance })).filter((l) => pools.has(l.key));
+      if (!lines.length) return [];
+      const start = lines.reduce((best, l) => (Math.abs(l.chance - 0.5) < Math.abs(best.chance - 0.5) ? l : best), lines[0]);
+      return [{ kind: "total", info: { title: all.title, noun: all.noun, rows: [{ name: "Everyone", start: start.line, lines: lines.map(({ line, key }) => ({ line, key })) }] } }];
     }
     if ((GROUP_AS[m.bet] ?? m.bet) !== "individualWinner") return [];
     const at = whenKey(m), parts: SheetExtra[] = [];
@@ -839,7 +850,7 @@ export function TripPredict({ tripId, tripName, match, structure, off, sample = 
   // The ticker floats over every screen (iOS): hide it while another screen (Profile, Messages…) is on top (owner 2026-12-15).
   const [onScreen, setOnScreen] = useState(true);
   useFocusEffect(useCallback(() => { setOnScreen(true); return () => setOnScreen(false); }, []));
-  const sheetOpen = !!(trade || bet || slips || board || viewing || player || placingParlay) || covered || !onScreen;
+  const sheetOpen = !!(trade || bet || holesOpen || slips || board || viewing || player || placingParlay) || covered || !onScreen;
   const cents = (p: number) => `${Math.round(p * 100)}¢`;
   const slipFormat = money === "price" ? cents : times;
   // A bet with no odds right now still says who it's on and what the bet is.
@@ -941,11 +952,18 @@ export function TripPredict({ tripId, tripName, match, structure, off, sample = 
         })}
       </View>}
       {/* No small gold headings (Who Wins, Points…) over the boxes (owner 2026-12-24): just the boxes, in the same order. */}
-      {group === "Props" && holesMarket && <PredictHoleBets market={holesMarket} pools={pools} onPick={pick} locked={locked} fmt={money === "price" ? pct : times} whenText={whenOf(holesMarket, true)} place={0} />}
+      {group === "Props" && holesMarket && <PredictHoleBets market={holesMarket} pools={pools} onPick={pick} locked={locked} fmt={money === "price" ? pct : times} whenText={whenOf(holesMarket, true)} place={0} player={{ tappable, onPress: onPlayer }} volume={wallet.volume} styles={styles}
+        tripId={tripId} sample={sample} money={money} when={whenOf(holesMarket)} onSheet={setHolesOpen} />}
       {pane !== "Matches" && sections.length > 0 && <View style={{ gap: 10 }}>
-        {boxesOf(sections.flatMap((sec) => sec.groups), families, familyPick).map(({ group: g, family }) => { const m = g.main.market.m; return <ScoringCard key={family ? `family:${family.id}` : marketKey(m)}
-          // A box with several bets (Non Pars, Stats): its own name, and the switch between them.
-          heading={family?.title} options={family && family.options.length > 1 ? family.options.map((o) => ({ label: o.label, on: o.group === g, pick: () => setFamilyPick((x) => ({ ...x, [family.id]: o.group.bet })) })) : undefined} teamColors={teamColors} locked={locked} market={m} alt={shown.find((x) => x.bet === m.bet && x.variant && sameScope(x, m))}
+        {boxesOf(sections.flatMap((sec) => sec.groups), families, { ...familyPick, [BIRDIES_BOX]: "" }).map(({ group: g, family }) => { const m = g.main.market.m;
+          // Birdies & Doubles (owner 2026-12-30): just each player's birdies for the trip, no switch. Its page has the rest.
+          const page = family?.id === BIRDIES_BOX ? periodsOf(g).find((x) => x.scope === "trip") : undefined;
+          const totals = page && shown.find((x) => x.kind === "playerLines" && !x.variant && !!TOTAL_OF[m.bet]?.lines.includes(x.bet) && whenKey(x) === "trip");
+          if (page && totals) return <ScoringCard key={`family:${family!.id}`} heading={family!.title} linesLabel={`Trip ${SHORT_BET[m.bet].replace("+", "")}`} teamColors={teamColors} locked={locked} market={totals} place={betGroups.indexOf(g)} whenText={whenOf(m, true)} volume={wallet.volume} pools={pools} onPick={pick} player={{ tappable, onPress: onPlayer }}
+            onOpen={(_title, _items, focus) => setBet({ title: page.title, category: page.category, when: page.when, items: page.items, group: g.bet, at: { scope: "trip", n: page.n }, openTotal: focus?.key })} />;
+          return <ScoringCard key={family ? `family:${family.id}` : marketKey(m)}
+          // A box with several bets (Stats): its own name, and the switch between them.
+          heading={family?.title} options={family && family.id !== BIRDIES_BOX && family.options.length > 1 ? family.options.map((o) => ({ label: o.label, on: o.group === g, pick: () => setFamilyPick((x) => ({ ...x, [family.id]: o.group.bet })) })) : undefined} teamColors={teamColors} locked={locked} market={m} alt={shown.find((x) => x.bet === m.bet && x.variant && sameScope(x, m))}
           // A bet with no whole-trip version shows its live (or next) day / round, and says which.
           periodNote={g.main.scope !== "trip" && g.periods.length > 1 ? periodLabel(g.main) : undefined} place={betGroups.indexOf(g)} whenText={whenOf(m, true)} volume={wallet.volume} onlyStats={statsLeft}
           worst={worstOf(m)} worstAlt={(w) => shown.find((x) => x.bet === w.bet && x.variant && sameScope(x, w))} spread={spreadOf(m)} pools={pools} onPick={pick} player={{ tappable, onPress: onPlayer }}
@@ -1004,7 +1022,7 @@ export function TripPredict({ tripId, tripName, match, structure, off, sample = 
           setBet({ title: page.title, category: page.category, when: page.when, h2h: page.h2h, items: page.items, group: to.bet, at: { scope: page.scope, n: page.n }, sheetKey });
           return page;
         };
-        return <PredictBetSheet heading={family?.title} options={family && family.options.length > 1 ? family.options.map((o) => ({ label: o.label, on: o.group.bet === bet.group, pick: () => switchTo(o.group) })) : undefined} key={sheetKey} startKey={wantKey} tripId={tripId} sample={sample} title={bet.title} category={bet.category} when={bet.when} h2h={bet.h2h} poolOf={(key) => pools.get(key)} volume={wallet.volume} focus={bet.focus} money={money} teamColors={teamColors}
+        return <PredictBetSheet heading={family?.title} options={family && family.options.length > 1 ? family.options.map((o) => ({ label: o.label, on: o.group.bet === bet.group, pick: () => switchTo(o.group) })) : undefined} key={sheetKey} startKey={wantKey} openTotal={bet.openTotal} tripId={tripId} sample={sample} title={bet.title} category={bet.category} when={bet.when} h2h={bet.h2h} poolOf={(key) => pools.get(key)} volume={wallet.volume} focus={bet.focus} money={money} teamColors={teamColors}
           items={fresh} periods={periods} startAt={periods ? startAt : undefined} total={periods ? undefined : list[0]?.total} after={periods ? undefined : list[0]?.after ?? bet.after} listTitle={periods ? undefined : list[0]?.listTitle}
         onClose={() => setBet(null)} onBuy={(pool, outcome) => { if (pool.locked) { showToast("Betting is closed on this one"); return; } if (!canBuy(pool.chances[outcome])) { showToast("That pick is as good as decided"); return; } if (locked(pool, outcome)) { showToast("Can't bet against yourself"); return; } setBet(null); if (parlay.length) pick(pool, outcome); else setTimeout(() => setTrade({ pool, outcome }), 450); }} />;
       })()}
@@ -1024,7 +1042,7 @@ type PlayerTap = { tappable: (name: string) => boolean; onPress?: (name: string)
 type OpenBet = (title: string, items: { label: string; pool: Pool }[], focus?: { key: string; outcome: number }, h2h?: HeadToHeadInfo, more?: { matchup?: [string, string]; after?: SheetExtra[] }) => void;
 /** One bet of a shared box, on its switch. */
 type BoxOption = { label: string; on: boolean; pick: () => void };
-function ScoringCard({ market: best, alt: bestAlt, worst, worstAlt, ...rest }: { heading?: string; options?: BoxOption[]; market: Market; /** "Day 2" / "Round 3": the day or round this box is showing, when the bet has no whole-trip version. */ periodNote?: string;
+function ScoringCard({ market: best, alt: bestAlt, worst, worstAlt, ...rest }: { linesLabel?: string; heading?: string; options?: BoxOption[]; market: Market; /** "Day 2" / "Round 3": the day or round this box is showing, when the bet has no whole-trip version. */ periodNote?: string;
   /** For the glass box: its place in the list (its corner colour), when it starts, and the coins bet per pool. */ place?: number; whenText?: string; volume?: Record<string, number[]>; /** A stat lines box: only these stats. */ onlyStats?: StatKey[]; alt?: Market; worst?: Market; worstAlt?: (w: Market) => Market | undefined; spread?: Market; matchAt?: number; teamColors?: [string, string]; pools: Map<string, Pool>; onPick: (pool: Pool, outcome: number) => void; player?: PlayerTap; onOpen?: OpenBet; locked?: (pool: Pool, outcome: number) => boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -1057,7 +1075,7 @@ function ScoringCard({ market: best, alt: bestAlt, worst, worstAlt, ...rest }: {
 
 /** One bet's card (same layout rules as the website: a moneyline's spread sits under it; long player lists show the top 3). */
 /** `locked`: a side you can't buy (betting on yourself to do worse, owner 2026-12-08): shows 🔒 and can't be tapped. */
-function MarketCard({ heading, options, market, spread, matchAt, teamColors, pools, onPick, toggle, net = false, player, onOpen, locked, title, periodNote, place, whenText, volume, onlyStats }: { heading?: string; options?: BoxOption[]; title?: string; periodNote?: string; place?: number; whenText?: string; volume?: Record<string, number[]>; onlyStats?: StatKey[]; market: Market; /** A match bet: only this match, as its own card. */ matchAt?: number; teamColors?: [string, string]; spread?: Market; pools: Map<string, Pool>; onPick: (pool: Pool, outcome: number) => void; toggle?: ReactNode; net?: boolean; player?: PlayerTap; onOpen?: OpenBet; locked?: (pool: Pool, outcome: number) => boolean }) {
+function MarketCard({ heading, options, market, spread, matchAt, teamColors, pools, onPick, toggle, net = false, player, onOpen, locked, title, periodNote, place, whenText, volume, onlyStats, linesLabel }: { /** What the lines count, over the names (owner 2026-12-30: "Trip Birdies"). */ linesLabel?: string; heading?: string; options?: BoxOption[]; title?: string; periodNote?: string; place?: number; whenText?: string; volume?: Record<string, number[]>; onlyStats?: StatKey[]; market: Market; /** A match bet: only this match, as its own card. */ matchAt?: number; teamColors?: [string, string]; spread?: Market; pools: Map<string, Pool>; onPick: (pool: Pool, outcome: number) => void; toggle?: ReactNode; net?: boolean; player?: PlayerTap; onOpen?: OpenBet; locked?: (pool: Pool, outcome: number) => boolean }) {
   const isLocked = (pool: Pool, outcome: number) => !!pool.done || !!pool.locked || !canBuy(pool.chances[outcome]) || !!locked?.(pool, outcome);
   // A decided bet (owner 2026-12-21): the winning box lit up, everything else dimmed; no more betting on it.
   const won = (pool: Pool, outcome: number) => !!pool.done && pool.chances[outcome] > 1 - 1e-9;
@@ -1203,7 +1221,7 @@ function MarketCard({ heading, options, market, spread, matchAt, teamColors, poo
     </>;
   } else if (market.kind === "spread") body = spreadBody;
   else if (market.kind === "playerLines") body = <>
-    {lineHeader(periodOf(market))}
+    {lineHeader(linesLabel ?? periodOf(market))}
     {topThree(lineRows(market.rows, (r, line) => `${bet}:${market.round}:${r.id}:${line}`, "row", market.par))}
   </>;
   else if (market.kind === "statLines") {
@@ -1548,4 +1566,6 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
 });
 
 const defaultStyles = createStyles(defaultColors);
+/** The boxes' styles, for a box drawn in another file (Hole Bets). */
+export type PredictStyles = typeof defaultStyles;
 const modStyles = createStyles(maroonMastersColors as unknown as typeof defaultColors);

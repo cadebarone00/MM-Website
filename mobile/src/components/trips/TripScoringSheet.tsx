@@ -230,7 +230,7 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
 }
 
 /** The course's yards per hole for one tee (null until loaded, or when the course has none). */
-function useRoundYards(ref: string | null, tee: string | null): (number | null)[] | null {
+export function useRoundYards(ref: string | null, tee: string | null): (number | null)[] | null {
   const [yards, setYards] = useState<(number | null)[] | null>(null);
   useEffect(() => {
     if (!ref || !tee) { setYards(null); return; }

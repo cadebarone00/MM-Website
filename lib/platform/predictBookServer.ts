@@ -333,7 +333,7 @@ export async function recentCandles(tripId: string, keys: string[], sinceMs: num
 export async function loadMovers(tripId: string, limit = 400): Promise<Mover[]> { // every tab's movers (the phone shows its tab's top 5)
   const since = new Date(Date.now() - MOVER_WINDOW_MS - 60 * 60_000).toISOString(); // an hour more, for the price just before
   const rows = await allRows<CandleRow>((from, to) => createSupabaseServiceRoleClient().from("golf_trip_predict_candles")
-    .select("bet_key, outcome, bucket, open, close, volume").eq("golf_trip_id", tripId).gt("volume", 0).not("bet_key", "like", "headToHead%").gte("bucket", since).order("bucket", { ascending: true }).range(from, to), 50);
+    .select("bet_key, outcome, bucket, open, close, volume").eq("golf_trip_id", tripId).gt("volume", 0).not("bet_key", "like", "headToHead%").not("bet_key", "like", "holeBets%").gte("bucket", since).order("bucket", { ascending: true }).range(from, to), 50);
   const marker = rows.filter((r) => r.bet_key === MODEL_KEY).pop();
   const movers = moversFrom(rows, Date.now(), marker ? Date.parse(marker.bucket) : 0).slice(0, limit);
   // The ticker's charts (the top 20) drawn like the bet page's line: every saved price, at even steps over the window.

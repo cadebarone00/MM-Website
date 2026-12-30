@@ -61,6 +61,14 @@
 
 **Done looks like:** both boxes and pages match Team Winner minus Points; every price equals the one shown today for the same bet; a bet from each column lands on Slips correctly; decided and locked bets show as they do on Team Winner; tests cover the Moneyline / Spread mapping; app tests and type check pass; owner checks it on the phone.
 
+## Predict Props: Birdies & Doubles card (owner 2026-12-30) — BUILT 2026-12-30 (on branch cam/predict-model-prices; not phone-checked; no SQL; website deploy first, then an app build)
+**Side:** App + Server
+
+- **Non Pars is now "Birdies & Doubles".** The card shows one thing: each player's birdie total for the trip, over / under, top 3 with Show all. No switch on the card. The small header over the names says "Trip Birdies", so it is clear what the lines count.
+- **Its page** keeps the chart, the Birdies | Doubles switch and Trip / Day / Round. Under them, rows that open: Total, Most, Fewest, and (trip only) Everyone's Birdies / Everyone's Doubles Or Worse. Tapping a player's row on the card opens the page on that player's line.
+- **New on the server:** each player's birdie and double lines for the whole trip (`roundBirdies` / `roundDoubles` with no round) and everyone's total (`groupBirdies`, `groupDoubles`). Installed apps never get them (`marketsForOldApps`). `MODEL_VERSION` 11 makes every trip's odds refresh the next time Predict opens, so hole 1 comes in then too.
+- Until the website is updated, the card shows Most | Fewest birdies as before.
+
 ## Predict Props: Non Pars and Stats cards (owner 2026-12-29) — APPROVED + BUILT 2026-12-29 (on branch cam/predict-model-prices, not phone-checked; needs an app build)
 **Side:** App
 
@@ -104,6 +112,9 @@ Owner: "look for other bets and if there could be a last/least then add it as we
 **1. Player Points (trip).** Over / under on the match points each player earns on the trip, under Points Earned next to Most | Fewest. Lines always end in .5 (owner 2026-12-29). When matches can be halved a player can land exactly on the line: that is a tie and the stake comes back, like every other tie. Team trips only. Pays when every match is finished.
 
 **2. Hole Bets (one round).** Predict shows the holes (owner 2026-12-29); the bettor taps a hole, then a player:
+- **Changed 2026-12-29 (owner):** the card no longer lists every hole. Each player has one row, on the next hole coming up for them that is still open for betting. Fairway, Green and Score are three separate tabs, each with its own next hole. Tapping the card opens the same chart page as every other bet (`PredictBetSheet`, owner 2026-12-30): Fairway | Green | Score at the top, the player's next hole on the chart, then a row per hole that opens to every player.
+- **Looks like every other Predict box (owner 2026-12-30):** name, Starts, date, then the next hole and its yards in larger type (no round, no par). Top 3 players with Show all, a bar and one price: the Yes (hits, or under on Score); No is on the bet screen. Players on a different next hole are listed under that hole's own line.
+- **Hole 1 always has a bet (owner 2026-12-29):** Fairway, on top of the 3 random holes (Green if it is a par 3). It skips the 3-hole lock: it closes when the player tees off, or on a back nine start once hole 18 is in. Needs the website deploy. Not checked on a phone.
 - **3 random par 4s or 5s each round: Fairway,** Hit | Miss. The same 3 holes for everyone on the trip. They are drawn once per round and never change after that.
 - **The round's par 3s: Green,** Hit | Miss, meaning on the green in regulation, as the scorecard records it.
 - **Score** on any of those holes: over / under, opening on the line nearest 50 / 50 (4.5 on most par 4s), with the lines around it.
@@ -120,7 +131,7 @@ Owner: "look for other bets and if there could be a last/least then add it as we
 
 **Installed apps:** they crash on a bet they don't know. The server sends the new bets only to an app that says it can show them.
 
-**Size:** the odds are saved as one short row per player and hole, not as thousands of separate bets, so Predict doesn't load slower. No price charts for Hole Bets.
+**Size:** the odds are saved as one short row per player and hole, not as thousands of separate bets, so Predict doesn't load slower. Since 2026-12-30 they have price charts: the server saves each open hole's price when it moves a point or more (`holePrices`), kept out of Biggest Movers and alerts.
 
 **Needs:** website deploy first, then an app build. No SQL expected.
 
@@ -14877,3 +14888,11 @@ Applies to the one scorecard (`mobile/src/components/round/ScoringSheet.tsx`): P
 **Not as written, on purpose:** a trip's own hole boxes (trip game picks, Longest Drive / Closest distance, Balata Press Bank or Press) still save on the tap, since they are saved by the trip, not the sheet. In Play's Balata Press, Submit Hole stays on a won hole until Bank 1 or Press is chosen. The GPS Scoring switch shows for every course (the app only learns a course is GPS-ready once the round starts); on a course that isn't ready the spot falls back to GPS or stays empty. Rounds already live when this ships have the switch off, so their GPS Scoring button goes away.
 **Same day, owner follow-ups (built, not phone-checked):** bottom buttons run the full width; LIVE and GPS sit out in their corners; an untouched hole shows par at full strength (not greyed); the Play home's gold button reads Continue during a live Play round (still opens the Tee Sheet). **Round Summary is its own full page** (`mobile/src/components/round/RoundSummaryPage.tsx`; a centered pop-up was tried and dropped the same day): my scorecard exactly as the round sheet draws it (`Scorecard` from `TripPlayerCard.tsx`: Hole / Par / Score, plus FWY / GIR / PUT rows when the round tracks stats), then the scorecard of anyone I score for under it with no stats, then any notice (mismatch, trip status, corrections), then Keep Editing and Submit Round. `ScorecardSummary.tsx` is no longer used by anything.
 **Later the same day (built, not phone-checked):** the last hole's button reads **Round Summary** (lifted box, gold line; it saves the hole, then opens the summary; "Finish Round" is gone and nothing blocks it). On the summary, **Submit Round** has the same depth, is greyed out until every score and every stat the round asks for is in (a line above it names the holes: "Missing scores: Holes 4, 7"), and asks "Are You Sure?" before it sends. "Submit Without Stats" is gone. Hole boxes: a hole I went past with a score or stat missing (a later hole in playing order has a score) gets a see-through red square; holes not reached yet never do (`skippedHoles` in `holeSubmit.ts`, tested). The yellow stats outline is gone.
+
+## Loading screen waits for my numbers (owner 2026-12-30) — BUILT, not phone-checked
+
+**Side:** App. No server change, no SQL.
+
+- Opening the app showed N/A for Avg Score, Handicap and Rounds until the profile arrived. The profile is now asked for while the loading screen is up, and the loading screen stays until it's in, **3 seconds at most** after the account check (`mobile/src/lib/homeProfile.ts`, `auth.tsx`).
+- Slower than that: the Play home opens anyway with a dash (–) that fills in. N/A now means there really is no number, or it couldn't load.
+- Coming back to Play with a failed refresh keeps the numbers already showing.

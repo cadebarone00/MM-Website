@@ -125,6 +125,10 @@ export function matchupWinPool(market: Extract<Market, { kind: "headToHead" }>, 
 /** Every matchup's chart prices, for the server to save (too many for a phone to send). */
 export const matchupPrices = (markets: Market[]): { key: string; outcome: number; chance: number }[] => markets.flatMap((m) => m.kind !== "headToHead" ? [] : m.pairs.flatMap((pair) =>
   (["today", "day", "trip"] as const).flatMap((scope) => { const pool = matchupWinPool(m, scope, pair); return pool ? pool.chances.map((chance, outcome) => ({ key: pool.key, outcome, chance })) : []; })));
+/** Every Hole Bets chart price (owner 2026-12-30), for the server to save: each player's hit chance and their opening score line, on the holes still open. */
+export const holePrices = (markets: Market[]): { key: string; outcome: number; chance: number }[] => markets.flatMap((m) => m.kind !== "holes" ? [] : m.holes.flatMap((x) => x.held ? [] : x.rows.flatMap((row) => row.locked ? [] : [
+  ...(row.hits !== undefined ? [{ key: holeShotKey(m.round, x.hole, x.par === 3 ? "gr" : "fw", row.id), outcome: 0, chance: row.hits }] : []),
+  ...row.lines.filter((l) => l.line === row.line).map((l) => ({ key: holeScoreKey(m.round, x.hole, row.id, l.line), outcome: 0, chance: l.over }))])));
 /** Head To Head lines someone holds from another round or day: not offered, still priced until they're decided. */
 const heldPairPools = (market: Extract<Market, { kind: "headToHead" }>): Pool[] => (market.held ?? []).map((l) => {
   if (l.win) return { ...winPool(l.scope, marketKey(market), l.a, l.b, l.names, l.win), ...(l.done ? { done: true } : {}) };
@@ -143,7 +147,7 @@ export function headlineKeys(market: Market): string[] {
   switch (market.kind) {
     case "playerLines": return market.rows.map((row) => `${bet}:${market.round}:${row.id}:${row.line}`);
     case "statLines": return (Object.keys(market.stats) as StatKey[]).flatMap((stat) => market.stats[stat].map((row) => `${bet}${statRound(market.round)}:${stat}:${row.id}:${row.line}`));
-    case "headToHead": case "holes": return []; // Hole Bets have no charts
+    case "headToHead": case "holes": return []; // the server saves these itself (`matchupPrices`, `holePrices`)
     // Matches: the winner, the margin's middle line and each side's middle team-score line.
     case "matches": return market.matches.flatMap((m, i) => {
       const base = `${bet}:${market.round}:${i}`;

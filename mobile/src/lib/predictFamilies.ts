@@ -1,12 +1,14 @@
 /**
- * Props cards that hold several bets (owner 2026-12-29): Non Pars (Birdies | Doubles) and Stats (Greens | Putts | Fairways |
+ * Props cards that hold several bets (owner 2026-12-29): Birdies & Doubles (Birdies | Doubles) and Stats (Greens | Putts | Fairways |
  * 3-Putts). One box on the Predict screen and one pick page, with a switch between the bets. The bets themselves (ids,
  * prices, slips) don't change.
  */
 export type Family<G> = { id: string; title: string; options: { label: string; group: G }[] };
+/** The Birdies & Doubles box: it shows only each player's birdies for the trip; its page has the switch (owner 2026-12-30). */
+export const BIRDIES_BOX = "birdiesDoubles";
 /** Each option's bets, first choice first (a player-line bet stands in when its most / fewest bet isn't there). */
 const FAMILIES: { id: string; title: string; options: [string, string[]][] }[] = [
-  { id: "nonPars", title: "Non Pars", options: [["Birdies", ["birdies", "roundBirdies"]], ["Doubles", ["doubles", "roundDoubles"]]] },
+  { id: BIRDIES_BOX, title: "Birdies & Doubles", options: [["Birdies", ["birdies", "roundBirdies"]], ["Doubles", ["doubles", "roundDoubles"]]] },
   { id: "stats", title: "Stats", options: [["Greens", ["greensLeader"]], ["Putts", ["puttsLeader"]], ["Fairways", ["fairwaysLeader"]], ["3-Putts", ["tripStats"]]] },
 ];
 

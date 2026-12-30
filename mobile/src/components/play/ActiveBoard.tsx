@@ -17,6 +17,8 @@ import { Text } from "~/components/Text.tsx";
 import { roundStats } from "@/lib/profile/roundStats";
 import { formatHandicapIndex } from "@/lib/handicap/format";
 import { apiGet, apiJson } from "~/lib/api.ts";
+import { useAuth } from "~/lib/auth.tsx";
+import { homeProfile } from "~/lib/homeProfile.ts";
 import type { MyProfileReply, ProfileModel } from "~/lib/profileTypes.ts";
 import { readPhoneRound } from "~/lib/roundStore.ts";
 import { GoldBox } from "~/components/trips/GoldBox.tsx";
@@ -62,12 +64,15 @@ function secondsToMidnight(now: number): number {
 }
 
 export type PlayBox = { status: "loading" } | { status: "error"; onRetry: () => void; why?: string } | { status: "none" } | { status: "round"; round: PlayBoxRound };
-export type PlayStats = { average: number | null; handicap: number | null | undefined; rounds: number | null };
+export type PlayStats = { average: number | null; handicap: number | null | undefined; rounds: number | null; /** Still on the way: shows a dash, not N/A. */ loading?: boolean };
 
 export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactNode; topInset?: number; onSkyTop?: (color: string) => void }) {
   const { play: inviteCount } = useTabBadges();
   const [look, setLook] = useState<Look>({ status: "loading" });
-  const [profile, setProfile] = useState<ProfileModel | null>(null);
+  const { session } = useAuth();
+  // Loaded behind the loading screen (lib/homeProfile.ts), so the numbers are there from the first frame.
+  const [profile, setProfile] = useState<ProfileModel | null>(() => homeProfile(session?.user.id));
+  const [asked, setAsked] = useState(false);
   const load = useCallback(async (live: () => boolean) => {
     const [mine, phone, saved] = await Promise.all([apiJson<{ id?: string | null }>("/api/rounds/shared"), readPhoneRound(), apiJson<{ upcoming?: { id: string; scheduledAt: string; course: string | null; joinedNames?: string[]; invitedCount?: number }[]; invitations?: { id: string; hostName: string; scheduledAt: string | null; course: string | null; status: string; roundStatus: string; joinedNames?: string[] }[] }>("/api/app/play-lobby")]);
     if (!live()) return;
@@ -98,7 +103,10 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
     setLook({ status: "loading" });
     void load(() => live);
     void apiGet<MyProfileReply>("/api/app/profile").then(reply => {
-      if (live) setProfile(reply.ok && reply.data.page?.status === "ok" ? reply.data.page.profile : null);
+      if (!live) return;
+      setAsked(true);
+      // A failed refresh keeps the numbers already showing.
+      if (reply.ok) setProfile(reply.data.page?.status === "ok" ? reply.data.page.profile : null);
     });
     return () => { live = false; };
   }, [load]));
@@ -149,7 +157,7 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
     : look.status === "error" ? { status: "error", why: look.why, onRetry: () => { setLook({ status: "loading" }); void load(() => true); } } : look;
   const play = () => router.push("/play");
   return (
-    <><PlayBoardView onSkyTop={onSkyTop} topInset={topInset} scene={weather.scene} place={weather.place} header={header} stats={{ average, handicap: profile?.modernStats?.handicapIndex, rounds: rounds === null ? null : rounds.length }} box={box}
+    <><PlayBoardView onSkyTop={onSkyTop} topInset={topInset} scene={weather.scene} place={weather.place} header={header} stats={{ average, handicap: profile?.modernStats?.handicapIndex, rounds: rounds === null ? null : rounds.length, loading: !profile && !asked }} box={box}
       onPlay={play} playHub inviteBadge={badgeText(inviteCount)} sponsors={sponsors} tickerFeed={tickerFeed} daily={daily} topEvent={topEvent} eventView={eventView} tripMatches={topEvent?.kind === "legacy" ? legacyBoard?.scores ?? [] : tripMatches} />
     </>
   );
@@ -206,7 +214,8 @@ export function PlayBoardView({ header, stats, box, onPlay, playHub = false, inv
   const lines = box.status === "round" ? playBoxLines(box.round) : null;
   // Not in a round, the board's Your stats page shows the same numbers as the stats box (unless told otherwise);
   // over the holidays a Merry Christmas from Balata screen takes its place instead of repeating them.
-  const idleStats = { avg: stats.average === null ? "N/A" : stats.average.toFixed(1), hcp: stats.handicap == null ? "N/A" : formatHandicapIndex(stats.handicap), rounds: stats.rounds === null ? "N/A" : String(stats.rounds) };
+  const none = stats.loading ? "–" : "N/A";
+  const idleStats = { avg: stats.average === null ? none : stats.average.toFixed(1), hcp: stats.handicap == null ? none : formatHandicapIndex(stats.handicap), rounds: stats.rounds === null ? none : String(stats.rounds) };
   // Ticker (project_specs.md "Board ticker"): in a Trip / Tourney / League round it's that event; otherwise my previous
   // round + friends' recent rounds, reshuffled every pass (a new random seed each pass, starting random each open).
   const [tickerPass, setTickerPass] = useState(() => Math.floor(Math.random() * 1_000_000));
@@ -244,7 +253,7 @@ export function PlayBoardView({ header, stats, box, onPlay, playHub = false, inv
           <View style={styles.summary}>
             {/* Achievements comes later (owner 2026-11-29); Rounds holds its spot until then. */}
             {/* Handicap moved up here from the Play circle (owner 2026-11-30). */}
-            {[["AVG Score", stats.average === null ? "N/A" : stats.average.toFixed(1)], ["Handicap", stats.handicap == null ? "N/A" : formatHandicapIndex(stats.handicap)], ["Rounds", stats.rounds === null ? "N/A" : String(stats.rounds)]].map(([name, value]) => (
+            {[["AVG Score", idleStats.avg], ["Handicap", idleStats.hcp], ["Rounds", idleStats.rounds]].map(([name, value]) => (
               <View key={name} style={styles.stat}><Text style={styles.statValue}>{value}</Text><Text style={styles.statLabel}>{name}</Text></View>
             ))}
           </View>

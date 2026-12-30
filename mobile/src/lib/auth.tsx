@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { apiJson } from "./api.ts";
+import { apiGet, apiJson } from "./api.ts";
+import { HOME_WAIT_MS, loadHomeProfile, waitAtMost } from "./homeProfile.ts";
 import { stepFromReply, type AccountStep } from "./onboardingFlow.ts";
+import type { MyProfileReply } from "./profileTypes.ts";
 import { supabase } from "./supabase.ts";
 
 /** A one-time message for the signed-out screens (e.g. the Birthday step closed an under-13 account). */
@@ -54,7 +56,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStep(null);
     if (!userId) return;
     // Only the answer for the account still signed in counts (a quick sign-out / sign-in drops the old one).
-    void askStep().then((s) => { if (userRef.current === userId) setStep(s); });
+    // My profile is asked for at the same time, and the loading screen stays up (3 seconds at most) until it's in, so the
+    // Play home opens with my numbers instead of N/A.
+    const profile = loadHomeProfile(userId, () => apiGet<MyProfileReply>("/api/app/profile"));
+    void askStep().then(async (s) => {
+      if (s === "play") await waitAtMost(profile, HOME_WAIT_MS);
+      if (userRef.current === userId) setStep(s);
+    });
   }, [userId]);
 
   const refreshStep = useCallback(async () => {

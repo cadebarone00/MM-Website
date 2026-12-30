@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getGolfTrip } from "@/lib/platform/golfTripsServer";
-import { NEW_BETS } from "@/lib/platform/predictBets";
+import { marketsForOldApps } from "@/lib/platform/predictBets";
 import { loadOddsSnapshot, oddsSnapshotTime } from "@/lib/platform/predictOddsServer";
 
 /**
@@ -19,6 +19,6 @@ export async function GET(request: Request, { params }: Params) {
   if (have && (await oddsSnapshotTime(tripId)) === have) return NextResponse.json({ same: true }, { headers });
   const snapshot = await loadOddsSnapshot(tripId);
   // Installed apps from before these bets crash on them: only an app that asks (`bets=2`) gets them (owner 2026-12-29).
-  if (snapshot && query.get("bets") !== "2") snapshot.markets = snapshot.markets.filter((m) => !NEW_BETS.includes(m.bet));
+  if (snapshot && query.get("bets") !== "2") snapshot.markets = marketsForOldApps(snapshot.markets);
   return NextResponse.json({ snapshot }, { headers });
 }

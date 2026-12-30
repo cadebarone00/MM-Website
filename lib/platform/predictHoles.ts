@@ -16,23 +16,25 @@ export const FAIRWAY_HOLES = 3;
 /** A player's bets on a hole lock once they have a score on any of this many holes played before it. */
 export const LOCK_HOLES = 3;
 
-/** The round's random par 4s / 5s for the fairway bet, low to high: always the same ones for the same trip, round and pars. */
+/** The round's fairway bet holes, low to high: hole 1 (unless it's a par 3; owner 2026-12-29) and 3 random other par 4s / 5s, always the same ones for the same trip, round and pars. */
 export function drawFairwayHoles(tripId: string, roundNumber: number, par: number[]): number[] {
   let h = 2166136261;
   for (const c of `${tripId}:${roundNumber}`) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
   const rand = seeded(h), order = par.map((_, i) => i + 1);
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
-  return order.filter((hole) => par[hole - 1] > 3).slice(0, FAIRWAY_HOLES).sort((a, b) => a - b);
+  const random = order.filter((hole) => hole !== 1 && par[hole - 1] > 3).slice(0, FAIRWAY_HOLES);
+  return [...(par[0] > 3 ? [1] : []), ...random].sort((a, b) => a - b);
 }
 
 /**
  * Locked: a score on the hole, on any of the 3 holes played before it, or on a later one, in the order they play (a back
- * nine or shotgun start wraps around). Their first hole of the day locks when their round starts.
+ * nine or shotgun start wraps around). Their first hole of the day locks when their round starts. Hole 1 has no 3-hole wait
+ * (owner 2026-12-29): on a later start it stays open until the hole right before it is in.
  */
 export function holeLocked(hole: number, strokes: (number | null | undefined)[], start = 1, started = false, count = 18): boolean {
   const place = (h: number) => (h - start + count) % count, at = place(hole);
   if (at === 0 && started) return true;
-  return strokes.some((s, i) => s != null && place(i + 1) >= at - LOCK_HOLES);
+  return strokes.some((s, i) => s != null && place(i + 1) >= at - (hole === 1 ? 1 : LOCK_HOLES));
 }
 
 /** How a shot turned out: 1 hit, 0 miss, 0.5 = never entered or no such bet on this hole any more (coins back), null = not known yet. */

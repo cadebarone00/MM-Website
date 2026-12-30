@@ -111,7 +111,9 @@ for (const net of [false, true]) test(`a whole ${net ? "net" : "gross"} trip: ev
     let up = 0; for (let h = 0; h < 18; h++) up += Math.sign(card[rival][h] - card[n][h]);
     return sum + (Math.sign(up) + 1) / 2;
   }, 0);
-  const seen = { fw: 0, gr: 0, sc: 0, points: 0, stats: 0, back: 0 };
+  // Birdies and doubles or worse for the whole trip, each player's and everyone's (owner 2026-12-30).
+  const count = (n: string, birdies: boolean) => trip.cards.reduce((a, card) => a + card[n].filter((s, h) => (birdies ? s < PAR[h] : s >= PAR[h] + 2)).length, 0);
+  const seen = { fw: 0, gr: 0, sc: 0, points: 0, stats: 0, back: 0, trip: 0, group: 0 };
   for (const p of done) {
     const parts = p.key.split(":"), n = parts[3];
     if (parts[0] === "holeBets") {
@@ -120,6 +122,10 @@ for (const net of [false, true]) test(`a whole ${net ? "net" : "gross"} trip: ev
       if (type === "sc") right(p, (p.outcome === 0) === trip.cards[0][who][h] > Number(parts[5]));
       else if (tapped === null) { seen.back++; back(p); } else right(p, (p.outcome === 0) === (tapped === 1));
       assert.ok(type === "gr" ? PAR[h] === 3 : type === "fw" ? FAIRWAYS.includes(h + 1) : PAR[h] === 3 || FAIRWAYS.includes(h + 1), `${p.key} is one of the round's holes`);
+    } else if ((parts[0] === "roundBirdies" || parts[0] === "roundDoubles") && parts[1] === "null") {
+      seen.trip++; right(p, (p.outcome === 0) === count(parts[2], parts[0] === "roundBirdies") > Number(parts[3]));
+    } else if (parts[0] === "groupBirdies" || parts[0] === "groupDoubles") {
+      seen.group++; right(p, (p.outcome === 0) === names.reduce((a, n) => a + count(n, parts[0] === "groupBirdies"), 0) > Number(parts[1]));
     } else if (parts[0] === "playerPoints" && !net) {
       seen.points++; assert.equal(Number(parts[3]) % 1, 0.5, "always .5");
       if (points(parts[2]) === Number(parts[3])) { seen.back++; back(p); } else right(p, (p.outcome === 0) === points(parts[2]) > Number(parts[3]));
@@ -129,7 +135,7 @@ for (const net of [false, true]) test(`a whole ${net ? "net" : "gross"} trip: ev
       if (hit > line || hit + blank < line) right(p, (p.outcome === 0) === hit > line); else { seen.back++; back(p); }
     }
   }
-  assert.ok(seen.fw >= 48 && seen.gr >= 48 && seen.sc > 100 && (net || seen.points > 20) && seen.stats > 100 && seen.back > 10, JSON.stringify(seen));
+  assert.ok(seen.fw >= 48 && seen.gr >= 48 && seen.sc > 100 && (net || seen.points > 20) && seen.stats > 100 && seen.back > 10 && seen.trip > 40 && seen.group > 10, JSON.stringify(seen));
   assert.ok(checked > 1000, `${checked} results checked against the cards`);
 });
 

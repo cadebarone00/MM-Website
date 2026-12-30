@@ -7,6 +7,7 @@ import { SheetDragContext } from "~/components/dragToClose.ts";
 import { labelTops, lengthOf, pointAt, stepPath, stepPoints, type Pt } from "~/lib/predictChart.ts";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { noKey, yesNoPool, type Pool } from "@/lib/platform/predictPools";
+import { holeKeyParts } from "@/lib/platform/predictHoles";
 import { STAT_LABELS, type StatKey } from "@/lib/platform/predictStats";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SlideUp } from "~/components/SlideUp.tsx";
@@ -92,8 +93,8 @@ export function notePrices(pools: Iterable<Pool>) {
  * traded under it, then every outcome to buy. Prices are the odds model's (owner 2026-12-29: bets don't move them).
  * `items`: the pools this card can chart (e.g. each line or player), picked from the drop-down on the title.
  */
-export function PredictBetSheet({ heading, options, tripId, title: titleProp, category: categoryProp, when: startsAtProp, h2h: h2hProp, poolOf, items: itemsProp, total: totalProp, after: afterProp, listTitle: listTitleProp, periods, startAt, startKey, sample, volume = {}, focus, money = "price", teamColors, onBuy, onClose }: {
-  /** A shared box (owner 2026-12-29: Non Pars, Stats): its name, and the switch between its bets at the very top. `pick` answers the page it moved to. */
+export function PredictBetSheet({ heading, options, tripId, title: titleProp, category: categoryProp, when: startsAtProp, h2h: h2hProp, poolOf, items: itemsProp, total: totalProp, after: afterProp, listTitle: listTitleProp, periods, startAt, startKey, openTotal, openRow, partsOnly = false, sample, volume = {}, focus, money = "price", teamColors, onBuy, onClose }: {
+  /** A shared box (owner 2026-12-29: Birdies & Doubles, Stats): its name, and the switch between its bets at the very top. `pick` answers the page it moved to. */
   heading?: string; options?: { label: string; on: boolean; pick: () => SheetPeriod | null }[];
   tripId: string; title: string;
   /** The same bet for the Trip, each Day and each Round (owner 2026-12-24): word tabs under the chart, a row per day / round. */
@@ -102,6 +103,10 @@ export function PredictBetSheet({ heading, options, tripId, title: titleProp, ca
   startAt?: number;
   /** The pool it opens on when there's no `focus` (the one a card had picked: its Net or Lowest version). */
   startKey?: string;
+  /** Opened from a player's total on the box: this line on the chart, and the Total row open on it. */
+  openTotal?: string;
+  /** Hole Bets (owner 2026-12-30): only the `after` rows under the chart (a row per hole), and the one that starts open ("more:2"). */
+  partsOnly?: boolean; openRow?: string;
   /** The bet's group in gold above its name (owner 2026-12-22): "Day 2 Team", "Round 3 Individual", "Trip Props". */
   category?: string;
   /** When the bet starts, in grey under its name (owner 2026-12-22): "Mon, Dec 22, 8:00 AM", or just the date. */
@@ -159,7 +164,7 @@ export function PredictBetSheet({ heading, options, tripId, title: titleProp, ca
   // player's Total line is being looked at (owner 2026-12-24: the chart follows what was last touched).
   const listPool = items[Math.min(item, items.length - 1)]?.pool;
   // Opened on a player's line that isn't one of the page's own (its slider was moved on the card): that line's chart.
-  const [chartPool, setChartPool] = useState<Pool | null>(() => focus && !items.some((it) => it.pool.key === focus.key) ? poolOf?.(focus.key) ?? null : null);
+  const [chartPool, setChartPool] = useState<Pool | null>(() => focus && !items.some((it) => it.pool.key === focus.key) ? poolOf?.(focus.key) ?? null : openTotal ? poolOf?.(openTotal) ?? null : null);
   // (Looked up again each time, so its price stays live.)
   const pool = (chartPool && poolOf ? poolOf(chartPool.key) ?? chartPool : chartPool) ?? listPool;
   // A most / fewest page: its Most | Fewest switch sits in its own part under the chart, not over it.
@@ -212,10 +217,10 @@ export function PredictBetSheet({ heading, options, tripId, title: titleProp, ca
   // The rows are a list of drop-downs (owner 2026-12-24): "Day 1", "Day 2"… all closed until one is tapped; tapping it
   // opens its picks, tapping it again closes it. A page opened on one pool (Biggest Movers, a notification) starts with
   // that pool's row open.
-  const [rowOpen, setRowOpen] = useState(!!focus);
+  const [rowOpen, setRowOpen] = useState(!!focus || !!openTotal);
   // The pick that's open inside the page (owner 2026-12-24: Winner, Winner Spread, Last Place, Top 3 as rows that open).
   // undefined = nothing tapped yet.
-  const [openPart, setOpenPart] = useState<string | null | undefined>(undefined);
+  const [openPart, setOpenPart] = useState<string | null | undefined>(openRow ?? (openTotal ? "total" : undefined));
   /** Just this choice on the chart (and back up to it, so the change is seen). */
   const showOnly = (which: number) => { setChartPool(null); setOutcome(which); setSolo(true); setPicked(null); setMenu(null); scroller.current?.scrollTo({ y: 0, animated: true }); };
   const goTo = (next: number, fromRow = false) => {
@@ -342,7 +347,7 @@ export function PredictBetSheet({ heading, options, tripId, title: titleProp, ca
   // A two-sided bet charts its Yes / Over price only (owner 2026-12-07), green when up over the range, red when down.
   // Team vs team with no tie (Team Winner, spreads, match margins; owner 2026-12-22, Kalshi look): both teams' lines on
   // one chart. Yes / No and Over / Under bets keep one line. The second side is the first side's mirror (100% minus it).
-  const bothSides = !allLines && binary && !!pool && pool.outcomes[1] !== "No" && !/\b(over|under)\b/i.test(pool.outcomes.join(" "));
+  const bothSides = !allLines && binary && !!pool && !pool.key.startsWith("holeBets") && pool.outcomes[1] !== "No" && !/\b(over|under)\b/i.test(pool.outcomes.join(" "));
   // Team bets are always lines (owner 2026-12-22, Kalshi look): no Candles / Line switch on them.
   // One choice of a several-choice bet opens as a line, and can be switched to candles.
   const lineMode = allLines || bothSides || (isMatch && !(solo && multi)) || (style ?? (binary || multi ? "line" : "candles")) === "line";
@@ -479,7 +484,8 @@ export function PredictBetSheet({ heading, options, tripId, title: titleProp, ca
             const period = current ? periodLabel(current) : (category ?? "").replace(/ (Team|Individual|Props)$/, "");
             const line = chartPool?.outcomes[0]?.match(/^(.*) over (.+)$/);
             const what = line ? `${line[1]} over ${line[2]}` : solo && multi ? (outcome === tieAt ? "Tie" : pool.outcomes[outcome]) : allLines ? (topThree ? `Top 3${mostFewest && parts.what ? ` ${parts.what.toLowerCase()}` : ""}` : "") : parts.who ?? "";
-            const text = [what, period].filter(Boolean).join(", ");
+            const hole = holeKeyParts(pool.key);
+            const text = [what, hole && `Hole ${hole.hole}`, period].filter(Boolean).join(", ");
             return text ? <Text style={styles.chartNote} numberOfLines={1}>{text}</Text> : null;
           })()}
           {/* Candlestick chart + volume bars. */}
@@ -612,11 +618,11 @@ export function PredictBetSheet({ heading, options, tripId, title: titleProp, ca
               if (total && poolOf) rows.push({ key: "total", title: total.title, body: <TotalBoard startKey={pool?.key} bare key={partKey} total={total} poolOf={poolOf} fmt={fmt} onBuy={onBuy} onChart={toChart} /> });
               // The list: one row per side when it has sides (Winner / Last, Most / Fewest), else one row.
               const sides = whats.length > 1 ? whats : [parts.what ?? ""];
-              if (!open) sides.forEach((what, n) => {
+              if (!open && !partsOnly) sides.forEach((what, n) => {
                 rows.push({ key: `list:${what}`, title: what ? (PART_NAMES[what] ?? what) : sectionTitle ?? title, pick: whats.length > 1 ? () => pickParts(parts.who, what) : undefined, body: content });
                 after.forEach((x, i) => { if (x.afterSide === n) extra(x, i); });
               });
-              after.forEach((x, i) => { if (open || x.afterSide === undefined || x.afterSide >= sides.length) extra(x, i); });
+              after.forEach((x, i) => { if (open || partsOnly || x.afterSide === undefined || x.afterSide >= sides.length) extra(x, i); });
               // Opened on one pick (Biggest Movers, a notification): that pick's row starts open. Otherwise all closed.
               const openKey = openPart === undefined ? (focus ? `list:${parts.what ?? ""}` : null) : openPart;
               return <View>

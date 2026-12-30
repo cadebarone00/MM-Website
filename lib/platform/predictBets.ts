@@ -21,9 +21,11 @@ export type BetId = "teamWinner" | "teamSpread" | "individualWinner" | "topPoint
   | "lowTotal" | "lowRound" | "highTotal" | "highRound" | "birdies" | "doubles" | "holeInOne" | "matchMargin" | "todayMatches"
   | "roundBirdies" | "roundDoubles" | "roundStats" | "tripStats" | "roundScore" | "tripScore"
   | "winMargin" | "topThree" | "lastPlace" | "headToHead" | "lowRoundToday" | "frontNine" | "backNine"
-  | "highTotalPlayer" | "highRoundToday" | "greensLeader" | "fairwaysLeader" | "puttsLeader" | "lowTotalLine" | "playerPoints" | "holeBets";
+  | "highTotalPlayer" | "highRoundToday" | "greensLeader" | "fairwaysLeader" | "puttsLeader" | "lowTotalLine" | "playerPoints" | "holeBets" | "groupBirdies" | "groupDoubles";
 /** Bets installed apps from before 2026-12-29 don't know, and would crash on: only sent to an app that asks for them (`?bets=2`). */
-export const NEW_BETS: BetId[] = ["playerPoints", "holeBets"];
+export const NEW_BETS: BetId[] = ["playerPoints", "holeBets", "groupBirdies", "groupDoubles"];
+/** The odds for an installed app from before those bets (and before birdie / double lines for the whole trip, owner 2026-12-30). */
+export const marketsForOldApps = (markets: Market[]) => markets.filter((m) => !NEW_BETS.includes(m.bet) && !((m.bet === "roundBirdies" || m.bet === "roundDoubles") && !m.span && marketRound(m) === null));
 
 export interface BetDef { id: BetId; category: BetCategory; title: string; blurb: string; teamOnly: boolean }
 export const BETS: BetDef[] = [
@@ -46,6 +48,8 @@ export const BETS: BetDef[] = [
   { id: "tripScore", category: "Scoring", title: "Player Score (Trip)", blurb: "Each player's score to par for the whole trip: over or under their line.", teamOnly: false },
   { id: "birdies", category: "Props", title: "Birdies", blurb: "Most or fewest birdies (or better) on the trip.", teamOnly: false },
   { id: "doubles", category: "Props", title: "Doubles Or Worse", blurb: "Most or fewest double bogeys or worse on the trip.", teamOnly: false },
+  { id: "groupBirdies", category: "Props", title: "Everyone's Birdies", blurb: "All the players' birdies (or better) on the trip added up: over or under the line.", teamOnly: false },
+  { id: "groupDoubles", category: "Props", title: "Everyone's Doubles Or Worse", blurb: "All the players' double bogeys or worse on the trip added up: over or under the line.", teamOnly: false },
   { id: "holeInOne", category: "Props", title: "Hole In One", blurb: "Does anyone make an ace on the trip?", teamOnly: false },
   { id: "matchMargin", category: "Props", title: "Largest Match Margin", blurb: "How big the biggest win in any match will be: pick the margin.", teamOnly: true },
   { id: "greensLeader", category: "Props", title: "Greens", blurb: "Most or fewest greens hit.", teamOnly: false },
@@ -679,6 +683,9 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
     const most = players.map(() => 0), least = players.map(() => 0);
     for (const s of sim.results) { const counts = s.map((rs) => rs.reduce((a, r, ri) => a + (counted[ri] ? r[key] : 0), 0)); shareWins(counts, false, most); shareWins(counts, true, least); }
     markets.push({ bet, kind: "twoSided", most: outcomes(most), least: outcomes(least) });
+    // Everyone's total for the trip (owner 2026-12-30: another birdie / double bet).
+    const group = key === "birdies" ? "groupBirdies" as const : "groupDoubles" as const, sums = sim.results.map((s) => s.reduce((a, rs) => a + rs.reduce((b, r, ri) => b + (counted[ri] ? r[key] : 0), 0), 0));
+    markets.push({ bet: group, kind: "ladder", lines: withHeld(ladderLines(sums, false).filter((l) => l > 0), heldAt(group)).map((l) => ({ label: `Over ${l}`, line: l, chance: sums.filter((v) => v > l).length / n })) });
   }
   }
 
@@ -686,13 +693,15 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
 
   // Player over / unders for today's round (one round, even on a 36-hole day): birdies and doubles or worse.
   const everyRound = rounds.map((_, r) => r).filter((r) => counted[r]); // round bets for every round that counts (owner 2026-12-07)
-  for (const r of everyRound) for (const [bet, key] of [["roundBirdies", "birdies"], ["roundDoubles", "doubles"]] as const) {
+  // …and for the whole trip (round null, owner 2026-12-30), over the rounds that count.
+  for (const r of [...everyRound, ...(individual ? [null] : [])]) for (const [bet, key] of [["roundBirdies", "birdies"], ["roundDoubles", "doubles"]] as const) {
+    const rs = r === null ? everyRound : [r];
     markets.push({ bet, kind: "playerLines", round: r, rows: players.map((p, i) => {
-      const samples = sim.results.map((s) => s[i][r][key]);
-      const played = (setup.live?.holes?.[p.id]?.[r] ?? []).reduce<number>((a, strokes, h) => {
-        const par = rounds[r].course.par[h];
+      const samples = sim.results.map((s) => rs.reduce((a, x) => a + s[i][x][key], 0));
+      const played = rs.reduce((sum, x) => sum + (setup.live?.holes?.[p.id]?.[x] ?? []).reduce<number>((a, strokes, h) => {
+        const par = rounds[x].course.par[h];
         return strokes == null ? a : a + (key === "birdies" ? Number(strokes < par) : Number(strokes >= par + 2));
-      }, 0);
+      }, 0), 0);
       const line = evenLine(samples, played);
       return { id: p.id, name: p.name, line, over: samples.filter((v) => v > line).length / n, count: played, lines: lineRange(samples, played, line, heldAt(`${bet}:${r}:${p.id}`)) };
     }) });

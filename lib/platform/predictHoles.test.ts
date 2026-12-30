@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { applyTrade, freshBook, type Book } from "./predictBook";
-import { pointsLines, type HoleBet, type Market, type TripSetup } from "./predictBets";
+import { marketsForOldApps, pointsLines, type HoleBet, type Market, type TripSetup } from "./predictBets";
 import { betAbout } from "./predictBetPushes";
 import { drawFairwayHoles, holeKeyParts, holeLocked, shotResult, withLocks, type PlayerCard } from "./predictHoles";
 import { legsConflict } from "./predictParlay";
 import { headToHeadNow, positionValue } from "./predictPicks";
-import { poolsFor } from "./predictPools";
+import { holePrices, poolsFor } from "./predictPools";
 import { runPredictServer } from "./predictRun";
 import { worseForMe } from "./predictSelf";
 import { LOCKED, trustedTrade, type ServerOdds } from "./predictTrust";
@@ -15,13 +15,16 @@ const PAR = [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5], names = ["Ac
 /** Scores with only these holes in. */
 const only = (...holes: number[]) => PAR.map((p, h) => (holes.includes(h + 1) ? p : null));
 
-test("3 random par 4s or 5s, the same every time for a round, different between rounds and trips", () => {
+test("hole 1 and 3 random par 4s or 5s, the same every time for a round, different between rounds and trips", () => {
   const holes = drawFairwayHoles("trip-a", 1, PAR);
-  assert.equal(holes.length, 3);
+  assert.equal(holes.length, 4);
   assert.deepEqual(drawFairwayHoles("trip-a", 1, PAR), holes);
   assert.deepEqual([...holes].sort((a, b) => a - b), holes);
   const all = Array.from({ length: 200 }, (_, i) => drawFairwayHoles(`trip-${i}`, 1, PAR));
   assert.ok(all.flat().every((h) => PAR[h - 1] > 3), "never a par 3");
+  assert.ok(all.every((x) => x[0] === 1 && new Set(x).size === 4), "hole 1 every time, plus 3 others");
+  const par3First = drawFairwayHoles("trip-a", 1, [3, ...PAR.slice(1)]);
+  assert.deepEqual([par3First.length, par3First.includes(1)], [3, false], "a par 3 first hole has the green bet instead");
   const often = PAR.map((_, h) => all.filter((x) => x.includes(h + 1)).length);
   assert.ok(PAR.every((p, h) => p === 3 || often[h] > 20), "every par 4 and 5 comes up");
   assert.equal(drawFairwayHoles("t", 1, Array(9).fill(3)).length, 0);
@@ -36,6 +39,8 @@ test("a hole locks once any of the 3 holes before it is in, by the order they pl
   // A back nine start: 18 comes right before 1.
   assert.deepEqual([16, 17, 18].map((h) => holeLocked(2, only(h), 10)), [false, true, true]);
   assert.equal(holeLocked(2, only(10, 11, 12), 10), false);
+  // Hole 1 has no 3-hole wait: on a back nine start only 18 (or hole 1 itself, or later) closes it.
+  assert.deepEqual([16, 17, 18, 1, 2].map((h) => holeLocked(1, only(h), 10)), [false, false, true, true, true]);
   // Their first hole locks at the start; the others wait for a score.
   assert.deepEqual([holeLocked(1, only(), 1, false), holeLocked(1, only(), 1, true), holeLocked(10, only(), 10, true), holeLocked(2, only(), 1, true)], [false, true, true, false]);
 });
@@ -140,4 +145,23 @@ test("Greens, Fairways and Putts go by the taps, not the score (owner 2026-12-29
   const most = shut.get("greensLeader:most") ?? shut.get("greensLeader:most:r0")!;
   assert.equal(most.chances[most.ids!.indexOf("Ace")], 0.5, "a bet on them comes back");
   assert.equal(most.chances[most.ids!.indexOf("Di")], 1, "the rest are decided without them");
+});
+
+test("birdies and doubles for the whole trip: a line per player and everyone's total, never sent to an older app (owner 2026-12-30)", () => {
+  const markets = runPredictServer(setup({ Ace: PAR.map((p, h) => (h < 3 ? p - 1 : p)) })), whole = (list: Market[]) => list.filter((m) => m.kind === "playerLines" && m.bet === "roundBirdies" && !m.span && m.round === null);
+  const [mine, ...more] = whole(markets);
+  assert.equal(more.length, 0);
+  assert.ok(mine.kind === "playerLines" && mine.rows.length === 4 && mine.rows.find((r) => r.id === "Ace")!.count === 3 && mine.rows.find((r) => r.id === "Ace")!.line >= 3.5, "counts the 3 already made");
+  assert.ok(markets.some((m) => m.bet === "groupBirdies" && m.kind === "ladder" && m.lines.length > 0) && markets.some((m) => m.bet === "groupDoubles"));
+  const old = marketsForOldApps(markets);
+  assert.equal(whole(old).length, 0);
+  assert.ok(!old.some((m) => ["groupBirdies", "groupDoubles", "holeBets"].includes(m.bet)) && old.some((m) => m.bet === "roundBirdies" && m.kind === "playerLines" && m.round === 0));
+  assert.deepEqual([0, 1].map((o) => worseForMe("roundBirdies:null:Ace:3.5", o, "Ace")), [false, true]);
+});
+
+test("Hole Bets charts: one saved price per open hole, player and bet, each a real bet's key (owner 2026-12-30)", () => {
+  const markets = runPredictServer(setup({ Bo: only(1, 2) }, { Bo: card({ started: true }) })), saved = holePrices(markets), { pools } = oddsOf(markets);
+  assert.ok(saved.length > 0 && saved.every((x) => pools.get(x.key)?.chances[x.outcome] === x.chance));
+  assert.equal(new Set(saved.map((x) => x.key)).size, saved.length);
+  assert.ok(!saved.some((x) => /^holeBets:0:3:.*Bo/.test(x.key)) && saved.some((x) => x.key === "holeBets:0:7:gr:Bo"), "a closed hole isn't saved any more");
 });
