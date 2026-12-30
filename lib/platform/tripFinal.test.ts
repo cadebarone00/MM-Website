@@ -34,8 +34,8 @@ test("imported individual: the champion, or everyone tied for first", () => {
 
 test("built trip: team score first, else the champion", () => {
   const results = (team: Partial<NonNullable<TripResults["team"]>> | null): TripResults => ({ matches: [], sitOuts: [],
-    team: team && { by: "points", won: null, projected: null, available: null, strokes: null, counted: null, ...team },
-    individual: [{ id: "a", position: "1" }, { id: "b", position: "2" }] as TripResults["individual"] });
+    team: team && { by: "points", won: null, projected: null, available: null, strokes: null, counted: null, byRound: [], toWin: null, retain: null, ...team },
+    individual: [{ id: "a", position: "1" }, { id: "b", position: "2" }] as TripResults["individual"], players: {}, roster: {}, complete: true, incomplete: [] });
   const name = (id: string) => ({ a: "Ann", b: "Ben" })[id];
   const both = { localCompetitionType: { individual: "Stroke Play", team: "2 Teams" }, teamNames: ["Maroon", "White"], teamColors: ["maroon", "white"] };
   assert.deepEqual(builtTripFinal(both, results({ won: [12.5, 9.5] }), name), { kind: "team", names: ["Maroon", "White"], score: [12.5, 9.5], winner: 0, colors: ["maroon", "white"] });

@@ -6,6 +6,8 @@ import { individualBoard, outOfContention, type IndividualRow } from "./individu
 import { matchResult } from "./matches.ts";
 import { isPressFormat } from "../tripPress.ts";
 import { teamPointsScore, teamStrokesScore, type TeamScore } from "./teamScore.ts";
+import { playerRecords, type PlayerRecord } from "./playerPoints.ts";
+import { roundRoster, type RoundPart } from "./roster.ts";
 import type { MatchResult, Mode, RoundRules, Side } from "./types.ts";
 
 export interface ResultsInput {
@@ -22,6 +24,8 @@ export interface ResultsInput {
   liveRound: number | null;
   /** Withdrawn players (Round Moments Step 5c): the round they withdrew in and what happens to their match that round. */
   withdrawn?: Record<string, Withdrawn>;
+  /** Rounds that were played but whose scores could not be read: the answer is then not whole (`complete` false). */
+  notLoaded?: number[];
 }
 export type Withdrawn = { round: number; match: "forfeit" | "nullify" | null };
 
@@ -42,6 +46,15 @@ export interface TripResults {
   sitOuts: { round: number; team: Side; ids: string[] }[];
   team: TeamScore | null;
   individual: IndividualRow[];
+  /** Each player's matches and points earned in the team competition (playerPoints.ts). */
+  players: Record<string, PlayerRecord>;
+  /** Each loaded round: who is playing, sitting out or withdrawn (roster.ts). */
+  roster: Record<number, Record<string, RoundPart>>;
+  /**
+   * Is this answer whole? Not when a played round couldn't be loaded, or a net round had to be played gross because
+   * someone has no strokes. Nothing is hidden because of it; a server caller never puts a not-whole answer over a whole one.
+   */
+  complete: boolean; incomplete: string[];
 }
 
 // Balata Press "Both" scores once, net: a Bank / Press choice belongs to one scorecard (spec 2026-12-17).
@@ -52,6 +65,9 @@ export function tripResults(input: ResultsInput): TripResults {
   const matches: MatchResult[] = [];
   const counting: { round: number; points: [number, number]; final: boolean; available: number }[] = [];
   const sitOuts: TripResults["sitOuts"] = [];
+  const incomplete = (input.notLoaded ?? []).map((n) => `round ${n}: scores not loaded`);
+  /** A round set to Net or Both that had to be played gross (someone has no strokes): said once per round. */
+  const playedGross = (round: number) => { const why = `round ${round}: net not possible, played gross`; if (!incomplete.includes(why)) incomplete.push(why); };
 
   for (const rule of rounds) {
     if (!rule.inCompetition) continue;
@@ -61,6 +77,7 @@ export function tripResults(input: ResultsInput): TripResults {
       if (!teams || !scoring) continue;
       const holes = Object.fromEntries(teams.flat().map(id => [id, ownStrokes(scoring, id, rule.par.length)]));
       const received = rule.scoring !== "Gross" ? strokes[rule.round] : undefined;
+      if (rule.scoring !== "Gross" && !received) playedGross(rule.round);
       const result = countingResult({ teams, holes, par: rule.par, count: rule.count ?? 4, points: rule.pointsPerMatch, ...(received ? { received } : {}), ...(rule.countBy ? { by: rule.countBy } : {}) });
       counting.push({ round: rule.round, points: result.points, final: result.final, available: rule.pointsPerMatch });
       continue;
@@ -95,6 +112,7 @@ export function tripResults(input: ResultsInput): TripResults {
         for (const mode of modes) {
           const r = settle(matchResult({ rules: rule, index, a: a.length ? a : m.a, b: b.length ? b : m.b, scoring, mode, strokes: strokes[rule.round] ?? null, sideStrokes: m.sideStrokes ?? null, startHole: group?.startHole }));
           // Net wasn't possible (not everyone has strokes): it came out gross. Skip it when a gross result is already there.
+          if (mode === "net" && r.mode === "gross") playedGross(rule.round);
           if (mode === "net" && r.mode === "gross" && modes.includes("gross")) continue;
           matches.push(r);
         }
@@ -125,6 +143,7 @@ export function tripResults(input: ResultsInput): TripResults {
         // Net / Both: net only when every player with a score that round has strokes; else gross for everyone (like matchResult).
         const scored = teams.flat().filter(id => own[id].some(s => s !== null));
         const net = rule.scoring !== "Gross" && scored.every(id => !!strokes[rule.round]?.[id]);
+        if (rule.scoring !== "Gross" && !net && scoring) playedGross(rule.round);
         for (const id of teams.flat()) {
           const received = net ? strokes[rule.round]?.[id] : undefined;
           let total = 0, thru = 0;
@@ -139,5 +158,6 @@ export function tripResults(input: ResultsInput): TripResults {
   const individual = input.individual
     ? individualBoard({ players: input.players, rounds, scores, strokes, kind: input.individual, liveRound: input.liveRound, withdrawn: new Set(Object.keys(input.withdrawn ?? {})) })
     : [];
-  return { matches, sitOuts, team, individual };
+  return { matches, sitOuts, team, individual, players: playerRecords(matches, rounds, input.withdrawn), roster: roundRoster(input.players, scores, input.withdrawn),
+    complete: incomplete.length === 0, incomplete };
 }

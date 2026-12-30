@@ -183,7 +183,9 @@ export function importedTripView(trip: ImportedTrip, members: SavedGolfTrip["mem
     // The team score is the import's own result (owner 2026-12-14: "the points didn't add up"): Nassau ½ / ½ / 1, forfeits
     // worth the full match and Counting rounds, never a recount of 1 point a match.
     ...(team && results.teamTotals && !results.byStrokes ? { teamResult: { by: "points" as const, won: results.teamTotals, projected: null,
-      available: roundScoring.reduce((sum, r) => sum + r.pointsAvailable, 0), strokes: null, counted: null } } : {}),
+      available: roundScoring.reduce((sum, r) => sum + r.pointsAvailable, 0), strokes: null, counted: null,
+      // An imported trip keeps its stored totals: no per-round split; TO WIN / RETAIN by the engine's formula (teamScore.ts).
+      byRound: [], toWin: roundScoring.reduce((sum, r) => sum + r.pointsAvailable, 0) / 2 + 0.5, retain: roundScoring.reduce((sum, r) => sum + r.pointsAvailable, 0) / 2 } } : {}),
   };
   const championName = trip.players.find((p) => p.id === results.champion)?.name ?? null;
   // Won on strokes (owner 2026-12-12): totals to par, the lower team first ("won −12 to −8").

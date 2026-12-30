@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { teamPointsScore, teamStrokesScore } from "./teamScore.ts";
+import { dayPoints, decidingMatches, teamPointsScore, teamStrokesScore } from "./teamScore.ts";
 import { countingResult } from "../countingScores.ts";
 import { toParLabel } from "../teamWin.ts";
 import { rules } from "./fixtures.test-helpers.ts";
@@ -92,4 +92,41 @@ test("rounds off for competition don't count (strokes)", () => {
 test("strokes: a team with nothing yet is null", () => {
   const s = teamStrokesScore({ by: "strokes", count: 4 }, [["a"], ["b"]], [rules()], { 1: { a: 1, b: null } }, new Set());
   assert.deepEqual(s.strokes, [1, null]);
+});
+
+// Results truth Part A (owner 2026-12-30): points by round, TO WIN / RETAIN, the one "which result decides" rule.
+test("byRound: each round's points; they add up to the trip's; a Counting Scores round is one of them", () => {
+  const matches = [
+    m(1, 0, { points: [1, 0], projected: [1, 0] }), m(1, 1, { finished: false, thru: 9, lead: -1, points: [0, 0], projected: [0, 1] }),
+    m(2, 0, { points: [0.5, 1.5], projected: [0.5, 1.5] }),
+  ];
+  const s = teamPointsScore(matches, [{ round: 3, points: [2, 0], final: true, available: 2 }],
+    [rules({ round: 1 }), rules({ round: 2, nassau: true }), rules({ round: 3, format: "Counting Scores", pointsPerMatch: 2 }), rules({ round: 4 })]);
+  assert.deepEqual(s.byRound, [
+    { round: 1, won: [1, 0], projected: [1, 1] }, { round: 2, won: [0.5, 1.5], projected: [0.5, 1.5] }, { round: 3, won: [2, 0], projected: [2, 0] },
+  ]);
+  assert.deepEqual(s.byRound.reduce((sum, r) => [sum[0] + r.won[0], sum[1] + r.won[1]], [0, 0]), s.won);
+  assert.deepEqual(s.byRound.reduce((sum, r) => [sum[0] + r.projected[0], sum[1] + r.projected[1]], [0, 0]), s.projected);
+});
+
+test("TO WIN is half the points plus a half; RETAIN is half; a strokes trip has neither", () => {
+  const sixteen = Array.from({ length: 16 }, (_, i) => m(1, i, { points: [1, 0], projected: [1, 0] }));
+  const s = teamPointsScore(sixteen, [], [rules()]);
+  assert.deepEqual([s.available, s.toWin, s.retain], [16, 8.5, 8]);
+  const strokes = teamStrokesScore({ by: "strokes", count: 2 }, [["a"], ["b"]], [rules()], { 1: { a: 0, b: 1 } }, new Set());
+  assert.deepEqual([strokes.toWin, strokes.retain, strokes.byRound], [null, null, []]);
+});
+
+test("dayPoints: the points from one day's rounds; null when none of them has a result", () => {
+  const s = teamPointsScore([m(1, 0, { points: [1, 0] }), m(2, 0, { points: [0.5, 0.5] }), m(3, 0, { points: [0, 1] })], [], [rules({ round: 1 }), rules({ round: 2 }), rules({ round: 3 })]);
+  assert.deepEqual(dayPoints(s, [1, 2]), [1.5, 0.5]);
+  assert.deepEqual(dayPoints(s, [3]), [0, 1]);
+  assert.equal(dayPoints(s, [9]), null);
+  assert.equal(dayPoints(s, []), null);
+});
+
+test("decidingMatches: gross rounds count gross, Net / Both count net, a net round with only a gross result counts that; rounds out of the competition never", () => {
+  const all = [m(1, 0, { mode: "gross" }), m(2, 0, { mode: "gross" }), m(2, 0, { mode: "net" }), m(3, 0, { mode: "gross" }), m(4, 0, { mode: "gross" })];
+  const kept = decidingMatches(all, [rules({ round: 1 }), rules({ round: 2, scoring: "Both" }), rules({ round: 3, scoring: "Net" }), rules({ round: 4, inCompetition: false })]);
+  assert.deepEqual(kept.map((x) => [x.round, x.mode]), [[1, "gross"], [2, "net"], [3, "gross"]]);
 });

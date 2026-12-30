@@ -192,3 +192,21 @@ test("holes: a Press match lists who won each hole; its score stays the press po
   assert.deepEqual([r.holes[0].won, r.holes[1].won], [1, 0]);
   assert.ok(r.press);
 });
+
+test("holes: in an ended-early round, a match the holes already decided is still 'holes'; only one cut short is 'endedEarly'", () => {
+  const all18 = run({ endedEarly: true }, { A: Array(18).fill(3), B: Array(18).fill(4) }, ["A"], ["B"], {});
+  assert.equal(all18.decidedBy, "holes"); // closed out 10&8 on its own
+  const full = run({ endedEarly: true, nassau: true }, { A: Array(18).fill(4), B: Array(18).fill(4) }, ["A"], ["B"]);
+  assert.equal(full.decidedBy, "holes"); // played all 18
+  const cut = run({ endedEarly: true }, { A: [3, ...Array(8).fill(4)], B: Array(9).fill(4) }, ["A"], ["B"]);
+  assert.deepEqual([cut.decidedBy, cut.finished, cut.text], ["endedEarly", true, "1 UP"]);
+});
+
+test("holes: a net fourball that starts on hole 10, closed out before the turn back to hole 1", () => {
+  const four = Array(18).fill(4), strokes = { A: Array(18).fill(0), A2: Array(18).fill(0), B: Array(18).fill(0), B2: Array(18).fill(0) };
+  strokes.A2[9] = 1; // A2 gets a stroke on hole 10, the first hole played
+  const r = run({ format: "Fourball", scoring: "Net" }, { A: four, A2: four, B: four, B2: four }, ["A", "A2"], ["B", "B2"], { mode: "net", strokes, startHole: 10 }, 10);
+  assert.deepEqual([r.mode, r.order[0], r.holes[9].a, r.holes[9].b, r.holes[9].won, r.holes[9].lead], ["net", 10, 3, 4, 1, 1]);
+  assert.deepEqual([r.text, r.thru, r.holes[8].lead], ["1 UP", 18, 1]); // hole 9 is the last hole played
+  assert.deepEqual(r.players[1].strokes, strokes.A2);
+});

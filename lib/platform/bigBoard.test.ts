@@ -65,7 +65,7 @@ test("split board keeps top four or top three plus viewer with actual position",
 });
 
 test("bigBoardScore carries the engine's projected points", () => {
-  const teamResult = { by: "points" as const, won: [2, 1] as [number, number], projected: [3, 1.5] as [number, number], available: 8, strokes: null, counted: null };
+  const teamResult = { by: "points" as const, won: [2, 1] as [number, number], projected: [3, 1.5] as [number, number], available: 8, strokes: null, counted: null, byRound: [], toWin: 4.5, retain: 4 };
   const score = bigBoardScore({ ...GOLF_MATCH_PREVIEW, teamResult }, true);
   assert.equal(score?.kind, "team");
   if (score?.kind === "team") {
