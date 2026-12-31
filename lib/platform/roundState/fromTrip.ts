@@ -27,10 +27,12 @@ export function tripFacts(trip: SavedGolfTrip, setup: TripSetupSnapshot, scoring
   const values = setup.values as Record<string, unknown>;
   const endedEarly = (values.endedEarly ?? {}) as Record<string, boolean>;
   const inComp = (values.compRounds ?? {}) as Record<string, boolean>;
+  const official = (values.roundsFinal ?? {}) as Record<string, boolean>; // the organizer's Finish Round (owner 2026-12-31)
   const byRound = new Map(scoring.map((s) => [s.roundNumber, s]));
   const rounds = tripSchedule(values, setup.basis).slots.map((slot): RoundFacts => ({
     number: slot.number, date: slot.date || null, ...(endedEarly[slot.key] ? { endedEarly: true } : {}),
     ...(inComp[slot.key] === false ? { inCompetition: false } : {}),
+    ...(official[slot.key] ? { official: true } : {}),
     ...(byRound.has(slot.number) ? {} : { unknown: true as const }),
     seats: (byRound.get(slot.number)?.groups ?? []).flatMap((group) => group.players.map((p): SeatFacts => ({
       id: p.profileId, submittedAt: p.submittedAt ?? null,

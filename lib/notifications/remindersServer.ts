@@ -5,6 +5,8 @@ import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { validSetup } from "@/lib/platform/savedTripSetup";
 import { DEFAULT_TRIP_TIME_ZONE, dueDraft, dueGroupWaiting, dueQuiet, dueTripDayReminder, roundTeeGroups, teeChangeDue, type QuietRound, dueMatchReminders, dueNightBefore, dueSetupChecks, netRoundsToCheck, setupGapsText, dueStartPrompts, dueTeeTimes, isTimeZone, localNow, myTripRounds, tripPlaceIds } from "./reminders.ts";
 import { catalogEntry } from "./catalog.ts";
+import { dueFinishReminders } from "./finishRound.ts";
+import { roundStamped } from "@/lib/platform/roundState/finished";
 import { tripRoundCourses } from "@/lib/platform/boardTripNetServer";
 import { netSetupGaps } from "@/lib/platform/roundInputs/roundInputs";
 import { sendPush } from "./pushServer.ts";
@@ -209,6 +211,18 @@ export async function runReminders(now = new Date()): Promise<ReminderRun> {
       for (const due of dueGroupWaiting(await todaysGroups(trip.id, nowLocal.slice(0, 10)), now)) {
         if (!await claim(due.key)) continue;
         const result = await sendPush({ to: [due.profileId], kind: "groupWaiting", values: { Round: due.round, Trip: trip.name, "Trip ID": trip.id }, groupId: trip.id });
+        if (result.status === "ok") sent += result.sent;
+      }
+    }
+    // Finish Round (owner 2026-12-31): every card of one of today's rounds has been in for 30 minutes and the organizer
+    // still hasn't finished the round: they and the co-organizers are reminded once.
+    if (catalogEntry("finishRoundReminder").approved && myTripRounds(values, setup.basis as never, placeIds, "").some((r) => r.date === nowLocal.slice(0, 10))) {
+      const stamped = (round: number) => { try { return roundStamped(values, setup.basis as never, round); } catch { return true; } };
+      for (const round of dueFinishReminders(await todaysGroups(trip.id, nowLocal.slice(0, 10)), stamped, now)) {
+        if (!await claim(`finish-remind:${trip.id}:${round}`)) continue;
+        const leads = await tripLeads(trip.id);
+        if (!leads.length) continue;
+        const result = await sendPush({ to: leads, kind: "finishRoundReminder", values: { Round: round, Trip: trip.name, "Trip ID": trip.id }, groupId: trip.id });
         if (result.status === "ok") sent += result.sent;
       }
     }

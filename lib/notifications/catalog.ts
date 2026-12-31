@@ -173,7 +173,18 @@ export const NOTIFICATION_CATALOG = [
     { title: "Quick check on hole {Hole}", body: "Your card and {Player}'s don't agree yet." },
     { title: "Card mismatch", body: "Hole {Hole} needs a second look before Round {Round} is final." },
   ] },
-  { kind: "roundFinal", name: "Round final", switch: "scoresPosted", icon: "trophy", audience: "Everyone on the trip", trigger: "Every card in the round is submitted", link: `${TRIP}#golf`, surfaces: ALL, approved: true, wording: [
+  // Finish Round (owner 2026-12-31): the organizer makes a round official. Wording written with the approved spec.
+  { kind: "finishRound", name: "Finish the round", switch: "scoresPosted", icon: "clipboardCheck", audience: "The organizer and co-organizers", trigger: "The last card of a round is submitted", link: TRIP, surfaces: ["phone", "bell"], approved: true, wording: [
+    { title: "All cards are in for Round {Round}", body: "Finish the round to make it official and pay out Predict." },
+    { title: "Round {Round} is ready to finish", body: "Every card is submitted. Open the trip to finish the round." },
+    { title: "Time to finish Round {Round}", body: "All scores are in at {Course}. Finish the round to lock the results." },
+  ] },
+  { kind: "finishRoundReminder", name: "Round still not finished", switch: "scoresPosted", icon: "timer", audience: "The organizer and co-organizers", trigger: "30 minutes after the last card of a round was submitted, if the round is still not finished; once", link: TRIP, surfaces: ["phone", "bell"], approved: true, wording: [
+    { title: "Round {Round} is still open", body: "All cards are in. Finish the round so the results and Predict are official." },
+    { title: "Don't forget Round {Round}", body: "Everyone has submitted. Finish the round to pay out Predict." },
+    { title: "Round {Round} is waiting on you", body: "The cards are in. Open the trip and finish the round." },
+  ] },
+  { kind: "roundFinal", name: "Round final", switch: "scoresPosted", icon: "trophy", audience: "Everyone on the trip", trigger: "The organizer finishes the round (owner 2026-12-31; before that, the last card going in)", link: `${TRIP}#golf`, surfaces: ALL, approved: true, wording: [
     { title: "Round {Round} is final", body: "See where you finished on the leaderboard." },
     { title: "That's a wrap on Round {Round} 🏁", body: "Results are in for {Course}." },
     { title: "Final scores are in", body: "Round {Round} at {Course} is locked. Check the standings." },

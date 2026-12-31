@@ -15158,3 +15158,125 @@ Found by reading one Alternate Shot trip round end to end in all three scoring m
 - **Done looks like:** `scoringRefusals.test.ts`, `liveTripStats.test.ts` and `tripScoringWriteApi.test.mts` pass; app type check clean.
 
 **2026-12-31 later (review tab): the SQL half, BUILT, owner has not run it.** `supabase/golf_trip_shared_ball_fixes.sql` (run after `golf_trip_shared_ball.sql`; safe to run twice; until it is run shared-ball rounds work as before). (1) A withdrawn player no longer blocks a shared-ball round in Individual or Attesting: the side that stopped closes its card as it stands, and the other side is not asked to match it or be matched by it. A Scorekeeper round is not covered (End Round Early closes that group). (2) The organizer's hole edit also writes the copy the other side keeps, even when that side never entered the hole. The shared-ball sheet's Submit Round follows the same withdrawal rule (`TripScoringSheet.tsx`). Tested on the practice database: `lib/platform/sharedBallFixesDatabase.test.ts` (4 pass, including one that shows both sides stuck before the fix).
+
+## Real trips: Net and Stableford boards (owner 2026-12-31) — NOT BUILT, planned for after the Maroon Masters
+
+**Side:** App + Server (shared `lib/` code).
+
+- **The gap:** `lib/platform/savedTripPresentation.ts` tells every real trip "Stroke Play, Gross", so a Net or Stableford trip shows a gross stroke-play board. The Maroon Masters is Gross with a Stroke Play board, so it is unaffected.
+- **Owner rule (2026-12-31):** a trip's individual leaderboard is Gross or Net for the WHOLE trip, never mixed. The per-round Gross / Net / Both setting is for the team matches only. A trip-wide individual setting has to be added (none exists today).
+- **Why it waits:** four places work net out themselves from handicaps a real trip does not carry (the match's hole-by-hole card, the Match page, the round recap, the "Pts Ern" fallback), and Predict reads the same setting, so switching it on changes odds on Net trips. They must change together.
+- **Done already (review tab, 2026-12-31):** a live Net match box now shows its net standing instead of no leader (`lib/platform/matchBoxView.ts`); on a real trip the Golf tab's match figures come straight from the results engine (`matchCenter.ts` `withHoleStandings`, proven against the engine on 12,000 random matches in `matchCenterAgreesWithEngine.test.ts`).
+- **Done looks like:** a Gross + Stroke Play trip shows exactly what it shows today; a Net trip ranks by net everywhere and its match card agrees with its box; a Stableford trip shows points; Predict's odds on a Gross trip are unchanged.
+
+## Organizer finishes the round, the day and the trip (owner 2026-12-31) — APPROVED 2026-12-31, BUILT, uncommitted, not phone-checked
+
+**Side:** App + Server (no SQL after all, see "As built").
+
+**As built (2026-12-31), where it differs from the plan below:**
+- **No SQL file.** The organizer's mark is a new Trip Settings record, `roundsFinal` (by round slot, like `endedEarly`), saved through the normal settings save. Closing cards still out reuses `end_trip_round_early`, already in the database. So there is nothing for the owner to run.
+- **No separate trip or day mark.** The day is official when every round dated that day is; the trip when every round is. That is why adding a round opens the trip again by itself.
+- **The rule lives in `lib/platform/roundState/state.ts`:** `roundOfficial` (cards in AND the organizer's mark) and `finishStep` (round / day / trip, for the button's label). `roundFinished` (cards in) is unchanged and still moves players to their next round. Predict's only question, `loadRoundsFinished`, now answers "official".
+- **Old rounds keep their results:** a round whose cards were all in before 2026-12-31 counts as official without a mark.
+- **Decided matches in Predict:** closed for betting (🔒) but not paid until Finish Round (`hold` on the match market, `predictPools.ts`). Hole bets are untouched: each hole still settles when it is played.
+- **Paid stays paid:** a pick already paid is saved as paid in the wallet, so reopening a round never takes coins back.
+- **Notifications:** the last card tells the organizer and co-organizers "All cards are in for Round N" (`finishRound`); one reminder 30 minutes later (`finishRoundReminder`, the 5-minute timer); "Round N is final" / "The trip is final" now go out on Finish Round. Shared-ball rounds (Alternate Shot, Scramble, Chapman) now send the card-submitted news too, so the organizer hears about them.
+- **App:** `TripFinishBox` at the top of Home; the round gear's End Round Early is now the Finish button (with "Don't count it" kept); Reopen Round in Trip Settings, Scorecards; "Pays when the organizer finishes the round" on a waiting pick's slip.
+- **Server routes:** `scoring/round-control` gets `action: "finish"` and a GET (the rounds waiting); `scoring/organizer` refuses a hole change on a finished round ("Reopen it first").
+- **Tests:** `roundState/state.test.ts`, `roundState/finished.test.ts`, `notifications/finishRound.test.ts`, `predictBets.test.ts` (a decided match waits), `mobile/src/lib/finishRoundWords.test.ts`.
+- **Needs:** a website deploy and a new app build together. An older app build has no Finish button, so on it Predict would never pay.
+
+**Owner rule (2026-12-31):** a round, a day and the trip become official when the ORGANIZER finishes them, not by themselves. That one moment locks the round's cards and results and pays out Predict. Players: start a round and you have a scorecard; submit and it goes away.
+
+**Today (what changes):** a round counts as finished by itself when the last card is submitted (`lib/platform/roundState`). Predict match picks pay the moment a match is mathematically decided, from scores that may not be attested yet (`predictPools.ts`). The only organizer control is End Round Early. A trip ends by date only.
+
+**The flow**
+1. Players submit their cards as today. Results and boards keep showing live, as today.
+2. When the last card of a round comes in, the organizer and co-organizers get a notification and a box at the top of the trip's Home: "All cards are in" with one button.
+3. The button's label follows the schedule at that moment:
+   - **Finish Round** (more rounds that day)
+   - **Finish Round and Day** (the day's last round, or its only round)
+   - **Finish Round, Day and Trip** (the trip's last round)
+4. Tapping it asks once to confirm, then: the round is official, its cards and results are locked, and Predict pays everything that ends there (the round's match picks and round picks; the day's picks on "and Day"; the trip's picks on "and Trip").
+5. Because the label is worked out from the schedule each time, rounds can be added or taken away mid-trip and the right button still shows. Adding a round to a finished trip opens the trip again.
+
+**Owner decisions (2026-12-31)**
+- **Finishing with a card still out: allowed, with a warning.** The warning names who is still out. Their cards close as they stand (what End Round Early does today). This replaces End Round Early: it is the same button, shown in the round's gear before all cards are in. It also reaches an earlier day's round, which fixes the player stuck on "Submit Round N first" after a card was left open overnight.
+- **Starting the next round does not wait for the organizer.** A player must still submit their own card for the round they are in before starting the next one (the server already refuses with "Submit Round N first", and the phone only shows the round you are in).
+- **Fixing a hole after a round is finished: the organizer reopens the round first** (Trip Settings, Scorecards), fixes it, and finishes it again. Predict picks already paid stay as paid.
+
+**Predict**
+- Nothing pays before the organizer finishes. A match that is decided on the course shows its result on the boards right away, but its picks stay "waiting for the organizer" until Finish Round.
+- Unchanged, and worth knowing: a round finished with holes missing (a card closed as it stands) does not pay its round-total picks, because Predict will not pay from golf that was not played. Match picks for matches that were decided still pay.
+
+**What gets built**
+- **SQL** (`supabase/golf_trip_finish_round.sql`, new, safe to run twice): a "finished" stamp on each trip round and on the trip (when, by whom); `finish_trip_round` (organizer or co-organizer only; closes open cards the way `end_trip_round_early` does, then stamps the round, and the trip when asked); `reopen_trip_round` (clears the stamp); organizer hole edits refused on a finished round.
+- **Server** (`lib/platform/roundState`, `predictBets.ts`, `predictPools.ts`, the scorekeeping and round routes): "finished" for a real trip means the organizer's stamp; match pools wait for it; the round-final and Day Winner notifications fire on it; a notification to the organizer when the last card is in, and one reminder 30 minutes later if still not finished.
+- **App** (`mobile/`): the "All cards are in" box and button on trip Home; the same button in the round's gear in place of End Round Early; the warning sheet; Reopen Round in Trip Settings, Scorecards; a "waiting for the organizer" line on unpaid Predict picks.
+- **Until the SQL is run:** everything behaves as today.
+
+**Risks**
+- If the organizer forgets, Predict does not pay and the round is never marked Final. Hence the notification, the reminder, and co-organizers being able to do it.
+- It changes when Predict pays, so it is built first and tested with two phones on a test trip before the Maroon Masters (code allowed through Jan 3).
+
+**Done looks like:** tests for the button label (one round a day, two a day, last round, a round added, a round removed); a decided match does not pay until Finish; Finish pays round, day and trip picks at the right step; finishing with a card out closes it and unblocks that player's next round; a finished round refuses a hole edit until reopened; a paid pick stays paid after a reopen; a trip without the SQL behaves as before; app and server type checks clean; a two-phone run on a test trip.
+
+## Audit fixes before the Maroon Masters (owner 2026-12-31) — DRAFT, waiting for approval, nothing built
+
+**Side:** App + Server (no SQL).
+
+Built after the Finish Round work above, in this order.
+
+1. **Lock screen after the morning round.** After you submit round 1 on a two-round day, the Live Activity shows your result and the afternoon tee time, not a countdown to the morning tee time that has passed (`lib/notifications/myLiveRound.ts`).
+2. **Shared-ball notifications.** Alternate Shot, Scramble and Chapman rounds send the same notifications as own-ball rounds: side submitted, group done, friend finished, Big Moments. They name the side ("Cade & Sam"), since there is no single player's score (`ball-submit` and `ball-scores` in the scorekeeping route).
+3. **Skins stay with their round.** Skins are worked out for every played round from its saved scores, so an earlier round's skins still show in Games on that round's sheet and count in the totals (`lib/platform/tripSkins.ts`).
+4. **Home keeps time.** The trip Home's clock ticks, so the round box moves on after a round (morning result, then the afternoon round, then tomorrow) without closing and opening the trip (`mobile/src/app/trips/[id].tsx`).
+
+**Done looks like:** a test for each (morning submit then afternoon state; shared-ball submit sends each notification once; skins for round 1 while the page is on round 3; Home box at 12:15, 1:30 and the next morning); type checks clean.
+
+## Full-trip rehearsal: 12 new testers play the whole Maroon Masters (owner 2026-12-31) — DRAFT, waiting for approval, nothing built
+
+**Side:** Server (a test script on this computer; no app screens, no website pages, no SQL for the owner to run).
+
+**Owner ask:** "Take the Maroon Masters setup and run through it like it were its own thing. Make 12 testers, one the organizer: joining the app, creating the trip, joining, playing and finishing the whole thing, as if there were 12 new users." Owner chose to run it in BOTH places: the practice copy on this computer, then the live site.
+
+**What it is:** one script, `scripts/test-players/full-trip.ts`, next to the existing test players. It acts as 12 people through the same routes the app calls, signed in as each of them (the way `scripts/test-players/common.ts` already does). The same script runs against either place; only "where" changes.
+
+**The run, in order**
+1. **12 new accounts** (Tester 1 … Tester 12, @tester01 … @tester12, a spread of handicaps). Each walks the app's own sign-up steps: start, birthday, name and username, terms, finish.
+2. **Tester 1 creates the trip** with the Maroon Masters settings: 12 players, 2 teams, 8 rounds over 4 days (two a day), every round Attesting, Hole 1, Gross match play, 1 point a match, no Nassau, rounds 2 and 4 Alternate Shot, skins on (gross), tie-break retain. The settings are copied from the real trip by reading it (read only; the real trip is never written to).
+3. **The other 11 join** with the trip's join link.
+4. **Teams and matches:** team draft, captains, then match selection for each round.
+5. **All 8 rounds:** each group starts, every hole is scored, every tester attests the golfer they mark, every card is submitted. Scores are fixed in advance (not random) so the right answer is known.
+6. **One awkward moment per kind**, because the easy path is not where trips break: one attest disagreement that gets corrected, one organizer hole edit after a card is in, one score refused on an Alternate Shot round.
+7. **Checks after every round and at the end:** each match result, team points, the individual board, skins, the day winner and the trip result are compared with answers worked out separately from the same fixed scores.
+8. **Report:** a plain list of every step, passed or broken, with what the server said. Saved to `out/full-trip-rehearsal-<date>.md`.
+9. **Cleanup:** the trip is deleted and the 12 accounts are deleted. On the live site this is its own command, so the owner can look at the finished trip on a phone first.
+
+**Place 1: the practice copy (first)**
+- The website runs on this computer against the practice database (the one the simulator and the database tests use). Nothing reaches the live site.
+- Work needed: the practice database today loads the Play files but not the whole chain of trip files (scoring, attesting, shared ball, team draft, match selection, pars, skins). The script's setup loads them in order. Any file the practice database cannot load is reported, not skipped quietly.
+- Can be run again after every fix, in minutes.
+
+**Place 2: the live site (after Place 1 is green)**
+- 12 real accounts on the live site and one private trip named "ZZ Rehearsal (test)". The real Maroon Masters trip and real players are never touched.
+- Accounts are made already confirmed, as the existing test players are, so no emails go to made-up addresses. This is the one sign-up step not covered: clicking the link in the confirmation email.
+- The owner can open the trip on a phone while it runs (Tester 1 adds the owner as a co-organizer if wanted).
+- Run once, with the owner's go-ahead on the day. Cleanup afterwards, and the report lists anything left behind.
+
+**Not covered (needs real phones)**
+- Tapping the app's screens, how anything looks, Apple and Google sign-in, push notifications, Live Activities, no-signal scoring.
+- Organizer "Finish Round": not built yet (draft above). A round is finished when its last card is in, as today. When Finish Round is built, the script gains that step.
+
+**To find out first (before the rest is built)**
+- Whether a round can be started before its calendar date. If not, the test trip's dates are set so each day's rounds are playable, and the report says so.
+- Whether the test trip's rounds would show anywhere public on the live site (Daily Leaderboard, feed, friends' live rounds, HQ numbers). If they would, the testers are kept out of those before the live run.
+- Whether making an account sends a welcome email. If it does, the testers are kept off the email list.
+- Predict: whether the real trip has it on. If yes, each tester makes two picks and the payouts are checked; if no, it is left out.
+
+**Risks**
+- Live run: test data on the live site five days before the real trip. Kept small by the private trip, the separate accounts, and cleanup with a report.
+- The practice copy is built from the SQL files in `supabase/`. If the live database differs from those files, only the live run shows it. That is why both are run.
+- The run will likely find real bugs. Each is reported; none is fixed without the owner's say (code changes are allowed through Jan 3).
+
+**Done looks like:** the script runs start to finish on the practice copy with every check green or every failure explained; the same script runs on the live site once; the report is saved; cleanup leaves no tester accounts, trip, scores or picks behind (checked by counting them); the existing test players (@test01–@test11) and their control page still work.

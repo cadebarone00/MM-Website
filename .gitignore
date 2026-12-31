@@ -72,3 +72,4 @@ next-env.d.ts
 
 # Test players tool: test account logins (scripts/test-players/README.md)
 scripts/test-players/*.local.json
+/.next-sim-rehearsal/

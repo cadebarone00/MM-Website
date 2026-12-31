@@ -8,6 +8,7 @@ import { notifyRoundChanged } from "@/lib/platform/tripLiveSignal";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { getGolfTripForProfile } from "@/lib/platform/golfTripsServer";
 import { getTripScorekeeping, sharedBallReady, tripSharedBall } from "@/lib/platform/tripScorekeepingServer";
+import { loadRoundStamped } from "@/lib/platform/roundState/server";
 
 const headers = { "Cache-Control": "no-store" };
 
@@ -27,6 +28,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
     const parsed = organizerHoleEditFromBody(await request.json().catch(() => null));
     if (!parsed.ok) return NextResponse.json({ ok: false, error: parsed.error }, { status: 400, headers });
     const e = parsed.edit;
+    // Golf context (owner 2026-12-31): a round the organizer finished is locked. To fix a hole they reopen it first
+    // (Trip Settings, Scorecards), fix it, and finish it again.
+    const finished = await finishedRoundOf(tripId, e.groupId);
+    if (finished !== null) return NextResponse.json({ ok: false, error: `Round ${finished} is finished. Reopen it first, then change the score.`, code: "finished" }, { status: 409, headers });
     // A shared ball (Alternate Shot, Scramble, Chapman): the change goes on every partner's card.
     const side = await ballSideOf(current, tripId, e.groupId, e.golferProfileId);
     const { data, error } = side ? await createSupabaseServiceRoleClient().rpc("organizer_set_trip_ball_hole", {
@@ -47,6 +52,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
     console.error("Organizer score change failed:", error instanceof Error ? error.message : error);
     return NextResponse.json({ ok: false, error: "Couldn't save the change. Try again." }, { status: 503, headers });
   }
+}
+
+/** The group's round number when the organizer has finished that round; null = not finished (or not found: the save answers that). */
+async function finishedRoundOf(tripId: string, groupId: string): Promise<number | null> {
+  const db = createSupabaseServiceRoleClient();
+  const group = await db.from("scoring_groups").select("golf_trip_round_id").eq("id", groupId).eq("golf_trip_id", tripId).maybeSingle();
+  const roundId = (group.data as { golf_trip_round_id: string | null } | null)?.golf_trip_round_id;
+  if (!roundId) return null;
+  const round = await db.from("golf_trip_rounds").select("round_number").eq("id", roundId).maybeSingle();
+  const number = (round.data as { round_number: number } | null)?.round_number;
+  return typeof number === "number" && await loadRoundStamped(tripId, number) ? number : null;
 }
 
 /** The side sharing a ball that this golfer is on, or null when they play their own. */

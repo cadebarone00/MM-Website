@@ -77,6 +77,8 @@ import { tripModForCode } from "@/lib/platform/tripMods";
 import { useInviteLink, useTripMomentum, useTripPage } from "~/lib/tripPage.ts";
 import { pageMaroonMod } from "~/lib/tripPageRules.ts";
 import { TripHandoffBox } from "~/components/trips/TripHandoffBox.tsx";
+import { TripFinishBox } from "~/components/trips/TripFinishBox.tsx";
+import { useFinishQueue } from "~/lib/finishRound.ts";
 import { useTripPlans } from "~/lib/useTripPlans.ts";
 import { TeamDragArea, TeamDragScrollView } from "~/components/trips/TeamDrag.tsx";
 import { editTeam, lockTeams, placeOnTeam } from "~/lib/placeOnTeam.ts";
@@ -317,6 +319,14 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
   // Today's round as the server loaded it (the organizer may not be playing it): Live Round settings + "Play suspended".
   const todayScoring = live?.scoring?.scoring ?? null;
   const runsRounds = !!live && (live.viewer.isOrganizer || coOrganizers.includes(live.savedTrip.members.find((member) => member.profileId === live.viewer.profileId)?.id ?? ""));
+  // Finish Round (owner 2026-12-31): the rounds waiting for the organizer to make them official. Read again when a card
+  // goes in on today's round, or a round is finished or reopened; otherwise at most once a minute.
+  const finishStamp = runsRounds && live ? JSON.stringify([todayScoring?.roundNumber ?? null, todayScoring?.turnedOnAt ?? null,
+    todayScoring?.groups.flatMap((g) => g.players.map((p) => (p.submittedAt ? 1 : 0))) ?? [], live.setupSnapshot.values.roundsFinal ?? null]) : "";
+  const finishQueue = useFinishQueue(id, runsRounds && !retired, finishStamp, live);
+  // On Home: every round whose cards are all in, and a round with a card still out when it isn't the one being played
+  // now (that one is finished from its gear).
+  const finishRounds = finishQueue.rounds.filter((r) => !r.waiting.length || r.roundNumber !== todayScoring?.roundNumber);
   // The live scoring pull-up sits over the bottom of Home / Golf: the page ends just above it so every tab scrolls fully into view.
   const insets = useSafeAreaInsets();
   // Owner 2026-12-20: on every tab (Home, Golf, Venue, Itinerary) once my round has started.
@@ -464,6 +474,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
         <TeamDragArea><TeamDragScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll} onScroll={collapse.onScroll} scrollEventThrottle={16} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void reload(true)} tintColor={colors.goldBright} />}>
           <>{/* Asked to take over (Penalty Area, owner 2026-12-24). */}
           {live?.handoff && <TripHandoffBox tripId={id} fromName={live.handoff.fromName} onAnswered={() => void reload(true)} />}
+          <TripFinishBox tripId={id} rounds={finishRounds} onFinished={() => { finishQueue.refresh(); void reload(true); }} />
           <TripHome profileIdOf={(name) => live?.savedTrip.members.find((m) => m.displayName === name && m.invitationStatus === "accepted")?.profileId ?? null} view={view} invite={invite} setup={live?.setupSnapshot.values as Record<string, unknown> | undefined} basis={live?.setupSnapshot.basis} playerStats={live?.setupSnapshot.values.playerStats !== false} tripStats={tripStats}
             onOpenItinerary={() => setTab("Itinerary")}
             onOpenFlights={() => setFlightsOpen(true)} onSettings={settings} onMatchSettings={matchSettings}
@@ -474,7 +485,8 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
             startRound={startView?.round ?? null} startRoundReady={!!startView?.ready && (startView.turnedOn || runsRounds) && !myGroupStarted} onStartRound={startView ? () => setStartOpen(true) : undefined}
             suspended={todayScoring?.delay ? delayLabel(todayScoring.delay) : null}
             liveSettings={runsRounds && todayScoring && !(todayScoring.groups.length > 0 && todayScoring.groups.every((g) => g.players.every((p) => !!p.submittedAt)))
-              ? <LiveRoundSettings tripId={id} round={todayScoring.roundNumber} delay={todayScoring.delay ?? null} onChanged={() => void reload(true)}
+              ? <LiveRoundSettings tripId={id} round={todayScoring.roundNumber} delay={todayScoring.delay ?? null} onChanged={() => { finishQueue.refresh(); void reload(true); }}
+                finish={finishQueue.rounds.find((r) => r.roundNumber === todayScoring.roundNumber) ?? null}
                 slotKey={tripSchedule(live!.setupSnapshot.values as Record<string, unknown>, live!.setupSnapshot.basis).slots.find((slot) => slot.number === todayScoring.roundNumber)?.key ?? null}
                 onOpenSchedule={() => setMenuArea("schedule")} started={todayScoring.turnedOnAt !== null}
                 turnOnNext={todayScoring.turnedOnAt ? nextRoundToTurnOn(live!.savedTrip.rounds, todayScoring.roundNumber) : null} /> : null}

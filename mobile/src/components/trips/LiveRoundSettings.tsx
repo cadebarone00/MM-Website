@@ -6,15 +6,18 @@ import { delayLabel, type RoundDelay } from "@/lib/platform/tripScoring";
 import { apiRaw } from "~/lib/api.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { showToast } from "~/components/Toast.tsx";
+import { finishButtonLabel, finishRound, finishWarning, type FinishItem } from "~/lib/finishRound.ts";
 
 /**
  * Live Round settings (project_specs.md "Round Moments" -> Step 5a/5b, owner 2026-12-16/17; a gear in Home's Round box
  * since 2026-12-20): only for the organizer and co-organizers, while their round is turned on. Rain / Frost / Other delay
- * (type a reason), or Resume Play while one is on; End round early (Count it as is / Don't count it / Cancel) and Restart
+ * (type a reason), or Resume Play while one is on; Finish Round (owner 2026-12-31: it took End Round Early's place. The
+ * round becomes official, any card still out closes as it stands; or Don't count it / Cancel) and Restart
  * round (Restart the round / Delete completely, each with "Are you sure?"). Tee times don't move; scores can still go in.
  */
-export function LiveRoundSettings({ tripId, round, delay, onChanged, slotKey = null, onOpenSchedule, started = true, turnOnNext = null }: {
+export function LiveRoundSettings({ tripId, round, delay, onChanged, slotKey = null, onOpenSchedule, started = true, turnOnNext = null, finish = null }: {
   tripId: string; round: number; delay: RoundDelay | null; onChanged: () => void;
+  /** This round as it waits for the organizer's Finish Round: what finishing it finishes and whose card is still out. Null = not known yet (the old End Round Early is offered). */ finish?: FinishItem | null;
   /** Two rounds in one day (owner 2026-12-24): today's next round, not turned on yet. The organizer can turn it on while
    *  still playing this one; players get it once their own card for this round is in. Null = none. */ turnOnNext?: number | null;
   /** The round has been started (owner 2026-12-21: the gear shows all round day; before the start only the delays). */ started?: boolean;
@@ -63,6 +66,14 @@ export function LiveRoundSettings({ tripId, round, delay, onChanged, slotKey = n
     { text: "Don't count it", style: "destructive", onPress: () => void (async () => { setBusy("end"); const ok = await setFlag("compRounds", false); setBusy(null); if (ok) onChanged(); })() },
     { text: "Cancel", style: "cancel" },
   ]);
+  /** Finish Round (owner 2026-12-31): official from here; a card still out closes as it stands, after a warning naming who. */
+  const finishNow = (item: FinishItem) => Alert.alert(`${finishButtonLabel(item.step)}?`, `${finishWarning(round, item.step, item.waiting)}
+
+Don't count it: the round leaves the competition; scores stay for stats.`, [
+    { text: finishButtonLabel(item.step), onPress: () => void (async () => { setBusy("end"); const problem = await finishRound(tripId, item); setBusy(null); if (problem) showToast(problem); onChanged(); })() },
+    { text: "Don't count it", style: "destructive", onPress: () => void (async () => { setBusy("end"); const ok = await setFlag("compRounds", false); setBusy(null); if (ok) onChanged(); })() },
+    { text: "Cancel", style: "cancel" },
+  ]);
   const restart = () => Alert.alert(`Restart Round ${round}?`, "Restart the round: scores are cleared and it goes back to not live (tee times and settings stay).\n\nDelete completely: cleared, then removed from the schedule.", [
     { text: "Restart the round", onPress: () => Alert.alert("Are you sure?", `Every score in Round ${round} will be cleared. This can't be undone.`, [
       { text: "Cancel", style: "cancel" },
@@ -90,7 +101,7 @@ export function LiveRoundSettings({ tripId, round, delay, onChanged, slotKey = n
       { text: "Other Delay", onPress: other },
     ]),
     ...(turnOnNext ? [{ text: `Turn On Round ${turnOnNext}`, onPress: () => void turnOn(turnOnNext) }] : []),
-    ...(started && slotKey ? [{ text: "End Round Early", onPress: endEarly }] : []),
+    ...(started && finish ? [{ text: finishButtonLabel(finish.step), onPress: () => finishNow(finish) }] : started && slotKey ? [{ text: "End Round Early", onPress: endEarly }] : []),
     ...(started ? [{ text: "Restart Round", style: "destructive" as const, onPress: restart }] : []),
     { text: "Cancel", style: "cancel" as const },
   ]);

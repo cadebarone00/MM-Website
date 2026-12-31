@@ -1,0 +1,72 @@
+/**
+ * Full-trip rehearsal (project_specs.md "Full-trip rehearsal", owner 2026-12-31): every supabase/*.sql file, in an order
+ * the practice database loads cleanly. The first 51 are the test fake's own list; the rest are in the order the files
+ * were first added to GitHub (the order the owner ran them), with a few moved because they need a newer file
+ * (and golf_trip_group_initialization.sql before golf_trip_start_round.sql, the order the database tests use).
+ * Left out on purpose: *_rollback.sql, *_proposal.sql and *_cron.sql (they undo things or need a scheduler the practice
+ * database does not have). practice.ts loads any NEW supabase/*.sql file that is not listed here after these, and says so.
+ */
+export const PRACTICE_CHAIN: string[] = [
+  "schema.sql", "career_live_archive.sql", "course_library_location.sql", "course_library_tee_setups.sql",
+  "archived_handicap_tees.sql", "live_match_publication.sql", "live_hole_submissions.sql", "hole_shot_directions.sql",
+  "hole_shot_directions_penalty.sql", "round_format_setups.sql", "scoring_reliability.sql", "live_round_submission.sql",
+  "broadcast_countdown.sql", "broadcast_player_video.sql", "hole_in_one_future.sql", "low_individual_future.sql",
+  "player_birdies_future.sql", "player_doubles_future.sql", "player_slots_email.sql", "player_slots_full_name.sql",
+  "player_slots_password_created.sql", "refund_unsettleable_mm_coin_bets.sql", "season_calendar.sql", "session_count_lock.sql",
+  "session_tee_times.sql", "team_winner_future.sql", "total_birdies_future.sql", "tournament_timezone.sql",
+  "website_section_settings.sql", "team_winner_auto_pricing.sql", "platform_foundation.sql", "platform_editions.sql",
+  "platform_create_tournament.sql", "platform_dashboard.sql", "platform_public_site.sql", "platform_access_requests.sql",
+  "platform_past_editions.sql", "platform_active_editions.sql", "platform_activity.sql", "golf_trips.sql",
+  "golf_trip_setup.sql", "golf_trip_flights.sql", "profile_identity.sql", "player_rounds.sql",
+  "golf_trip_invitations.sql", "tournament_player_identity.sql", "platform_next_edition.sql", "profile_read_model.sql",
+  "profile_v1.sql", "legacy_round_import.sql", "historical_import.sql", "maroon_theme_colors.sql",
+  "golf_course_data.sql", "golf_trip_scoring.sql", "golf_trip_scoring_offline.sql", "golf_trip_scoring_realtime.sql",
+  "golf_trip_scoring_submission.sql", "golf_trip_momentum.sql", "golf_trip_scoring_corrections.sql", "golf_trip_scoring_fix_groups.sql",
+  "shared_rounds.sql", "profile_photos.sql", "profile_initialization.sql", "highlights_config.sql",
+  "account_deletion.sql", "golf_trip_games.sql", "golf_trip_round_pars.sql", "tournament_codes.sql",
+  "watch_codes.sql", "tournament_tee_sheets.sql", "tournament_cuts.sql", "tournament_public.sql",
+  "tournament_documents.sql", "tournament_attests.sql", "tournament_invites.sql", "tournament_delete.sql",
+  "profile_friends.sql", "golf_trip_score_overrides.sql", "account_activation.sql", "account_activation_enforcement.sql",
+  "auth_code_attempts.sql", "signup_gate.sql", "ribbon_content.sql", "signup_gate_birthday_after.sql",
+  "golf_trip_join_links.sql", "venue_places.sql", "golf_trip_import.sql", "golf_trip_import_edits.sql",
+  "golf_trip_team_draft.sql", "golf_trip_details.sql", "golf_trip_match_selection.sql", "join_codes.sql",
+  "leagues.sql", "profile_edit_v2.sql", "profile_socials.sql", "profile_preferences.sql",
+  "profile_suggestions.sql", "rounds_everywhere.sql", "shared_round_scorekeeper.sql", "course_eagle_pointe.sql",
+  "golf_course_api_provider.sql", "shared_round_delete.sql", "course_library_new_courses.sql", "push_devices.sql",
+  "golf_trip_par3_fairway.sql", "golf_trip_predict_books.sql", "push_reminders.sql", "app_announcements.sql",
+  "app_feedback.sql", "golf_presets.sql", "golf_trip_card_odds.sql", "scoring_profile_atomic.sql",
+  "league_score_operations.sql", "golf_trip_group_initialization.sql", "golf_trip_start_round.sql", "golf_trip_attester_assignments.sql", 
+  "golf_trip_score_consistency.sql", "signup_testers_any_email.sql", "live_activity_push.sql", "golf_trip_regroup.sql",
+  "golf_trip_setup_round_edits.sql", "golf_trip_attestation_reader.sql", "golf_trip_attestation_setting.sql", "golf_trip_optional_attestation_submission.sql",
+  "venue_place_savers.sql", "tournament_atomic_attestation.sql", "tournament_atomic_submission.sql", "tournament_score_locks.sql",
+  "shared_round_one_live.sql", "shared_round_own_scores.sql", "tournament_field_lock.sql", "tournament_attestation_setting.sql",
+  "app_feed_posts.sql", "golf_trip_organizer_score_edits.sql", "round_game_money.sql", "event_friend_invites.sql",
+  "leave_league.sql", "leave_tourney.sql", "direct_messages.sql", "player_round_owner_edits.sql",
+  "golf_trip_games_config.sql", "player_rounds_totals_count.sql", "golf_trip_predict_candles.sql", "golf_trip_codes.sql",
+  "golf_trip_match_selection_boxes.sql", "golf_trip_shared_plans.sql", "invites_cleanup.sql", "friend_live_rounds.sql",
+  "golf_trip_co_organizers.sql", "golf_trip_co_captains.sql", "golf_trip_invite_users.sql", "player_round_score_type.sql",
+  "live_round_engagement.sql", "round_posts.sql", "shared_round_attest.sql", "qr_invites.sql",
+  "golf_trip_predict_odds.sql", "predict_notifications.sql", "golf_trip_predict_refresh.sql", "notification_levels.sql",
+  "board_ad_schedule.sql", "live_round_settings.sql", "imported_trip_player_links.sql", "player_round_stat_edits.sql",
+  "play_live_activity_tokens.sql", "profile_golf_bags.sql", "launch_interest.sql", "drill_sessions.sql",
+  "play_round_lobbies.sql", "welcome_email.sql", "app_feed_builder.sql", "scheduled_play_rounds.sql",
+  "drill_session_difficulty.sql", "testimonials.sql", "imported_trip_claims.sql", "testimonial_asks.sql",
+  "app_feed_sponsored.sql", "imported_round_appeals.sql", "team_draft_reset.sql", "match_selection_captain_start.sql",
+  "golf_trip_co_organizer_schedule.sql", "golf_trip_invite_link_member_visibility.sql", "live_follows.sql", "public_read_model_postverify.sql",
+  "public_read_model_preflight.sql", "golf_trip_predict_refresh_spacing.sql", "golf_trip_side_distances.sql", "golf_course_sketches.sql",
+  "golf_trip_predict_round_bonus.sql", "balata_hq_phase2.sql", "golf_trip_round_moments.sql", "course_map_features.sql",
+  "golf_destinations.sql", "launch_interest_marketing.sql", "golf_trip_round_delays.sql", "golf_trip_round_restart.sql",
+  "golf_trip_withdrawals.sql", "locations.sql", "scaling_indexes.sql", "golf_trip_press.sql",
+  "golf_trip_tee_changes.sql", "golf_trip_co_organizer_powers.sql", "round_hole_markers.sql", "course_gps_scoring_ready.sql",
+  "course_tournament_setups.sql", "round_hole_shots.sql", "email_welcome_series.sql", "live_round_comment_moments.sql",
+  "course_sponsors.sql", "gps_sim_rounds.sql", "golf_trip_round_delays_before_start.sql", "golf_trip_predict_against_windows.sql",
+  "account_bans.sql", "app_releases.sql", "signup_gate_apple_google.sql", "color_scheme_balata_default.sql",
+  "trip_folders.sql", "round_follows_likes.sql", "golf_trip_import_round_edits.sql", "course_map_history_retention.sql",
+  "predict_candle_retention.sql", "predict_latest_real_prices.sql", "season_calendar_retire.sql", "round_alerts.sql",
+  "round_digest.sql", "send_round_in_app.sql", "trip_handoff.sql", "balata_live_visibility.sql", "balata_live_directory.sql", "balata_live_leagues.sql", "golf_trip_submit_both_green.sql",
+  "fix_imported_trip_stats_2026_12_30.sql", "golf_trip_scorekeeper.sql", "golf_trip_shared_ball.sql", "scored_round_appeals.sql",
+  "tournament_scorekeeper.sql", "golf_trip_shared_ball_fixes.sql", "csuite_core.sql",
+];
+
+/** Files the practice database never loads. */
+export const PRACTICE_SKIP = /rollback|proposal|_cron.sql$/;

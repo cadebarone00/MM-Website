@@ -29,16 +29,22 @@ export const MIGRATIONS = [
 const IDENT = /^[a-z_][a-z0-9_]*$/;
 const PG_STATUS = { "42501": 403, "23505": 409, "23503": 409, "PGRST116": 406 };
 
-export async function startFakeSupabase({ port, root = "supabase", migrations = MIGRATIONS, loadDataDir, onCall } = {}) {
+// `extensions` (PGlite extensions, e.g. pgcrypto) and `setupSql` (run before the migrations) are only passed by the
+// full-trip rehearsal (scripts/test-players/practice.ts), which loads every supabase/*.sql file; the defaults are unchanged.
+// `userClaims: true` runs each call as the signed-in user it came from (request.jwt.claim.sub), the way Supabase does, so
+// database functions that ask "who is calling?" (auth.uid()) work; the caller's setupSql must define auth.uid() to read it.
+export async function startFakeSupabase({ port, root = "supabase", migrations = MIGRATIONS, loadDataDir, onCall, extensions, setupSql, userClaims = false } = {}) {
   // A restored data directory already holds the roles, schemas and every migration.
-  const db = loadDataDir ? new PGlite({ loadDataDir }) : new PGlite();
+  const db = new PGlite({ ...(loadDataDir ? { loadDataDir } : {}), ...(extensions ? { extensions } : {}) });
   if (!loadDataDir) {
     await db.exec(`create role anon; create role authenticated; create role service_role;
       create schema auth; create table auth.users(id uuid primary key, email text, encrypted_password text);
       create function auth.uid() returns uuid language sql as $$select null::uuid$$;
       create schema storage; create table storage.buckets(id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
       create publication supabase_realtime;`);
-    for (const file of migrations) await db.exec(readFileSync(`${root}/${file}`, "utf8"));
+    if (setupSql) await db.exec(setupSql);
+    // Some files were saved with an invisible first character (a "BOM"), which Postgres refuses.
+    for (const file of migrations) await db.exec(readFileSync(`${root}/${file}`, "utf8").replace(/^﻿/, ""));
   }
 
   const tokens = new Map(); // access token -> user
@@ -63,6 +69,13 @@ export async function startFakeSupabase({ port, root = "supabase", migrations = 
       tokens.set(`test-token-${id}`, { id, email, aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() });
     }
   }
+
+  /** Runs `work` with the caller's user id set for the database (only when userClaims is on). */
+  const asCaller = (req, work) => {
+    if (!userClaims) return work(db);
+    const sub = tokens.get((req.headers.authorization ?? "").replace(/^Bearer /, ""))?.id ?? "";
+    return db.transaction(async (tx) => { await tx.query("select set_config('request.jwt.claim.sub', $1, true)", [sub]); return work(tx); });
+  };
 
   const send = (res, status, body, headers = {}) => {
     res.fakeStatus = status;
@@ -202,7 +215,7 @@ export async function startFakeSupabase({ port, root = "supabase", migrations = 
     const range = req.headers.range?.match(/^(\d+)-(\d+)$/);
     if (range) { offset = Number(range[1]); limit = Number(range[2]) - Number(range[1]) + 1; }
     const whereSql = where.length ? ` where ${where.join(" and ")}` : "";
-    const result = await db.query(`select ${columns} from public."${table}"${whereSql}${order}${limit !== null ? ` limit ${limit}` : ""}${offset !== null ? ` offset ${offset}` : ""}`, params);
+    const result = await asCaller(req, (q) => q.query(`select ${columns} from public."${table}"${whereSql}${order}${limit !== null ? ` limit ${limit}` : ""}${offset !== null ? ` offset ${offset}` : ""}`, params));
     const headers = {};
     if (/count=exact/.test(req.headers.prefer ?? "")) {
       const total = (await db.query(`select count(*)::int n from public."${table}"${whereSql}`, params)).rows[0].n;
@@ -248,7 +261,7 @@ export async function startFakeSupabase({ port, root = "supabase", migrations = 
     });
     const call = `select public."${fn}"(${names.map((name, i) => `"${name}" => $${i + 1}`).join(", ")}) as result`;
     try {
-      const result = await db.query(call, values);
+      const result = await asCaller(req, (q) => q.query(call, values));
       return send(res, 200, result.rows[0]?.result ?? null);
     } catch (error) {
       return pgError(res, error);
@@ -277,6 +290,13 @@ export async function startFakeSupabase({ port, root = "supabase", migrations = 
           const user = tokens.get(token);
           return user ? send(res, 200, user) : send(res, 401, { code: 401, msg: "invalid token" });
         }
+        // The server's "is this email confirmed?" lookup (rehearsal only: needs the extra auth.users columns from setupSql).
+        const adminUser = userClaims && req.method === "GET" && url.pathname.match(/^\/auth\/v1\/admin\/users\/([0-9a-f-]{36})$/);
+        if (adminUser) {
+          kind = "auth"; name = "GET /auth/v1/admin/users/:id";
+          const row = (await db.query("select id, email, email_confirmed_at, confirmed_at, created_at, raw_user_meta_data as user_metadata from auth.users where id = $1", [adminUser[1]])).rows[0];
+          return row ? send(res, 200, { ...row, aud: "authenticated", role: "authenticated", app_metadata: {} }) : send(res, 404, { code: 404, msg: "User not found" });
+        }
         const rpc = url.pathname.match(/^\/rest\/v1\/rpc\/([^/]+)$/);
         if (rpc) { kind = "rpc"; name = rpc[1]; return await handleRpc(req, res, rpc[1], body); }
         const table = url.pathname.match(/^\/rest\/v1\/([a-z_][a-z0-9_]*)$/);
@@ -298,6 +318,10 @@ export async function startFakeSupabase({ port, root = "supabase", migrations = 
     dump: () => db.dumpDataDir(),
     restoreTokens,
     addUser,
+    /** A login for a user already in auth.users, under a token the caller chose (the rehearsal's app-style tokens). */
+    addToken(token, { id, email }) {
+      tokens.set(token, { id, email, aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() });
+    },
     unsupported,
     /** Cookie that makes the app treat the browser as this user. */
     sessionCookie(user) {

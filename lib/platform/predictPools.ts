@@ -21,13 +21,16 @@ export function poolsFor(market: Market): Pool[] {
   if (market.kind === "statLines" && market.done) return pools.map((p) => (p.locked ? p : { ...p, done: true }));
   if (market.done) return pools.map((p) => ({ ...p, done: true }));
   // A decided match settles on its own (owner 2026-12-21): its winner, margin and Ends By pools, not its team-score lines.
+  // On a real trip that waits for the organizer's Finish Round (`hold`, owner 2026-12-31).
   if (market.kind === "matches") return pools.map((p) => {
     // The winner pool once it's certain; a margin / Ends By line once its answer is certain (a blank partner card can
     // leave how much, or how soon, still open).
     const m = market.matches[Number(p.key.split(":")[2])];
     if (!m?.decided || /:t[01]:/.test(p.key)) return p;
     const line = p.key.split(":").length > 3; // bet:round:match is the winner pool; :m… / :e… are lines
-    return !line || m.complete || p.chances[0] === 0 || p.chances[0] === 1 ? { ...p, done: true } : p;
+    if (line && !m.complete && p.chances[0] !== 0 && p.chances[0] !== 1) return p;
+    // Until the organizer finishes the round (owner 2026-12-31) a decided match is closed for betting, not paid.
+    return market.hold ? { ...p, locked: true } : { ...p, done: true };
   });
   return pools;
 }

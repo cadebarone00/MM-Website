@@ -11,6 +11,7 @@ export type FakeSupabase = {
   dump(): ReturnType<PGlite["dumpDataDir"]>;
   restoreTokens(): Promise<void>;
   addUser(o: { name: string; platformRole?: string | null; approved?: boolean; isHost?: boolean }): Promise<FakeUser>;
+  addToken(token: string, user: { id: string; email: string }): void;
   unsupported: string[];
   sessionCookie(user: { token: string }): { name: string; value: string };
   close(): Promise<void>;
@@ -22,4 +23,8 @@ export function startFakeSupabase(options: {
   migrations?: string[];
   loadDataDir?: Blob | File;
   onCall?: (call: FakeCall) => void;
+  /** Full-trip rehearsal only (scripts/test-players/practice.ts). */
+  extensions?: Record<string, unknown>;
+  setupSql?: string;
+  userClaims?: boolean;
 }): Promise<FakeSupabase>;

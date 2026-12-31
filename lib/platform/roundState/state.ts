@@ -14,6 +14,8 @@
 export interface SeatFacts { id: string; startedAt: string | null; submittedAt: string | null }
 export interface RoundFacts {
   number: number; date: string | null; deleted?: boolean; endedEarly?: boolean;
+  /** The organizer pressed Finish Round (Trip Settings `roundsFinal`), and hasn't reopened it. */
+  official?: boolean;
   /** false = the round is played but is not part of the competition (Trip Settings); absent = it counts. */
   inCompetition?: boolean;
   /** Its scoring wasn't loaded, so nothing is known about its seats: asking about it throws (never a silent "not finished"). */
@@ -76,6 +78,32 @@ export function roundFinished(trip: TripFacts, round: number): boolean {
   if (!r) return false;
   const players = playersIn(trip, round);
   return !!r.endedEarly || (players.length > 0 && players.every(playerDone));
+}
+
+/**
+ * Golf context (owner 2026-12-31): a round, a day and the trip become OFFICIAL when the organizer finishes them, not by
+ * themselves. Finished (above) = the cards are in: it moves players on to the next round and never waits on anyone.
+ * Official = the organizer pressed Finish Round after that: it locks the round's results and is what Predict pays on.
+ * A round whose cards were all in before the rule existed stays official as it was, so old trips keep their results.
+ */
+export const ORGANIZER_FINISH_FROM = Date.parse("2026-12-31T00:00:00Z");
+export function roundOfficial(trip: TripFacts, round: number): boolean {
+  const r = live(trip, round);
+  if (!r || !roundFinished(trip, round)) return false;
+  if (r.official) return true;
+  const players = playersIn(trip, round);
+  return players.length > 0 && players.every((s) => s.submittedAt !== null && Date.parse(s.submittedAt) < ORGANIZER_FINISH_FROM);
+}
+
+/**
+ * What finishing this round also finishes (owner 2026-12-31): the day when every other round dated that day is
+ * official, the trip when every other round is. Worked out from the schedule as it is now, so a round added or taken
+ * away changes the answer by itself.
+ */
+export function finishStep(trip: TripFacts, round: number): "round" | "day" | "trip" {
+  const r = live(trip, round), others = counted(trip).filter((o) => o.number !== round);
+  if (others.every((o) => roundOfficial(trip, o.number))) return "trip";
+  return r?.date && others.filter((o) => o.date === r.date).every((o) => roundOfficial(trip, o.number)) ? "day" : "round";
 }
 
 /** That date's rounds, in round order. */

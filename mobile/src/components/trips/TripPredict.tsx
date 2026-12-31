@@ -858,6 +858,8 @@ export function TripPredict({ tripId, tripName, match, structure, off, sample = 
     ({ name: on ? pickName(on.pool, on.outcome) : p.pick ?? "Your pick", bet: on?.pool.title ?? `${BETS.find((b) => b.id === p.key.split(/[:@|]/)[0])?.title ?? "Bet"} (no price right now)`, price });
   const slipsOf = (list: ReturnType<typeof valued>): Slip[] => list.map((p) => ({
     id: p.legs ? p.key : `${p.index}`, index: p.index, at: p.at, paid: p.paid, payout: p.shares, value: p.settled?.pays ?? p.value, canSell: p.priced && p.value > 0 && ![p.on, ...(p.legsOn ?? [])].some((x) => x?.pool.locked && !x.pool.done), settled: p.settled,
+    // A decided match is closed, not paid, until the organizer finishes its round (owner 2026-12-31).
+    awaiting: !p.settled && [p.on, ...(p.legsOn ?? [])].some((x) => !!x && !!x.pool.locked && !x.pool.done && x.pool.key.startsWith("todayMatches")),
     lines: p.legs ? p.legs.map((l, i) => slipLine(l, p.legsOn?.[i] ?? null, l.price)) : [slipLine(p, p.on, p.shares > 0 ? p.paid / p.shares : 0)],
   }));
   const slipList = slipsOf(all);

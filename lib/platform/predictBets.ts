@@ -204,7 +204,7 @@ type MarketBody =
   | { bet: BetId; kind: "ladder"; lines: LadderLine[] }
   | { bet: BetId; kind: "spread"; teams: [string, string]; lines: { spread: number; chanceA: number }[]; defaultSpread: number }
   | { bet: BetId; kind: "yesNo"; chance: number }
-  | { bet: BetId; kind: "matches"; round: number; matches: TodayMatch[] }
+  | { bet: BetId; kind: "matches"; round: number; matches: TodayMatch[]; /** A real trip whose organizer has not finished this round yet (owner 2026-12-31): a decided match closes for betting but pays only on Finish Round. */ hold?: true }
   /** `round`: null = the whole trip. */
   | { bet: BetId; kind: "playerLines"; round: number | null; rows: PlayerLine[]; /** Shown to par (owner 2026-12-03): the par to take off each line. */ par?: number }
   /** `round`: null = the whole trip. */
@@ -1040,6 +1040,9 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
       : m.kind === "headToHead" ? done[m.scoreRound ?? m.round] : r === null ? tripDone || (m.kind === "yesNo" && m.chance === 1) : done[r];
     const current = spanRounds ? spanRounds.includes(today) : r === today;
     const dayDone = m.kind === "headToHead" && m.day !== undefined && (byDay.get(m.day) ?? []).every((x) => done[x]);
-    return { ...m, ...(current ? { current: true } : {}), ...(decided && !m.waiting ? { done: true } : {}), ...(m.kind === "headToHead" && tripDone ? { tripDone: true } : {}), ...(dayDone ? { dayDone: true } : {}) };
+    // Golf context (owner 2026-12-31): nothing for a round pays before the organizer finishes it, a match decided on the
+    // course included. `setup.finished` is that answer on a real trip; without it (the sample trip) matches settle as before.
+    const hold = m.kind === "matches" && !!setup.finished && setup.finished[m.round] !== true;
+    return { ...m, ...(hold ? { hold: true as const } : {}), ...(current ? { current: true } : {}), ...(decided && !m.waiting ? { done: true } : {}), ...(m.kind === "headToHead" && tripDone ? { tripDone: true } : {}), ...(dayDone ? { dayDone: true } : {}) };
   });
 }

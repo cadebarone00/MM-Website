@@ -408,6 +408,24 @@ test("Ends By (owner 2026-12-20): the favourite wins and it's over by hole N; de
   assert.ok(fresh.defaultEnd !== undefined);
 });
 
+test("on a real trip a decided match waits for the organizer's Finish Round (owner 2026-12-31): closed for betting, not paid", async () => {
+  const { poolsFor } = await import("./predictPools");
+  const holes = (over: number, n: number) => PAR.map((p, h) => (h < n ? p + over : null));
+  const live = { holes: { a: [[], holes(-1, 10)], b: [[], []], c: [[], holes(1, 10)], d: [[], holes(1, 10)] } };
+  const matchesOf = (finished: boolean[]) => priceTrip({ ...teamTrip, live, currentRound: 1, finished } as TripSetup, 400, 1)
+    .find((m) => m.bet === "todayMatches" && "round" in m && m.round === 1) as Extract<Market, { kind: "matches" }>;
+  // The match is won 10&8 on the course, but the organizer hasn't finished round 2.
+  const waiting = matchesOf([false, false]);
+  assert.ok(waiting.matches[0].decided && waiting.hold);
+  const winner = poolsFor(waiting).find((p) => p.key === "todayMatches:1:0")!;
+  assert.ok(!winner.done, "nothing is paid yet");
+  assert.ok(winner.locked, "and nobody can buy the sure thing meanwhile");
+  // Finish Round: the same match now settles the way it always has.
+  const official = matchesOf([false, true]);
+  assert.ok(!official.hold);
+  assert.ok(poolsFor(official).find((p) => p.key === "todayMatches:1:0")!.done, "paid once the organizer finishes the round");
+});
+
 test("a match decided with a partner's card still blank settles (owner 2026-12-21: not left open at even odds)", async () => {
   const { poolsFor } = await import("./predictPools");
   const holes = (over: number, n: number) => PAR.map((p, h) => (h < n ? p + over : null));

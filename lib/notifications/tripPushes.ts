@@ -11,6 +11,7 @@ import type { HoleMarker } from "@/lib/platform/golfGps/shots/markers";
 import { catalogEntry, type NotificationKind } from "./catalog.ts";
 import { loadCoCaptains } from "@/lib/platform/golfTripCoCaptainsServer";
 import type { Clock } from "@/lib/platform/onTheClock";
+import { loadRoundStamped } from "@/lib/platform/roundState/server";
 
 /** Round Moments Step 4 types send only once the owner approves their wording (catalog `approved`). */
 const approved = (kind: NotificationKind) => catalogEntry(kind).approved;
@@ -162,18 +163,52 @@ export function pushCardSubmitted(groupId: string, golferId: string) {
     if (approved("groupDone") && groupDone && await claimOnce(`group-done:${groupId}`) && !roundDone) {
       await sendPush({ to: groupPlayers(all, withdrawn, round.number, groupId), kind: "groupDone", values: base, groupId: round.tripId });
     }
-    // Once per round: a withdrawn player who keeps playing can submit after the round is already final, and the round
-    // must not be announced again. (A restart clears the key, see pushRoundRestarted.)
-    if (roundDone && await claimOnce(`round-final:${round.tripId}:${round.number}`)) {
-      const { data: members } = await db().from("golf_trip_members").select("profile_id").eq("golf_trip_id", round.tripId).eq("invitation_status", "accepted");
-      const everyone = ((members ?? []) as { profile_id: string | null }[]).flatMap((m) => (m.profile_id ? [m.profile_id] : []));
-      const last = await db().from("golf_trip_rounds").select("round_number").eq("golf_trip_id", round.tripId).order("round_number", { ascending: false }).limit(1).maybeSingle();
-      const lastRound = !last.error && (last.data as { round_number: number } | null)?.round_number === round.number;
-      if (lastRound && approved("tripFinal")) {
-        if (await claimOnce(`trip-final:${round.tripId}`)) await sendPush({ to: everyone, kind: "tripFinal", values: { ...base, Trip: await tripName(round.tripId) }, groupId: round.tripId });
-      } else await sendPush({ to: everyone, kind: "roundFinal", values: base, groupId: round.tripId });
-      await notifyFollowersRoundFinal(round.tripId, round.number, round.course, lastRound); // Balata Live followers (owner 2026-12-16)
+    // Golf context (owner 2026-12-31): the last card going in does not make the round final any more. The organizer does,
+    // with Finish Round. So the last card tells the organizer and co-organizers "all cards are in" (once per round), and
+    // "Round N is final" goes out when they finish it (pushRoundFinished). If they already finished it (Finish Round with
+    // a card still out closes that card through here), it is announced now.
+    if (roundDone) {
+      if (await loadRoundStamped(round.tripId, round.number)) await announceRoundFinal(round);
+      else if (await claimOnce(`cards-in:${round.tripId}:${round.number}`)) {
+        const leads = await tripLeads(round.tripId);
+        if (leads.length) await sendPush({ to: leads, kind: "finishRound", values: base, groupId: round.tripId });
+      }
     }
+  });
+}
+
+/** The trip's organizer and co-organizers: who finishes a round. */
+async function tripLeads(tripId: string): Promise<string[]> {
+  const coOrganizers = await db().from("golf_trip_co_organizers").select("member_id").eq("golf_trip_id", tripId);
+  const coIds = new Set(((coOrganizers.data ?? []) as { member_id: string }[]).map((c) => c.member_id));
+  const members = await db().from("golf_trip_members").select("id, profile_id, role").eq("golf_trip_id", tripId);
+  return ((members.data ?? []) as { id: string; profile_id: string | null; role: string }[])
+    .filter((m) => m.profile_id && (m.role === "organizer" || coIds.has(m.id))).map((m) => m.profile_id as string);
+}
+
+/**
+ * "Round N is final" to everyone on the trip ("The trip is final" on its last round), and Balata Live's followers.
+ * Once per round: a withdrawn player who keeps playing can submit after the round is already final, and a round
+ * reopened and finished again is not announced twice. (A restart clears the key, see pushRoundRestarted.)
+ */
+async function announceRoundFinal(round: { tripId: string; number: number; course: string }) {
+  if (!await claimOnce(`round-final:${round.tripId}:${round.number}`)) return;
+  const base = { Round: round.number, Course: round.course, "Trip ID": round.tripId };
+  const { data: members } = await db().from("golf_trip_members").select("profile_id").eq("golf_trip_id", round.tripId).eq("invitation_status", "accepted");
+  const everyone = ((members ?? []) as { profile_id: string | null }[]).flatMap((m) => (m.profile_id ? [m.profile_id] : []));
+  const last = await db().from("golf_trip_rounds").select("round_number").eq("golf_trip_id", round.tripId).order("round_number", { ascending: false }).limit(1).maybeSingle();
+  const lastRound = !last.error && (last.data as { round_number: number } | null)?.round_number === round.number;
+  if (lastRound && approved("tripFinal")) {
+    if (await claimOnce(`trip-final:${round.tripId}`)) await sendPush({ to: everyone, kind: "tripFinal", values: { ...base, Trip: await tripName(round.tripId) }, groupId: round.tripId });
+  } else await sendPush({ to: everyone, kind: "roundFinal", values: base, groupId: round.tripId });
+  await notifyFollowersRoundFinal(round.tripId, round.number, round.course, lastRound); // Balata Live followers (owner 2026-12-16)
+}
+
+/** The organizer finished the round (Finish Round, owner 2026-12-31): everyone hears "Round N is final". */
+export function pushRoundFinished(tripId: string, roundNumber: number) {
+  quietly(async () => {
+    const { data } = await db().from("golf_trip_rounds").select("course_name").eq("golf_trip_id", tripId).eq("round_number", roundNumber).maybeSingle();
+    await announceRoundFinal({ tripId, number: roundNumber, course: (data as { course_name: string | null } | null)?.course_name ?? "the course" });
   });
 }
 
@@ -346,7 +381,7 @@ export function pushRoundRestarted(tripId: string, roundNumber: number, actorId:
     if (!to.length || !await claimOnce(`restart:${tripId}:${roundNumber}:${Math.floor(Date.now() / 60_000)}`)) return;
     await sendPush({ to, kind: "roundRestarted", values: { Round: roundNumber, Course: course, "Trip ID": tripId }, groupId: tripId });
     // Turned on again later = a new "Round N is live".
-    await db().from("push_reminders_sent").delete().in("key", [`round-live:${tripId}:${roundNumber}`, `round-final:${tripId}:${roundNumber}`, `trip-final:${tripId}`]);
+    await db().from("push_reminders_sent").delete().in("key", [`round-live:${tripId}:${roundNumber}`, `round-final:${tripId}:${roundNumber}`, `trip-final:${tripId}`, `cards-in:${tripId}:${roundNumber}`, `finish-remind:${tripId}:${roundNumber}`]);
   });
 }
 
