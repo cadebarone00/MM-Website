@@ -74,7 +74,7 @@ export function submitResultFromJson(value: unknown): SubmitResult | null {
 /** A refusal in plain words for the Card. */
 export function submitRefusal(result: Extract<SubmitResult, { status: "rejected" }>): string {
   if (result.reason === "incomplete") return `Finish hole ${result.holes.join(", ")} before submitting.`;
-  if (result.reason === "inconsistent") return `Score and putts do not align on hole ${result.holes.join(", ")}. Putts must be lower than the score.`;
+  if (result.reason === "inconsistent") return `Score & Putts are not possible on hole ${result.holes.join(", ")}. Putts must be lower than the score.`;
   if (result.reason === "mismatch") return `Your attester's score doesn't match yours on hole ${result.holes.join(", ")}.`;
   // Both green (owner 2026-12-30, supabase/golf_trip_submit_both_green.sql): the card I keep must match my player's own.
   if (result.reason === "attest-mismatch") return `The scores you kept for your player don't match their card on hole ${result.holes.join(", ")}. Check with them and fix whichever is wrong.`;

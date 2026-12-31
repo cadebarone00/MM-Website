@@ -72,3 +72,11 @@ test("a pair's names and a missing right side (a bye)", () => {
   const bye = matchBoxView({ ...pairing(), right: undefined }, opts);
   assert.deepEqual([bye.right.names, bye.right.fallback], [[], "—"]);
 });
+
+test("a Net round on a real trip has only a net standing: a box asked for gross shows it, never no leader", () => {
+  const view = matchBoxView(pairing({ gross: null, net: { leader: "right", up: 1 } }, "Thru 6"), opts);
+  assert.deepEqual([view.status.kind, view.leader, view.left.score, view.right.score], ["thru", "right", "", "1 UP"]);
+  // A Gross round is unchanged: gross wins whenever there is one.
+  const gross = matchBoxView(pairing({ gross: { leader: "left", up: 2 }, net: { leader: "right", up: 1 } }, "Thru 6"), opts);
+  assert.equal(gross.leader, "left");
+});

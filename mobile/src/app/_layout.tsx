@@ -129,6 +129,7 @@ function Screens() {
             <Stack.Screen name="dev/photo-sim" />
             <Stack.Screen name="dev/testimonial-ask" />
             <Stack.Screen name="dev/live-watch" />
+            <Stack.Screen name="dev/live-activity" />
           </Stack.Protected>
         </Stack.Protected>
         {/* Sign up + onboarding (project_specs.md "Expo app Step 4"). */}

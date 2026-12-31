@@ -61,10 +61,17 @@ export type LiveRoundActivity = {
   look?: "balata" | "maroonMasters";
   /** Play suspended (Round Moments Step 5a): "Rain delay", "Frost delay" or the organizer's reason; absent = playing. */
   suspended?: string | null;
+  /** A shared-ball round (alternate shot): I have no score of my own, so the pill shows my match and the hole, no "+2". */
+  sharedBall?: boolean;
 };
 
-/** `color` = the team color; `onDark` = that color as the app shows it on dark maroon (TeamColor.onDark). */
-export type TeamScore = { name: string; color: string; onDark: string; points: number };
+/**
+ * `color` = the team color; `onDark` = that color as the app shows it on dark maroon (TeamColor.onDark).
+ * `label`: a trip won by strokes shows each team's total to par here ("+6") instead of points (owner 2026-12-31).
+ */
+export type TeamScore = { name: string; color: string; onDark: string; points: number; label?: string };
 
 /** One leaderboard line: position as the leaderboard shows it ("1", "T2"), whole-tournament score to par. */
-export type LeaderboardRow = { position: string; name: string; toPar: number; me: boolean };
+export type LeaderboardRow = { position: string; name: string; toPar: number; me: boolean;
+  /** Shown instead of the to-par score: Stableford points ("34"), "WD", or "—" for no score yet (owner 2026-12-31). */
+  label?: string };

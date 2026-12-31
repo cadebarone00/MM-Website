@@ -65,5 +65,7 @@ export function useTripScorekeeping(tripId: string, roundNumber: number) {
     const timer = setInterval(() => { if (settled.current) setAsking(false); else void refresh(); }, 5000);
     return () => clearInterval(timer);
   }, [asking, refresh]);
-  return { loaded: state.source !== "none", installed: state.installed, keeping: state.keeping, ball: state.ball, refresh };
+  // `answered`: the server's answer, or the last one kept on this phone. A shared-ball round waits for it (review
+  // 2026-12-31): on the guess alone it showed an ordinary card, and a score typed there went in for one partner only.
+  return { loaded: state.source !== "none", answered: state.source === "kept" || state.source === "server", installed: state.installed, keeping: state.keeping, ball: state.ball, refresh };
 }

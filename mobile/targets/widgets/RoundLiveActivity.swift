@@ -184,7 +184,8 @@ struct SegLine: View {
   var body: some View {
     segs.reduce(Text("")) { line, seg in
       line + Text(seg.t)
-        .font(.system(size: size, weight: seg.b ? .bold : .semibold))
+        // A small run ("Thru") is 11pt on the 14pt pill line: the same ratio at any size.
+        .font(.system(size: seg.s == true ? (size * 11 / 14).rounded() : size, weight: seg.b ? .bold : .semibold))
         .foregroundColor(look.tone(seg.c))
     }
     .lineLimit(1)

@@ -28,6 +28,13 @@ test("club + course names: both when they fit, otherwise the named course", () =
   assert.equal(courseShortName("Mission Hills Country Club – Dinah Shore Tournament Course"), "Dinah Shore"); // "Mission Hills Dinah Shore" is 25
 });
 
+test("no dash: a club word in the middle (CC, Golf Club) splits club from course when the whole name is too long", () => {
+  assert.equal(courseShortName("Mission Hills CC Dinah Shore Tournament"), "Dinah Shore Tournament"); // whole = 36
+  assert.equal(courseShortName("Mission Hills Country Club Pete Dye Challenge"), "Pete Dye Challenge");
+  assert.equal(courseShortName("Pinehurst Golf Club No. 2"), "Pinehurst No. 2"); // fits: both parts stay
+  assert.equal(courseShortName("Riviera Country Club"), "Riviera"); // club word at the end: nothing to split
+});
+
 test("short or odd names are left alone", () => {
   assert.equal(courseShortName("Augusta National"), "Augusta National");
   assert.equal(courseShortName("  Spyglass   Hill  "), "Spyglass Hill");

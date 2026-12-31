@@ -8,7 +8,7 @@ export type Family<G> = { id: string; title: string; options: { label: string; g
 export const BIRDIES_BOX = "birdiesDoubles";
 /** Each option's bets, first choice first (a player-line bet stands in when its most / fewest bet isn't there). */
 const FAMILIES: { id: string; title: string; options: [string, string[]][] }[] = [
-  { id: BIRDIES_BOX, title: "Birdies & Doubles", options: [["Birdies", ["birdies", "roundBirdies"]], ["Doubles", ["doubles", "roundDoubles"]]] },
+  { id: BIRDIES_BOX, title: "Birdies & Doubles", options: [["Birdies Or Better", ["birdies", "roundBirdies"]], ["Doubles", ["doubles", "roundDoubles"]]] },
   { id: "stats", title: "Stats", options: [["Greens", ["greensLeader"]], ["Putts", ["puttsLeader"]], ["Fairways", ["fairwaysLeader"]], ["3-Putts", ["tripStats"]]] },
 ];
 

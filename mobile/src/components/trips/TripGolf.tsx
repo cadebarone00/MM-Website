@@ -74,7 +74,8 @@ type Slot = GolfTripSection | "Predict";
  * Everything is worked out by the website's shared lib/ code. Match details, player and team cards: slice 1b; Games,
  * Stats and Predict (Predict's wallet on the account): slice 2.
  */
-export function TripGolf({ tripName, match: source, schedule, structure, viewerName, roundLive, playerStats, predict, games, notice, spectator = false, watching = false, tripStats, setup, basis, sample = false, onMatchSelection, selectionRounds, predictMatches, predictTeamStrokes, countingRounds, openBet, teams = null, manager = false }: {
+export function TripGolf({ tripName, match: source, schedule, structure, viewerName, roundLive, playerStats, predict, games, notice, spectator = false, watching = false, tripStats, setup, basis, sample = false, onMatchSelection, selectionRounds, predictMatches, predictTeamStrokes, countingRounds, openBet, teams = null, manager = false, bottomPad = 0 }: {
+  /** Room under the last box for the tucked scorecard bar: the list itself runs to the bottom of the screen (owner 2026-12-31). */ bottomPad?: number;
   /** The trip's name (Predict's bet screen names a whole-trip bet by it). */
   tripName?: string;
   /** With `spectator`: Balata Live's watch screen (owner 2026-12-22) — the normal section pill with only Board and Stats, then Team / Indi. */
@@ -160,7 +161,8 @@ export function TripGolf({ tripName, match: source, schedule, structure, viewerN
   }), [rounds, slotKeys, setup]);
   const teamFormatOf = (round: number) => {
     const key = slotKeys?.get(round);
-    return key && setup ? roundFormatLine(setup, key) : null;
+    // Team and Indi together read "Fourball & Stroke Play" here (owner 2026-12-31: no dot).
+    return key && setup ? roundFormatLine(setup, key)?.replace(" · ", " & ") ?? null : null;
   };
   // A round's competition settings (null when it's left out): Games leaves out games that clash with it (owner 2026-12-10).
   const roundComp = (round: number) => {
@@ -210,7 +212,7 @@ export function TripGolf({ tripName, match: source, schedule, structure, viewerN
 
   return (
     <PastTrip.Provider value={spectator}>
-    <ScrollView onScroll={tripScroll} scrollEventThrottle={16} contentContainerStyle={[styles.scroll, popupRoom > 0 && { minHeight: popupRoom }]}>
+    <ScrollView onScroll={tripScroll} scrollEventThrottle={16} scrollIndicatorInsets={{ bottom: bottomPad }} contentContainerStyle={[styles.scroll, bottomPad > 0 && { paddingBottom: 48 + bottomPad }, popupRoom > 0 && { minHeight: popupRoom }]}>
       {/* Board · Games · Stats · Predict (owner 2026-12-14): a slider only, like Team / Indi; the golf day moved to Home → My Performance. */}
       {(!spectator || watching) && <GlassSegments label="Golf sections" style={styles.boardTabs} value={(pillTabs.find(({ id }) => id === "Overview" || id === "Competition" ? boardActive : id === area)?.id ?? pillTabs[0]?.id) as Slot}
         onPress={openSection} items={pillTabs.map(({ id, label }) => ({ id, text: label }))} />}
@@ -760,7 +762,7 @@ function Matches({ configured, full, match, course, format, roundStarted, showSt
   const sideStatsOf = (view: MatchBoxView): [MatchSideStats, MatchSideStats] | null =>
     showStats ? [matchSideStats(view.left.names, match.leaderboard), matchSideStats(view.right.names, match.leaderboard)] : null;
   if (!pairings.length && pairs) return <Empty text="Matchups will show here" />;
-  if (!views.length) return setup ? <MatchDraftLine match={match} onMock={onMatchSelection ? () => onMatchSelection(match.round, true) : undefined} onOpen={onMatchSelection ? () => onMatchSelection(match.round) : undefined} /> : <Empty text="Your matchups will show here" />;
+  if (!views.length) return setup ? <View style={{ marginTop: 12 }}><MatchDraftLine match={match} onMock={onMatchSelection ? () => onMatchSelection(match.round, true) : undefined} onOpen={onMatchSelection ? () => onMatchSelection(match.round) : undefined} /></View> : <Empty text="Your matchups will show here" />;
   return (
     <MatchesStarting.Provider value={starting && !pending.length}>
     <View style={{ gap: 10, marginTop: 12 }}>
@@ -1004,7 +1006,7 @@ setPlayerCardMatchSheet(MatchSheet);
 /** Keep selection above the round's planned and assigned match boxes. */
 function MatchDraftLine({ match, onOpen, onMock }: { match: GolfMatchPreview; onOpen?: () => void; onMock?: () => void }) {
   // The same look as Home's Match Selection (owner 2026-12-30): title, gold-outlined round box, two cream buttons.
-  return <MatchSelectionCard number={match.round} course={match.course} format={match.format} onOpen={onOpen} onMock={onMock} />;
+  return <MatchSelectionCard number={match.round} course={match.course} onOpen={onOpen} onMock={onMock} />;
 }
 
 function Empty({ text }: { text: string }) {

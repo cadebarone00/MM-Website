@@ -1,7 +1,7 @@
 import { courseDisplayName } from "@/lib/platform/courseShortName";
 import type { GolfMatchPreview } from "@/lib/platform/golfTripPreviewFixture";
 import { delayLabel, playerStarted, type TripRoundScoring } from "@/lib/platform/tripScoring";
-import { tripModForCode } from "@/lib/platform/tripMods";
+import { tripModForCode, type TripMod } from "@/lib/platform/tripMods";
 import { liveActivityFromMatch } from "./liveActivityFromMatch.ts";
 import { minutesUntil } from "./format.ts";
 import type { MyTripRound } from "./reminders.ts";
@@ -26,6 +26,8 @@ export type MyLiveRoundInput = {
   tripId: string; tripName: string;
   /** The trip's code (golf_trips.trip_code): the Maroon Masters trip's Live Activity uses its colors (tripMods.ts). */
   tripCode?: string | null;
+  /** The trip's Mod when the server has looked it up (tripModServer.ts: its own code or its trip folder's). Wins over `tripCode`. */
+  mod?: TripMod | null;
   /** My profile id, and my name as the trip's leaderboard shows it (null = not playing on this trip). */
   meId: string; me: string | null;
   /** Every round on the schedule with my tee time (reminders.ts myTripRounds). */
@@ -93,7 +95,7 @@ export function myLiveRound(input: MyLiveRoundInput): MyLiveRound | null {
       teeTime: state === "pre" ? teeAt : state === "over" ? next?.teeAt ?? null : null,
       nextCourse: next ? courseDisplayName(next.course) : null, updatedAt,
     });
-    const look = tripModForCode(input.tripCode) === "maroon-masters" ? "maroonMasters" as const : "balata" as const;
+    const look = (input.mod ?? tripModForCode(input.tripCode)) === "maroon-masters" ? "maroonMasters" as const : "balata" as const;
     // Play suspended (Step 5a): the round's open delay shows while it's live, or before the start (owner 2026-12-21).
     const suspended = (state === "live" || state === "pre") && sheet?.delay ? delayLabel(sheet.delay) : null;
     return { key: `${input.tripId}:${round.number}`, activity: { ...activity, look, ...(suspended ? { suspended } : {}) }, nowLocal };

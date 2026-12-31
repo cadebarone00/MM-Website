@@ -7,6 +7,7 @@ import { getGolfTripForProfile } from "@/lib/platform/golfTripsServer";
 import { validSetup } from "@/lib/platform/savedTripSetup";
 import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
 import { tripGolfView } from "@/lib/platform/tripHome";
+import { tripModOf } from "@/lib/platform/tripModServer";
 import { loadEngineInputs } from "@/lib/platform/tripResults/server";
 import { readTodaysTripScoring } from "@/lib/platform/tripScoringServer";
 import { myScoringToday } from "@/lib/platform/tripScoring";
@@ -79,13 +80,15 @@ export async function sendTripIslands(tripId: string, now = new Date()): Promise
   const engine = { ...inputs, played: [...inputs.played, ...todays] };
   const golfOf = new Map<number, ReturnType<typeof tripGolfView>>();
   const players = new Map<string, MyLiveRound | null>();
+  // Every year in the Maroon Masters trip folder gets the maroon card, like the trip page (owner 2026-12-31).
+  const mod = await tripModOf(tripId, view.trip.trip.trip_code);
   for (const profileId of people) {
     const live = myScoringToday(todays, profileId), at = live?.roundNumber ?? 0;
     const golf = golfOf.get(at) ?? tripGolfView(view.trip, snapshot.values as Record<string, unknown>, live, profileId, engine);
     golfOf.set(at, golf);
     const me = golf.accepted.find((m) => m.profileId === profileId)?.displayName ?? null;
     players.set(profileId, myLiveRound({
-      tripId, tripName: view.trip.trip.name, tripCode: view.trip.trip.trip_code ?? null, meId: profileId, me, rounds: myTripRounds(values, basis as never, placeIds, profileId),
+      tripId, tripName: view.trip.trip.name, tripCode: view.trip.trip.trip_code ?? null, mod, meId: profileId, me, rounds: myTripRounds(values, basis as never, placeIds, profileId),
       scoring: live, match: golf.match, structure: golf.structure, setup: snapshot.values as Record<string, unknown>, now, nowLocal, startRound,
     }));
   }

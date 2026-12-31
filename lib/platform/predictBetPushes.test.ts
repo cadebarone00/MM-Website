@@ -20,7 +20,7 @@ test("whale (owner 2026-12-08): 200+ coins on a bet about one player tells that 
   assert.deepEqual(betAbout("individualWinner", 2, ["Ace", "Bo", "Cade"]), { player: "Cade", pick: "on you to win the trip" });
   assert.deepEqual(betAbout("individualWinner|no:2", 1, undefined, ["Ace", "Bo", "Cade"]), { player: "Cade", pick: "on you not to win the trip" });
   assert.equal(betAbout("lowRoundToday@net:r1", 0, ["Cade", "Bo"])?.pick, "on you to shoot the low round");
-  assert.equal(betAbout("roundBirdies:0:Cade:1.5", 0)?.pick, "on you to make over 1.5 birdies");
+  assert.equal(betAbout("roundBirdies:0:Cade:1.5", 0)?.pick, "on you to make over 1.5 birdies or better");
   assert.equal(betAbout("teamWinner", 0, ["Maroon", "Gold"]), null, "team bets aren't about one player");
 });
 

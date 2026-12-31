@@ -7,11 +7,11 @@ const labels = (bets: string[], lines?: string) => familiesOf(g(...bets), lines)
 
 test("Birdies & Doubles and Stats hold the props that belong together", () => {
   assert.deepEqual(labels(["birdies", "doubles", "greensLeader", "fairwaysLeader", "puttsLeader", "tripStats", "frontNine"]),
-    [["Birdies & Doubles", ["Birdies", "Doubles"]], ["Stats", ["Greens", "Putts", "Fairways", "3-Putts"]]]);
+    [["Birdies & Doubles", ["Birdies Or Better", "Doubles"]], ["Stats", ["Greens", "Putts", "Fairways", "3-Putts"]]]);
 });
 
 test("an option without bets is left out; a card with none isn't shown", () => {
-  assert.deepEqual(labels(["birdies", "puttsLeader"]), [["Birdies & Doubles", ["Birdies"]], ["Stats", ["Putts"]]]);
+  assert.deepEqual(labels(["birdies", "puttsLeader"]), [["Birdies & Doubles", ["Birdies Or Better"]], ["Stats", ["Putts"]]]);
   assert.deepEqual(labels(["frontNine"]), []);
   assert.deepEqual(labels(["roundDoubles"]), [["Birdies & Doubles", ["Doubles"]]], "the player lines stand in");
   assert.deepEqual(labels(["tripStats"], "Totals"), [["Stats", ["Totals"]]]);

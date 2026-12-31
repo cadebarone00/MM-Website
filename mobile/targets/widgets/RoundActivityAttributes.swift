@@ -52,10 +52,12 @@ struct RoundActivityAttributes: ActivityAttributes {
     let me: Bool
   }
 
-  /// A run of text: `t` the words, `b` bold, `c` the color name.
+  /// A run of text: `t` the words, `b` bold, `c` the color name, `s` drawn smaller (the word "Thru").
+  /// `s` is optional so updates from an older server (no `s`) still decode.
   struct Seg: Codable, Hashable {
     let t: String
     let b: Bool
     let c: String
+    let s: Bool?
   }
 }

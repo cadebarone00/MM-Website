@@ -196,7 +196,8 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   };
   /** An impossible hole (putts equal to or above my score, or a green ticked hit that the score and putts rule out): a small haptic and the words, and the hole doesn't go in until it is fixed (owner 2026-12-30). */
   const puttsStopped = () => {
-    const greenChecked = on.greens && !referencePar;
+    // Trips and leagues too (review 2026-12-31): their par is the course's own, so it is as real as a Play round's.
+    const greenChecked = on.greens;
     const stop = on.putts ? puttsStop(draft?.strokes?.[meKey] ?? me?.strokes[hole] ?? holePar, holeStats.putts, greenChecked ? holePar : null, greenChecked ? holeStats.green : null) : null;
     if (!stop) return false;
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});

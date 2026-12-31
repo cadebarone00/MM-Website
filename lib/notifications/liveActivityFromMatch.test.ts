@@ -65,3 +65,53 @@ test("a preview that isn't from the engine (the simulator) still follows its own
   const sim = preview({ scoring: "Gross", teamResult: undefined });
   assert.equal(liveActivityFromMatch(input(sim)).match?.status, "AS");
 });
+
+test("Stableford: the board shows Stableford points, in the engine's points order (owner 2026-12-31)", () => {
+  const board = [{ position: "1", golfer: golfer("Nick"), total: "+6", today: "+2", thru: "Thru 9", holes: [], pointsTotal: 40 },
+    { position: "2", golfer: golfer("Cade"), total: "+1", today: "E", thru: "Thru 9", holes: [], pointsTotal: 34 }];
+  const live = liveActivityFromMatch({ ...input(preview({ leaderboard: board as never })), setup: { localCompetitionType: { individual: "Stableford", team: "2 Teams" } } });
+  assert.deepEqual(live.leaderboard?.map((r) => [r.position, r.name, r.label]), [["1", "Nick", "40"], ["2", "Cade", "34"]]);
+  // Stroke play: no label, the to-par total shows.
+  assert.equal(liveActivityFromMatch(input(preview())).leaderboard?.[0].label, undefined);
+});
+
+test("the board shows what the Golf tab leaderboard shows: net on a Net trip and when both count, gross on a Gross trip (owner 2026-12-31)", () => {
+  const board = [{ position: "1", golfer: golfer("Cade"), total: "−3", netTotal: "−3", today: "−2", netToday: "−2", thru: "Thru 9", holes: [] },
+    { position: "2", golfer: golfer("Nick"), total: "+1", netTotal: "−6", today: "E", netToday: "−4", thru: "Thru 9", holes: [] }];
+  const net = liveActivityFromMatch(input(preview({ scoring: "Net", leaderboard: board as never }), "Nick"));
+  assert.deepEqual(net.leaderboard?.map((r) => [r.position, r.name, r.toPar]), [["1", "Nick", -6], ["2", "Cade", -3]]);
+  assert.equal(net.toPar, -4, "my pill score is my net score today");
+  const both = liveActivityFromMatch(input(preview({ scoring: "Both", leaderboard: board as never }), "Nick"));
+  assert.deepEqual(both.leaderboard?.map((r) => [r.position, r.name, r.toPar]), [["1", "Nick", -6], ["2", "Cade", -3]], "gross and net: net shows");
+  const gross = liveActivityFromMatch(input(preview({ scoring: "Gross", leaderboard: board as never }), "Nick"));
+  assert.deepEqual(gross.leaderboard?.map((r) => [r.position, r.name, r.toPar]), [["1", "Cade", -3], ["2", "Nick", 1]]);
+  assert.equal(gross.toPar, 0, "my pill score is my gross score today");
+});
+
+test("a withdrawn player and a player with no score yet never read as even par", () => {
+  const board = [{ position: "1", golfer: golfer("Cade"), total: "−3", today: "−2", thru: "Thru 9", holes: [] },
+    { position: "—", golfer: golfer("Nick"), total: "—", today: "—", thru: "", holes: [] }, { position: "WD", golfer: golfer("Sam"), total: "WD", today: "—", thru: "", holes: [] }];
+  assert.deepEqual(liveActivityFromMatch(input(preview({ leaderboard: board as never }))).leaderboard?.map((r) => r.label), [undefined, "—", "WD"]);
+});
+
+test("a trip won by strokes shows each team's total to par, not points (owner 2026-12-31)", () => {
+  const strokes = { by: "strokes", won: null, projected: null, available: null, strokes: [6, -2], counted: 4, byRound: [], toWin: null, retain: null };
+  const live = liveActivityFromMatch(input(preview({ teamResult: strokes as never })));
+  assert.deepEqual([live.teams?.mine.label, live.teams?.other.label], ["+6", "-2"]);
+  const none = liveActivityFromMatch(input(preview({ teamResult: { ...strokes, strokes: [null, 0] } as never })));
+  assert.deepEqual([none.teams?.mine.label, none.teams?.other.label], ["—", "E"]);
+  // A points trip: no label, the points show.
+  assert.equal(liveActivityFromMatch(input(preview())).teams?.mine.label, undefined);
+  assert.equal(liveActivityFromMatch(input(preview())).teams?.mine.points, 5);
+});
+
+test("alternate shot (a shared ball): no score of my own, the hole comes from my match", () => {
+  const altShot = preview({
+    leaderboard: [{ position: "1", golfer: golfer("Cade", ""), total: "−3", today: "—", thru: "", holes: [] }, { position: "2", golfer: golfer("Nick", ""), total: "+1", today: "—", thru: "", holes: [] }] as never,
+    matches: [{ round: 2, left: { golfers: [golfer("Cade"), golfer("Pat")], thru: "Thru 7" }, right: { golfers: [golfer("Nick"), golfer("Lee")], thru: "Thru 7" }, gross: { leader: "left", up: 2 }, net: null }] as never,
+  });
+  const live = liveActivityFromMatch(input(altShot));
+  assert.deepEqual([live.sharedBall, live.thru, live.match?.status], [true, 7, "2 UP"]);
+  // My own ball (the usual case): never marked shared.
+  assert.equal(liveActivityFromMatch(input(preview())).sharedBall, undefined);
+});

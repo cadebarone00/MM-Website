@@ -31,21 +31,21 @@ export function DynamicIsland({ activity, nowLocal, mode, onPress }: { activity:
 }
 
 /** Left of the camera: team points (my team first), else my spot, else the logo. Right: my status for this step. */
-function CompactInside({ activity, nowLocal }: { activity: LiveRoundActivity; nowLocal: string }) {
+export function CompactInside({ activity, nowLocal }: { activity: LiveRoundActivity; nowLocal: string }) {
   const status = pillStatus(activity, nowLocal);
   const mine = activity.leaderboard?.find((row) => row.me);
   const look = lookOf(activity);
   return <>
     <View style={styles.compactSide}>
       {activity.teams ? <>
-        <Text style={[styles.compactPoints, { color: liveTeamText(activity.teams.mine.onDark, look.card) }]}>{formatPoints(activity.teams.mine.points)}</Text>
-        <Text style={[styles.compactPoints, { color: liveTeamText(activity.teams.other.onDark, look.card) }]}>{formatPoints(activity.teams.other.points)}</Text>
+        <Text style={[styles.compactPoints, { color: liveTeamText(activity.teams.mine.onDark, look.card) }]}>{activity.teams.mine.label ?? formatPoints(activity.teams.mine.points)}</Text>
+        <Text style={[styles.compactPoints, { color: liveTeamText(activity.teams.other.onDark, look.card) }]}>{activity.teams.other.label ?? formatPoints(activity.teams.other.points)}</Text>
       </> : mine ? <View style={[styles.rank, styles.rankIsland, { borderColor: look.gold }]}><Text style={[styles.rankText, { color: colors.white }]}>{mine.position}</Text></View>
         : <Image source={ICON} style={styles.logo} />}
     </View>
     <View style={styles.compactSide}>
       {status.kind === "countdown" && <><Text style={styles.compactBig}>{status.minutes}</Text><Text style={styles.compactSmall}>{status.clock}</Text></>}
-      {status.kind === "live" && <><Text style={[styles.compactBig, { color: parColor(activity.toPar, look) }]}>{status.toPar}</Text>{status.mark && <Arrow mark={status.mark} style={styles.compactBig} gold={look.gold} />}<Text style={styles.compactSmall}>{thruLabel(activity) === "F" ? "F" : status.thru}</Text></>}
+      {status.kind === "live" && <>{!activity.sharedBall && <Text style={[styles.compactBig, { color: parColor(activity.toPar, look) }]}>{status.toPar}</Text>}{status.mark && <Arrow mark={status.mark} style={styles.compactBig} gold={look.gold} />}<Text style={styles.compactSmall}>{thruLabel(activity) === "F" ? "F" : status.thru}</Text></>}
       {status.kind === "next" && <><Text style={styles.compactSmall}>Next</Text><Text style={styles.compactBig}>{status.clock}</Text></>}
       {status.kind === "result" && <Text style={[styles.compactBig, { color: toneColor(status.result, look) }]}>{status.result}</Text>}
     </View>
@@ -53,7 +53,7 @@ function CompactInside({ activity, nowLocal }: { activity: LiveRoundActivity; no
 }
 
 /** When another app's Live Activity is also running: about 3 characters in a circle. */
-function TinyCircle({ activity, nowLocal }: { activity: LiveRoundActivity; nowLocal: string }) {
+export function TinyCircle({ activity, nowLocal }: { activity: LiveRoundActivity; nowLocal: string }) {
   const status = pillStatus(activity, nowLocal);
   const look = lookOf(activity);
   return <View style={styles.tiny}><Text style={[styles.tinyText, { color: look.gold }, status.kind === "result" && { color: toneColor(status.result, look) }]} numberOfLines={1} adjustsFontSizeToFit>{status.tiny}</Text></View>;
@@ -83,15 +83,15 @@ export function ActivityBody({ activity, nowLocal, island = false }: { activity:
     {activity.teams && <View style={styles.teams}>
       {[activity.teams.mine, activity.teams.other].map((team, index) => <View key={index} style={[styles.team, index === 1 && styles.teamRight, !board.rows.length && styles.teamBig]}>
         <Text style={[styles.teamName, { color: liveTeamText(team.onDark, look.card) }, !board.rows.length && { fontSize: 15 }]} numberOfLines={1}>{team.name}</Text>
-        <Text style={[styles.teamPoints, { color: liveTeamText(team.onDark, look.card) }, !board.rows.length && { fontSize: 26 }]}>{formatPoints(team.points)}</Text>
+        <Text style={[styles.teamPoints, { color: liveTeamText(team.onDark, look.card) }, !board.rows.length && { fontSize: 26 }]}>{team.label ?? formatPoints(team.points)}</Text>
       </View>)}
       <View style={[styles.teamDivider, { borderLeftColor: look.gold, opacity: 0.3 }]} />
     </View>}
     {board.rows.length > 0 && <View style={styles.board}>
       {board.rows.map((row) => <View key={row.name} style={styles.boardRow}>
-        <View style={[styles.rank, { backgroundColor: look.badgeFill }, row.me && styles.rankMe, row.me && { borderColor: look.gold }]}><Text style={[styles.rankText, { color: look.badgeText }, row.me && { color: look.text }]}>{row.position}</Text></View>
+        <View style={[styles.rank, { backgroundColor: look.badgeFill }, row.me && styles.rankMe, row.me && { borderColor: look.gold }]}><Text style={[styles.rankText, { color: look.badgeText }, row.me && { color: look.text }, row.me && styles.rankTextMe]}>{row.position}</Text></View>
         <Text style={[styles.boardName, { color: look.text }]} numberOfLines={1}>{row.name}</Text>
-        <Text style={[styles.boardScore, { color: parColor(row.toPar, look) }]}>{formatToPar(row.toPar)}</Text>
+        <Text style={[styles.boardScore, { color: row.label ? look.text : parColor(row.toPar, look) }]}>{row.label ?? formatToPar(row.toPar)}</Text>
       </View>)}
     </View>}
     <StatusPill activity={activity} nowLocal={nowLocal} />
@@ -106,20 +106,26 @@ function StatusPill({ activity, nowLocal }: { activity: LiveRoundActivity; nowLo
   const vs = opponent ? ` vs ${opponent}` : "";
   const bold = [styles.pillBold, { color: look.text }];
   const score = <Text style={[styles.pillBold, { color: parColor(activity.toPar, look) }]}>{formatToPar(activity.toPar)}</Text>;
+  // "+2 Thru 15": the word Thru is smaller and tight to its number, so the score and the hole read as two things
+  // without a separator (owner 2026-12-31).   = a thin space.
+  const label = thruLabel(activity);
+  const thru: React.ReactNode = label === "F" ? "Final" : label.startsWith("Thru ") ? <><Text style={styles.pillSmall}>Thru</Text>{` ${label.slice(5)}`}</> : label;
+  // Tee times read "2:24 PM" then the course (owner 2026-12-31). teeTime is trip-local "YYYY-MM-DDTHH:mm".
+  const meridiem = activity.teeTime ? (Number(activity.teeTime.slice(11, 13)) >= 12 ? " PM" : " AM") : "";
   let left: React.ReactNode = null;
   let right: React.ReactNode = null;
   if (status.kind === "countdown") {
-    left = <>Tee <Text style={bold}>{status.clock}</Text>{opponent ? vs : ` · ${activity.course}`}</>;
+    left = <>Tee <Text style={bold}>{status.clock}{meridiem}</Text>{opponent ? vs : ` ${activity.course}`}</>;
     right = <Text style={bold}>{status.minutes}</Text>;
   } else if (status.kind === "live" && activity.suspended) {
     left = <Text style={{ color: look.gold }}>Suspended: <Text style={[styles.pillBold, { color: look.gold }]}>{activity.suspended}</Text></Text>;
-    right = <>{score} · {thruLabel(activity) === "F" ? "Final" : thruLabel(activity)}</>;
+    right = activity.sharedBall ? thru : <>{score} {thru}</>;
   } else if (status.kind === "live") {
-    left = activity.match ? <>{status.mark && <Arrow mark={status.mark} style={styles.pillBold} gold={look.gold} />}{vs}</> : `Round ${activity.round} · ${activity.course}`;
-    right = <>{score} · {thruLabel(activity) === "F" ? "Final" : thruLabel(activity)}</>;
+    left = activity.match ? <>{status.mark && <Arrow mark={status.mark} style={styles.pillBold} gold={look.gold} />}{vs}</> : `Round ${activity.round} ${activity.course}`;
+    right = activity.sharedBall ? thru : <>{score} {thru}</>;
   } else if (status.kind === "next") {
-    left = activity.result ? <><Text style={[styles.pillBold, { color: toneColor(activity.result, look) }]}>{activity.result}</Text>{vs}</> : <>Round {activity.round} · {score}</>;
-    right = <><Text style={bold}>{status.clock}</Text>{activity.nextCourse ? ` · ${activity.nextCourse}` : ""}</>;
+    left = activity.result ? <><Text style={[styles.pillBold, { color: toneColor(activity.result, look) }]}>{activity.result}</Text>{vs}</> : <>Round {activity.round} {score}</>;
+    right = <><Text style={bold}>{status.clock}{meridiem}</Text>{activity.nextCourse ? ` ${activity.nextCourse}` : ""}</>;
   } else {
     left = <><Text style={[styles.pillBold, { color: toneColor(status.result, look) }]}>{status.result}</Text>{vs}</>;
     right = "Final";
@@ -170,9 +176,12 @@ const styles = StyleSheet.create({
   rankMe: { backgroundColor: colors.black, borderWidth: 1, borderColor: withAlpha(colors.avatarGold, 0.55) },
   rankIsland: { width: 22, height: 19, backgroundColor: colors.black, borderWidth: 1, borderColor: withAlpha(colors.avatarGold, 0.75) },
   rankText: { fontFamily: fonts.bold, fontSize: 10, color: colors.ink },
+  // My row's badge has a 1px outline, which pushes the number down: lift it back to the middle (owner 2026-12-31).
+  rankTextMe: { transform: [{ translateY: -1 }] },
   boardName: { flex: 1, fontFamily: fonts.bold, fontSize: 12, color: colors.white },
   boardScore: { fontFamily: fonts.bold, fontSize: 13 },
   pill: { marginTop: 6, height: 32, paddingHorizontal: 12, borderRadius: 16, backgroundColor: colors.black, borderWidth: 1, borderColor: withAlpha(colors.avatarGold, 0.45), flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   pillText: { fontFamily: fonts.semibold, fontSize: 14, color: withAlpha(colors.white, 0.85) },
   pillBold: { fontFamily: fonts.bold, color: colors.white },
+  pillSmall: { fontSize: 11 },
 });

@@ -65,9 +65,9 @@ test("goes live at my tee time, or earlier once my group saves a score", () => {
 
 test("live shows my score, thru, match and the teams", () => {
   const live = myLiveRound(at("2027-04-23T11:00", { scoring: sheet([entry("p1", 1)]) }))!.activity;
-  assert.equal(live.toPar, -1);
+  assert.equal(live.toPar, -5); // gross and net both count: net shows, like the board (owner 2026-12-31; gross is −1)
   assert.equal(live.thru, 12);
-  assert.equal(live.position, "1");
+  assert.equal(live.position, "4"); // my place on the net board (1st on gross)
   assert.equal(live.match?.status, "1 UP"); // a handicap round with no scoring set is "Both": the net standing decides (was the gross "2 UP" before 2026-12-30)
   assert.equal(live.teams?.mine.name, "Team Alex");
   assert.equal(live.leaderboard?.length, 8);
@@ -182,4 +182,6 @@ test("the Maroon Masters trip's Live Activity uses its colors; every other trip 
   assert.equal(live("6538AE5A"), "maroonMasters");
   assert.equal(live("ABCDEF12"), "balata");
   assert.equal(live(null), "balata");
+  // Another year in the Maroon Masters folder (its own code isn't assigned): the server passes the folder's Mod.
+  assert.equal(myLiveRound(at("2027-04-23T08:30", { tripCode: "ABCDEF12", mod: "maroon-masters" }))!.activity.look, "maroonMasters");
 });

@@ -202,6 +202,11 @@ export type RoundSkins = { round: number; players: string[] | null; /** Handicap
 export type GolfMatchPreview = {
   /** Rounds with the organizer's skins on (the Leaderboard's SKINS column). */
   skins?: RoundSkins[];
+  /**
+   * True when `matches`, `leaderboard` and `teamResult` came from the trip results engine (tripResults/preview.ts): every
+   * match's standing, thru and result are already THE answer, and no screen works them out again (review 2026-12-31).
+   */
+  engine?: true;
   /** The organizer's competition settings per round (team points and TO WIN use these when present). */
   roundScoring?: RoundScoring[];
   /** Round-specific standings and scorecards from supplied archive data or fictional development scenarios. */

@@ -13,6 +13,7 @@ import { predictStamp, runPredictServer, SERVER_SIMS, shortStamp } from "@/lib/p
 import { roundsDone, type Market } from "@/lib/platform/predictBets";
 import { daySettled } from "@/lib/platform/predictResults";
 import { loadRoundsFinished } from "@/lib/platform/roundState/server";
+import { predictShadow } from "@/lib/platform/predictSettle/server";
 import { todaysTripRounds } from "@/lib/platform/tripScoring";
 import { headlineKeys, holePrices, matchupPrices, poolByKey, poolsFor } from "@/lib/platform/predictPools";
 import { alignBook, heldKeys } from "@/lib/platform/predictPicks";
@@ -193,6 +194,9 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
     const today = await tripToday(tripId).catch(() => null);
     const settled = !!today && daySettled(roundsDone(setup), todaysTripRounds(view.trip.rounds, today).map((r) => r.roundNumber));
     pushPredictResults({ trip: view.trip, oldPools: kept ? kept.markets.flatMap(poolsFor) : null, pools: markets.flatMap(poolsFor), wallets: walletsBefore?.map((w) => ({ ...w, book: alignBook(w.book, odds.pools, odds.h2h) })) ?? null, daySettled: settled });
+    // The settler in shadow (owner 2026-12-30, predictSettle/server.ts): logs where grading the finished bets from the
+    // real submitted cards would differ from the grading above. It pays nothing and changes nothing; it never throws.
+    if (today) { const note = await predictShadow({ trip: view.trip, snapshot, viewerId: view.viewer.profileId, today, live, finished, markets, pars: setup.rounds.map((r) => r.course.par), net: setup.net }); if (note) console.log(note); }
   }
   // One log line with everything needed to see what happened (owner 2026-12-07: charts / movers not showing).
   return `${reuse ? "odds unchanged" : "odds worked out"}; recorded ${changed.length} changed prices and ${matchups.length} matchups and holes (${fresh.length} prices, ${last.size} saved before, ${before.length} befores, midnight ${morningSaved}${morningNote})${errors.length ? ` ERRORS: ${errors.slice(0, 3).join(" | ")}` : ""}`;

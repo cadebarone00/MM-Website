@@ -10,7 +10,7 @@ const text = (segs: { t: string }[]) => segs.map((s) => s.t).join("");
 test("each step reads like the drawing (owner examples)", () => {
   const pre = liveActivityState(SAMPLE_TEAM_STEPS.pre, SAMPLE_LOCAL_NOW);
   assert.equal(text(pre.islandRight), "13m 2:24");
-  assert.equal(text(pre.pillLeft), "Tee 2:24 vs Collin Ross");
+  assert.equal(text(pre.pillLeft), "Tee 2:24 PM vs Collin Ross");
   const live = liveActivityState(SAMPLE_TEAM_STEPS.live, SAMPLE_LOCAL_NOW);
   assert.equal(text(live.islandRight), "+2 3▲ 15");
   assert.deepEqual(live.teams && [live.teams.mine.points, live.teams.other.points], ["3½", "1½"]);
@@ -71,4 +71,28 @@ test("suspended: the delay replaces the left of the pill, the island says Paused
   assert.ok(live.islandRight.some((s) => s.t.includes("Paused")));
   const before = liveActivityState({ ...SAMPLE_TEAM_STEPS.pre, suspended: "Rain delay" }, SAMPLE_LOCAL_NOW);
   assert.ok(!before.pillLeft.map((s) => s.t).join("").includes("Suspended"), "only while live");
+});
+
+test("labels win over numbers: Stableford points, team strokes to par, and no own score on a shared ball (owner 2026-12-31)", () => {
+  const live = SAMPLE_TEAM_STEPS.live;
+  const stableford = liveActivityState({ ...live, leaderboard: live.leaderboard!.map((row, i) => ({ ...row, label: String(40 - i) })) }, SAMPLE_LOCAL_NOW);
+  assert.deepEqual(stableford.board.map((row) => [row.score, row.c])[0], ["40", "white"]);
+  const strokes = liveActivityState({ ...live, teams: { mine: { ...live.teams!.mine, label: "+6" }, other: { ...live.teams!.other, label: "-2" } } }, SAMPLE_LOCAL_NOW);
+  assert.deepEqual([strokes.teams!.mine.points, strokes.teams!.other.points], ["+6", "-2"]);
+  const shared = liveActivityState({ ...live, sharedBall: true, toPar: 0 }, SAMPLE_LOCAL_NOW);
+  assert.equal(text(shared.pillRight), "Thru 15");
+  assert.equal(text(shared.islandRight), "3▲ 15");
+});
+
+test("the pill has no separators: a small Thru tight to its number, tee times with AM / PM then the course (owner 2026-12-31)", () => {
+  const live = liveActivityState(SAMPLE_TEAM_STEPS.live, SAMPLE_LOCAL_NOW);
+  assert.equal(text(live.pillRight), "+2 Thru 15");
+  assert.deepEqual(live.pillRight.map((s) => s.s ?? false), [false, false, true, false], "only the word Thru is small");
+  const over = liveActivityState(SAMPLE_TEAM_STEPS.over, SAMPLE_LOCAL_NOW);
+  assert.equal(text(over.pillRight), "2:00 PM PGA West Jack Nicklaus");
+  const noMatch = liveActivityState({ ...SAMPLE_BY_TYPE.none, state: "pre", teeTime: "2026-10-16T08:05" }, "2026-10-16T07:40");
+  assert.equal(text(noMatch.pillLeft), "Tee 8:05 AM PGA West Stadium");
+  assert.equal(text(noMatch.islandRight), "25m 8:05", "the island has no room for AM / PM");
+  assert.equal(text(liveActivityState(SAMPLE_BY_TYPE.none, SAMPLE_LOCAL_NOW).pillLeft), "Round 2 PGA West Stadium");
+  for (const state of [live, over, noMatch]) for (const line of [state.pillLeft, state.pillRight]) assert.ok(!/[,·]/.test(text(line)), text(line));
 });
