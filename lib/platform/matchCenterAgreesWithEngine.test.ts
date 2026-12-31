@@ -4,7 +4,7 @@ import { matchCard, withHoleStandings } from "./matchCenter.ts";
 import type { GolfMatchPairing, GolfMatchPreview } from "./golfTripPreviewFixture.ts";
 import { matchResult } from "./tripResults/matches.ts";
 import { card, rules } from "./tripResults/fixtures.test-helpers.ts";
-import type { RoundFormat } from "./tripResults/types.ts";
+import type { RoundFormat } from "./roundCompetition.ts";
 
 /**
  * PROOF (review 2026-12-31): the Golf tab's hole-by-hole card (`matchCard`) and the trip results engine (`matchResult`)
