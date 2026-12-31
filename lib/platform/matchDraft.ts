@@ -1,10 +1,10 @@
 import { teamWinOf } from "./teamWin";
-import { defaultRoundComp, isCountingScores, matchesPerTeeTime, playersPerSide, roundMatches, ROUND_FORMATS, type RoundCompSettings } from "./roundCompetition";
+import { defaultRoundComp, isCountingScores, playersPerSide, roundMatchCount, roundMatches, ROUND_FORMATS, type RoundCompSettings } from "./roundCompetition";
 import { draftWhenLabel } from "./teamDraft";
 import { defaultBoxId, roundMatchChoice, savedBoxes, startedBoxes } from "./matchSelectionBoxes";
 
 export type MatchDraftPlayer = { id?: string; name: string; team: "A" | "B"; handicap?: number };
-export type MatchDraftRound = { /** A group pairings round (owner 2026-12-16): tee groups of 2 + 2, not matches. */ groups?: boolean; /** The round has been played (owner 2026-12-16: greyed out on Home). */ played?: boolean; /** Matches confirmed (owner 2026-12-15: only this shows "Matches Selected"). */ selected?: boolean; /** Its match draft has started and isn't confirmed yet. */ live?: boolean; key: string; number: number; course: string; format: string; matches: number; type: string; when: string; date?: string; time?: string; perSide?: number; locked?: boolean; /** Tee time per group ("HH:mm"), from Settings → Golf. */ teeTimes?: string[]; rankMinutes?: number; putForwardMinutes?: number; responseMinutes?: number; /** The Match Selection box this round belongs to (boxes only). */ box?: string | null; /** Response boxes: who puts forward first. */ firstTeam?: 0 | 1; /** Boxes: false = no timer. */ timer?: boolean };
+export type MatchDraftRound = { /** A group pairings round (owner 2026-12-16): tee groups of 2 + 2, not matches. */ groups?: boolean; /** The round has been played (owner 2026-12-16: greyed out on Home). */ played?: boolean; /** Matches confirmed (owner 2026-12-15: only this shows "Matches Selected"). */ selected?: boolean; /** Its match draft has started and isn't confirmed yet. */ live?: boolean; key: string; number: number; course: string; format: string; matches: number; type: string; when: string; date?: string; time?: string; perSide?: number; locked?: boolean; /** Tee time per group ("HH:mm"), from Settings → Golf. */ teeTimes?: string[]; /** Each group's size (2, 3 or 4), in the same order; a missing one is a 4-some. */ groupSizes?: number[]; /** No groups set yet (owner 2026-12-31): the groups decide the matches, so there is nothing to select until the organizer adds them. */ needsGroups?: boolean; rankMinutes?: number; putForwardMinutes?: number; responseMinutes?: number; /** The Match Selection box this round belongs to (boxes only). */ box?: string | null; /** Response boxes: who puts forward first. */ firstTeam?: 0 | 1; /** Boxes: false = no timer. */ timer?: boolean };
 export type MatchDraftPlacement = { player: string; match: number; team: "A" | "B"; slot: number };
 export const matchDraftPlayerId = (player: MatchDraftPlayer) => player.id ?? player.team + ":" + player.name;
 export const matchDraftSideSize = (round: MatchDraftRound) => round.perSide ?? ROUND_FORMATS.find(item => item.name === round.format)?.perSide ?? 1;
@@ -66,11 +66,20 @@ export function matchDraftRounds(setup: Record<string, unknown>, rounds: SourceR
     // Group pairings (owner 2026-12-16): a round with no head-to-head matches still gets a selection for its tee groups,
     // each group 2 players from each team (one per tee time, or one per 4 players).
     const groupCount = teeTimes?.length || Math.ceil((total ?? playerCount) / 4);
-    const matches = !headToHead ? groupCount : teeTimes?.length ? teeTimes.length * matchesPerTeeTime(settings.format) : roundMatches({ ...settings, matchType: "Match Play" });
-    if (!matches || !formats?.[key] && !teamComp && (format === "Stroke Play" || format === "Stableford")) return [];
-    const date = choice.date, time = choice.time;
+    const groupSizes = (setup.groupSizes as Record<string, number[]> | undefined)?.[key];
     const selected = Array.isArray(setup.completedMatchDrafts) && setup.completedMatchDrafts.includes(key);
-    return [{ key, number: round.number, course: round.course, format: settings.format, matches, perSide: headToHead ? playersPerSide(settings.format) : 2, ...(headToHead ? {} : { groups: true }), type: !headToHead ? GROUP_TYPES[groupModeOf(setup, key)] : manual ? "Manual" : choice.draftType ?? "Not selected", box: choice.box, firstTeam: choice.firstTeam, timer: choice.timer, rankMinutes: choice.rankMinutes, putForwardMinutes: choice.putForwardMinutes, responseMinutes: choice.responseMinutes, date, time, teeTimes, when: date ? draftWhenLabel(date,time) : "Draft date not set yet", locked: round.number <= playedThrough || selected, played: round.number <= playedThrough, selected, live: !selected && !!choice.box && !!startedBoxes(setup)[choice.box] }];
+    const live = !selected && !!choice.box && !!startedBoxes(setup)[choice.box];
+    // Owner 2026-12-31 (golf context): the round's groups decide its matches (2-somes, 3-somes, 4-somes), never the
+    // player count. A round with no groups yet has no matches to select: it still shows, and asks for its groups first.
+    // Only a selection already running or done on a round with no groups keeps the old player-count board it was made on.
+    const matches = !headToHead ? groupCount : teeTimes?.length ? roundMatchCount({ ...settings, matchType: "Match Play" }, teeTimes, groupSizes)
+      : selected || live ? roundMatches({ ...settings, matchType: "Match Play" }) : 0;
+    if ((!matches && (selected || live)) || !formats?.[key] && !teamComp && (format === "Stroke Play" || format === "Stableford")) return [];
+    const date = choice.date, time = choice.time;
+    // Only real play locks a round's matches (owner 2026-12-31), never its date; the organizer's "Unlock to edit" opens it again.
+    const played = round.number <= playedThrough;
+    const unlocked = (setup.unlockedRounds as Record<string, boolean> | undefined)?.[key] === true;
+    return [{ key, number: round.number, course: round.course, format: settings.format, matches, perSide: headToHead ? playersPerSide(settings.format) : 2, ...(headToHead ? {} : { groups: true }), type: !headToHead ? GROUP_TYPES[groupModeOf(setup, key)] : manual ? "Manual" : choice.draftType ?? "Not selected", box: choice.box, firstTeam: choice.firstTeam, timer: choice.timer, rankMinutes: choice.rankMinutes, putForwardMinutes: choice.putForwardMinutes, responseMinutes: choice.responseMinutes, date, time, teeTimes, ...(groupSizes ? { groupSizes } : {}), ...(matches ? {} : { needsGroups: true }), when: date ? draftWhenLabel(date,time) : "Draft date not set yet", locked: (played && !unlocked) || selected, played, selected, live }];
   });
 }
 

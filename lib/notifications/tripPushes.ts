@@ -142,7 +142,9 @@ async function roundOf(groupId: string) {
  * A golfer submitted their card: everyone in their group who hasn't submitted yet hears "{Player} submitted Round N";
  * if that was the last card of the round, everyone on the trip hears "Round N is final".
  */
-export function pushCardSubmitted(groupId: string, golferId: string) {
+/** `side`: a shared ball (Alternate Shot, Scramble, Chapman; owner 2026-12-31): the partners whose one card went in. They
+ *  are named together ("Cade & Sam submitted Round 2"), since there is no single player's score. */
+export function pushCardSubmitted(groupId: string, golferId: string, side: string[] = []) {
   quietly(async () => {
     const round = await roundOf(groupId);
     if (!round) return;
@@ -150,14 +152,16 @@ export function pushCardSubmitted(groupId: string, golferId: string) {
     const groupIds = ((groups ?? []) as { id: string }[]).map((g) => g.id);
     const { data: players } = await db().from("scoring_group_players").select("group_id, profile_id, attester_profile_id, submitted_at").in("group_id", groupIds);
     const all = (players ?? []) as PlayerRow[];
-    const who = await names([golferId]);
-    const base = { Player: who.get(golferId) ?? "A golfer", Round: round.number, Course: round.course, "Trip ID": round.tripId };
+    const submitters = side.length > 1 ? side : [golferId];
+    const who = await names(submitters);
+    const base = { Player: submitters.map((id) => who.get(id) ?? "A golfer").join(" & "), Round: round.number, Course: round.course, "Trip ID": round.tripId };
     // "Is my group / the round done?" is lib/platform/roundState's answer (owner 2026-12-30, one truth): a withdrawn or
     // No Show player is never waited on. A database without golf_trip_withdrawals = nobody withdrew.
     const wd = await db().from("golf_trip_withdrawals").select("profile_id, round_number").eq("golf_trip_id", round.tripId);
     const withdrawn = Object.fromEntries((wd.error ? [] : (wd.data ?? []) as { profile_id: string; round_number: number }[]).map((w) => [w.profile_id, w.round_number]));
     const { waiting, groupDone, roundDone } = cardSubmitNews(all, withdrawn, round.number, groupId, golferId);
-    if (waiting.length) await sendPush({ to: waiting, kind: "opponentSubmitted", values: base, groupId: round.tripId });
+    const stillOut = waiting.filter((id) => !submitters.includes(id));
+    if (stillOut.length) await sendPush({ to: stillOut, kind: "opponentSubmitted", values: base, groupId: round.tripId });
     // Round Moments Step 4: my whole group is in → "Your group is done" (once per group). Owner 2026-12-24 (no doubles):
     // not for the round's last group, whose news is "Round N is final"; on the trip's last round only "The trip is final".
     if (approved("groupDone") && groupDone && await claimOnce(`group-done:${groupId}`) && !roundDone) {

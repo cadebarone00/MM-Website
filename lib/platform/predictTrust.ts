@@ -27,7 +27,9 @@ function askedPick(asked: Asked, odds: ServerOdds): { ok: true; key: string; out
   const vague = asked.pick === undefined && (key !== asked.key || pickIdOf(odds.pools, key, asked.outcome) !== undefined);
   const sent = asked.chances;
   if (vague && !(sent && sent.length === at.pool.chances.length && sent.every((c, i) => Math.abs(c - at.pool.chances[i]) < 1e-6))) return { ok: false, error: ODDS_CHANGED };
-  return { ok: true, key: now.key, outcome: now.outcome, ...(now.pick !== undefined ? { pick: now.pick } : {}), chances: at.pool.chances };
+  // A match pick remembers which match it is on (owner 2026-12-31), whatever the phone sent.
+  const pick = at.pool.match ?? now.pick;
+  return { ok: true, key: now.key, outcome: now.outcome, ...(pick !== undefined ? { pick } : {}), chances: at.pool.chances };
 }
 
 export function trustedTrade(trade: Trade, book: Book, odds: ServerOdds): Checked {

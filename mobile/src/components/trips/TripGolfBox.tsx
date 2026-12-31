@@ -116,13 +116,13 @@ function Section({ section, onOpenMatch }: { section: GolfBoxSection; onOpenMatc
         {head}
         <Text style={[styles.label, { alignSelf: "center" }]}>MATCH {section.number}</Text>
         <View style={styles.matchRow}>
-          <MatchCardHalf side={view.left} align="left" leading={view.leader === "left"} wrap />
+          <MatchCardHalf side={view.left} align="left" leading={view.leader === "left"} wrap size={BOX_TEXT} />
           <View style={styles.middle}>
             {!scored ? null
               : view.status.kind === "final" ? <Text style={styles.middleMain}>F</Text>
               : <><Text style={styles.middleSub}>THRU</Text><Text style={styles.middleMain}>{view.status.kind === "thru" ? view.status.holes : ""}</Text></>}
           </View>
-          <MatchCardHalf side={view.right} align="right" leading={view.leader === "right"} wrap />
+          <MatchCardHalf side={view.right} align="right" leading={view.leader === "right"} wrap size={BOX_TEXT} />
         </View>
       </Pressable>
     );
@@ -170,12 +170,13 @@ function GoldButton({ label, onPress, accessibilityLabel }: { label: string; onP
 
 function StartRow({ box, startRound, startReady, onStartRound, scoringRound, onOpenScoring, suspended }: { box: GolfBox; startRound: number | null; startReady: boolean; onStartRound?: () => void; scoringRound: number | null; onOpenScoring?: () => void; suspended: string | null }) {
   const styles = useTripColors() === defaultColors ? defaultStyles : modStyles;
-  // Always a button + a note line under it (the note line keeps its space even when empty: one fixed size).
+  // A button, and a note line under it only when there is something to say (owner 2026-12-31: no empty room under the
+  // button; it used to keep that line's space even when empty so the box never changed height).
   // Play suspended (Step 5a) takes the note line on round day, in gold.
   const row = (button: ReactNode, note = "") => <><View style={styles.line} />{button}
     {suspended && box.state === "today" ? <Text style={[styles.waiting, styles.suspended]} accessibilityLiveRegion="polite">{`Play suspended: ${suspended}`}</Text>
       : box.note ? <Text style={[styles.waiting, styles.suspended]} accessibilityLiveRegion="polite">{box.note}</Text>
-      : <Text style={styles.waiting}>{note || " "}</Text>}</>;
+      : note ? <Text style={styles.waiting}>{note}</Text> : null}</>;
   if (box.state === "today" && onOpenScoring && scoringRound === box.round) return row(<GoldButton label="Open Scorecard" onPress={onOpenScoring} />);
   if (box.state === "today" && startReady && onStartRound && startRound === box.round) return row(<GoldButton label="Start Round" accessibilityLabel={`Start round ${box.round}`} onPress={onStartRound} />);
   // Two rounds in one day (owner 2026-12-24): my finished round is still showing, and the next one is ready to start.
@@ -186,16 +187,21 @@ function StartRow({ box, startRound, startReady, onStartRound, scoringRound, onO
   return row(<GoldButton label="Start Round" accessibilityLabel="Start Round. Waiting for the organizer to start" />, "Waiting for the organizer to start");
 }
 
+/** The golf box has two text sizes (owner 2026-12-31): its small gold labels (NEXT UP, FIRST TEE TIME, TEAM, THRU…) and
+ *  one size for everything else, so the box reads as one piece but stays easy to read. */
+const BOX_LABEL = 11;
+const BOX_TEXT = 15;
+
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   inside: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 14 },
   // The box's fixed sizes (owner 2026-12-16): no comp < one comp < team + individual.
   head: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   // Spectral, our font (owner 2026-12-16), like the Golf tab's "MATCH n".
-  label: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.6, color: colors.tripGold },
-  course: { marginTop: 4, fontFamily: fonts.bold, fontSize: 19, lineHeight: 24, color: colors.cream },
+  label: { fontFamily: fonts.bold, fontSize: BOX_LABEL, letterSpacing: 0.6, color: colors.tripGold },
+  course: { marginTop: 4, fontFamily: fonts.bold, fontSize: BOX_TEXT, lineHeight: 20, color: colors.cream },
   teeSide: { alignItems: "flex-end" },
-  tee: { marginTop: 4, fontFamily: fonts.bold, fontSize: 19, lineHeight: 24, color: colors.cream },
-  countdown: { marginTop: 2, fontFamily: fonts.semibold, fontSize: 13, color: colors.tripLabel, fontVariant: ["tabular-nums"] },
+  tee: { marginTop: 4, fontFamily: fonts.bold, fontSize: BOX_TEXT, lineHeight: 20, color: colors.cream },
+  countdown: { marginTop: 2, fontFamily: fonts.semibold, fontSize: BOX_TEXT, color: colors.tripLabel, fontVariant: ["tabular-nums"] },
   // No line drawn between the sections (owner 2026-12-30): only the same space it took, so the box keeps its size.
   line: { height: StyleSheet.hairlineWidth, marginVertical: 12 },
   // The room between COMPETITION and the first comp under it.
@@ -203,11 +209,11 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   section: { gap: 8 },
   matchRow: { flexDirection: "row", alignItems: "center", minHeight: 41 },
   middle: { width: 72, alignItems: "center" },
-  middleMain: { fontFamily: fonts.bold, fontSize: 14, color: colors.white },
-  middleSub: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: colors.white },
+  middleMain: { fontFamily: fonts.bold, fontSize: BOX_TEXT, color: colors.white },
+  middleSub: { fontFamily: fonts.bold, fontSize: BOX_LABEL, letterSpacing: 1, color: colors.white },
   sectionHead: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
-  text: { fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
-  empty: { marginTop: 6, fontFamily: fonts.semibold, fontSize: 15, color: colors.tripLabel },
+  text: { fontFamily: fonts.semibold, fontSize: BOX_TEXT, color: colors.cream },
+  empty: { marginTop: 6, fontFamily: fonts.semibold, fontSize: BOX_TEXT, color: colors.tripLabel },
   // Gold with depth (owner 2026-12-16): see GoldButton.
   // Outside = the shadow (iOS drops shadows on clipped views); inside (buttonFace) = the gold, clipped to the pill.
   button: { borderRadius: radius.pill, backgroundColor: colors.tripGold, shadowColor: colors.black, shadowOpacity: 0.45, shadowRadius: 6, shadowOffset: { width: 0, height: 4 }, elevation: 5 },
@@ -215,10 +221,10 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth * 2, borderColor: withAlpha(colors.black, 0.28) },
   buttonPressed: { transform: [{ translateY: 2 }], shadowOpacity: 0.25, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
   buttonEdge: { position: "absolute", top: 1, left: 14, right: 14, height: StyleSheet.hairlineWidth * 2, borderRadius: 1, backgroundColor: withAlpha(colors.white, 0.65) },
-  buttonText: { fontFamily: fonts.bold, fontSize: 15, color: colors.page, textShadowColor: withAlpha(colors.white, 0.35), textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 0 },
+  buttonText: { fontFamily: fonts.bold, fontSize: BOX_TEXT, color: colors.page, textShadowColor: withAlpha(colors.white, 0.35), textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 0 },
   buttonOff: { opacity: 0.45 },
   buttonShadowOff: { backgroundColor: "transparent", shadowOpacity: 0.15, elevation: 0 },
-  waiting: { marginTop: 8, textAlign: "center", fontFamily: fonts.regular, fontSize: 12, color: colors.tripLabel },
+  waiting: { marginTop: 8, textAlign: "center", fontFamily: fonts.regular, fontSize: BOX_TEXT, color: colors.tripLabel },
   suspended: { fontFamily: fonts.bold, color: colors.tripGold },
 });
 const defaultStyles = createStyles(defaultColors);

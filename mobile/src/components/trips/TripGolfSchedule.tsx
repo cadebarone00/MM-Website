@@ -12,70 +12,94 @@ import { courseShortName } from "@/lib/platform/courseShortName";
 import { roundDay } from "@/lib/platform/golfTab";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import { tripTeeSheet, roundCompParts, type RoundCompParts } from "@/lib/platform/tripTeeSheet";
-import { roundBoxInfo, type RoundBoxInfo } from "@/lib/platform/roundBoxInfo";
+import type { RoundBoxInfo } from "@/lib/platform/roundBoxInfo";
 import { defaultRoundComp, roundPointsAvailable, type RoundCompSettings } from "@/lib/platform/roundCompetition";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, withAlpha, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { TripAreaScreen } from "./TripAreaScreen.tsx";
 import { GoldBox } from "./GoldBox.tsx";
-import { ScheduleCompetition } from "./TripSetupEditors.tsx";
+import { TripRoundScreen } from "./TripRoundScreen.tsx";
+import { SaveButton } from "~/components/SaveButton.tsx";
+import { rundownFor } from "./CompetitionRundown.tsx";
 import { useTripSetup } from "~/lib/useTripSetup.ts";
+import { daysWithRoom } from "@/lib/platform/tripRoundSlots";
+import { tripSchedule, type ScheduleSlot } from "@/lib/platform/tripScheduleView";
 import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
 import type { TripRoundScoring } from "@/lib/platform/tripScoring";
 
 /**
- * ☰ → Golf Schedule (owner 2026-12-16: the only place it lives, out of Trip Settings): the organizer and co-organizers
- * get the editable Golf Schedule (Search courses to add a round, tap one to edit: the same page as the trip onboarding);
- * everyone else sees it read-only.
+ * ☰ → Golf Schedule (owner 2026-12-31): the rounds list. Organizers and co-organizers change it right here, the same as
+ * Trip Settings → Golf Schedule: the Add Round pill (straight to the course search) and tap a round to edit it. Everyone
+ * else taps a round for a read-only copy of the same page (Course · Tee Times · Comp).
  */
-export function TripGolfSchedule({ values, basis, names, competitive, available, onClose, editor }: {
+export function TripGolfSchedule({ values, basis, names, competitive, available, onClose, trip, scoring, onChanged, onCompSettings }: {
   values: Record<string, unknown>; basis: SetupBasis; names: string[]; competitive: boolean; available: boolean; onClose: () => void;
-  /** Organizer / co-organizer: edit here. Missing = read-only. */
-  editor?: { trip: SavedGolfTrip; scoring: TripRoundScoring | null; onChanged: () => void };
+  trip: SavedGolfTrip; scoring: TripRoundScoring | null;
+  /** Organizer / co-organizer: rounds can be added and changed here; called after a save to load the trip again. Missing = read-only. */
+  onChanged?: () => void;
+  /** Organizer: a round's Comp tab → Competition Settings (Trip Settings → Competition). Missing = no button. */
+  onCompSettings?: () => void;
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
-  // Owner 2026-12-16: the title sits under the Search courses bar (EditableSchedule), not in the top bar.
-  if (editor && available) return <TripAreaScreen title="" onClose={onClose}>
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <EditableSchedule values={values} basis={basis} {...editor} />
-    </ScrollView>
-  </TripAreaScreen>;
-  return <ReadOnlySchedule values={values} basis={basis} names={names} competitive={competitive} available={available} onClose={onClose} />;
-}
-
-/** The real Golf Schedule page, saving each change straight away (like Trip Settings did). */
-function EditableSchedule({ values, basis, trip, scoring, onChanged }: { values: Record<string, unknown>; basis: SetupBasis; trip: SavedGolfTrip; scoring: TripRoundScoring | null; onChanged: () => void }) {
-  const setup = useTripSetup(trip.trip.id, values);
-  return <ScheduleCompetition values={setup.values} write={setup.write} writeMany={setup.writeMany} saveWith={setup.saveWith} basis={basis} trip={trip}
-    readOnly={false} scoring={scoring} onReload={onChanged} title="Golf Schedule" />;
-}
-
-function ReadOnlySchedule({ values, basis, names, competitive, available, onClose }: {
-  values: Record<string, unknown>; basis: SetupBasis; names: string[]; competitive: boolean; available: boolean; onClose: () => void;
-}) {
-  const colors = useTripColors();
-  const styles = colors === defaultColors ? defaultStyles : modStyles;
-  const [teeSheetKey, setTeeSheetKey] = useState<string | null>(null);
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   let rounds: ReturnType<typeof tripTeeSheet> = [];
+  let slots: ScheduleSlot[] = [];
   let failed = !available;
-  if (available) { try { rounds = tripTeeSheet(values, basis, names, competitive); } catch { failed = true; } }
+  if (available) { try { rounds = tripTeeSheet(values, basis, names, competitive); slots = tripSchedule(values, basis).slots; } catch { failed = true; } }
+  const slot = slots.find((s) => s.key === openKey) ?? null;
+  const players = Number(values.playerTotal) || names.length;
+  const groupNames = slot ? rounds.find((r) => r.key === slot.key)?.groups.map((g) => g.players) : undefined;
+  const tripInfo = { name: trip.trip.name, destination: trip.trip.destination ?? null, startDate: trip.trip.start_date, endDate: trip.trip.end_date };
   return <>
-    {/* Owner 2026-12-16: the title sits in the page (a little up), not in the top bar, for everyone. */}
-    <TripAreaScreen title="" onClose={onClose}>
+    {/* Owner 2026-12-31: the title sits in the top bar, right of Back, for everyone. */}
+    <TripAreaScreen title="Golf Schedule" onClose={onClose}
+      right={onChanged && available && !failed && daysWithRoom(values, basis).length > 0 ? <SaveButton glass label="Add Round" onPress={() => setAdding(true)} /> : undefined}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text accessibilityRole="header" style={styles.pageTitle}>Golf Schedule</Text>
-        {failed ? <Text style={styles.muted}>Golf schedule is unavailable right now. Close and try again.</Text> : !rounds.length ? <Text style={styles.muted}>No golf rounds scheduled yet.</Text> : rounds.map((round) =>
-          <Pressable key={round.key} accessibilityRole="button" accessibilityLabel={`Open tee sheet for round ${round.number}, ${round.course}`} onPress={() => setTeeSheetKey(round.key)} style={({ pressed }) => pressed && styles.pressed}>
-            <RoundBox number={round.number} date={round.date} course={round.course} info={roundBoxInfo(values, round.key)} />
-          </Pressable>)}
+        {failed ? <Text style={styles.muted}>Golf schedule is unavailable right now. Close and try again.</Text> : !rounds.length ? <Text style={styles.muted}>No golf rounds scheduled yet.</Text>
+          : <ScheduleRoundList rounds={rounds} onPress={setOpenKey} label={(round) => `${onChanged ? "Edit" : "Open"} round ${round.number}, ${round.course}`} />}
       </ScrollView>
     </TripAreaScreen>
-    {(() => { const round = rounds.find((r) => r.key === teeSheetKey); return round ? <TeeSheet round={round} values={values} playerCount={names.length} onClose={() => setTeeSheetKey(null)} /> : null; })()}
+    {slot && !onChanged && <TripRoundScreen readOnly tripId={trip.trip.id} slot={slot} values={values} basis={basis} tripInfo={tripInfo} groupNames={groupNames} writeMany={async () => false}
+      competitive={competitive} players={players} scoring={scoring} onClose={() => setOpenKey(null)} onSaved={() => setOpenKey(null)} />}
+    {(slot || adding) && onChanged && <EditRound key={slot?.key ?? "new-round"} slot={slot} groupNames={groupNames} onCompSettings={onCompSettings} values={values} basis={basis} trip={trip} scoring={scoring} competitive={competitive} players={players}
+      onClose={() => { setAdding(false); setOpenKey(null); }} onSaved={() => { setAdding(false); setOpenKey(null); onChanged(); }} />}
   </>;
 }
+/** Organizers (owner 2026-12-31): add a round (no slot: straight to the course search) or change a saved one, the same page as Trip Settings → Golf Schedule. */
+function EditRound({ slot, groupNames, values, basis, trip, scoring, competitive, players, onClose, onSaved, onCompSettings }: {
+  slot: ScheduleSlot | null; groupNames?: string[][]; onCompSettings?: () => void; values: Record<string, unknown>; basis: SetupBasis; trip: SavedGolfTrip; scoring: TripRoundScoring | null; competitive: boolean; players: number; onClose: () => void; onSaved: () => void;
+}) {
+  const setup = useTripSetup(trip.trip.id, values);
+  return <TripRoundScreen tripId={trip.trip.id} slot={slot} groupNames={groupNames} rundownFor={(round: number) => rundownFor(trip, setup.values, basis, round)} values={setup.values} basis={basis} writeMany={(patch) => setup.saveWith(() => patch)} saveWith={setup.saveWith}
+    tripInfo={{ name: trip.trip.name, destination: trip.trip.destination ?? null, startDate: trip.trip.start_date, endDate: trip.trip.end_date }}
+    competitive={competitive} players={players} scoring={scoring} onClose={onClose} onSaved={onSaved} onCompSettings={onCompSettings} />;
+}
+
 /** One round on the Golf Schedule, as tripTeeSheet gives it. */
 export type ScheduleRound = ReturnType<typeof tripTeeSheet>[number];
+
+/**
+ * The Golf Schedule's rounds (owner 2026-12-31): one rounded box with a plain row per round, the same look as Trip
+ * Settings → Scorecards. Round n with the course under it; the date on the right (no dot between them).
+ */
+export function ScheduleRoundList<R extends { key: string; number: number; course: string; date: string }>({ rounds, onPress, label, disabled = false }: {
+  rounds: R[]; onPress: (key: string) => void; label: (round: R) => string; disabled?: boolean;
+}) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  return <View style={styles.listBox}>
+    {rounds.map((round) => <Pressable key={round.key} accessibilityRole="button" accessibilityLabel={label(round)} accessibilityState={{ disabled }} disabled={disabled}
+      onPress={() => onPress(round.key)} style={({ pressed }) => [styles.listRow, pressed && styles.pressed]}>
+      <View style={styles.headLeft}>
+        <Text style={styles.listTitle}>Round {round.number}</Text>
+        <Text style={styles.listSub} numberOfLines={1}>{courseDisplayName(round.course)}</Text>
+      </View>
+      <Text style={styles.listSub}>{roundDay(round.date)}</Text>
+    </Pressable>)}
+  </View>;
+}
 
 /**
  * One round's box (owner layout 2026-11-30): no outline; course + date left, ROUND n + format line right (competition trips;
@@ -205,7 +229,7 @@ export function TeeSheet({ round, values, playerCount = 0, onClose }: { round: S
   const teamRows = parts?.out ? [["Status", "Not in the competition"]] : parts?.team ? [
     ["Competition", types?.team ?? "Not set"], ["Format", format.format], ["Match type", format.matchType],
     ["Scoring", format.scoring], ["Points per match", String(format.pointsPerMatch)], ["Nassau", format.nassau ? "On" : "Off"],
-    ["Total points available", String(roundPointsAvailable(format, (values?.teeTimes as Record<string, string[]> | undefined)?.[round.key]))],
+    ["Total points available", String(roundPointsAvailable(format, (values?.teeTimes as Record<string, string[]> | undefined)?.[round.key], (values?.groupSizes as Record<string, number[]> | undefined)?.[round.key]))],
   ] : [];
   const indiRows = parts?.out ? [["Status", "Not in the competition"]] : parts?.indi ? [["Competition", parts.indi]] : [];
   const rows = tab === "Team comp" ? teamRows : indiRows;
@@ -238,9 +262,13 @@ export function TeeSheet({ round, values, playerCount = 0, onClose }: { round: S
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   page: { position: "absolute", top: 0, bottom: 0, left: 0, right: 0, zIndex: 10, elevation: 10, backgroundColor: colors.page }, header: { minHeight: 52, flexDirection: "row", alignItems: "center", paddingHorizontal: gutter },
   back: { width: 44, height: 44, justifyContent: "center" }, backText: { color: colors.cream, fontSize: 36 }, title: { color: colors.cream, fontFamily: fonts.bold, fontSize: 22 },
-  content: { paddingHorizontal: gutter, paddingTop: 12, paddingBottom: 48, gap: 16 }, card: { padding: 16 },
-  // Golf Schedule's title in the page (owner 2026-12-16): the top bar's title look, nudged up toward the back arrow.
-  pageTitle: { marginTop: -10, marginBottom: -4, fontFamily: fonts.bold, fontSize: 24, letterSpacing: -0.4, color: colors.cream },
+  // Owner 2026-12-31: the page starts 16px under the Golf Schedule header.
+  content: { paddingHorizontal: gutter, paddingTop: 16, paddingBottom: 48, gap: 16 }, card: { padding: 16 },
+  // The rounds list: the same box and rows as Trip Settings → Scorecards.
+  listBox: { overflow: "hidden", paddingHorizontal: 16, borderRadius: radius.sheet, backgroundColor: colors.wizardFill },
+  listRow: { minHeight: 68, flexDirection: "row", alignItems: "center", gap: 12 },
+  listTitle: { fontFamily: fonts.semibold, fontSize: 16, color: colors.cream },
+  listSub: { fontFamily: fonts.regular, fontSize: 14, color: colors.wizardMuted },
   eyebrow: { color: colors.tripGold, fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 1 }, course: { color: colors.cream, fontFamily: fonts.bold, fontSize: 22 },
   add: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 34, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.tripGold },
   addText: { color: colors.page, fontFamily: fonts.semibold, fontSize: 14 },

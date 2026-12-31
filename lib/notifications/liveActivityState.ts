@@ -122,5 +122,6 @@ export function liveActivityState(activity: LiveRoundActivity, nowLocal: string)
 }
 
 export function liveActivityAttributes(activity: LiveRoundActivity): LiveActivityAttributes {
-  return { tripName: activity.groupName, round: activity.round, tripId: activity.groupId };
+  // `round` is the Live Activity's own number (how the phone and the server tell two apart), not always the round's.
+  return { tripName: activity.groupName, round: activity.activityNumber ?? activity.round, tripId: activity.groupId };
 }

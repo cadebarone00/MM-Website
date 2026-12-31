@@ -142,24 +142,82 @@ export function pointsPerMatchTotal(settings: RoundCompSettings): number {
 }
 
 /**
- * The round's match count (owner 2026-12-09): the Tee Sheet's slots decide it when the organizer has added any
- * (a slot = 4 players: 2 singles matches or 1 two-player match, with or without a time set); otherwise the player count.
+ * A group's size (owner 2026-12-31, golf context): a round's groups hold 1 to 5 players (the organizer's − / +), and the
+ * groups decide the round's matches, never the player count. A group with no saved size is a 4-some (every trip before this).
+ * Saved as setup `groupSizes[<round key>]`, one number per group, in the same order as `teeTimes[<round key>]`.
  */
-export function roundMatchCount(settings: RoundCompSettings, teeTimes?: readonly string[] | null): number {
+export const GROUP_SIZES = [1, 2, 3, 4, 5] as const;
+export const DEFAULT_GROUP_SIZE = 4;
+export const groupSizeOf = (sizes: readonly unknown[] | null | undefined, group: number): number =>
+  (GROUP_SIZES as readonly unknown[]).includes(sizes?.[group]) ? sizes![group] as number : DEFAULT_GROUP_SIZE;
+
+/**
+ * How many more players a round's groups can take (owner 2026-12-31): all the groups together never hold more than the
+ * trip is set up for (Trip Settings → Players). A 2-player trip: one 2-some, and no room for a third. 0 = full.
+ */
+export const groupRoomLeft = (sizes: readonly number[], players: number): number =>
+  Math.max(0, players - sizes.reduce((sum, size) => sum + size, 0));
+
+/**
+ * Head-to-head matches one group holds, in the round's one format. Singles: a 2-some is 1 match, a 4-some is 2, a 3-some
+ * is 1 match plus one extra player (no match that round: their score still counts for the Individual, Skins and stats);
+ * a 5-some is 2 matches plus one extra; a player alone has none. Two-a-side formats: only a 4-some or 5-some makes a match.
+ */
+export function matchesInGroup(format: RoundFormat, size: number = DEFAULT_GROUP_SIZE): number {
+  return Math.floor(size / (playersPerSide(format) * 2));
+}
+
+/** Saved selection results one group holds: a Counting Scores round's "matches" are whole groups. */
+export function selectionGroupsInGroup(format: RoundFormat, size: number = DEFAULT_GROUP_SIZE): number {
+  return format === "Counting Scores" ? 1 : matchesInGroup(format, size);
+}
+
+/** Which group (0 = the first) match `match` plays in. Past the saved groups, and with no sizes saved, groups are 4-somes. */
+export function groupOfMatch(format: RoundFormat, match: number, sizes?: readonly unknown[] | null): number {
+  const groups = sizes?.length ?? 0;
+  let first = 0;
+  for (let group = 0; group < groups; group++) {
+    const holds = selectionGroupsInGroup(format, groupSizeOf(sizes, group));
+    if (match < first + holds) return group;
+    first += holds;
+  }
+  return groups + Math.floor((match - first) / Math.max(1, selectionGroupsInGroup(format)));
+}
+
+/**
+ * Extra players (owner 2026-12-31): once a round's groups have sizes saved and somebody is placed, players in no group
+ * take the groups' open places, first group first. That is how a 3-some's third player (no match) still plays with it.
+ * `groups` and `everyone` are player places; rounds with no saved sizes, or with nobody placed yet, come back unchanged.
+ */
+export function fillOpenPlaces(groups: number[][], sizes: readonly unknown[] | null | undefined, everyone: number[]): number[][] {
+  if (!sizes?.length || !groups.some((group) => group.length)) return groups;
+  const placed = new Set(groups.flat());
+  const waiting = everyone.filter((place) => !placed.has(place));
+  return groups.map((group, index) => {
+    const open = index < sizes.length ? Math.max(0, groupSizeOf(sizes, index) - group.length) : 0;
+    return open ? [...group, ...waiting.splice(0, open)] : group;
+  });
+}
+
+/**
+ * The round's match count (owner 2026-12-09): the round's groups decide it when the organizer has added any (each group
+ * its size: see matchesInGroup; with or without a time set); otherwise the player count, for the points shown before then.
+ */
+export function roundMatchCount(settings: RoundCompSettings, teeTimes?: readonly string[] | null, sizes?: readonly unknown[] | null): number {
   if (settings.matchType !== "Match Play" || isCountingScores(settings)) return 0;
-  return teeTimes?.length ? teeTimes.length * matchesPerTeeTime(settings.format) : roundMatches(settings);
+  return teeTimes?.length ? teeTimes.reduce((sum, _time, group) => sum + matchesInGroup(settings.format, groupSizeOf(sizes, group)), 0) : roundMatches(settings);
 }
 
-/** Players the round's tee slots need to fill every match (null when there are no slots). */
-export function playersForTeeSlots(settings: RoundCompSettings, teeTimes?: readonly string[] | null): number | null {
+/** Players the round's groups hold (null when there are no groups). */
+export function playersForTeeSlots(settings: RoundCompSettings, teeTimes?: readonly string[] | null, sizes?: readonly unknown[] | null): number | null {
   if (!teeTimes?.length) return null;
-  return isCountingScores(settings) || settings.matchType !== "Match Play" ? teeTimes.length * 4 : roundMatchCount(settings, teeTimes) * playersPerSide(settings.format) * 2;
+  return teeTimes.reduce((sum, _time, group) => sum + groupSizeOf(sizes, group), 0);
 }
 
-/** Total points available this round = matches × what each match pays (×3 with Nassau). Matches come from the tee slots when set. */
-export function roundPointsAvailable(settings: RoundCompSettings, teeTimes?: readonly string[] | null): number {
+/** Total points available this round = matches × what each match pays (×3 with Nassau). Matches come from the groups when set. */
+export function roundPointsAvailable(settings: RoundCompSettings, teeTimes?: readonly string[] | null, sizes?: readonly unknown[] | null): number {
   if (isCountingScores(settings)) return COUNTING_POINTS; // the round itself pays 1 point
-  return roundMatchCount(settings, teeTimes) * pointsPerMatchTotal(settings);
+  return roundMatchCount(settings, teeTimes, sizes) * pointsPerMatchTotal(settings);
 }
 
 /** A tee time holds up to 4 players: two 1 v 1 matches, or one 2 v 2 match. */

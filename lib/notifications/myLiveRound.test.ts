@@ -112,6 +112,22 @@ test("two rounds in one day: the afternoon one replaces the morning one once it 
   assert.equal(afternoon.activity.course, "Mesa Links");
 });
 
+test("two rounds in one day: my morning card is in and I've been moved to the afternoon round, so no countdown to the morning tee time", () => {
+  const twoToday = [...rounds.slice(0, 2), { number: 3, date: "2027-04-23", course: "Mesa Links", teeAt: "2027-04-23T14:00" }, rounds[3]];
+  // 12:20, the afternoon tee is 1 h 40 away: the server now sends the AFTERNOON round's sheet (nobody has started it).
+  const afternoon = (): TripRoundScoring => { const s = sheet([], [null, null], 3); return { ...s, groups: s.groups.map((g) => ({ ...g, startedAt: null })) }; };
+  const shown = myLiveRound(at("2027-04-23T12:20", { rounds: twoToday, scoring: afternoon(), startRound: true }))!;
+  assert.equal(shown.key, "t1:3");
+  assert.equal(shown.activity.state, "pre");
+  assert.equal(shown.activity.teeTime, "2027-04-23T14:00");
+  // Sitting out the afternoon (no seat in its groups): nothing, and still never the morning countdown.
+  const notIn = afternoon();
+  notIn.groups = notIn.groups.slice(1);
+  assert.equal(myLiveRound(at("2027-04-23T12:20", { rounds: twoToday, scoring: notIn, startRound: true })), null);
+  // Before the morning tee time nothing has changed: the morning countdown.
+  assert.equal(myLiveRound(at("2027-04-23T08:00", { rounds: twoToday, scoring: { ...sheet(), groups: sheet().groups.map((g) => ({ ...g, startedAt: null })) }, startRound: true }))!.key, "t1:2");
+});
+
 test("pickLiveRound: live beats pre beats over, then the soonest tee time", () => {
   const live = myLiveRound(at("2027-04-23T09:00"))!;
   const pre = myLiveRound(at("2027-04-23T08:00"))!;
@@ -205,4 +221,17 @@ test("the trip's last round stays 2 hours after the last submit; earlier rounds 
   assert.equal(myLiveRound(at("2027-04-23T15:00", { rounds: last, scoring: done })), null);
   // Not the last round: gone after 60 minutes.
   assert.equal(myLiveRound(at("2027-04-23T14:00", { scoring: done })), null);
+});
+
+// Owner 2026-12-31: after the round the result is a fresh Live Activity with its own number (round + 31).
+test("after the round: a different key and number from the round's own Live Activity", () => {
+  const live = myLiveRound(at("2027-04-23T09:00", { scoring: sheet([entry("p1", 1)]) }))!;
+  assert.equal(live.key, "t1:2");
+  assert.equal(live.activity.activityNumber, undefined);
+  const done = sheet([entry("p1", 18)], ["2027-04-23T18:00:00.000Z", "2027-04-23T18:20:00.000Z"]);
+  const over = myLiveRound(at("2027-04-23T13:50", { scoring: done }))!;
+  assert.equal(over.activity.state, "over");
+  assert.equal(over.key, "t1:33");
+  assert.equal(over.activity.activityNumber, 33);
+  assert.equal(over.activity.round, 2, "the words still say Round 2");
 });

@@ -29,6 +29,11 @@ export type LiveRoundActivity = {
   groupId: string;
   groupName: string;
   round: number;
+  /**
+   * The Live Activity's own number, when it isn't the round's: after my group submits, the result shows in a FRESH
+   * Live Activity numbered round + AFTER_ROUND (myLiveRound.ts). Unset = the round's number.
+   */
+  activityNumber?: number;
   /** The course as tight spots show it: `courseDisplayName()` (organizer short name, else the automatic one). */
   course: string;
   playerName: string;

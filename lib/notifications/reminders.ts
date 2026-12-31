@@ -3,7 +3,7 @@
  * for one trip. The 5-minute timer (app/api/internal/push-reminders) calls these and sends each one once.
  * Every time here is TRIP-LOCAL ("2027-04-22T08:10", no zone), read in the trip's time zone (golf_trips.time_zone).
  */
-import { defaultRoundComp, selectionGroupsPerTeeTime, type RoundCompSettings } from "@/lib/platform/roundCompetition";
+import { defaultRoundComp, fillOpenPlaces, groupOfMatch, type RoundCompSettings } from "@/lib/platform/roundCompetition";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import { tripSchedule } from "@/lib/platform/tripScheduleView";
 import { teamWinOf } from "@/lib/platform/teamWin";
@@ -66,15 +66,30 @@ function dueTeeGroups(prefix: string, window: [number, number], tripId: string, 
 
 /** The accounts in one tee time group (see dueTeeTimes): its placed players plus the players of the matches it holds. */
 function teeGroupPlayers(values: Record<string, unknown>, slotKey: string, group: number, memberIds: (string | null)[]): string[] {
-  const teePlayers = values.teePlayers as Record<string, Record<string, number[]>> | undefined;
-  const teeMatches = values.teeMatches as Record<string, Record<string, { a: number[]; b: number[] }>> | undefined;
-  const formats = values.compFormats as Record<string, RoundCompSettings> | undefined;
-  const perGroup = selectionGroupsPerTeeTime((formats?.[slotKey] ?? defaultRoundComp(0)).format);
-  const places = new Set<number>(teePlayers?.[slotKey]?.[group] ?? []);
-  for (const [match, sides] of Object.entries(teeMatches?.[slotKey] ?? {})) {
-    if (Math.floor(Number(match) / perGroup) === group) [...(sides?.a ?? []), ...(sides?.b ?? [])].forEach((p) => places.add(p));
+  return accountsIn(teeGroupPlaces(values, slotKey, memberIds)[group] ?? [], memberIds);
+}
+const accountsIn = (places: number[], memberIds: (string | null)[]) => [...new Set(places.flatMap((p) => (Number.isInteger(p) && memberIds[p] ? [memberIds[p] as string] : [])))];
+
+/**
+ * The player places in each of a round's groups: its placed players plus the players of the matches it holds. Which
+ * group a match plays in follows the groups' sizes (owner 2026-12-31: 2-somes, 3-somes, 4-somes; see groupOfMatch), and
+ * a group's open places go to players in no group (a 3-some's extra player: fillOpenPlaces). As many groups as the
+ * round's tee times, placed players and matches need.
+ */
+function teeGroupPlaces(values: Record<string, unknown>, slotKey: string, memberIds: (string | null)[]): number[][] {
+  const placed = (values.teePlayers as Record<string, Record<string, number[]>> | undefined)?.[slotKey] ?? {};
+  const matches = (values.teeMatches as Record<string, Record<string, { a?: number[]; b?: number[] }>> | undefined)?.[slotKey] ?? {};
+  const sizes = (values.groupSizes as Record<string, number[]> | undefined)?.[slotKey];
+  const format = ((values.compFormats as Record<string, RoundCompSettings> | undefined)?.[slotKey] ?? defaultRoundComp(0)).format;
+  const times = (values.teeTimes as Record<string, string[]> | undefined)?.[slotKey] ?? [];
+  const count = Math.max(0, times.length, ...Object.keys(placed).map((g) => Number(g) + 1).filter(Number.isInteger),
+    ...Object.keys(matches).map((m) => groupOfMatch(format, Number(m), sizes) + 1).filter(Number.isInteger));
+  const groups = Array.from({ length: count }, (_, group) => new Set<number>(placed[group] ?? []));
+  for (const [match, sides] of Object.entries(matches)) {
+    const group = groupOfMatch(format, Number(match), sizes);
+    if (groups[group]) [...(sides?.a ?? []), ...(sides?.b ?? [])].forEach((p) => groups[group].add(p));
   }
-  return [...new Set([...places].flatMap((p) => (Number.isInteger(p) && memberIds[p] ? [memberIds[p] as string] : [])))];
+  return fillOpenPlaces(groups.map((group) => [...group]), sizes, memberIds.flatMap((id, place) => (id ? [place] : [])));
 }
 
 /** One round's tee time groups, in tee time order (Start round): each slot's time ("YYYY-MM-DDTHH:mm", null = no time yet)
@@ -82,13 +97,8 @@ function teeGroupPlayers(values: Record<string, unknown>, slotKey: string, group
 export function roundTeeGroups(values: Record<string, unknown>, basis: SetupBasis, memberIds: (string | null)[], roundNumber: number): { at: string | null; players: string[] }[] {
   const slot = tripSchedule(values, basis).slots.find((s) => s.number === roundNumber);
   if (!slot) return [];
-  const placed = values.teePlayers as Record<string, Record<string, number[]>> | undefined;
   // Confirmed Match Selection groups count too (owner 2026-12-16), so a round with no tee times still scores in its groups.
-  const matches = (values.teeMatches as Record<string, Record<string, unknown>> | undefined)?.[slot.key] ?? {};
-  const perGroup = selectionGroupsPerTeeTime(((values.compFormats as Record<string, RoundCompSettings> | undefined)?.[slot.key] ?? defaultRoundComp(0)).format);
-  const count = Math.max(slot.teeTimes.length, ...Object.keys(placed?.[slot.key] ?? {}).map((g) => Number(g) + 1).filter(Number.isInteger),
-    ...Object.keys(matches).map((m) => Math.floor(Number(m) / perGroup) + 1).filter(Number.isInteger));
-  return Array.from({ length: count }, (_, group) => ({ at: slot.teeTimes[group] ? `${slot.date}T${slot.teeTimes[group]}` : null, players: teeGroupPlayers(values, slot.key, group, memberIds) }));
+  return teeGroupPlaces(values, slot.key, memberIds).map((places, group) => ({ at: slot.teeTimes[group] ? `${slot.date}T${slot.teeTimes[group]}` : null, players: accountsIn(places, memberIds) }));
 }
 
 /** One trip round for one player (Live Activity S3): when it is, where, and my group's tee time (null = not set / not placed). */

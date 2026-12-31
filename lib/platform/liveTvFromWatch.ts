@@ -181,7 +181,7 @@ function tripPreview(trip: SpectatorTrip, today: string): GolfMatchPreview {
   if (trip.match) return trip.match;
   return { ...savedTripPresentation(savedTrip, scoring, today, values.teamNames),
     roundScoring: roundScoringFrom(savedTrip.rounds.map((r) => ({ number: r.roundNumber, dayNumber: golfDayNumber(r.dayNumber, values) })), values.compFormats as Record<string, RoundCompSettings> | undefined,
-      values.compRounds as Record<string, boolean> | undefined, Number(values.playerTotal) || savedTrip.members.length, values.teeTimes as Record<string, string[]> | undefined) };
+      values.compRounds as Record<string, boolean> | undefined, Number(values.playerTotal) || savedTrip.members.length, values.teeTimes as Record<string, string[]> | undefined, values.groupSizes as Record<string, number[]> | undefined) };
 }
 
 /**

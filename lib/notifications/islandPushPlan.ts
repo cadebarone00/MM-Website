@@ -6,10 +6,14 @@ import { overMinutes, type MyLiveRound } from "./myLiveRound.ts";
  * Live Activity S4 (project_specs.md "Live Activity S4"): for one trip, what each phone's Live Activity should get now,
  * from what each player's island should show (myLiveRound, the same rule as the app) and the push addresses we have.
  * Pure and tested; lib/notifications/islandPushServer.ts loads the data and sends.
- * - A running one (update token): changed picture → update; over / final → end, gone 60 min later (the trip's last round: 2 hours); a different round or
- *   nothing to show → end now. The same picture is never sent twice (`lastState`); an ended one gets nothing more.
- * - Pop-up (start token): the player has a round to show (pre or live) and no Live Activity for it yet, ever (one that
- *   was swiped away isn't popped up again that round). Each pop-up is claimed once by its `key`.
+ * - A running one (update token): changed picture → update; a different round or nothing to show → end now. The same
+ *   picture is never sent twice (`lastState`); an ended one gets nothing more.
+ * - After the round (owner 2026-12-31): when my group submits, the round's own Live Activity no longer matches (the
+ *   result has its own number, myLiveRound AFTER_ROUND), so it ends now and a FRESH one pops up with the result. That
+ *   one stays live (island, lock screen, car) and ends when its time is up (60 min; the trip's last round 2 hours).
+ *   A round past 31 has no fresh one: it ends the old way and stays on the lock screen only.
+ * - Pop-up (start token): the player has something to show and no Live Activity with that number yet, ever (one that
+ *   was swiped away isn't popped up again). Each pop-up is claimed once by its `key`.
  */
 export type IslandTokenRow = {
   token: string; profileId: string; kind: "start" | "update"; bundleId: BundleId;
@@ -43,7 +47,7 @@ export function planIslandPushes(input: { tripId: string; tokens: IslandTokenRow
     }
     const state = liveActivityState(mine.activity, mine.nowLocal);
     const text = JSON.stringify(state);
-    if (state.step === "over" || state.step === "final") {
+    if ((state.step === "over" || state.step === "final") && !mine.activity.activityNumber) {
       plan.sends.push({ token: row.token, bundleId: row.bundleId, bigMoment: true, message: { event: "end", state, dismissAt: new Date(now.getTime() + overMinutes(state.step) * 60_000) } });
       plan.saves.push({ token: row.token, lastState: text, ended: true });
     } else if (text !== row.lastState) {
@@ -56,13 +60,15 @@ export function planIslandPushes(input: { tripId: string; tokens: IslandTokenRow
   for (const row of input.tokens) if (row.kind === "start") starters.set(row.profileId, [...(starters.get(row.profileId) ?? []), row]);
   for (const [profileId, rows] of starters) {
     const mine = input.players.get(profileId) ?? null;
-    if (!mine || (mine.activity.state !== "pre" && mine.activity.state !== "live")) continue;
-    const round = mine.activity.round;
-    if (updates.some((u) => u.profileId === profileId && u.round === round)) continue; // already has one (or had, then swiped it)
+    if (!mine) continue;
+    const done = mine.activity.state === "over" || mine.activity.state === "final";
+    if (done && !mine.activity.activityNumber) continue; // a round past 31: no fresh one after the round
+    const round = mine.activity.round, number = mine.activity.activityNumber ?? round;
+    if (updates.some((u) => u.profileId === profileId && u.round === number)) continue; // already has one (or had, then swiped it)
     const state = liveActivityState(mine.activity, mine.nowLocal);
-    const alert = { title: mine.activity.groupName, body: mine.activity.state === "live" ? `Round ${round} has started` : `Round ${round} starts soon` };
+    const alert = { title: mine.activity.groupName, body: done ? `Round ${round} is final` : mine.activity.state === "live" ? `Round ${round} has started` : `Round ${round} starts soon` };
     plan.starts.push({
-      key: `island-start:${tripId}:${round}:${profileId}`, profileId,
+      key: `island-start:${tripId}:${number}:${profileId}`, profileId,
       sends: rows.map((row) => ({ token: row.token, bundleId: row.bundleId, bigMoment: true, message: { event: "start", state, attributes: liveActivityAttributes(mine.activity), alert } })),
     });
   }

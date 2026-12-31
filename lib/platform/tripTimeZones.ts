@@ -20,3 +20,8 @@ export const TRIP_TIME_ZONES: readonly { id: string; label: string }[] = [
 ];
 export const isTripTimeZone = (value: unknown): value is string => typeof value === "string" && TRIP_TIME_ZONES.some((z) => z.id === value);
 export const tripTimeZoneLabel = (id: string | null | undefined) => TRIP_TIME_ZONES.find((z) => z.id === id)?.label ?? "Central (not set)";
+/**
+ * A time zone's name for people (owner 2026-12-31: the zone follows the destination, so it can be one that isn't in the
+ * list above, like a course in Idaho): the listed name, else its city ("America/Boise" → "Boise").
+ */
+export const timeZoneName = (id: string): string => TRIP_TIME_ZONES.find((z) => z.id === id)?.label ?? (id.split("/").pop() ?? id).replace(/_/g, " ");

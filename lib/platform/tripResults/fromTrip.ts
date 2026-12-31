@@ -49,7 +49,7 @@ export function resultsInputFromTrip(trip: SavedGolfTrip, setup: TripSetupSnapsh
       pointsPerMatch: comp.format === "Counting Scores" ? 1 : comp.pointsPerMatch ?? 1, nassau: comp.nassau, scoring: comp.scoring, par,
       ...(comp.nassauPoints ? { nassauPoints: comp.nassauPoints } : {}),
       ...(isCountingScores(comp) ? { count: countOf(comp), ...(countByOf(comp) === "stableford" ? { countBy: "stableford" as const } : {}) } : {}),
-      pointsAvailable: roundPointsAvailable(comp, teeTimes[slot.key]),
+      pointsAvailable: roundPointsAvailable(comp, teeTimes[slot.key], (values.groupSizes as Record<string, number[]> | undefined)?.[slot.key]),
       ...((values.endedEarly as Record<string, boolean> | undefined)?.[slot.key] ? { endedEarly: true } : {}),
     });
 

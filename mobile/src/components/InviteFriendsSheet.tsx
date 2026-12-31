@@ -48,7 +48,7 @@ export function InviteFriends({ kind, id, Box = Plain, stagedPermission, trigger
     </Pressable>)}
     {list.isOrganizer && (kind !== "trip" || stagedPermission) && <View style={styles.toggle}>
       <View style={{ flex: 1 }}>
-        <Text style={styles.toggleLabel}>{kind === "trip" ? "Players can invite other players" : "Players can invite friends"}</Text>
+        <Text style={styles.toggleLabel}>{kind === "trip" ? "Players can invite others" : "Players can invite friends"}</Text>
         {kind !== "trip" && <Text style={styles.muted}>{list.playersCanInvite ? "Everyone in it can invite their friends." : "Only you can invite."}</Text>}
       </View>
       <Switch value={stagedPermission?.value ?? list.playersCanInvite} disabled={saving || (stagedPermission != null && stagedPermission.value === null)} onValueChange={(on) => stagedPermission ? stagedPermission.onChange(on) : void setPlayers(on)} trackColor={{ true: colors.goldBright }} accessibilityLabel={kind === "trip" ? "Players can invite other players" : "Players can invite friends"} />

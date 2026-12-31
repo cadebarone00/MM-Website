@@ -4,6 +4,7 @@ import { getGolfTrip } from "@/lib/platform/golfTripsServer";
 import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { matchDraftRounds } from "@/lib/platform/matchDraft";
+import { followRoundGroups } from "@/lib/platform/tripRegroupServer";
 import type { SelectionMember } from "@/lib/platform/matchSelection";
 import { boxStateFromJson, boxTurn, sessionWithLayouts, type BoxState } from "@/lib/platform/matchSelectionBox";
 import { boxSessionFrom, runBoxRequest, storedBoxType } from "@/lib/platform/matchSelectionBoxRun";
@@ -89,6 +90,8 @@ async function handle(loaded: Loaded, action: Record<string, unknown> | null) {
     if (!error && (action?.action === "start" || action?.action === "randomize")) pushMatchDraftLive(loaded.tripId, loaded.memberIds, loaded.viewer.profileId, justOnClock.map((c) => c.team), loaded.captains);
     // Owner 2026-12-17: new matchups → Predict works out their odds and match bets straight away (not at the next score).
     if (!error && action?.action === "confirm" && confirmed?.confirmedAt) { refreshPredictOddsAfter(loaded.tripId, async () => loaded.view, true); refreshTripCardOddsAfter(loaded.tripId, true); }
+    // Owner 2026-12-31: playing groups already made for these rounds (and not started) now follow the matches just set.
+    if (!error && action?.action === "confirm" && confirmed?.confirmedAt) await followRoundGroups(loaded.viewer.profileId, loaded.trip, loaded.session.rounds.map(round => round.number));
     if (!error && action?.action === "confirm" && confirmed?.confirmedAt) pushMatchesSet(loaded.tripId, loaded.session.rounds.map(round => ({ key: round.key, number: round.number, spots: confirmed.spots.filter(spot => spot.round === round.key) })));
   }
   return NextResponse.json(out.body, { headers: { "Cache-Control": "no-store" } });

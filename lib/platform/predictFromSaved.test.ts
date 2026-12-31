@@ -19,6 +19,8 @@ const values = {
   dayCount: 2, teamNames: ["Maroon", "Gold"], submittedTeams: [[0, 1], [3, 4]],
   compFormats: { "0-0": comp("Singles"), "1-0": comp("Fourball", { pointsPerMatch: 2, nassau: true, scoring: "Net" }) },
   teeMatches: { "0-0": { 0: { a: [0], b: [3] }, 1: { a: [1], b: [4] } }, "1-0": { 0: { a: [0, 1], b: [3, 4] } } },
+  // The organizer confirmed both rounds' matches (owner 2026-12-31: Predict only takes signed-off matches).
+  completedMatchDrafts: ["0-0", "1-0"],
 };
 const setupSnapshot = { values, revision: 1, available: true, basis: { startDate: "2027-04-22", endDate: "2027-04-23", rounds: (savedTrip as { rounds: unknown[] }).rounds } } as never;
 const entry = (who: string, hole: number, strokes: number, by = who) => ({ scoredProfileId: who, enteredByProfileId: by, hole, strokes, putts: null, fairway: null, green: null, penaltyFairway: false, penaltyGreen: false, clientUpdatedAt: "", version: 1 });

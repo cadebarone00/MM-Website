@@ -14,6 +14,7 @@ import { AppModal as Modal } from "~/components/AppModal.tsx";
 import * as Haptics from "expo-haptics";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { teeTimeLabel } from "@/lib/platform/codeTournaments";
+import { groupOfMatch, type RoundFormat } from "@/lib/platform/roundCompetition";
 import type { MatchDraftRound } from "@/lib/platform/matchDraft";
 import { mayActFor, type MatchSelectionResponse, type SelectionMember, type Side, type VisibleSpot } from "@/lib/platform/matchSelection";
 import { selectionAvailability } from "@/lib/platform/selectionAvailability";
@@ -195,7 +196,7 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
     return () => { on = false; };
   }, [tripId, mock, people]);
   const spotAt = (match: number, team: Side, slot: number, key = roundKey ?? ""): VisibleSpot | undefined => views[key]?.spots.find((s) => s.match === match && s.team === team && s.slot === slot);
-  const teeFor = (match: number, key = roundKey ?? "") => { const src = rounds.find((r) => r.key === key); const perGroup = Math.max(1, Math.floor(4 / (2 * (src?.perSide ?? 1)))); const time = src?.teeTimes?.[Math.floor(match / perGroup)]; return time ? teeTimeLabel(time) : "Tee time TBD"; };
+  const teeFor = (match: number, key = roundKey ?? "") => { const src = rounds.find((r) => r.key === key); const time = src?.teeTimes?.[groupOfMatch((src?.groups ? "Counting Scores" : src?.format ?? "Singles") as RoundFormat, match, src?.groupSizes)]; return time ? teeTimeLabel(time) : "Tee time TBD"; };
   const locked = !mock && !!source?.locked && !data?.completed;
   // The mock player acts for both teams.
   const canActFor = (team: Side) => mock || (!!viewer && mayActFor(viewer, team));

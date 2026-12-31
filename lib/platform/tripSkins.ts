@@ -65,14 +65,17 @@ export function initialsOf(name: string): string {
 export type SkinsCard = { round: number; par: number[]; winners: (string | null)[]; scored: boolean };
 
 /**
- * Every skins round's card. A round's scores: the shown round's leaderboard, else its saved standings.
+ * Every skins round's card. A round's scores: the shown round's leaderboard, else its saved standings, else (a real
+ * trip) that round's own saved cards.
  * `scored` = someone has a score in it (rounds not started yet are left out of Settled).
  */
 export function skinsCards(match: GolfMatchPreview): SkinsCard[] {
   return (match.skins ?? []).map((skins): SkinsCard => {
     const snapshot = match.roundStandings?.find((r) => r.round === skins.round && (r.standingsRound === undefined || r.standingsRound === skins.round));
-    const rows = skins.round === match.round ? match.leaderboard : snapshot?.leaderboard ?? [];
-    const par = skins.round === match.round ? match.par : snapshot?.par ?? [];
+    // A real trip keeps each earlier skins round's own cards (owner 2026-12-31): its skins never disappear when the page moves on.
+    const kept = match.skinsBoards?.find((b) => b.round === skins.round);
+    const rows = skins.round === match.round ? match.leaderboard : snapshot?.leaderboard ?? kept?.leaderboard ?? [];
+    const par = skins.round === match.round ? match.par : snapshot?.par ?? kept?.par ?? [];
     const { winners } = holeWinners(rows, skins);
     return { round: skins.round, par: par.length === 18 ? par : Array(18).fill(null), winners, scored: rows.some((row) => row.holes.some((h) => h != null)) };
   });

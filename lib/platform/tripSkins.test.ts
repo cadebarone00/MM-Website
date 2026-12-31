@@ -63,3 +63,16 @@ test("net skins: the round's strokes (by name) come off; skins never works a han
   const gross = field([row("Cam", PAR.map((p) => p)), row("Drew", PAR.map((p) => p))], [{ round: 1, players: null, net: true }]);
   assert.deepEqual(Object.fromEntries(skinsCount(gross)!), { Cam: 0, Drew: 0 });
 });
+
+test("a real trip: an earlier round's skins stay with that round after the page moves to a later one (owner 2026-12-31)", () => {
+  const birdieOn = (hole: number) => PAR.map((p, h) => (h === hole ? p - 1 : p));
+  // The page is on round 2 (nobody has scored yet). Round 1 was played yesterday: Cam alone birdied hole 3.
+  const m: GolfMatchPreview = { ...field([row("Cam", PAR.map(() => null)), row("Drew", PAR.map(() => null))], [{ round: 1, players: null }, { round: 2, players: null }]), round: 2,
+    skinsBoards: [{ round: 1, par: PAR, leaderboard: [row("Cam", birdieOn(2)), row("Drew", PAR)] }] };
+  const cards = skinsCards(m);
+  assert.equal(cards[0].scored, true, "round 1 is still there");
+  assert.equal(cards[0].winners[2], "Cam");
+  assert.deepEqual(cards[0].par, PAR);
+  assert.equal(cards[1].scored, false, "round 2 hasn't started");
+  assert.deepEqual(skinsTotals(cards), [{ name: "Cam", skins: 1 }]);
+});

@@ -209,6 +209,9 @@ export type GolfMatchPreview = {
   engine?: true;
   /** The organizer's competition settings per round (team points and TO WIN use these when present). */
   roundScoring?: RoundScoring[];
+  /** A real trip's EARLIER skins rounds (owner 2026-12-31: a round's skins stay with that round): each one's pars and
+   *  every player's hole scores from its saved cards, so Games still shows its skins after the page moves to a later round. */
+  skinsBoards?: { round: number; par: number[]; leaderboard: GolfLeaderboardEntry[] }[];
   /** Round-specific standings and scorecards from supplied archive data or fictional development scenarios. */
   roundStandings?: { round: number; standingsRound?: number; datePlayed?: string; format?: string; par?: number[]; leaderboard: GolfLeaderboardEntry[] }[];
   /** Development source identity; absent from public and saved-trip data. */

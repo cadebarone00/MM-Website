@@ -60,13 +60,12 @@ import { localDate } from "@/lib/platform/liveRoundDay";
  * Trip Home (project_specs.md Golf Trips part 2c), drawn from the shared lib/platform/tripHome.ts view: the maroon head
  * (Your trip to … + dates, the Big Board), Balata Live, Players / Teams with the invite link, Competition.
  */
-export function TripHome({ view, invite, setup, basis, playerStats = false, tripStats, onOpenItinerary, onOpenFlights, onSettings, onMatchSettings, onRoom, onOpenLive, startRound = null, startRoundReady = false, onStartRound, scoringRound = null, onOpenScoring, onCompetitionLayout, profileIdOf, roleActionsFor, onPlace, onEditTeam, onLockTeams, suspended = null, liveSettings = null }: {
+export function TripHome({ view, invite, setup, basis, playerStats = false, tripStats, onOpenItinerary, onOpenFlights, onSettings, onMatchSettings, onRoom, onOpenLive, startRound = null, startRoundReady = false, onStartRound, scoringRound = null, onOpenScoring, onCompetitionLayout, profileIdOf, roleActionsFor, onEditTeams, suspended = null, liveSettings = null }: {
   view: TripHomeView;
-  /** Press-and-hold → Assign / Remove Captain, Co-captain, Co-Organizer (organizer + captains only; lib/useTripRoleMenu.ts). */
+  /** Press-and-hold → the roles that aren't about teams (Co-Organizer, Withdraw). Captains are set in Trip Settings → Team Selection. */
   roleActionsFor?: (name: string) => HoldAction[];
-  /** Organizer: drag a player to a team, or off their team (null). True when it saved. */ onPlace?: (name: string, team: DropTeam) => Promise<boolean>;
-  /** Organizer: lock / unlock the teams. True when it saved. */ onLockTeams?: (lock: boolean) => Promise<boolean>;
-  /** Organizer: a team's name and color. True when it saved. */ onEditTeam?: (team: 0 | 1, edit: TeamEdit) => Promise<boolean>;
+  /** Organizer / co-organizers (owner 2026-12-31): Home's Teams is read-only; Edit opens Trip Settings → Team Selection, where teams are worked on. */
+  onEditTeams?: () => void;
   /** A trip member's account id by name (press-and-hold → Message). */ profileIdOf?: (name: string) => string | null;
   /** The trip's Player Stats setting: the player card shows their trip and game numbers when it's on. */
   playerStats?: boolean;
@@ -100,16 +99,7 @@ export function TripHome({ view, invite, setup, basis, playerStats = false, trip
   };
   const openPairing = matchOpen ? view.match.matches.filter((p) => (p.round ?? view.match.round) === matchOpen.round)[matchOpen.matchIndex] : undefined;
   // Press and hold a player (spec "Golf Trip Home, Apple look", Phase 3): Apple's menu.
-  const playerActions = (player: HomeRosterPlayer): HoldAction[] => {
-    const id = profileIdOf?.(player.name) ?? null;
-    const me = player.name === view.viewerName;
-    return [
-      { label: "View trip card", icon: "person.text.rectangle", onPress: () => setPicked(player.name) },
-      ...(player.username ? [{ label: "View profile", icon: "person.crop.circle" as const, onPress: () => router.push({ pathname: "/profile/[username]", params: { username: player.username! } }) }] : []),
-      ...(id && !me ? [{ label: "Message", icon: "message" as const, onPress: () => router.push({ pathname: "/messages/[id]", params: { id } }) }] : []),
-      ...(roleActionsFor?.(player.name) ?? []),
-    ];
-  };
+  const playerActions = playerMenuFor(view.viewerName, setPicked, profileIdOf, roleActionsFor);
   // After the last round (owner 2026-12-22, Impeccable critique F1): the golf box shows the champions and the final score
   // with "See results" (the Golf tab), instead of "No rounds scheduled yet".
   const finished = useMemo(() => {
@@ -132,8 +122,9 @@ export function TripHome({ view, invite, setup, basis, playerStats = false, trip
         onGroup={invite.tripId ? () => setGrouping(true) : undefined} />}
       {grouping && invite.tripId && view.drafts?.match && <MatchGroupsSheet tripId={invite.tripId} onClose={() => setGrouping(false)}
         rounds={view.drafts.match.rounds.map((r) => ({ key: r.key, number: r.number, course: r.course, date: r.date, box: r.box, locked: !!(r.played || r.locked || r.live), format: r.format }))} />}
-      <Roster players={view.roster.players} teams={view.roster.slots} unassigned={view.roster.unassigned} allotted={view.roster.allotted} onPick={setPicked} onPlace={view.runsTrip && view.roster.slots?.length === 2 ? onPlace : undefined} onEditTeam={view.runsTrip && view.roster.slots?.length === 2 ? onEditTeam : undefined} paint={teamPaint(setup)}
-        onLock={view.runsTrip && view.roster.slots?.length === 2 && (!setup?.teamSelection || setup.teamSelection === "Manual") ? onLockTeams : undefined} locked={teamsAreSaved(setup)}
+      {/* Read-only on Home (owner 2026-12-31): the organizer and co-organizers get Edit, which opens Team Selection in Trip Settings. */}
+      <Roster players={view.roster.players} teams={view.roster.slots} unassigned={view.roster.unassigned} allotted={view.roster.allotted} onPick={setPicked} paint={teamPaint(setup)}
+        onEdit={view.runsTrip ? onEditTeams : undefined} locked={teamsAreSaved(setup)}
         invite={!view.roster.showInvite ? null : invite.state.status === "hidden" ? (invite.tripId ? <InviteFriends kind="trip" id={invite.tripId} /> : null)
           : <InviteBox state={invite.state} fresh={invite.fresh} tripName={view.tripName} tripId={invite.tripId} />} />
       {picked && <HomePlayerCard key={picked} match={view.match} name={picked} showStats={playerStats} tripStats={tripStats} onClose={() => setPicked(null)} />}
@@ -148,6 +139,45 @@ export function TripHome({ view, invite, setup, basis, playerStats = false, trip
 
 /** Press-and-hold menu items for a roster row (none outside Trip Home). */
 const PlayerMenu = createContext<(player: HomeRosterPlayer) => HoldAction[]>(() => []);
+
+/** The press-and-hold menu for a roster row: trip card, profile, Message, then the roles this screen offers. */
+function playerMenuFor(viewerName: string | null | undefined, pick: (name: string) => void, profileIdOf?: (name: string) => string | null, roleActionsFor?: (name: string) => HoldAction[]) {
+  return (player: HomeRosterPlayer): HoldAction[] => {
+    const id = profileIdOf?.(player.name) ?? null;
+    const me = player.name === viewerName;
+    return [
+      { label: "View trip card", icon: "person.text.rectangle", onPress: () => pick(player.name) },
+      ...(player.username ? [{ label: "View profile", icon: "person.crop.circle" as const, onPress: () => router.push({ pathname: "/profile/[username]", params: { username: player.username! } }) }] : []),
+      ...(id && !me ? [{ label: "Message", icon: "message" as const, onPress: () => router.push({ pathname: "/messages/[id]", params: { id } }) }] : []),
+      ...(roleActionsFor?.(player.name) ?? []),
+    ];
+  };
+}
+
+/**
+ * Trip Settings → Team Selection (owner 2026-12-31): the same Teams area as Trip Home, and the only place it can be
+ * changed. The organizer and co-organizers drag a player by the grip to a team (or off it), tap the pencil for a
+ * team's name and color, tap Lock / Unlock Teams, and press and hold a name for Captain / Co-captain. Home shows the
+ * same thing read-only. Needs a TeamDragArea above it (Trip Settings wraps the page in one).
+ */
+export function TripTeamsArea({ view, setup, playerStats = false, tripStats, profileIdOf, roleActionsFor, onPlace, onEditTeam, onLockTeams }: {
+  view: TripHomeView; setup?: Record<string, unknown>; playerStats?: boolean; tripStats?: TripStatsView;
+  profileIdOf?: (name: string) => string | null;
+  /** Press-and-hold → Assign / Remove Captain, Co-captain, Co-Organizer (organizer + captains only; lib/useTripRoleMenu.ts). */
+  roleActionsFor?: (name: string) => HoldAction[];
+  /** Drag a player to a team, or off their team (null). True when it saved. */ onPlace?: (name: string, team: DropTeam) => Promise<boolean>;
+  /** Lock / unlock the teams. True when it saved. */ onLockTeams?: (lock: boolean) => Promise<boolean>;
+  /** A team's name and color. True when it saved. */ onEditTeam?: (team: 0 | 1, edit: TeamEdit) => Promise<boolean>;
+}) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const two = view.runsTrip && view.roster.slots?.length === 2;
+  return <PlayerMenu.Provider value={playerMenuFor(view.viewerName, setPicked, profileIdOf, roleActionsFor)}>
+    <Roster flush players={view.roster.players} teams={view.roster.slots} unassigned={view.roster.unassigned} allotted={view.roster.allotted} onPick={setPicked} paint={teamPaint(setup)}
+      onPlace={two ? onPlace : undefined} onEditTeam={two ? onEditTeam : undefined} invite={null}
+      onLock={two && (!setup?.teamSelection || setup.teamSelection === "Manual") ? onLockTeams : undefined} locked={teamsAreSaved(setup)} />
+    {picked && <HomePlayerCard key={picked} match={view.match} name={picked} showStats={playerStats} tripStats={tripStats} onClose={() => setPicked(null)} />}
+  </PlayerMenu.Provider>;
+}
 
 // ——— Apple touches (spec "Golf Trip Home, Apple look", Phase 1) ———
 
@@ -609,7 +639,7 @@ function OpenRow({ index, half = false }: { index: number; half?: boolean }) {
   );
 }
 
-function Roster({ players, teams: savedTeams, unassigned: savedUnassigned, allotted, invite, onPick, onPlace, onEditTeam, onLock, locked, paint }: { onLock?: (lock: boolean) => Promise<boolean>; locked: boolean; onPlace?: (name: string, team: DropTeam) => Promise<boolean>; onEditTeam?: (team: 0 | 1, edit: TeamEdit) => Promise<boolean>; paint: [TeamPaint, TeamPaint]; players: HomeRosterPlayer[]; teams: HomeTeamSlots[] | null; unassigned: HomeRosterPlayer[]; allotted: number | null; invite: React.ReactNode; onPick: (name: string) => void }) {
+function Roster({ players, teams: savedTeams, unassigned: savedUnassigned, allotted, invite, onPick, onPlace, onEditTeam, onLock, locked, paint, onEdit, flush = false }: { /** Home: the organizer's Edit, right of the Teams title (opens Team Selection). */ onEdit?: () => void; /** Inside Trip Settings: no side gutter of its own. */ flush?: boolean; onLock?: (lock: boolean) => Promise<boolean>; locked: boolean; onPlace?: (name: string, team: DropTeam) => Promise<boolean>; onEditTeam?: (team: 0 | 1, edit: TeamEdit) => Promise<boolean>; paint: [TeamPaint, TeamPaint]; players: HomeRosterPlayer[]; teams: HomeTeamSlots[] | null; unassigned: HomeRosterPlayer[]; allotted: number | null; invite: React.ReactNode; onPick: (name: string) => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   // Just dragged: shown in the new place straight away, until the saved trip says the same (or the save fails).
@@ -637,7 +667,8 @@ function Roster({ players, teams: savedTeams, unassigned: savedUnassigned, allot
       {onPlace && <TeamGrip player={player} from={from} teams={drops} onPlace={(team) => void place(player.name, team)} />}
     </View>;
     return (
-      <Section title="Teams">
+      <Section title="Teams" flush={flush} right={onEdit ? <Pressable accessibilityRole="button" accessibilityLabel="Edit teams" hitSlop={12} onPress={onEdit} style={({ pressed }) => [styles.teamsEdit, pressed && { opacity: 0.6 }]}>
+        <SymbolView name="square.and.pencil" size={15} tintColor={colors.goldBright} /><Text style={styles.teamsEditText}>Edit</Text></Pressable> : undefined}>
         {invite}
         {unassigned.length > 0 && <View style={{ marginTop: 12 }}><Text style={styles.teamLabel}>Not yet on a team</Text>
           {sortHomeRoster(unassigned).map((player, index) => row(player, index, null))}
@@ -660,7 +691,7 @@ function Roster({ players, teams: savedTeams, unassigned: savedUnassigned, allot
   }
   const sorted = sortHomeRoster(players);
   return (
-    <Section title="Players" right={<Text style={styles.count} accessibilityLabel={allotted ? `${players.length} of ${allotted} players joined` : `${players.length} players joined`}>
+    <Section title="Players" flush={flush} right={<Text style={styles.count} accessibilityLabel={allotted ? `${players.length} of ${allotted} players joined` : `${players.length} players joined`}>
       {allotted ? `${players.length}/${allotted}` : players.length}</Text>}>
       {invite}
       {sorted.length ? <View style={{ marginTop: 10 }}>{sorted.map((p, n) => <PlayerRow key={p.name} player={p} index={n} onPick={onPick} />)}</View>
@@ -723,11 +754,11 @@ export function CompetitionCard({ summary }: { summary: HomeCompetitionSummary }
   );
 }
 
-function Section({ title, right, children }: { title: string; right?: React.ReactNode; children: React.ReactNode }) {
+function Section({ title, right, children, flush = false }: { title: string; right?: React.ReactNode; children: React.ReactNode; flush?: boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   return (
-    <View style={styles.section}>
+    <View style={[styles.section, flush && styles.sectionFlush]}>
       <View style={styles.sectionTop}><Text style={styles.heading} accessibilityRole="header">{title}</Text>{right}</View>
       {children}
     </View>
@@ -829,6 +860,10 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   copyText: { fontFamily: fonts.bold, fontSize: 13, color: colors.page },
   srNote: { marginTop: 6, fontFamily: fonts.regular, fontSize: 12, color: colors.boardInk },
   section: { paddingHorizontal: gutter, marginTop: 28 },
+  sectionFlush: { paddingHorizontal: 0, marginTop: 8 },
+  // Home's Teams → Edit (organizer / co-organizers): the same pencil + word as Trip Settings' trip Edit.
+  teamsEdit: { flexDirection: "row", alignItems: "center", gap: 5 },
+  teamsEditText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.goldBright },
   sectionTop: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" },
   heading: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   count: { fontFamily: fonts.bold, fontSize: 14, color: colors.avatarGold, fontVariant: ["tabular-nums"] },

@@ -985,17 +985,19 @@ function MatchCardBody({ number, status, leader, paint, left, right, winPct, sta
   );
 }
 
-export function MatchCardHalf({ side, align, leading, wrap = false }: { side: MatchCardSide; align: "left" | "right"; leading: boolean;
-  /** Trip Home golf box (owner 2026-12-29): never cut a name off with "..."; long names go onto more lines. */ wrap?: boolean }) {
+export function MatchCardHalf({ side, align, leading, wrap = false, size }: { side: MatchCardSide; align: "left" | "right"; leading: boolean;
+  /** Trip Home golf box (owner 2026-12-29): never cut a name off with "..."; long names go onto more lines. */ wrap?: boolean;
+  /** Trip Home golf box (owner 2026-12-31): the names and the score in this text size, the box's one size. */ size?: number }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const names = side.names.length ? side.names : [side.fallback ?? "TBD"];
+  const sized = size ? { fontSize: size, lineHeight: Math.round(size * 1.35) } : null;
   return (
     <View style={[styles.matchHalf, align === "right" && { flexDirection: "row-reverse" }]}>
       <View style={[styles.matchNames, align === "right" && { alignItems: "flex-end" }]}>
-        {names.map((n) => <Text key={n} style={[styles.matchName, align === "right" && { textAlign: "right" }, leading && styles.onGlow]} numberOfLines={wrap ? undefined : names.length > 1 ? 1 : 2}>{n}</Text>)}
+        {names.map((n) => <Text key={n} style={[styles.matchName, align === "right" && { textAlign: "right" }, leading && styles.onGlow, sized]} numberOfLines={wrap ? undefined : names.length > 1 ? 1 : 2}>{n}</Text>)}
       </View>
-      <Text style={[styles.matchScore, leading && styles.onGlow]}>{side.score}</Text>
+      <Text style={[styles.matchScore, leading && styles.onGlow, sized]}>{side.score}</Text>
     </View>
   );
 }

@@ -16,12 +16,16 @@ test("Home Teams: 2 Teams + 12 players = 6 + 6 slots, players fill from the top,
   assert.deepEqual(homeTeamSlots({ teamType: "Pairs", total: 8, players, groups: null })!.map(t => t.open), [2, 2, 2, 2]);
 });
 
-test("Match count follows Player amount: Singles 12 = 6 matches, Fourball 12 = 3 matches of 2 v 2", () => {
+// Owner 2026-12-31 (replaces "match count follows Player amount"): the round's groups decide its matches.
+test("Match count follows the round's groups: 3 groups of four = 6 Singles matches or 3 Fourball matches of 2 v 2", () => {
   const rounds = [{ number: 1, date: "2027-04-22", course: "Course" }];
-  const setup = (format: string) => ({ playerTotal: 12, allRoundsMatch: { method: "Match Draft", draftType: "Response" },
+  const setup = (format: string, groupSizes?: number[]) => ({ playerTotal: 12, teeTimes: { "0-0": ["", "", ""] }, ...(groupSizes ? { groupSizes: { "0-0": groupSizes } } : {}), allRoundsMatch: { method: "Match Draft", draftType: "Response" },
     compFormats: { "0-0": { players: 4, pointsPerMatch: 1, matchType: "Match Play", nassau: false, scoring: "Gross", format } } });
   const singles = matchDraftRounds(setup("Singles"), rounds, 3)[0], fourball = matchDraftRounds(setup("Fourball"), rounds, 3)[0];
   assert.deepEqual([singles.matches, singles.perSide, fourball.matches, fourball.perSide], [6, 1, 3, 2]);
+  // A 2-some, a 3-some and a 4-some: Singles = 1 + 1 + 2 matches (the 3-some's third player has no match); two-a-side
+  // formats only make a match from the 4-some.
+  assert.deepEqual([matchDraftRounds(setup("Singles", [2, 3, 4]), rounds, 3)[0].matches, matchDraftRounds(setup("Fourball", [2, 3, 4]), rounds, 3)[0].matches], [4, 1]);
 });
 
 test("Selection Room opens with no teams: empty rosters, saved names, Start blocked with a clear message", () => {

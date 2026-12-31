@@ -16,6 +16,8 @@ import { signalsTrip } from "@/lib/platform/tripLiveSignal";
 import { competitionLockError } from "@/lib/platform/competitionLock";
 import { setupDatabaseRefusal } from "@/lib/platform/setupSaveReply";
 import { DEFAULT_TRIP_TIME_ZONE, isTimeZone, localNow, teeTimeChanges } from "@/lib/notifications/reminders";
+import { followRoundGroups } from "@/lib/platform/tripRegroupServer";
+import { tripSchedule } from "@/lib/platform/tripScheduleView";
 
 async function savePUT(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   const { tripId } = await params;
@@ -65,10 +67,23 @@ async function savePUT(request: Request, { params }: { params: Promise<{ tripId:
     await fillRoundPars(view.trip);
     notifyTeams(tripId, memberIds, before, body.values, view.viewer.profileId);
     void recordTeeChanges(tripId, before ?? {}, body.values, snapshot.basis).catch(() => undefined); // "Tee time changed" (Round Moments A5)
+    // Owner 2026-12-31: a round whose groups just changed (how many, their sizes, who is in them): its playing groups,
+    // when already made and not started, follow the new ones. Only those rounds are looked at.
+    const regroup = roundsWithGroupChanges(before ?? {}, body.values, snapshot.basis);
+    if (regroup.length && view.viewer.profileId) await followRoundGroups(view.viewer.profileId, view.trip, regroup);
     // Teams, formats, matches… changed: Predict's odds are worked out again (the member's own view of the trip, already loaded).
     if (oddsSettingsChanged(before, body.values)) refreshPredictOddsAfter(tripId, async () => view, true);
     return NextResponse.json({ ok: true, revision: data.revision });
   } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Invalid settings." }, { status: 400 }); }
+}
+
+/** The rounds whose groups changed in this save: the group count (tee times), sizes, placed players or matches. */
+function roundsWithGroupChanges(before: Record<string, unknown>, after: Record<string, unknown>, basis: Parameters<typeof tripSchedule>[1]): number[] {
+  const of = (values: Record<string, unknown>, key: string) => JSON.stringify([
+    ((values.teeTimes as Record<string, unknown[]> | undefined)?.[key] ?? []).length,
+    ...["groupSizes", "teePlayers", "teeMatches"].map((field) => (values[field] as Record<string, unknown> | undefined)?.[key] ?? null),
+  ]);
+  return tripSchedule(after, basis).slots.filter((slot) => of(before, slot.key) !== of(after, slot.key)).map((slot) => slot.number);
 }
 
 /** Locking the teams: the first time each player hears their team; after an unlock, the trip hears who moved (nothing if

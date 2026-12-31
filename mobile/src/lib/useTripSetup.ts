@@ -37,6 +37,19 @@ export function useTripSetup(tripId: string, initial: Record<string, unknown>, o
     return () => { live = false; };
   }, [path]);
 
+  /**
+   * Reads the saved settings again, after something outside this hook saved some (Team Selection's teams area saves each
+   * move straight away). Unsaved edits on screen are kept.
+   */
+  const refresh = useCallback(async () => {
+    if (!tripId) return;
+    const r = await apiRaw<{ values?: Record<string, unknown> }>(path);
+    if (r.status !== 200 || !r.body?.values) return;
+    saved.current = r.body.values;
+    setValues({ ...r.body.values, ...pending.current });
+    setDirty(changed());
+  }, [path, tripId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   /** Sends a patch: read the latest, apply the patch, save with that revision. The promise says whether it saved. */
   const send = useCallback((given: Record<string, unknown> | ((latest: Record<string, unknown>) => Record<string, unknown> | null)): Promise<boolean> => {
     let ok = false;
@@ -118,5 +131,5 @@ export function useTripSetup(tripId: string, initial: Record<string, unknown>, o
    */
   const saveWith = useCallback((build: (latest: Record<string, unknown>) => Record<string, unknown> | null): Promise<boolean> => send(build), [send]);
 
-  return { values, write, writeMany, status, dirty, save, discard, saveWith, needsDraftConfirmation };
+  return { values, write, writeMany, status, dirty, save, discard, saveWith, needsDraftConfirmation, refresh };
 }

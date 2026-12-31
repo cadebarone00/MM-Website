@@ -46,7 +46,7 @@ export async function startPractice(log: (line: string) => void = console.log): 
   const extra = readdirSync("supabase").filter((f) => f.endsWith(".sql") && !listed.has(f) && !PRACTICE_SKIP.test(f)).sort();
   if (extra.length) log(`New database files not in practiceChain.ts yet (loaded last): ${extra.join(", ")}`);
   log(`Building the practice database from ${PRACTICE_CHAIN.length + extra.length} files (about a minute)…`);
-  const fake = await startFakeSupabase({ port: DB_PORT, migrations: [...PRACTICE_CHAIN, ...extra], extensions: { pgcrypto }, setupSql: SETUP_SQL, userClaims: true });
+  const fake = await startFakeSupabase({ port: DB_PORT, migrations: [...PRACTICE_CHAIN, ...extra], extensions: { pgcrypto }, setupSql: SETUP_SQL, userClaims: true, tableWrites: true, recycleAfterErrors: 800 });
 
   const env: NodeJS.ProcessEnv = { ...process.env, SUPABASE_URL: fake.url, SUPABASE_ANON_KEY: "test-anon", SUPABASE_SERVICE_ROLE_KEY: "test-service",
     NEXT_BUILD_OUTPUT: BUILD_DIR, NEXT_PUBLIC_SUPABASE_URL: "", NEXT_PUBLIC_SUPABASE_ANON_KEY: "" };
@@ -97,10 +97,10 @@ export async function startPractice(log: (line: string) => void = console.log): 
     site,
     unsupported: fake.unsupported,
     close,
-    async sql<T>(text: string, params: unknown[] = []) { return (await fake.db.query(text, params)).rows as T[]; },
+    async sql<T>(text: string, params: unknown[] = []) { return (await fake.run(text, params)) as T[]; },
     async newLogin(email: string) {
       const userId = randomUUID();
-      await fake.db.query("insert into auth.users(id, email, email_confirmed_at, confirmed_at, raw_user_meta_data) values ($1, $2, now(), now(), $3)",
+      await fake.run("insert into auth.users(id, email, email_confirmed_at, confirmed_at, raw_user_meta_data) values ($1, $2, now(), now(), $3)",
         [userId, email, JSON.stringify({ balata_test_player: true })]);
       // Shaped like the app's login token (the server checks its shape and who it says it is); the practice database
       // is what vouches for it, so it carries no real signature.

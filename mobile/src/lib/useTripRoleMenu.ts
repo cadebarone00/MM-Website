@@ -19,7 +19,7 @@ export function useTripRoleMenu({ trip, values, viewer, coCaptains, onChanged }:
   trip: SavedGolfTrip | null; values: Record<string, unknown> | null;
   viewer: { profileId: string; isOrganizer: boolean; isOwner?: boolean } | null;
   coCaptains: { team: number; profileId: string }[]; onChanged: () => void;
-}): (name: string) => HoldAction[] {
+}): (name: string, withCaptains?: boolean) => HoldAction[] {
   const tripId = trip?.trip.id ?? null;
   const [coOrganizers, setCoOrganizers] = useState<string[] | null>(null);
   const [draftRoom, setDraftRoom] = useState<TeamDraftResponse | null>(null);
@@ -67,7 +67,8 @@ export function useTripRoleMenu({ trip, values, viewer, coCaptains, onChanged }:
     onChanged();
   };
 
-  return (name: string) => {
+  // `withCaptains` false (Trip Home, owner 2026-12-31): Captain / Co-captain are set in Trip Settings → Team Selection only.
+  return (name: string, withCaptains = true) => {
     const member = joined.find(m => m.displayName === name);
     if (!member) return [];
     return tripRoleOptions({
@@ -78,6 +79,7 @@ export function useTripRoleMenu({ trip, values, viewer, coCaptains, onChanged }:
     }).flatMap((option): HoldAction[] => {
       const action = option.action;
       if (!action) return []; // notes ("once the teams are locked") stay in Trip Settings
+      if (!withCaptains && action.kind !== "coOrganizer") return [];
       const icon = action.kind === "coOrganizer" ? (action.assign ? "person.badge.plus" : "person.badge.minus") : action.assign ? "star" : "star.slash";
       return [{ label: option.label, icon, destructive: !action.assign, onPress: () => void run(action, member) }];
     });

@@ -173,12 +173,16 @@ export function tripGolfView(savedTrip: SavedGolfTrip, setup: Record<string, unk
   const cardStats = teams ? teamCardStats(scored, teams.rosters) : null;
   const withPlanned = cardStats ? { ...planned, sides: planned.sides.map((side, i) => ({ ...side, ...cardStats[i] })) as typeof planned.sides } : planned;
   const match = { ...withPlanned, roundScoring: roundScoringFrom(tripRoundNumbers, setup.compFormats as Record<string, RoundCompSettings> | undefined,
-    setup.compRounds as Record<string, boolean> | undefined, Number(setup.playerTotal) || accepted.length, setup.teeTimes as Record<string, string[]> | undefined),
+    setup.compRounds as Record<string, boolean> | undefined, Number(setup.playerTotal) || accepted.length, setup.teeTimes as Record<string, string[]> | undefined, setup.groupSizes as Record<string, number[]> | undefined),
     // Net skins on a real trip (owner 2026-12-17): the handicaps the trip used for that round, by name.
     skins: skinsRoundsFrom(tripRoundNumbers, setup, accepted.map((m) => m.displayName)).map((s) => {
       const byId = results?.netInputs?.[s.round]?.handicapById;
       return byId ? { ...s, handicaps: Object.fromEntries(accepted.flatMap((m) => m.profileId && byId[m.profileId] != null ? [[m.displayName, byId[m.profileId]] as const] : [])) } : s;
     }) };
+  // Golf context (owner 2026-12-31): a round's skins belong to that round. Each earlier skins round keeps its own cards
+  // here, read the same way the live board reads today's, so its skins still show in Games and count in the totals.
+  const earlierSkins = match.skins.length && results ? results.played.filter((r) => r.roundNumber !== live?.roundNumber && match.skins.some((s) => s.round === r.roundNumber)) : [];
+  if (earlierSkins.length) (match as GolfMatchPreview).skinsBoards = earlierSkins.map((r) => ({ round: r.roundNumber, par: r.pars?.pars ?? [], leaderboard: savedTripPresentation(savedTrip, r, undefined, setup.teamNames).leaderboard }));
   const types = setup.localCompetitionType as { individual: string | null; team: string | null } | undefined;
   const competitive = savedTrip.trip.includes_tournament === "yes";
   const scoringMethod = match.formatDef?.scoringMethod;
@@ -222,6 +226,12 @@ export function tripHomeView(data: TripHomeData, now: string, momentum: Momentum
   // A round is live while its scoring is up (today's round, this golfer seated in a group).
   const roundLive = !!live && !!data.scoring && live.groups.some((g) => g.players.some((p) => p.profileId === data.scoring!.profileId));
   const afterRound = roundLive || match.leaderboard.some((row) => row.holes.every((strokes) => strokes !== null)) ? match.round : match.round - 1;
+  // Match Selection (owner 2026-12-31): only real play locks a round's matches, never its date. Being seated in a group
+  // of today's round is not play (groups are made the first time anyone opens the round): a group has to have pressed
+  // Start, or a card has to be full. So a round added on the day, or one replacing a cancelled round, can still be picked.
+  const roundStarted = !!live && live.roundNumber === match.round && live.groups.some((group) => group.startedAt != null || group.players.some((p) => !!p.submittedAt));
+  const cardFull = match.leaderboard.some((row) => row.holes.length > 0 && row.holes.every((strokes) => strokes !== null));
+  const selectionPlayedThrough = roundStarted || cardFull ? match.round : match.round - 1;
   const rounds: MomRound[] = plannedRounds(draft).map((round) => ({ number: round.number, date: round.date, course: draft[`round${round.number}Course`] || "Course TBD",
     format: draft[`round${round.number}Format`] || (round.number === match.round ? match.formatDef?.label : undefined) }));
 
@@ -284,7 +294,7 @@ export function tripHomeView(data: TripHomeData, now: string, momentum: Momentum
       // With team spots on show, the invite link stays until every one is taken (owner 2026-12-20).
       showInvite: slots ? slots.some((team) => team.open > 0) : !homeRosterFull(players.length, allotted, !!teams) },
     drafts: competitionTypes ? homeDrafts({ setup, competitionTypes, team: competitive ? savedTeamDraft(setup, types?.team ?? null) : undefined, players: draftPlayers, rounds: competitive ? rounds : [],
-      playedThrough: afterRound, teamNames, now }) : null,
+      playedThrough: selectionPlayedThrough, teamNames, now }) : null,
     rateVisits: travel ? placesToRate(travel.items
       .filter((item) => item.details.placeId && travel.participants.some((p) => p.itemId === item.id && p.memberId === travel.meId && p.status === "going"))
       .map((item) => ({ placeId: item.details.placeId!, name: item.details.name || "Plan", startsAt: item.startsAt,

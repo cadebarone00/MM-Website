@@ -12,6 +12,8 @@ export type FakeSupabase = {
   restoreTokens(): Promise<void>;
   addUser(o: { name: string; platformRole?: string | null; approved?: boolean; isHost?: boolean }): Promise<FakeUser>;
   addToken(token: string, user: { id: string; email: string }): void;
+  run(text: string, params?: unknown[]): Promise<Record<string, unknown>[]>;
+  recycles: number;
   unsupported: string[];
   sessionCookie(user: { token: string }): { name: string; value: string };
   close(): Promise<void>;
@@ -27,4 +29,6 @@ export function startFakeSupabase(options: {
   extensions?: Record<string, unknown>;
   setupSql?: string;
   userClaims?: boolean;
+  tableWrites?: boolean;
+  recycleAfterErrors?: number;
 }): Promise<FakeSupabase>;

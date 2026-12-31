@@ -134,7 +134,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
       if (body.action === "ball-submit") {
         const submitted = await submitBallSide(me, ball, side);
         if (!submitted.ok) { if (submitted.status >= 500) console.error("submit_trip_ball_side failed:", submitted.error); return fail(submitted.error, submitted.status); }
-        if (submitted.result.status === "submitted") { refreshPredictOddsAfter(tripId, tripLoader(tripId, current), true); notifyGroupRoundChanged(tripId, groupId); pushIslands(tripId); pushCardSubmitted(groupId, me); /* the organizer hears when every card is in (owner 2026-12-31) */ }
+        if (submitted.result.status === "submitted") { refreshPredictOddsAfter(tripId, tripLoader(tripId, current), true); notifyGroupRoundChanged(tripId, groupId); pushIslands(tripId); pushCardSubmitted(groupId, me, side.players); /* the same news an own-ball submit sends, naming the side (owner 2026-12-31) */ }
         return NextResponse.json({ ok: true, ...submitted.result }, { headers });
       }
       if (!ops?.ok) return fail("Invalid request.", 400);

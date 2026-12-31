@@ -1,5 +1,5 @@
 import { roundCountsForHandicap } from "./predictBets.ts";
-import { defaultRoundComp, type RoundCompSettings } from "./roundCompetition.ts";
+import { defaultRoundComp, groupSizeOf, type RoundCompSettings } from "./roundCompetition.ts";
 import type { SetupBasis } from "./savedTripSetup.ts";
 import { teamWinOf } from "./teamWin.ts";
 import { addRoundSlot, moveRoundSlot } from "./tripRoundSlots.ts";
@@ -22,6 +22,8 @@ export type RoundSaveInput = {
   /** Rating and slope looked up for `tee` this time, if any. */
   teeFacts?: { rating?: number | null; slope?: number | null; yards?: number | null };
   teeTimes: string[];
+  /** Each group's size (2, 3 or 4), in the same order as `teeTimes` (owner 2026-12-31). Left out (the website's round editor) = the saved sizes are untouched. */
+  groupSizes?: number[];
   /** 1 to 18 (Hole 1, Hole 10 or a Shotgun hole). */
   startHole: number;
   /** The trip has an individual or team competition. */
@@ -65,6 +67,7 @@ export function roundSavePatch(latest: Record<string, unknown>, basis: SetupBasi
   const yards = looked?.yards ?? (before?.tee === tee ? before?.yards : null) ?? null;
   patch.roundTees = { ...field("roundTees"), [at]: { tee, perHole: false, holeTees: {}, ...(rating != null ? { rating } : {}), ...(slope != null ? { slope } : {}), ...(yards != null ? { yards } : {}) } };
   patch.teeTimes = { ...field("teeTimes"), [at]: teeTimes };
+  if (input.groupSizes) patch.groupSizes = { ...field("groupSizes"), [at]: teeTimes.map((_, group) => groupSizeOf(input.groupSizes, group)) };
   patch.roundStartHoles = { ...field("roundStartHoles"), [at]: startHole };
   const comps = latest.localCompetitionType as { individual?: string | null; team?: string | null } | undefined;
   const teamCompEdits = competitive && !!comps?.team;

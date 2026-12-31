@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { SAMPLE_BY_TYPE, SAMPLE_LOCAL_NOW, SAMPLE_LOST, SAMPLE_TEAM_STEPS } from "../dev/sampleNotifications.ts";
-import { liveActivityState } from "./liveActivityState.ts";
+import { liveActivityAttributes, liveActivityState } from "./liveActivityState.ts";
 import { LIVE_LOOKS, liveTeamText } from "./format.ts";
 
 const text = (segs: { t: string }[]) => segs.map((s) => s.t).join("");
@@ -112,4 +112,9 @@ test("the car line: course before the round, next tee time between rounds, else 
     assert.deepEqual(state.carLeft, state.pillLeft);
     assert.deepEqual(state.carRight, state.pillRight);
   }
+});
+
+test("the Live Activity's own number goes to Apple, not always the round's", () => {
+  assert.equal(liveActivityAttributes(SAMPLE_TEAM_STEPS.live).round, SAMPLE_TEAM_STEPS.live.round);
+  assert.equal(liveActivityAttributes({ ...SAMPLE_TEAM_STEPS.over, round: 2, activityNumber: 33 }).round, 33);
 });

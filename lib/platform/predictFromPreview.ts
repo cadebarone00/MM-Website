@@ -50,7 +50,9 @@ export function tripSetupFromPreview(match: GolfMatchPreview, structure: Competi
   // A round without its own matchups reuses the current round's (the preview only knows one round's pairings).
   const current = byRound.get(match.round) ?? [];
   // A real trip (owner 2026-12-07): its matches come from the setup instead (savedTripMatchesByName), round by round, no reuse.
-  const fromSaved = !byRound.size && saved && Object.keys(saved).length ? saved : null;
+  // (Until 2026-12-31 this was skipped whenever the page itself carried matches, which a real trip's page does once
+  // results show: rounds with no pairings then borrowed the current round's, and Predict listed matches that were never made.)
+  const fromSaved = saved && Object.keys(saved).length ? saved : null;
   if (fromSaved) for (const list of Object.values(fromSaved)) for (const m of list) { m.left.forEach((n) => add(n, 0, 0)); m.right.forEach((n) => add(n, 0, 1)); }
   // Each round's format: the saved trip's (its matches), the page's round standings, or the page's format for this round.
   const roundFormat = (round: number) => saved?.[round]?.[0]?.format ?? match.roundStandings?.find((x) => x.round === round)?.format ?? (round === match.round ? match.format : undefined);
