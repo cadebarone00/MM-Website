@@ -1,7 +1,8 @@
 import { personalRound } from "@/lib/platform/personalRound";
 import { saveMyPlayerRound } from "@/lib/platform/playerRoundsServer";
 import { getSharedRound, updateSharedRound } from "@/lib/platform/sharedRoundsServer";
-import { memberCard, memberSetup } from "@/lib/platform/sharedRoundCards";
+import { memberCard, memberSetup, sideCard } from "@/lib/platform/sharedRoundCards";
+import { playBallSides, savedSideStrokes, withSideHoles, type PlaySide } from "@/lib/platform/playSharedBall";
 import { attestCheck } from "@/lib/platform/playAttest";
 import { roundMoneyByPlayer } from "@/lib/platform/roundBoard";
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
@@ -26,7 +27,14 @@ export async function saveMembersRounds(me: string, id: string): Promise<MemberS
   const shared = await loadSharedRound(me, id);
   if (!shared || shared.host !== me || shared.guestHoles === undefined) return [];
   const members = shared.players.filter((p) => p.status === "joined" && p.profileId !== me && !p.submittedAt);
+  const sides = playBallSides(shared);
   const results = await Promise.all(members.map(async (member): Promise<MemberSave> => {
+    // A shared ball: their side's card (matched side against side), never a personal one.
+    const side = sides?.find((s) => s.players.some((p) => p.id === member.profileId));
+    if (side) {
+      const strokes = savedSideStrokes(shared, side), match = attestCheck(withSideHoles(shared, sides!), side.id, strokes);
+      return { name: member.name, saved: !(match && (match.missing.length || match.mismatched.length)) && !!(await saveSideCard(shared, side, member.profileId)) };
+    }
     const card = memberCard(shared, member.profileId);
     if (!card) return { name: member.name, saved: false };
     // Attesting: a card that doesn't match its partner's on every hole is never saved for them.
@@ -45,6 +53,18 @@ export async function saveMembersRounds(me: string, id: string): Promise<MemberS
   if (shared.status === "live") await updateSharedRound(me, id, null, true);
   await saveRoundMoney(shared);
   return results;
+}
+
+/** Save one player's round from their side's shared score: its real format, no stats, never for a handicap. null = not complete, or it failed. */
+export async function saveSideCard(shared: SharedRound, side: PlaySide, profileId: string) {
+  const card = sideCard(shared.setup, savedSideStrokes(shared, side));
+  if (!card) return null;
+  try {
+    return (await saveMyPlayerRound(profileId, personalRound(profileId, { ...memberSetup(shared.setup, profileId), stats: false }, card, shared.id), null)).round;
+  } catch (error) {
+    console.error("Saving a shared-ball round failed:", error instanceof Error ? error.message : error);
+    return null;
+  }
 }
 
 /**

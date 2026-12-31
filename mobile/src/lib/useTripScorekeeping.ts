@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { scorekeepingFromJson, type TripScorekeeping } from "@/lib/platform/tripScorekeeping";
+import { sharedBallFromJson, type TripSharedBall } from "@/lib/platform/sharedBall";
 import { apiRaw } from "./api.ts";
 import { useTripLive } from "./tripLive.ts";
 
 /** Where the answer on screen came from; a better source always replaces a weaker one, never the other way round. */
 type Source = "none" | "fallback" | "kept" | "server";
 const RANK: Record<Source, number> = { none: 0, fallback: 1, kept: 2, server: 3 };
-type State = { source: Source; installed: boolean; keeping: TripScorekeeping | null };
+type State = { source: Source; installed: boolean; keeping: TripScorekeeping | null; ball: TripSharedBall | null };
 const cacheKey = (tripId: string, round: number) => `balata.tripScorekeeping.v1:${tripId}:${round}`;
 
 /**
@@ -25,34 +26,34 @@ const cacheKey = (tripId: string, round: number) => `balata.tripScorekeeping.v1:
  *     read from the old switch. `keeping` null = the same.
  */
 export function useTripScorekeeping(tripId: string, roundNumber: number) {
-  const [state, setState] = useState<State>({ source: "none", installed: false, keeping: null });
+  const [state, setState] = useState<State>({ source: "none", installed: false, keeping: null, ball: null });
   // A real answer has arrived (the mode, or "this server has no such route"); until then the question is asked again.
   const settled = useRef(false);
   const [asking, setAsking] = useState(true);
   const put = useCallback((next: State) => setState((now) => (RANK[next.source] >= RANK[now.source] ? next : now)), []);
   const refresh = useCallback(async () => {
-    const reply = await apiRaw<{ ok?: boolean; installed?: boolean; scorekeeping?: unknown }>(`/api/app/golf-trips/${encodeURIComponent(tripId)}/scorekeeping?round=${roundNumber}`);
+    const reply = await apiRaw<{ ok?: boolean; installed?: boolean; scorekeeping?: unknown; sharedBall?: unknown }>(`/api/app/golf-trips/${encodeURIComponent(tripId)}/scorekeeping?round=${roundNumber}`);
     if (reply.status !== 200 || !reply.body?.ok) {
       // 404 = an older server without this route (or the round is gone): that IS the answer, the old way.
-      if (reply.status === 404) { settled.current = true; put({ source: "server", installed: false, keeping: null }); }
-      else put({ source: "fallback", installed: false, keeping: null });
+      if (reply.status === 404) { settled.current = true; put({ source: "server", installed: false, keeping: null, ball: null }); }
+      else put({ source: "fallback", installed: false, keeping: null, ball: null });
       return;
     }
     settled.current = true;
     const installed = reply.body.installed === true;
-    const next: State = { source: "server", installed, keeping: installed ? scorekeepingFromJson(reply.body.scorekeeping) : null };
+    const next: State = { source: "server", installed, keeping: installed ? scorekeepingFromJson(reply.body.scorekeeping) : null, ball: sharedBallFromJson(reply.body.sharedBall) };
     put(next);
-    void AsyncStorage.setItem(cacheKey(tripId, roundNumber), JSON.stringify({ installed: next.installed, keeping: next.keeping })).catch(() => {});
+    void AsyncStorage.setItem(cacheKey(tripId, roundNumber), JSON.stringify({ installed: next.installed, keeping: next.keeping, ball: next.ball })).catch(() => {});
   }, [tripId, roundNumber, put]);
   useEffect(() => {
     let live = true;
     settled.current = false;
-    setState({ source: "none", installed: false, keeping: null });
+    setState({ source: "none", installed: false, keeping: null, ball: null });
     setAsking(true);
     void AsyncStorage.getItem(cacheKey(tripId, roundNumber)).then((raw) => {
       if (!live || !raw) return;
-      const kept = JSON.parse(raw) as { installed?: unknown; keeping?: unknown };
-      put({ source: "kept", installed: kept.installed === true, keeping: kept.installed === true ? scorekeepingFromJson(kept.keeping) : null });
+      const kept = JSON.parse(raw) as { installed?: unknown; keeping?: unknown; ball?: unknown };
+      put({ source: "kept", installed: kept.installed === true, keeping: kept.installed === true ? scorekeepingFromJson(kept.keeping) : null, ball: sharedBallFromJson(kept.ball) });
     }).catch(() => {});
     void refresh();
     return () => { live = false; };
@@ -64,5 +65,5 @@ export function useTripScorekeeping(tripId: string, roundNumber: number) {
     const timer = setInterval(() => { if (settled.current) setAsking(false); else void refresh(); }, 5000);
     return () => clearInterval(timer);
   }, [asking, refresh]);
-  return { loaded: state.source !== "none", installed: state.installed, keeping: state.keeping, refresh };
+  return { loaded: state.source !== "none", installed: state.installed, keeping: state.keeping, ball: state.ball, refresh };
 }

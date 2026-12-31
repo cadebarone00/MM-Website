@@ -1,6 +1,6 @@
 import { calculateHandicapIndex, calculateLowIndex } from "@/lib/handicap/whs";
 import type { ProfileHistoryRound } from "@/lib/platform/playerRoundsRows";
-import { countingDifferentials } from "@/lib/platform/playerRounds";
+import { countingDifferentials, ownBallRounds } from "@/lib/platform/playerRounds";
 import { oneDecimal, realEighteen, statsFor, wholePercent } from "@/lib/platform/stats/count";
 import { cardFromSavedRound } from "@/lib/platform/stats/readers";
 
@@ -56,7 +56,8 @@ export function roundStats(rounds: ProfileHistoryRound[]): RoundStats | null {
   if (!rounds.length) return null;
   // A VIEW only (Stats truth, owner 2026-12-30): every stat below is `statsFor`'s number for this player's saved rounds
   // (their own copies, stat edits included). This file picks them, scales the mix to 18 holes and rounds them for show.
-  const newestFirst = [...rounds].sort((a, b) => b.datePlayed.localeCompare(a.datePlayed) || b.id.localeCompare(a.id));
+  // Shared-ball rounds (scramble, alternate shot) are left out: that score is the side's, not the player's.
+  const newestFirst = ownBallRounds(rounds).sort((a, b) => b.datePlayed.localeCompare(a.datePlayed) || b.id.localeCompare(a.id));
   const cardOf = new Map(newestFirst.map((r) => [r.id, cardFromSavedRound(r, "me")]));
   const stats = statsFor([...cardOf.values()]);
   const counting = countingDifferentials(newestFirst);

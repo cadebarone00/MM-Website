@@ -4,7 +4,8 @@
  *   npx tsx scripts/scenery/courseHoles.ts          all 18 holes + the viewer page
  *   npx tsx scripts/scenery/courseHoles.ts 12 18    just those holes
  *   npx tsx scripts/scenery/courseHoles.ts viewer   just the viewer page
- * Needs public/dev/gemini/ and lib/dev/sceneryDye*.json. Writes public/course-3d/.
+ * Add --course=arnold-palmer for another course (courses.ts); Pete Dye when left out.
+ * Needs public/dev/gemini/ and the course's files in lib/dev/. Writes public/course-3d/.
  */
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -12,15 +13,17 @@ import sharp from "sharp";
 import { along } from "../../components/dev/scenery/nearHoles";
 import { courseSquares, SQUARE_SIDE } from "../../components/dev/scenery/squares";
 import type { SceneryData, TracedShapes } from "../../components/dev/scenery/scene";
+import { COURSES, courseFromArgs } from "./courses";
 
-const SITE = "public/course-3d", COURSE = "pete-dye", OUT = `${SITE}/${COURSE}`, MAX = 4096; // 4096 = largest picture every phone's graphics chip takes
+const { course, rest: asked } = courseFromArgs(process.argv.slice(2));
+const SITE = "public/course-3d", COURSE = course.name, OUT = `${SITE}/${COURSE}`, MAX = 4096; // 4096 = largest picture every phone's graphics chip takes
 const PHOTO = "https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage";
 const SIDE = 90, BEHIND = 60, BEYOND = 130, EDGE = 30; // meters kept around the hole, and how softly the picture ends
 const FADE = 12; // soft edge between two Gemini pictures
 const LAND = { r: 0x6f, g: 0x7a, b: 0x4c }; // same as the plain land around a hole (scene.ts)
 
-const full = JSON.parse(readFileSync("lib/dev/sceneryDye.json", "utf8")) as SceneryData;
-const shapes = JSON.parse(readFileSync("lib/dev/sceneryDyeShapes.json", "utf8")) as TracedShapes;
+const full = JSON.parse(readFileSync(course.scenery, "utf8")) as SceneryData;
+const shapes = JSON.parse(readFileSync(course.shapes, "utf8")) as TracedShapes;
 const [x0, y0, x1, y1] = full.mercatorBox, W = full.widthMeters, D = full.depthMeters;
 const k = W / (x1 - x0), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
 const cm = (v: number) => Math.round(v * 100) / 100;
@@ -74,7 +77,7 @@ async function build(hole: number) {
   let picture = await sharp(await usgs(box, Math.round(pw * ask), Math.round(ph * ask))).resize(pw, ph, { fit: "fill" }).modulate({ saturation: 1.12 }).png().toBuffer();
   const used: number[] = [];
   for (const s of courseSquares(W, D)) {
-    const file = `public/dev/gemini/pete-dye-square-${s.n}.jpg`;
+    const file = `public/dev/gemini/${COURSE}-square-${s.n}.jpg`;
     const left = Math.round((s.cx - SQUARE_SIDE / 2 - west) * scale), top = Math.round((north - s.cy - SQUARE_SIDE / 2) * scale);
     const a = Math.max(0, left), b = Math.max(0, top), right = Math.min(pw, left + size), bottom = Math.min(ph, top + size);
     if (right - a < 1 || bottom - b < 1 || !existsSync(file)) continue;
@@ -104,15 +107,15 @@ function viewer() {
   // GPS scoring from straight above (owner 2026-12-19): /course-3d/score.html, shown full screen by the app's GPS hole screen.
   copyFileSync("components/dev/scenery/phone/score.html", `${SITE}/score.html`);
   execFileSync("node_modules/.bin/esbuild", ["components/dev/scenery/phone/score.ts", "--bundle", "--minify", "--target=safari16", "--log-level=warning", `--outfile=${SITE}/score.js`], { stdio: "inherit" });
-  // Which courses have 3D holes: the app reads this list, so a new course needs no app update.
-  writeFileSync(`${SITE}/courses.json`, `${JSON.stringify({ "8d216375-78d5-4c7a-aaa2-a70a947c7834": COURSE }, null, 2)}\n`);
+  // Which courses have 3D holes: the app reads this list, so a new course needs no app update. Only courses with all 18.
+  const finished = COURSES.filter((c) => Array.from({ length: 18 }, (_, i) => i + 1).every((n) => existsSync(`${SITE}/${c.name}/${n}.json`)));
+  writeFileSync(`${SITE}/courses.json`, `${JSON.stringify(Object.fromEntries(finished.map((c) => [c.id, c.name])), null, 2)}\n`);
 }
 
 async function main() {
   mkdirSync(OUT, { recursive: true });
-  const asked = process.argv.slice(2);
-  viewer();
-  if (asked[0] === "viewer") return;
+  if (asked[0] === "viewer") return viewer();
   for (const hole of asked.length ? asked.map(Number) : Array.from({ length: 18 }, (_, i) => i + 1)) await build(hole);
+  viewer(); // last, so a course joins the list only once its holes exist
 }
 void main().catch((error) => { console.error(error); process.exit(1); });

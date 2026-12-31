@@ -18,28 +18,41 @@ const course = (ask.get("course") ?? "").replace(/[^a-z0-9-]/g, "");
 let hole = Math.min(HOLES, Math.max(1, Math.round(Number(ask.get("hole"))) || 1));
 let scene: ReturnType<typeof startScenery> | null = null;
 let here: number[] | null = null; // the phone's last location, lng-lat
+let onHole = false;               // that location is on the open hole
 let turn = 0;                     // goes up with every hole change, so a slow old hole never shows over a new one
 
 function show(info: HoleInfo | null) {
   if (!info) return;
   el("front").textContent = String(info.front); el("middle").textContent = String(info.middle); el("back").textContent = String(info.back);
-  const cells = info.hazards.length ? ["", "Reach", "Carry", ...info.hazards.flatMap((h) => [h.kind, String(h.reach), String(h.carry)])] : [];
-  el("hazards").replaceChildren(...cells.map((text) => Object.assign(document.createElement("span"), { textContent: text })));
 }
 
-/** At the course: yardages from you. Anywhere else: from the spot picked on the Tee / Green slider. */
+/** At the course: yardages from you. Anywhere else: from the tee (the view roams freely, owner 2026-12-30). */
 function place() {
-  if (!scene) return;
-  const mine = here ? scene.standHere(hole, here) : null;
-  const onHole = !!mine, was = el("walk").hidden;
-  el("walk").hidden = onHole;
-  if (mine) show(mine); else if (was || !here) show(scene.walkTo(hole, Number(el<HTMLInputElement>("part").value)));
+  if (!scene || !here) return;
+  const mine = scene.standHere(hole, here), was = onHole;
+  onHole = !!mine;
+  if (mine) show(mine); else if (was) show(scene.walkTo(hole, 0));
+}
+
+/** The row of hole numbers: the open one is gold and slides to the middle. */
+const holeButtons = Array.from({ length: HOLES }, (_, i) => {
+  const button = Object.assign(document.createElement("button"), { textContent: String(i + 1), onclick: () => { if (hole !== i + 1) void open(i + 1); } });
+  button.setAttribute("aria-label", `Hole ${i + 1}`);
+  return button;
+});
+el("holes").append(...holeButtons);
+let picked = false;
+function pick(n: number) {
+  holeButtons.forEach((b, i) => b.setAttribute("aria-current", String(i + 1 === n)));
+  const row = el("holes"), b = holeButtons[n - 1];
+  row.scrollTo({ left: b.offsetLeft + b.offsetWidth / 2 - row.clientWidth / 2, behavior: picked ? "smooth" : "auto" });
+  picked = true;
 }
 
 async function open(n: number) {
   const mine = ++turn;
   hole = n;
-  el("hole").textContent = `Hole ${n}`; el("tap").textContent = ""; el<HTMLInputElement>("part").value = "0"; el("walk").hidden = false;
+  pick(n); el("tap").hidden = true; onHole = false;
   tell("loading", n);
   scene?.dispose(); scene = null;
   try {
@@ -48,14 +61,15 @@ async function open(n: number) {
     const file = (await reply.json()) as HoleFile;
     if (mine !== turn) return;
     scene = startScenery(el("scene"), file.scenery, file.shapes, {
-      photo: `${course}/${n}.jpg`, holeMeters: file.meters,
+      photo: `${course}/${n}.jpg`, holeMeters: file.meters, roam: true,
+      tapAt: (spot) => { if (mine !== turn) return; el("tap").hidden = !spot; if (spot) el("tap").style.transform = `translate(${spot.x}px, ${spot.y}px)`; },
       ready: () => { if (mine === turn) { tell("ready", n); ahead(n === HOLES ? 1 : n + 1); } },
       failed: () => { if (mine === turn) tell("failed", n); },
     });
     scene.renderer.domElement.addEventListener("webglcontextlost", () => { if (mine === turn) tell("failed", n); });
     scene.selectHole(n);
     show(scene.walkTo(n, Number(ask.get("at")) || 0)); // ?at=0.5 = halfway down, for checking
-    scene.onTap((tap) => { el("tap").textContent = tap ? `${tap.toTarget} To Spot, ${tap.targetToGreen} To Green` : ""; });
+    scene.onTap((tap) => { if (tap) { el("spot").textContent = `${tap.toTarget} To Spot`; el("togreen").textContent = `${tap.targetToGreen} To Green`; } });
     if (here) place();
   } catch { if (mine === turn) tell("failed", n); }
 }
@@ -63,9 +77,7 @@ async function open(n: number) {
 /** Fetch the next hole's two files now, so it opens quickly. */
 function ahead(n: number) { for (const kind of ["json", "jpg"]) void fetch(`${course}/${n}.${kind}`).catch(() => {}); }
 
-el("prev").onclick = () => void open(hole === 1 ? HOLES : hole - 1);
-el("next").onclick = () => void open(hole === HOLES ? 1 : hole + 1);
-el("part").oninput = () => { el("tap").textContent = ""; if (scene) show(scene.walkTo(hole, Number(el<HTMLInputElement>("part").value))); };
+el("reset").onclick = () => scene?.resetView(hole);
 window.scoutAt = (lng, lat) => { if (Number.isFinite(lng) && Number.isFinite(lat)) { here = [lng, lat]; place(); } };
 window.scoutRetry = () => void open(hole);
 void open(hole);

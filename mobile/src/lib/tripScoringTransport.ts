@@ -11,11 +11,13 @@ export function tripScoringTransport(tripId: string, profileId: string, request:
     if (batch.ops.some(op => op.profileId !== profileId || op.tripId !== tripId || op.groupId !== batch.groupId || op.scoredProfileId !== batch.scoredProfileId)) return { ok: false, reason: "wrong-account" };
     // A Scorekeeper round: the scorekeeper's scores for another player go to their own route (lib/platform/tripScorekeeping.ts).
     const keeper = batch.ops.every(op => op.kind === "keeper");
-    if (!keeper && batch.ops.some(op => op.kind === "keeper")) return { ok: false, reason: "error" };
+    // A shared ball (Alternate Shot, Scramble, Chapman): one side's score, on the same route (lib/platform/sharedBall.ts).
+    const ball = batch.ops.every(op => op.kind === "ball");
+    if ((!keeper && batch.ops.some(op => op.kind === "keeper")) || (!ball && batch.ops.some(op => op.kind === "ball"))) return { ok: false, reason: "error" };
     let reply: Reply;
     try {
-      reply = await request(keeper ? `/api/app/golf-trips/${encodeURIComponent(tripId)}/scorekeeping` : `/api/golf-trips/${encodeURIComponent(tripId)}/scoring`, { method: "POST", body: {
-        ...(keeper ? { action: "scores" } : {}),
+      reply = await request(keeper || ball ? `/api/app/golf-trips/${encodeURIComponent(tripId)}/scorekeeping` : `/api/golf-trips/${encodeURIComponent(tripId)}/scoring`, { method: "POST", body: {
+        ...(keeper ? { action: "scores" } : ball ? { action: "ball-scores", round: batch.ops[0].roundNumber } : {}),
         groupId: batch.groupId, scoredProfileId: batch.scoredProfileId, expectedProfileId: profileId,
         ops: batch.ops.map(op => ({ opId: op.opId, baseVersion: op.baseVersion, supersedes: op.supersedes, clientUpdatedAt: op.clientUpdatedAt, entry: op.entry, ...(op.correctionRequestId ? { correctionRequestId: op.correctionRequestId } : {}) })),
       } });

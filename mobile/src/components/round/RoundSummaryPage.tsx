@@ -56,9 +56,11 @@ export function RoundSummaryPage({ visible, people, meKey, par, range, tracked, 
     const total = played.reduce((a, x) => a + x.s, 0);
     return `${total}  (${toParText(total - played.reduce((a, x) => a + x.p, 0))})`;
   };
-  const first = (name: string) => name.trim().split(/\s+/)[0] || name;
+  // A shared ball's side ("Cam / Drew") keeps both names; its row label is their initials ("C/D").
+  const isSide = (name: string) => name.includes(" / ");
+  const first = (name: string) => isSide(name) ? name : name.trim().split(/\s+/)[0] || name;
   // The row's short name down the card's left side (the head column is narrow).
-  const rowLabel = (name: string) => first(name).slice(0, 5).toUpperCase();
+  const rowLabel = (name: string) => isSide(name) ? name.split(" / ").map((n) => n[0]).join("/").toUpperCase() : first(name).slice(0, 5).toUpperCase();
   const toneStyle = { good: styles.good, bad: styles.bad, quiet: styles.quiet } as const;
   const statusLine = (person: Person) => {
     const row = rows?.[person.key];

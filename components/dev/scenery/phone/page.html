@@ -6,20 +6,26 @@
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #bcd6ea; font: 500 14px -apple-system, system-ui; color: #fff; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   #scene { position: fixed; inset: 0; touch-action: none; }
-  #panel { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 10px); padding: 8px 14px 12px; border-radius: 16px; background: #0f2a1eeb; }
-  .row { display: flex; justify-content: space-between; align-items: center; } .row strong { font-size: 18px; }
-  .row button { width: 48px; height: 44px; border: 0; border-radius: 10px; background: #ffffff1f; color: #fff; font: 400 26px/1 -apple-system, system-ui; }
-  .yards { display: grid; grid-template-columns: 1fr 1fr 1fr; text-align: center; align-items: end; margin: 4px 0 8px; }
-  .yards b { display: block; font-size: 24px; } .yards .mid b { font-size: 40px; line-height: 1; } .yards span, #hazards { font-size: 12px; opacity: .8; }
-  #hazards { display: grid; grid-template-columns: 1fr 56px 56px; row-gap: 2px; text-align: right; max-height: 74px; overflow-y: auto; font-size: 13px; } #hazards :nth-child(3n+1) { text-align: left; }
-  #walk { display: flex; align-items: center; gap: 10px; font-size: 12px; } #walk input { flex: 1; height: 32px; accent-color: #dec277; }
-  #tap { min-height: 18px; color: #ffd65c; font-size: 14px; text-align: center; }
+  /* No cards (owner 2026-12-30): numbers sit on the view, with a soft shadow so they read over grass, sand and sky. */
+  /* Under the app's Back button: back on top, front below. */
+  #yards { position: fixed; left: 18px; top: calc(env(safe-area-inset-top) + 60px); pointer-events: none; text-shadow: 0 1px 3px #000c, 0 0 12px #0009; }
+  #yards b { display: block; font-size: 24px; line-height: 1.05; } #yards .mid b { font-size: 42px; } #yards span { font-size: 12px; font-weight: 600; } #yards .mid { margin: 8px 0; }
+  /* Beside the tapped dot: to the green above it, to the spot below it. */
+  #tap { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+  #tap span { position: absolute; left: 0; transform: translateX(-50%); white-space: nowrap; padding: 3px 9px; border-radius: 10px; background: #0f2a1eeb; font-size: 14px; font-weight: 700; }
+  #togreen { bottom: 16px; } #spot { top: 16px; color: #ffd65c; }
+  /* The holes: swipe the row, tap a number. */
+  #holes { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 10px); display: flex; gap: 8px; padding: 4px calc(50% - 24px); overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
+  #holes::-webkit-scrollbar { display: none; }
+  #holes button { flex: none; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: #0f2a1e8c; color: #fff; font: 600 18px -apple-system, system-ui; }
+  #holes button[aria-current="true"] { background: #dec277; color: #0f2a1e; font-size: 21px; font-weight: 800; }
+  #reset { position: fixed; right: 14px; bottom: calc(env(safe-area-inset-bottom) + 76px); width: 48px; height: 48px; padding: 12px; border: 0; border-radius: 50%; background: #0f2a1e8c; color: #fff; }
+  #reset svg { display: block; width: 24px; height: 24px; }
   [hidden] { display: none !important; }
 </style></head>
 <body><div id="scene"></div>
-<div id="panel"><div class="row"><button id="prev" aria-label="Previous Hole">‹</button><strong id="hole"></strong><button id="next" aria-label="Next Hole">›</button></div>
-<div class="yards"><div><b id="front"></b><span>Front</span></div><div class="mid"><b id="middle"></b><span>Middle</span></div><div><b id="back"></b><span>Back</span></div></div>
-<div id="tap"></div>
-<div id="walk"><span>Tee</span><input id="part" type="range" min="0" max="0.96" step="0.005" value="0" aria-label="Move Down The Hole"><span>Green</span></div>
-<div id="hazards"></div></div>
+<div id="tap" hidden><span id="togreen"></span><span id="spot"></span></div>
+<div id="yards"><div><b id="back"></b><span>Back</span></div><div class="mid"><b id="middle"></b><span>Middle</span></div><div><b id="front"></b><span>Front</span></div></div>
+<button id="reset" aria-label="Reset View"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v6h6"/><path d="M4.6 10a8 8 0 1 1-.4 4.5"/></svg></button>
+<div id="holes" role="group" aria-label="Holes"></div>
 <script src="viewer.js"></script></body></html>

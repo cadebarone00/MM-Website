@@ -1,4 +1,4 @@
-import type { PlayerRoundHole } from "@/lib/platform/playerRounds";
+import { ownBallRounds, type PlayerRoundHole } from "@/lib/platform/playerRounds";
 import { oneDecimal, statsFor, wholePercent } from "@/lib/platform/stats/count";
 import { cardFromSavedRound } from "@/lib/platform/stats/readers";
 
@@ -12,7 +12,7 @@ export const TREND_STATS: { id: TrendStat; label: string }[] = [
   { id: "score", label: "Score" }, { id: "fairways", label: "Fairways %" }, { id: "gir", label: "GIR %" }, { id: "putts", label: "Putts" },
   { id: "scrambling", label: "Scrambling %" }, { id: "par3", label: "Par 3s" }, { id: "par4", label: "Par 4s" }, { id: "par5", label: "Par 5s" }, { id: "pnl", label: "P&L" },
 ];
-export type TrendRound = { id: string; datePlayed: string; course: { name: string }; holes: PlayerRoundHole[]; total: number; holesPlayed: 9 | 18; /** Where it came from (old Maroon rounds read their blanks as misses). */ source?: string };
+export type TrendRound = { id: string; datePlayed: string; course: { name: string }; holes: PlayerRoundHole[]; total: number; holesPlayed: 9 | 18; format?: string; /** Where it came from (old Maroon rounds read their blanks as misses). */ source?: string };
 export type TrendMoney = { roundKey: string; datePlayed: string; money: number };
 export type TrendPoint = { id: string; date: string; course: string; value: number };
 
@@ -42,7 +42,7 @@ export function trendPoints(rounds: TrendRound[], money: TrendMoney[], stat: Tre
     let running = 0;
     return shown.map((m) => { running = Math.round((running + m.money) * 100) / 100; return { id: m.roundKey, date: m.datePlayed, course: courseOf(m.roundKey), value: running }; });
   }
-  const sorted = [...rounds].sort((a, b) => a.datePlayed.localeCompare(b.datePlayed));
+  const sorted = ownBallRounds(rounds).sort((a, b) => a.datePlayed.localeCompare(b.datePlayed));
   const shown = count ? sorted.slice(-count) : sorted;
   return shown.flatMap((r) => { const value = roundValue(r, stat); return value === null ? [] : [{ id: r.id, date: r.datePlayed, course: r.course.name, value }]; });
 }

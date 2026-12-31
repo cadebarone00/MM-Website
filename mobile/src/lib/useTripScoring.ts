@@ -64,12 +64,13 @@ export function useTripScoring(tripId: string, profileId: string, initial: TripR
   }, [every]);
   // `keptProfileId`: a Scorekeeper round, kind "keeper": the player in my group whose score I am entering. Their score
   // is saved as THEIR own entry (supabase/golf_trip_scorekeeper.sql), so that is the version a change is based on.
-  const edit = useCallback(async (kind: "own" | "attest" | "keeper", entry: HoleEntryInput, correctionRequestId?: string, keptProfileId?: string) => {
+  // Kind "ball": `keptProfileId` is the side's id; `copyBy` is my side's id when it is my copy of the side I keep (Attesting).
+  const edit = useCallback(async (kind: "own" | "attest" | "keeper" | "ball", entry: HoleEntryInput, correctionRequestId?: string, keptProfileId?: string, copyBy?: string) => {
     const engine = engineRef.current, current = liveRef.current;
     const view = engine && tripScoringCard(current, profileId, engine.ops());
-    const scoredProfileId = kind === "own" ? profileId : kind === "keeper" ? keptProfileId : view?.seat.attesteeId;
+    const scoredProfileId = kind === "own" ? profileId : kind === "keeper" || kind === "ball" ? keptProfileId : view?.seat.attesteeId;
     if (!engine || !view || !scoredProfileId) return;
-    const enteredBy = kind === "keeper" ? scoredProfileId : profileId;
+    const enteredBy = kind === "ball" ? copyBy ?? scoredProfileId : kind === "keeper" ? scoredProfileId : profileId;
     const version = current.entries.find(e => e.scoredProfileId === scoredProfileId && e.enteredByProfileId === enteredBy && e.hole === entry.hole)?.version ?? 0;
     setConnected(false);
     try {

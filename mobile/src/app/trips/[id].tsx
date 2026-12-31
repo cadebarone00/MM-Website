@@ -51,6 +51,7 @@ import { InvitePeople, TripTravelForm } from "~/components/trips/TripTravelForm.
 import { TripSettings } from "~/components/trips/TripSettings.tsx";
 import { TripVenue } from "~/components/trips/TripVenue.tsx";
 import { TripSelectionRoom } from "~/components/trips/TripSelectionRoom.tsx";
+import { tripBallFormat } from "@/lib/platform/sharedBall";
 import { TripScoringSheet, tripScoringNote } from "~/components/trips/TripScoringSheet.tsx";
 import { TripStartRound } from "~/components/trips/TripStartRound.tsx";
 import { startRoundView } from "@/lib/platform/startRoundView";
@@ -530,6 +531,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
         {live.scoring && live.scoring.profileId === live.viewer.profileId && (myGroupStarted
           ? <TripScoringSheet onVisibilityChange={onScoringVisible} key={`${live.scoring.scoring.roundId}:${live.viewer.profileId}`} tripId={id} profileId={live.viewer.profileId} initial={live.scoring.scoring} initialCorrections={live.scoring.corrections} openAtStart={openFor === live.scoring.scoring.roundId} openSignal={scorecardOpens} onSubmitted={(roundId) => void cardSubmitted(roundId)} match={view?.match ?? null} sideGames={sideGamesOn(live.setupSnapshot.values as Record<string, unknown>, tripSchedule(live.setupSnapshot.values as Record<string, unknown>, live.setupSnapshot.basis).slots.find((slot) => slot.number === live.scoring!.scoring.roundNumber)?.key ?? null)}
             statsOn={roundStatsOn(live.setupSnapshot.values as Record<string, unknown>, live.scoring.scoring.roundNumber)} press={pressMatches}
+            ballRound={tripBallFormat(live.setupSnapshot.values as Record<string, unknown>, live.setupSnapshot.basis, live.scoring.scoring.roundNumber) !== null}
             withdrawn={(live.savedTrip?.withdrawals ?? []).map((w) => w.profileId)} />
           : null)}
         {startOpen && startView && <TripStartRound photoOf={(profileId) => live?.savedTrip.members.find((m) => m.profileId === profileId)?.avatarUrl} view={startView} tripId={id} onClose={() => setStartOpen(false)}

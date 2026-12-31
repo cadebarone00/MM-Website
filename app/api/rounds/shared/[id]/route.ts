@@ -9,6 +9,8 @@ import * as rounds from "@/lib/platform/sharedRoundsServer";
 import { profilePhotos } from "@/lib/profile/profilePhoto";
 import { loadSharedRound, saveMembersRounds } from "@/lib/platform/sharedRoundSave";
 import { validAttestPairs } from "@/lib/platform/playAttest";
+import { handOver, saveSideScore } from "@/lib/platform/playSharedBallActions";
+import { ballAttestPairs, playBallSides } from "@/lib/platform/playSharedBall";
 import type { PersonalRoundSetup } from "@/lib/platform/personalRound";
 import type { HoleInput } from "@/lib/platform/roundGames";
 import type { ShotResult } from "@/lib/platform/playerRounds";
@@ -38,6 +40,7 @@ type Action =
   | { action: "attest"; player: string; hole: number; strokes: number | null }
   | { action: "guestStrokes"; guest: string; hole: number; strokes: number | null }
   | { action: "stats"; hole: number; putts: number | null; fairway: ShotResult | null; green: ShotResult | null }
+  | { action: "handOver"; side: string; to: string }
   | { action: "pick"; hole: number; pick: HoleInput }
   | { action: "invite" | "remove"; profileId: string }
   | { action: "setup"; setup: PersonalRoundSetup }
@@ -55,6 +58,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const isStrokes = (n: unknown) => n === null || (Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 20);
   const isShot = (v: unknown): v is ShotResult | null => v === null || ["up", "left", "center", "right", "down"].includes(v as string);
   let result: rounds.Result<null> | null = null;
+  // Scramble, Alternate Shot, Chapman: a side's one score, entered by one player (lib/platform/playSharedBall.ts).
+  if (body && (body.action === "strokes" || body.action === "guestStrokes" || body.action === "attest" || body.action === "handOver")) {
+    const shared = await loadSharedRound(user.id, id);
+    const sides = shared && playBallSides(shared);
+    if (shared && sides) {
+      if (body.action === "handOver") result = await handOver(rounds, user.id, shared, sides, body.side, body.to);
+      else if (isHole(body.hole) && isStrokes(body.strokes)) result = await saveSideScore(rounds, user.id, shared, sides, body);
+      if (!result) return NextResponse.json({ ok: false, code: "bad_request" }, { status: 400 });
+      if (result.ok) { pushPlayIslands(id); notifyPlayRoundChanged(id); }
+      return result.ok ? NextResponse.json({ ok: true }) : NextResponse.json({ ok: false, code: result.code, message: result.message }, { status: status(result.code) });
+    }
+  }
   switch (body?.action) {
     case "strokes":
       if (isHole(body.hole) && isStrokes(body.strokes)) {
@@ -90,6 +105,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         try { body.setup.attestPairs = validAttestPairs(body.setup.attestPairs, members); }
         catch (error) { result = { ok: false, code: "refused", message: error instanceof Error ? error.message : "Check the attest pairs." }; break; }
         if (body.setup.scoring !== "everyone") { result = { ok: false, code: "refused", message: "Attesting needs everyone scoring." }; break; }
+      }
+      // Who keeps each side's shared score only changes with Hand Over, and its attesting stays side against side.
+      const now = await loadSharedRound(user.id, id);
+      if (now) {
+        if (now.setup.sideEditors) body.setup.sideEditors = now.setup.sideEditors; else delete body.setup.sideEditors;
+        const sides = playBallSides({ ...now, setup: body.setup });
+        if (sides) body.setup.attestPairs = ballAttestPairs(sides, body.setup.attestPairs);
       }
       result = await rounds.updateSharedRound(user.id, id, body.setup, false);
       break;

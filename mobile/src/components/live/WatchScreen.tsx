@@ -73,7 +73,7 @@ export function WatchScreen({ code, fallbackName, sample }: { code: string; fall
   // Every 15 seconds while this screen is open and the app is in front; paused in the background (docs/architecture/scaling.md).
   useCheckWhileOpen(fetchView, WATCH_POLL_MS, !sample);
 
-  const view = load.kind === "ready" ? load.view : null;
+  const view = sample ?? (load.kind === "ready" ? load.view : null);
   const name = view ? watchViewName(view) : fallbackName || "Balata Live";
   // The Maroon's own events keep the maroon look, like inside the trip (the website's Balata Live rule).
   const maroon = liveThemeFor(name) === "maroon";
@@ -133,7 +133,7 @@ function WatchTrip({ trip, live }: { trip: SpectatorTrip; live: boolean }) {
     },
   }), [trip, values]);
   return <View style={styles.golf}><TripPlayerLive.Provider value={playerLive}>
-    <TripGolf match={golf.match} schedule={trip.draft} structure={golf.structure} viewerName={null} roundLive={live}
+    <TripGolf match={trip.match ?? golf.match} schedule={trip.draft} structure={golf.structure} viewerName={null} roundLive={live}
       playerStats={values.playerStats !== false} predict={{ on: false, off: [] }} games={null} spectator watching tripStats={stats}
       setup={values} basis={trip.setup.basis} />
   </TripPlayerLive.Provider></View>;

@@ -5,6 +5,7 @@
  */
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { eyeShare, keepNear, LOOK_SIDE, pointsAhead, roamLine, type Spot } from "./roam";
 import { partUnder, bunkerBowls, bunkerCutter } from "./bunkers";
 import { courseSquares, SQUARE_SIDE } from "./squares";
 import { along, nearHoles } from "./nearHoles";
@@ -33,7 +34,11 @@ const PHOTO = "https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus
  */
 export type PhoneOptions = { photo: string; ready: () => void; failed: () => void; holeMeters: number
   /** Top-down scoring view (owner 2026-12-19): look straight down (score.html). The page moves the view with `topDown.show`. */
-  topDown?: boolean };
+  topDown?: boolean;
+  /** Scout free roam (owner 2026-12-30): fingers move the view anywhere over this hole, never off it (roam.ts). */
+  roam?: boolean;
+  /** After every draw: where the tapped spot is on the screen (px), or null when there is none in view. */
+  tapAt?: (spot: { x: number; y: number } | null) => void };
 
 // Stage (HQ whole course, owner 2026-12-20): the whole course inside HQ on desktop. Loads from saved files, queues its
 // pictures, draws only when something changes, hides the phone's GPS extras and hands out `tools` for HQ's own pieces.
@@ -95,6 +100,14 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
   let cameraMoved = false, soft = false, lastMoveAt = 0;
   controls.addEventListener("change", () => { dirty = true; cameraMoved = true; });
   if (phone) { controls.enablePan = false; controls.rotateSpeed = 0.5; }
+  // Scout free roam (owner 2026-12-30): one finger slides over the ground; two pinch, tilt and twist (the twist is below).
+  const roam = !!phone?.roam;
+  if (roam) {
+    controls.enablePan = true; controls.screenSpacePanning = false;
+    controls.touches = { ONE: T.TOUCH.PAN, TWO: T.TOUCH.DOLLY_ROTATE };
+    controls.mouseButtons = { LEFT: T.MOUSE.PAN, MIDDLE: T.MOUSE.DOLLY, RIGHT: T.MOUSE.ROTATE };
+  }
+  let roamOn: Spot[] | null = null; // the open hole's line, carried on behind the tee and past the green
   controls.target.set(0, 0, 0);
   controls.maxPolarAngle = Math.PI * 0.47;
   controls.enableDamping = true;
@@ -768,8 +781,11 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
     if (!current) return null;
     current.you = at;
     you.position.copy(onGround(at, 1.5)); target.visible = false;
-    const [gx, gy] = current.green, togo = Math.max(1, Math.hypot(gx - at[0], gy - at[1])), ux = (gx - at[0]) / togo, uy = (gy - at[1]) / togo;
-    setRoute(arc(onGround(at), onGround(current.green)));
+    const [gx, gy] = current.green, togo = Math.max(1, Math.hypot(gx - at[0], gy - at[1]));
+    // Free roam: the line and the view go to the next mapped bend, then on to the green.
+    const stops: Spot[] = roam ? pointsAhead(lineOf(n) as Spot[], at) : [current.green];
+    const aim = Math.max(1, Math.hypot(stops[0][0] - at[0], stops[0][1] - at[1])), ux = (stops[0][0] - at[0]) / aim, uy = (stops[0][1] - at[1]) / aim;
+    setRoute(stops.flatMap((stop, i) => arc(onGround(i ? stops[i - 1] : at), onGround(stop)).slice(i ? 1 : 0)));
     dirty = true;
     if (moveCamera) {
       fly = null;
@@ -777,7 +793,10 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
       Object.assign(controls, { minAzimuthAngle: -Infinity, maxAzimuthAngle: Infinity, minDistance: 0, maxDistance: Infinity });
       camera.position.copy(onGround([at[0] - ux * 45, at[1] - uy * 45], 18 + togo * 0.09));
       controls.target.copy(onGround([at[0] + ux * ahead, at[1] + uy * ahead]));
-      if (phone) { // tee to green only: turn and zoom a little, never off the hole
+      if (roam && phone) {
+        roamOn = roamLine(lineOf(n) as Spot[]);
+        Object.assign(controls, { minDistance: 25, maxDistance: Math.max(150, phone.holeMeters + 70) }); // far enough to see the whole hole, before the haze starts
+      } else if (phone) { // tee to green only: turn and zoom a little, never off the hole
         const turn = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z), away = camera.position.distanceTo(controls.target);
         Object.assign(controls, { minAzimuthAngle: turn - 0.6, maxAzimuthAngle: turn + 0.6, minDistance: away * 0.45, maxDistance: away * 1.15 });
       }
@@ -796,13 +815,18 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
     }
     return standAt(n, at);
   };
+  /** Back to where the hole opened (or to you, at the course). */
+  const resetView = (n: number) => {
+    controls.enableDamping = false; controls.update(); controls.enableDamping = true; // drop what is left of the last swipe
+    if (current) standAt(n, current.you);
+  };
   /** The phone's real location. Null when it isn't on this hole. */
   let cameraAt: [number, number] | null = null;
   const standHere = (n: number, lngLat: number[]): HoleInfo | null => {
     const at = local(lngLat);
     if (Math.min(...along(lineOf(n)).map((p) => Math.hypot(p[0] - at[0], p[1] - at[1]))) > 70) { cameraAt = null; return null; }
     // Small steps move only the dot, so the view doesn't jump while you look around.
-    const move = !cameraAt || Math.hypot(at[0] - cameraAt[0], at[1] - cameraAt[1]) > 25;
+    const move = !cameraAt || !roam && Math.hypot(at[0] - cameraAt[0], at[1] - cameraAt[1]) > 25;
     if (move) cameraAt = at;
     return standAt(n, at, move);
   };
@@ -810,7 +834,24 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
   // Tap the ground: distance from you to that spot, and from there to the middle of the green.
   const ray = new T.Raycaster(), pointer = new T.Vector2();
   let down: [number, number] | null = null, tapListener: ((info: TapInfo) => void) | null = null;
-  const onDown = (e: PointerEvent) => { down = [e.clientX, e.clientY]; };
+  // Free roam: the fingers on the glass. Two fingers are never a tap, and twisting them turns the view.
+  const fingers = new Map<number, [number, number]>();
+  const TWIST_START = 0.14; // radians (8 degrees) before a pinch counts as a twist
+  let twisted = 0;
+  const twist = () => { const [a, b] = [...fingers.values()]; return Math.atan2(b[1] - a[1], b[0] - a[0]); };
+  const onFinger = (e: PointerEvent) => {
+    if (!roam || !fingers.has(e.pointerId)) return;
+    const was = fingers.size === 2 ? twist() : 0;
+    fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (fingers.size !== 2) return;
+    const turned = Math.atan2(Math.sin(twist() - was), Math.cos(twist() - was));
+    twisted += turned;
+    if (Math.abs(twisted) < TWIST_START) return;
+    camera.position.sub(controls.target).applyAxisAngle(new T.Vector3(0, 1, 0), turned).add(controls.target);
+    dirty = true;
+  };
+  const onFingerGone = (e: PointerEvent) => { fingers.delete(e.pointerId); };
+  const onDown = (e: PointerEvent) => { fingers.set(e.pointerId, [e.clientX, e.clientY]); twisted = 0; down = roam && fingers.size > 1 ? null : [e.clientX, e.clientY]; };
   const onUp = (e: PointerEvent) => {
     if (stage) return; // Stage (HQ whole course, owner 2026-12-20): HQ's click places pieces, so no gold target
     if (!down || !current || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
@@ -827,6 +868,8 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
   };
   renderer.domElement.addEventListener("pointerdown", onDown);
   renderer.domElement.addEventListener("pointerup", onUp);
+  renderer.domElement.addEventListener("pointermove", onFinger);
+  for (const gone of ["pointerup", "pointercancel"] as const) renderer.domElement.addEventListener(gone, onFingerGone);
 
   // Top-down scoring view (owner 2026-12-19): the page draws its own markers over the picture, so the 3D ones go;
   // no haze (looking down from high up, it would hide the ground). Nothing is drawn until the page sets a view.
@@ -845,6 +888,24 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
     renderer.render(scene, cam);
   };
 
+  /** Free roam's bounds, after every move: the spot looked at, then the eye, then the ground and trees under the eye. */
+  const keepOnHole = (line: Spot[]) => {
+    const look = controls.target, eye = camera.position;
+    const [x, y] = keepNear(line, [look.x, -look.z], LOOK_SIDE), dx = x - look.x, dz = -y - look.z;
+    if (Math.abs(dx) + Math.abs(dz) > 1e-4) { look.x += dx; look.z += dz; eye.x += dx; eye.z += dz; dirty = true; }
+    const high = groundAt(look.x, -look.z) - look.y; // the spot looked at follows the ground
+    if (Math.abs(high) > 0.02) { look.y += high * 0.2; eye.y += high * 0.2; dirty = true; }
+    const share = eyeShare(line, [look.x, -look.z], [eye.x, -eye.z]);
+    if (share < 0.9999) { // too far out: keep the distance but come over the hole, so zooming out ends in a bird's-eye view
+      const off = eye.clone().sub(look), far = off.length();
+      off.x *= share; off.z *= share; off.y = Math.sqrt(Math.max(0, far * far - off.x * off.x - off.z * off.z));
+      eye.copy(look).add(off); dirty = true;
+    }
+    let floor = groundAt(eye.x, -eye.z) + 3;
+    for (const t of data.trees) if (eye.y < 45 + floor && Math.hypot(t.x - eye.x, t.y + eye.z) < t.crown + 1.5) floor = Math.max(floor, t.base + t.height + 1.5);
+    if (eye.y < floor - 0.02) { eye.y += Math.max(0.02, (floor - eye.y) * 0.25); dirty = true; } // rises over a tree instead of jumping
+  };
+
   let frame = 0;
   const tick = () => {
     if (stage) { // Stage (HQ whole course, owner 2026-12-20): draw on demand, a fly or a page callback asks for a draw
@@ -859,6 +920,7 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
     }
     waterTime.value = performance.now() / 1000;
     controls.update();
+    if (roamOn) keepOnHole(roamOn);
     if (stage) { // free roam never sinks under the ground it is flying over
       const floor = groundAt(camera.position.x, -camera.position.z) + 1.6;
       if (camera.position.y < floor) { camera.position.y = floor; dirty = true; }
@@ -879,6 +941,10 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
     }
     const warmUp = stage ? pickDetail() : false;
     renderer.render(scene, camera);
+    if (phone?.tapAt) {
+      const at = target.visible ? target.position.clone().project(camera) : null;
+      phone.tapAt(at && at.z < 1 && Math.abs(at.x) < 1.1 && Math.abs(at.y) < 1.1 ? { x: ((at.x + 1) / 2) * host.clientWidth, y: ((1 - at.y) / 2) * host.clientHeight } : null);
+    }
     if (stage) countDraw(); // Stage (HQ whole course, owner 2026-12-20)
     if (warmUp) dirty = true; // that frame drew something in full detail just to warm it up: draw once more, the right way
   };
@@ -1083,7 +1149,7 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
     holes: holeNumbers,
     selectHole,
     walkTo,
-    standHere,
+    standHere, resetView,
     renderer,
     /** Top-down scoring view (owner 2026-12-19): null unless `phone.topDown`. show(view) draws the hole from straight above (topDown.ts View). */
     topDown: topCam ? { show(view: TopView) { topView = { ...view, inset: { ...view.inset } }; dirty = true; } } : null,

@@ -27,6 +27,15 @@ export const memberSetup = (setup: PersonalRoundSetup, profileId?: string): Pers
   ...setup, stats: setup.playerStats === true, tee: setup.players?.find((p) => p.profileId === profileId)?.tee ?? setup.tee,
 });
 
+/** A shared-ball round's card for anyone on the side: the side's score, and no personal stats. */
+export function sideCard(setup: PersonalRoundSetup, side: (number | null)[]): ScoredCard | null {
+  const [start, end] = holeRange(setup.holes);
+  const strokes = setup.course.par.map((p, i) => side[i] ?? (i >= start && i < end ? null : p));
+  if (strokes.some((s) => s == null)) return null;
+  const none = () => setup.course.par.map(() => null);
+  return { strokes: strokes as number[], putts: none(), fairways: none(), greens: none() };
+}
+
 /** A joined player's card from the round, or null when the host hasn't scored every hole played. */
 export function memberCard(round: Pick<SharedRound, "holes" | "setup">, profileId: string): ScoredCard | null {
   const [start, end] = holeRange(round.setup.holes);

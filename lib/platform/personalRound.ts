@@ -73,6 +73,8 @@ export interface PersonalRoundSetup {
   scoreType?: ScoreType;
   /** Attest pairs (profile ids): two people who attest each other; Everyone rounds only (lib/platform/playAttest.ts). */
   attestPairs?: [string, string][];
+  /** Shared-ball games (Scramble, Alternate Shot, Chapman): who enters a side's score after Hand Over, by side id (lib/platform/playSharedBall.ts). */
+  sideEditors?: Record<string, string>;
   /** With stats on: which ones this round asks for. Missing = all four (older rounds). */
   statsTracked?: TrackedStats;
   /** GPS Scoring (drop your shots) turned on for this round (round setup, owner 2026-12-29). Missing = off. */

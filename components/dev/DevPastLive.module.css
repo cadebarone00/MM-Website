@@ -1,0 +1,9 @@
+.page { display: flex; flex-direction: column; height: 100vh; background: #0b1f17; color: #f5efe0; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 16px; font-size: 14px; }
+.controls select, .controls button { min-height: 32px; padding: 0 10px; border: 1px solid #c9a24a; border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.controls select option { color: #111; }
+.controls button[aria-pressed="true"] { background: #c9a24a; color: #0b1f17; }
+.time { display: flex; align-items: center; gap: 10px; }
+.time strong { min-width: 72px; }
+.note { flex-basis: 100%; opacity: 0.8; }
+.board { position: relative; flex: 1; min-height: 0; }

@@ -97,6 +97,11 @@ export const personalRoundSourceKey = (personalRoundId: string) => `personal:${p
 /** Not own ball the whole way → never counts. Four-ball / best ball is own ball and does count. */
 const TEAM_FORMAT = /scramble|alternate[- ]?shot|alt[- ]?shot|foursome|shamble|greensome|chapman|pinehurst|gruesome/i;
 
+/** Formats played with one shared ball (not Shamble: own ball after the drive). Their total is the side's, not the player's. */
+const SHARED_BALL_FORMAT = /scramble|alternate[- ]?shot|alt[- ]?shot|foursome|greensome|chapman|pinehurst|gruesome/i;
+/** The rounds a player's averages, bests and stats are worked out from: a side's shared score is left out (owner 2026-12-30). */
+export const ownBallRounds = <T extends { format?: string | null }>(rounds: T[]): T[] => rounds.filter((r) => !SHARED_BALL_FORMAT.test(r.format ?? ""));
+
 export function handicapEligibility(round: Pick<PlayerRound, "holesPlayed" | "format" | "tee" | "holes" | "total" | "enteredBy">):
   { counts: true; differential: number } | { counts: false; reason: string } {
   if (round.enteredBy === "organizer") return { counts: false, reason: "Entered by organizer" };

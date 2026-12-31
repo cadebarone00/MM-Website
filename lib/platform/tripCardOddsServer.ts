@@ -5,6 +5,7 @@ import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { modernStats } from "@/lib/profile/profileReadModel";
 import { getGolfTrip } from "./golfTripsServer";
 import { profileHistoryFromJson, type ProfileHistoryRound } from "./playerRoundsRows";
+import { ownBallRounds } from "./playerRounds";
 import { loadSavedTripSetup } from "./savedTripSetupServer";
 import { cardForViewer, parseSavedCard, PREDICT_OFF, tripCardFromSaved, withPredictOdds, type TripCardOdds } from "./tripCard";
 import { cardInfoFor, type TripCardInfo } from "./tripCardInfo";
@@ -41,7 +42,7 @@ export async function publicHistory(profileId: string) {
   const hit = historyCache.get(profileId);
   if (hit && Date.now() - hit.at < 2 * 60_000) return hit.value;
   const { data, error } = await db().rpc("list_profile_rounds", { p_viewer: profileId, p_owner: profileId });
-  const rounds = error ? [] : profileHistoryFromJson(data);
+  const rounds = error ? [] : ownBallRounds(profileHistoryFromJson(data)); // a side's shared score says nothing about one player
   const value = { rounds, handicapIndex: modernStats(rounds)?.handicapIndex ?? null };
   if (!error) historyCache.set(profileId, { at: Date.now(), value });
   return value;

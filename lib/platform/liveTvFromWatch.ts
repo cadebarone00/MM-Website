@@ -21,11 +21,12 @@ export function tvFromWatch(view: WatchView, today: string): TvBoardData {
 
 const DEFAULT_COLORS: [string, string] = ["#8a1c24", "#1f3a5f"];
 
-/** "-3" / "E" / "+2" → a number; anything else ("—", "") → no score. */
+/** "-3" / "−3" (toParLabel's real minus sign) / "E" / "+2" → a number; anything else ("—", "") → no score. */
 export function parseToPar(text: string | undefined): number | null {
   if (!text) return null;
   if (text === "E") return 0;
-  return /^[+-]?\d+$/.test(text) ? Number(text) : null;
+  const plain = text.replace("−", "-");
+  return /^[+-]?\d+$/.test(plain) ? Number(plain) : null;
 }
 
 /** "Today", "Tomorrow" or "Oct 9" for a round's date (nothing when it has none). */
@@ -77,12 +78,20 @@ function matchRow(pairing: GolfMatchPairing, index: number, net: boolean): TvMat
 type Round = { number: number; date: string | null; course?: string | null };
 
 /** A trip's or tournament's board, from the leaderboard / matches the app already draws (GolfMatchPreview). */
-export function tvFromPreview(p: GolfMatchPreview, event: { name: string; place: string | null; rounds: Round[]; ended: boolean; colors?: (string | null)[] }, today: string): TvBoardData {
+export function tvFromPreview(p: GolfMatchPreview, event: { name: string; place: string | null; rounds: Round[]; ended: boolean; colors?: (string | null)[];
+  /** Who is in the shown round's groups. Someone sitting it out (or withdrawn) doesn't keep it "Live". Left out: everyone. */ playing?: Set<string>;
+  /** A group pressed Start round: live before its first score. */ started?: boolean }, today: string): TvBoardData {
   const net = matchScoring(p) === "Net";
   const played = (holes: (number | null)[], thru: string) => thru === "F" ? 18 : holes.filter((h) => h != null).length;
   const entries = p.leaderboard.map((e) => ({ e, played: played(e.holes ?? [], e.golfer.thru) }));
-  const anyStarted = entries.some((x) => x.played > 0);
-  const allDone = entries.length > 0 && entries.every((x) => x.played >= Math.max(18, (p.par ?? []).length || 18) || x.e.golfer.thru === "F");
+  const anyStarted = !!event.started || entries.some((x) => x.played > 0);
+  const expected = entries.filter((x) => !event.playing || event.playing.has(x.e.golfer.name));
+  const pairings = p.matches.filter((m) => (m.round ?? p.round) === p.round);
+  // One ball a side (Alternate Shot, Scramble): a player has no score of their own and only one partner's card may be
+  // filled in, so they are done when their match is.
+  const overFor = new Set(pairings.flatMap((m, i) => matchRow(m, i, net).middle === "F" ? [m.left, ...(m.right ? [m.right] : [])].flatMap((side) => normalizeCompetitor(side).golfers.map((g) => g.name)) : []));
+  const noOwnScore = (e: (typeof p.leaderboard)[number]) => parseToPar(e.today) == null && parseToPar(e.netToday) == null;
+  const allDone = expected.length > 0 && expected.every((x) => x.played >= Math.max(18, (p.par ?? []).length || 18) || x.e.golfer.thru === "F" || (noOwnScore(x.e) && overFor.has(x.e.golfer.name)));
   const anyTotals = p.leaderboard.some((e) => parseToPar(net ? e.netTotal : e.total) != null);
   const phase: TvPhase = event.ended ? "final" : anyStarted && !allDone ? "live"
     : allDone ? (p.round < p.roundCount ? "between" : "final") : anyTotals ? "between" : "before";
@@ -99,7 +108,6 @@ export function tvFromPreview(p: GolfMatchPreview, event: { name: string; place:
       thru: thru || (phase === "between" || phase === "final" ? "F" : shortTime(e.golfer.teeTime) || "–") };
   }), phase === "before");
 
-  const pairings = p.matches.filter((m) => (m.round ?? p.round) === p.round);
   const points = teamPoints(p);
   const colors = event.colors ?? [];
   const match = pairings.length ? {
@@ -131,7 +139,7 @@ export function tvFromTrip(trip: SpectatorTrip, today: string): TvBoardData {
   const data = tvFromPreview(preview, {
     name: savedTrip.trip.name, place: trip.place || preview.course || null,
     rounds: savedTrip.rounds.map((r) => ({ number: r.roundNumber, date: r.playDate, course: r.courseName })), ended: savedTrip.trip.status === "completed",
-    colors,
+    colors, started: !!trip.scoring?.groups.some((g) => g.startedAt), ...(trip.scoring?.groups.length ? { playing: new Set(trip.scoring.groups.flatMap((g) => g.players.map((p) => p.displayName))) } : {}),
   }, today);
   // A 2-team competition with no matches made yet: no match board, but the teams (and their colors) still show in the header.
   const competition = values.localCompetitionType as { team?: string | null } | undefined;
@@ -170,6 +178,7 @@ function tournamentShownPreview(t: CodeTournament, today: string): GolfMatchPrev
 function tripPreview(trip: SpectatorTrip, today: string): GolfMatchPreview {
   const { savedTrip, scoring, setup } = trip;
   const values = setup.values;
+  if (trip.match) return trip.match;
   return { ...savedTripPresentation(savedTrip, scoring, today, values.teamNames),
     roundScoring: roundScoringFrom(savedTrip.rounds.map((r) => ({ number: r.roundNumber, dayNumber: golfDayNumber(r.dayNumber, values) })), values.compFormats as Record<string, RoundCompSettings> | undefined,
       values.compRounds as Record<string, boolean> | undefined, Number(values.playerTotal) || savedTrip.members.length, values.teeTimes as Record<string, string[]> | undefined) };

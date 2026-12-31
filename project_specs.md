@@ -36,6 +36,49 @@
 - 2026-12-20 Trip scoring sheet shows each hole's yards (from the round's course and tee) on the hole header and the Scorecard tab.
 - **Home round card: smaller course and tee time (owner 2026-12-20, App):** 24 to 19 points.
 
+## Scout In 3D: free roam instead of the slider (2026-12-30) - APPROVED + BUILT 2026-12-30
+
+**Side:** Website (the 3D page the app opens, so no new app build)
+
+**Goal:** the Tee - Green slider goes away. You move around the hole with your fingers, and can't leave the hole.
+
+1. **Moving:** one finger slides along the hole; two fingers pinch to zoom and twist to turn; two fingers up or down tilts the view.
+2. **Bounds:** the view stays over this hole's land (about 90 m either side of the hole line, a little behind the tee and past the green). It never goes under the ground or through a tree top at its lowest, and never zooms out past the whole hole. At an edge it stops softly.
+3. **Opens** as it does now: behind the tee, looking at the first bend. A **Reset View** button goes back there.
+4. **Yardages (owner 2026-12-30):** Back, Middle and Front stacked (back on top) in the top left corner with no card behind them, under the Back button, from the tee (from you at the course). No bunker or water list. Tapping a spot shows the yards to it and from it to the green right beside the dot.
+5. **Hole selector (owner 2026-12-30):** no card at the bottom and no instructions. A row of hole numbers sits on the view: swipe it, tap a number, the open hole is gold. Reset View is a small round button above it.
+6. **The line follows the hole (owner 2026-12-30):** the white line goes from you to each mapped bend still ahead, then the green, and the view opens facing the first bend. A tapped spot still gets a straight line, to match its two distances. Front, Middle and Back stay straight-line yardages.
+
+**Applies to** every 3D course (Pete Dye, Arnold Palmer, Dinah Shore).
+**Not in this plan:** the GPS Scoring air view, HQ's own free roam, roaming from one hole to the next (each hole is its own file).
+**Done when:** the slider is gone, the view can't leave the hole in any direction (tested), tap yardages still work, GPS Scoring and HQ are unchanged, and the owner has tried it on a phone before it is pushed.
+
+## 3D course: Mission Hills Dinah Shore Tournament (2026-12-30) - APPROVED + BUILT 2026-12-30
+
+**Side:** Website (3D course files; the app reads the course list, so no new app build)
+
+Built with the same steps as Arnold Palmer below. Hole 1 plays 375 yards from the traced tee (the old back tee is gone, owner), and hole 9's bunker that was traced twice is in once.
+
+## 3D course: Mission Hills Arnold Palmer (2026-12-30) - APPROVED 2026-12-30 (holes 10 and 13 confirmed correct by the owner)
+
+**Side:** Website (course files and building scripts; the app loads them from the website, so no new app build is expected)
+
+**Goal:** the Arnold Palmer course looks and works like Pete Dye Challenge in 3D: the GPS Scoring air view and the HQ "Play a Round". Dinah Shore Tournament follows the same steps afterwards.
+
+**Checked 2026-12-30 (owner's HQ export):** 18 holes, each with a hole line, tees, a fairway and a green; 70 tees, 69 bunkers, 8 water shapes, 433 single trees, 4 tree groups. Every hole line ends in its green. Two lines are shorter than the Gold card: hole 10 (378 vs 404 yds) and hole 13 (390 vs 405).
+
+**Steps**
+1. A small script turns an HQ export into the shapes file. It keeps only each shape's kind, hole numbers and outline (no user ids or dates, because the repo is public).
+2. The scripts in `scripts/scenery/` take a course name instead of always using `pete-dye`. Pete Dye's own files must not change.
+3. Ground, trees and buildings come from the free USGS laser scan.
+4. Save the USGS aerial photo squares for the owner to sharpen in Gemini without moving anything.
+5. Put the finished pictures on the map, build the 18 hole files and the whole-course files in `public/course-3d/arnold-palmer/`, and add the course to `courses.json`.
+6. The HQ Graphics tab and the replay open the chosen course, where they are fixed to Pete Dye today.
+
+**Not in this plan:** Dinah Shore, the Air / 3D switch, golf trip GPS scoring, any Predict change.
+
+**Done when:** all 18 holes open in the GPS Scoring simulator and in HQ, Pete Dye still works the same, the related tests pass, and the owner has checked every hole on a phone. Nothing is pushed without the owner's OK.
+
 ## Predict: Head To Head and Matches look and work like Team Winner (owner 2026-12-29) — APPROVED + BUILT 2026-12-29 (on branch cam/predict-model-prices, not phone-checked; no SQL; website deploy first, then an app build)
 **Side:** App + Server (the Tie bet)
 
@@ -15041,3 +15084,58 @@ Owner rule: scores go in and produce the truths (results, stats and records, odd
 ## Golf tab Match Selection: the same look as Home's (owner 2026-12-30) — BUILT, uncommitted, not phone-checked
 
 **Side:** App. Under a round on the Golf tab, Match Selection (shown until that round's matches are picked) now looks like Home's: "Match Selection" as a title on the left, the gold-outlined round box under it (Round n, the course, the format), then two cream buttons, Mock Selection and Selection Room. Before: the title sat inside a box with no outline and the buttons were the standard ones, the first named Mock Draft. Same taps as before. One shared piece: `MatchSelectionCard` in `mobile/src/components/trips/TripHomeDrafts.tsx`, used by `MatchDraftLine` in `TripGolf.tsx`.
+## Balata Live scores (owner 2026-12-30) — APPROVED + BUILT, not phone-checked
+
+**Side:** Server (+ one line each in the App's and website's watch screens). No new SQL. Follow still needs `supabase/live_follows.sql`.
+
+- **Real results for watchers:** the server works out the whole trip with the same rules as the trip's Golf tab (`lib/platform/watchRound.ts`) and sends the finished leaderboard, matches and team score with private details removed (ids, handicaps, tee times, emails). The TV board, the website page and the app show those numbers. Matchups already set show before they're played, like inside the trip.
+- **Which round shows:** already fixed the same day by "no clock" (`watchRoundNumber`): the latest round started or scored. Kept as is; this covers two rounds in a day and the 4 PM date jump.
+- **Server load:** everyone watching one event shares an answer for 10 seconds; handicaps are only read when a round is Net or Both. The live round sheet and the Play board keep the lighter reply (no whole-trip results).
+- **Not in this:** tee times for watchers, opening a texted link in the app, an in-app league view, Follow for tourneys and leagues, whole-trip Stats (Stats still covers the shown round's finished cards).
+
+## Balata Live simulator with real past trips (owner request 2026-12-30) — APPROVED + BUILT, not phone-checked
+
+**Side:** App (Building blocks) + Website (a dev-only page on this computer). Nothing is saved, no SQL, never visible to players.
+
+- **What it does:** plays back a real Maroon Masters trip (2026 Palm Springs, 2025 Danzante, 2024 Pinehurst) as if it were happening now, through the same code watchers use (`watchedResults`, `spectatorTrip`, `tvFromWatch`), so what it shows is what Balata Live would show.
+- **Controls:** Trip · Day · Time of day (a slider, plus buttons: Before the trip, Morning tee-off, Mid-morning, Between rounds, Afternoon, End of day, Trip final).
+- **App:** Building blocks → Balata Live watch screen gets the controls above the real watch screen (Board, matches, Stats). It replaces the made-up trip there.
+- **TV board:** the same trip and time at `/dev/live/past` on this computer's local website, since the app's TV box loads the live website and can't show a pretend trip.
+- **Real:** players, teams, courses, pars, hole scores, putts, and fairways and greens where they were recorded.
+- **Made up, and labeled in the simulator:** the clock. Most tee times weren't saved, so mornings start at 8:00 and afternoons at 1:00, groups 10 minutes apart, 15 minutes a hole.
+- **Known gap:** rounds with no saved hole scores (the alternate shot rounds) show only their final result once they're over, never invented scores.
+- **Done looks like:** at Trip final, each trip's team score and match results equal the ones on record (a test checks all three); at every other time only holes already "played" show.
+- **As built:** `lib/dev/pastLiveTrip.ts` (playback) + `pastLiveTrips.generated.ts` (made by `scripts/build-past-live-trips.ts`); app `/dev/live-watch`; TV page `/dev/live/past`. Buttons are First tee, Mid-morning, Late morning, Between rounds, Early / Late afternoon, End of day; "Before the trip" is a Day choice. A missed fairway or green shows as missed left (the side wasn't saved).
+- **2024 differs from the record:** two fourballs' saved cards don't add up to the recorded points, so the playback ends 12.75 to 20.25, not 13.5 to 19.5. 2025 and 2026 match exactly.
+- **Bugs it found on the real TV board (fixed):** under-par scores were read as "no score" (the leader dropped to the bottom), a player sitting out a round kept it "Live" after everyone finished, and so did an alternate shot round scored on only one partner's card (players with no score of their own are now done when their match is).
+- **Live from Start round (owner 2026-12-30):** a round says Live as soon as a group presses Start round, before its first score, alternate shot included.
+- **Alternate shot afternoons:** the simulator moves to that round at its tee time, and says Live; its matches fill in with the recorded results once it is over.
+
+## One shared score per side: Alternate Shot, Scramble, Chapman (owner request 2026-12-30) — BUILT 2026-12-30, on main, not yet checked on a phone
+
+**Side:** App (Play and Golf Trips scoring sheets) + Server (one SQL file, shared `lib/` code).
+
+**Why:** these formats use one ball a side, but today every player gets their own score. Checked 2026-12-30: in Play an untouched partner is saved as par and the lower score counts (all 5s v all 6s on par 4s shows 72 v 72, not 90 v 108); in a trip the match stops at the first hole where partners' scores differ; a trip card is saved to the profile as "Stroke play", so it can count toward a handicap.
+
+- **Covers:** Alternate Shot, Scramble and Chapman, in Play and Golf Trips. Not Shamble (own ball after the drive) and not Tourneys or Leagues.
+- **One box per side**, labeled with the names ("Cam / Drew").
+- **One player edits (owner 2026-12-30):** only one player per side can enter the score: the first player listed on that side. Everyone else on the side sees the same score live, read only, with "Cam is keeping your side's score." The server refuses a score from anyone else.
+- **Hand Over (owner confirmed 2026-12-30):** anyone on the side can move the scoring to a partner (so a partner can take over when a phone dies), and the organizer (Play: the host) can switch it too. Scores already in stay.
+- **Same look (owner 2026-12-30):** the sheet, Round Summary and scorecard are the individual ones, with the side's names where the player's name goes and no stats rows.
+- **Pairs, 3-Ball and 4-Ball trips too (owner 2026-12-30):** a side can be 2, 3 or 4 players. With no matchup that round, the whole team is the side.
+- **How it's kept (as built):** the editor's score is saved for every player on the side, so every board, match page and bet reads the same number whichever partner it looks at.
+- **The three ways to score:**
+  - Individual: each side's editor enters their own side.
+  - Attesting: each side's editor also enters the other side's score; both must match to submit.
+  - Scorekeeper: the group's scorekeeper edits every side's box; everyone else is read only.
+- **No personal putts, fairways, greens or penalties** in these rounds: not asked, and not needed to submit.
+- **Submit:** the editor submits once for the side, and both partners' rounds are marked done.
+- **Scorecard:** one shared card in both places: Hole, Par, each side's names with one score and, in match play, who is up. Trips already have this on the Match page; Play gets the same card.
+- **Results:** every board reads the side's one score, never a lowest-of-two and never an automatic par for a partner.
+- **Profile:** the round is saved for each partner under its real format, and never counts toward a handicap, scoring average, best round or personal stats.
+- **No matchup or team set yet (trips):** there is no side to share a score, so players keep their own card as before and the sheet says to set the matchups.
+- **After submitting (trips):** a mistake is fixed by the organizer in Trip Settings → Scorecards (it changes every partner's card); players' correction requests aren't offered on a shared card.
+- **SQL:** one new file: who edits each side, the save / submit rules above, and the real format on the profile round. Alternate shot rounds already saved as "Stroke play" are not changed; a check lists any first.
+- **Older app builds:** still see two boxes; the server only accepts the editor's score, so results stay right. Everyone needs the new build before a shared-ball round.
+- **Works alongside:** the newest scoring changes on GitHub (Scorekeeper on trips, the both-green rule) touch the same files, so those are merged first.
+- **Done looks like:** tests for 5s v 6s = 90 v 108; the partner can't edit but sees each score; all three ways to score submit once per side; the match reads the same on the trip board, match page, Balata Live and Predict; the round never touches a handicap or average; own-ball rounds behave exactly as before.
