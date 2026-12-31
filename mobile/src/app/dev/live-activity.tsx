@@ -4,7 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { PageHeader } from "~/components/PageHeader.tsx";
-import { ActivityBody, CompactInside, TinyCircle } from "~/components/dev/LiveActivityPreview.tsx";
+import { ActivityBody, CarTile, CompactInside, TinyCircle } from "~/components/dev/LiveActivityPreview.tsx";
 import { endLiveActivities, liveActivitySupported, startLiveActivity } from "~/lib/liveActivity.ts";
 import { setSimulatorOwnsIsland } from "~/lib/liveActivityNudge.ts";
 import { SAMPLE_BY_TYPE, SAMPLE_LIVE_TOP3, SAMPLE_LOCAL_NOW, SAMPLE_LOST, SAMPLE_PAIRS, SAMPLE_TEAM_STEPS } from "@/lib/dev/sampleNotifications";
@@ -14,7 +14,8 @@ import { colors, fonts, gutter, lift, radius } from "~/lib/theme.ts";
 
 /**
  * Dev only (Profile → Building blocks → Live Activity designs, owner 2026-12-31): every Live Activity on one page, to
- * design them on the phone. Each sample shows the lock screen card and the Dynamic Island (pill, long-press, tiny circle).
+ * design them on the phone. Each sample shows the lock screen card, the Dynamic Island (pill, long-press, tiny circle)
+ * and the small tile CarPlay and Apple Watch show.
  * These are DRAWINGS (components/dev/LiveActivityPreview.tsx); "Show the real one" puts that sample on the real lock
  * screen through the Swift widget, to compare. Sample data only: nothing is saved, no round is touched.
  */
@@ -112,6 +113,8 @@ export default function LiveActivityDesigns() {
                     <TinyCircle activity={activity} nowLocal={SAMPLE_LOCAL_NOW} />
                   </View>
                   <View style={styles.expanded}><ActivityBody activity={activity} nowLocal={SAMPLE_LOCAL_NOW} island /></View>
+                  <Text style={styles.sub}>In the car and on Apple Watch</Text>
+                  <CarTile activity={activity} nowLocal={SAMPLE_LOCAL_NOW} />
                   <Pressable accessibilityRole="button" onPress={() => showReal(label, activity)} style={styles.realButton}>
                     <Text style={styles.realText}>{real === label ? "Showing on your lock screen" : "Show the real one"}</Text>
                   </Pressable>
@@ -133,6 +136,7 @@ const styles = StyleSheet.create({
   status: { fontFamily: fonts.semibold, fontSize: 13, color: colors.tripGold },
   heading: { fontFamily: fonts.bold, fontSize: 20, color: colors.tripInk, marginTop: 22 },
   sample: { marginTop: 14, gap: 8 },
+  sub: { fontFamily: fonts.regular, fontSize: 12, color: colors.tripMuted },
   label: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 1, color: colors.tripLabel, textTransform: "uppercase" },
   // The lock screen behind the card.
   wallpaper: { padding: 8, borderRadius: 28, backgroundColor: colors.boardBottom },

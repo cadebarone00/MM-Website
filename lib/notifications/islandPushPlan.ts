@@ -1,12 +1,12 @@
 import type { BundleId, IslandEvent } from "./apnsLiveActivity.ts";
 import { liveActivityAttributes, liveActivityState, type LiveActivityState } from "./liveActivityState.ts";
-import { OVER_MINUTES, type MyLiveRound } from "./myLiveRound.ts";
+import { overMinutes, type MyLiveRound } from "./myLiveRound.ts";
 
 /**
  * Live Activity S4 (project_specs.md "Live Activity S4"): for one trip, what each phone's Live Activity should get now,
  * from what each player's island should show (myLiveRound, the same rule as the app) and the push addresses we have.
  * Pure and tested; lib/notifications/islandPushServer.ts loads the data and sends.
- * - A running one (update token): changed picture → update; over / final → end, gone 60 min later; a different round or
+ * - A running one (update token): changed picture → update; over / final → end, gone 60 min later (the trip's last round: 2 hours); a different round or
  *   nothing to show → end now. The same picture is never sent twice (`lastState`); an ended one gets nothing more.
  * - Pop-up (start token): the player has a round to show (pre or live) and no Live Activity for it yet, ever (one that
  *   was swiped away isn't popped up again that round). Each pop-up is claimed once by its `key`.
@@ -44,7 +44,7 @@ export function planIslandPushes(input: { tripId: string; tokens: IslandTokenRow
     const state = liveActivityState(mine.activity, mine.nowLocal);
     const text = JSON.stringify(state);
     if (state.step === "over" || state.step === "final") {
-      plan.sends.push({ token: row.token, bundleId: row.bundleId, bigMoment: true, message: { event: "end", state, dismissAt: new Date(now.getTime() + OVER_MINUTES * 60_000) } });
+      plan.sends.push({ token: row.token, bundleId: row.bundleId, bigMoment: true, message: { event: "end", state, dismissAt: new Date(now.getTime() + overMinutes(state.step) * 60_000) } });
       plan.saves.push({ token: row.token, lastState: text, ended: true });
     } else if (text !== row.lastState) {
       plan.sends.push({ token: row.token, bundleId: row.bundleId, bigMoment: stepOf(row.lastState) !== state.step, message: { event: "update", state } });

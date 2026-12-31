@@ -67,3 +67,10 @@ test("no pop-up when it's already up (or was swiped away), or the round is over"
 test("other trips' Live Activities are left alone", () => {
   assert.deepEqual(plan([update("aa", "p1", { tripId: "other-trip" })], [["p1", null]]), { sends: [], saves: [], starts: [] });
 });
+
+// Owner 2026-12-31: the trip's last round stays on the lock screen 2 hours (the drive home).
+test("final: ended, stays 2 hours", () => {
+  const p = plan([update("aa", "p1", { lastState: text(round("live")) })], [["p1", round("final")]]);
+  assert.equal(p.sends[0].message.event, "end");
+  assert.equal((p.sends[0].message as { dismissAt: Date }).dismissAt.getTime(), now.getTime() + 120 * 60_000);
+});

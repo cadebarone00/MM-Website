@@ -28,6 +28,10 @@ struct RoundActivityAttributes: ActivityAttributes {
     let islandRight: [Seg]
     let pillLeft: [Seg]
     let pillRight: [Seg]
+    /// The small tile's bottom line (CarPlay, Apple Watch). Optional so updates from an older server still decode;
+    /// nil = draw the pill's words.
+    let carLeft: [Seg]?
+    let carRight: [Seg]?
     let tiny: Seg
   }
 

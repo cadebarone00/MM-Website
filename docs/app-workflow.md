@@ -6,6 +6,8 @@ Open **app-workflow.html** for the interactive version. Select a workflow box to
 
 ## What changed
 
+**2026-12-31 - Adjust trip Live Activity timing (implemented locally; deployment and device verification not verified).** A trip's first round previously appeared up to 60 minutes before tee time and its final activity stayed for 60 minutes after the group finished. The first round now appears up to 120 minutes before tee time, and the final activity stays for 120 minutes; other rounds retain the 60-minute windows. The server supplies compact CarPlay and Watch text fields for the native small activity tile. Updated the Live Activity description and Mermaid annotation; workflow paths are unchanged.
+
 **2026-12-31 - Adjust trip scorecard access (implemented locally; deployment and phone verification not verified).** The trip Home menu could offer Open Scorecard after the scoring bar was gone, and an open scoring sheet blocked the menu edge swipe even after that bar disappeared. Open Scorecard now requires the scoring bar, and the edge swipe is allowed when the scoring sheet is open but the bar is no longer showing. Updated the Expo menu gesture description and Mermaid annotation; workflow paths and renderer mappings are unchanged.
 
 **2026-12-30 - Team identity follows roster locks (implemented locally; not deployed or phone-verified).** Team names and colors could previously change while teams were locked or their competition had started. Manual teams now require a separately saved Unlock Teams before identity edits. A running match selection or a started counting team competition locks names, colors and unlocking alongside roster changes. Home and Team Settings disable these edits; the setup API rejects bypasses with a lock error. Draft/Random teams retain their existing pre-start roster-edit rules. Updated the team identity description and Mermaid annotation; workflow paths and renderer mappings are unchanged. Review: docs/team-color-picker-review.md (review_required).
@@ -1972,6 +1974,7 @@ flowchart TD
   %% Expo Profile Stats filters recorded rounds by trip, tournament or league and opens an event's stats full-screen.
   %% Owner Profile Stats lists current event catalogs by year; event deletion removes its card but retains saved rounds in Overall.
     %% Expo main tabs and member event pages can open the account menu with a rightward swipe from the left edge.
+    %% Trip Live Activity uses a two-hour first-round lead and two-hour final display; other rounds retain one-hour windows.
     %% Trip Home offers Open Scorecard only while its scoring bar shows; an open sheet without that bar does not block the menu edge swipe.
     %% Signed-in Profile Overview shows an account-derived getting-started checklist; importing rounds and linking a handicap are unavailable.
     %% Expo trip profile and Golf player cards use borderless 85-percent slide-ups; scoring opens to approximately 85 percent.
@@ -2675,6 +2678,8 @@ The separate test-season controls operate on a designated database season. This 
 **Code:** `components/portal/admin/LiveScoringPreview.tsx`, `components/portal/admin/ScoringPreviewPhone.tsx`, `components/portal/admin/TestSeasonPanel.tsx`, `lib/live/testSeason.ts`.
 
 ## 22. Legacy integrations and unfinished pages
+
+**Trip Live Activity timing:** The first trip round can appear up to two hours before the player's tee time, and the trip's final activity stays for two hours after the group finishes. Other rounds use one-hour windows. The server supplies text for a compact CarPlay and Watch activity tile in the native widget. Deployment and device behavior are unverified.
 
 **Pebble 18 coastal style study.** `/dev/hole-style` is a separate browser development scene beside the existing `/dev/hole-3d` proof. It reuses `lib/dev/pebble18Proof.json` with visible OpenStreetMap/ODbL attribution and uses Three.js for original procedural cypress meshes, terrain materials, coastline rocks, animated water, shadows and a flag. Signature, cypress, greenside and overhead cameras, two lighting presets, shot replay and temporary landing placement run locally in memory. Reload resets placement. No imagery, terrain or model provider is fetched by the scene. Terrain heights, coastline, background trees and flight arcs are artistic approximations; no measured launch data, real GPS, database writes, production scoring or native Expo integration is added. Reduced-motion preference suppresses ambient animation and shortens camera/shot movement. WebGL failure is reported; GPU resources are disposed on unmount. Real-phone performance and deployment are unverified. See `docs/pebble-style-review.md` for unresolved asset provenance and release review.
 

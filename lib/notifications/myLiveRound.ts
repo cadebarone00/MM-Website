@@ -11,14 +11,21 @@ import type { LiveRoundActivity } from "./types.ts";
  * Live Activity S3 (project_specs.md "Live Activity in Swift"): the one Live Activity a player's phone shows right now
  * for one trip, or null. Pure; the server route (app/api/app/live-activity) feeds it, and S4's push will too.
  * Rules (Cade, 2026-11-29), all on the trip's own clock:
- * - pre: 60 min before MY group's tee time, until my group starts (no tee time = no countdown);
+ * - pre: 60 min before MY group's tee time, until my group starts (no tee time = no countdown). The trip's FIRST round
+ *   pops up 2 hours before (owner 2026-12-31: the drive to the course);
  * - live: once my group has pressed Start round (spec "Start round", 2026-11-29). A database without Start round yet
  *   (`startRound` false) keeps S3's first rule: at my tee time, or earlier once anyone in my group saves a score;
- * - over / final: everyone in my group has submitted; it goes 60 min after the last submit (final = the trip's last round);
+ * - over / final: everyone in my group has submitted; it goes 60 min after the last submit (final = the trip's last
+ *   round, which stays 2 hours: the drive home);
  * - a later round the same day replaces an earlier one once it pops up.
  */
 export const POP_UP_MINUTES = 60;
 export const OVER_MINUTES = 60;
+/** The trip's first round pops up this long before my tee time, and its last round stays this long after the last submit. */
+export const FIRST_POP_UP_MINUTES = 120;
+export const LAST_OVER_MINUTES = 120;
+/** How long a finished round's Live Activity stays: "final" is the trip's last round. */
+export const overMinutes = (state: LiveRoundActivity["state"]): number => (state === "final" ? LAST_OVER_MINUTES : OVER_MINUTES);
 /** The Start round screen pops up this long before my group's tee time (Cade, 2026-11-29). */
 export const START_PROMPT_MINUTES = 5;
 
@@ -53,6 +60,7 @@ export function myLiveRound(input: MyLiveRoundInput): MyLiveRound | null {
   const today = nowLocal.slice(0, 10);
   const ordered = [...input.rounds].sort((a, b) => a.number - b.number);
   const last = ordered.at(-1)?.number ?? 0;
+  const first = ordered[0]?.number ?? 0;
 
   // Up next (Round Moments Step 3, owner 2026-12-16): once today's earlier round is over for my group and its 60 min
   // Post Round has passed, the NEXT round today shows right away (tee time countdown), not only 60 min before its tee.
@@ -77,11 +85,11 @@ export function myLiveRound(input: MyLiveRoundInput): MyLiveRound | null {
     let state: LiveRoundActivity["state"];
     if (done) {
       const lastSubmit = Math.max(...submits.map((at) => Date.parse(at as string)));
-      if (input.now.getTime() - lastSubmit >= OVER_MINUTES * 60000) continue;
       state = round.number >= last ? "final" : "over";
+      if (input.now.getTime() - lastSubmit >= overMinutes(state) * 60000) continue;
     } else if (input.startRound ? !!group && playerStarted(group, meId) : entries.length > 0 || (teeAt !== null && teeAt <= nowLocal)) {
       state = "live";
-    } else if (teeAt !== null && (teeAt <= nowLocal || minutesUntil(teeAt, nowLocal) <= POP_UP_MINUTES || round.number === upNextRound)) {
+    } else if (teeAt !== null && (teeAt <= nowLocal || minutesUntil(teeAt, nowLocal) <= (round.number === first ? FIRST_POP_UP_MINUTES : POP_UP_MINUTES) || round.number === upNextRound)) {
       state = "pre";
     } else {
       continue;

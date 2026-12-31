@@ -185,3 +185,24 @@ test("the Maroon Masters trip's Live Activity uses its colors; every other trip 
   // Another year in the Maroon Masters folder (its own code isn't assigned): the server passes the folder's Mod.
   assert.equal(myLiveRound(at("2027-04-23T08:30", { tripCode: "ABCDEF12", mod: "maroon-masters" }))!.activity.look, "maroonMasters");
 });
+
+// Owner 2026-12-31: the drive to the trip's first round and the drive home from its last one.
+test("the trip's first round pops up 2 hours before its tee time; later rounds keep 60 minutes", () => {
+  const firstToday = rounds.map((r, i) => ({ ...r, date: `2027-04-${23 + i}`, teeAt: `2027-04-${23 + i}T08:30` }));
+  assert.equal(myLiveRound(at("2027-04-23T06:29", { rounds: firstToday })), null, "121 minutes before");
+  const early = myLiveRound(at("2027-04-23T06:30", { rounds: firstToday }))!;
+  assert.equal(early.activity.state, "pre");
+  assert.equal(early.key, "t1:1");
+  // Round 2 (not the first): still 60 minutes.
+  assert.equal(myLiveRound(at("2027-04-23T07:00")), null);
+  assert.equal(myLiveRound(at("2027-04-23T07:30"))!.activity.state, "pre");
+});
+
+test("the trip's last round stays 2 hours after the last submit; earlier rounds keep 60 minutes", () => {
+  const last = rounds.map((r) => (r.number === 2 ? r : { ...r, date: "2027-04-20" })).filter((r) => r.number <= 2);
+  const done = sheet([], ["2027-04-23T18:00:00.000Z", "2027-04-23T18:00:00.000Z"]); // 13:00 local
+  assert.equal(myLiveRound(at("2027-04-23T14:59", { rounds: last, scoring: done }))!.activity.state, "final");
+  assert.equal(myLiveRound(at("2027-04-23T15:00", { rounds: last, scoring: done })), null);
+  // Not the last round: gone after 60 minutes.
+  assert.equal(myLiveRound(at("2027-04-23T14:00", { scoring: done })), null);
+});

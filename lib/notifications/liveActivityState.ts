@@ -36,6 +36,12 @@ export type LiveActivityState = {
   /** The card's bottom pill, left and right. */
   pillLeft: LiveSeg[];
   pillRight: LiveSeg[];
+  /**
+   * The small tile's bottom line (CarPlay and Apple Watch, owner 2026-12-31): the pill's words, except that before the
+   * round the course always shows (you're driving there), and between rounds it leads with the next tee time and course.
+   */
+  carLeft: LiveSeg[];
+  carRight: LiveSeg[];
   /** The tiny circle (another app's Live Activity is also running): about 3 characters. */
   tiny: LiveSeg;
 };
@@ -71,7 +77,10 @@ export function liveActivityState(activity: LiveRoundActivity, nowLocal: string)
   let pillLeft: LiveSeg[];
   let pillRight: LiveSeg[];
   let islandRight: LiveSeg[];
+  let carLeft: LiveSeg[] | null = null;
+  let carRight: LiveSeg[] | null = null;
   if (status.kind === "countdown") {
+    carLeft = [seg("Tee "), seg(teeLong || status.clock, true), seg(` ${activity.course}`)];
     pillLeft = [seg("Tee "), seg(teeLong || status.clock, true), ...(opponent ? vs : [seg(` ${activity.course}`)])];
     pillRight = [seg(status.minutes, true)];
     islandRight = [seg(status.minutes, true), seg(` ${status.clock}`, false, "faint")];
@@ -90,6 +99,8 @@ export function liveActivityState(activity: LiveRoundActivity, nowLocal: string)
     pillLeft = activity.result ? [seg(activity.result, true, resultColor(activity.result)), ...vs] : [seg(`Round ${activity.round} `), score];
     pillRight = [seg(teeLong || status.clock, true), ...(activity.nextCourse ? [seg(` ${activity.nextCourse}`)] : [])];
     islandRight = [seg("Next ", false, "faint"), seg(status.clock, true)];
+    carLeft = [seg("Next "), seg(teeLong || status.clock, true), ...(activity.nextCourse ? [seg(` ${activity.nextCourse}`)] : [])];
+    carRight = activity.result ? [seg(activity.result, true, resultColor(activity.result))] : [score];
   } else {
     pillLeft = [seg(status.result, true, resultColor(status.result)), ...vs];
     pillRight = [seg("Final")];
@@ -105,6 +116,7 @@ export function liveActivityState(activity: LiveRoundActivity, nowLocal: string)
     header: activity.teams ? null : activity.groupName,
     islandRank: activity.teams ? null : activity.leaderboard?.find((row) => row.me)?.position ?? null,
     islandRight, pillLeft, pillRight,
+    carLeft: carLeft ?? pillLeft, carRight: carRight ?? pillRight,
     tiny: seg(status.tiny, true, status.kind === "result" ? resultColor(status.result) : "gold"),
   };
 }

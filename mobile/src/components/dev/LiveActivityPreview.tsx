@@ -1,6 +1,7 @@
 import { Image, Pressable, StyleSheet, View, type TextStyle } from "react-native";
 import { Text } from "~/components/Text.tsx";
 import { formatPoints, formatToPar, liveLeaderboard, LIVE_LOOKS, liveTeamText, matchMark, opponentLabel, pillStatus, resultTone, thruLabel } from "@/lib/notifications/format";
+import { liveActivityState } from "@/lib/notifications/liveActivityState";
 import type { LiveRoundActivity } from "@/lib/notifications/types";
 import { colors, fonts, withAlpha } from "~/lib/theme.ts";
 
@@ -85,7 +86,6 @@ export function ActivityBody({ activity, nowLocal, island = false }: { activity:
         <Text style={[styles.teamName, { color: liveTeamText(team.onDark, look.card) }, !board.rows.length && { fontSize: 15 }]} numberOfLines={1}>{team.name}</Text>
         <Text style={[styles.teamPoints, { color: liveTeamText(team.onDark, look.card) }, !board.rows.length && { fontSize: 26 }]}>{team.label ?? formatPoints(team.points)}</Text>
       </View>)}
-      <View style={[styles.teamDivider, { borderLeftColor: look.gold, opacity: 0.3 }]} />
     </View>}
     {board.rows.length > 0 && <View style={styles.board}>
       {board.rows.map((row) => <View key={row.name} style={styles.boardRow}>
@@ -95,6 +95,33 @@ export function ActivityBody({ activity, nowLocal, island = false }: { activity:
       </View>)}
     </View>}
     <StatusPill activity={activity} nowLocal={nowLocal} />
+  </View>;
+}
+
+/**
+ * The small tile (CarPlay Dashboard, Apple Watch; owner 2026-12-31): the teams on top (no teams: the trip's name and my
+ * leaderboard spot), then one black line with the real one's own words (liveActivityState carLeft / carRight).
+ */
+export function CarTile({ activity, nowLocal }: { activity: LiveRoundActivity; nowLocal: string }) {
+  const look = lookOf(activity);
+  const state = liveActivityState(activity, nowLocal);
+  const tone = (c: string) => (c === "gold" ? look.gold : c === "red" ? colors.scoreUnder : c === "gray" ? "#9a9a9a" : look.text);
+  const line = (segs: typeof state.carLeft) => segs.map((seg, index) => <Text key={index} style={[seg.b && styles.pillBold, seg.s && styles.carSmall, { color: tone(seg.c), opacity: seg.c === "dim" ? 0.85 : seg.c === "faint" ? 0.65 : 1 }]}>{seg.t}</Text>);
+  const mine = activity.leaderboard?.find((row) => row.me);
+  return <View style={[styles.carTile, { backgroundColor: look.card }]}>
+    {activity.teams ? <View style={styles.teams}>
+      {[activity.teams.mine, activity.teams.other].map((team, index) => <View key={index} style={[styles.team, index === 1 && styles.teamRight]}>
+        <Text style={[styles.teamName, { color: liveTeamText(team.onDark, look.card) }]} numberOfLines={1}>{team.name}</Text>
+        <Text style={[styles.teamPoints, { color: liveTeamText(team.onDark, look.card) }]}>{team.label ?? formatPoints(team.points)}</Text>
+      </View>)}
+    </View> : <View style={styles.carHead}>
+      <Text style={[styles.roundName, { color: look.text, fontSize: 14 }]} numberOfLines={1}>{activity.groupName}</Text>
+      {mine && <View style={[styles.rank, styles.rankIsland, { borderColor: look.gold }]}><Text style={[styles.rankText, { color: look.text }]}>{mine.position}</Text></View>}
+    </View>}
+    <View style={[styles.pill, styles.carPill, { borderColor: look.gold }]}>
+      <Text style={[styles.carText, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{line(state.carLeft)}</Text>
+      <Text style={[styles.carText, { flexShrink: 1, textAlign: "right" }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{line(state.carRight)}</Text>
+    </View>
   </View>;
 }
 
@@ -169,7 +196,6 @@ const styles = StyleSheet.create({
   teamBig: { height: 50 },
   teamName: { fontFamily: fonts.bold, fontSize: 13, flexShrink: 1 },
   teamPoints: { fontFamily: fonts.bold, fontSize: 19 },
-  teamDivider: { position: "absolute", left: "50%", top: 6, bottom: 6, borderLeftWidth: 1, borderLeftColor: withAlpha(colors.avatarGold, 0.3) },
   board: { marginTop: 3, gap: 2 },
   boardRow: { flexDirection: "row", alignItems: "center", gap: 8, height: 20 },
   rank: { width: 19, height: 15, borderRadius: 4, backgroundColor: colors.cream, alignItems: "center", justifyContent: "center" },
@@ -184,4 +210,9 @@ const styles = StyleSheet.create({
   pillText: { fontFamily: fonts.semibold, fontSize: 14, color: withAlpha(colors.white, 0.85) },
   pillBold: { fontFamily: fonts.bold, color: colors.white },
   pillSmall: { fontSize: 11 },
+  carTile: { width: 250, padding: 8, borderRadius: 16, gap: 6 },
+  carHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, height: 30 },
+  carPill: { marginTop: 0, height: 28, paddingHorizontal: 10 },
+  carText: { fontFamily: fonts.semibold, fontSize: 13 },
+  carSmall: { fontSize: 10 },
 });

@@ -96,3 +96,20 @@ test("the pill has no separators: a small Thru tight to its number, tee times wi
   assert.equal(text(liveActivityState(SAMPLE_BY_TYPE.none, SAMPLE_LOCAL_NOW).pillLeft), "Round 2 PGA West Stadium");
   for (const state of [live, over, noMatch]) for (const line of [state.pillLeft, state.pillRight]) assert.ok(!/[,·]/.test(text(line)), text(line));
 });
+
+// Owner 2026-12-31: the small tile (CarPlay, Apple Watch) shows the pill's words, but the course before the round
+// (even on a match day) and the next tee time first between rounds.
+test("the car line: course before the round, next tee time between rounds, else the pill's words", () => {
+  const words = (segs: { t: string }[]) => segs.map((s) => s.t).join("");
+  const pre = liveActivityState(SAMPLE_TEAM_STEPS.pre, SAMPLE_LOCAL_NOW);
+  assert.equal(words(pre.carLeft), `Tee ${words(pre.pillLeft).split(" vs ")[0].slice(4)} ${SAMPLE_TEAM_STEPS.pre.course}`);
+  assert.deepEqual(pre.carRight, pre.pillRight);
+  const over = liveActivityState(SAMPLE_TEAM_STEPS.over, SAMPLE_LOCAL_NOW);
+  assert.match(words(over.carLeft), /^Next \d{1,2}:\d{2} [AP]M/);
+  assert.equal(words(over.carRight), SAMPLE_TEAM_STEPS.over.result);
+  for (const step of ["live", "final"] as const) {
+    const state = liveActivityState(SAMPLE_TEAM_STEPS[step], SAMPLE_LOCAL_NOW);
+    assert.deepEqual(state.carLeft, state.pillLeft);
+    assert.deepEqual(state.carRight, state.pillRight);
+  }
+});
