@@ -361,7 +361,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
     setRecapTripRound(tripRoundId);
     setRecapRound(recapIds.trip(id, tripRoundId));
   };
-  const menuSwipe = useMenuEdgeSwipe(() => setMenuOpen(true), (Boolean(live) || state.kind === "imported") && !scoringOpen && !menuOpen && !menuArea && !sheet && !room && !settingsOpen && !flightsOpen && !addingPlace && !invitingPlan);
+  const menuSwipe = useMenuEdgeSwipe(() => setMenuOpen(true), (Boolean(live) || state.kind === "imported") && !(scoringOpen && barShowing) && !menuOpen && !menuArea && !sheet && !room && !settingsOpen && !flightsOpen && !addingPlace && !invitingPlan);
   // Scroll down on any tab: the top row tucks away and the tabs shrink a little under the Dynamic Island; scroll up: back.
   // minRange 120: tucking makes the list ~60pt taller; a page that can scroll less than that would snap back to the top and
   // bring the header straight back (it flicked in and out, owner 2026-12-24), so short pages just don't tuck.
@@ -478,7 +478,8 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
                 slotKey={tripSchedule(live!.setupSnapshot.values as Record<string, unknown>, live!.setupSnapshot.basis).slots.find((slot) => slot.number === todayScoring.roundNumber)?.key ?? null}
                 onOpenSchedule={() => setMenuArea("schedule")} started={todayScoring.turnedOnAt !== null}
                 turnOnNext={todayScoring.turnedOnAt ? nextRoundToTurnOn(live!.savedTrip.rounds, todayScoring.roundNumber) : null} /> : null}
-            scoringRound={seated && myGroup && playerStarted(myGroup, live!.viewer.profileId) ? seated.roundNumber : null} onOpenScoring={seated && myGroup && playerStarted(myGroup, live!.viewer.profileId) ? () => setScorecardOpens((n) => n + 1) : undefined} /></>
+            // Open Scorecard only while there is a scorecard to open (owner 2026-12-31): once my round is submitted it's gone.
+            scoringRound={barShowing && seated && myGroup && playerStarted(myGroup, live!.viewer.profileId) ? seated.roundNumber : null} onOpenScoring={barShowing && seated && myGroup && playerStarted(myGroup, live!.viewer.profileId) ? () => setScorecardOpens((n) => n + 1) : undefined} /></>
         </TeamDragScrollView></TeamDragArea>
       ) : tab === "Golf" ? (
         <PredictCovered.Provider value={menuOpen}><TurnedOnRound.Provider value={seated?.turnedOnAt ? seated.roundNumber : null}><TripGolf bottomPad={bottomBar} tripName={view.tripName} openBet={openBet} match={view.match} schedule={view.draft} basis={live!.setupSnapshot.basis} structure={view.structure} viewerName={view.viewerName} roundLive={view.roundLive}
