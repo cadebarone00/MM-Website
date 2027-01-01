@@ -6,6 +6,8 @@ Open **app-workflow.html** for the interactive version. Select a workflow box to
 
 ## What changed
 
+**2027-01-01 - Show trip stats before scores (implemented locally; deployment and phone verification not verified).** Golf previously hid Stats when player stat tracking was off and omitted empty Course sections and individual categories. The Expo trip Golf tab now offers Stats before play, with Course and Individual categories visible and dashes for unavailable values; saved-round results populate the existing calculations as data becomes available. Updated the Expo Golf description and flowchart annotation; workflow paths and renderer mappings are unchanged.
+
 **2026-12-31 - Adjust trip Live Activity timing (implemented locally; deployment and device verification not verified).** A trip's first round previously appeared up to 60 minutes before tee time and its final activity stayed for 60 minutes after the group finished. The first round now appears up to 120 minutes before tee time, and the final activity stays for 120 minutes; other rounds retain the 60-minute windows. The server supplies compact CarPlay and Watch text fields for the native small activity tile. Updated the Live Activity description and Mermaid annotation; workflow paths are unchanged.
 
 **2026-12-31 - Adjust trip scorecard access (implemented locally; deployment and phone verification not verified).** The trip Home menu could offer Open Scorecard after the scoring bar was gone, and an open scoring sheet blocked the menu edge swipe even after that bar disappeared. Open Scorecard now requires the scoring bar, and the edge swipe is allowed when the scoring sheet is open but the bar is no longer showing. Updated the Expo menu gesture description and Mermaid annotation; workflow paths and renderer mappings are unchanged.
@@ -2051,6 +2053,7 @@ flowchart TD
     %% Expo Tourneys reads current and past tournament lists; native details and actions remain pending.
     %% Expo trip Home shows organizer and team leadership roles beside player names; highlights fall back to the shared trip countdown or next-round reminder.
     %% Expo Golf team rounds show Match Selection inside the top box, then Mock Draft / Selection Room, then match boxes; saved pairings fill names.
+    %% Expo Golf Stats is available before play; empty course and individual values show dashes.
     %% Expo Golf tab begins with member-only round reads; Player and Attest scoring remains pending.
     %% Expo trip Home shows its available watch path and sharing feedback; full 2c remains in progress.
     %% The in-progress Expo trip Home shows saved competition and draft details; later screens remain pending.
@@ -2868,6 +2871,8 @@ Organizers can also tap a team name or its pencil to edit that name in place. Te
 **Trip player role labels:** Players settings displays saved team captain names alongside Organizer or Co-organizer; accepted members with no other role show Player. The captain role uses existing draft captain settings; co-captains use the new role table.
 
 **Golf Trip co-organizers:** The organizer grants or removes the role for accepted members in Trip Settings ? Players. A co-organizer has ordinary player permissions plus Save & Assign on their own itinerary plans. Save & Invite sends a response-required invitation; Save & Assign puts the plan on selected members? itineraries. Both use existing push notifications. Requires the shared plans and co-organizer migrations; removing the role does not remove existing assignments. Review: docs/golf-trip-co-organizers-review.md, review_required.
+
+**Expo Golf trip stats:** Golf offers Course and Individual stats before play even when optional player stat tracking is off. Course rankings, standout tiles, par breakdown and hole distribution remain visible without scores; unavailable values show dashes. Individual categories and roster totals remain visible when data is missing, and saved-round calculations fill eligible values as rounds are recorded. Optional tracked metrics remain unavailable without their recorded data.
 
 **Expo Golf personal profile:** Golf overview shows TOT for individual or team competition, POS for individual and PTS ERN for team; noncompetitive trips show no standings. The identity opens the same player card as the leaderboard, using the current leaderboard card and available round standings and trip stats. Career numbers come from the signed-in account profile; unavailable rounds and unrecorded stats remain empty. Review: docs/trip-personal-profile-review.md, review_required.
 

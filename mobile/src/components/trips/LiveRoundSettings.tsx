@@ -17,7 +17,8 @@ import { END_COMP_WARNING, START_COMP_WARNING, compButton } from "@/lib/platform
  * round becomes official, any card still out closes as it stands; or Don't count it / Cancel) and Restart
  * round (Restart the round / Delete completely, each with "Are you sure?"). Tee times don't move; scores can still go in.
  */
-export function LiveRoundSettings({ tripId, round, delay, onChanged, slotKey = null, onOpenSchedule, started = true, turnOnNext = null, finish = null, button = false, today = [], comp = null, compResult = null, wheel: showWheel = true }: {
+export function LiveRoundSettings({ tripId, round, delay, onChanged, slotKey = null, onOpenSchedule, started = true, turnOnNext = null, finish = null, button = false, today = [], comp = null, compResult = null, wheel: showWheel = true, onOpenControls }: {
+  /** The settings wheel opens the Trip Control page (Trip Settings) instead of its own pop-up (owner 2026-12-31). */ onOpenControls?: () => void;
   /** Where the trip competition stands (owner 2026-12-31): before Round 1 the row is "Start Trip Comp"; once every
    *  competition round is ended it is "End Trip Comp". Null = not read yet, or the trip has none. */ comp?: CompState | null;
   /** How the competition stands, for End Trip Comp's warning ("Maroon 14.5, Gold 9.5"); null = not shown. */ compResult?: string | null;
@@ -120,7 +121,7 @@ Don't count it: the round leaves the competition; scores stay for stats.`, [
   ]);
 
   if (button) {
-    const wheel = showWheel ? <GoldButton label={`Round ${round} settings`} icon="gearshape.fill" busy={busy === "delay" || busy === "restart"} onPress={busy ? undefined : open} /> : null;
+    const wheel = showWheel ? <GoldButton label={`Round ${round} settings`} icon="gearshape.fill" busy={busy === "delay" || busy === "restart"} onPress={busy ? undefined : onOpenControls ?? open} /> : null;
     // The competition's own step comes first (owner 2026-12-31): Start Trip Comp stands where Turn On Round 1 would be,
     // and End Trip Comp shows once every competition round is ended. Each warns before it does anything.
     const compStep = compButton(comp);

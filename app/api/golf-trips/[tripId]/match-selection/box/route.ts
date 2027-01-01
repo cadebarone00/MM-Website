@@ -6,13 +6,16 @@ import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { matchDraftRounds } from "@/lib/platform/matchDraft";
 import { followRoundGroups } from "@/lib/platform/tripRegroupServer";
 import type { SelectionMember } from "@/lib/platform/matchSelection";
-import { boxStateFromJson, boxTurn, sessionWithLayouts, type BoxState } from "@/lib/platform/matchSelectionBox";
+import { boxStateFromJson, boxTurn, reopenProblem, sessionWithLayouts, type BoxState } from "@/lib/platform/matchSelectionBox";
+import { canEditTripSetup } from "@/lib/platform/golfTripCoOrganizersServer";
+import { tripWallets } from "@/lib/platform/predictBookServer";
+import { isMatchKey } from "@/lib/platform/predictPools";
 import { boxSessionFrom, runBoxRequest, storedBoxType } from "@/lib/platform/matchSelectionBoxRun";
 import { loadPlayedTripRound } from "@/lib/platform/tripScoringServer";
 import { standingsOrder } from "@/lib/platform/tripStandingsOrder";
 import { selectionRoomTeams, selectionSourceRounds } from "@/lib/platform/matchSelectionSetup";
 import { startedBoxes } from "@/lib/platform/matchSelectionBoxes";
-import { pushMatchesSet } from "@/lib/notifications/eventPushes";
+import { pushMatchesReopened, pushMatchesSet } from "@/lib/notifications/eventPushes";
 import { pushMatchDraftLive, pushSelectionClocks } from "@/lib/notifications/tripPushes";
 import { newClocks, onTheClock } from "@/lib/platform/onTheClock";
 import { signalsTrip } from "@/lib/platform/tripLiveSignal";
@@ -24,6 +27,9 @@ import { refreshTripCardOddsAfter } from "@/lib/platform/tripCardOddsServer";
  * covers several rounds.
  *   GET  ?box=b1                                   the box as this person may see it
  *   POST { box, action, round?, match?, team?, slot?, player? }
+ *   POST { box, action: "reopen" }                 Reopen Matches (owner 2026-12-31): the organizer or a co-organizer
+ *                                                  opens a confirmed selection back up; answers { ok, returned } =
+ *                                                  how many Predict picks on its matches are being returned
  * The rules are lib/platform/matchSelectionBox.ts (run through runBoxRequest, shared with the app's simulator); expired
  * timers are caught up on every request; supabase/golf_trip_match_selection_boxes.sql stores it with a version check.
  * Old single-round selections keep using ../route.ts (?round=).
@@ -50,10 +56,12 @@ async function load(tripId: string, boxId: unknown) {
   const me = view.viewer.profileId;
   const coCaptains = (await loadCoCaptains(tripId)) ?? [];
   const coCaptain = coCaptains.find(c => c.profileId === me && c.team < 2 && teams.rosters[c.team].includes(me))?.team;
+  // The organizer or a co-organizer (owner 2026-12-31): may confirm, reopen, and move players in a reopened selection.
+  const manager = await canEditTripSetup(tripId, view.viewer).catch(() => view.viewer.isOrganizer);
   const members: SelectionMember[] = accepted.map(member => ({ profileId: member.profileId!, name: member.displayName, avatarUrl: member.avatarUrl ?? null, username: member.username ?? null }));
   return {
     view, trip: view.trip, tripId, session, memberIds, members, ...teams, leaders: [...teams.captains, ...coCaptains.map(c => c.profileId)], teeMatches: snapshot.values.teeMatches, version: saved.version, savedRounds: saved.roundKeys, savedType: startedBoxes(snapshot.values)[boxId]?.type ?? null, state: boxStateFromJson(saved.state),
-    viewer: { profileId: me, isOrganizer: view.viewer.isOrganizer, team: teams.rosters[0].includes(me) ? 0 : teams.rosters[1].includes(me) ? 1 : null, captainOf: teams.captains[0] === me || coCaptain === 0 ? 0 : teams.captains[1] === me || coCaptain === 1 ? 1 : null } as const,
+    viewer: { profileId: me, isOrganizer: view.viewer.isOrganizer, manager, team: teams.rosters[0].includes(me) ? 0 : teams.rosters[1].includes(me) ? 1 : null, captainOf: teams.captains[0] === me || coCaptain === 0 ? 0 : teams.captains[1] === me || coCaptain === 1 ? 1 : null } as const,
   };
 }
 type Loaded = Exclude<Awaited<ReturnType<typeof load>>, { response: NextResponse }>;
@@ -103,11 +111,39 @@ export async function GET(request: Request, { params }: { params: Promise<{ trip
   return handle(loaded, null);
 }
 
+/**
+ * Reopen Matches (owner 2026-12-31): a confirmed selection is opened back up. Nobody leaves their spot. Its rounds stop
+ * counting as "matches set", so Predict stops listing their matches and returns every open pick on them (the odds are
+ * worked out again straight away; lib/platform/predictPicks.ts matchPickVoid). The database refuses it once a round in
+ * the selection has started.
+ */
+async function reopen(loaded: Loaded) {
+  const problem = reopenProblem(loaded.state, loaded.viewer, false);
+  if (problem) return NextResponse.json({ error: problem }, { status: /^Only /.test(problem) ? 403 : 400 });
+  const rounds = loaded.session.rounds.map(round => round.number);
+  const { error } = await createSupabaseServiceRoleClient().rpc("reopen_golf_trip_match_selection_box", { p_profile: loaded.viewer.profileId, p_trip: loaded.tripId, p_box: loaded.session.id,
+    p_version: loaded.version, p_round_numbers: rounds });
+  if (error) {
+    if (missing(error.code)) return NextResponse.json({ error: "Reopening matches isn't switched on yet." }, { status: 503 });
+    return NextResponse.json({ error: ["40001", "42501", "22023"].includes(error.code ?? "") ? error.message : "Couldn't reopen the matches. Try again." },
+      { status: error.code === "40001" ? 409 : error.code === "42501" ? 403 : error.code === "22023" ? 400 : 500 });
+  }
+  // The open picks on these rounds' matches (a pick's key carries its round, counted from 0): how many, and whose.
+  const onThese = (key: string) => isMatchKey(key) && rounds.includes(Number(key.split(":")[1]) + 1);
+  const wallets = (await tripWallets(loaded.tripId).catch(() => null)) ?? [];
+  const open = wallets.map(wallet => ({ profileId: wallet.profileId, picks: wallet.book.positions.filter(p => !p.settled && (p.legs ?? [p]).some(leg => onThese(leg.key))).length })).filter(w => w.picks > 0);
+  refreshPredictOddsAfter(loaded.tripId, async () => loaded.view, true);
+  refreshTripCardOddsAfter(loaded.tripId, true);
+  pushMatchesReopened(loaded.tripId, loaded.session.rounds.map(round => ({ key: round.key, number: round.number })), open.map(w => w.profileId));
+  return NextResponse.json({ ok: true, reopened: true, rounds, returned: open.reduce((sum, w) => sum + w.picks, 0) }, { headers: { "Cache-Control": "no-store" } });
+}
+
 async function savePOST(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   let body: Record<string, unknown>;
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid request." }, { status: 400 }); }
   const loaded = await load((await params).tripId, body.box);
   if ("response" in loaded) return loaded.response;
+  if (body.action === "reopen") return reopen(loaded);
   return handle(loaded, body);
 }
 

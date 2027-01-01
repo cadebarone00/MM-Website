@@ -52,6 +52,20 @@ export function pushMatchesSet(tripId: string, rounds: { key: string; number: nu
 }
 
 /**
+ * Reopen Matches (owner 2026-12-31): the organizer or a co-organizer opened confirmed matches back up. The players who
+ * held a Predict pick on those matches hear that it was returned. The "your matches are set" mark for these rounds is
+ * forgotten, so the next Confirm tells every player their matches again.
+ */
+export function pushMatchesReopened(tripId: string, rounds: { key: string; number: number }[], holders: string[]) {
+  run(async () => {
+    if (!rounds.length) return;
+    await db().from("push_reminders_sent").delete().eq("key", `matches-set:${tripId}:${rounds.map((r) => r.key).sort().join(",")}`.slice(0, 200));
+    if (!holders.length) return;
+    await sendPush({ to: holders, kind: "predictPicksReturned", values: { Rounds: roundList(rounds.map((r) => r.number)), Trip: await tripName(tripId), "Trip ID": tripId }, groupId: tripId });
+  });
+}
+
+/**
  * The teams were saved (Save Teams, or the Team Draft confirmed): each player hears their team. Once per set of teams.
  * `skip`: players who hear "You're the captain of {Team}" from the same save instead (owner 2026-12-24: no doubles).
  */

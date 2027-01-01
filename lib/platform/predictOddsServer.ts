@@ -1,4 +1,5 @@
 import "server-only";
+import { dayMarks } from "@/lib/platform/tripFlow";
 import { after } from "next/server";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { getGolfTripForProfile, type GolfTripLoad } from "@/lib/platform/golfTripsServer";
@@ -108,8 +109,12 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
   // The trip-long bets pay on the organizer's End Trip Comp (owner 2026-12-31), on a trip with a competition that ends
   // on or after the day that rule came in. Older trips and trips with no competition end with their last round, as before.
   const waitsForComp = tripHasCompetition(view.trip.trip.includes_tournament, values) && view.trip.trip.end_date >= "2026-12-31";
+  // The ladder (owner 2027-01-01, lib/platform/tripFlow.ts): on a trip that ends on or after the day it came in, a Day
+  // bet pays on the organizer's End Day. Older trips keep "the day is over when its rounds are".
+  const onLadder = view.trip.trip.end_date >= "2027-01-01";
   const setup = { ...tripSetupFromPreview(golf.match, golf.structure, {}, profiles, saved, days, strokes), ...(finished ? { finished } : {}),
-    ...(finished && waitsForComp ? { tripFinal: values.compEnded === true } : {}) };
+    ...(finished && waitsForComp ? { tripFinal: values.compEnded === true } : {}),
+    ...(finished && onLadder ? { daysFinal: Object.fromEntries([...new Set(days)].map((day) => [day, dayMarks(values).ended[String(day)] === true])) } : {}) };
   const kept = await loadOddsSnapshot(tripId);
   // Odds from before lists had a fixed order: tie every open bet to who it's on now, before those odds are replaced
   // (owner 2026-12-29). If that can't be saved, the old odds stay until it can.
@@ -197,7 +202,9 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
   if (!reuse) {
     // Biggest Winner of the Day goes out with this run once every round dated today is finished (owner 2026-12-24).
     const today = await tripToday(tripId).catch(() => null);
-    const settled = !!today && daySettled(roundsDone(setup), todaysTripRounds(view.trip.rounds, today).map((r) => r.roundNumber));
+    const todays = today ? todaysTripRounds(view.trip.rounds, today).map((r) => r.roundNumber) : [];
+    // On the ladder the day is settled once the organizer has ended it (End Day), not with its last round.
+    const settled = !!today && daySettled(roundsDone(setup), todays) && (!setup.daysFinal || todays.every((round) => setup.daysFinal![days[round - 1]] === true));
     pushPredictResults({ trip: view.trip, oldPools: kept ? kept.markets.flatMap(poolsFor) : null, pools: markets.flatMap(poolsFor), wallets: walletsBefore?.map((w) => ({ ...w, book: alignBook(w.book, odds.pools, odds.h2h) })) ?? null, daySettled: settled });
     // The settler in shadow (owner 2026-12-30, predictSettle/server.ts): logs where grading the finished bets from the
     // real submitted cards would differ from the grading above. It pays nothing and changes nothing; it never throws.

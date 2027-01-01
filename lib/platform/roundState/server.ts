@@ -6,26 +6,29 @@ import { compState, finishQueue, roundStamped, roundsFinished, type FinishItem, 
 import type { CompState } from "../tripCompetition.ts";
 
 /** Every seat of the trip's rounds, and which rounds are turned on, in three small queries whatever the number of rounds. null = it couldn't be read. */
-async function loadSeats(tripId: string): Promise<{ seats: SeatLoad[]; turnedOn: Set<number> } | null> {
+export async function loadSeats(tripId: string): Promise<{ seats: SeatLoad[]; turnedOn: Set<number> } | null> {
   const db = createSupabaseServiceRoleClient();
   const [rounds, groups] = await Promise.all([
     db.from("golf_trip_rounds").select("*").eq("golf_trip_id", tripId),
-    db.from("scoring_groups").select("id, golf_trip_round_id").eq("golf_trip_id", tripId),
+    db.from("scoring_groups").select("*").eq("golf_trip_id", tripId),
   ]);
   if (rounds.error || groups.error) return null;
   // turned_on_at arrives with golf_trip_round_moments.sql; before it no round counts as turned on.
   const roundRows = rounds.data as { id: string; round_number: number; turned_on_at?: string | null }[];
   const turnedOn = new Set(roundRows.filter((r) => r.turned_on_at).map((r) => r.round_number));
   const numberOf = new Map(roundRows.map((r) => [r.id, r.round_number]));
-  const roundOfGroup = new Map((groups.data as { id: string; golf_trip_round_id: string | null }[]).flatMap((g) => {
+  const groupRows = groups.data as { id: string; golf_trip_round_id: string | null; started_at?: string | null }[];
+  // A group that has started counts as a start for each of its players (tripScoring.ts playerStarted).
+  const groupStart = new Map(groupRows.map((g) => [g.id, g.started_at ?? null]));
+  const roundOfGroup = new Map(groupRows.flatMap((g) => {
     const n = g.golf_trip_round_id ? numberOf.get(g.golf_trip_round_id) : undefined;
     return n === undefined ? [] : [[g.id, n] as const];
   }));
   if (!roundOfGroup.size) return { seats: [], turnedOn };
-  const players = await db.from("scoring_group_players").select("group_id, profile_id, submitted_at").in("group_id", [...roundOfGroup.keys()]);
+  const players = await db.from("scoring_group_players").select("*").in("group_id", [...roundOfGroup.keys()]);
   if (players.error) return null;
-  const seats: SeatLoad[] = (players.data as { group_id: string; profile_id: string; submitted_at: string | null }[])
-    .map((p) => ({ round: roundOfGroup.get(p.group_id)!, id: p.profile_id, submittedAt: p.submitted_at }));
+  const seats: SeatLoad[] = (players.data as { group_id: string; profile_id: string; submitted_at: string | null; started_at?: string | null }[])
+    .map((p) => ({ round: roundOfGroup.get(p.group_id)!, id: p.profile_id, submittedAt: p.submitted_at, startedAt: p.started_at ?? groupStart.get(p.group_id) ?? null }));
   return { seats, turnedOn };
 }
 

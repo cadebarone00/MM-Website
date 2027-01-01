@@ -164,6 +164,17 @@ export const NOTIFICATION_CATALOG = [
     { title: "{Trip} has started", body: "The competition is locked in. Good luck out there." },
     { title: "Game on at {Trip}", body: "The organizer started the competition. Teams and formats are set." },
   ] },
+  // Start Day / End Day (owner 2027-01-01, lib/platform/tripFlow.ts). Wording written with the approved plan.
+  { kind: "dayStarted", name: "Trip day started", switch: "scoresPosted", icon: "flame", audience: "Everyone on the trip (not the organizer who started it)", trigger: "The organizer presses Start Day", link: `${TRIP}#golf`, surfaces: ALL, approved: true, wording: [
+    { title: "Day {Day} is on", body: "{Trip}: the organizer started Day {Day}. Your round is next." },
+    { title: "Day {Day} has started", body: "{Trip} is under way for the day. Good luck out there." },
+    { title: "{Trip}: Day {Day}", body: "The day has started. Check your tee time." },
+  ] },
+  { kind: "dayEnded", name: "Trip day ended", switch: "scoresPosted", icon: "trophy", audience: "Everyone on the trip (not the organizer who ended it)", trigger: "The organizer presses End Day", link: `${TRIP}#golf`, surfaces: ALL, approved: true, wording: [
+    { title: "Day {Day} is final", body: "{Trip}: every card is in and the day is closed. See where you stand." },
+    { title: "That's Day {Day}", body: "The day is final at {Trip}. Check the leaderboard." },
+    { title: "{Trip}: Day {Day} is done", body: "The organizer ended the day. Results are official." },
+  ] },
   { kind: "tripFinal", name: "Trip final", switch: "scoresPosted", icon: "trophy", audience: "Everyone on the trip", trigger: "The trip's last round is final", link: `${TRIP}#golf`, surfaces: ALL, approved: true, wording: [
     { title: "The trip is final 🏆", body: "{Trip} is over. See the final results." },
     { title: "That's a wrap on {Trip}", body: "Every round is final. Check who won." },
@@ -189,6 +200,17 @@ export const NOTIFICATION_CATALOG = [
     { title: "Round {Round} is still open", body: "All cards are in. Finish the round so the results and Predict are official." },
     { title: "Don't forget Round {Round}", body: "Everyone has submitted. Finish the round to pay out Predict." },
     { title: "Round {Round} is waiting on you", body: "The cards are in. Open the trip and finish the round." },
+  ] },
+  // Start Day / End Day reminders (owner 2027-01-01, lib/notifications/dayReminders.ts). Wording written with the approved plan.
+  { kind: "startDayReminder", name: "Day not started yet", switch: "scoresPosted", icon: "timer", audience: "The organizer and co-organizers", trigger: "On a golf day that has not been started, from an hour before its first tee time (7 AM with no tee time); once", link: TRIP, surfaces: ["phone", "bell"], approved: true, wording: [
+    { title: "Start Day {Day}", body: "{Trip}: golf is coming up. Start the day in Trip Control so its rounds can be turned on." },
+    { title: "Day {Day} hasn't started", body: "Open Trip Control and start the day. If yesterday is still open, end it first." },
+    { title: "Time to start Day {Day}", body: "{Trip} tees off soon. Start the day, then turn on the round." },
+  ] },
+  { kind: "endDayReminder", name: "Day still open", switch: "scoresPosted", icon: "timer", audience: "The organizer and co-organizers", trigger: "Every round of a started day is ended and the day is still open at 8 PM, or the next morning; once", link: TRIP, surfaces: ["phone", "bell"], approved: true, wording: [
+    { title: "End Day {Day}?", body: "Every round is ended at {Trip}. End the day so its results and Predict are official." },
+    { title: "Day {Day} is still open", body: "All of the day's rounds are ended. End the day in Trip Control." },
+    { title: "Don't forget Day {Day}", body: "{Trip}: end the day so tomorrow can start." },
   ] },
   { kind: "roundFinal", name: "Round final", switch: "scoresPosted", icon: "trophy", audience: "Everyone on the trip", trigger: "The organizer finishes the round (owner 2026-12-31; before that, the last card going in)", link: `${TRIP}#golf`, surfaces: ALL, approved: true, wording: [
     { title: "Round {Round} is final", body: "See where you finished on the leaderboard." },
@@ -686,6 +708,11 @@ export const NOTIFICATION_CATALOG = [
     { title: "{Player} just passed you", body: "You're #{Rank} on the Predict board now." },
     { title: "You've been passed", body: "{Player} moved ahead. You're #{Rank} on the Predict board." },
   ] },
+  { kind: "predictPicksReturned", name: "Picks returned", switch: "predict", icon: "trophy", audience: "Every player holding a pick on the reopened rounds' matches", trigger: "The organizer or a co-organizer reopens confirmed matches (Reopen Matches): the coins paid for each open pick on them come back", link: TRIP, surfaces: ["phone", "banner"], approved: true, wording: [
+    { title: "Rounds {Rounds} matches were reopened", body: "Your Predict picks on them were returned." },
+    { title: "Your picks were returned", body: "Rounds {Rounds} matches were reopened on {Trip}." },
+    { title: "Matches reopened on {Trip}", body: "Rounds {Rounds}. Your Predict picks on them were returned." },
+  ], note: "Reopen Matches (owner 2026-12-31): the first wording is the one approved with the spec; the other two say the same thing." },
   { kind: "predictDayWinner", name: "Biggest winner of the day", switch: "predict", icon: "trophy", audience: "Everyone on the trip", trigger: "When the day's last round is settled: who won the most coins on bets decided today", link: TRIP, surfaces: ["phone", "banner"], approved: true, wording: [
     { title: "🏆 {Player} won +{Profit} today", body: "Biggest winner on {Trip}." },
     { title: "🏆 Today's biggest winner: {Player}", body: "+{Profit} coins on {Trip}." },
@@ -741,7 +768,7 @@ export function blanksIn(text: string): string[] {
 export const CATALOG_SAMPLE_VALUES: Record<string, string> = {
   Thru: "11", Pace: "59", Best: "71", Average: "79", Shot: "a bogey", Par: "5", Strokes: "3", Streak: "3",
   Year: "2024", "New Score": "75", Answer: "accepted", When: "tomorrow",
-  Missing: "Tee times missing, 2 players aren't in a group and teams not set", Player: "Collin Ross", Trip: "Desert Classic", Delay: "Rain delay", "Old Time": "8:10", "Trip ID": "00000000-0000-4000-8000-000000000001", Round: "2", Course: "PGA West Stadium",
+  Missing: "Tee times missing, 2 players aren't in a group and teams not set", Player: "Collin Ross", Trip: "Desert Classic", Delay: "Rain delay", Day: "2", "Old Time": "8:10", "Trip ID": "00000000-0000-4000-8000-000000000001", Round: "2", Course: "PGA West Stadium",
   Time: "2:10 PM", Minutes: "30", Hole: "14", Count: "2", "Profile ID": "00000000-0000-4000-8000-000000000002", Tourney: "Member-Guest", League: "Tuesday Night League", Message: "Who's driving to dinner tonight? I can take four.", Score: "77", "A Score": "a 77", ToPar: "+5", "Tourney ID": "00000000-0000-4000-8000-000000000003", "League ID": "00000000-0000-4000-8000-000000000004", "Round ID": "00000000-0000-4000-8000-000000000005", Username: "collinross", Matchup: "you vs Ty Fox", Activity: "12 reactions and 4 comments", Rounds: "1–3", Team: "Team Maroon", "Team 2": "Team Gold", "Player 2": "Ty Fox", Moves: "Ty Fox → Team Gold, Sam Lee → Team Maroon, Cam Ross → Team Gold + 1 more", Role: "captain", Place: "3rd",
   Name: "Collin Ross", What: "pin", Plan: "Dinner at Ruth's Chris", Change: "moved it to Fri, Apr 23 at 7:30 PM",
   Coins: "250", Pick: "on you to shoot over 71.5", Line: "Collin -1.5 in Round 2", Against: "Ty Fox", Bet: "cm91bmRTY29yZTox", Outcome: "0",

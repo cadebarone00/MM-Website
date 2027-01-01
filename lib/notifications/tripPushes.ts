@@ -227,6 +227,24 @@ export function pushTripCompStarted(tripId: string, actorId: string) {
   });
 }
 
+/** Start Day (owner 2027-01-01): everyone else on the trip hears the day is on. Once per day, even if it is reopened. */
+export function pushTripDayStarted(tripId: string, day: number, actorId: string) {
+  quietly(async () => {
+    if (!approved("dayStarted") || !await claimOnce(`day-started:${tripId}:${day}`)) return;
+    const to = (await tripEveryone(tripId)).filter((id) => id !== actorId);
+    if (to.length) await sendPush({ to, kind: "dayStarted", values: { Day: day, Trip: await tripName(tripId), "Trip ID": tripId }, groupId: tripId });
+  });
+}
+
+/** End Day (owner 2027-01-01): everyone else on the trip hears the day is final. Once per day. */
+export function pushTripDayEnded(tripId: string, day: number, actorId: string) {
+  quietly(async () => {
+    if (!approved("dayEnded") || !await claimOnce(`day-ended:${tripId}:${day}`)) return;
+    const to = (await tripEveryone(tripId)).filter((id) => id !== actorId);
+    if (to.length) await sendPush({ to, kind: "dayEnded", values: { Day: day, Trip: await tripName(tripId), "Trip ID": tripId }, groupId: tripId });
+  });
+}
+
 /** End Trip Comp (owner 2026-12-31): everyone hears "The trip is final". Once, even if it is reopened and ended again. */
 export function pushTripCompEnded(tripId: string) {
   quietly(async () => {

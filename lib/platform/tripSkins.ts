@@ -27,6 +27,22 @@ export function skinsRoundsFrom(rounds: { number: number; dayNumber: number }[],
   });
 }
 
+/**
+ * Withdrawn players and skins (owner 2026-12-31; found by the full-trip rehearsal: after one withdrawal nobody could win
+ * a skin for the rest of the trip, because a hole only counts once everyone in the game has a score and the withdrawn
+ * player never would). A player who withdrew is out of the skins game in every round AFTER the one they withdrew in.
+ * In that round they count on the holes they played and not on the ones they did not (`left`).
+ * `everyone` = the names the game has when nobody is picked (the whole roster).
+ */
+export function skinsWithoutWithdrawn(skins: RoundSkins[], withdrawals: { name: string; round: number }[] | undefined, everyone: string[]): RoundSkins[] {
+  if (!withdrawals?.length) return skins;
+  return skins.map((s) => {
+    const gone = withdrawals.filter((w) => w.round < s.round).map((w) => w.name), left = withdrawals.filter((w) => w.round === s.round).map((w) => w.name);
+    if (!gone.length && !left.length) return s;
+    return { ...s, ...(gone.length ? { players: (s.players ?? everyone).filter((name) => !gone.includes(name)) } : {}), ...(left.length ? { left } : {}) };
+  });
+}
+
 /** Each hole's skin winner (name) for one round's rows, null = no skin yet / tied. `players`: who's in it (null = all). */
 function holeWinners(rows: GolfMatchPreview["leaderboard"], skins: RoundSkins): { names: string[]; winners: (string | null)[] } {
   const inIt = rows.filter((row) => !skins.players || skins.players.includes(row.golfer.name));
@@ -36,10 +52,13 @@ function holeWinners(rows: GolfMatchPreview["leaderboard"], skins: RoundSkins): 
   // course has no hole handicaps has none to give, so it plays gross (owner 2026-12-30).
   const strokes = inIt.map((row): number[] => (skins.net ? skins.strokes?.[row.golfer.name] : undefined) ?? Array(18).fill(0));
   for (let h = 0; h < 18; h++) {
-    const scores = inIt.map((row, i) => row.holes[h] == null ? null : (row.holes[h] as number) - strokes[i][h]);
-    if (scores.some((x) => x == null)) continue;
+    const all = inIt.map((row, i) => row.holes[h] == null ? null : (row.holes[h] as number) - strokes[i][h]);
+    // Someone who withdrew during this round is not waited for on a hole they never played.
+    const playing = inIt.filter((row, i) => !(all[i] == null && skins.left?.includes(row.golfer.name)));
+    const scores = all.filter((x, i) => !(x == null && skins.left?.includes(inIt[i].golfer.name)));
+    if (playing.length < 2 || scores.some((x) => x == null)) continue;
     const low = Math.min(...(scores as number[]));
-    const best = inIt.filter((_, i) => scores[i] === low);
+    const best = playing.filter((_, i) => scores[i] === low);
     if (best.length === 1) winners[h] = best[0].golfer.name;
   }
   return { names: inIt.map((row) => row.golfer.name), winners };

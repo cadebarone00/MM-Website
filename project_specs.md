@@ -15560,3 +15560,108 @@ Built after the Finish Round work above, in this order.
 **Risk:** it moves when the trip's Predict picks pay and when "The trip is final" is sent, so it needs the same two-phone run as Finish Round. Code changes are allowed through Jan 3.
 
 **Done looks like:** tests for the row's order (no comp started, started, rounds on, all ended, comp ended; a trip with no competition; a trip already under way); Turn On refused before Start; the lock applies from Start; trip picks do not pay on the last End Round and do pay on End Trip Comp; a level team score with "retain" goes to last year's winner; Reopen does not take back paid picks; type checks clean.
+
+## Reopen Matches, and a settings button on the team leaderboard (owner 2026-12-31) — APPROVED 2026-12-31, BUILT (uncommitted, not phone-checked). SQL file written, not run yet
+
+**As built (2026-12-31)**
+- **Gear:** `TripGolf.tsx`, a new `roundInfo` block around the course and format lines with the gear at its right edge (`onCompSettings`, shown when `manager`); `mobile/src/app/trips/[id].tsx` opens Trip Settings on Competition for the organizer and co-organizers (`runsRounds`).
+- **Reopen Matches button:** `MatchSelection` in `TripSetupEditors.tsx`: one button per selection, under its first round, when every round in it is confirmed and none is locked by play. It warns, posts `{ box, action: "reopen" }`, says how many picks were returned, and offers "Open Selection Room". `TripSettings.tsx` re-reads the settings afterwards.
+- **Selection Room:** `TripSelectionRoom.tsx` treats a reopened selection as set by hand (the server answers `reopened: true` and type "Manual"); the organizer or a co-organizer moves players and presses Confirm.
+- **Rules:** `reopenProblem`, `reopenedAt` and the co-organizer checks in `lib/platform/matchSelectionBox.ts`; `matchSelectionBoxRun.ts` works a reopened selection as Manual while keeping the type it is stored with. `SelectionViewer.manager` = organizer or co-organizer.
+- **Route:** `app/api/golf-trips/[tripId]/match-selection/box/route.ts` `reopen`: calls the database, counts the open picks on those rounds' matches, works Predict's odds out again straight away (which returns them), and sends the notification.
+- **Notification:** `predictPicksReturned` in `lib/notifications/catalog.ts` ("Rounds {Rounds} matches were reopened" / "Your Predict picks on them were returned."), sent by `pushMatchesReopened` in `eventPushes.ts`, which also forgets the "your matches are set" mark so the next Confirm tells everyone again.
+- **SQL:** `supabase/golf_trip_match_selection_reopen.sql` (run after `match_selection_captain_start.sql`): `golf_trip_runs_matches`, `reopen_golf_trip_match_selection_box`, and `save_golf_trip_match_selection_box` again with co-organizer Confirm. Until it is run the button answers "Reopening matches isn't switched on yet".
+- **Tests:** `lib/platform/matchSelectionReopen.test.ts` (7: three on the rules, four on the practice database, including "before the file is run"). Server and app type checks clean. The full-trip rehearsal plays it on the last day (a co-organizer reopens, two picks come back, two players are swapped and swapped back, Confirm again, and a reopen after Start is refused).
+
+**As first written:**
+
+**Side:** App + Server (one small SQL file the owner runs). This is Part 2 of "Predict waits for the organizer's sign-off on matches" above.
+
+**Owner ask (2026-12-31):** "A settings button for organizers and co-organizers on the team leaderboard by the course and format that takes you to the comp settings. Then in the comp settings, organizers and co-organizers get the ability to open the matches back up from there."
+
+**1. The settings button (App)**
+- Where: the Golf tab, Competition (team) board, on the line with the round's course and format (`mobile/src/components/trips/TripGolf.tsx`, the `rounds` block). A small gear, the same one used on the live round (`gearshape.fill`, 20pt, trip gold, 36pt tap area).
+- Who sees it: the organizer and co-organizers only (`manager`, already passed to `TripGolf`). Nobody else sees a gear or a gap where it would be.
+- What it does: opens Trip Settings on Competition (`setSettingsStart("Competition")`, the screen that already exists). Nothing new is built there for this step.
+- Fixed layout: the course and format stay centred exactly where they are; the gear sits to the right of them and does not move them.
+
+**2. Reopen Matches (App + Server + SQL)**
+- Where: Trip Settings, Competition, Match Selection (`MatchSelection` in `TripSetupEditors.tsx`). Today a confirmed selection shows as a dimmed card with no buttons. It gains one button: **Reopen Matches**.
+- Who: the organizer and co-organizers.
+- When it shows: the selection is confirmed and none of its rounds has started (no group has pressed Start, no score is in). Once a round in it has started it cannot be reopened; that round's matches are locked by play.
+- Tapping it asks first: "Reopen Rounds 3 and 4's matches? Players can be moved again, and the matches must be confirmed again. Any Predict picks taken on these matches will be returned." Cancel / Reopen Matches.
+- What reopening does:
+  - The selection goes back to "not confirmed". Every player stays where they were placed. The organizer or a co-organizer can move players in the Selection Room (whatever the selection's type was, it is edited by hand from here), then Confirm again.
+  - The rounds come out of "matches set" (`completedMatchDrafts`), so Predict stops listing their matches and every open pick on them is returned (the void rule already built in Part 1). Boards keep showing the pairings as they stand until they are confirmed again.
+  - Each player who had a pick returned gets one notification: "Round 3 matches were reopened. Your Predict pick was returned."
+  - The app says how many picks were returned.
+- Confirming again works exactly like the first Confirm: matches saved, playing groups follow, "your matches are set" goes out, Predict lists the new matches.
+
+**Decisions made here, say if any is wrong**
+- **Co-organizers can also Confirm** (today only the organizer can). Without that, a co-organizer could reopen matches and then be unable to set them again. Start, Reset and Randomize stay organizer-only.
+- **A selection that covers two rounds reopens both.** The real trip's selections each cover a day's two rounds, and they are confirmed together.
+- **Only selections made in the Selection Room's boxes** (what the real trip uses) get the button. The older one-round-at-a-time selections do not.
+
+**What gets built**
+- **SQL** (`supabase/golf_trip_match_selection_reopen.sql`, new, safe to run twice): `reopen_golf_trip_match_selection_box` (organizer or co-organizer; refuses if a round in it has started; clears the confirm stamp; takes the rounds out of `completedMatchDrafts`); and `save_golf_trip_match_selection_box` again with one change: a co-organizer may confirm. **Until it is run:** the button answers "Reopening isn't switched on yet" and everything else behaves as today.
+- **Server:** `reopen` in `lib/platform/matchSelectionBox.ts` and the box route; a reopened selection is edited by hand by the organizer or a co-organizer; Predict's odds are worked out again straight away (which returns the picks); the notification.
+- **App:** the gear on the team board; the Reopen Matches button and its warning in Competition settings.
+- **Rehearsal:** the full-trip rehearsal gains the step: confirm a day's matches, two testers take picks on them, the organizer reopens, the picks come back, one pairing is changed, Confirm again, and the new matches are what gets played and paid.
+
+**Not covered:** the website's organizer settings pages (frozen to bug fixes, app-first) do not get the button.
+
+**Done looks like:** tests for: reopen refused for a plain member, allowed for organizer and co-organizer; refused once a round has started; after reopen the selection is unconfirmed with every player still placed, and can be edited and confirmed again (by a co-organizer too); the rounds leave `completedMatchDrafts`; open picks on those rounds' matches are returned once and the players are told; a selection that was never confirmed has no button; the database function tested on the practice database; app and server type checks clean; the rehearsal's reopen step green. Not phone-checked until a new build.
+
+## Skins after a withdrawal (owner 2026-12-31: "yes") — BUILT 2026-12-31 (uncommitted, not phone-checked, no SQL)
+
+**Side:** App + Server (shared `lib/` code).
+
+- **Found by the full-trip rehearsal:** after one player withdrew, nobody could win a skin for the rest of the trip. A hole's skin only counts once everyone in the skins game has a score, and the withdrawn player stayed in the game with no scores. Round 5 should have had 7 skins and showed none.
+- **Rule:** a player who withdrew is out of the skins game in every round after the one they withdrew in. In that round they count on the holes they played (a skin they won stays theirs) and nobody waits for them on the holes they did not play. The organizer's own list of skins players is kept, minus anyone who withdrew.
+- **As built:** `skinsWithoutWithdrawn` and the `left` rule in `lib/platform/tripSkins.ts`, used by `tripGolfView` in `lib/platform/tripHome.ts` (the trip's `withdrawals`). Tests: `lib/platform/tripSkinsWithdrawn.test.ts` (4; three failed before the change).
+
+## Golf Schedule follow-ups decided (owner 2027-01-01) — BUILT, uncommitted, not phone-checked
+
+**Side:** App (`TripGolfSchedule.tsx`, `TripRoundScreen.tsx`, `TripSettings.tsx`, `TripSetupEditors.tsx`, `app/trips/[id].tsx`). No server change.
+
+1. **Add a round the same way in both spots:** ☰ Golf Schedule drops the Add Round pill and gets the same Search courses bar as Trip Settings → Golf Schedule (organizers and co-organizers).
+2. **Co-organizers get Trip Settings → Competition:** tabs General and Competition, the Save pill, every Competition page editable, and the round's Competition Settings button. Scorecards, the trip name / destination edit, who can invite and Balata Live's choices stay the organizer's.
+3. **The "Unsaved changes. Tap Save to keep them." line is gone;** the gold Save pill says it.
+4. **Tee time:** big gold text on an editable round too. Tap it, or Add Time, and the time wheel pulls up straight away (a slide-up with Done on iPhone).
+5. **No match-count note** comes back anywhere.
+6. **Golf Schedule rows** show the tees and rating / slope under the date on the right, in both spots.
+7. **Comp word back (owner 2027-01-01, built):** the rows also show Team / Indi / Team & Indi / Not in comp, under the course.
+
+
+## Trip Settings: Scorecards becomes Trip Control (owner 2026-12-31) — BUILT on the owner's direction, uncommitted, not phone-checked
+
+**Side:** App (no server or SQL change; it uses the routes built for Finish Round and Start / End Trip Comp).
+
+- The third Trip Settings tab, "Scorecards", is now **Trip Control**: the full and complete controls for the trip competition. The organizer AND co-organizers get it (Scorecards was the organizer's only).
+- **Top:** Start Trip Comp, which becomes End Trip Comp once started (greyed until every competition round is ended). Each warns first. Ended shows Reopen Trip Comp; started with no round on shows Undo Start Trip Comp.
+- **Each round row** says where it stands (Start the trip comp first, Not turned on, Live with N cards still out, All cards are in, Ended) and has its own button: Turn On, then End Round (the warning names who is still out).
+- **A round's sheet** (tap the row) is what Scorecards was: tee sheet, each player's card, hole changes. It also has that round's settings gear (delays, Restart Round) and Reopen Round.
+- **Home's golf box** keeps its one-tap buttons for the next step; its settings wheel now opens Trip Control instead of a pop-up.
+- `mobile/src/components/trips/TripScorecards.tsx` (the page), `TripSettings.tsx` (tab name, who sees it, `startPage="Trip Control"`), `LiveRoundSettings.tsx` (`onOpenControls`), `mobile/src/app/trips/[id].tsx`.
+- **The name** is the owner's to confirm: "Trip Control" is what is built.
+
+
+## Trip Control: a round's page with five tabs; Golf Schedule is course set-up only (owner 2027-01-01) — BUILT on the owner's direction, uncommitted, not phone-checked
+
+**Side:** App (no server or SQL change).
+
+**Owner rule (2027-01-01):** Trip Settings → Trip Control is how the trip is run. One place for each thing: the ☰ Golf Schedule sets a round's course up; everything else about a round is in Trip Control.
+
+- **Trip Control → a round** opens the round page itself (`TripRoundScreen`) with five tabs: **Round** (where it stands; Turn On / End Round / Reopen Round; Rain, Frost and Other delay or Resume Play; Restart Round) · **Tee Times** · **Comp** · **Matches** (who plays who; Change Matches opens the round's Match Selection room) · **Scorecards** (tee sheet, a player's card, change a hole).
+- Tee Times and Comp are the round page's OWN tabs, not copies, so a tee time or a format has one home. `TripRoundScreen` takes `tabs` (which to show, plus tabs drawn by the caller), `title` and `controlLink`.
+- **☰ Golf Schedule → a round** (organizer, co-organizers) shows the Course tab only, with a button "Tee Times, Comp, Matches and Scorecards ›" that opens that round's page in Trip Control. Players still see the read-only round with all three tabs.
+- Round rows in Trip Control: no gold "Start the trip comp first" line; Turn On stays grey until the comp is started and a tap says "Start the Trip Comp first".
+- Files: `TripScorecards.tsx` (`RoundControlPage`, `RoundStatusTab`, `RoundMatchesTab`, `RoundCardsTab`), `TripRoundScreen.tsx`, `TripGolfSchedule.tsx` (`EditRound` exported, `onTripControl`), `TripSettings.tsx` (`controlRound`), `mobile/src/app/trips/[id].tsx`.
+- **Still a second place (not changed):** Trip Settings' older Golf Schedule page (`TripSetupEditors.tsx`) still opens a round with all three tabs. Left alone because that file was being changed by another session; it should become course-only too.
+- **Not in the Matches tab:** how each match stands (that is on the Golf tab).
+
+## Trip flow: the organizer starts and ends each day; the board follows the player (owner 2027-01-01) — APPROVED 2027-01-01. Rules + server BUILT (uncommitted, NOT deployed, unit-tested only). Trip Control screen and leaderboard row NOT built
+
+**Side:** App + Server. Full plan: `docs/superpowers/specs/2027-01-01-trip-day-start-end-design.md`.
+
+New Start Day / End Day steps for the organizer and co-organizers (Start Day pop-up: Start Day only / Start Day and Round n / Cancel; a day cannot start until the one before is ended; End Day refused until every card is in; fully manual, with reminders). It all goes in Trip Settings → Trip Control (a header per day with Start Day / End Day, and a Submitted / Live / Not started list); the plan lists what Trip Control and the server are missing for it. The Individual leaderboard row: TDY is the round being played; THRU is the tee time (or -:--) until hole 1 is in, then the hole count, then the round score; the row changes on the player's own Start and Submit. Builds on "Organizer finishes the round, the day and the trip" (2026-12-31). The plan's "As built" and "NOT built yet" sections say exactly where it stands. Do not deploy the server part before the Trip Control screen is in an app build: the two ship together.

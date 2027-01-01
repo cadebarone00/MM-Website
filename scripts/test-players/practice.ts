@@ -33,6 +33,8 @@ export type Practice = {
   newLogin(email: string): Promise<{ userId: string; token: string }>;
   /** Calls the practice database made that it could not answer (a gap in the practice copy, not in Balata). */
   unsupported: string[];
+  /** How busy the practice database has been (recycles so far; refusals and calls since the last one). */
+  stats(): { recycles: number; refusals: number; served: number; inFlight: number };
   close(): Promise<void>;
 };
 
@@ -96,6 +98,7 @@ export async function startPractice(log: (line: string) => void = console.log): 
   return {
     site,
     unsupported: fake.unsupported,
+    stats: () => fake.stats,
     close,
     async sql<T>(text: string, params: unknown[] = []) { return (await fake.run(text, params)) as T[]; },
     async newLogin(email: string) {
@@ -129,6 +132,7 @@ export async function servePracticeDoor(p: Practice): Promise<() => Promise<void
       const input = body ? JSON.parse(body) as { email?: string; sql?: string; params?: unknown[] } : {};
       if (req.url === "/hello") return answer(200, { site: p.site });
       if (req.url === "/unsupported") return answer(200, p.unsupported);
+      if (req.url === "/stats") return answer(200, p.stats());
       if (req.url === "/login" && input.email) return answer(200, await p.newLogin(input.email));
       if (req.url === "/sql" && input.sql) return answer(200, await p.sql(input.sql, input.params ?? []));
       answer(404, { error: "Not found." });
@@ -151,6 +155,7 @@ export async function connectPractice(): Promise<Practice | null> {
   const unsupported: string[] = [];
   return {
     site, unsupported,
+    stats: () => ({ recycles: 0, refusals: 0, served: 0, inFlight: 0 }),
     sql: (text, params) => ask("/sql", { sql: text, params }),
     newLogin: (email) => ask("/login", { email }),
     // Refreshes the list of calls the practice database could not answer; the running copy is left up.

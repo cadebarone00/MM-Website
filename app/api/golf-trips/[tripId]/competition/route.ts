@@ -6,8 +6,10 @@ import { canEditTripSetup } from "@/lib/platform/golfTripCoOrganizersServer";
 import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
 import { loadFinishBoard } from "@/lib/platform/roundState/server";
 import { saveCompMarks } from "@/lib/platform/tripCompetitionServer";
+import { loadTripFlow } from "@/lib/platform/tripFlowServer";
+import { dayMarks, flowDay } from "@/lib/platform/tripFlow";
 import { refreshPredictOddsAfter } from "@/lib/platform/predictOddsServer";
-import { pushTripCompEnded, pushTripCompStarted } from "@/lib/notifications/tripPushes";
+import { pushTripCompEnded, pushTripCompStarted, pushTripDayEnded, pushTripDayStarted } from "@/lib/notifications/tripPushes";
 import { pushIslands } from "@/lib/notifications/islandPushServer";
 import { signalsTrip } from "@/lib/platform/tripLiveSignal";
 
@@ -19,6 +21,13 @@ import { signalsTrip } from "@/lib/platform/tripLiveSignal";
  *   POST { action: "reopen" }   an ended competition is open again (to add a round or fix a result; picks already paid
  *                               stay paid); or a competition started by mistake, while no round is on yet, is un-started.
  * The server checks the state itself and saves the mark in one go, so a stale phone can't start or end it twice.
+ *
+ * The trip's days (owner 2027-01-01, lib/platform/tripFlow.ts), `day` = the golf day's key from the flow:
+ *   POST { action: "startDay", day }    after the trip comp is started and the day before is ended. Everyone hears it.
+ *   POST { action: "endDay", day }      once every round that day is ended. Everyone hears it; Predict looks again.
+ *   POST { action: "reopenDay", day }   an ended day is open again (to reopen a round and fix a score), while the next
+ *                                       day has not started.
+ * End Trip Comp now waits for every day to be ended. Each step is refused with what has to happen first.
  */
 async function savePOST(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   try {
@@ -29,15 +38,47 @@ async function savePOST(request: Request, { params }: { params: Promise<{ tripId
     const view = isGolfTripId(tripId) ? await getGolfTripForProfile(tripId, current) : null;
     if (!view || view.status !== "ok") return NextResponse.json({ ok: false, error: "Trip not found." }, { status: 404 });
     if (!(await canEditTripSetup(tripId, view.viewer))) return NextResponse.json({ ok: false, error: "Only the organizer can start or end the trip competition." }, { status: 403 });
-    const body = await request.json().catch(() => null) as { action?: unknown } | null;
+    const body = await request.json().catch(() => null) as { action?: unknown; day?: unknown } | null;
     const action = body?.action;
-    if (action !== "start" && action !== "end" && action !== "reopen") return NextResponse.json({ ok: false, error: "Invalid request." }, { status: 400 });
+    const dayAction = action === "startDay" || action === "endDay" || action === "reopenDay";
+    if (action !== "start" && action !== "end" && action !== "reopen" && !dayAction) return NextResponse.json({ ok: false, error: "Invalid request." }, { status: 400 });
 
     const setup = await loadSavedTripSetup(view.trip);
     const board = setup.available ? await loadFinishBoard(view.trip, setup) : null;
     if (!board) return NextResponse.json({ ok: false, error: "Couldn't reach the trip. Try again." }, { status: 503 });
     const { comp } = board, me = current.profile.profileId;
     const refuse = (error: string) => NextResponse.json({ ok: false, error, comp }, { status: 409 });
+    const flow = await loadTripFlow(view.trip, setup);
+    if (!flow) return NextResponse.json({ ok: false, error: "Couldn't reach the trip. Try again." }, { status: 503 });
+
+    if (dayAction) {
+      const day = typeof body?.day === "string" ? flowDay(flow, body.day) : null;
+      if (!day) return NextResponse.json({ ok: false, error: "That day has no rounds." }, { status: 404 });
+      const marks = dayMarks(setup.values as Record<string, unknown>);
+      if (action === "startDay") {
+        if (day.started) return NextResponse.json({ ok: true, flow }); // pressed twice
+        if (!day.start.allowed) return refuse(day.start.why ?? `Day ${day.number} can't start yet.`);
+        const problem = await saveCompMarks(view.trip, me, setup, { daysStarted: { ...marks.started, [day.key]: true }, daysEnded: { ...marks.ended, [day.key]: false } });
+        if (problem) return NextResponse.json({ ok: false, error: problem }, { status: 409 });
+        pushTripDayStarted(tripId, day.number, me);
+      } else if (action === "endDay") {
+        if (day.ended) return NextResponse.json({ ok: true, flow });
+        if (!day.end.allowed) return refuse(day.end.why ?? `Day ${day.number} can't end yet.`);
+        const problem = await saveCompMarks(view.trip, me, setup, { daysStarted: { ...marks.started, [day.key]: true }, daysEnded: { ...marks.ended, [day.key]: true } });
+        if (problem) return NextResponse.json({ ok: false, error: problem }, { status: 409 });
+        pushTripDayEnded(tripId, day.number, me);
+        pushIslands(tripId);
+        refreshPredictOddsAfter(tripId, async () => view, true);
+      } else {
+        if (!day.ended) return NextResponse.json({ ok: true, flow });
+        if (!day.reopen.allowed) return refuse(day.reopen.why ?? `Day ${day.number} can't be reopened.`);
+        const problem = await saveCompMarks(view.trip, me, setup, { daysEnded: { ...marks.ended, [day.key]: false } });
+        if (problem) return NextResponse.json({ ok: false, error: problem }, { status: 409 });
+        refreshPredictOddsAfter(tripId, async () => view, true);
+      }
+      const after = await loadTripFlow(view.trip, await loadSavedTripSetup(view.trip));
+      return NextResponse.json({ ok: true, flow: after ?? flow });
+    }
     if (!comp.has) return refuse("This trip has no competition.");
 
     if (action === "start") {
@@ -49,7 +90,8 @@ async function savePOST(request: Request, { params }: { params: Promise<{ tripId
     }
     if (action === "end") {
       if (comp.ended) return NextResponse.json({ ok: true, comp });
-      if (!comp.complete) return refuse("End every competition round first, then end the trip competition.");
+      // The ladder: every day started and ended first (which means every round is ended).
+      if (!flow.comp.end.allowed) return refuse(flow.comp.end.why ?? "End every day first, then end the trip competition.");
       const problem = await saveCompMarks(view.trip, me, setup, { compEnded: true });
       if (problem) return NextResponse.json({ ok: false, error: problem }, { status: 409 });
       pushTripCompEnded(tripId); // "The trip is final", once

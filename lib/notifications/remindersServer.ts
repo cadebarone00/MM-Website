@@ -6,6 +6,7 @@ import { validSetup } from "@/lib/platform/savedTripSetup";
 import { DEFAULT_TRIP_TIME_ZONE, dueDraft, dueGroupWaiting, dueQuiet, dueTripDayReminder, roundTeeGroups, teeChangeDue, type QuietRound, dueMatchReminders, dueNightBefore, dueSetupChecks, netRoundsToCheck, setupGapsText, dueStartPrompts, dueTeeTimes, isTimeZone, localNow, myTripRounds, tripPlaceIds } from "./reminders.ts";
 import { catalogEntry } from "./catalog.ts";
 import { dueFinishReminders } from "./finishRound.ts";
+import { dueDayReminders } from "./dayReminders.ts";
 import { roundStamped } from "@/lib/platform/roundState/finished";
 import { tripRoundCourses } from "@/lib/platform/boardTripNetServer";
 import { netSetupGaps } from "@/lib/platform/roundInputs/roundInputs";
@@ -225,6 +226,15 @@ export async function runReminders(now = new Date()): Promise<ReminderRun> {
         const result = await sendPush({ to: leads, kind: "finishRoundReminder", values: { Round: round, Trip: trip.name, "Trip ID": trip.id }, groupId: trip.id });
         if (result.status === "ok") sent += result.sent;
       }
+    }
+    // Start Day / End Day (owner 2027-01-01): the trip is run by hand, so the organizer and co-organizers get one nudge
+    // each when a golf day is not started, or a day with every round ended is still open.
+    for (const due of dueDayReminders(trip.id, values, setup.basis as never, nowLocal)) {
+      if (!catalogEntry(due.kind).approved || !await claim(due.key)) continue;
+      const leads = await tripLeads(trip.id);
+      if (!leads.length) continue;
+      const result = await sendPush({ to: leads, kind: due.kind, values: { Day: due.day, Trip: trip.name, "Trip ID": trip.id }, groupId: trip.id });
+      if (result.status === "ok") sent += result.sent;
     }
     // Gone quiet (Step 5a, sent only once the owner approves the wording): organizers, or one quiet group.
     if ((catalogEntry("roundQuiet").approved || catalogEntry("groupQuiet").approved) && myTripRounds(values, setup.basis as never, placeIds, "").some((r) => r.date === nowLocal.slice(0, 10))) {

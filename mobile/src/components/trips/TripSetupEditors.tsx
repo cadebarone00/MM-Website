@@ -39,6 +39,7 @@ import { GoldBox } from "./GoldBox.tsx";
 import { useTripSettingsDetail } from "~/lib/tripSettingsDetail.ts";
 import { TripRoundScreen } from "./TripRoundScreen.tsx";
 import { ScheduleRoundList, ScheduleRoundBox } from "./TripGolfSchedule.tsx";
+import { roundBoxInfo } from "@/lib/platform/roundBoxInfo";
 import { FormatSlider } from "./FormatSlider.tsx";
 import { SelectField } from "~/components/SelectField.tsx";
 import { drawTeams } from "@/lib/platform/randomTeams";
@@ -715,7 +716,8 @@ export function Skins({ values, write, basis, trip, readOnly, scoring }: Props) 
  * A started box keeps its rounds, method and type (only its day, time and timers change); Reset in the room unlocks it.
  */
 const METHOD_LABEL: Record<BoxMethod, string> = { "Match Draft": "Selection Room", Manual: "Manual" };
-export function MatchSelection({ values, write, saveWith, basis, readOnly, scoring, onOpenRoom }: Props & { onOpenRoom?: (roundKey: string) => void }) {
+export function MatchSelection({ values, write, saveWith, basis, readOnly, scoring, onOpenRoom, trip, onReopened }: Props & { onOpenRoom?: (roundKey: string) => void;
+  /** Reopen Matches changed the saved settings on the server: read them again. */ onReopened?: () => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const view = tripSchedule(values, basis);
@@ -735,6 +737,36 @@ export function MatchSelection({ values, write, saveWith, basis, readOnly, scori
   const slotOf = (key: string) => slots.find((s) => s.key === key) ?? view.slots.find((s) => s.key === key);
   const [editing, setEditing] = useState<MatchSelectionBox | null>(null);
   const [isNew, setIsNew] = useState(false);
+  /**
+   * Reopen Matches (owner 2026-12-31): the organizer or a co-organizer opens a CONFIRMED selection back up. It shows on
+   * a selection whose rounds are all confirmed and none has started (play sets a round's matches in stone). Players stay
+   * where they were placed; they are moved in the Selection Room and the matches confirmed again. Predict returns the
+   * picks taken on those matches.
+   */
+  const [reopening, setReopening] = useState<string | null>(null);
+  const canReopen = (box: MatchSelectionBox | null): box is MatchSelectionBox => !!box && !readOnly && trip.trip.id !== DRAFT_TRIP_ID && !!started[box.id]
+    && box.rounds.every((key) => { const slot = slotOf(key); return completed.includes(key) && !!slot && !locksOf(slot, values, scoring).round; });
+  const roundsOf = (box: MatchSelectionBox) => {
+    const numbers = box.rounds.flatMap((key) => { const slot = slotOf(key); return slot ? [slot.number] : []; }).sort((a, b) => a - b);
+    return numbers.length === 1 ? `Round ${numbers[0]}'s` : `Rounds ${numbers.slice(0, -1).join(", ")} and ${numbers[numbers.length - 1]}'s`;
+  };
+  const reopen = async (box: MatchSelectionBox) => {
+    setReopening(box.id);
+    const reply = await apiRaw<{ ok?: boolean; returned?: number; error?: string }>(`/api/golf-trips/${encodeURIComponent(trip.trip.id)}/match-selection/box`, { method: "POST", body: { box: box.id, action: "reopen" } });
+    setReopening(null);
+    if (!(reply.status >= 200 && reply.status < 300 && reply.body?.ok)) {
+      Alert.alert("Couldn't reopen the matches", reply.status === 0 ? "You're offline. Nothing changed." : reply.body?.error || "Try again.");
+      return;
+    }
+    onReopened?.();
+    const returned = reply.body.returned ?? 0;
+    const picks = returned === 0 ? "No Predict picks were on these matches." : returned === 1 ? "1 Predict pick was returned." : `${returned} Predict picks were returned.`;
+    Alert.alert("Matches reopened", `${picks} Move players in the Selection Room, then confirm the matches again.`,
+      [...(onOpenRoom ? [{ text: "Open Selection Room", onPress: () => onOpenRoom(box.rounds[0]) }] : []), { text: "Done", style: "cancel" as const }]);
+  };
+  const askReopen = (box: MatchSelectionBox) => Alert.alert(`Reopen ${roundsOf(box)} matches?`,
+    "Players can be moved again, and the matches must be confirmed again. Any Predict picks taken on these matches will be returned.",
+    [{ text: "Cancel", style: "cancel" }, { text: "Reopen Matches", style: "destructive", onPress: () => void reopen(box) }]);
   // Group pairings (owner 2026-12-16): a Counting Scores round picks how its tee groups are set; co-organizers can too.
   const [grouping, setGrouping] = useState<ScheduleSlot | null>(null);
   const counting = (key: string) => isCountingScores((formats[key] ?? {}) as RoundCompSettings);
@@ -772,7 +804,12 @@ export function MatchSelection({ values, write, saveWith, basis, readOnly, scori
     {slots.map((s) => {
       const box = boxes.find((b) => b.rounds.includes(s.key)) ?? null;
       const card = <ScheduleRoundBox round={{ ...s, formatLine: null }} competitive size="settings" stackedComp comp={roundCompParts(values, s.key)} />;
-      return readOnly || closed(s) ? <View key={s.key} style={[styles.pickRing, closed(s) && styles.dim]}>{card}</View>
+      // One button per selection, under its first round.
+      const reopenHere = canReopen(box) && box.rounds[0] === s.key ? box : null;
+      return readOnly || closed(s) ? <View key={s.key} style={styles.reopenWrap}>
+        <View style={[styles.pickRing, closed(s) && styles.dim]}>{card}</View>
+        {reopenHere && <Small label={reopening === reopenHere.id ? "Reopening…" : "Reopen Matches"} onPress={() => { if (!reopening) askReopen(reopenHere); }} />}
+      </View>
         : <Pressable key={s.key} accessibilityRole="button" accessibilityLabel={`Round ${s.number} match selection settings`} onPress={() => counting(s.key) ? setGrouping(s) : openRound(s.key, box)} style={({ pressed }) => [styles.pickRing, pressed && { opacity: 0.8 }]}>{card}</Pressable>;
     })}
     {!slots.length && <Text style={styles.muted}>No rounds yet.</Text>}
@@ -1150,6 +1187,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   muted: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.boardInk },
   link: { fontFamily: fonts.semibold, fontSize: 14, color: colors.boardLink, paddingVertical: 6 },
   dim: { opacity: 0.45 },
+  // A confirmed round's card with its Reopen Matches button under it.
+  reopenWrap: { gap: 8 },
   line: { flexDirection: "row", alignItems: "center", minHeight: minTap, marginTop: 4, paddingTop: 6, borderTopWidth: 1, borderTopColor: withAlpha(colors.white, 0.08) },
   lineValue: { fontFamily: fonts.semibold, fontSize: 14, color: colors.boardGold },
   row: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
@@ -1245,7 +1284,7 @@ export function ScheduleCompetition({ values, saveWith, basis, trip, readOnly, s
     {!matching.length && <Text style={styles.muted}>No golf rounds scheduled yet. Search for a course to add one.</Text>}
     {/* Owner 2026-12-31: the rounds are one box with a row each, the same list as Trip Settings → Scorecards. Tap one to edit it. */}
     {matching.length > 0 && <View style={readOnly && styles.dim}>
-      <ScheduleRoundList rounds={matching} disabled={readOnly} label={(slot) => `Edit round ${slot.number}, ${courseDisplayName(slot.course)}`}
+      <ScheduleRoundList rounds={matching} info={(slot) => roundBoxInfo(values, slot.key)} disabled={readOnly} label={(slot) => `Edit round ${slot.number}, ${courseDisplayName(slot.course)}`}
         onPress={(key) => setEditing(matching.find((slot) => slot.key === key) ?? null)} />
     </View>}
   </>;

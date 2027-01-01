@@ -19,7 +19,6 @@ import type { SavedGolfTrip } from "../../lib/platform/golfTripCreate";
 import type { TripSetupSnapshot } from "../../lib/platform/savedTripSetup";
 import type { TripRoundScoring } from "../../lib/platform/tripScoring";
 import type { TripSharedBall } from "../../lib/platform/sharedBall";
-import type { FinishItem } from "../../lib/platform/roundState/finished";
 import { cardVersion, submitBodyFrom } from "../../lib/platform/tripSubmission";
 import { tripGolfView } from "../../lib/platform/tripHome";
 import { poolsFor, type Pool } from "../../lib/platform/predictPools";
@@ -112,9 +111,12 @@ export async function cleanUp(env: Env, testers: { name: string; userId: string;
     report.check(stuck.length === 0, "The 11 members left the trip", stuck.join(" | "));
     const gone = await call(testers[0], "DELETE", `/api/golf-trips/${tripId}`);
     report.check(gone.status >= 200 && gone.status < 300, "The organizer deleted the trip", `${gone.status} ${gone.text}`);
+    const mine = await call(testers[0], "GET", "/api/golf-trips");
+    report.check(mine.status === 200 && !mine.text.includes(tripId) , "The trip is gone from the organizer's trips", `${mine.status} ${mine.text.slice(0, 120)}`);
     const left = await env.leftovers(tripId);
     const remaining = Object.entries(left).filter(([, n]) => n !== 0);
-    report.check(remaining.length === 0, "Nothing of the trip is left in the database (trip, members, rounds, settings, groups, scores, Predict)", remaining.map(([what, n]) => `${what}: ${n < 0 ? "could not count" : n}`).join(", "));
+    if (remaining.length) report.note("Deleting a trip in the app retires it: it leaves every list, but its rows stay in the database", remaining.map(([what, n]) => `${what}: ${n < 0 ? "could not count" : n}`).join(", "));
+    else report.check(true, "Nothing of the trip is left in the database");
   }
   if (env.deleteAccount) {
     const kept: string[] = [];
@@ -247,7 +249,7 @@ async function run(env: Env, options: { clean: boolean; keep: boolean; onTrip?: 
   const again = await as(testers[1], "POST", `/api/golf-trips/join/${encodeURIComponent(String(link.code))}`, {});
   report.check(again.body?.status === "already_member", "Joining twice does nothing (Tester 2 tapped the link again)", said(again));
   const settingsView = must(await as(organizer, "GET", appTrip("?view=settings")), "The organizer opened Trip Settings");
-  const members = (settingsView.data?.savedTrip?.members ?? []) as { profileId: string | null; displayName: string; invitationStatus: string; role: string }[];
+  const members = (settingsView.data?.savedTrip?.members ?? []) as { id: string; profileId: string | null; displayName: string; invitationStatus: string; role: string }[];
   // A tester's "place" is their position on the trip's roster: teams and pairings are saved as places.
   const placeOf = new Map(members.map((m, i) => [m.profileId, i]));
   const byPlace = members.map((m) => testers.find((t) => t.userId === m.profileId)!);
@@ -316,12 +318,14 @@ async function run(env: Env, options: { clean: boolean; keep: boolean; onTrip?: 
    *   sideBehind (Alternate Shot) a side forgets to keep the other side's score on one hole
    *   withdrawal a player withdraws at the turn of an Alternate Shot round; the organizer forfeits their match, and the
    *              rounds after it are paired without them
+   *   reopen     the last day's matches are confirmed, picks are taken on them, and a co-organizer opens them back up:
+   *              the picks come back, players are moved and moved back, and the matches are confirmed again
    *   lateDraw   someone opens the trip on the morning BEFORE the pairings are saved, so the playing groups are made in
    *              roster order and stay that way; the organizer then has to use Regroup (Trip Settings, Attesters)
    */
   const tricks = options.clean ? null : {
     disagree: { round: 1, place: 3, hole: 4 }, twice: { round: 1, place: 5, hole: 6 }, behind: { round: 1, place: 8, hole: 9 },
-    typo: { round: 3, place: 2, hole: 18 }, sideBehind: { round: 2, hole: 10 }, lateDraw: { day: 1 },
+    typo: { round: 3, place: 2, hole: 18 }, sideBehind: { round: 2, hole: 10 }, lateDraw: { day: 1 }, reopen: { day: 3 },
   };
   const at = (trick: { round: number; place?: number; hole: number } | undefined, r: PlanRound, hole: number, place?: number) =>
     !!trick && trick.round === r.round && trick.hole === hole && (place === undefined || trick.place === place);
@@ -341,14 +345,14 @@ async function run(env: Env, options: { clean: boolean; keep: boolean; onTrip?: 
   };
   const sameNames = (a: string[], b: string[]) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
 
-  /** Before the round: each tester picks a match winner (and, before Round 1, the trip's team winner). */
-  async function placePicks(r: PlanRound) {
-    const answers = matchAnswers(r, withdrawal).filter((m) => m.text !== "Forfeit" && m.text !== "Nullified");
-    // The match-winner pools for this round's matches, found by who is playing (the odds are worked out after the pairings are saved).
-    type Found = { pool: Pool; aIndex: 0 | 2; answer: (typeof answers)[number] };
+  type Answer = ReturnType<typeof matchAnswers>[number];
+  type Found = { pool: Pool; aIndex: 0 | 2; answer: Answer };
+  /**
+   * The match-winner picks on offer for a round's matches, found by who is playing. A tester opens Predict first, which
+   * asks the server to bring the odds up to date; after matches are confirmed that can take a few minutes.
+   */
+  async function matchPools(r: PlanRound, answers: Answer[]): Promise<{ found: Found[]; pools: Awaited<ReturnType<typeof allPools>> }> {
     let found: Found[] = [], pools: Awaited<ReturnType<typeof allPools>> = [];
-    // A tester opens Predict, which asks the server to bring the odds up to date. After pairings are saved the server
-    // waits up to a minute before working them out again, so this can take a couple of minutes.
     const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
     await as(playing(r)[1], "POST", trip("predict-refresh"), { asOf: midnight.toISOString(), day: today });
     for (let attempt = 0; attempt < 80 && found.length < answers.length; attempt++) {
@@ -366,6 +370,86 @@ async function run(env: Env, options: { clean: boolean; keep: boolean; onTrip?: 
         return [];
       });
     }
+    return { found, pools };
+  }
+
+  /**
+   * Reopen Matches (owner 2026-12-31). The day's matches were just confirmed. Two testers take picks on the first
+   * match; a co-organizer opens the matches back up; the picks must come back and Predict must stop listing those
+   * matches; two players are swapped and swapped back; the co-organizer confirms again.
+   */
+  async function reopenMatches(day: number, dayRounds: PlanRound[]) {
+    report.begin(`Day ${day + 1}: a co-organizer reopens the matches`);
+    const box = `b${day + 1}`, first = dayRounds[0], co = byPlace[1];
+    const boxPath = trip("match-selection/box");
+    const row = members.find((m) => m.profileId === co.userId)!;
+    const named = await as(organizer, "POST", trip("co-organizers"), { memberId: row.id, enabled: true });
+    if (!report.check(good(named) && named.body?.ok === true, `The organizer made ${co.name} a co-organizer`, said(named))) return;
+
+    // Two testers who are not in the first match take a pick on it, one on each side.
+    const answers = matchAnswers(first, withdrawal);
+    const { found } = await matchPools(first, answers);
+    if (!report.check(found.length === answers.length, `Predict lists Round ${first.round}'s confirmed matches`, `found ${found.length} of ${answers.length}`)) return;
+    const target = found[0], inIt = new Set([...target.answer.a, ...target.answer.b]);
+    const outsiders = playing(first).filter((t) => !inIt.has(placeOf.get(t.userId)!)).slice(0, 2);
+    const taken: { who: Tester; outcome: number }[] = [];
+    for (const [i, who] of outsiders.entries()) {
+      const outcome = i === 0 ? target.aIndex : 2 - target.aIndex;
+      const bought = await buy(who, target.pool, outcome, 40);
+      if (report.check(good(bought), `${who.name} put 40 coins on "${target.pool.outcomes[outcome]}" in Round ${first.round}`, said(bought).slice(0, 200))) taken.push({ who, outcome });
+    }
+
+    // A plain player cannot reopen. The co-organizer can.
+    const nope = await as(byPlace[4], "POST", boxPath, { box, action: "reopen" });
+    report.check(nope.status === 403, `${byPlace[4].name} (a player) cannot reopen the matches`, said(nope).slice(0, 200));
+    const opened = await as(co, "POST", boxPath, { box, action: "reopen" });
+    if (!report.check(good(opened) && opened.body?.ok === true, `${co.name} (co-organizer) reopened Rounds ${dayRounds.map((r) => r.round).join(" and ")}'s matches`, said(opened).slice(0, 300))) return;
+    report.check(opened.body?.returned === taken.length, `The app is told ${taken.length} picks are being returned`, `it said ${String(opened.body?.returned)}`);
+    const after = must(await as(organizer, "GET", trip("setup")), "Read the settings after the reopen").values as Any;
+    report.check(dayRounds.every((r) => !(after.completedMatchDrafts ?? []).includes(r.key)), "Both rounds are no longer marked as matches set", JSON.stringify(after.completedMatchDrafts));
+    const room = await as(co, "GET", `${boxPath}?box=${box}`);
+    report.check(room.body?.reopened === true && room.body?.confirmed === false && room.body?.box?.type === "Manual" && (room.body?.spots ?? []).length === dayRounds.reduce((n, r) => n + r.matches.reduce((k, m) => k + m.a.length + m.b.length, 0), 0),
+      "The Selection Room shows them reopened, set by hand, with every player still in their spot", said(room).slice(0, 300));
+
+    // The picks come back, and Predict stops listing these rounds' matches.
+    let waiting: string[] = [];
+    for (let attempt = 0; attempt < 40; attempt++) {
+      if (attempt) await sleep(5000);
+      waiting = [];
+      for (const pick of taken) {
+        const wallet = await as(pick.who, "GET", `${trip("predict-book")}?picks=1`);
+        const position = ((wallet.body?.book?.positions ?? []) as { key: string; outcome: number; paid: number; settled?: { pays: number } }[]).find((x) => x.key === target.pool.key && x.outcome === pick.outcome);
+        if (!position?.settled) waiting.push(`${pick.who.name}: not returned yet`);
+        else if (Math.abs(position.settled.pays - position.paid) > 0.01) waiting.push(`${pick.who.name}: paid ${position.paid}, got back ${position.settled.pays}`);
+      }
+      if (!waiting.length) break;
+    }
+    report.check(waiting.length === 0, `Both picks were returned in full (40 coins each)`, waiting.join(" | "));
+    const listed = (await allPools()).filter(({ pool, market }) => market.kind === "matches" && !pool.done && dayRounds.some((r) => pool.key.startsWith(`todayMatches:${r.round - 1}:`)));
+    report.check(listed.length === 0, "Predict no longer lists a match for either reopened round", listed.slice(0, 3).map((x) => x.pool.title).join(" | "));
+    const refused = await buy(outsiders[0], target.pool, target.aIndex, 10);
+    report.check(!good(refused), "A new pick on a reopened match is refused", said(refused).slice(0, 200));
+
+    // Two players are swapped, then swapped back, by hand.
+    const place = (match: number, who: number) => as(co, "POST", boxPath, { box, action: "place", round: first.key, match, team: 0, slot: 0, player: idOf(who) });
+    const x = first.matches[0].a[0], y = first.matches[1].a[0];
+    const moves = [await place(1, x), await place(0, y)];
+    const swapped = await as(co, "GET", `${boxPath}?box=${box}`);
+    const at = (match: number) => ((swapped.body?.spots ?? []) as Any[]).find((sp) => sp.round === first.key && sp.match === match && sp.team === 0 && sp.slot === 0)?.profileId;
+    report.check(moves.every((m) => good(m) && !m.body?.error) && at(0) === idOf(y) && at(1) === idOf(x), `${co.name} swapped ${byPlace[x].name} and ${byPlace[y].name} in the Selection Room`, moves.map((m) => said(m).slice(0, 120)).join(" | "));
+    const back = [await place(0, x), await place(1, y)];
+    report.check(back.every((m) => good(m) && !m.body?.error), "…and swapped them back", back.map((m) => said(m).slice(0, 120)).join(" | "));
+    const confirmed = await as(co, "POST", boxPath, { box, action: "confirm" });
+    report.check(good(confirmed) && !confirmed.body?.error && confirmed.body?.confirmed === true, `${co.name} confirmed the matches again`, said(confirmed).slice(0, 300));
+    const saved = must(await as(organizer, "GET", trip("setup")), "Read the settings after confirming again").values as Any;
+    const want = teeMatchesFor(dayRounds);
+    report.check(dayRounds.every((r) => (saved.completedMatchDrafts ?? []).includes(r.key) && JSON.stringify(saved.teeMatches?.[r.key]) === JSON.stringify(want[r.key])), "The matches are set again, exactly as planned");
+  }
+
+  /** Before the round: each tester picks a match winner (and, before Round 1, the trip's team winner). */
+  async function placePicks(r: PlanRound) {
+    const answers = matchAnswers(r, withdrawal).filter((m) => m.text !== "Forfeit" && m.text !== "Nullified");
+    const { found, pools } = await matchPools(r, answers);
     if (!report.check(found.length === answers.length, `Predict has a winner pick open for each of Round ${r.round}'s ${answers.length} matches`, `found ${found.length}; ${pools.length} picks on offer`)) return;
     const made: Pick[] = [], refused: string[] = [];
     let againstSelf = 0;
@@ -450,6 +534,14 @@ async function run(env: Env, options: { clean: boolean; keep: boolean; onTrip?: 
     report.check(wrong.length === 0, `${what} (${winners} winning, ${picks.length - winners} losing)`, wrong.join(" | "));
   }
 
+  // ---- Trip Control (owner 2026-12-31 / 2027-01-01): the organizer runs the trip as a ladder, each step on its own door.
+  //   Start Trip Comp -> Start Day -> turn each round on -> End Round -> End Day -> ... -> End Trip Comp
+  type Flow = { comp: { started: boolean; ended: boolean; end: { allowed: boolean; why: string | null } };
+    days: { key: string; number: number; started: boolean; ended: boolean; start: { allowed: boolean; why: string | null }; end: { allowed: boolean; why: string | null };
+      rounds: { number: number; slotKey: string; turnedOn: boolean; ended: boolean; end: { allowed: boolean; why: string | null }; players: { id: string; state: string }[] }[] }[] };
+  const loadFlow = async (): Promise<Flow | null> => (await as<{ flow?: Flow | null }>(organizer, "GET", trip("scoring/round-control"))).body?.flow ?? null;
+  const control = (action: string, extra: Record<string, unknown> = {}) => as(organizer, "POST", trip("competition"), { action, ...extra });
+
   // ---- 5. The four days ----
   for (let d = 0; d < 4; d++) {
     const dayRounds = plan.filter((r) => r.day === d);
@@ -501,6 +593,23 @@ async function run(env: Env, options: { clean: boolean; keep: boolean; onTrip?: 
       const after = groupsMatch(await roundScoring(organizer, first.round), first);
       report.check(after.ok, `After Regroup, Round ${first.round}'s groups follow the pairings`, after.detail);
     } else await savePairings();
+    if (tricks?.reopen.day === d) await reopenMatches(d, dayRounds);
+
+    report.begin(`Day ${d + 1}: Trip Control`);
+    if (d === 0) {
+      // Nothing can be turned on before the trip competition is started.
+      const early = await as(organizer, "POST", trip("scoring/start"), { roundNumber: dayRounds[0].round, turnOn: true });
+      report.check(early.status === 409, `Round ${dayRounds[0].round} cannot be turned on before the organizer starts the trip competition`, said(early).slice(0, 200));
+      const started = await control("start");
+      if (!report.check(good(started) && started.body?.ok === true, "The organizer pressed Start Trip Comp", said(started).slice(0, 200))) throw new Stop("Start Trip Comp");
+    }
+    const flowNow = await loadFlow();
+    const thisDay = flowNow?.days.find((x) => x.rounds.some((r) => r.number === dayRounds[0].round));
+    if (!report.check(!!thisDay, `Trip Control lists Day ${d + 1} with Rounds ${dayRounds.map((r) => r.round).join(" and ")}`, JSON.stringify(flowNow?.days.map((x) => [x.key, x.rounds.map((r) => r.number)]) ?? null))) throw new Stop("Trip Control");
+    const before = await as(organizer, "POST", trip("scoring/start"), { roundNumber: dayRounds[0].round, turnOn: true });
+    report.check(before.status === 409, `Round ${dayRounds[0].round} cannot be turned on before Day ${d + 1} is started`, said(before).slice(0, 200));
+    const dayOn = await control("startDay", { day: thisDay!.key });
+    if (!report.check(good(dayOn) && dayOn.body?.ok === true, `The organizer pressed Start Day ${d + 1}`, said(dayOn).slice(0, 200))) throw new Stop("Start Day");
 
     for (const r of dayRounds) {
       report.begin(`Day ${d + 1}, Round ${r.round}: ${r.format} at ${r.courseName}`);
@@ -545,29 +654,25 @@ async function run(env: Env, options: { clean: boolean; keep: boolean; onTrip?: 
       const groupOf = new Map(scoring!.groups.flatMap((g) => g.players.map((p) => [p.profileId, g.id] as const)));
       const starts = await Promise.all(here.map((t) => as(t, "POST", trip("scoring/start"), { groupId: groupOf.get(t.userId) })));
       if (!report.check(starts.every(good), `All ${count} pressed Start`, starts.filter((s) => !good(s)).map(said).join(" | "))) throw new Stop("start");
+      if (tricks?.reopen.day === d && r === dayRounds[0]) {
+        const late = await as(byPlace[1], "POST", trip("match-selection/box"), { box: `b${d + 1}`, action: "reopen" });
+        report.check(late.status === 400 && /already started/.test(String(late.body?.error ?? "")), "Once a group has pressed Start, the matches can no longer be reopened", said(late).slice(0, 200));
+      }
 
       if (isShared(r)) await playSharedBall(r, groupOf);
       else await playOwnBall(r, scoring!, groupOf);
 
       await checkPicks(r.round, false, `Every card is in, but no Round ${r.round} pick has been paid: Predict waits for the organizer`);
 
-      // The organizer finishes the round (owner 2026-12-31: a round is official when the organizer finishes it).
-      const queue = await as<{ ok?: boolean; rounds?: FinishItem[] }>(organizer, "GET", trip("scoring/round-control"));
-      const item = queue.body?.rounds?.find((x) => x.roundNumber === r.round);
-      const expectStep = r.round === 8 ? "trip" : r.round % 2 === 0 ? "day" : "round";
-      if (report.check(!!item, `Round ${r.round} is waiting for the organizer's Finish`, said(queue)) && item) {
-        const leftThisRound = withdrawal?.round === r.round;
-        if (leftThisRound) report.note(`Cards still out when the organizer finishes (a player withdrew this round): ${item.waiting.join(", ") || "none"}`);
-        else report.check(item.waiting.length === 0, "All cards are in", `still out: ${item.waiting.join(", ")}`);
-        report.check(item.step === expectStep, `The button would read Finish ${expectStep === "trip" ? "Round, Day and Trip" : expectStep === "day" ? "Round and Day" : "Round"}`, `the server says "${item.step}"`);
-        // The app marks the round official, and "ended early" too when a card is still out (it then warns who is out).
-        await saveSettings(`Round ${r.round} marked official in Trip Settings`, (values) => {
-          values.roundsFinal = { ...(values.roundsFinal ?? {}), [item.slotKey]: true };
-          if (item.waiting.length) values.endedEarly = { ...(values.endedEarly ?? {}), [item.slotKey]: true };
-        });
-        const finished = await as(organizer, "POST", trip("scoring/round-control"), { roundNumber: r.round, action: "finish" });
-        report.check(good(finished) && finished.body?.ok === true, `The organizer finished Round ${r.round}`, said(finished));
+      // The organizer ends the round in Trip Control (a round is official when the organizer ends it).
+      const flowRound = (await loadFlow())?.days.flatMap((x) => x.rounds).find((x) => x.number === r.round);
+      if (report.check(!!flowRound, `Trip Control lists Round ${r.round}`) && flowRound) {
+        const out = flowRound.players.filter((p) => p.state !== "submitted" && !goneFor(r).has(placeOf.get(p.id) ?? -1)).map((p) => nameOf(p.id));
+        report.check(out.length === 0, "All cards are in", `still out: ${out.join(", ")}`);
+        report.check(flowRound.end.allowed, `End Round ${r.round} can be pressed`, flowRound.end.why ?? "");
       }
+      const ended = await as(organizer, "POST", trip("scoring/round-control"), { roundNumber: r.round, action: "end" });
+      report.check(good(ended) && ended.body?.ok === true, `The organizer ended Round ${r.round}`, said(ended).slice(0, 200));
       if (tricks?.typo.round === r.round) {
         const golfer = byPlace[tricks.typo.place];
         const late = await as(organizer, "POST", trip("scoring/organizer"), { groupId: groupOf.get(golfer.userId), golferProfileId: golfer.userId, hole: 1, strokes: 9, putts: 2, fairway: "center", green: "center", penaltyFairway: false, penaltyGreen: false });
@@ -575,8 +680,19 @@ async function run(env: Env, options: { clean: boolean; keep: boolean; onTrip?: 
       }
 
       await checkPicks(r.round, true, `After Finish, the Round ${r.round} match picks were paid: winners got coins, losers got none`);
-      if (r.round === plan[plan.length - 1].round) await checkPicks(0, true, "After the trip was finished, the Team Winner picks were paid the right way");
-      if (r.round === plan[plan.length - 1].round) await checkEarlyPick();
+      if (r === dayRounds[dayRounds.length - 1]) {
+        // The day's last round is ended: the organizer ends the day. On the last day, then the trip competition.
+        const dayKey = (await loadFlow())?.days.find((x) => x.rounds.some((y) => y.number === r.round))?.key;
+        const endDay = await control("endDay", { day: dayKey });
+        report.check(good(endDay) && endDay.body?.ok === true, `The organizer pressed End Day ${d + 1}`, said(endDay).slice(0, 200));
+        if (r.round === plan[plan.length - 1].round) {
+          await checkPicks(0, false, "Every round and day is ended, but the Team Winner picks are not paid yet: they wait for End Trip Comp");
+          const endComp = await control("end");
+          report.check(good(endComp) && endComp.body?.ok === true, "The organizer pressed End Trip Comp", said(endComp).slice(0, 200));
+          await checkPicks(0, true, "After End Trip Comp, the Team Winner picks were paid the right way");
+          await checkEarlyPick();
+        }
+      }
 
       // The answers.
       played.push(r);

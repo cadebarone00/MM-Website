@@ -363,7 +363,9 @@ export async function startFakeSupabase({ port, root = "supabase", migrations = 
         closed = true;
         if (!counted) return;
         inFlight--;
-        if (recycleAfterErrors && (refusals >= recycleAfterErrors || served >= recycleAfterErrors * 8) && !recycling) void recycle();
+        // (The plain count is a wide safety net only: late in a long run the website makes thousands of calls a minute,
+        // and recycling on those alone kept the database shut most of the time.)
+        if (recycleAfterErrors && (refusals >= recycleAfterErrors || served >= recycleAfterErrors * 100) && !recycling) void recycle();
       });
       await gate; // a recycle in progress finishes first
       if (closed) return;
@@ -417,6 +419,8 @@ export async function startFakeSupabase({ port, root = "supabase", migrations = 
     /** Runs SQL as the database owner, waiting out a recycle. */
     async run(text, params = []) { await gate; inFlight++; try { return (await db.query(text, params)).rows; } finally { inFlight--; } },
     get recycles() { return recycles; },
+    /** How busy it has been since the last recycle (for working out a slow run). */
+    get stats() { return { recycles, refusals, served, inFlight }; },
     url: `http://localhost:${actualPort}`,
     dump: () => db.dumpDataDir(),
     restoreTokens,

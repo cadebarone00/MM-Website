@@ -14,6 +14,7 @@ export type FakeSupabase = {
   addToken(token: string, user: { id: string; email: string }): void;
   run(text: string, params?: unknown[]): Promise<Record<string, unknown>[]>;
   recycles: number;
+  stats: { recycles: number; refusals: number; served: number; inFlight: number };
   unsupported: string[];
   sessionCookie(user: { token: string }): { name: string; value: string };
   close(): Promise<void>;

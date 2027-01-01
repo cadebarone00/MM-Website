@@ -277,8 +277,11 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
   }, [live]);
   const title = view?.tripName ?? (state.kind === "imported" ? state.name : name || "Golf trip");
   // Golf Schedule's competition Edit opens Trip Settings straight on that competition (owner 2026-11-30).
-  const [settingsStart, setSettingsStart] = useState<"Competition" | "Golf Schedule" | "Golf Schedule and Competition" | "Individual Competition" | "Match Selection" | "Teams" | undefined>(undefined);
+  const [settingsStart, setSettingsStart] = useState<"Competition" | "Golf Schedule" | "Golf Schedule and Competition" | "Individual Competition" | "Match Selection" | "Teams" | "Trip Control" | undefined>(undefined);
   const settings = () => { setSettingsStart(undefined); setSettingsOpen(true); };
+  // Trip Settings → Trip Control, optionally straight into one round's page (the ☰ Golf Schedule's link to it, owner 2026-12-31).
+  const [controlRound, setControlRound] = useState<string | null>(null);
+  const tripControl = (roundKey: string | null = null) => { setControlRound(roundKey); setSettingsStart("Trip Control"); setSettingsOpen(true); };
   const matchSettings = () => { setSettingsStart("Match Selection"); setSettingsOpen(true); };
   // The ☰ app menu replaces the back arrow; Exit trip lives inside it (owner 2026-11-26).
   const [menuOpen, setMenuOpen] = useState(false);
@@ -524,7 +527,9 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
             // The organizer's row (owner 2026-12-31): Start Trip Comp before Round 1, each round's Turn On / End on its
             // day with the settings wheel, then End Trip Comp. With no round today there is no wheel (nothing to delay).
             liveSettings={runsRounds
-              ? <LiveRoundSettings button today={roundControls} comp={finishQueue.comp} compResult={compResult} wheel={!!todayScoring}
+              ? <LiveRoundSettings button today={roundControls} comp={finishQueue.comp} compResult={compResult}
+                // The wheel opens the full controls: Trip Settings → Trip Control (owner 2026-12-31).
+                onOpenControls={() => tripControl()}
                 tripId={id} round={todayScoring?.roundNumber ?? 0} delay={todayScoring?.delay ?? null} onChanged={() => { finishQueue.refresh(); void reload(); }}
                 finish={todayScoring ? finishQueue.rounds.find((r) => r.roundNumber === todayScoring.roundNumber) ?? null : null}
                 slotKey={todayScoring ? tripSchedule(live!.setupSnapshot.values as Record<string, unknown>, live!.setupSnapshot.basis).slots.find((slot) => slot.number === todayScoring.roundNumber)?.key ?? null : null}
@@ -535,6 +540,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
       ) : tab === "Golf" ? (
         <PredictCovered.Provider value={menuOpen}><TurnedOnRound.Provider value={seated?.turnedOnAt ? seated.roundNumber : null}><TripGolf bottomPad={bottomBar} tripName={view.tripName} openBet={openBet} match={view.match} schedule={view.draft} basis={live!.setupSnapshot.basis} structure={view.structure} viewerName={view.viewerName} roundLive={view.roundLive}
           playerStats={live!.setupSnapshot.values.playerStats !== false} tripStats={tripStats} predict={view.predict} games={view.games} setup={live!.setupSnapshot.values as Record<string, unknown>} manager={runsRounds} predictMatches={predictMatches} predictTeamStrokes={predictTeamStrokes}
+          onCompSettings={runsRounds ? () => { setSettingsStart("Competition"); setSettingsOpen(true); } : undefined}
           teams={view.roster.slots} selectionRounds={view.drafts?.match?.rounds.map((item) => item.number)} onMatchSelection={(round, mock = false) => { const selection = view.drafts?.match?.rounds.find((item) => item.number === round); if (selection) { setSelectionRound(selection.key); setRoom(mock ? "mock" : "selection"); } }}
           notice={live!.scoring?.profileId === live!.viewer.profileId ? tripScoringNote(live!.scoring.scoring, live!.viewer.profileId) : null} /></TurnedOnRound.Provider></PredictCovered.Provider>
       ) : tab === "Venue" ? (
@@ -558,7 +564,9 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
         {menuArea === "schedule" && <TripGolfSchedule values={live.setupSnapshot.values} basis={live.setupSnapshot.basis} names={live.savedTrip.members.filter((member) => member.invitationStatus === "accepted").map((member) => member.displayName)} competitive={view.competitive} available={live.setupSnapshot.available} onClose={returnToMenu}
           trip={live.savedTrip} scoring={live.scoring?.scoring ?? null}
           onChanged={runsRounds ? () => void reload() : undefined}
-          onCompSettings={live.viewer.isOrganizer ? () => { setSettingsStart("Competition"); setSettingsOpen(true); } : undefined} />}
+          onCompSettings={runsRounds ? () => { setSettingsStart("Competition"); setSettingsOpen(true); } : undefined}
+          // Golf Schedule sets a round's course up; its tee times, comp, matches and scorecards are run in Trip Control.
+          onTripControl={runsRounds ? (roundKey) => { setMenuArea(null); tripControl(roundKey); } : undefined} />}
         {menuArea === "competition" && <TripCompetitionInfo summary={view.competition} note={view.competitionNote} onClose={returnToMenu} />}
         {menuArea === "highlights" && <TripHighlights events={momentum.events} status={momentum.status} onClose={returnToMenu} />}
         <TripFeed open={sheet === "feed"} onClose={() => setSheet(null)} />
@@ -567,7 +575,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
           members={view.roster.players.map((p) => p.name).filter((n) => n !== live.savedTrip.members.find((m) => m.profileId === live.viewer.profileId)?.displayName)} />
         <TripTips profileId={live.viewer.profileId} isOrganizer={live.viewer.isOrganizer} />
         <RatePlaces tripId={id} visits={view.rateVisits} />
-        {settingsOpen && <TripSettings canEditSchedule={runsRounds} runsTrip={runsRounds} startPage={settingsStart} trip={live.savedTrip} draft={view.draft} invite={invite} viewer={{ profileId: live.viewer.profileId, memberId: live.savedTrip.members.find((m) => m.profileId === live.viewer.profileId)?.id ?? "", isOrganizer: live.viewer.isOrganizer, isOwner: live.viewer.isOwner === true }}
+        {settingsOpen && <TripSettings canEditSchedule={runsRounds} runsTrip={runsRounds} startPage={settingsStart} controlRound={settingsStart === "Trip Control" ? controlRound : null} trip={live.savedTrip} draft={view.draft} invite={invite} viewer={{ profileId: live.viewer.profileId, memberId: live.savedTrip.members.find((m) => m.profileId === live.viewer.profileId)?.id ?? "", isOrganizer: live.viewer.isOrganizer, isOwner: live.viewer.isOwner === true }}
           setupValues={live.setupSnapshot.values as Record<string, unknown>} basis={live.setupSnapshot.basis} scoring={live.scoring?.scoring ?? null} onChanged={() => void reload()}
           onClose={() => { setSettingsOpen(false); void reload(); }} onLeft={() => { setSettingsOpen(false); router.replace("/(tabs)/golf-trips"); }}
           onOpenSelection={(roundKey) => { setSettingsOpen(false); void reload().then(() => { setSelectionRound(roundKey); setRoom("selection"); }); }}

@@ -17,7 +17,7 @@ import { withPlannedPairings } from "./plannedPairings";
 import { teamCardStats } from "./teamCardStats";
 import { selectionTeamsFrom } from "./matchSelectionSetup";
 import { memberPlaceIds } from "./predictFromSaved";
-import { skinsRoundsFrom } from "./tripSkins";
+import { skinsRoundsFrom, skinsWithoutWithdrawn } from "./tripSkins";
 import type { GolfMatchPreview } from "./golfTripPreviewFixture";
 import type { CompetitionStructure } from "./golfTripNavigation";
 import { golfDayNumber, type SetupBasis, type TripSetupSnapshot } from "./savedTripSetup";
@@ -175,7 +175,7 @@ export function tripGolfView(savedTrip: SavedGolfTrip, setup: Record<string, unk
   const match = { ...withPlanned, roundScoring: roundScoringFrom(tripRoundNumbers, setup.compFormats as Record<string, RoundCompSettings> | undefined,
     setup.compRounds as Record<string, boolean> | undefined, Number(setup.playerTotal) || accepted.length, setup.teeTimes as Record<string, string[]> | undefined, setup.groupSizes as Record<string, number[]> | undefined),
     // Net skins on a real trip (owner 2026-12-17): the handicaps the trip used for that round, by name.
-    skins: skinsRoundsFrom(tripRoundNumbers, setup, accepted.map((m) => m.displayName)).map((s) => {
+    skins: skinsWithoutWithdrawn(skinsRoundsFrom(tripRoundNumbers, setup, accepted.map((m) => m.displayName)), savedTrip.withdrawals, accepted.map((m) => m.displayName)).map((s) => {
       const byId = results?.netInputs?.[s.round]?.handicapById;
       return byId ? { ...s, handicaps: Object.fromEntries(accepted.flatMap((m) => m.profileId && byId[m.profileId] != null ? [[m.displayName, byId[m.profileId]] as const] : [])) } : s;
     }) };

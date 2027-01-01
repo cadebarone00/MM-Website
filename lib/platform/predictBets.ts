@@ -157,7 +157,11 @@ export interface TripSetup { held?: string[]; players: TripPlayer[]; rounds: Tri
   /** A real trip with a competition (owner 2026-12-31): false until the organizer presses End Trip Comp. The trip-long
    *  bets pay then, not when the last round is ended. Absent (the sample trip, a trip with no competition, an old trip):
    *  the trip is over when its rounds are, as before. */
-  tripFinal?: boolean }
+  tripFinal?: boolean;
+  /** A real trip run on the ladder (owner 2027-01-01, lib/platform/tripFlow.ts): golf day → the organizer pressed End
+   *  Day. A Day bet pays then, not when the day's last round is ended. Absent (the sample trip, an older trip): a day
+   *  is over when its rounds are, as before. */
+  daysFinal?: Record<number, boolean> }
 export interface TeamStrokesSetup { count: number; rounds: ({ net: boolean } | null)[] }
 
 export interface Outcome { id: string; label: string; chance: number }
@@ -1036,14 +1040,16 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
     }
     markets.push({ bet: "holeInOne", kind: "yesNo", span, chance: holeInOneChance(setup, rs) });
   }
+  // Golf context (owner 2027-01-01): a day is official when the organizer ends it, so a Day bet waits for End Day.
+  const dayFinal = (day: number) => !setup.daysFinal || setup.daysFinal[day] === true;
   return markets.filter((m) => betAllowed(m.bet, setup.teamEvent)).map((m) => {
     const r = marketRound(m);
     // A Day / Session version: decided once all its sessions are finished (a Day: both).
     const spanRounds = m.span ? (m.span.kind === "day" ? byDay.get(m.span.n) ?? [] : [m.span.n]) : null;
-    const decided = spanRounds ? spanRounds.every((x) => done[x]) || (m.kind === "yesNo" && m.chance === 1)
+    const decided = spanRounds ? (spanRounds.every((x) => done[x]) && (m.span?.kind !== "day" || dayFinal(m.span.n))) || (m.kind === "yesNo" && m.chance === 1)
       : m.kind === "headToHead" ? done[m.scoreRound ?? m.round] : r === null ? tripDone || (m.kind === "yesNo" && m.chance === 1) : done[r];
     const current = spanRounds ? spanRounds.includes(today) : r === today;
-    const dayDone = m.kind === "headToHead" && m.day !== undefined && (byDay.get(m.day) ?? []).every((x) => done[x]);
+    const dayDone = m.kind === "headToHead" && m.day !== undefined && (byDay.get(m.day) ?? []).every((x) => done[x]) && dayFinal(m.day);
     // Golf context (owner 2026-12-31): nothing for a round pays before the organizer finishes it, a match decided on the
     // course included. `setup.finished` is that answer on a real trip; without it (the sample trip) matches settle as before.
     const hold = m.kind === "matches" && !!setup.finished && setup.finished[m.round] !== true;

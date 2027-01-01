@@ -527,3 +527,18 @@ test("a trip with a competition: the trip-long bets pay on End Trip Comp, not wh
   const roundBets = priceTrip({ ...trip, tripFinal: false }, 200, 1).filter((m) => "round" in m && m.round === 0 && m.kind === "outcomes");
   assert.ok(roundBets.length > 0 && roundBets.every((m) => m.done));
 });
+
+test("on the ladder a Day bet pays on the organizer's End Day, not when the day's last round is ended (owner 2027-01-01)", () => {
+  const card = (over: number) => PAR.map((p) => p + over);
+  const everyCard = { holes: { a: [card(0), card(0)], b: [card(1), card(1)], c: [card(2), card(2)], d: [card(3), card(3)] } };
+  // Both rounds on the same golf day, so the day has its own bets.
+  const trip: TripSetup = { ...teamTrip, rounds: teamTrip.rounds.map((round) => ({ ...round, day: 0 })), live: everyCard, currentRound: 1, finished: [true, true] };
+  const dayBets = (setup: TripSetup) => priceTrip(setup, 200, 1).filter((m) => m.span?.kind === "day" && m.kind !== "yesNo");
+  assert.ok(dayBets(trip).length > 0, "there are Day bets to check");
+  assert.ok(dayBets({ ...trip, daysFinal: { 0: false } }).every((m) => !m.done), "both rounds ended, the day not ended: no Day bet pays");
+  assert.ok(dayBets({ ...trip, daysFinal: { 0: true } }).some((m) => m.done), "End Day: they pay");
+  assert.ok(dayBets(trip).some((m) => m.done), "an older trip (no day flips): the day is over with its rounds, as before");
+  // The rounds' own bets don't wait for End Day.
+  const roundBets = priceTrip({ ...trip, daysFinal: { 0: false } }, 200, 1).filter((m) => "round" in m && m.round === 0 && m.kind === "outcomes");
+  assert.ok(roundBets.length > 0 && roundBets.every((m) => m.done));
+});

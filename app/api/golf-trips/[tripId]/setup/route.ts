@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { settingsKeepFlow } from "@/lib/platform/tripFlow";
 import { oddsSettingsChanged } from "@/lib/platform/predictRefreshRules";
 import { refreshPredictOddsAfter } from "@/lib/platform/predictOddsServer";
 import { getGolfTrip } from "@/lib/platform/golfTripsServer";
@@ -40,6 +41,9 @@ async function savePUT(request: Request, { params }: { params: Promise<{ tripId:
     if (saved === undefined) delete body.values[key]; else body.values[key] = saved;
   }
   if (!snapshot.available) return NextResponse.json({ error: "Trip setup storage is not installed yet." }, { status: 503 });
+  // The ladder (owner 2027-01-01, lib/platform/tripFlow.ts): starting and ending the trip comp, a day or a round has its
+  // own server step that checks the order. An ordinary settings save can never flip those marks.
+  if (!settingsKeepFlow((snapshot.values ?? {}) as Record<string, unknown>, body.values)) return NextResponse.json({ error: "Starting and ending the trip comp, a day or a round is done in Trip Control. Update the app if you don't see it.", code: "flow" }, { status: 409 });
   // Started match selections keep their rounds / method / type, and running ones lock the teams (checked against what's saved now).
   const locked = matchSelectionLockError((snapshot.values ?? {}) as Record<string, unknown>, body.values);
   if (locked) return NextResponse.json({ error: locked, code: "locked" }, { status: 409 });

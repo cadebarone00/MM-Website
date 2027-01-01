@@ -9,6 +9,7 @@ import { pushFollowersGroupStarted, pushFollowersRoundStarted } from "@/lib/noti
 import { signalsTrip } from "@/lib/platform/tripLiveSignal";
 import { pushRoundLive, pushRoundLiveForGroup } from "@/lib/notifications/tripPushes";
 import { competitionAllowsRounds } from "@/lib/platform/tripCompetitionServer";
+import { roundTurnOnProblem } from "@/lib/platform/tripFlowServer";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -34,6 +35,12 @@ async function savePOST(request: Request, { params }: { params: Promise<{ tripId
     // Golf context (owner 2026-12-31): a trip with a competition starts with the organizer's Start Trip Comp (it locks
     // the competition after a warning). No round is turned on or started before that.
     if (!(await competitionAllowsRounds(tripId))) return NextResponse.json({ ok: false, error: "The organizer starts the trip competition first (Start Trip Comp on the trip's Home).", reason: "comp-not-started" }, { status: 409 });
+    // The ladder (owner 2027-01-01, lib/platform/tripFlow.ts): a round is turned on only inside a day the organizer has
+    // started and not ended. Checked here for every way a round gets turned on, the organizer's own Start included.
+    const asked = body?.turnOn === true || body?.all === true ? (typeof body.roundNumber === "number" && Number.isInteger(body.roundNumber) ? { roundNumber: body.roundNumber } : null)
+      : typeof body?.groupId === "string" && UUID.test(body.groupId) ? { groupId: body.groupId } : null;
+    const held = asked ? await roundTurnOnProblem(tripId, asked) : null;
+    if (held) return NextResponse.json({ ok: false, error: held, reason: "flow" }, { status: 409 });
     const notReady = async (which: { groupId: string } | { roundNumber: number }) => {
       const ready = await startRoundReady(me, tripId, which);
       if (ready === "failed") return NextResponse.json({ ok: false, error: "Couldn't start the round. Try again." }, { status: 503 });

@@ -33,8 +33,27 @@ export type BoxState = {
   locked: [string | null, string | null];
   completedAt: string | null;
   confirmedAt: string | null;
+  /**
+   * Reopen Matches (owner 2026-12-31): the organizer or a co-organizer opened a CONFIRMED selection back up. Every player
+   * stays placed; from here it is edited by hand (whatever its type was) and must be confirmed again. Cleared by Confirm.
+   */
+  reopenedAt?: string | null;
   spots: BoxSpot[];
 };
+
+/** The organizer or a co-organizer. */
+const runsTrip = (viewer: SelectionViewer) => viewer.isOrganizer || viewer.manager === true;
+
+/**
+ * Why this selection can't be reopened, or null. `started` = a round in it has started (a group pressed Start, or a
+ * score is in): play sets a round's matches in stone. The database checks the same things again.
+ */
+export function reopenProblem(state: BoxState | null, viewer: SelectionViewer, started: boolean): string | null {
+  if (!runsTrip(viewer)) return "Only the organizer or a co-organizer can reopen matches.";
+  if (!state?.confirmedAt) return "These matches are not confirmed, so there is nothing to reopen.";
+  if (started) return "A round in this selection has already started, so its matches can't be reopened.";
+  return null;
+}
 export type BoxAction =
   | { action: "start" } | { action: "reset" } | { action: "confirm" } | { action: "submit" } | { action: "randomize" }
   | { action: "lock"; team: Side }
@@ -189,12 +208,12 @@ export function applyBox(session: BoxSession, rosters: SelectionRosters, state: 
     return { state: null, error: null, event: "Reset match selection; organizer must start again" };
   }
   if (input.action === "confirm") {
-    if (!viewer.isOrganizer) return refuse("Only the organizer can confirm selections.");
+    if (!runsTrip(viewer)) return refuse("Only the organizer or a co-organizer can confirm selections.");
     if (!state?.completedAt || !done(session, state.spots)) return refuse("Complete every selection first.");
     if (state.confirmedAt) return refuse("Selections are already confirmed.");
     const rosterProblem = boxRosterProblem(session, rosters, state);
     if (rosterProblem) return refuse(rosterProblem);
-    return { state: { ...state, confirmedAt: at }, error: null, event: "Confirmed selections" };
+    return { state: { ...state, confirmedAt: at, reopenedAt: null }, error: null, event: "Confirmed selections" };
   }
   if (input.action === "start" || input.action === "randomize") {
     // Owner 2026-12-16: only the organizer starts it (replaces the 2026-12-15 captain start); the whole trip is told.
@@ -246,7 +265,9 @@ export function applyBox(session: BoxSession, rosters: SelectionRosters, state: 
       if (!viewer.isOrganizer && viewer.team !== team) return refuse(`You're not on ${sideName(team)}.`);
       if (!viewer.isOrganizer && (input.action === "place" ? input.player !== viewer.profileId : own?.profileId !== viewer.profileId)) return refuse("Pick your own spot.");
       if (!viewer.isOrganizer && input.action === "place" && own) return refuse("That spot is taken.");
-    } else if (manual ? !viewer.isOrganizer : !mayActFor(viewer, team)) return refuse(manual ? "Only the organizer can set Manual matches." : `Only ${sideName(team)}'s captain can set ${sideName(team)}.`);
+    // A reopened selection is set by hand by the organizer or a co-organizer; a Manual one by the organizer.
+    } else if (manual ? !(viewer.isOrganizer || (!!current.reopenedAt && runsTrip(viewer))) : !mayActFor(viewer, team))
+      return refuse(manual ? (current.reopenedAt ? "Only the organizer or a co-organizer can move players in reopened matches." : "Only the organizer can set Manual matches.") : `Only ${sideName(team)}'s captain can set ${sideName(team)}.`);
     if (session.type === "Response") {
       const turn = boxTurn(session, current.spots);
       if (!turn || turn.round !== round.key || turn.match !== match || turn.team !== team) return refuse(turn ? `It's ${sideName(turn.team)}'s turn on Round ${session.rounds.find(item => item.key === turn.round)?.number} · Match ${turn.match + 1}.` : "Every match is set.");
@@ -319,6 +340,8 @@ export type BoxResponse = {
   captains: [string | null, string | null];
   teamNames: [string, string];
   started: boolean; completed: boolean; confirmed: boolean;
+  /** Reopened and not confirmed again yet: the room shows it as set by hand (box.type is "Manual" while this is true). */
+  reopened?: boolean;
   deadline: string | null;
   locked: [boolean, boolean];
   spots: BoxVisibleSpot[];
@@ -335,7 +358,7 @@ export function boxResponse(input: { session: BoxSession; members: SelectionMemb
     box: { id: session.id, type: session.type, firstTeam: session.firstTeam }, rounds: session.rounds.map(round => ({ ...round, type: session.type })),
     members: input.members, rosters: input.rosters, captains: input.captains, teamNames: input.teamNames,
     // Owner 2026-12-16: every type waits for the organizer's Start (Manual too), so the trip is told when it begins.
-    started: !!state, completed: !!state?.completedAt, confirmed: !!state?.confirmedAt, deadline: state?.deadline ?? null,
+    started: !!state, completed: !!state?.completedAt, confirmed: !!state?.confirmedAt, ...(state?.reopenedAt ? { reopened: true } : {}), deadline: state?.deadline ?? null,
     locked: [!!state?.locked[0], !!state?.locked[1]], spots: visibleBoxSpots(state, input.viewer),
     turn: session.type === "Response" && state && !state.completedAt ? boxTurn(session, state.spots) : null,
     viewer: input.viewer, startError: boxStartError(session, input.rosters, input.captains), problem: boxRosterProblem(session, input.rosters, state), now: iso(input.now),
@@ -349,7 +372,7 @@ export function boxRoundView(response: BoxResponse, roundKey: string): MatchSele
   const { turn } = response;
   return {
     round, members: response.members, rosters: response.rosters, captains: response.captains, teamNames: response.teamNames,
-    started: response.started, completed: response.completed, confirmed: response.confirmed, deadline: response.deadline, locked: response.locked,
+    started: response.started, completed: response.completed, confirmed: response.confirmed, ...(response.reopened ? { reopened: true } : {}), deadline: response.deadline, locked: response.locked,
     spots: response.spots.filter(spot => spot.round === roundKey).map(spot => ({ match: spot.match, team: spot.team, slot: spot.slot, placedAt: spot.placedAt, submitted: spot.submitted, profileId: spot.profileId, hidden: spot.hidden })),
     turn: turn && turn.round === roundKey ? { match: turn.match, team: turn.team, opening: turn.opening } : null,
     viewer: response.viewer, startError: response.startError, problem: response.problem, now: response.now,
@@ -373,7 +396,8 @@ export function boxStateFromJson(value: unknown): BoxState | null {
     const l = item as Record<string, unknown> | null;
     if (l && Number.isInteger(l.matches) && (l.matches as number) > 0 && (l.matches as number) <= 128 && (l.perSide === 1 || l.perSide === 2) && typeof l.format === "string") layouts[key] = { matches: l.matches as number, perSide: l.perSide as number, format: l.format };
   }
-  return { startedAt: raw.startedAt as string, layouts, deadline: text(raw.deadline), locked: [text(locked[0]), text(locked[1])], completedAt: text(raw.completedAt), confirmedAt: text(raw.confirmedAt), spots };
+  return { startedAt: raw.startedAt as string, layouts, deadline: text(raw.deadline), locked: [text(locked[0]), text(locked[1])], completedAt: text(raw.completedAt), confirmedAt: text(raw.confirmedAt),
+    ...(text(raw.reopenedAt) ? { reopenedAt: text(raw.reopenedAt) } : {}), spots };
 }
 
 /**

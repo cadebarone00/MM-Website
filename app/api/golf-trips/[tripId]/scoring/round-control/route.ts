@@ -1,15 +1,17 @@
 import { NextResponse } from "next/server";
 import { getCurrentProfileForRequest } from "@/lib/profile/currentProfile";
 import { isGolfTripId } from "@/lib/platform/golfTripCreate";
-import { endTripRoundEarly, restartTripRound, scoringFailure } from "@/lib/platform/tripScoringServer";
+import { restartTripRound, scoringFailure } from "@/lib/platform/tripScoringServer";
 import { pushIslands } from "@/lib/notifications/islandPushServer";
-import { pushRoundEndedEarly, pushRoundFinished, pushRoundRestarted } from "@/lib/notifications/tripPushes";
+import { pushRoundFinished, pushRoundRestarted } from "@/lib/notifications/tripPushes";
 import { signalsTrip } from "@/lib/platform/tripLiveSignal";
 import { getGolfTripForProfile } from "@/lib/platform/golfTripsServer";
 import { canEditTripSetup } from "@/lib/platform/golfTripCoOrganizersServer";
 import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
-import { loadFinishBoard, loadFinishQueue } from "@/lib/platform/roundState/server";
-import { roundStamped } from "@/lib/platform/roundState/finished";
+import { loadFinishBoard } from "@/lib/platform/roundState/server";
+import { loadTripFlow } from "@/lib/platform/tripFlowServer";
+import { flowRound } from "@/lib/platform/tripFlow";
+import { saveCompMarks } from "@/lib/platform/tripCompetitionServer";
 import { refreshPredictOddsAfter } from "@/lib/platform/predictOddsServer";
 
 /**
@@ -19,10 +21,11 @@ import { refreshPredictOddsAfter } from "@/lib/platform/predictOddsServer";
  * stands ("Count it as is"; the app marks the round endedEarly so unfinished matches go to the leader).
  * "Don't count it" is a Trip Settings change (compRounds), saved by the app like any setting.
  *
- * Finish Round (owner 2026-12-31): a round is official when the organizer finishes it, not when the last card goes in.
- * The app first saves the round's `roundsFinal` mark in Trip Settings (and `endedEarly` when a card is still out), then
- * posts `{ roundNumber, action: "finish" }`: any card still out closes as it stands, everyone hears "Round N is final",
- * and Predict works out what that pays. GET answers the rounds still waiting to be finished (organizers only).
+ * End Round (owner 2026-12-31, the ladder 2027-01-01): a round is official when the organizer ends it, not when the
+ * last card goes in, and it can only be ended once every card IS in. `{ roundNumber, action: "end" }`: the server
+ * checks that, saves the round's `roundsFinal` mark itself, everyone hears "Round N is final", and Predict works out
+ * what that pays. `{ roundNumber, action: "reopen" }` opens it again to fix a score (its day must be open).
+ * `endEarly` is refused. GET answers the organizer's whole timeline (`flow`), plus the older `rounds` and `comp`.
  */
 async function savePOST(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   try {
@@ -44,38 +47,40 @@ async function savePOST(request: Request, { params }: { params: Promise<{ tripId
       pushIslands(tripId); // live cards for that round end
       return NextResponse.json({ ok: true, ...(data as object) });
     }
+    // Owner 2027-01-01 (lib/platform/tripFlow.ts): a round ends only when every card is in. Closing cards as they stand
+    // ("End Round Early") is gone: a player who stopped playing is marked withdrawn, and a round never waits for them.
     if (body.action === "endEarly") {
-      const { data, error } = await endTripRoundEarly(me, tripId, round);
-      if (error) { const f = scoringFailure(error); return NextResponse.json({ ok: false, error: f.error }, { status: f.status }); }
-      pushRoundEndedEarly(tripId, round); // "Round N is final" (+ group done, trip final) like a last card going in
-      pushIslands(tripId);
-      return NextResponse.json({ ok: true, ...(data as object) });
+      return NextResponse.json({ ok: false, error: "A round ends once every card is in. If a player stopped playing, mark them withdrawn in Trip Settings, Players." }, { status: 409 });
     }
-    if (body.action === "finish") {
+    // End Round / Reopen Round: the organizer's steps on the ladder. The server checks the step and saves the round's
+    // mark (Trip Settings `roundsFinal`) itself. "finish" is what app builds before 2027-01-01 send.
+    if (body.action === "end" || body.action === "finish" || body.action === "reopen") {
       const view = await getGolfTripForProfile(tripId, current);
       if (view.status !== "ok") return NextResponse.json({ ok: false, error: "Trip not found." }, { status: 404 });
-      if (!(await canEditTripSetup(tripId, view.viewer))) return NextResponse.json({ ok: false, error: "Only the organizer can finish a round." }, { status: 403 });
+      if (!(await canEditTripSetup(tripId, view.viewer))) return NextResponse.json({ ok: false, error: "Only the organizer can end or reopen a round." }, { status: 403 });
       const setup = await loadSavedTripSetup(view.trip);
-      if (!setup.available || !roundStamped(setup.values as Record<string, unknown>, setup.basis, round)) return NextResponse.json({ ok: false, error: "That didn't save. Try again." }, { status: 409 });
-      const queue = await loadFinishQueue(view.trip, setup);
-      if (!queue) return NextResponse.json({ ok: false, error: "Couldn't reach the round. Try again." }, { status: 503 });
-      // A card still out closes as it stands, the way End Round Early always has.
-      const waiting = queue.find((item) => item.roundNumber === round);
-      const cardsOut = (waiting?.waiting.length ?? 0) > 0;
-      // The organizer was told "all cards are in" but one is out after all (reopened for a correction, say): nothing
-      // closes behind their back. They look again and get the warning that names who is out.
-      if (cardsOut && (setup.values as { endedEarly?: Record<string, boolean> }).endedEarly?.[waiting!.slotKey] !== true) {
-        return NextResponse.json({ ok: false, error: "A card is still out. Pull down to refresh, then finish the round again." }, { status: 409 });
+      const flow = setup.available ? await loadTripFlow(view.trip, setup) : null;
+      if (!flow) return NextResponse.json({ ok: false, error: "Couldn't reach the round. Try again." }, { status: 503 });
+      const at = flowRound(flow, round);
+      if (!at) return NextResponse.json({ ok: false, error: "Round not found." }, { status: 404 });
+      const saved = ((setup.values as Record<string, unknown>).roundsFinal ?? {}) as Record<string, boolean>;
+      if (body.action === "reopen") {
+        if (!at.round.ended && saved[at.round.slotKey] !== true) return NextResponse.json({ ok: true });
+        if (at.round.ended && !at.round.reopen.allowed) return NextResponse.json({ ok: false, error: at.round.reopen.why ?? "That round can't be reopened." }, { status: 409 });
+        const problem = await saveCompMarks(view.trip, me, setup, { roundsFinal: { ...saved, [at.round.slotKey]: false } });
+        if (problem) return NextResponse.json({ ok: false, error: problem }, { status: 409 });
+        refreshPredictOddsAfter(tripId, async () => view, true);
+        return NextResponse.json({ ok: true });
       }
-      if (cardsOut) {
-        const { error } = await endTripRoundEarly(me, tripId, round);
-        if (error) { const f = scoringFailure(error); return NextResponse.json({ ok: false, error: f.error }, { status: f.status }); }
-        pushRoundEndedEarly(tripId, round); // each group hears it is done; the last one announces the round
-      }
+      if (at.round.ended) return NextResponse.json({ ok: true, closedCards: false }); // pressed twice
+      if (!at.round.turnedOn) return NextResponse.json({ ok: false, error: `Round ${round} has not been turned on.` }, { status: 409 });
+      if (!at.round.end.allowed) return NextResponse.json({ ok: false, error: at.round.end.why ?? `Round ${round} can't end yet.` }, { status: 409 });
+      const problem = await saveCompMarks(view.trip, me, setup, { roundsFinal: { ...saved, [at.round.slotKey]: true } });
+      if (problem) return NextResponse.json({ ok: false, error: problem }, { status: 409 });
       pushRoundFinished(tripId, round); // "Round N is final", once
       pushIslands(tripId);
       refreshPredictOddsAfter(tripId, async () => view, true); // Predict pays what this finishes
-      return NextResponse.json({ ok: true, closedCards: cardsOut });
+      return NextResponse.json({ ok: true, closedCards: false });
     }
     return NextResponse.json({ ok: false, error: "Invalid request." }, { status: 400 });
   } catch (error) {
@@ -97,8 +102,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ trip
     const setup = await loadSavedTripSetup(view.trip);
     const board = setup.available ? await loadFinishBoard(view.trip, setup) : { rounds: [], comp: null };
     if (!board) return NextResponse.json({ ok: false, error: "Couldn't reach the rounds. Try again." }, { status: 503, headers });
+    // `flow` (owner 2027-01-01, lib/platform/tripFlow.ts): the whole timeline Trip Control draws: the trip comp, each
+    // golf day and its rounds, every step with "allowed, and if not why", and each round's players (submitted / live /
+    // not started). null = it couldn't be worked out; `rounds` and `comp` stay for app builds before it.
+    const flow = setup.available ? await loadTripFlow(view.trip, setup, current.profile.profileId).catch(() => null) : null;
     // `comp`: where the trip competition stands (Start Trip Comp / End Trip Comp, owner 2026-12-31).
-    return NextResponse.json({ ok: true, rounds: board.rounds, comp: board.comp }, { headers });
+    return NextResponse.json({ ok: true, rounds: board.rounds, comp: board.comp, flow }, { headers });
   } catch (error) {
     console.error("Finish queue failed:", error instanceof Error ? error.message : error);
     return NextResponse.json({ ok: false, error: "Couldn't reach the rounds. Try again." }, { status: 503, headers });

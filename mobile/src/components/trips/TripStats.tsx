@@ -53,7 +53,7 @@ export function TripStats({ stats: given, changes = [], spectator = false }: { s
     <Pressable key={key} accessibilityRole={total ? "text" : "button"} accessibilityState={total ? undefined : { expanded: openPlayer === key }} disabled={total}
       onPress={() => setOpenPlayer(openPlayer === key ? null : key)} style={[styles.tr, total && styles.totalRow]}>
       <Text style={[styles.th, total && { color: colors.goldBright }]} numberOfLines={1}>{name}</Text>
-      {(s && s.rounds > 0 ? [String(s.rounds), one(s.scoringAvg), one(s.puttsAvg), show(s.fairwayPct, "%"), show(s.greenPct, "%")] : ["0", "—", "—", "—", "—"]).map((cell, i) => <Text key={i} style={styles.td}>{cell}</Text>)}
+      {(s && s.rounds > 0 ? [String(s.rounds), one(s.scoringAvg), one(s.puttsAvg), show(s.fairwayPct, "%"), show(s.greenPct, "%")] : ["\u2014", "—", "—", "—", "—"]).map((cell, i) => <Text key={i} style={styles.td}>{cell}</Text>)}
     </Pressable>
   );
   const roundsOf = (id: string) => rounds.filter((r) => r.profileId === id).map((r, i) => {
@@ -112,33 +112,35 @@ function CourseView({ rounds, nameOf }: { rounds: TripRound[]; nameOf: (id: stri
     ...(c.worstRound ? [{ label: "Toughest round", main: `${c.worstRound.total} (${toPar(c.worstRound.toPar, 0)})`, sub: `${first(c.worstRound.name)}  ${shortCourse(c.worstRound.course)}`, hard: true,
       detail: { kind: "round" as const, title: "Toughest round", index: c.worstRound.index } }] : []),
   ];
+  const labels = ["Hardest hole", "Easiest hole", "Most birdies", "Most bogeys", "Hardest stretch", "Easiest stretch", "Best round", "Toughest round"];
   // Every hole's colors (website GolfTripStats.module.css .mix).
   const t = c.totals, mix = [["Eagles+", t.eagles, "#e7c76a"], ["Birdies", t.birdies, "#8fd0a5"], ["Pars", t.pars, "rgba(251,248,241,0.55)"], ["Bogeys", t.bogeys, "#e0a17a"], ["Doubles+", t.doubles, "#d0606a"]] as const;
   const totalHoles = mix.reduce((a, [, n]) => a + n, 0);
   return <View>
-    {c.courses.length > 0 && <>
+    <>
       <Text style={[styles.heading, { marginTop: 0 }]}>Courses  Hardest First</Text>
       <View style={{ gap: 2 }}>
         {c.courses.map((course, i) => <View key={course.course} style={[styles.ranked, i % 2 === 0 && styles.stripe]}><Text style={styles.rank}>{i + 1}</Text><Text style={styles.rankName} numberOfLines={1}>{courseDisplayName(course.course)}</Text><Text style={styles.rankValue}>{toPar(course.avgToPar, 1)}</Text></View>)}
       </View>
-    </>}
+      {c.courses.length === 0 && <Text style={styles.muted}>{"\u2014"}</Text>}
+    </>
     {/* Standout tiles: a red edge for the hard ones, green for the easy ones. */}
     <View style={styles.tiles}>
-      {tiles.map((tile) => <Pressable key={tile.label} accessibilityRole="button" onPress={() => setOpen(tile.detail)}
+      {labels.map((label) => { const tile = tiles.find((item) => item.label === label); return tile ? <Pressable key={tile.label} accessibilityRole="button" onPress={() => setOpen(tile.detail)}
         style={({ pressed }) => [styles.tile, { borderLeftColor: tile.hard ? HARD : EASY }, pressed && { opacity: 0.7 }]}>
         <Text style={styles.tileLabel}>{tile.label}</Text>
         <Text style={styles.tileMain}>{tile.main}</Text>
         <Text style={styles.tileSub} numberOfLines={1}>{tile.sub}</Text>
-      </Pressable>)}
+      </Pressable> : <View key={label} style={styles.tile}><Text style={styles.tileLabel}>{label}</Text><Text style={styles.tileMain}>{"\u2014"}</Text><Text style={styles.tileSub}>{"\u2014"}</Text></View>; })}
     </View>
     {open && <TripStatDetail detail={open} rounds={rounds} nameOf={nameOf} onClose={() => setOpen(null)} />}
     <Text style={styles.heading}>By par</Text>
     <View style={styles.parRow}>{c.byPar.map((p) => <View key={p.par} style={styles.parTile}><Text style={styles.parLabel}>Par {p.par}s</Text><Text style={styles.parValue}>{p.avgToPar === null ? "—" : toPar(p.avgToPar)}</Text></View>)}</View>
-    {totalHoles > 0 && <>
+    <>
       <Text style={styles.heading}>Every hole</Text>
-      <View style={styles.mix} accessibilityLabel={mix.map(([l, n]) => `${l} ${n}`).join(", ")}>{mix.map(([l, n, color]) => n > 0 && <View key={l} style={{ flexGrow: n, minWidth: 3, backgroundColor: color }} />)}</View>
-      <View style={styles.legend}>{mix.map(([l, n, color]) => <View key={l} style={styles.legendItem}><View style={[styles.dot, { backgroundColor: color }]} /><Text style={styles.legendText}>{l} <Text style={styles.legendNum}>{n}</Text></Text></View>)}</View>
-    </>}
+      {totalHoles > 0 && <View style={styles.mix} accessibilityLabel={mix.map(([l, n]) => `${l} ${n}`).join(", ")}>{mix.map(([l, n, color]) => n > 0 && <View key={l} style={{ flexGrow: n, minWidth: 3, backgroundColor: color }} />)}</View>
+      <View style={styles.legend}>{mix.map(([l, n, color]) => <View key={l} style={styles.legendItem}><View style={[styles.dot, { backgroundColor: color }]} /><Text style={styles.legendText}>{l} <Text style={styles.legendNum}>{totalHoles ? n : "\u2014"}</Text></Text></View>)}</View>
+    </>
   </View>;
 }
 
@@ -153,7 +155,9 @@ function IndividualView({ rounds, nameOf }: { rounds: TripRound[]; nameOf: (id: 
     <BestWorst name="—" shown="—" edge={EASY} /><BestWorst name="—" shown="—" edge={HARD} />
   </View></View>)}</View>;
   return <View style={{ gap: 4 }}>
-    {list.map((s) => {
+    {PLAYER_STAT_DEFS.map((def) => {
+      const s = list.find((item) => item.id === def.id);
+      if (!s) return <View key={def.id} style={styles.leader}><View style={styles.leaderHead}><Text style={[styles.leaderLabel, { flex: 1.1 }]} numberOfLines={1}>{def.label}</Text><BestWorst name={"\u2014"} shown={"\u2014"} edge={EASY} /><BestWorst name={"\u2014"} shown={"\u2014"} edge={HARD} /></View></View>;
       const best = s.ranking[0], worst = s.ranking.at(-1)!, expanded = open === s.id;
       return <View key={s.id} style={styles.leader}>
         {/* Website .leaderHead: the stat, then best (green edge) and worst (red edge) pills. */}

@@ -10,6 +10,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { LinearGradient } from "expo-linear-gradient";
+import { SymbolView } from "expo-symbols";
 import { GlassBacking, useGlass } from "~/components/Glass.tsx";
 import { GlassSegments } from "./GlassSegments.tsx";
 import type { Market, TeamStrokesSetup, TripMatch } from "@/lib/platform/predictBets";
@@ -74,7 +75,7 @@ type Slot = GolfTripSection | "Predict";
  * Everything is worked out by the website's shared lib/ code. Match details, player and team cards: slice 1b; Games,
  * Stats and Predict (Predict's wallet on the account): slice 2.
  */
-export function TripGolf({ tripName, match: source, schedule, structure, viewerName, roundLive, playerStats, predict, games, notice, spectator = false, watching = false, tripStats, setup, basis, sample = false, onMatchSelection, selectionRounds, predictMatches, predictTeamStrokes, countingRounds, openBet, teams = null, manager = false, bottomPad = 0 }: {
+export function TripGolf({ tripName, match: source, schedule, structure, viewerName, roundLive, playerStats, predict, games, notice, spectator = false, watching = false, tripStats, setup, basis, sample = false, onMatchSelection, selectionRounds, predictMatches, predictTeamStrokes, countingRounds, openBet, teams = null, manager = false, onCompSettings, bottomPad = 0 }: {
   /** Room under the last box for the tucked scorecard bar: the list itself runs to the bottom of the screen (owner 2026-12-31). */ bottomPad?: number;
   /** The trip's name (Predict's bet screen names a whole-trip bet by it). */
   tripName?: string;
@@ -86,6 +87,8 @@ export function TripGolf({ tripName, match: source, schedule, structure, viewerN
   openBet?: { key: string; outcome: number } | null;
   match: GolfMatchPreview; schedule: GolfTripDraft; structure: CompetitionStructure; viewerName: string | null; roundLive: boolean;
   /** Organizer or co-organizer: can clear a wrong Longest Drive / Closest to the Pin distance on Games. */ manager?: boolean;
+  /** Organizer or co-organizer (owner 2026-12-31): the gear by the round's course and format opens the competition settings. */
+  onCompSettings?: () => void;
   playerStats: boolean; predict: { on: boolean; off: string[] }; games: TripGamesContext | null;
   /** A real trip's matches by round, for Predict's match bets (savedTripMatchesByName). */
   predictMatches?: Record<number, TripMatch[]> | null;
@@ -121,7 +124,7 @@ export function TripGolf({ tripName, match: source, schedule, structure, viewerN
   const noComp = !structure.individual && !structure.team;
   const teamOnly = structure.team && !structure.individual;
   const both = structure.individual && structure.team;
-  const sections = golfSections(structure, playerStats || spectator).filter((s) => !(teamOnly && s.id === "Overview") && !(spectator && s.id === "Games")).map((s) => s.id === "Competition" || (watching && s.id === "Overview") ? { ...s, label: "Board" } : s);
+  const sections = golfSections(structure, true).filter((s) => !(teamOnly && s.id === "Overview") && !(spectator && s.id === "Games")).map((s) => s.id === "Competition" || (watching && s.id === "Overview") ? { ...s, label: "Board" } : s);
   const slots: { id: Slot; label: string }[] = [...sections, ...(predictOn && !noComp ? [{ id: "Predict" as const, label: "Predict" }] : [])];
   const pillTabs = slots.filter(({ id }) => !(both && id === "Competition"));
   // Which section is open (Board / Games / Stats / Predict) and, on Board, which leaderboard (Team or Indi) are kept apart:
@@ -198,6 +201,8 @@ export function TripGolf({ tripName, match: source, schedule, structure, viewerN
   const teamStrokes = useTeamStrokes(strokesWin && !engineStrokes && !sample && games ? games.tripId : null);
   // Pairs (owner 2026-12-08): a pairs leaderboard (match play points or score) instead of the 2-team box and matches.
   const isPairs = (setup?.localCompetitionType as { team?: string | null } | undefined)?.team === "Pairs";
+  // The organizer's (and co-organizers') way into the competition settings from the team board (owner 2026-12-31).
+  const compGear = manager && !!onCompSettings && !sample;
   const pairs = usePairsStandings(isPairs && !sample && games ? games.tripId : null);
   // Pairs Matches (owner 2026-12-16): pairs aren't teams, so both sides of a match box are our neutral gold.
   const pairsPaint = useMemo((): [TeamPaint, TeamPaint] => { const gold = teamPaint(undefined)[0]; return [gold, gold]; }, []);
@@ -238,8 +243,14 @@ export function TripGolf({ tripName, match: source, schedule, structure, viewerN
           <GlassSegments bare fit corner={radius.control} label="Rounds" style={styles.roundRow} value={String(match.round)} onPress={(id) => setChosenRound(Number(id))}
             items={rounds.map((r) => ({ id: String(r.number), text: `Round ${r.number}` }))} />
         </ScrollView>
-        <Text style={styles.roundCourse}>{courseDisplayName(schedule[`round${match.round}Course`] || match.course) || "Course TBD"}</Text>
-        <Text style={styles.roundFormat}>{teamFormatOf(match.round) || schedule[`round${match.round}Format`] || match.format || "Format not set"}</Text>
+        {/* The course and format stay centred; the organizer's gear sits at the right edge and moves nothing (owner 2026-12-31). */}
+        <View style={styles.roundInfo}>
+          <Text style={[styles.roundCourse, compGear && styles.roundInfoWithGear]} numberOfLines={1}>{courseDisplayName(schedule[`round${match.round}Course`] || match.course) || "Course TBD"}</Text>
+          <Text style={styles.roundFormat}>{teamFormatOf(match.round) || schedule[`round${match.round}Format`] || match.format || "Format not set"}</Text>
+          {compGear && <Pressable accessibilityRole="button" accessibilityLabel="Competition settings" onPress={onCompSettings} hitSlop={8} style={styles.roundGear}>
+            <SymbolView name="gearshape.fill" size={20} tintColor={colors.tripGold} />
+          </Pressable>}
+        </View>
       </View>}
 
       {active === "Overview" && !noComp && !teamOnly && sharedBall && <View style={styles.notice} accessibilityRole="summary">
@@ -1037,6 +1048,10 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   pairsGroupHead: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: colors.boardGold },
   pairsGroupRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   roundCourse: { marginTop: 6, fontFamily: fonts.semibold, fontSize: 15, color: colors.cream, textAlign: "center", paddingHorizontal: gutter },
+  // The course and format lines, with room at the right edge for the organizer's gear (it never moves the text).
+  roundInfo: { alignSelf: "stretch", alignItems: "center", gap: 2 },
+  roundInfoWithGear: { paddingHorizontal: gutter + 40 },
+  roundGear: { position: "absolute", right: gutter - 8, top: 6, width: 36, height: 36, alignItems: "center", justifyContent: "center" },
   roundFormat: { fontFamily: fonts.regular, fontSize: 13, color: colors.avatarGold },
   notice: { marginHorizontal: gutter, marginTop: 12, padding: 12, borderRadius: radius.control, backgroundColor: colors.inviteFill, borderWidth: 1, borderColor: colors.avatarRing },
   noticeTitle: { fontFamily: fonts.bold, fontSize: 15, color: colors.cream },

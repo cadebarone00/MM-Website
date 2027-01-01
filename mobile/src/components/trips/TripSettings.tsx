@@ -62,7 +62,8 @@ import * as Haptics from "expo-haptics";
 import { showToast } from "~/components/Toast.tsx";
 
 type Member = SavedGolfTrip["members"][number];
-const APP_SECTIONS = ["General", "Competition", "Scorecards"] as const;
+// "Trip Control" (owner 2026-12-31; it was "Scorecards"): the full controls for the trip competition and its rounds.
+const APP_SECTIONS = ["General", "Competition", "Trip Control"] as const;
 // Competition tab (owner 2026-11-30): Overview = Individual Comp + Team Comp boxes side by side; Specific = these rows.
 const EDITORS = ["Games", "Individual Competition", "Golf Schedule and Competition", "Teams", "Skins", "Match Selection"] as const;
 // Balata Live is its own General row in the app, organizer only, right under Players (owner 2026-12-06). The website keeps its shared list.
@@ -82,7 +83,8 @@ const setOf = (value: unknown): string[] => Array.isArray(value) ? value.filter(
  * trip's corrections), Predict, Delete Trip. (Golf Schedule lives in the trip's ☰ menu, owner 2026-11-30.) Games, competitions, Skins, Match Selection and History come in
  * slices 2-3. Organizer-only changes; players see read only.
  */
-export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, scoring, onClose, onChanged, onLeft, startPage, onOpenSelection, runsTrip = false, teamsArea, canEditSchedule = false }: {
+export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, scoring, onClose, onChanged, onLeft, startPage, onOpenSelection, runsTrip = false, teamsArea, canEditSchedule = false, controlRound = null }: {
+  /** With startPage "Trip Control": open this round's page there straight away (Golf Schedule's link, owner 2026-12-31). */ controlRound?: string | null;
   /** Organizer or co-organizer: General shows Golf Schedule, and its page can be changed (owner 2026-12-31). */ canEditSchedule?: boolean;
   /** Team Selection (owner 2026-12-31): Trip Home's Teams area, built by the trip page from the same data Home shows. */
   teamsArea?: React.ReactNode;
@@ -92,7 +94,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
   onClose: () => void; onChanged: () => void; onLeft: () => void;
   /** Open straight on one page (Golf Schedule's competition Edit → "Team Competition" / "Individual Competition"). */
   /** "Competition" = the home page on its Competition tab (a round's Competition Settings button, owner 2026-12-31). */
-  startPage?: "Competition" | "Golf Schedule" | "Golf Schedule and Competition" | "Individual Competition" | "Match Selection" | "Teams";
+  startPage?: "Competition" | "Golf Schedule" | "Golf Schedule and Competition" | "Individual Competition" | "Match Selection" | "Teams" | /** The Trip Control tab (Home's settings wheel opens it). */ "Trip Control";
   /** Match Selection boxes: save, close Settings and open this round's Selection Room (a Manual box's "Make selections"). */
   onOpenSelection?: (roundKey: string) => void;
   invite: ReturnType<typeof useInviteLink>;
@@ -100,10 +102,12 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
-  const [page, setPage] = useState<Page>(startPage && startPage !== "Competition" ? startPage : "home");
+  const [page, setPage] = useState<Page>(startPage && startPage !== "Competition" && startPage !== "Trip Control" ? startPage : "home");
   const organizer = viewer.isOrganizer;
+  // Owner 2026-12-31: co-organizers get the Competition tab too (General and Competition; Scorecards stays the organizer's).
+  const runs = organizer || canEditSchedule;
   // Owner 2026-11-30: nothing in Settings saves until the organizer taps Save (top right). Leaving with unsaved changes asks first.
-  const setup = useTripSetup(trip.trip.id, setupValues, { manualSave: organizer });
+  const setup = useTripSetup(trip.trip.id, setupValues, { manualSave: runs });
   const savedDetails = { name: trip.trip.name, destination: trip.trip.destination ?? "" };
   const [details, setDetails] = useState(savedDetails);
   const [detailsBase, setDetailsBase] = useState(savedDetails);
@@ -134,7 +138,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
   const editionDirty = editionBase !== null && editionBase.editable && edition.trim() !== editionBase.value;
   const detailsDirty = details.name !== detailsBase.name || details.destination !== detailsBase.destination;
   const inviteDirty = invitePermission !== null && inviteBase !== null && invitePermission !== inviteBase;
-  const dirty = organizer && (setup.dirty || detailsDirty || inviteDirty || editionDirty);
+  const dirty = runs && (setup.dirty || (organizer && (detailsDirty || inviteDirty || editionDirty)));
   const [saving, setSaving] = useState(false);
   // Team Selection's teams area saves each move itself (the trip page then re-reads the trip): read the saved settings
   // again so this page's own controls never work from teams that are out of date.
@@ -152,7 +156,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
   const back = () => { setFromTrip(false); setPage("home"); };
   const title = typeof page === "string" ? (page === "home" ? "Trip Settings" : page === "Golf Schedule and Competition" ? "Golf Schedule" : page) : page.later;
   const [draftSwitchConfirmed, setDraftSwitchConfirmed] = useState(false);
-  const editorProps = { values: setup.values, write: setup.write, writeMany: setup.writeMany, saveWith: setup.saveWith, saveProblem: setup.lastProblem, basis, trip, readOnly: !organizer, scoring, onReload: onChanged, onDraftSwitchConfirmed: setDraftSwitchConfirmed };
+  const editorProps = { values: setup.values, write: setup.write, writeMany: setup.writeMany, saveWith: setup.saveWith, saveProblem: setup.lastProblem, basis, trip, readOnly: !runs, scoring, onReload: onChanged, onDraftSwitchConfirmed: setDraftSwitchConfirmed };
 
   const openCard = (name: string) => {
       if (name === "Trip Tutorials") { clearSeen(TIPS_SEEN_KEY, viewer.profileId, tipsStore); showToast("Tips are back. They'll show the next time you open the trip page."); return; }
@@ -161,7 +165,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
   };
   // Organizers get General · Competition · Scorecards tabs; players get a Trip Settings heading and the General rows.
   // History + Delete Trip remain at the bottom of General. (The website keeps its shared lists.)
-  const [section, setSection] = useState<(typeof APP_SECTIONS)[number]>(startPage && startPage !== "Golf Schedule" ? "Competition" : "General");
+  const [section, setSection] = useState<(typeof APP_SECTIONS)[number]>(startPage === "Trip Control" ? "Trip Control" : startPage && startPage !== "Golf Schedule" ? "Competition" : "General");
   const lct = setup.values.localCompetitionType as { individual?: unknown; team?: unknown } | undefined;
   // Team and Indi can be independently enabled, so keep their controls visible even when both are off.
   const compOn = competitionIsOn(setup.values);
@@ -231,10 +235,10 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
     ]);
   };
   const failed = !!detailsError || !!setup.status?.failed;
-  const statusText = detailsError || (setup.status?.failed ? setup.status.text : saving ? "Saving…" : dirty ? "Unsaved changes. Tap Save to keep them." : "");
+  const statusText = detailsError || (setup.status?.failed ? setup.status.text : saving ? "Saving…" : "");
   // The same Save as Edit profile (owner 2026-11-30): gold text, dim until something changes.
   // Owner 2026-12-31: no centered "Saved" line; the pill itself says Saved, greyed out, when there is nothing left to save.
-  const saveButton = organizer ? <View style={styles.saveAttentionWrap}>
+  const saveButton = runs ? <View style={styles.saveAttentionWrap}>
     <SaveButton onPress={() => void saveAll()} disabled={!dirty} saving={saving} label={dirty ? "Save" : "Saved"} glass />
     {failed && <View accessibilityLabel="Settings save needs attention" style={styles.attentionBadge}><Text style={styles.attentionBadgeText}>!</Text></View>}
   </View> : undefined;
@@ -272,10 +276,10 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
               </KeyboardAvoidingView>
             </Modal>}
             {/* Organizer (owner 2026-12-16): the share box sits as far above the section slider (16) as the slider sits above what's under it; the slider doesn't move. */}
-            <View style={organizer && styles.tripShareLowered}><TripShareBoxes trip={trip} invite={invite} canInvite={organizer || invitePermission === true} /></View>
-            {organizer ? <GlassSegments items={APP_SECTIONS.map((name) => ({ id: name, text: name }))} value={section}
+            <View style={runs && styles.tripShareLowered}><TripShareBoxes trip={trip} invite={invite} canInvite={organizer || invitePermission === true} /></View>
+            {runs ? <GlassSegments items={APP_SECTIONS.map((name) => ({ id: name, text: name }))} value={section}
               onPress={setSection} label="Settings sections" style={styles.tabs} /> : <Text style={styles.playerSettingsTitle}>Trip Settings</Text>}
-            {(!organizer || section === "General") && <>
+            {(!runs || section === "General") && <>
               {(() => {
                 const names = [...APP_GENERAL_CARDS.filter((name) => name !== "General Settings" && name !== "Show tips again"), ...(organizer ? ["Player Scoring"] : []), "Trip Tutorials", ...(viewer.isOwner === true ? ["Penalty Area"] : [])]
                   .filter((name) => name !== "Watch the Golf Trips tour" && (organizer || canEditSchedule || name !== "Golf Schedule"));
@@ -287,11 +291,11 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
                 </Pressable>)}</View>;
               })()}
             </>}
-            {organizer && section === "Competition" && <View style={styles.competitionDestinations}>
+            {runs && section === "Competition" && <View style={styles.competitionDestinations}>
               <CompetitionTypeTile kind="team" active={!!lct?.team} onToggle={(value) => slideCompetitionType("team", value)} onOpen={() => setPage("Team Settings")} />
               <CompetitionTypeTile kind="individual" active={!!lct?.individual} onToggle={(value) => slideCompetitionType("individual", value)} onOpen={() => setPage("Indi Settings")} />
             </View>}
-            {organizer && section === "Competition" && compOn && <>
+            {runs && section === "Competition" && compOn && <>
               <View style={styles.settingsGroup}>
                 {["Match Selection", "Team Selection", "Skins", "Predict"].map((name) => {
                   const pageName = name === "Team Selection" ? "Teams" : name;
@@ -302,25 +306,27 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
                 })}
               </View>
             </>}
-            {organizer && section === "Competition" && <Pressable accessibilityRole="button" onPress={restoreDefaults}
+            {runs && section === "Competition" && <Pressable accessibilityRole="button" onPress={restoreDefaults}
               style={({ pressed }) => [styles.restoreGlass, pressed && { opacity: 0.78 }]}>
               <GlassBacking radius={radius.control} tint={glassGoldTint} />
               <Text style={styles.restoreGlassText}>Restore to default</Text>
             </Pressable>}
-            {organizer && section === "Scorecards" && <TripScorecards tripId={trip.trip.id} values={setup.values} basis={basis} members={trip.members}
+            {runs && section === "Trip Control" && <TripScorecards viewer={{ profileId: viewer.profileId, isOrganizer: viewer.isOrganizer }} onChanged={onChanged} trip={trip} scoring={scoring ?? null} saveWith={setup.saveWith} saveProblem={setup.lastProblem} startKey={controlRound}
+              onOpenSelection={onOpenSelection} tripId={trip.trip.id} values={setup.values} basis={basis} members={trip.members}
               competitive={!!(lct && (lct.individual || lct.team))} />}
           </>}
           {page === "Games" && <Games {...editorProps} />}
           {page === "Individual Competition" && <Competition {...editorProps} kind="individual" />}
           {page === "Team Settings" && <Competition {...editorProps} kind="team" />}
           {page === "Indi Settings" && <Competition {...editorProps} kind="individual" />}
-          {(page === "Golf Schedule and Competition" || page === "Golf Schedule") && <ScheduleCompetition {...editorProps} readOnly={!organizer && !canEditSchedule} onCompSettings={organizer ? () => { setPage("home"); setSection("Competition"); } : undefined} />}
+          {(page === "Golf Schedule and Competition" || page === "Golf Schedule") && <ScheduleCompetition {...editorProps} readOnly={!runs} onCompSettings={runs ? () => { setPage("home"); setSection("Competition"); } : undefined} />}
           {page === "Teams" && <TeamsEditor {...editorProps} teamsArea={teamsArea} />}
           {page === "Skins" && <Skins {...editorProps} />}
           {/* Pairs (owner 2026-12-08): pair-vs-pair matchups set by the organizer or drawn at random. */}
           {page === "Match Selection" && (setup.values.localCompetitionType as { team?: string | null } | undefined)?.team === "Pairs"
             ? <PairsMatchups {...editorProps} />
-            : page === "Match Selection" && <MatchSelection {...editorProps} readOnly={!organizer && !runsTrip} onOpenRoom={onOpenSelection ? setOpenRoom : undefined} />}
+            : page === "Match Selection" && <MatchSelection {...editorProps} readOnly={!organizer && !runsTrip} onOpenRoom={onOpenSelection ? setOpenRoom : undefined}
+              onReopened={() => { void refreshSetup(); onChanged?.(); }} />}
           {page === "Players" && <><PlayerAmountSetting values={setup.values} write={setup.write} trip={trip} readOnly={!organizer} /><Players scoring={scoring} basis={basis} trip={trip} viewer={viewer} values={setup.values} writeMany={setup.writeMany} saveWith={setup.saveWith} onChanged={onChanged} onLeft={onLeft} invitePermission={organizer ? { value: invitePermission, onChange: setInvitePermission } : undefined} /></>}
           {page === "Balata Live" && <BalataLiveSettings trip={trip} onChanged={onChanged} canEdit={organizer} />}
           {page === "Notifications" && <Note text="Push notifications aren't in the new app yet. Trip news shows in the trip's Feed, and the current Balata app still sends reminders." />}
@@ -330,7 +336,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
           {page === "Penalty Area" && viewer.isOwner === true && <PenaltyArea trip={trip} profileId={viewer.profileId} onLeft={onLeft} onChanged={onChanged} />}
           {typeof page === "object" && <Note text={`${page.later} comes to the app in the next part of Golf Trips 2g. Until then, change it on the website's Trip Settings (or the current Balata app).`} />}
         </TeamDragScrollView></TeamDragArea></TripSettingsDetailContext.Provider>}
-        {page === "home" && (!organizer || section === "General") && <View style={styles.bottomButtons}>
+        {page === "home" && (!runs || section === "General") && <View style={styles.bottomButtons}>
           {/* Owner 2026-12-23: the bottom two are Archive (every year of this trip) and Records; Delete Trip moved into the General list. */}
           <Pressable accessibilityRole="button" onPress={() => setPage("Archive")} style={({ pressed }) => [styles.bottomButton, pressed && { opacity: 0.8 }]}><Text style={styles.bottomText}>Archive</Text></Pressable>
           <RecordsButton tripId={trip.trip.id} />

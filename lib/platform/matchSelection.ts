@@ -35,7 +35,9 @@ export type SelectionState = {
 };
 /** Each team's players (profile ids). */
 export type SelectionRosters = [string[], string[]];
-export type SelectionViewer = { profileId: string; isOrganizer: boolean; captainOf: Side | null; team: Side | null };
+export type SelectionViewer = { profileId: string; isOrganizer: boolean; captainOf: Side | null; team: Side | null;
+  /** The organizer or a co-organizer (owner 2026-12-31): may confirm a selection, reopen a confirmed one and move players in a reopened one. */
+  manager?: boolean };
 export type SelectionAction =
   | { action: "start" }
   | { action: "reset" }
@@ -262,6 +264,8 @@ export type MatchSelectionResponse = {
   captains: [string | null, string | null];
   teamNames: [string, string];
   started: boolean; completed: boolean; confirmed: boolean;
+  /** Boxes only (owner 2026-12-31): reopened and not confirmed again yet. It is set by hand until then (round.type is "Manual"). */
+  reopened?: boolean;
   deadline: string | null;
   locked: [boolean, boolean];
   spots: VisibleSpot[];

@@ -10,7 +10,7 @@ import { AppleStepper } from "~/components/AppleStepper.tsx";
 import { useEffect, useRef, useState } from "react";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { SymbolView } from "expo-symbols";
-import { Alert, Animated, Easing, Pressable, StyleSheet, Switch, TextInput, useWindowDimensions, View } from "react-native";
+import { Alert, Animated, Easing, Platform, Pressable, StyleSheet, Switch, TextInput, useWindowDimensions, View } from "react-native";
 import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
@@ -64,7 +64,31 @@ const timeLabel = (t: string) => { const [h, m] = t.split(":").map(Number); retu
 const NAME_LINE = 44;
 const bump = (t: string) => { const [h, m] = t.split(":").map(Number); const total = (h * 60 + m + 10) % (24 * 60); return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`; };
 
-export function TripRoundScreen({ tripId, slot, values, basis, writeMany, competitive, players, scoring, onClose, onSaved, onEditCompetition, saveWith, tripInfo, rundownFor, groupNames, readOnly = false, onCompSettings, saveProblem }: {
+/**
+ * One tab of the round page. "course" / "tees" / "comp" are this page's own; any other id is drawn by whoever opened the
+ * page (`node`). Owner 2026-12-31: Golf Schedule opens it with the Course tab only (setting the course up), and Trip
+ * Settings → Trip Control opens it with Round · Tee Times · Comp · Matches · Scorecards (running the round), so a tee
+ * time or a format is changed in one place only.
+ */
+export type RoundTab = { id: string; label: string; node?: React.ReactNode };
+const OWN_TABS: RoundTab[] = [{ id: "course", label: "Course" }, { id: "tees", label: "Tee Times" }, { id: "comp", label: "Comp" }];
+
+export function TripRoundScreen({ tripId, slot, values, basis, writeMany, competitive, players, scoring, onClose, onSaved, onEditCompetition, saveWith, tripInfo, rundownFor, groupNames, readOnly = false, onCompSettings, saveProblem, tabs = OWN_TABS, controlLink, title, aboveTabs, onPlayerCard, teesTop, teesBottom, previewAttesting, attesting }: {
+  /** The tabs to show, in order (default: Course · Tee Times · Comp). */ tabs?: RoundTab[];
+  /** Golf Schedule: under the Course tab, a button to this round's page in Trip Control (tee times, comp, matches, scorecards). */ controlLink?: () => void;
+  /** The heading in place of "ROUND n SETUP" (Trip Control: "ROUND n"). */ title?: string;
+  /** Drawn at the top of the Tee Times tab, above the groups (Trip Control: the round's Scoring Type). */ teesTop?: React.ReactNode;
+  /** Drawn at the bottom of the Tee Times tab, under the groups. */ teesBottom?: React.ReactNode;
+  /**
+   * Trip Control, an Attesting round (owner 2027-01-01): an "Att." column between the names box and the Scorecard
+   * buttons. Each player's gold number is the row number, in the same group, of the player they attest for (keep score
+   * for). Tapping a row says who attests for who. `pairs` is by player name; `onChange` (the organizer) opens the editor.
+   */
+  attesting?: { pairs: Record<string, { attests: string | null; by: string | null }>; onChange?: () => void } | null;
+  /** An Attesting round (owner 2027-01-01): the Round Preview shows the Marking For card players get on Start Round.
+   *  `marking` = who (the real player when the pairs are made, else a stand-in); `me` = the name on My Card. */ previewAttesting?: { me?: string | null; marking: string } | null;
+  /** Drawn between the round's card and the tabs (Trip Control: Turn On / End Round and the round's settings wheel). */ aboveTabs?: React.ReactNode;
+  /** Trip Control: a Scorecard button to the right of each player's name on Tee Times (outside the names box); opens that player's card. */ onPlayerCard?: (name: string) => void;
   /** Why the last save was refused, in the server's words (useTripSetup's lastProblem); null = not reached / unknown. */ saveProblem?: () => string | null;
   /** Organizer: the Comp tab's Competition Settings button (to Trip Settings → Competition). Missing = no button (players). */ onCompSettings?: () => void;
   /** ☰ Golf Schedule for players (owner 2026-12-31): the same page with nothing changeable. */ readOnly?: boolean;
@@ -290,15 +314,24 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
   }
 
   const [sheet, setSheet] = useState<"date" | "tees" | "holes" | "scorecard" | null>(null);
+  /** The group whose tee time picker is up (owner 2026-12-31); null = none. */
+  const [timeFor, setTimeFor] = useState<number | null>(null);
   const [teeTimesOpen, setTeeTimesOpen] = useState(false);
   const dateText = day === null ? "Pick a date" : roundDay(days.find((d) => d.index === day)?.date ?? "");
   const parTotal = pars.reduce<number>((t, p) => t + (p ?? 0), 0);
   const info = tee ? teeInfo[tee] : undefined;
   const teeLine = [parTotal ? `Par ${parTotal}` : null, info?.yards ? `${info.yards} yds` : null, info?.rating != null ? info.rating.toFixed(1) : null, info?.slope != null ? String(info.slope) : null].filter(Boolean).join(" / ");
 
+  /** Who attests for who, for one player (the Apple pop-up from a Tee Times row). */
+  const whoAttests = (name: string) => {
+    const pair = attesting?.pairs[name];
+    if (!attesting) return;
+    const lines = [pair?.attests ? `${name} attests for ${pair.attests}.` : `${name} has nobody to attest for yet.`, pair?.by ? `${pair.by} attests for ${name}.` : `Nobody attests for ${name} yet.`];
+    Alert.alert(name, lines.join("\n"), [...(attesting.onChange ? [{ text: "Change Attesters", onPress: attesting.onChange }] : []), { text: "OK", style: "cancel" as const }]);
+  };
   // Play's new setup (owner 2026-12-16): a lifted box on top with Course · Tee Times · Comp tabs under it. Play's box is
   // the lobby; a trip round's is the Round Preview: the Start Round page players will see (tap → full screen).
-  const [tab, setTab] = useState<"course" | "tees" | "comp">("course");
+  const [tab, setTab] = useState<string>(tabs[0]?.id ?? "course");
   const [previewOpen, setPreviewOpen] = useState(false);
   const schedule = tripSchedule(values, basis);
   const roundCount = schedule.slots.length + (slot ? 0 : 1);
@@ -319,7 +352,7 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
       {/* Owner 2026-12-31: the course search has no ROUND SETUP title or Back up here (its search bar has its own back arrow); they show once a course is picked. */}
       {!searching && <View style={styles.top}>
         <BackButton onPress={() => leave(onClose)} />
-        <Text style={styles.heading} accessibilityRole="header">{slot ? (readOnly ? `ROUND ${slot.number}` : `ROUND ${slot.number} SETUP`) : "ROUND SETUP"}</Text>
+        <Text style={styles.heading} accessibilityRole="header">{title ?? (slot ? (readOnly ? `ROUND ${slot.number}` : `ROUND ${slot.number} SETUP`) : "ROUND SETUP")}</Text>
         {/* Save sits top right; the same Save as Edit profile (owner 2026-11-30). */}
         {!locked && !autoSave && <SaveButton onPress={() => void save()} disabled={!canSave} saving={!!busy && busy !== "Deleting…"} label={busy === "Deleting…" ? busy : "Save"} glass />}
       </View>}
@@ -334,7 +367,8 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
           {preview.round.type !== "none" && <Pressable accessibilityRole="button" accessibilityLabel="Round preview. Opens what players will see." onPress={() => setPreviewOpen(true)}
             style={({ pressed }) => pressed && { opacity: 0.85 }}><YourRoundBox round={preview.round} /></Pressable>}
         </View>
-        <SetupTabs value={tab} onChange={setTab} />
+        {aboveTabs}
+        {tabs.length > 1 && <SetupTabs tabs={tabs} value={tab} onChange={setTab} />}
         <ScrollView style={styles.flex} contentContainerStyle={styles.scroll}>
           {locked && !readOnly && <Text style={styles.lockText}>{locks?.reason ?? "This round has started, so it's locked."} Unlock it below to change it.</Text>}
           {/* Organizer controls that used to sit in Trip Settings → Golf Schedule (owner 2026-11-30: Golf Schedule is the ☰ menu now). */}
@@ -343,6 +377,8 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
           {slot && !readOnly && scoring && slot.date === today && scoring.roundNumber === slot.number && <View style={[styles.gutter, { paddingVertical: 8 }]}>
             <StartGroups tripId={tripId} scoring={scoring} organizer onStarted={onSaved} rundownFor={rundownFor} /></View>}
 
+          {/* A tab drawn by whoever opened the page (Trip Control's Round, Matches and Scorecards). */}
+          {tabs.find((t) => t.id === tab)?.node}
           {tab === "course" && <>
             <Row icon="calendar" onPress={locked ? undefined : () => setSheet("date")} title={dateText} placeholder={day === null} />
           <Row icon="flag" onPress={locked ? undefined : () => setSearching(true)} title={courseDisplayName(course?.name) || "Search for a course"} placeholder={!course} />
@@ -354,6 +390,7 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
             <View style={styles.sections}>{slot && !locked && !locks?.lockable && <Pressable accessibilityRole="button" onPress={remove} style={styles.sectionRow}><Text style={styles.deleteText}>DELETE ROUND</Text></Pressable>}</View>
           </>}
           {tab === "tees" && <View style={styles.sections}>
+            {teesTop}
             <Text style={styles.tabHeading}>Tee Times</Text>
             <View style={styles.teeList}>
               {teeTimes.map((t, i) => {
@@ -367,11 +404,11 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
                 // in: one numbered row per spot (1, 2, 3, 4), each waiting for a name until its player is picked.
                 return <View key={i} style={styles.groupBlock} accessibilityLabel={`Group ${i + 1}`}>
                   <View style={styles.teeRow}>
+                    {/* Owner 2026-12-31: the tee time is big gold text; tap it (or Add Time) and the time picker pulls up straight away. */}
                     {fixed ? <Text style={styles.teeValue}>{t ? timeLabel(t) : "Time TBD"}</Text>
-                      : !t ? <AddDateTime kind="time" label={`Tee time ${i + 1}`} onPress={() => setTeeTimes((list) => { const before = list.slice(0, i).filter(Boolean).at(-1); return list.map((x, j) => (j === i ? (before ? bump(before) : "08:00") : x)); })} />
-                      : <DateTimePicker value={new Date(2000, 0, 1, Number(t.split(":")[0]) || 8, Number(t.split(":")[1]) || 0)} mode="time" display="compact"
-                        onChange={(e: DateTimePickerEvent, d?: Date) => { if (e.type === "set" && d) setTeeTimes((list) => list.map((x, j) => (j === i ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : x))); }}
-                        themeVariant="dark" accentColor={colors.gold} accessibilityLabel={`Tee time ${i + 1}`} />}
+                      : !t ? <AddDateTime kind="time" label={`Tee time ${i + 1}`} onPress={() => { setTeeTimes((list) => { const before = list.slice(0, i).filter(Boolean).at(-1); return list.map((x, j) => (j === i ? (before ? bump(before) : "08:00") : x)); }); setTimeFor(i); }} />
+                      : <Pressable accessibilityRole="button" accessibilityLabel={`Tee time ${i + 1}, ${timeLabel(t)}. Change`} onPress={() => setTimeFor(i)} hitSlop={8} style={({ pressed }) => pressed && { opacity: 0.6 }}>
+                        <Text style={styles.teeValue}>{timeLabel(t)}</Text></Pressable>}
                     <View style={styles.flex} />
                     {!readOnly && <Text style={styles.sizeValue} accessibilityLiveRegion="polite">{size}</Text>}
                     {!readOnly && <AppleStepper label={`players in group ${i + 1}`} disabled={fixed} minusDisabled={size <= least} plusDisabled={size >= most || roomLeft < 1}
@@ -379,17 +416,40 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
                     {!fixed && <Pressable accessibilityRole="button" accessibilityLabel={`Remove group ${i + 1}`} onPress={() => removeGroup(i)} style={styles.remove}>
                       <SymbolView name="xmark" size={14} tintColor={colors.wizardMuted} /></Pressable>}
                   </View>
+                  <View style={styles.namesAndCards}>
                   <View style={styles.namesBox} accessibilityLabel={names.length ? `Players: ${names.join(", ")}` : `${size} ${size === 1 ? "spot" : "spots"}, players not picked yet`}>
-                    {Array.from({ length: Math.max(size, names.length) }, (_, n) => <View key={n} style={styles.nameRow}>
+                    {Array.from({ length: Math.max(size, names.length) }, (_, n) => <Pressable key={n} accessibilityRole={attesting && names[n] ? "button" : "text"} disabled={!attesting || !names[n]} onPress={() => names[n] && whoAttests(names[n])} style={styles.nameRow}>
                       <Text style={styles.nameNumber}>{n + 1}</Text>
                       <Text style={styles.namesText} numberOfLines={1}>{names[n] ?? ""}</Text>
+                    </Pressable>)}
+                  </View>
+                  {/* Att. (owner 2027-01-01): the row number of the player this one attests for; tap for who attests for who. */}
+                  {attesting && <View style={styles.attColumn}>
+                    <Text style={styles.attLabel}>Att.</Text>
+                    {Array.from({ length: Math.max(size, names.length) }, (_, n) => {
+                      const attests = names[n] ? attesting.pairs[names[n]]?.attests ?? null : null;
+                      const row = attests ? names.indexOf(attests) : -1;
+                      return <Pressable key={n} accessibilityRole="button" accessibilityLabel={names[n] ? (attests ? `${names[n]} attests for ${attests}` : `${names[n]} has nobody to attest for yet`) : undefined}
+                        disabled={!names[n]} onPress={() => names[n] && whoAttests(names[n])} style={styles.attRow}>
+                        <Text style={styles.attNumber}>{names[n] ? (row >= 0 ? row + 1 : "–") : ""}</Text>
+                      </Pressable>;
+                    })}
+                  </View>}
+                  {/* Trip Control (owner 2027-01-01): each player's Scorecard button, level with their name, in the open
+                      room right of the box. */}
+                  {onPlayerCard && <View style={styles.cardButtons}>
+                    {Array.from({ length: Math.max(size, names.length) }, (_, n) => <View key={n} style={styles.cardButtonRow}>
+                      {!!names[n] && <Pressable accessibilityRole="button" accessibilityLabel={`${names[n]}'s scorecard`} onPress={() => onPlayerCard(names[n])} hitSlop={6}
+                        style={({ pressed }) => [styles.cardButton, pressed && { opacity: 0.6 }]}><Text style={styles.cardButtonText}>Scorecard</Text></Pressable>}
                     </View>)}
+                  </View>}
                   </View>
                 </View>;
               })}
               {!locked && teeTimes.length < 16 && roomLeft > 0 && <Pressable accessibilityRole="button" onPress={addGroup} style={styles.add}>
                 <Text style={styles.link}>＋ Add group</Text></Pressable>}
             </View>
+            {teesBottom}
           </View>}
           {tab === "comp" && <View style={styles.sections}>
             {/* Owner 2026-12-31: organizers jump straight to Trip Settings → Competition from here (right-aligned, with an arrow); no competition = "No comp selected". */}
@@ -444,6 +504,9 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
         </ScrollView>
         </Animated.View>
         <View style={styles.foot}>
+          {/* Golf Schedule sets the course up; everything else about the round is run in Trip Control (owner 2026-12-31). */}
+          {controlLink && slot && <Pressable accessibilityRole="button" accessibilityLabel={`Tee times, comp, matches and scorecards for round ${slot.number}, in Trip Control`} onPress={() => leave(controlLink)}
+            style={({ pressed }) => [styles.controlLink, pressed && { opacity: 0.8 }]}><Text style={styles.controlLinkText}>Tee Times, Comp, Matches and Scorecards ›</Text></Pressable>}
           {problem && <Text style={styles.problem}>{problem}</Text>}
           {!locked && !parsComplete && typedCard && <Text style={styles.hint}>This course has no scorecard on file. Type each hole's par on the Scorecard to save.</Text>}
         </View>
@@ -451,9 +514,31 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
       </>}
 
       {previewOpen && <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setPreviewOpen(false)}>
-        <StartRoundPage data={preview} onBack={() => setPreviewOpen(false)} onStart={() => showToast("Preview only. Players start the round from here on the day.")} />
+        <StartRoundPage data={previewAttesting ? { ...preview, me: { ...preview.me, name: previewAttesting.me || preview.me.name }, marking: { ...preview.me, name: previewAttesting.marking, line: "You keep their card too" } } : preview} onBack={() => setPreviewOpen(false)} onStart={() => showToast("Preview only. Players start the round from here on the day.")} />
         <View pointerEvents="none" style={styles.previewTag}><Text style={styles.previewTagText}>PREVIEW</Text></View>
       </Modal>}
+      {timeFor !== null && teeTimes[timeFor] !== undefined && (() => {
+        const t = teeTimes[timeFor] || "08:00";
+        const picker = <DateTimePicker value={new Date(2000, 0, 1, Number(t.split(":")[0]) || 0, Number(t.split(":")[1]) || 0)} mode="time" display="spinner"
+          onChange={(e: DateTimePickerEvent, d?: Date) => {
+            if (e.type === "set" && d) setTeeTimes((list) => list.map((x, j) => (j === timeFor ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : x)));
+            if (Platform.OS !== "ios") setTimeFor(null); // Android shows its own pop-up: one answer and it is gone
+          }}
+          themeVariant="dark" textColor={colors.cream} accentColor={colors.gold} accessibilityLabel={`Tee time ${timeFor + 1}`} />;
+        if (Platform.OS !== "ios") return picker;
+        return <Modal visible transparent animationType="slide" onRequestClose={() => setTimeFor(null)}>
+          <View style={styles.timeOverlay}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Done" onPress={() => setTimeFor(null)} style={StyleSheet.absoluteFill} />
+            <View style={styles.timeSheet}>
+              <View style={styles.sheetTop}>
+                <Text style={styles.sheetTitle}>Tee Time</Text>
+                <Pressable accessibilityRole="button" onPress={() => setTimeFor(null)} hitSlop={8}><Text style={styles.timeDone}>Done</Text></Pressable>
+              </View>
+              {picker}
+            </View>
+          </View>
+        </Modal>;
+      })()}
       {sheet === "date" && <PickSheet title="Date" onClose={() => setSheet(null)}
         options={days.map((d) => ({ key: String(d.index), label: roundDay(d.date), on: day === d.index }))}
         empty="Every golf day already has 2 rounds. Add golf days in Trip Settings first." onPick={(k) => { setDay(Number(k)); setSheet(null); }} />}
@@ -517,17 +602,17 @@ function Row({ icon, iconColor, title, subtitle, onPress, placeholder, accent }:
 
 /** One competition on the round screen: what it is, and Edit (it's changed in Trip Settings). */
 /** Course · Tee Times · Comp, the same glass tabs as Play's setup (rounds/new.tsx settingsTabs). */
-function SetupTabs({ value, onChange }: { value: "course" | "tees" | "comp"; onChange: (tab: "course" | "tees" | "comp") => void }) {
+function SetupTabs({ tabs, value, onChange }: { tabs: RoundTab[]; value: string; onChange: (tab: string) => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const glass = useGlass();
   return <View style={styles.setupTabs} accessibilityRole="tablist">
-    {([["course", "Course"], ["tees", "Tee Times"], ["comp", "Comp"]] as const).map(([key, label]) => {
+    {tabs.map(({ id: key, label }) => {
       const on = value === key;
       return <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(key)}
         style={({ pressed }) => [styles.setupTab, on && !glass && styles.setupTabOn, pressed && { opacity: 0.7 }]}>
         {on && <GlassBacking radius={10} />}
-        <Text style={[styles.setupTabText, on && styles.setupTabTextOn]}>{label}</Text>
+        <Text style={[styles.setupTabText, on && styles.setupTabTextOn]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{label}</Text>
         {on && <View pointerEvents="none" style={styles.setupTabLine} />}
       </Pressable>;
     })}
@@ -677,6 +762,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   setupTabs: { flexDirection: "row", marginTop: 14, marginBottom: 4, marginHorizontal: gutter, padding: 4, borderRadius: radius.toast, backgroundColor: (colors.darkBackground as string) === maroonMastersColors.darkBackground ? "rgba(20,4,6,0.20)" : "rgba(3,16,11,0.20)", borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.cream, 0.18) },
   setupTab: { flex: 1, alignItems: "center", justifyContent: "center", minHeight: 49, borderRadius: radius.close, overflow: "hidden" },
   setupTabOn: { backgroundColor: withAlpha(colors.cream, 0.06) },
+  controlLink: { minHeight: 46, marginHorizontal: gutter, marginBottom: 8, borderRadius: radius.control, borderWidth: 1, borderColor: colors.goldBright, alignItems: "center", justifyContent: "center", paddingHorizontal: 12 },
+  controlLinkText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.goldBright },
   setupTabText: { fontFamily: fonts.semibold, fontSize: 15, color: withAlpha(colors.cream, 0.7) },
   setupTabTextOn: { fontFamily: fonts.bold, color: colors.cream },
   setupTabLine: { position: "absolute", bottom: 0, width: "60%", height: 2, borderRadius: 1, backgroundColor: colors.goldBright, opacity: 0.6 },
@@ -716,6 +803,17 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   // Owner 2026-12-31: the Scorecards tee sheet look (TripScorecards): a gold tee time over a rounded box, one 44pt row per player. The box stops 60% across from the left, not the full width.
   namesBox: { width: "60%", paddingHorizontal: 16, paddingVertical: 8, borderRadius: radius.sheet, backgroundColor: colors.wizardFill },
   nameRow: { height: NAME_LINE, flexDirection: "row", alignItems: "center", gap: 12 },
+  namesAndCards: { flexDirection: "row", alignItems: "flex-start" },
+  // The same top padding and row height as the names box, so each number sits level with its player.
+  attColumn: { width: 44, paddingVertical: 8, alignItems: "center" },
+  attLabel: { position: "absolute", top: -9, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.6, color: colors.wizardMuted },
+  attRow: { height: NAME_LINE, width: 44, alignItems: "center", justifyContent: "center" },
+  attNumber: { fontFamily: fonts.bold, fontSize: 17, color: colors.goldBright, fontVariant: ["tabular-nums"] },
+  // The same top padding and row height as the names box, so each button sits level with its name.
+  cardButtons: { flex: 1, paddingVertical: 8, alignItems: "flex-end" },
+  cardButtonRow: { height: NAME_LINE, justifyContent: "center" },
+  cardButton: { minHeight: 32, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.goldBright, alignItems: "center", justifyContent: "center" },
+  cardButtonText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.goldBright },
   nameNumber: { width: 16, fontFamily: fonts.semibold, fontSize: 15, color: colors.wizardMuted },
   namesText: { flex: 1, fontFamily: fonts.semibold, fontSize: 15, color: colors.cream },
   teeValue: { fontFamily: fonts.semibold, fontSize: 20, color: colors.tripGold, minWidth: 90 },
@@ -730,6 +828,9 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   hint: { textAlign: "center", fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted, paddingBottom: 6 },
   problem: { fontFamily: fonts.semibold, fontSize: 14, color: colors.errorOnMaroon, textAlign: "center", paddingBottom: 6 },
   sheetTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: gutter },
+  timeOverlay: { flex: 1, justifyContent: "flex-end", backgroundColor: colors.sheetBackdrop },
+  timeSheet: { backgroundColor: colors.page, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingBottom: 28 },
+  timeDone: { fontFamily: fonts.bold, fontSize: 16, color: colors.goldBright },
   sheetTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.cream },
   sheetBody: { paddingHorizontal: gutter, paddingBottom: 40, gap: 10 },
   sheetLabel: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: colors.wizardMuted, marginTop: 8 },

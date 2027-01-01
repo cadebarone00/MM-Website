@@ -7,15 +7,15 @@ import { competitionOfficial, finishStep, playerDone, playersIn, roundOfficial, 
 import { tripHasCompetition, type CompState } from "../tripCompetition.ts";
 
 /** One seat of one trip round, as read straight from the scoring tables (server.ts). */
-export interface SeatLoad { round: number; id: string; submittedAt: string | null }
+export interface SeatLoad { round: number; id: string; submittedAt: string | null; /** When they pressed Start (or their group started); absent / null = not started. */ startedAt?: string | null }
 
 /** Every scheduled round's facts from every seat of the trip in one go (no round is `unknown`: one with no seats has nobody in it yet). */
-function factsFromSeats(trip: SavedGolfTrip, setup: TripSetupSnapshot, seats: SeatLoad[]): TripFacts {
+export function factsFromSeats(trip: SavedGolfTrip, setup: TripSetupSnapshot, seats: SeatLoad[]): TripFacts {
   const empty = tripFacts(trip, setup, []);
   const scoring = empty.rounds.map((r) => ({
     roundId: "", roundNumber: r.number, entries: [],
     groups: [{ id: "", groupNumber: 1, lockedAt: null, startedAt: null,
-      players: seats.filter((s) => s.round === r.number).map((s) => ({ profileId: s.id, displayName: "", playOrder: 0, side: null, attesterProfileId: null, submittedAt: s.submittedAt, startedAt: null })) }],
+      players: seats.filter((s) => s.round === r.number).map((s) => ({ profileId: s.id, displayName: "", playOrder: 0, side: null, attesterProfileId: null, submittedAt: s.submittedAt, startedAt: s.startedAt ?? null })) }],
   })) satisfies TripRoundScoring[];
   return tripFacts(trip, setup, scoring);
 }

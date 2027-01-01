@@ -49,7 +49,7 @@ export async function tripFinalWaitsForComp(tripId: string): Promise<boolean> {
  * Saves the competition's marks on the trip's latest settings, the same way the app's own settings save does (one
  * all-or-nothing call, checked against the settings' revision). Null = saved; else what to tell the organizer.
  */
-export async function saveCompMarks(trip: SavedGolfTrip, profileId: string, snapshot: TripSetupSnapshot, marks: { compStarted?: boolean; compEnded?: boolean }): Promise<string | null> {
+export async function saveCompMarks(trip: SavedGolfTrip, profileId: string, snapshot: TripSetupSnapshot, marks: Record<string, unknown>): Promise<string | null> {
   if (!snapshot.available) return "Trip setup storage is not installed yet.";
   const values = { ...(snapshot.values as Record<string, unknown>), ...marks };
   if (!validSetup(values)) return "Couldn't save that. Try again.";

@@ -195,6 +195,9 @@ export type RoundScoring = { round: number; matchPlay: boolean; pointsPerMatch: 
 
 /** A round with skins on, and who's in it (names; null = everyone on the leaderboard). */
 export type RoundSkins = { round: number; players: string[] | null; /** Handicap strokes off first. */ net?: boolean;
+  /** Players who withdrew DURING this round (owner 2026-12-31): in the skins game on the holes they played, out of it
+   *  on the holes they did not, so the rest of the field can still win those. */
+  left?: string[];
   /** Net skins: the strokes each player gets on each hole this round, by name, from THE strokes answer
    *  (lib/platform/roundInputs; owner 2026-12-30). Skins never works strokes out itself. Missing = no strokes (gross). */
   strokes?: Record<string, number[]> };

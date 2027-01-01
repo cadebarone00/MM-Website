@@ -51,7 +51,11 @@ export function runBoxRequest(input: BoxRunInput): BoxRunOutput {
   const { rosters, captains, viewer, now } = input;
   const random = input.random ?? Math.random;
   let state = input.state;
-  const session = sessionWithLayouts(input.session, state);
+  const saved = sessionWithLayouts(input.session, state);
+  // Reopened (owner 2026-12-31): whatever type it was picked with, it is now set by hand. Every spot is already filled
+  // and final, so it is worked exactly like a Manual selection until it is confirmed again. The type it is STORED with
+  // (and checked against below) stays the one it started with.
+  const session: BoxSession = state?.reopenedAt ? { ...saved, type: "Manual" } : saved;
   const action = input.action;
   if (action && !BOX_ACTIONS.includes(action.action as never)) return { status: 400, error: "Invalid request." };
   // The box's rounds can't change once it started (Settings locks them); a mismatch can only be undone with Reset.
@@ -59,7 +63,7 @@ export function runBoxRequest(input: BoxRunInput): BoxRunOutput {
   if (state && input.savedRounds && [...input.savedRounds].sort().join(",") !== keys && action?.action !== "reset")
     return { status: 409, error: "This match selection's rounds changed after it started. Put them back in Settings, or reset it." };
   // Same for the pick type: Response picks read as Ranks (or the other way) would mean something else.
-  if (state && input.savedType && input.savedType !== storedBoxType(session.type) && action?.action !== "reset")
+  if (state && input.savedType && input.savedType !== storedBoxType(saved.type) && action?.action !== "reset")
     return { status: 409, error: "This match selection's pick type changed after it started. Change it back in Settings, or reset it." };
   let changed = false;
   if (state) {
@@ -77,6 +81,8 @@ export function runBoxRequest(input: BoxRunInput): BoxRunOutput {
     if (state?.confirmedAt && action.action === "confirm")
       results = Object.fromEntries(Object.entries(boxResults(session, state)).map(([key, matches]) => [key, resultsAsPositions(matches, input.memberIds)]));
   }
-  const body = boxResponse({ session, members: input.members, rosters, captains, teamNames: input.teamNames, state: action ? state : shown, viewer, now });
+  // Confirmed again: it reads as the type it was picked with once more.
+  const after = action ? state : shown;
+  const body = boxResponse({ session: after?.reopenedAt ? session : saved, members: input.members, rosters, captains, teamNames: input.teamNames, state: after, viewer, now });
   return { status: 200, state, changed, results, body };
 }

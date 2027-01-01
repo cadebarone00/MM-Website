@@ -259,7 +259,11 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
     ...(statCache[m.profileId] ?? PLAYER_STAT_DEFS.map((def) => ({ id: def.id, label: def.label, value: "—", n: null, higher: def.higher, unit: def.unit }))),
   ];
   // Manual (boxes): the organizer places everyone; it stays editable until Confirm.
-  const manual = round?.type === "Manual";
+  // A reopened selection (owner 2026-12-31) is set by hand too, whatever type it was picked with: the server says so.
+  const manual = round?.type === "Manual" || data?.round.type === "Manual";
+  /** The organizer or a co-organizer: confirms a selection, and moves players in a reopened one. */
+  const runs = !!viewer && (viewer.isOrganizer || viewer.manager === true);
+  const byHandRuns = runs && !!data?.reopened;
   const active = !!data?.started && (manual ? !data.confirmed : !data.completed) && !locked;
   // A box's turn moves to its next round: follow it there (once per turn).
   const followed = useRef<string | null>(null);
@@ -287,7 +291,7 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
   const canTap = (match: number, team: Side, slot: number, key = roundKey ?? "") => {
     const v = views[key];
     if (!v || !viewer || !activeIn(key) || live.busy) return false;
-    if (manual) return viewer.isOrganizer;
+    if (manual) return viewer.isOrganizer || byHandRuns;
     // Players group pairings (owner 2026-12-16): each player taps an open spot on their own team (or their own spot).
     if (v.round.type === "Players") { const spot = spotAt(match, team, slot, key); return viewer.isOrganizer || (viewer.team === team && (!spot || spot.profileId === viewer.profileId)); }
     if (!canActFor(team)) return false;
@@ -345,7 +349,7 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
     : locked ? "This round has been played — its matches are locked."
     : data?.confirmed ? "Matches Selected"
     : data?.problem ? data.problem
-    : data?.completed ? mock ? "" : (viewer?.isOrganizer ? "Review and confirm the selections." : "Waiting for Organizer")
+    : data?.completed ? mock ? "" : (runs ? (data.reopened ? "Matches reopened. Move players if you need to, then confirm." : "Review and confirm the selections.") : "Waiting for Organizer")
     : !data ? "Loading match selection…"
     : !data.started ? (data.startError ?? "")
     : "");
@@ -468,14 +472,14 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
             </View>
           </GoldBox>)}</Fragment>; })}</View>
           {!showSelectionMade && data?.confirmed && !mock && <Pressable accessibilityRole="button" onPress={() => onGoToMatches(data.round.number)} style={[styles.confirm, { alignSelf: "center" }]}><Text style={styles.confirmText}>Go To Matches</Text></Pressable>}
-          {!mock && !showSelectionMade && data?.completed && !data.confirmed && viewer?.isOrganizer && <Pressable accessibilityRole="button" disabled={live.busy} onPress={() => void live.act({ action: "confirm" })} style={[styles.confirm, { alignSelf: "center" }]}><Text style={styles.confirmText}>Confirm Selections</Text></Pressable>}
+          {!mock && !showSelectionMade && data?.completed && !data.confirmed && runs && <Pressable accessibilityRole="button" disabled={live.busy} onPress={() => void live.act({ action: "confirm" })} style={[styles.confirm, { alignSelf: "center" }]}><Text style={styles.confirmText}>Confirm Selections</Text></Pressable>}
           {/* A finished mock has nothing to confirm: clear it and go again (owner 2026-12-20). */}
           {mock && !showSelectionMade && data?.completed && <Pressable accessibilityRole="button" onPress={() => { followed.current = null; mockLive.clear(); setTarget(null); snapSheet(0); if (pageRounds[0]) setRoundKey(pageRounds[0].key); }} style={[styles.confirm, { alignSelf: "center" }]}><Text style={styles.confirmText}>Clear Selection</Text></Pressable>}
-          {!showSelectionMade && data?.completed && !data.confirmed && !viewer?.isOrganizer && <Text style={styles.status}>Waiting for Organizer</Text>}
+          {!showSelectionMade && data?.completed && !data.confirmed && !runs && <Text style={styles.status}>Waiting for Organizer</Text>}
         </ScrollView>
 
         {/* Owner 2026-12-16: players who aren't captains just watch: no Players list. */}
-        {(mock || viewer?.isOrganizer || viewer?.captainOf != null) && <Animated.View style={[styles.sheet, { height: sheetHeight }]} accessibilityLabel="Match selection players">
+        {(mock || viewer?.isOrganizer || viewer?.captainOf != null || byHandRuns) && <Animated.View style={[styles.sheet, { height: sheetHeight }]} accessibilityLabel="Match selection players">
           <View pointerEvents="none" style={styles.sheetGlowLayer}>
             <LinearGradient colors={[`${paint[0].glow}88`, `${paint[0].glow}22`, "transparent"]} locations={[0, 0.45, 1]} start={{ x: 0, y: 0 }} end={{ x: 0.25, y: 0.5 }} style={styles.sheetGlow} />
             <LinearGradient colors={[`${paint[1].glow}88`, `${paint[1].glow}22`, "transparent"]} locations={[0, 0.45, 1]} start={{ x: 1, y: 0 }} end={{ x: 0.75, y: 0.5 }} style={styles.sheetGlow} />
@@ -512,7 +516,7 @@ export function TripSelectionRoom({ tripId, rounds, initialRound, teamNames, tea
                         <View style={styles.rowStats}><Text style={styles.rowStat}>{`HCP ${formatHandicapIndex(stats[m.profileId]?.handicap ?? null)}`}</Text><Text style={styles.rowStat}>{`Avg ${stats[m.profileId]?.average ?? "—"}`}</Text></View></View>
                     </Pressable>
                     {/* Owner 2026-12-17: only that team's captain or co-captain gets the button (the organizer only on Manual). */}
-                    {nextOpen(playerTeam) && (mock || (manual ? !!viewer?.isOrganizer : viewer?.captainOf === playerTeam)) && <Pressable accessibilityRole="button" disabled={live.busy} accessibilityLabel={`Draft ${m.name}`} onPress={() => { const next = nextOpen(playerTeam); if (next) { setTarget(next); void live.act({ action: "place", round: roundKey, ...next, player: m.profileId }); } }} style={styles.pick}><Text style={styles.pickText}>Draft</Text></Pressable>}
+                    {nextOpen(playerTeam) && (mock || (manual ? (!!viewer?.isOrganizer || byHandRuns) : viewer?.captainOf === playerTeam)) && <Pressable accessibilityRole="button" disabled={live.busy} accessibilityLabel={`Draft ${m.name}`} onPress={() => { const next = nextOpen(playerTeam); if (next) { setTarget(next); void live.act({ action: "place", round: roundKey, ...next, player: m.profileId }); } }} style={styles.pick}><Text style={styles.pickText}>Draft</Text></Pressable>}
                   </View>)}
               </View>
             </ScrollView>
