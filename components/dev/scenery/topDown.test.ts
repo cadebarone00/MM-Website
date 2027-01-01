@@ -1,11 +1,14 @@
+import { EYE_SIDE, keepNear, LOOK_SIDE, roamLine } from "./roam";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { SceneryData, TracedShapes } from "./scene";
 import {
-  CHIP_GAP, CHIP_H, CHIP_W, FLAG_TAP_MOVE, FLAG_TAP_RADIUS, GREEN_MARGIN, MIN_ACROSS, PIN_HOME_UP, PIN_LIFT,
-  bandOf, centerInBand, clampView, dragTip, fitGreen, fitHole, frameOf, holeFrame, holeShapes, inside, isFlagTap, pan, pinChip, pinHome, pinReachable,
-  toGround, toLngLat, toLocal, toScreen, zoomAbout, zoomLimits, type View, type XY,
+  flightLine,
+  CHIP_GAP, CHIP_H, CHIP_W, FLAG_TAP_MOVE, FLAG_TAP_RADIUS, GREEN_MARGIN, MIN_ACROSS, PIN_LIFT,
+  between, holdOnHole, tiltCamera, toScreenLine, turnView,
+  bandOf, centerInBand, clampView, dragTip, fitGreen, fitGreenTilted, fitHole, fitBehind, frameOf, holeFrame, holeShapes, inside, isFlagTap, onHole, pan, pinChip, pinHome, pinReachable,
+  toGround, toLngLat, toLocal, toScreen, placeTags, zoomAbout, zoomLimits, type View, type XY,
 } from "./topDown";
 
 const file = JSON.parse(readFileSync("public/course-3d/pete-dye/1.json", "utf8")) as { hole: number; scenery: SceneryData; shapes: TracedShapes };
@@ -132,10 +135,9 @@ test("green fit uses the green holding the flag, else the hole's green", () => {
   assert.ok(Number.isFinite(mid[0]));
 });
 
-test("pin home is the bottom middle, 28 px above the covered bottom", () => {
-  assert.deepEqual(pinHome(W, H, NONE), [W / 2, H - PIN_HOME_UP]);
-  assert.deepEqual(pinHome(W, H, { top: 50, bottom: 200 }), [W / 2, H - 200 - PIN_HOME_UP]);
-  assert.equal(PIN_HOME_UP, 28);
+test("pin home is the middle of the uncovered map", () => {
+  assert.deepEqual(pinHome(W, H, NONE), [W / 2, H / 2]);
+  assert.deepEqual(pinHome(W, H, { top: 50, bottom: 200 }), [W / 2, (50 + H - 200) / 2]);
 });
 
 test("a dragged pin's tip sits 56 px above the finger", () => {
@@ -197,4 +199,85 @@ test("tapping the chip centers the pin in the band (same zoom), and then it is r
   assert.equal(v.mpp, start.mpp);
   assert.ok(pinReachable(v, s));
   near(s[0], W / 2, 1, "x"); near(s[1], band.mid, 1, "y");
+});
+
+const LINE: XY[] = [[0, 0], [40, 200], [20, 380]], GREEN: XY[] = [[5, 370], [35, 370], [35, 395], [5, 395]];
+const LANDS = [() => 12, (x: number, y: number) => 5 + y * 0.03 + Math.sin(x / 40) * 2];
+const ROAM_INSET = { top: 90, bottom: 110 };
+test("3D: it opens behind the ball facing the next bend, and spots go to the screen and back to the same ground", () => {
+  const hole = holeFrame(LINE, GREEN, [GREEN]);
+  for (const ground of LANDS) {
+    for (const ball of [LINE[0], [30, 160], [22, 330]] as XY[]) {
+      const v = fitBehind(hole, 390, 844, ROAM_INSET, ball, ground), [x, y] = toScreen(v, ball), flag = toScreen(v, LINE[2]);
+      assert.ok(x > 100 && x < 290 && y > 422 && y < 844 - 110, `the ball shows below the middle: ${x},${y}`);
+      assert.ok(flag[1] < y && flag[1] > 0, "the green is farther up the screen");
+      for (const p of [ball, LINE[2], [15, 350]] as XY[]) { const back = toGround(v, toScreen(v, p)); assert.ok(Math.hypot(back[0] - p[0], back[1] - p[1]) < 1, `${p} came back as ${back}`); }
+    }
+    const g = fitGreenTilted(hole, 390, 844, ROAM_INSET, [20, 380], ground);
+    for (const p of GREEN) { const [x, y] = toScreen(g, p); assert.ok(x >= 0 && x <= 390 && y >= 90 && y <= 734, `green on screen: ${x},${y}`); }
+  }
+  assert.equal(onHole(hole, [30, 200]), true);
+  assert.equal(onHole(hole, [400, 200]), false);
+});
+test("3D free roam never leaves the hole, goes underground or turns over, whatever the fingers do", () => {
+  const hole = holeFrame(LINE, GREEN, [GREEN]), road = roamLine(LINE);
+  let seed = 7; const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (const ground of LANDS) {
+    let v = fitBehind(hole, 390, 844, ROAM_INSET, LINE[0], ground);
+    for (let i = 0; i < 3000; i++) {
+      const pick = random();
+      if (pick < 0.4) v = pan(hole, v, (random() - 0.5) * 300, (random() - 0.5) * 300);
+      else if (pick < 0.7) v = turnView(hole, v, (random() - 0.5) * 2, (random() - 0.5) * 1.5);
+      else v = zoomAbout(hole, v, 0.4 + random() * 2, random() * 390, random() * 844);
+      const { eye, look } = tiltCamera(v), near = (p: number[], side: number) => { const q = keepNear(road, [p[0], p[1]], side); return Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.01; };
+      assert.ok(near(look, LOOK_SIDE) && near(eye, EYE_SIDE), `step ${i}: stays over the hole`);
+      assert.ok(eye[2] >= ground(eye[0], eye[1]) + 2.99, `step ${i}: above the ground`);
+      assert.ok(v.tilt! >= 0.01 && v.tilt! <= 1.4 && [v.cx, v.cy, v.rot, v.mpp].every(Number.isFinite));
+    }
+  }
+});
+test("3D: the ground follows one finger, turning keeps the spot looked at, and flying takes the short way round", () => {
+  const hole = holeFrame(LINE, GREEN, [GREEN]), v = fitBehind(hole, 390, 844, ROAM_INSET, LINE[0], LANDS[0]);
+  const spot = toGround(v, [195, 422]), moved = toScreen(pan(hole, v, 30, 20), spot);
+  assert.ok(moved[0] > 215 && moved[1] > 422, `right and down with the finger: ${moved}`);
+  const turned = turnView(hole, v, 0.3, 0);
+  assert.deepEqual([turned.cx, turned.cy], [v.cx, v.cy]);
+  assert.ok(toScreen(turned, LINE[2])[0] > toScreen(v, LINE[2])[0], "facing more to the left, the green moves right");
+  const half = between({ ...v, rot: 3 }, { ...v, rot: -3 }, 0.5);
+  near(Math.abs(Math.atan2(Math.sin(half.rot), Math.cos(half.rot))), Math.PI, 1e-9, "through 180, not through 0");
+});
+test("3D lines are cut where they pass behind the camera", () => {
+  const hole = holeFrame(LINE, GREEN, [GREEN]), v = fitBehind(hole, 390, 844, ROAM_INSET, [30, 160], LANDS[0]);
+  const seen = toScreenLine(v, LINE[0], [35, 250])!;
+  assert.ok(seen.flat().every((n) => Number.isFinite(n) && Math.abs(n) < 20000));
+  assert.deepEqual(seen[1], toScreen(v, [35, 250]));
+  assert.equal(toScreenLine(v, [0, -20], [2, -10]), null);
+  assert.deepEqual(holdOnHole(hole, [30, 200]), [30, 200]);
+  assert.ok(Math.abs(holdOnHole(hole, [5000, 200])[0]) < 200);
+});
+
+test("a shot's line starts and ends on its spots, bends the way it flew, and is up in the air in 3D", () => {
+  const flat: View = { cx: 0, cy: 50, rot: Math.PI / 2, mpp: 0.5, w: 400, h: 800, inset: { top: 0, bottom: 0 } }; // looking north
+  const near = (a: XY, b: XY) => assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.5, `${a} vs ${b}`);
+  const a: XY = [0, 0], b: XY = [0, 100], right = { apexFeet: 90, curve: 1, roll: false };
+  for (const v of [flat, { ...flat, ground: () => 0 }]) {
+    const [line, ...rest] = flightLine(v, a, b, right);
+    assert.equal(rest.length, 0);
+    near(line[0], toScreen(v, a)); near(line[line.length - 1], toScreen(v, b));
+  }
+  const mid = (v: View, f: { apexFeet: number | null; curve: number | null; roll: boolean } = right) => flightLine(v, a, b, f)[0][24];
+  assert.ok(mid(flat)[0] > toScreen(flat, [0, 50])[0] + 2, "starts right of the line");
+  const tilted: View = { ...flat, ground: () => 0 };
+  assert.ok(mid(tilted)[1] < toScreen(tilted, [0, 50])[1] - 10, "in the air");
+  near(mid(tilted, { apexFeet: null, curve: null, roll: true }), toScreen(tilted, [0, 50]));
+  assert.ok(flightLine(flat, a, b, right, 0.5)[0].length < 30, "half drawn");
+});
+
+test("name tags: right beside the ball; balls that landed together keep every tag clear of balls and tags", () => {
+  assert.deepEqual(placeTags([[100, 100]], [26], 18, 8), [[124, 100]]);
+  const balls: [number, number][] = [[100, 100], [101, 101], [112, 98], [96, 110], [120, 108], [100, 100]], out = placeTags(balls, balls.map(() => 30), 18, 8);
+  out.forEach(([x, y], i) => {
+    assert.ok(balls.every(([a, b]) => Math.abs(a - x) >= 23 - 1e-6 || Math.abs(b - y) >= 17 - 1e-6), `tag ${i} covers a ball`);
+    assert.ok(out.every(([a, b], j) => j === i || Math.abs(a - x) >= 30 || Math.abs(b - y) >= 18), `tag ${i} covers a tag`);
+  });
 });

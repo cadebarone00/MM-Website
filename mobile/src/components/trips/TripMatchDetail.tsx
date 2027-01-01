@@ -1,7 +1,7 @@
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { ScoreMark as SharedScoreMark } from "~/components/round/Leaderboard.tsx";
-import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -11,6 +11,10 @@ import { canReplay, replayFrame } from "@/lib/platform/matchReplay";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { GoldBox } from "./GoldBox.tsx";
+import { ShotMapSheet } from "~/components/gps/ShotMapSheet.tsx";
+import { useShotMaps } from "~/lib/useShotMaps.ts";
+import { shotHoles } from "~/lib/shotMap.ts";
+import { TripPlayerLive } from "./TripPlayerCard.tsx";
 import type { TeamPaint } from "./teamPaint.ts";
 import { MatchReplay } from "./MatchReplay.tsx";
 
@@ -34,6 +38,13 @@ export function TripMatchDetail({ match, pairing, net, teamNames, paint, header,
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const scored = (pairing.round ?? match.round) === match.round;
   const card = useMemo(() => matchCard(scored ? match : { ...match, leaderboard: [] }, pairing, net), [match, pairing, net, scored]);
+  // GPS shots (owner 2026-12-31): a hole any of the match's players plotted opens in 3D.
+  const trip = useContext(TripPlayerLive);
+  const golfers = [...card.left, ...card.right];
+  const maps = useShotMaps(golfers.map((g) => (scored && !waiting ? trip?.shotsOf?.(g.name, match.round) ?? null : null)), card.played);
+  const withShots = golfers.flatMap((g, i) => { const map = maps[i]; return map ? [{ name: g.name, map, scores: g.holes, source: trip?.shotsOf?.(g.name, match.round) ?? null }] : []; });
+  const [shotHole, setShotHole] = useState<number | null>(null);
+  const opens = new Set(withShots.flatMap((p) => shotHoles(p.map.holes, p.scores)));
   const published = net ? pairing.net : pairing.gross;
   const replayEnabled = !waiting && scored && canReplay(card, match.formatDef?.key ?? match.format, pairing.result)
     && match.roundScoring?.find((r) => r.round === match.round)?.matchPlay !== false
@@ -83,7 +94,10 @@ export function TripMatchDetail({ match, pairing, net, teamNames, paint, header,
             {replayEnabled && <Text style={styles.title}>Scorecard · {frame.hole ? `Through hole ${frame.hole}` : "Before play"}</Text>}
             <ScrollView ref={scoreScroll} horizontal showsHorizontalScrollIndicator={false} contentOffset={{ x: Math.max(0, (card.played - 5) * CELL), y: 0 }}>
               <View>
-                <View style={styles.row}><Text style={styles.rowLabel}>Hole</Text>{card.holes.map((h) => <Text key={h.hole} style={[styles.cell, { color: colors.avatarGold, fontSize: 12 }]}>{h.hole}</Text>)}</View>
+                <View style={styles.row}><Text style={styles.rowLabel}>Hole</Text>{card.holes.map((h) => opens.has(h.hole)
+                  ? <Pressable key={h.hole} accessibilityRole="button" accessibilityLabel={`Hole ${h.hole}. See the shots.`} onPress={() => setShotHole(h.hole)} hitSlop={{ top: 8, bottom: 14 }} style={styles.cellBox}>
+                      <Text style={[styles.cell, { color: colors.avatarGold, fontSize: 12 }]}>{h.hole}</Text></Pressable>
+                  : <Text key={h.hole} style={[styles.cell, { color: colors.avatarGold, fontSize: 12 }]}>{h.hole}</Text>)}</View>
                 <View style={styles.row}><Text style={styles.rowLabel}>Par</Text>{card.holes.map((h) => <Text key={h.hole} style={[styles.cell, { color: white(0.6) }]}>{h.par || ""}</Text>)}</View>
                 <View style={styles.rule} />
                 {leftRows.map(playerRow)}
@@ -115,6 +129,7 @@ export function TripMatchDetail({ match, pairing, net, teamNames, paint, header,
           </GoldBox>
           {footer}
         </ScrollView>
+        {shotHole !== null && withShots.length > 0 && <ShotMapSheet hole={shotHole} par={card.holes.map((h) => h.par || null)} players={withShots} onClose={() => setShotHole(null)} />}
       </SafeAreaView>
     </Modal>
   );

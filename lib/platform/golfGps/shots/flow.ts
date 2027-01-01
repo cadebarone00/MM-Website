@@ -4,6 +4,7 @@ import { APEX_MAX_FEET, APEX_MIN_FEET, CLUBS, type Club } from "./flight";
 import { lieAt } from "./lie";
 import { isWholeScore, pinDistance, shotStart, type HoleShots, type Lie, type Shot } from "./model";
 import { MAX_SHOTS_PER_HOLE } from "./parse";
+import { tapInSpot } from "./putting";
 
 /**
  * One hole of GPS scoring as a pure reducer: the player drops dots, answers questions and taps the pin, and the
@@ -11,32 +12,44 @@ import { MAX_SHOTS_PER_HOLE } from "./parse";
  */
 
 /**
- * The open question. "Putting?" and "Holed Out?" are Yes / No (`answer`); "Penalty Area", "Out of Bounds" and
- * "Penalty" (the Penalty button, about the last shot) are answered with a `choose` from the buttons they offer.
+ * The open question. "Holed Out?" is Yes / No (`answer`); "Penalty Area", "Out of Bounds" and
+ * "Penalty" (the Penalty button: about the spot the pin was placed on, else the last shot) are answered with a `choose` from the buttons they offer.
  */
 export type HolePrompt =
   | null
-  | { kind: "putting"; point: GolfCoordinate }
   | { kind: "penalty_area"; point: GolfCoordinate; lie: "water" | "penalty_area" }
   | { kind: "out_of_bounds"; point: GolfCoordinate }
-  | { kind: "penalty" }
+  | { kind: "penalty"; point?: GolfCoordinate }
   | { kind: "holed_out" };
 
-export type PenaltyChoice = "drop" | "stroke_and_distance" | "play" | "cancel";
+export type PenaltyChoice = "drop" | "stroke_and_distance" | "play" | "lost_ball" | "add_stroke" | "cancel";
 
-/** The buttons each penalty question offers, in the order they show. */
-export const PENALTY_CHOICES: Record<"penalty_area" | "out_of_bounds" | "penalty", readonly PenaltyChoice[]> = {
-  out_of_bounds: ["stroke_and_distance", "cancel"],
-  penalty_area: ["drop", "stroke_and_distance", "play", "cancel"],
-  penalty: ["drop", "stroke_and_distance", "cancel"],
-};
+/** Penalty strokes one saved shot can hold. */
+const MAX_PENALTY = 2;
+
+/** The buttons the open penalty question offers (or the Penalty button would offer now), in the order they show. */
+export function penaltyChoices(flow: HoleFlow): PenaltyChoice[] {
+  if (flow.prompt?.kind === "out_of_bounds") return ["stroke_and_distance", "cancel"];
+  if (flow.prompt?.kind === "penalty_area") return ["drop", "stroke_and_distance", "play", "cancel"];
+  // The drop spot isn't placed yet: the only thing to change is playing it again from the last spot instead.
+  if (flow.placingDrop) return ["stroke_and_distance", "cancel"];
+  const { shots } = flow.hole, last = shots[shots.length - 1];
+  const about = flow.prompt?.kind === "penalty" ? flow.prompt.point : undefined;
+  if (about) return ["drop", "stroke_and_distance", "cancel"];
+  const choices: PenaltyChoice[] = [];
+  // The ball is where the last shot left it (not lost, not about to be played again) and that shot has room for a stroke.
+  if (last?.end && !last.replay && !last.holed && (last.penalty ?? 0) < MAX_PENALTY) choices.push(flow.onGreen ? "add_stroke" : "drop", "stroke_and_distance");
+  // One more shot was hit and never found.
+  if (!flow.onGreen && !last?.holed && shots.length < MAX_SHOTS_PER_HOLE) choices.push("lost_ball");
+  return [...choices, "cancel"];
+}
 
 export interface HoleFlow {
   hole: HoleShots;
   prompt: HolePrompt;
   /** After a Drop (Penalty Area or Penalty): the next drop places where the next shot is played from. */
   placingDrop: boolean;
-  /** The player is putting: the ball is on the green after a "Putting? Yes". */
+  /** The player is putting: the ball is on the green (and they haven't said it isn't). */
   onGreen: boolean;
   done: boolean;
 }
@@ -45,9 +58,14 @@ export type HoleAction =
   | { type: "drop"; point: GolfCoordinate }
   | { type: "answer"; yes: boolean }
   | { type: "choose"; choice: PenaltyChoice }
-  | { type: "penalty" }
+  /** The Penalty button. `point` = where the pin was placed but not submitted: that is the shot it is about. */
+  | { type: "penalty"; point?: GolfCoordinate }
   | { type: "tap_pin" }
   | { type: "pick_up" }
+  /** Putting: this putt missed and the next one, from tap-in range, went in. */
+  | { type: "tap_in" }
+  /** The ball isn't on the green after all: it is on the fringe, so the next shot is not a putt. */
+  | { type: "not_on_green" }
   | { type: "typed_strokes"; strokes: number }
   | { type: "move"; index: number; point: GolfCoordinate }
   | { type: "undo" }
@@ -122,13 +140,11 @@ export function moveAllowed(flow: HoleFlow, index: number, point: GolfCoordinate
 }
 
 /**
- * Can the Penalty button add a penalty to the last shot? Only to a dropped shot with a spot that has no penalty yet,
- * is not holed and is not a putt, and only while nothing else is going on (no question, no drop spot to place, not done).
+ * Can the Penalty button be tapped? Always while the hole is being played (owner 2026-12-31), unless there is nothing
+ * left it could do (a full hole, or a putt that already has both penalty strokes).
  */
 export function penaltyAllowed(flow: HoleFlow): boolean {
-  if (flow.prompt || flow.done || flow.placingDrop) return false;
-  const last = flow.hole.shots[flow.hole.shots.length - 1];
-  return !!last && !last.penalty && !last.holed && !!last.end && last.lie !== "green";
+  return !flow.prompt && !flow.done && penaltyChoices(flow).length > 1;
 }
 
 /** A shot at `point` with its mapped lie (and surface). A dot physically on the green is stored as `greenAs`. */
@@ -136,6 +152,12 @@ function shotAt(point: GolfCoordinate, features: CourseMapFeature[], greenAs: Li
   const { lie, surface } = lieAt(point, features);
   if (lie === "green") return { end: point, lie: greenAs };
   return surface ? { end: point, lie, surface } : { end: point, lie };
+}
+
+/** The shot with its ball somewhere else. A stroke added on the green is played from the ball, so that spot goes along. */
+function withEnd(shot: Shot, end: GolfCoordinate): Shot {
+  const together = shot.drop && shot.end && shot.drop.lat === shot.end.lat && shot.drop.lng === shot.end.lng;
+  return together ? { ...shot, end, drop: end } : { ...shot, end };
 }
 
 const withShot = (hole: HoleShots, shot: Shot): HoleShots => ({ ...hole, shots: [...hole.shots, shot] });
@@ -155,7 +177,7 @@ export function startHole(hole: number, tee: GolfCoordinate, pin: GolfCoordinate
 export function holeStep(flow: HoleFlow, action: HoleAction, features: CourseMapFeature[]): HoleFlow {
   if (flow.prompt) {
     if (action.type === "answer") return answer(flow, action.yes);
-    if (action.type === "choose") return choose(flow, action.choice);
+    if (action.type === "choose") return choose(flow, action.choice, features);
     return flow;
   }
   const { hole } = flow;
@@ -171,6 +193,12 @@ export function holeStep(flow: HoleFlow, action: HoleAction, features: CourseMap
       return withDetails(flow, action);
 
     case "penalty":
+      // A pin placed and not submitted is the shot in trouble. Water, out of bounds, the green and the hole ask or do their own thing.
+      if (action.point && !flow.done && !flow.onGreen && !flow.placingDrop && !full) {
+        const { lie } = lieAt(action.point, features);
+        if (lie === "water" || lie === "penalty_area" || lie === "out_of_bounds" || lie === "green") return holeStep(flow, { type: "drop", point: action.point }, features);
+        return { ...flow, prompt: { kind: "penalty", point: action.point } };
+      }
       return penaltyAllowed(flow) ? { ...flow, prompt: { kind: "penalty" } } : flow;
 
     case "drop": {
@@ -183,11 +211,12 @@ export function holeStep(flow: HoleFlow, action: HoleAction, features: CourseMap
         return settle({ ...hole, shots: [...hole.shots.slice(0, -1), placed] });
       }
       if (full) return flow;
+      // Dropped at the hole (it reads 0 ft): it went in, putts too.
+      if (pinDistance(action.point, hole.pin, true).value === 0) return settle({ ...withShot(hole, holedShot(hole)), ending: "holed" });
       const { lie } = lieAt(action.point, features);
       if (lie === "out_of_bounds") return { ...flow, prompt: { kind: "out_of_bounds", point: action.point } };
       if (lie === "water" || lie === "penalty_area") return { ...flow, prompt: { kind: "penalty_area", point: action.point, lie } };
-      if (lie === "green" && !flow.onGreen) return { ...flow, prompt: { kind: "putting", point: action.point } };
-      // Already putting: a dot on the green is a missed putt.
+      // On the green = putting from here. Already putting: a dot on the green is a missed putt.
       return settle(withShot(hole, shotAt(action.point, features, "green")));
     }
 
@@ -195,6 +224,18 @@ export function holeStep(flow: HoleFlow, action: HoleAction, features: CourseMap
       if (flow.done || flow.placingDrop || full) return flow;
       if (!flow.onGreen) return { ...flow, prompt: { kind: "holed_out" } };
       return settle({ ...withShot(hole, holedShot(hole)), ending: "holed" });
+
+    case "not_on_green": {
+      const ball = hole.shots[hole.shots.length - 1];
+      if (!flow.onGreen || !ball?.end) return flow;
+      return settle({ ...hole, shots: [...hole.shots.slice(0, -1), { ...ball, lie: "fringe", ...(ball.drop ? { dropLie: "fringe" as const } : {}) }] });
+    }
+
+    case "tap_in": {
+      if (!flow.onGreen || hole.shots.length + 2 > MAX_SHOTS_PER_HOLE) return flow;
+      const missed = withShot(hole, { end: tapInSpot(hole.pin, shotStart(hole, hole.shots.length).point), lie: "green" });
+      return settle({ ...withShot(missed, holedShot(missed)), ending: "holed" });
+    }
 
     case "pick_up":
       if (flow.done) return flow;
@@ -209,7 +250,8 @@ export function holeStep(flow: HoleFlow, action: HoleAction, features: CourseMap
       if (!shot || !moveAllowed(flow, action.index, action.point, features)) return flow;
       // Still on the green: a putt stays a putt; anything else on the green was not a putt, so it is the fringe.
       const read = shotAt(action.point, features, shot.lie === "green" ? "green" : "fringe");
-      const moved: Shot = { ...shot, end: read.end, lie: read.lie };
+      const moved: Shot = { ...withEnd(shot, action.point), lie: read.lie };
+      if (moved.drop === action.point) moved.dropLie = read.lie ?? undefined;
       if (read.surface) moved.surface = read.surface;
       else delete moved.surface;
       const shots = hole.shots.map((s, i) => (i === action.index ? moved : s));
@@ -229,32 +271,38 @@ export function holeStep(flow: HoleFlow, action: HoleAction, features: CourseMap
   }
 }
 
-/** Yes / No: only "Putting?" and "Holed Out?". */
+/** Yes / No: only "Holed Out?". */
 function answer(flow: HoleFlow, yes: boolean): HoleFlow {
   const { hole, prompt } = flow;
-  if (prompt?.kind === "putting") return settle(withShot(hole, { end: prompt.point, lie: yes ? "green" : "fringe" }));
   if (prompt?.kind === "holed_out") return yes ? settle({ ...withShot(hole, holedShot(hole)), ending: "holed" }) : { ...flow, prompt: null };
   return flow;
 }
 
 /** A button on "Penalty Area", "Out of Bounds" or "Penalty". Every penalty is 1 stroke; Cancel changes nothing. */
-function choose(flow: HoleFlow, choice: PenaltyChoice): HoleFlow {
+function choose(flow: HoleFlow, choice: PenaltyChoice, features: CourseMapFeature[]): HoleFlow {
   const { hole, prompt } = flow;
   if (!prompt || (prompt.kind !== "penalty_area" && prompt.kind !== "out_of_bounds" && prompt.kind !== "penalty")) return flow;
-  if (!PENALTY_CHOICES[prompt.kind].includes(choice)) return flow;
+  if (!penaltyChoices(flow).includes(choice)) return flow;
   if (choice === "cancel") return { ...flow, prompt: null };
   // Drop: the next drop on the map places the drop spot. Stroke and distance: the next shot is played from where this one was.
   const charge: Pick<Shot, "penalty" | "replay"> = choice === "drop" ? { penalty: 1 } : choice === "stroke_and_distance" ? { penalty: 1, replay: true } : {};
   if (prompt.kind === "penalty") {
-    const last = hole.shots[hole.shots.length - 1];
-    return settle({ ...hole, shots: [...hole.shots.slice(0, -1), { ...last, ...charge }] });
+    if (choice === "lost_ball") return settle(withShot(hole, { end: null, lie: null, penalty: 1, replay: true }));
+    if (prompt.point) return settle(withShot(hole, { ...shotAt(prompt.point, features, "fringe"), ...charge }));
+    const { drop, dropLie, ...last } = hole.shots[hole.shots.length - 1];
+    // Changing a drop to stroke and distance: its stroke is already counted.
+    if (flow.placingDrop) return settle({ ...hole, shots: [...hole.shots.slice(0, -1), { ...last, replay: true }] });
+    const strokes = ((last.penalty ?? 0) + 1) as 1 | 2;
+    const next: Shot = choice === "add_stroke" && last.end && last.lie
+      ? { ...last, penalty: strokes, drop: drop ?? last.end, dropLie: dropLie ?? last.lie }
+      : { ...last, ...charge, penalty: strokes };
+    return settle({ ...hole, shots: [...hole.shots.slice(0, -1), next] });
   }
   const lie = prompt.kind === "out_of_bounds" ? "out_of_bounds" : prompt.lie;
   return settle(withShot(hole, { end: prompt.point, lie, ...charge }));
 }
 
-/** Yards to the pin (feet when the dot is on the green and the player is putting), for the live label while dragging. */
+/** Yards to the pin, or feet whenever the dot is over the green (owner 2026-12-31), for the live label while dragging. */
 export function liveDistance(flow: HoleFlow, point: GolfCoordinate, features: CourseMapFeature[]): { value: number; unit: "yd" | "ft" } {
-  const putting = flow.onGreen && lieAt(point, features).lie === "green";
-  return pinDistance(point, flow.hole.pin, putting);
+  return pinDistance(point, flow.hole.pin, lieAt(point, features).lie === "green");
 }

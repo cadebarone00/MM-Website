@@ -60,11 +60,12 @@ export function LiveRoundSheet({ profileId, onClose, expectedKey }: { profileId:
 }
 
 /** The sheet for a given round + event view (the live sheet above, and the simulators with made-up ones). */
-export function LiveRoundSheetView({ state, event, engagement, ownerControls, settingsButton, socialRow, innerSheet, compactTotal, onClose }: { state: WatchState; event: WatchView | null; engagement?: EngagementControls;
+export function LiveRoundSheetView({ state, event, engagement, ownerControls, settingsButton, socialRow, innerSheet, compactTotal, shotKey, onClose }: { state: WatchState; event: WatchView | null; engagement?: EngagementControls;
   /** Like / Follow / Share (RoundTopBar.tsx): on the Comments row in the scorecard box (owner 2026-12-24). */
   socialRow?: ReactNode;
   /** A saved round's page, my own round: Private round + Comments & reactions (round posts, owner 2026-12-07). */
   ownerControls?: ReactNode; settingsButton?: ReactNode; compactTotal?: number;
+  /** The round key its GPS shots are saved under. Missing = the round's own; null = not known (yet). */ shotKey?: string | null;
   /** A sheet opened from this one (e.g. Round settings). It must render inside this sheet: iOS won't show a second pop-up beside one that's open. */
   innerSheet?: ReactNode; onClose: () => void }) {
   // Scrolled down to the slim bar (small photo, name, score): the gear is gone until you're back at the top (owner 2026-12-19).
@@ -77,14 +78,14 @@ export function LiveRoundSheetView({ state, event, engagement, ownerControls, se
           <StateSlot height={240} tone="dark" state={state.status === "loading" || state.status === "not-live" ? { kind: "loading" }
             : { kind: "error", message: state.message }} />
         </View>
-      ) : <LiveRoundProfile round={state.round} problem={state.problem} event={state.open ? event : null} engagement={engagement} ownerControls={ownerControls} socialRow={socialRow} compactTotal={compactTotal} onCompactChange={setCompact} />}
+      ) : <LiveRoundProfile round={state.round} problem={state.problem} event={state.open ? event : null} engagement={engagement} ownerControls={ownerControls} socialRow={socialRow} compactTotal={compactTotal} shotKey={shotKey} onCompactChange={setCompact} />}
       {settingsButton && !(compact && state.status === "live") && <View style={styles.settingsButton}>{settingsButton}</View>}
       {innerSheet}
     </SlideUp>
   );
 }
 
-export function LiveRoundProfile({ round, problem, event, engagement, ownerControls, socialRow, compactTotal, onCompactChange }: { round: LiveRound; problem: string | null; event: WatchView | null; engagement?: EngagementControls; ownerControls?: ReactNode; socialRow?: ReactNode; compactTotal?: number; onCompactChange?: (compact: boolean) => void }) {
+export function LiveRoundProfile({ round, problem, event, engagement, ownerControls, socialRow, compactTotal, shotKey, onCompactChange }: { shotKey?: string | null; round: LiveRound; problem: string | null; event: WatchView | null; engagement?: EngagementControls; ownerControls?: ReactNode; socialRow?: ReactNode; compactTotal?: number; onCompactChange?: (compact: boolean) => void }) {
   // On and visible to me: the comments box + every reaction spot; off or not for me: none of them (owner 2026-12-07).
   // The comments box is there from the start (owner 2026-12-13: no popping in): empty while they load.
   // The comments page's round graph (owner 2026-12-20) is drawn from this round's holes.
@@ -111,7 +112,11 @@ export function LiveRoundProfile({ round, problem, event, engagement, ownerContr
       holes={card.holes} snapshot={card.snapshot} showStats sample={false} solo={card.solo} liveLine={problem ? <Text accessibilityRole="alert" style={styles.problem}>{problem}</Text> : null} today={card.solo ? today : undefined} atmosphericStats
       todayLabel={live ? "Today" : "This round"} footer={ownerControls} course={round.course} teeDetails={{ date: roundDate, tee: round.tee, yards: round.totalYards, rating: round.teeRating, slope: round.teeSlope }} roundFormats={roundFormats} holeStats={round.holes} graphParsKnown={round.parsKnown} statsTracking={round.tracked}
       compactStatus={compactRoundStatus({ teeTime: round.teeTime, status: round.status, thru: round.thru, toPar: round.toPar, total: compactTotal ?? (round.thru ? round.holes.reduce((sum, hole) => sum + (hole.strokes ?? 0), 0) : null), hasPar: round.thru > 0 && round.parsKnown })}
-      onCompactChange={onCompactChange} {...engagementUi} />
+      onCompactChange={onCompactChange} shotsOf={(n) => {
+        const own = shotKey === undefined ? roundKey(round) : shotKey;
+        const key = own && event?.kind === "trip" && round.kind === "trip" ? `trip:${round.sourceId.split(":")[0]}:${n}` : own;
+        return key ? { kind: "player", profileId: round.player.profileId, key } : null;
+      }} {...engagementUi} />
   );
 }
 

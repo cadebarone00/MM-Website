@@ -12,7 +12,7 @@ import { activeBoardAd, secondsToNextAdChange, type BoardAds } from "@/lib/platf
 import { router, useFocusEffect } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "~/components/Text.tsx";
 import { roundStats } from "@/lib/profile/roundStats";
 import { formatHandicapIndex } from "@/lib/handicap/format";
@@ -155,7 +155,17 @@ export function ActiveBoard({ header, topInset = 0, onSkyTop }: { header: ReactN
     ? { status: "round", round: { kind: "play", event: look.round.name, roundLabel: null, point: "playing", toPar: null, thru: null, hole: null, match: null, place: null } }
     : look.status === "upcoming" ? { status: "round", round: { kind: "play", event: courseDisplayName(look.round.course) || "Upcoming round", roundLabel: null, point: "before", teeTime: new Date(look.round.scheduledAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }), match: null, canStart: look.round.host } }
     : look.status === "error" ? { status: "error", why: look.why, onRetry: () => { setLook({ status: "loading" }); void load(() => true); } } : look;
-  const play = () => router.push("/play");
+  // The button says Continue while a round is open (owner 2026-12-30): ask which one. Start a New Round only opens the Tee
+  // Sheet; the open round stays until Round In Progress (rounds/new.tsx) asks before deleting or leaving it.
+  const play = () => {
+    if (look.status !== "active") { router.push("/play"); return; }
+    const { id, name } = look.round;
+    Alert.alert("Round In Progress", name || undefined, [
+      { text: "Continue Round", onPress: () => router.push({ pathname: "/rounds/[id]", params: { id } }) },
+      { text: "Start a New Round", onPress: () => router.push("/play") },
+      { text: "Cancel", style: "cancel" },
+    ]);
+  };
   return (
     <><PlayBoardView onSkyTop={onSkyTop} topInset={topInset} scene={weather.scene} place={weather.place} header={header} stats={{ average, handicap: profile?.modernStats?.handicapIndex, rounds: rounds === null ? null : rounds.length, loading: !profile && !asked }} box={box}
       onPlay={play} playHub inviteBadge={badgeText(inviteCount)} sponsors={sponsors} tickerFeed={tickerFeed} daily={daily} topEvent={topEvent} eventView={eventView} tripMatches={topEvent?.kind === "legacy" ? legacyBoard?.scores ?? [] : tripMatches} />

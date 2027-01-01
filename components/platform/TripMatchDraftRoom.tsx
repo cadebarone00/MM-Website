@@ -12,6 +12,7 @@ import { selectionRoundFrom } from "@/lib/platform/matchSelectionSetup";
 import { useMatchSelection, type MatchSelectionTransport } from "@/lib/platform/useMatchSelection";
 import { mockMatchTransport, newLocalMatch } from "@/lib/dev/mockMatchSelection";
 import { statCells } from "./TripDraftRoom";
+import { useDraftStats } from "@/lib/platform/useDraftStats";
 import { DraftPlayerProfile } from "./DraftPlayerProfile";
 import { teeTimeLabel } from "@/lib/platform/codeTournaments";
 import styles from "./TripDraftRoom.module.css";
@@ -30,7 +31,7 @@ const clock = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); con
  * Tap a box you may fill → pick a player. Everything goes through `transport` (the saved trip's server, or a pretend
  * server for simulator / dev trips); without one, a pretend server is made from `rounds` + `players`.
  */
-export function TripMatchDraftRoom({ rounds, players, initialRound, onClose, modal = false, canEdit = true, teamNames = ["Team A", "Team B"], transport, editGolfHref, onConfirmed, onGoToMatches }: {
+export function TripMatchDraftRoom({ rounds, players, initialRound, onClose, modal = false, canEdit = true, teamNames = ["Team A", "Team B"], transport, statsTripId, editGolfHref, onConfirmed, onGoToMatches }: { /** The saved trip whose player stats fill the list (none = samples). */ statsTripId?: string | null;
   rounds: MatchDraftRound[]; players: MatchDraftPlayer[]; initialRound?: string; onClose: () => void; modal?: boolean; canEdit?: boolean; teamNames?: string[];
   transport?: MatchSelectionTransport;
   onGoToMatches?: (round: number) => void; editGolfHref?: string; onConfirmed?: (data: MatchSelectionResponse) => void;
@@ -58,6 +59,7 @@ export function TripMatchDraftRoom({ rounds, players, initialRound, onClose, mod
   }, [transport, seed, canEdit]);
   const live = useMatchSelection(transport ?? local, roundKey || null);
   const data: MatchSelectionResponse | null = live.data;
+  const stats = useDraftStats(statsTripId, true);
   const confirmedCallback = useRef(onConfirmed);
   useEffect(() => { confirmedCallback.current = onConfirmed; });
   useEffect(() => { if (data?.confirmed) confirmedCallback.current?.(data); }, [data?.confirmed, data?.round.key]);
@@ -190,14 +192,14 @@ export function TripMatchDraftRoom({ rounds, players, initialRound, onClose, mod
               <span className={styles.rowAvatar}><ProfileAvatar name={m.name} photoUrl={m.avatarUrl} /></span>
               <strong>{m.name}{placedIds.has(m.profileId) ? <small className={styles.placedTag}> · placed</small> : null}</strong>
             </button>
-            <dl className={styles.statScroll} aria-label={`${m.name} stats`}>{statCells({ handicap: m.handicap }).map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+            <dl className={styles.statScroll} aria-label={`${m.name} stats`}>{statCells({ handicap: m.handicap, stats: stats[m.profileId] }).map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
             <span className={styles.rowAction}>{target && canTap(target.match, target.team, target.slot) && <button type="button" className={styles.pick} disabled={live.busy} aria-label={`Place ${m.name} in ${label(target.team)} ${round?.type === "Ranks" ? "rank" : "match"} ${target.match + 1}`} onClick={() => void place(m.profileId)}>Place</button>}</span>
           </div>)}
           {!listed.length && <p className={styles.message}>{search ? "No players match your search." : "Everyone on this team is placed."}</p>}
         </div>
       </div>
     </section>
-    {profile && <DraftPlayerProfile name={profile.name} avatarUrl={profile.avatarUrl} username={profile.username} stats={statCells({ handicap: profile.handicap })} onClose={() => setProfile(null)} />}
+    {profile && <DraftPlayerProfile name={profile.name} avatarUrl={profile.avatarUrl} username={profile.username} stats={statCells({ handicap: profile.handicap, stats: stats[profile.profileId] })} onClose={() => setProfile(null)} />}
   </>;
   return modal ? createPortal(<dialog ref={dialog} className={styles.room} aria-labelledby="match-draft-title" onCancel={onClose}>{content}</dialog>, document.body)
     : <main className={styles.room} style={{ display: "flex", flexDirection: "column", position: "relative" }} aria-label="Selection Room">{content}</main>;

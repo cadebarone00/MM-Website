@@ -38,6 +38,10 @@ test("the Start round notification opens the trip with its Start round screen", 
   assert.deepEqual(pushRoute(`/golf-trips/${id}`), { pathname: "/trips/[id]", params: { id } });
 });
 
+test("the pin setter warning opens the trip with the players to pick from", () => {
+  assert.deepEqual(pushRoute("/golf-trips/abc-123#pin-setters"), { pathname: "/trips/[id]", params: { id: "abc-123", pins: "1" } });
+});
+
 test("a tapped Live Activity opens that trip round; other app links are left alone", () => {
   assert.deepEqual(pushRoute("/golf-trips/abc-123/round"), { pathname: "/trips/[id]", params: { id: "abc-123", round: "1" } });
   assert.equal(islandLinkPath("themaroon://golf-trips/abc-123/round"), "/trips/abc-123?round=1");

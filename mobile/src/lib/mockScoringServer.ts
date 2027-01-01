@@ -11,6 +11,8 @@ import { HOLE as FIXTURE_HOLE, at, rect } from "@/lib/platform/golfGps/shots/fix
 import { defaultMarkerSpots, parseMarkerInput, type HoleMarker } from "@/lib/platform/golfGps/shots/markers";
 import type { HoleShots, Shot } from "@/lib/platform/golfGps/shots/model";
 import { parseHoleShots } from "@/lib/platform/golfGps/shots/parse";
+import { roundShots, shotMap } from "@/lib/platform/shotMapApi";
+import { MOCK_PALS, palHole } from "./mockPals.ts";
 
 /**
  * Scoring simulators (project_specs.md "Scoring simulators: Import Round + Play", 2026-12-06): a pretend server INSIDE
@@ -136,7 +138,7 @@ function sharedReply(method: string, body: unknown): Reply {
 // ---- GPS Scoring simulator (GPS scoring plan 3, Task 9) ----
 // A pretend GPS-ready course and the round's tees, pins and shots, answered with the real routes' JSON shapes
 // (app/api/courses/[ref]/gps-scoring, lib/platform/roundMarkersApi.ts, lib/platform/roundShotsApi.ts).
-type SimGps = { roundId: string; course: GpsScoringCourse; me: string; signal: boolean; courseReady: boolean; markers: HoleMarker[]; holes: HoleShots[] };
+type SimGps = { roundId: string; course: GpsScoringCourse; me: string; signal: boolean; courseReady: boolean; markers: HoleMarker[]; holes: HoleShots[]; /** The course's 3D folder (null = none). */ folder: string | null };
 let gps: SimGps | null = null;
 
 /** Yards east between one sample hole and the next (the fixture hole is about 120 yards wide with its extra shapes). */
@@ -242,8 +244,10 @@ let holeForward: ((hole: HoleShots) => void) | null = null;
 export function setMockGpsForward(forward: ((hole: HoleShots) => void) | null): void { holeForward = forward; }
 
 export function startMockGps(roundId: string, course: GpsScoringCourse, me: string, markers: HoleMarker[] = []): void {
-  gps = { roundId, course: structuredClone(course), me, signal: true, courseReady: true, markers: structuredClone(markers), holes: [] };
+  gps = { roundId, course: structuredClone(course), me, signal: true, courseReady: true, markers: structuredClone(markers), holes: [], folder: null };
 }
+/** The course's 3D folder, so tapping a hole on the pretend round's card opens its shots like a real round. */
+export function setMockGpsFolder(folder: string | null): void { if (gps) gps.folder = folder; }
 /** SIM → No signal: tee, pin and shot saves fail like a phone with no connection (no HTTP status). */
 export function setMockGpsSignal(on: boolean): void { if (gps) gps.signal = on; }
 /** SIM → Course not ready: the course and its round routes answer 409, as for a course that isn't GPS-ready. */
@@ -252,10 +256,19 @@ export function setMockGpsCourseReady(ready: boolean): void { if (gps) gps.cours
 const NOT_GPS_READY = () => json(409, { ok: false, error: "GPS scoring isn't available on this course yet." });
 const noSignal = () => { throw new TypeError("Network request failed"); };
 
-function gpsReply(g: SimGps, route: string, method: string, body: unknown): Reply | null {
+function gpsReply(g: SimGps, route: string, method: string, body: unknown, everyone: boolean): Reply | null {
   if (route === `/api/courses/${encodeURIComponent(g.course.ref)}/gps-scoring`) {
     if (method !== "GET") return null;
     return g.courseReady ? json(200, { ok: true, course: g.course }) : NOT_GPS_READY();
+  }
+  if (method === "GET" && route === `/api/app/live-rounds/${encodeURIComponent(g.me)}/shots`) {
+    if (everyone) { // with seven pretend players, as if on a trip, so the Player / Group / Trip toggle can be tried
+      const rows = (holes: HoleShots[]) => holes.map((h) => ({ hole: h.hole, shots: h, updatedAt: "" })), done = g.holes.filter((h) => h.ending && h.shots.length);
+      const people = [{ id: g.me, name: "You", group: true, rows: rows(done) }, ...MOCK_PALS.map((p, i) => ({ ...p, rows: rows(done.map((h) => palHole(h, i + 1))) }))];
+      return json(200, { ok: true, data: g.folder && done.length ? roundShots(g.folder, true, g.me, people) : null });
+    }
+    const map = g.folder ? shotMap(g.folder, g.holes.map((h) => ({ hole: h.hole, shots: h, updatedAt: "" }))) : null;
+    return json(200, { ok: true, data: map?.holes.length ? map : null });
   }
   const base = `/api/rounds/shared/${encodeURIComponent(g.roundId)}`;
   if (route === `${base}/shots`) {
@@ -304,7 +317,7 @@ function gpsReply(g: SimGps, route: string, method: string, body: unknown): Repl
 export function mockScoringReply(path: string, method: string, body: unknown): Reply | null {
   if (!sim) return null;
   const route = path.split("?")[0];
-  const gpsAnswer = gps ? gpsReply(gps, route, method, body) : null;
+  const gpsAnswer = gps ? gpsReply(gps, route, method, body, path.includes("with=round")) : null;
   if (gpsAnswer) return gpsAnswer;
   if (tourney && route === `/api/app/code-tournaments/${encodeURIComponent(tourney.t.id)}`) {
     if (sim.noSignal && method === "POST") throw new Error("Simulator: no signal");

@@ -1,0 +1,82 @@
+/* 3D shots over the Balata Live board: a TV broadcast's player card (top right) and small leaderboard (bottom right).
+   Sized from the box it plays in, like the board. */
+.layer{position:absolute;inset:0;z-index:5;overflow:hidden;opacity:0;pointer-events:none;transition:opacity .15s linear;background:#0b1e17;color:#fbf8f1;font-family:var(--font-spectral),Georgia,serif}
+.layer[data-on]{opacity:1}
+/* Behind the small leaderboard (LiveTvBoard.module.css .panel). */
+.layer[data-behind]{opacity:1;z-index:0}
+.stage,.stage>section{position:absolute;inset:0;width:100%;height:100%;margin:0;border:0;border-radius:0}
+.card{position:absolute;top:4cqh;right:2.5cqw;width:44cqh;background:var(--live-bg,#240001);box-shadow:0 1cqh 3cqh rgba(0,0,0,.35);border-top:.7cqh solid var(--trip,#c9a86e)}
+.cardTop{display:flex;align-items:center;justify-content:space-between;gap:1cqh}
+.cardTop strong{min-width:0;padding:1cqh 1.6cqh;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:4.2cqh;font-weight:700;line-height:1.1}
+.cardTop b{align-self:stretch;display:grid;place-items:center;min-width:8cqh;padding:0 1cqh;background:#fbf8f1;color:#240001;font-size:4cqh;font-weight:700}
+.cardTop b[data-under],.miniRow b[data-under]{color:#b3171f}
+.cardMid{display:flex;align-items:center;justify-content:space-between;gap:1cqh;padding:1cqh 1.6cqh;border-top:1px solid rgba(251,248,241,.18)}
+.hole{display:flex;align-items:center;gap:1cqh}
+.hole b{font-size:4.4cqh;line-height:1}
+.hole small{font-size:1.9cqh;line-height:1.2;color:#dcc495;white-space:nowrap}
+.cardMid ol{display:flex;gap:.9cqh;margin:0;padding:0;list-style:none}
+.cardMid li{font-size:2.8cqh;font-weight:600;color:rgba(251,248,241,.4)}
+.cardMid li[data-done]{color:rgba(251,248,241,.7)}
+.cardMid li[data-now]{color:#fbf8f1;border-bottom:.4cqh solid #dcc495}
+.strip{margin:0;padding:.7cqh 1.6cqh;background:#fbf8f1;color:#240001;text-align:center;font-size:2.7cqh;font-weight:700}
+.mini{position:absolute;right:2.5cqw;bottom:4cqh;width:34cqh;background:var(--live-bg,#240001);box-shadow:0 1cqh 3cqh rgba(0,0,0,.35)}
+.miniName{margin:0;padding:.6cqh 1cqh;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#fbf8f1;color:#240001;text-align:center;font-size:2.1cqh;font-weight:700}
+.miniRound{margin:0;padding:.4cqh;text-align:center;font-size:1.8cqh;color:#dcc495}
+.miniRow{display:grid;grid-template-columns:4.4cqh minmax(0,1fr) 5.4cqh 5.6cqh;align-items:center;height:3.7cqh;border-top:1px solid rgba(251,248,241,.12);font-size:2.2cqh}
+.miniRow span{padding-left:.8cqh;color:#dcc495}
+.miniRow strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.miniRow b{align-self:stretch;display:grid;place-items:center;background:#fbf8f1;color:#240001;font-weight:700}
+.miniRow em{text-align:center;font-style:normal;white-space:nowrap}
+.miniRow[data-now]{background:rgba(220,196,149,.28)}
+@media (prefers-reduced-motion:reduce){.layer{transition:none}}
+/* A close match (tied or 1 up): its scoreboard, in place of the small leaderboard. */
+.mini[data-match]{width:42cqh}
+.matchRow{display:grid;grid-template-columns:minmax(0,1fr) 11cqh;align-items:stretch;min-height:8.4cqh;border-top:1px solid rgba(251,248,241,.12);border-left:1cqh solid var(--team)}
+.matchRow span{display:flex;flex-direction:column;justify-content:center;gap:.2cqh;padding:.8cqh 1.2cqh;min-width:0}
+.matchRow strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:2.7cqh;font-weight:600;line-height:1.15}
+.matchRow strong[data-now]{color:#dcc495}
+.matchRow b{display:grid;place-items:center;font-size:3cqh;font-weight:700;white-space:nowrap}
+.matchRow[data-up] b{background:#fbf8f1;color:#240001}
+/* The broadcast's other parts (owner 2026-12-31): a stat under its own title, the holes before play, and the wipe between parts. */
+.stage[data-off]{visibility:hidden}
+.label{position:absolute;top:4cqh;left:2.5cqw;margin:0;padding:.9cqh 1.8cqh;background:#fbf8f1;color:#240001;border-left:.8cqh solid var(--trip,#c9a86e);font-size:2.8cqh;font-weight:700}
+.stat{position:absolute;top:4cqh;left:2.5cqw;width:48cqh;background:var(--live-bg,#240001);box-shadow:0 1cqh 3cqh rgba(0,0,0,.35);border-top:.7cqh solid var(--trip,#c9a86e)}
+.stat[data-alone]{top:50%;left:50%;width:min(100cqh,90cqw);transform:translate(-50%,-50%)}
+.statEvent{margin:0;padding:1.2cqh 1.6cqh 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:2cqh;color:#dcc495}
+.stat h2{margin:0;padding:.2cqh 1.6cqh 0;font-family:inherit;font-size:5cqh;font-weight:700;line-height:1.1;color:#fbf8f1}
+.statSub{margin:0;padding:.4cqh 1.6cqh 0;font-size:2.4cqh;color:#dcc495}
+.stat ol{margin:1.2cqh 0 0;padding:0;list-style:none}
+.stat li{display:grid;grid-template-columns:2.6cqh minmax(0,1fr) auto;align-items:center;gap:1.1cqh;min-height:4.6cqh;padding:0 1.6cqh;border-top:1px solid rgba(251,248,241,.14);font-size:2.6cqh}
+.stat li i{width:2cqh;height:2cqh;border-radius:50%}
+.stat li span{color:#dcc495}
+.stat li strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.stat li b{font-weight:700;white-space:nowrap}
+.stat[data-alone] h2{font-size:7cqh}
+.stat[data-alone] li{min-height:7cqh;font-size:3.8cqh;grid-template-columns:4cqh minmax(0,1fr) auto}
+.pairings li{grid-template-columns:minmax(0,1fr) auto!important;padding-block:.7cqh!important;line-height:1.25}
+.tag{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;height:3.06cqh;min-width:4.7cqh;padding:0 .6cqh;background:rgba(36,0,1,.9);border-left:.6cqh solid var(--tag);color:#fbf8f1;font-size:2.1cqh;font-weight:700;line-height:1;white-space:nowrap}
+.wipe{position:absolute;inset:0;z-index:6;overflow:hidden;pointer-events:none}
+.wipe i,.wipe p{position:absolute;inset:0 -30%;margin:0;transform:translateX(-130%) skewX(-14deg);animation:wipe 1.4s cubic-bezier(.65,0,.35,1) both}
+.wipe i:nth-child(1){background:var(--trip,#c9a86e)}
+.wipe i:nth-child(2){background:var(--trip-2,#dcc495);animation-delay:.08s}
+.wipe p{display:grid;place-items:center;background:var(--live-bg,#240001);color:#fbf8f1;font-family:var(--font-spectral),Georgia,serif;font-size:7cqh;font-weight:700;text-align:center;animation-delay:.16s}
+.wipe p span{transform:skewX(14deg)}
+@keyframes wipe{0%{transform:translateX(-130%) skewX(-14deg)}35%,55%{transform:translateX(0) skewX(-14deg)}100%{transform:translateX(130%) skewX(-14deg)}}
+@media (prefers-reduced-motion:reduce){.wipe{display:none}}
+
+/* The caption in the pause before a shot (owner 2026-12-31): bottom left, like a broadcast's lower third. */
+.intro{position:absolute;left:2.5cqw;bottom:6cqh;max-width:85cqh;padding:1.8cqh 3cqh 2.2cqh 2.4cqh;background:var(--live-bg,#240001);border-left:1cqh solid var(--trip,#c9a86e);box-shadow:0 1cqh 3cqh rgba(0,0,0,.35);animation:introIn .45s ease-out both}
+.intro p{margin:0;font-size:2.8cqh;line-height:1.25;color:#dcc495}
+.intro h2{margin:.4cqh 0 .6cqh;font-size:6.4cqh;font-weight:700;line-height:1.05}
+.intro .introDetail{font-size:3.4cqh;color:#fbf8f1}
+.intro .introMeaning{margin-top:.8cqh;font-size:3.2cqh;font-weight:700}
+@keyframes introIn{from{opacity:0;transform:translateX(-3cqh)}}
+@media (prefers-reduced-motion:reduce){.intro{animation:none}}
+
+/* The rows slide to a new place when a putt changes it, the player's own row on top; a changed score pops. */
+.miniRows{position:relative;overflow:hidden}
+.miniRows .miniRow{position:absolute;top:0;left:0;right:0;box-sizing:border-box;transition:transform 1s cubic-bezier(.45,.05,.2,1)}
+.miniRows .miniRow[data-now]{z-index:1;background:color-mix(in srgb,var(--live-bg,#240001) 78%,#dcc495)}
+.miniRow b .score,.cardTop b .score{display:inline-block;padding:0;color:inherit;animation:scoreIn .6s ease-out}
+@keyframes scoreIn{0%{transform:scale(1.7);opacity:.2}60%{transform:scale(.94);opacity:1}}
+@media (prefers-reduced-motion:reduce){.miniRows .miniRow{transition:none}.score{animation:none}}

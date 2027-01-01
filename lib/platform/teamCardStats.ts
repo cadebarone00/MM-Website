@@ -22,29 +22,36 @@ export function teamCardStats(rounds: TripRoundScoring[], rosters: [string[], st
   return [side(rosters[0]), side(rosters[1])];
 }
 
+export type PlayerBoardStats = { fwy: number | null; gir: number | null; /** Putts per green. */ ppg: number | null; putts: number; putted: number };
+
 /**
  * The team board's pop-up selector (owner 2026-12-24): each player's whole-trip fairways hit %, greens in regulation %
- * and finished matches, by name. Every round's own card is counted once (the round being played + the earlier rounds'
- * snapshots); hit = "center", fairways skip par 3s. null = nothing recorded yet. Pure.
+ * and putts per green (PPG, owner 2026-12-31: putts ÷ holes with putts, everywhere), by name. Every round's own card is
+ * counted once (the round being played + the earlier rounds' snapshots); hit = "center", fairways skip par 3s. null =
+ * nothing recorded yet. Pure.
  */
-export function playerBoardStats(match: GolfMatchPreview): Map<string, { fwy: number | null; gir: number | null; games: number }> {
+export function playerBoardStats(match: GolfMatchPreview): Map<string, PlayerBoardStats> {
   const boards = (match.roundStandings ?? []).filter((r) => r.standingsRound === undefined || r.standingsRound === r.round).map((r) => r.leaderboard);
   if (!match.roundStandings?.some((r) => r.round === match.round)) boards.push(match.leaderboard);
-  const tally = new Map<string, { fairways: number; fairwaysHit: number; greens: number; greensHit: number; games: number }>();
-  const row = (name: string) => { if (!tally.has(name)) tally.set(name, { fairways: 0, fairwaysHit: 0, greens: 0, greensHit: 0, games: 0 }); return tally.get(name)!; };
-  for (const board of boards) for (const entry of board) for (const hole of entry.holeDetails ?? []) {
+  const tally = new Map<string, { fairways: number; fairwaysHit: number; greens: number; greensHit: number; putts: number; putted: number }>();
+  const row = (name: string) => { if (!tally.has(name)) tally.set(name, { fairways: 0, fairwaysHit: 0, greens: 0, greensHit: 0, putts: 0, putted: 0 }); return tally.get(name)!; };
+  for (const board of boards) for (const entry of board) {
     const t = row(entry.golfer.name);
-    if (hole.fairway && hole.par !== 3) { t.fairways++; if (hole.fairway === "center") t.fairwaysHit++; }
-    if (hole.green) { t.greens++; if (hole.green === "center") t.greensHit++; }
+    for (const hole of entry.holeDetails ?? []) {
+      if (hole.fairway && hole.par !== 3) { t.fairways++; if (hole.fairway === "center") t.fairwaysHit++; }
+      if (hole.green) { t.greens++; if (hole.green === "center") t.greensHit++; }
+    }
+    for (const putts of entry.putts ?? entry.holeDetails?.map((hole) => hole.putts) ?? []) if (typeof putts === "number") { t.putts += putts; t.putted++; }
   }
-  for (const pairing of match.matches) {
-    if (!pairing.result) continue;
-    for (const side of [pairing.left, pairing.right]) if (side) for (const golfer of normalizeCompetitor(side).golfers) row(golfer.name).games++;
-  }
-  return new Map([...tally].map(([name, t]) => [name, { fwy: t.fairways ? (t.fairwaysHit / t.fairways) * 100 : null, gir: t.greens ? (t.greensHit / t.greens) * 100 : null, games: t.games }]));
+  return new Map([...tally].map(([name, t]) => [name, { fwy: t.fairways ? (t.fairwaysHit / t.fairways) * 100 : null, gir: t.greens ? (t.greensHit / t.greens) * 100 : null,
+    ppg: t.putted ? t.putts / t.putted : null, putts: t.putts, putted: t.putted }]));
 }
 
-/** Points per game: a team's points ÷ the matches already finished ("—" before any finish). */
-export function pointsPerGame(points: number, finished: number): string {
-  return finished ? (points / finished).toFixed(2) : "—";
+/** A team's putts per green over the whole trip ("—" until a putt is recorded). No roster = the players on its side of the matches. */
+export function teamPuttsPerGreen(match: GolfMatchPreview, side: 0 | 1, roster?: string[] | null): string {
+  const names = roster?.length ? roster : match.matches.flatMap((pairing) => { const s = side ? pairing.right : pairing.left; return s ? normalizeCompetitor(s).golfers.map((g) => g.name) : []; });
+  const stats = playerBoardStats(match);
+  const rows = [...new Set(names)].flatMap((name) => stats.get(name) ?? []);
+  const putted = rows.reduce((sum, r) => sum + r.putted, 0);
+  return putted ? (rows.reduce((sum, r) => sum + r.putts, 0) / putted).toFixed(2) : "—";
 }

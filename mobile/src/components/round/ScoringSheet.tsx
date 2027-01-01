@@ -50,7 +50,7 @@ const myLabel = (name?: string) => {
  * 0–4+, FWY / GIR dials with PEN, the hole's game taps, and one button at the bottom.
  * Owner 2026-12-29: every hole starts at par; taps only change the screen until Submit Hole, which saves the hole and
  * moves on. The last hole's button is Finish Round, which opens the Round Summary (the "card" view: me and whoever I
- * score for), and Submit Round there is the real submit. No CARD button: top right is LIVE, top left is the GPS spot.
+ * score for), and Submit Round there is the real submit. No CARD button: top right is LIVE, top left is GPS (the 3D hole) when the round isn't GPS Scoring.
  * Only the stats the round tracks show (round setup's Stats switches); a round started on 10 plays 10→18, then 1→9.
  * The Scoring page IS a full page (owner 2026-12-06): Play / Trips / Tourneys / Leagues pull it up to the full screen
  * and tuck it away (TuckSheet); `page` shows the same page plainly, no tuck (Import Round: you're "in a round").
@@ -90,9 +90,10 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   simulatedLiveProfile?: ReactNode;
   /** Edit my stats after submit (owner 2026-12-10): scores frozen, stats live; Next Hole moves freely; Save Stats = onSubmit. */
   statsEdit?: boolean;
-  /** The GPS spot, top left opposite LIVE (owner 2026-12-29). "view" = the course's 3D hole (GPS); "scoring" = GPS Scoring
-   *  turned on for the round, which takes the spot and opens the shot map. Holes are 0-based. */
-  gps?: { kind: "view" | "scoring"; available(hole: number): boolean; scored?(hole: number): boolean; onOpen(hole: number): void };
+  /** "view" = the course's 3D hole: the GPS button, top left opposite LIVE (owner 2026-12-29). "scoring" = GPS Scoring turned
+   *  on for the round: a Plot Shots button under the scores opens the shot map; `required` = it takes the place of typing
+   *  stats (owner 2026-12-31). Holes are 0-based. */
+  gps?: { kind: "view" | "scoring"; required?: boolean; available(hole: number): boolean; scored?(hole: number): boolean; onOpen(hole: number): void };
   /** Submit Hole as one save (trips: my score and stats go in one entry). Default: onMyStats, then onStrokes for each new score. */
   onSubmitHole?: (hole: number, entry: HoleSubmission) => void;
   /** My card is already in (trips, leagues). The Round Summary button is on every hole now, so this changes nothing here; callers still pass it. */
@@ -160,6 +161,8 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   const skipped = statsEdit ? [] : skippedHoles(order, (h) => me?.strokes[h] != null, holeComplete);
   const backTo = (h: number) => { go(h); setView("scoring"); };
   const holePar = par[hole];
+  // GPS required (owner 2026-12-31): my score on this hole comes from Plot Shots, so no − / + and no stat rows for me. Whoever I attest keeps theirs.
+  const plotOnly = gps?.kind === "scoring" && !!gps.required && gps.available(hole) && !locked && !statsEdit;
   // What I've tapped on each hole and not submitted yet (kept while the sheet is up; never saved or sent).
   const [drafts, setDrafts] = useState<Record<number, HoleDraft>>({});
   const draft = drafts[hole];
@@ -184,7 +187,8 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   };
   /** Submit Hole: save this hole as it shows (par when untouched), with my stats and the game picks. */
   const submitHole = () => {
-    const entry = holeToSubmit(people, hole, holePar, draft, myStats);
+    // A hole that has to be plotted: my score only ever comes from the shots.
+    const entry = holeToSubmit(plotOnly ? people.filter((p) => p.key !== meKey) : people, hole, holePar, draft, myStats);
     if (onSubmitHole) onSubmitHole(hole, entry);
     else {
       if (entry.statsChanged) onMyStats(entry.stats);
@@ -197,7 +201,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   /** An impossible hole (putts equal to or above my score, or a green ticked hit that the score and putts rule out): a small haptic and the words, and the hole doesn't go in until it is fixed (owner 2026-12-30). */
   const puttsStopped = () => {
     const greenChecked = on.greens && !referencePar;
-    const stop = on.putts ? puttsStop(draft?.strokes?.[meKey] ?? me?.strokes[hole] ?? holePar, holeStats.putts, greenChecked ? holePar : null, greenChecked ? holeStats.green : null) : null;
+    const stop = on.putts && !plotOnly ? puttsStop(draft?.strokes?.[meKey] ?? me?.strokes[hole] ?? holePar, holeStats.putts, greenChecked ? holePar : null, greenChecked ? holeStats.green : null) : null;
     if (!stop) return false;
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
     showToast(stop);
@@ -259,15 +263,22 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
       </Pressable>}
     </View>
   );
-  // Top left, mirroring LIVE: GPS (the 3D hole), or GPS Scoring in its place when the round has it turned on.
-  const gpsScoring = gps?.kind === "scoring";
-  const gpsLabel = !gpsScoring ? "GPS" : gps?.scored?.(hole) ? "EDIT SHOTS" : "GPS SCORING";
-  const gpsPill = gps && gps.available(hole) && !(gpsScoring && (locked || statsEdit)) ? (
-    <Pressable accessibilityRole="button" accessibilityLabel={gpsScoring ? `${gpsLabel} for hole ${hole + 1}` : `Open GPS for hole ${hole + 1}`}
-      // The shot map fills the hole in itself, so what I tapped here for this hole is dropped.
-      onPress={() => { pick(); if (gpsScoring) dropDraft(hole); gps.onOpen(hole); }} style={gpsScoring ? styles.gpsScoringPill : styles.cardPill}>
+  // Top left, mirroring LIVE: GPS (the 3D hole). Nothing there on a GPS Scoring round (owner 2026-12-31).
+  const gpsPill = gps?.kind === "view" && gps.available(hole) ? (
+    <Pressable accessibilityRole="button" accessibilityLabel={`Open GPS for hole ${hole + 1}`} onPress={() => { pick(); gps.onOpen(hole); }} style={styles.cardPill}>
       <LiftedBox outline="none" corner={10} style={styles.cardBox} contentStyle={styles.cardBoxContent}>
-        <Text style={[styles.cardPillText, gpsScoring && styles.gpsScoringText]}>{gpsLabel}</Text>
+        <Text style={styles.cardPillText}>GPS</Text>
+      </LiftedBox>
+    </Pressable>
+  ) : null;
+  // GPS Scoring: Plot Shots, under the scores. When the round requires it, it replaces the stat rows (the shots fill them in).
+  const plotLabel = gps?.scored?.(hole) ? "Edit Shots" : "Plot Shots";
+  const plotShots = gps?.kind === "scoring" && gps.available(hole) && !locked && !statsEdit ? (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${plotLabel} for hole ${hole + 1}`}
+      // The shot map fills the hole in itself, so what I tapped here for this hole is dropped.
+      onPress={() => { pick(); dropDraft(hole); gps.onOpen(hole); }} style={({ pressed }) => [styles.plotShots, pressed && styles.pressed]}>
+      <LiftedBox corner={radius.control} style={styles.cardBox} contentStyle={styles.cardBoxContent}>
+        <Text style={styles.finishText}>{plotLabel}</Text>
       </LiftedBox>
     </Pressable>
   ) : null;
@@ -315,13 +326,14 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
 
           <View {...swipe.panHandlers} style={[styles.scoreSplit, people.length === 1 && styles.scoreSplitOne]}>
             {people.map((person) => (
-              <ScoreCard key={person.key} solo={people.length === 1} parDefault label={person.key === meKey && !isSide(person.name) ? myLabel(myName) : label(person.name)} strokes={draft?.strokes?.[person.key] ?? person.strokes[hole] ?? holePar} par={holePar} disabled={locked || statsEdit || !!lockedPeople?.includes(person.key)} referencePar={referencePar}
+              <ScoreCard key={person.key} solo={people.length === 1} parDefault label={person.key === meKey && !isSide(person.name) ? myLabel(myName) : label(person.name)} plotted={plotOnly && person.key === meKey} strokes={plotOnly && person.key === meKey ? person.strokes[hole] ?? null : draft?.strokes?.[person.key] ?? person.strokes[hole] ?? holePar} par={holePar} disabled={locked || statsEdit || !!lockedPeople?.includes(person.key)} referencePar={referencePar}
                 setPar={() => editDraft({ strokes: { ...draft?.strokes, [person.key]: holePar } })}
                 step={(delta) => editDraft({ strokes: { ...draft?.strokes, [person.key]: stepStrokes(draft?.strokes?.[person.key] ?? person.strokes[hole], holePar, delta) } })} />
             ))}
           </View>
 
-          {anyStat && (
+          {plotShots}
+          {anyStat && !plotOnly && (
             <View style={[styles.statsRows, styles.statsRowsNoSwitch]}>
               {(on.fairways || on.penalties) && <View style={styles.statRow}>
                 <Text style={styles.statRowLabel}>Fairway</Text>
@@ -371,7 +383,7 @@ export function ScoringSheet({ open, onOpenChange, people, meKey, par, range, st
   // Me first (with my stats rows when the round tracks them), then whoever I score for, with no stats.
   const summaryPeople = [...people.filter((p) => p.key === meKey), ...people.filter((p) => p.key !== meKey)];
   const summary = !statsEdit && (
-    <RoundSummaryPage visible={view === "card"} people={summaryPeople} meKey={meKey} par={par} range={range} tracked={on} myStats={myStats} rows={rows} notice={cardNotice}
+    <RoundSummaryPage shotSource={gps?.kind === "scoring" && liveProfile ? { kind: "player", profileId: liveProfile.profileId, key: liveProfile.expectedKey } : null} visible={view === "card"} people={summaryPeople} meKey={meKey} par={par} range={range} tracked={on} myStats={myStats} rows={rows} notice={cardNotice}
       onKeepEditing={() => { pick(); setView("scoring"); }} onSubmit={locked ? undefined : submitRound} submitting={submitting} canSubmit={canSubmit && roundReady}
       // "Hole 4, 7": holes I am on or went past that aren't complete, in number order; never holes still to come.
       missing={toFinish.length ? `Hole ${toFinish.map((h) => h + 1).join(", ")}` : null} />
@@ -452,8 +464,16 @@ export function Stat({ label: text, value }: { label: string; value: string }) {
 }
 
 /** The number shown is what Submit Hole saves: an untouched hole shows par, full strength (owner 2026-12-29: not greyed out). */
-export function ScoreCard({ label: text, strokes, par, step, setPar, disabled, solo = false, parDefault = false }: { label: string; strokes: number | null; par: number; step: (delta: number) => void; setPar: () => void; disabled: boolean; referencePar: boolean; solo?: boolean; parDefault?: boolean }) {
+export function ScoreCard({ label: text, strokes, par, step, setPar, disabled, solo = false, parDefault = false, plotted = false }: { /** Read only: the score its plotted shots made, "-" until then. */ plotted?: boolean; label: string; strokes: number | null; par: number; step: (delta: number) => void; setPar: () => void; disabled: boolean; referencePar: boolean; solo?: boolean; parDefault?: boolean }) {
   const styles = useScoringStyles();
+  if (plotted) return (
+    <View style={[styles.scoreCard, solo && styles.scoreCardSolo]} accessible accessibilityLabel={`${text}: ${strokes ?? "not plotted yet"}`}>
+      <Text style={styles.scoreLabel} numberOfLines={1}>{text}</Text>
+      {/* As wide as a − number + row, so the score lines up with the row I attest. */}
+      <View style={[styles.stepper, styles.plotted]}><View style={styles.strokesBox}>{strokes != null
+        ? <ScoreMark value={strokes} par={par} size={30} fontSize={24} lift={-0.7} color={styles.strokes.color as string} /> : <Text style={styles.strokes}>-</Text>}</View></View>
+    </View>
+  );
   return (
     <View style={[styles.scoreCard, solo && styles.scoreCardSolo]}>
       <Text style={styles.scoreLabel} numberOfLines={1} adjustsFontSizeToFit={isSide(text)} minimumFontScale={0.6}>{text}</Text>
@@ -528,9 +548,7 @@ const makeScoringStyles = (theme: typeof colors) => {
   pageBack: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.sheetLineSoft, backgroundColor: colors.sheetGlass },
   pagePill: { width: 119, height: 40 },
   cardPill: { width: 96, height: 42 },
-  // "GPS SCORING" / "EDIT SHOTS" are longer than "GPS" and "LIVE": a little wider, smaller letters, same height.
-  gpsScoringPill: { width: 104, height: 42 },
-  gpsScoringText: { fontSize: 12, letterSpacing: 0.4 },
+  plotShots: { alignSelf: "stretch", height: 50, marginTop: 6 },
   cardBox: { width: "100%", height: "100%" },
   cardBoxContent: { alignItems: "center", justifyContent: "center" },
   cardPillText: { fontFamily: fonts.bold, fontSize: 14, letterSpacing: 0.8, color: colors.avatarGold },
@@ -581,6 +599,7 @@ const makeScoringStyles = (theme: typeof colors) => {
   strokes: { minWidth: 44, textAlign: "center", fontFamily: fonts.bold, fontSize: 24, color: colors.sheetInk, fontVariant: ["lining-nums", "tabular-nums"] },
   /** Same size as the plain number always was (owner 2026-12-13: the scorecard sizing stays); the shape just draws around it. */
   strokesBox: { minWidth: 44, height: 40, alignItems: "center", justifyContent: "center", overflow: "visible" },
+  plotted: { width: 140 },
   strokesDefault: { opacity: 0.4 },
   statsRows: { gap: 22 },
   statsRowsNoSwitch: { marginTop: 14 },

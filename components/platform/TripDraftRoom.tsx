@@ -9,6 +9,7 @@ import type { MatchDraftPlayer } from "@/lib/platform/matchDraft";
 import { teamCountError, teamDraftCapacity, teamDraftSize, teamDraftTeamCount, teamDraftTurn, teamLetter } from "@/lib/platform/teamDraft";
 import { ProfileAvatar } from "@/components/profile/ProfileAvatar";
 import { DraftPlayerProfile } from "./DraftPlayerProfile";
+import { draftStatCells, type DraftPlayerStats } from "@/lib/platform/draftStats";
 import styles from "./TripDraftRoom.module.css";
 
 /**
@@ -21,25 +22,9 @@ export type DraftRoomPlayer = { /** Their account (saved drafts): what a pick se
   /** Where their box links instead (the simulator's sample players open the sample public / private profile). */
   profileHref?: string | null };
 
-/** The stats row under each player in the Players list. Missing = "—". */
-export type DraftPlayerStats = {
-  /** Average 18-hole score, and the same with every hole capped at double bogey (Profile → Stats "adjusted"). */
-  average?: number | null; adjusted?: number | null;
-  /** Match-play points per game. */
-  ppg?: number | null;
-  /** Fairways hit % and greens in regulation %. */
-  fairwayPct?: number | null; girPct?: number | null;
-  /** Birdies (or better) per round. */
-  birdiesPerRound?: number | null;
-};
-
-const one = (value: number | null | undefined) => value === null || value === undefined ? "—" : value.toFixed(1);
-const percent = (value: number | null | undefined) => value === null || value === undefined ? "—" : `${Math.round(value)}%`;
-/** Handicap, Average score, Adjusted average, PPG, FWY%, GIR%, BPR (Birdies Per Round), in that order. */
-export const statCells = (player: Pick<DraftRoomPlayer, "handicap" | "stats">): [string, string][] => [
-  ["HCP", one(player.handicap)], ["AVG", one(player.stats?.average)], ["ADJ", one(player.stats?.adjusted)], ["PPG", one(player.stats?.ppg)],
-  ["FWY%", percent(player.stats?.fairwayPct)], ["GIR%", percent(player.stats?.girPct)], ["BPR", one(player.stats?.birdiesPerRound)],
-];
+export type { DraftPlayerStats };
+/** The row's cells: a sample player's handicap sits on the player, a saved trip's comes with the stats. */
+export const statCells = (player: { handicap?: number | null; stats?: DraftPlayerStats }) => draftStatCells({ ...player.stats, handicap: player.stats?.handicap ?? player.handicap });
 
 /**
  * The team draft. Every team type shows team boxes in 2 columns, the team name at the top of each box: 2 Teams = two tall

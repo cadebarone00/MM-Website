@@ -16,6 +16,10 @@ import { GlassBacking, useGlass } from "~/components/Glass.tsx";
 import { mapsUrl } from "~/lib/mapsUrl.ts";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { localNow } from "@/lib/platform/golfTripItinerary";
+import { gpsRound } from "@/lib/platform/tripGpsRounds";
+import { tripGpsSettings } from "@/lib/platform/tripGpsScoring";
+import { PinSetterReminder } from "~/components/trips/TripGps.tsx";
+import { useCourse3dList } from "~/lib/useCourse3dFolder.ts";
 import { GOLF_TRIP_TABS } from "@/lib/platform/golfTripNavigation";
 import { tripDates } from "@/lib/platform/golfTripDraft";
 import type { Place } from "@/lib/platform/venuePlaces";
@@ -99,10 +103,10 @@ const BAR_HEIGHT = 44;
  * the Home tab. Data from /api/app/golf-trips/<id>, the same loader the website's trip page uses.
  */
 export default function TripScreen() {
-  const { id, name, start, round, chat, predict: predictBet, outcome: predictOutcome } = useLocalSearchParams<{ id: string; name?: string; start?: string; round?: string; chat?: string; predict?: string; outcome?: string }>();
+  const { id, name, start, round, chat, pins, predict: predictBet, outcome: predictOutcome } = useLocalSearchParams<{ id: string; pins?: string; name?: string; start?: string; round?: string; chat?: string; predict?: string; outcome?: string }>();
   // A tapped Predict notification (owner 2026-12-08): Golf → Predict on that bet.
   const openBet = useMemo(() => { const key = predictBet ? decodeBetKey(predictBet) : null; return key ? { key, outcome: Number(predictOutcome) || 0 } : null; }, [predictBet, predictOutcome]);
-  return <TripPage id={id} name={name} start={start} round={round} chat={chat} openBet={openBet} />;
+  return <TripPage id={id} name={name} start={start} round={round} chat={chat} pins={pins} openBet={openBet} />;
 }
 
 /**
@@ -161,7 +165,7 @@ function useModCurtain(id: string, state: ReturnType<typeof useTripPage>["state"
 }
 
 /** The trip page itself; also shown by Building blocks → Simulators → Trip simulator on its made-up trip. */
-export function TripPage({ id, name, start, round: fromIsland, chat, openBet = null, curtain: curtainOn = true }: { id: string; name?: string; start?: string; round?: string; /** "1" = open the Trip chat on arrival (from Messages → Trip messages). */ chat?: string; openBet?: { key: string; outcome: number } | null; /** false = the Trip simulator (it plays the curtain from its own buttons). */ curtain?: boolean }) {
+export function TripPage({ id, name, start, round: fromIsland, chat, pins, openBet = null, curtain: curtainOn = true }: { id: string; name?: string; start?: string; round?: string; /** "1" = open the pin setter card (from the notification). */ pins?: string; /** "1" = open the Trip chat on arrival (from Messages → Trip messages). */ chat?: string; openBet?: { key: string; outcome: number } | null; /** false = the Trip simulator (it plays the curtain from its own buttons). */ curtain?: boolean }) {
   useLightStatusBar();
   const { state, refreshing, reload } = useTripPage(id);
   const live = state.kind === "live" ? state.data : null;
@@ -237,6 +241,10 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
   const playerLive = useMemo(() => members ? { tripId: id, profileIdOf: (name: string) => members.find((m) => m.displayName === name && m.invitationStatus === "accepted")?.profileId ?? null,
     courseOf: (round: number) => draft?.[`round${round}Course`] || null, formatsOf: (round: number) => formatsByRound?.get(round) ?? null,
     teeOf: (round: number) => teeByRound?.get(round) ?? null, paint: teamPaint(setupSnapshot?.values as Record<string, unknown> | undefined),
+    shotsOf: (name: string, round: number) => {
+      const profileId = members.find((m) => m.displayName === name && m.invitationStatus === "accepted")?.profileId;
+      return profileId ? { kind: "player" as const, profileId, key: `trip:${id}:${round}` } : null;
+    },
     courseRefOf: (round: number) => courseRefByRound?.get(round) ?? null } : null, [id, members, draft, formatsByRound, teeByRound, setupSnapshot, courseRefByRound]);
   // Predict's match bets (owner 2026-12-07): the trip's saved matches by round. Keyed on the setup so the odds don't re-run on every refresh.
   const setupJson = live ? JSON.stringify([live.setupSnapshot.values, live.setupSnapshot.basis, live.savedTrip.members.map((m) => [m.profileId, m.displayName, m.role, m.invitationStatus])]) : "";
@@ -315,6 +323,13 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
   // Today's round as the server loaded it (the organizer may not be playing it): Live Round settings + "Play suspended".
   const todayScoring = live?.scoring?.scoring ?? null;
   const runsRounds = !!live && (live.viewer.isOrganizer || coOrganizers.includes(live.savedTrip.members.find((member) => member.profileId === live.viewer.profileId)?.id ?? ""));
+  // GPS Scoring (owner 2026-12-30): whether today's round is covered, and who may move a saved tee or pin or pick the setters.
+  const course3d = useCourse3dList(), gpsValues = live?.setupSnapshot.values, gpsBasis = live?.setupSnapshot.basis, gpsMe = live?.viewer.profileId ?? "", gpsNumber = live?.scoring?.scoring.roundNumber ?? 0;
+  const gpsToday = useMemo(() => {
+    const covered = gpsValues && gpsBasis && course3d ? gpsRound(gpsValues, gpsBasis, course3d, gpsNumber) : null;
+    return covered && gpsValues ? { required: covered.required, mayMove: runsRounds || tripGpsSettings(gpsValues).pinSetters.includes(gpsMe) } : null;
+  }, [gpsValues, gpsBasis, course3d, gpsNumber, runsRounds, gpsMe]);
+  const mayPickPins = runsRounds || Object.values((gpsValues?.draftCaptains ?? {}) as Record<string, string>).includes(gpsMe);
   // The live scoring pull-up sits over the bottom of Home / Golf: the page ends just above it so every tab scrolls fully into view.
   const insets = useSafeAreaInsets();
   // Owner 2026-12-20: on every tab (Home, Golf, Venue, Itinerary) once my round has started.
@@ -532,8 +547,10 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
           ? <TripScoringSheet onVisibilityChange={onScoringVisible} key={`${live.scoring.scoring.roundId}:${live.viewer.profileId}`} tripId={id} profileId={live.viewer.profileId} initial={live.scoring.scoring} initialCorrections={live.scoring.corrections} openAtStart={openFor === live.scoring.scoring.roundId} openSignal={scorecardOpens} onSubmitted={(roundId) => void cardSubmitted(roundId)} match={view?.match ?? null} sideGames={sideGamesOn(live.setupSnapshot.values as Record<string, unknown>, tripSchedule(live.setupSnapshot.values as Record<string, unknown>, live.setupSnapshot.basis).slots.find((slot) => slot.number === live.scoring!.scoring.roundNumber)?.key ?? null)}
             statsOn={roundStatsOn(live.setupSnapshot.values as Record<string, unknown>, live.scoring.scoring.roundNumber)} press={pressMatches}
             ballRound={tripBallFormat(live.setupSnapshot.values as Record<string, unknown>, live.setupSnapshot.basis, live.scoring.scoring.roundNumber) !== null}
+            gps={gpsToday}
             withdrawn={(live.savedTrip?.withdrawals ?? []).map((w) => w.profileId)} />
           : null)}
+        {live && <PinSetterReminder trip={live.savedTrip} open={pins === "1"} watch={mayPickPins && live.setupSnapshot.values.gpsScoring === true && !tripGpsSettings(live.setupSnapshot.values).pinSetters.length} onSaved={() => void reload(true)} />}
         {startOpen && startView && <TripStartRound photoOf={(profileId) => live?.savedTrip.members.find((m) => m.profileId === profileId)?.avatarUrl} view={startView} tripId={id} onClose={() => setStartOpen(false)}
           runsRounds={runsRounds}
           rundown={runsRounds && live ? rundownFor(live.savedTrip, live.setupSnapshot.values as Record<string, unknown>, live.setupSnapshot.basis, startView.round) : null} onRefresh={() => reload()}

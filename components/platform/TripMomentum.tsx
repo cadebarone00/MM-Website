@@ -23,6 +23,7 @@ import { matchDraftPreviewData } from "@/lib/dev/matchDraftPreview";
 import { draftSimFixture } from "@/lib/dev/draftSim";
 import { TripMatchDraftRoom } from "./TripMatchDraftRoom";
 import { TripDraftRoom, type DraftRoomPlayer, type LiveDraftRoom } from "./TripDraftRoom";
+import { useDraftStats } from "@/lib/platform/useDraftStats";
 import { useTeamDraft, type TeamDraftTransport } from "@/lib/platform/useTeamDraft";
 import { MOCK_DRAFT_PRESETS, MOCK_DRAFT_TRIP, mockDraftTransport } from "@/lib/dev/mockDraft";
 import { MOCK_MATCH_PRESETS, mockMatchTransport, newMockMatch } from "@/lib/dev/mockMatchSelection";
@@ -184,7 +185,7 @@ export function TripDraftWidget({ draft, competitionTypes, startAt, editHref: ed
       {next && teamType === "2 Teams" ? <DraftStrip matchesSelected={!!next.locked} draft={{teamType:"2 Teams",selection:"Draft",date:next.date||"",time:next.time||"",type:"Snake"}} board={{when:next.when,target:next.date ? next.date+"T"+(next.time||"00:00") : null}} now={now} editHref={editHref} players={players} matchRound={next.number} matchLabel={next.course} matchFormat={next.format} blockedReason={blockedReason} onOpen={()=>{ if (!blockedReason) setOpenRound(next.key); }}/> : applicableRounds.length ? <div className={styles.sectionStatus}><p>{applicableRounds.every(round => round.number <= playedThrough || Array.isArray(setup.completedMatchDrafts) && setup.completedMatchDrafts.includes(round.key)) ? "Match selection complete" : teamType && !allTeamsReady ? "Complete team assignments first." : "Set up match selection"}</p>{editHref && <Link className={styles.scheduleButton} href={editHref}>Match settings</Link>}</div> : null}
     </div></section>}
     {!showTeam && !showMatch && fallback}
-    {openRound && teamsReady && !blockedReason && <TripMatchDraftRoom key={seenSimRoom ?? openRound} modal transport={matchTransport} editGolfHref={editHref ? (() => { const url = new URL(editHref, "http://localhost"); url.searchParams.set("view", "schedule"); return url.pathname + url.search; })() : undefined} onGoToMatches={round => { setOpenRound(null); onGoToMatches?.(round); }} onConfirmed={data => {
+    {openRound && teamsReady && !blockedReason && <TripMatchDraftRoom key={seenSimRoom ?? openRound} modal transport={matchTransport} statsTripId={!mockMatch && matchTransport ? saved?.tripId : null} editGolfHref={editHref ? (() => { const url = new URL(editHref, "http://localhost"); url.searchParams.set("view", "schedule"); return url.pathname + url.search; })() : undefined} onGoToMatches={round => { setOpenRound(null); onGoToMatches?.(round); }} onConfirmed={data => {
       setConfirmedRounds(current => current.includes(data.round.key) ? current : [...current, data.round.key]);
       if (realTrip) void saved?.refresh();
       if (realTrip || sim || mockMatch) return;
@@ -216,6 +217,7 @@ function DraftStrip({ matchesSelected = false, draft, board, now, editHref, play
   const units = [["Days", parts?.days], ["Hrs", parts?.hours], ["Mins", parts?.minutes], ["Secs", parts?.seconds]] as const;
   const liveDraft = useTeamDraft(liveTripId, roomOpen, liveTransport);
   const live = liveTripId ? liveDraftRoom(liveDraft) : undefined;
+  const playerStats = useDraftStats(liveTransport ? null : liveTripId, roomOpen);
   const closeRoom = () => { setRoomOpen(false); if (live && !liveTransport && liveDraft.data?.draft.completedAt) window.location.reload(); }; // finished: Home picks up the saved teams
   return <div className={styles.draft}>
     {/* Match Selection (owner 2026-11-13): "Round 2 @ Course name", then the format under it. */}
@@ -243,7 +245,7 @@ function DraftStrip({ matchesSelected = false, draft, board, now, editHref, play
       <button type="button" className={styles.room} disabled={!!blockedReason} onClick={onOpen ?? (() => setRoomOpen(true))}>{matchRound ? "Selection Room" : "Draft Room"}</button>
     </div>
     {roomOpen && <TripDraftRoom editGolfHref={editHref ? (() => { const url = new URL(editHref,"http://localhost"); url.searchParams.set("view","schedule"); return url.pathname+url.search; })() : undefined} key={seenSimRoom ?? "room"} keepKey={keepKey} live={live} teamType={liveDraft.data?.settings.teamType ?? draft.teamType} canEdit={canEdit} onComplete={onComplete ? result => { onComplete(result); setRoomOpen(false); } : undefined}
-      players={live && liveDraft.data ? draftRoomPlayersFrom(liveDraft.data) : players} draftType={liveDraft.data?.settings.method ?? draft.method ?? "Captain's Picks"} draftOrder={liveDraft.data?.settings.order ?? draft.type}
+      players={live && liveDraft.data ? draftRoomPlayersFrom(liveDraft.data).map((player) => ({ ...player, stats: playerStats[player.id] })) : players} draftType={liveDraft.data?.settings.method ?? draft.method ?? "Captain's Picks"} draftOrder={liveDraft.data?.settings.order ?? draft.type}
       countdown={parts} when={draftWhen(draft, board, zone).replace(` · ${draft.type}`, "")} onClose={closeRoom} />}
   </div>;
 }

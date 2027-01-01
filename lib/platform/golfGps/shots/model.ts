@@ -11,8 +11,8 @@ export interface Shot {
   /** Where the ball stopped. null = lost ball (no spot). */
   end: GolfCoordinate | null;
   /**
-   * What `end` is on. null with a lost ball. "green" only after the player answered "Putting? Yes".
-   * After "Putting? No" on a dot that is physically on the green, the app stores "fringe": not a putt, not a green hit.
+   * What `end` is on. null with a lost ball. "green" = the next shot is a putt.
+   * After "Not on the Green" for a dot that is physically on the green, the app stores "fringe": not a putt, not a green hit.
    */
   lie: Lie | null;
   /** The mapped kind under the dot when it adds detail to the lie (trees, bushes). */

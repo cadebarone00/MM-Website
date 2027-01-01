@@ -1,5 +1,6 @@
 import { matchScoring, matchStatus, normalizeCompetitor, type GolfMatchPreview, type RoundScoring } from "./golfTripPreviewFixture";
 import { matchCard, withHoleStandings } from "./matchCenter";
+import { dayPoints } from "./tripResults/teamScore";
 import { defaultRoundComp, roundPointsAvailable, type RoundCompSettings } from "./roundCompetition";
 
 /**
@@ -83,6 +84,8 @@ export function teamPoints(source: GolfMatchPreview): TeamPoints | null {
  */
 export function dayTeamPoints(source: GolfMatchPreview, rounds: number[]): [number, number] | null {
   if (!rounds.length) return null;
+  // The trip's own results have each round's points: the same numbers the totals are made of.
+  if (source.teamResult?.by === "points" && source.teamResult.byRound?.length) return dayPoints(source.teamResult, rounds);
   const day = new Set(rounds);
   const only = { ...source, teamResult: undefined, matches: source.matches.filter((m) => day.has(m.round ?? source.round)) };
   return teamPoints(only)?.points ?? null;

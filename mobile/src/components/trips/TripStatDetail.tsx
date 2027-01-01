@@ -1,3 +1,4 @@
+import { useContext, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "~/components/Text.tsx";
 import { minusSign } from "~/lib/playBoxLook.ts";
@@ -7,6 +8,10 @@ import { colors, fonts, gutter, withAlpha, radius } from "~/lib/theme.ts";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { RoundSheetSlider, Scorecard } from "~/components/RoundRecap.tsx";
 import { ScoreMark } from "~/components/round/Leaderboard.tsx";
+import { ShotMapSheet } from "~/components/gps/ShotMapSheet.tsx";
+import { useShotMaps } from "~/lib/useShotMaps.ts";
+import { shotHoles } from "~/lib/shotMap.ts";
+import { TripPlayerLive } from "./TripPlayerCard.tsx";
 
 /**
  * Golf → Stats → Course (owner 2026-12-17): tap a standout tile. A hole or stretch lists what every player made there
@@ -17,6 +22,18 @@ export type StatDetail =
   | { kind: "round"; title: string; index: number };
 
 const toPar = (n: number) => n === 0 ? "E" : n > 0 ? `+${n}` : minusSign(String(n));
+
+/** The round's card; its holes with GPS shots open in 3D (owner 2026-12-31). */
+function RoundCard({ round, name }: { round: TripRound; name: string }) {
+  const trip = useContext(TripPlayerLive);
+  const map = useShotMaps([round.roundNumber ? trip?.shotsOf?.(name, round.roundNumber) ?? null : null])[0];
+  const [hole, setHole] = useState<number | null>(null);
+  const by = (pick: "strokes" | "par") => Array.from({ length: 18 }, (_, i) => round.holes.find((h) => h.number === i + 1)?.[pick] ?? null);
+  return <>
+    <Scorecard holes={round.holes} shotHoles={shotHoles(map?.holes, by("strokes"))} onShotHole={setHole} />
+    {hole !== null && map && <ShotMapSheet hole={hole} par={by("par")} players={[{ name, map, scores: by("strokes"), source: round.roundNumber ? trip?.shotsOf?.(name, round.roundNumber) ?? null : null }]} onClose={() => setHole(null)} />}
+  </>;
+}
 
 export function TripStatDetail({ detail, rounds, nameOf, onClose }: { detail: StatDetail; rounds: TripRound[]; nameOf: (id: string) => string; onClose: () => void }) {
   if (detail.kind === "round") {
@@ -37,7 +54,7 @@ export function TripStatDetail({ detail, rounds, nameOf, onClose }: { detail: St
               <Text style={styles.sub}>{toPar(round.holes.reduce((a, h) => a + h.strokes - h.par, 0))}</Text>
             </View>
           </View>
-          <Scorecard holes={round.holes} />
+          <RoundCard round={round} name={nameOf(round.profileId)} />
           <RoundSheetSlider holes={round.holes} />
         </>}
       </ScrollView>

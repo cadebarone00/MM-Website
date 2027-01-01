@@ -4,7 +4,7 @@ import { getCurrentProfileForRequest, tripProfileId } from "@/lib/profile/curren
 import { parseHoleShots } from "./golfGps/shots/parse";
 import type { HoleShots } from "./golfGps/shots/model";
 import type { MarkerScope } from "./golfGps/shots/markers";
-import { markerFailure } from "./roundMarkersServer";
+import { markerDeps, markerFailure } from "./roundMarkersServer";
 import { loadSharedRound } from "./sharedRoundSave";
 import type { RoundShotsDeps } from "./roundShotsApi";
 
@@ -52,5 +52,16 @@ export function playShotsDeps(request: Request, roundId: string): RoundShotsDeps
     },
     list: (me) => listRoundShots(me, "play", roundId),
     save: (me, hole) => saveRoundShots(me, "play", roundId, hole),
+  };
+}
+
+/** The handler's deps for one request on one trip round: the round must be on a trip this golfer is on. */
+export function tripShotsDeps(request: Request, tripId: string, roundId: string): RoundShotsDeps {
+  const round = markerDeps(request, { scope: "trip", tripId, roundId });
+  return {
+    profileId: round.profileId,
+    roundVisible: async () => (await round.course()) !== null,
+    list: (me) => listRoundShots(me, "trip", roundId),
+    save: (me, hole) => saveRoundShots(me, "trip", roundId, hole),
   };
 }

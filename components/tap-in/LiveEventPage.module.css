@@ -32,7 +32,7 @@
 /* Balata green (owner 2026-12-12): every live page except The Maroon's own events. Swaps the app's maroon page colors
    (the --lm-bg-* set from globals.css, each a darker or lighter maroon) for the same shade of Balata green. Dark mode only:
    light mode keeps its own colors. */
-:global(html:not([data-mode="light"])) .green{--live-bg:#102a20;--live-bg-deep:#0b1e17;
+:global(html:not([data-mode="light"])) .green{--board-top:#205440;--board-bottom:#174330;--live-bg:#102a20;--live-bg-deep:#0b1e17;
   --lm-bg-120203:#081510;--lm-bg-12040a:#081510;--lm-bg-140608:#091711;--lm-bg-1a0809:#0b1e17;--lm-bg-1a0c12:#0b1e17;--lm-bg-1b0710:#0c2018;--lm-bg-1d0910:#0d221a;--lm-bg-1d0b11:#0d221a;
   --lm-bg-240001:#102a20;--lm-bg-270d15:#112e23;--lm-bg-2a0a0c:#133125;--lm-bg-2a0a10:#133125;--lm-bg-2a0a12:#133125;--lm-bg-2a0d16:#133125;--lm-bg-2b1219:#133226;--lm-bg-2f0c0e:#15372a;
   --lm-bg-34080f:#173d2e;--lm-bg-350001:#183e2f;--lm-bg-380001:#194232;--lm-bg-38151f:#194232;--lm-bg-3a0010:#1a4434;--lm-bg-3a0a12:#1a4434;--lm-bg-3a1218:#1a4434;--lm-bg-3a1620:#1a4434;--lm-bg-420001:#1d4d3b}

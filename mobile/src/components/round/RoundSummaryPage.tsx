@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Modal, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BackButton } from "~/components/BackButton.tsx";
@@ -7,6 +7,9 @@ import { Text } from "~/components/Text.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
 import { ToastHost } from "~/components/Toast.tsx";
 import { Scorecard } from "~/components/trips/TripPlayerCard.tsx";
+import { ShotMapSheet } from "~/components/gps/ShotMapSheet.tsx";
+import { useShotMaps } from "~/lib/useShotMaps.ts";
+import { shotHoles, type ShotSource } from "~/lib/shotMap.ts";
 import type { TrackedStats } from "@/lib/platform/personalRound";
 import type { LiveRoundHole } from "@/lib/platform/liveRounds";
 import { toParText } from "@/lib/platform/roundScoring";
@@ -25,7 +28,8 @@ type Person = { key: string; name: string; strokes: (number | null)[] };
  * per row under the card says where it stands. Submit Round is greyed out until every score and every stat the round asks
  * for is in and every row is green. Keep Editing (or the back arrow) goes back to the holes; Submit Round is the real submit.
  */
-export function RoundSummaryPage({ visible, people, meKey, par, range, tracked, myStats, rows, notice, missing = null, onKeepEditing, onSubmit, submitting, canSubmit }: {
+export function RoundSummaryPage({ visible, people, meKey, par, range, tracked, myStats, rows, notice, missing = null, onKeepEditing, onSubmit, submitting, canSubmit, shotSource = null }: {
+  /** My round's GPS shots, when it is scored that way: its holes open in 3D. */ shotSource?: ShotSource | null;
   visible: boolean; people: Person[]; meKey: string; par: number[]; range: [number, number]; tracked: TrackedStats; myStats: MyStats;
   /** Each row's hole statuses, by person key. Missing = no colours and no status lines. */
   rows?: Record<string, RowStatus>;
@@ -50,6 +54,8 @@ export function RoundSummaryPage({ visible, people, meKey, par, range, tracked, 
   }]);
   const me = people.find((p) => p.key === meKey);
   const others = people.filter((p) => p.key !== meKey);
+  const shots = useShotMaps([visible ? shotSource : null], me?.strokes.filter((s) => s != null).length ?? 0)[0];
+  const [shotHole, setShotHole] = useState<number | null>(null);
   const totalLine = (person: Person) => {
     const played = holesOf(person).flatMap((s, h) => (s === null ? [] : [{ s, p: shownPar[h] ?? 0 }]));
     if (!played.length) return "No scores yet";
@@ -74,7 +80,8 @@ export function RoundSummaryPage({ visible, people, meKey, par, range, tracked, 
         <Text style={styles.name} numberOfLines={1}>{person.name}</Text>
         <Text style={styles.total}>{totalLine(person)}</Text>
       </View>
-      <Scorecard par={shownPar} holes={holesOf(person)} stats={stats} scoreLabel={others.length || rows ? "YOU" : undefined} status={rows?.[person.key]?.holes}
+      <Scorecard par={shownPar} holes={holesOf(person)} stats={stats} scoreLabel={others.length || rows ? rowLabel(person.name) : undefined} status={rows?.[person.key]?.holes}
+        shotHoles={person.key === meKey ? shotHoles(shots?.holes, holesOf(person)) : undefined} onShotHole={setShotHole}
         extraRows={others.map((other) => ({ label: rowLabel(other.name), holes: holesOf(other), status: rows?.[other.key]?.holes }))} />
       {others.map((other) => <View key={other.key} style={styles.nameRow}>
         <Text style={styles.otherName} numberOfLines={1}>{other.name}</Text>
@@ -111,6 +118,7 @@ export function RoundSummaryPage({ visible, people, meKey, par, range, tracked, 
             </LiftedBox>
           </Pressable>}
         </View>
+        {shotHole !== null && shots && me && <ShotMapSheet hole={shotHole} par={shownPar} players={[{ name: null, map: shots, scores: holesOf(me), source: shotSource }]} onClose={() => setShotHole(null)} />}
         <ToastHost />
       </View>
     </Modal>

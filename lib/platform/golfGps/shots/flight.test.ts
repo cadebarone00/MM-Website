@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { distanceMeters } from "../distance";
-import { APEX_MAX_FEET, APEX_MIN_FEET, CLUBS, CURVE_START_DEGREES, curveLabel, flightPath, guessApexFeet, shotFlightInput, stockApexFeet } from "./flight";
+import { APEX_MAX_FEET, APEX_MIN_FEET, CLUBS, CURVE_START_DEGREES, DEFAULT_CLUBS, curveLabel, flightPath, guessApexFeet, shotFlightInput, stockApexFeet } from "./flight";
 import { PIN, TEE, at, holeOf } from "./fixtures";
 
 const FOOT = 0.3048;
 const degrees = (radians: number) => (radians * 180) / Math.PI;
 
 test("the clubs, in the owner's order, and the slider limits", () => {
-  assert.deepEqual([...CLUBS], ["Driver", "3 Wood", "5 Wood", "Hybrid", "3 Iron", "4 Iron", "5 Iron", "6 Iron", "7 Iron", "8 Iron", "9 Iron", "PW", "GW", "SW", "LW"]);
+  assert.ok(DEFAULT_CLUBS.every((c) => CLUBS.includes(c)));
+  assert.deepEqual([...DEFAULT_CLUBS], ["Driver", "3 Wood", "5 Wood", "Hybrid", "3 Iron", "4 Iron", "5 Iron", "6 Iron", "7 Iron", "8 Iron", "9 Iron", "PW", "GW", "SW", "LW"]);
   assert.equal(APEX_MIN_FEET, 5);
   assert.equal(APEX_MAX_FEET, 150);
   assert.equal(CURVE_START_DEGREES, 8);

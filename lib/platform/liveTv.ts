@@ -35,14 +35,18 @@ export function tvSideScore(row: TvMatchRow, side: "left" | "right"): string {
   if (!row.score) return "";
   return row.leader === null ? row.score : row.leader === side ? row.score : "";
 }
-export interface TvTeam { name: string; color: string; points: number }
+export interface TvTeam { name: string; color: string; points: number; /** A trip won by strokes: the team's total to par, shown in place of its points. */ total?: number | null }
+/** One team of a Pairs / 3-Ball / 4-Ball trip: match points and record, or strokes to par. */
+export interface TvStandingRow { position: string; name: string; points?: string; record?: string; total?: number | null; today?: number | null; thru?: string }
 export interface TvBoardData {
   eventName: string; roundLabel: string; phase: TvPhase;
   /** Under the name, top middle: a trip's location, or the course for a tournament / league; null hides it. */
   place: string | null;
   individual: TvPlayerRow[] | null;
+  /** The individual board counts Stableford points: `total` / `today` are points, most first. */ stableford?: boolean;
+  /** Pairs / 3-Ball / 4-Ball: every team's place on the trip. */ standings?: { by: "points" | "strokes"; rows: TvStandingRow[] } | null;
   /** `teamHeader: false`: more than two teams (Pairs / 3-Ball / 4-Ball), so no "Tigers · to win · Rebels" line, just the matches. */
-  match: { teams: [TvTeam, TvTeam]; toWin: number | null; matches: TvMatchRow[]; teamHeader?: boolean } | null;
+  match: { teams: [TvTeam, TvTeam]; toWin: number | null; matches: TvMatchRow[]; teamHeader?: boolean; /** A trip won by strokes: what stands between the two totals ("Best 4", "Strokes"). */ strokes?: string } | null;
   /** The status under the event header (owner 2026-12-14): one item, or two that fade in and out between rounds ("Final" for the round just played, "Upcoming" for the next). */
   statusItems?: TvStatusItem[];
   /** A trip with a 2-team competition that has no matches made yet: the teams still show in the event header (the match board stays off). */
@@ -55,12 +59,18 @@ export function toParText(value: number | null): string {
   return value === 0 ? "E" : value > 0 ? `+${value}` : String(value);
 }
 
+/** A player's total or round on the board: strokes to par, or Stableford points. */
+export const tvScoreText = (data: Pick<TvBoardData, "stableford">, value: number | null) => (data.stableford && value !== null ? String(value) : toParText(value));
+/** A team's number in the header: match points, or its total to par on a trip won by strokes. */
+export const tvTeamText = (team: TvTeam) => (team.total !== undefined ? toParText(team.total) : pointsText(team.points));
+
 /** Which boards take turns: what the organizer picked, limited to the boards this event actually has. */
-export function tvBoards(data: TvBoardData, show: TvShow): ("individual" | "match")[] {
-  const has = { individual: Boolean(data.individual?.length), match: Boolean(data.match) };
-  const wanted: ("individual" | "match")[] = show === "both" ? ["individual", "match"] : [show];
+export type TvBoardKind = "individual" | "standings" | "match";
+export function tvBoards(data: TvBoardData, show: TvShow): TvBoardKind[] {
+  const has = { individual: Boolean(data.individual?.length), standings: Boolean(data.standings?.rows.length), match: Boolean(data.match) };
+  const wanted: TvBoardKind[] = show === "both" ? ["individual", "standings", "match"] : show === "match" ? ["standings", "match"] : [show];
   const boards = wanted.filter((board) => has[board]);
-  return boards.length ? boards : (["individual", "match"] as const).filter((board) => has[board]);
+  return boards.length ? boards : (["individual", "standings", "match"] as const).filter((board) => has[board]);
 }
 
 export const isTvShow = (value: unknown): value is TvShow => value === "individual" || value === "match" || value === "both";

@@ -10,7 +10,7 @@ import { partUnder, bunkerBowls, bunkerCutter } from "./bunkers";
 import { courseSquares, SQUARE_SIDE } from "./squares";
 import { along, nearHoles } from "./nearHoles";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import type { View as TopView } from "./topDown"; // Top-down scoring view (owner 2026-12-19)
+import { tiltCamera, TILT_FOV, type View as TopView } from "./topDown"; // Top-down scoring view (owner 2026-12-19)
 import { pictureQueue, boxesTouch } from "./wholeCourse"; // Stage (HQ whole course, owner 2026-12-20)
 import type { PictureFiles, Box } from "./wholeCourse"; // Stage (HQ whole course, owner 2026-12-20)
 
@@ -421,6 +421,21 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
   apron.position.y = phone ? heights.reduce((low, h) => Math.min(low, h), Infinity) - 3 : -0.4;
   apron.receiveShadow = true;
   scene.add(apron);
+  // Around a phone hole (owner 2026-12-31): the real land, blurred and hazy, instead of plain green. Every hole's picture
+  // already ends in the same haze (courseHoles.ts surroundings). If it doesn't load, the plain land stays.
+  if (phone) void (async () => {
+    const folder = phone.photo.slice(0, phone.photo.lastIndexOf("/") + 1);
+    const { mercatorBox: a, color } = (await (await fetch(`${folder}around.json`)).json()) as { mercatorBox: number[]; color: string };
+    const perUnit = width / (x1 - x0);
+    const picture = await new T.TextureLoader().loadAsync(`${folder}around.jpg`);
+    picture.colorSpace = T.SRGBColorSpace;
+    const land = new T.Mesh(new T.PlaneGeometry((a[2] - a[0]) * perUnit, (a[3] - a[1]) * perUnit), new T.MeshStandardMaterial({ map: picture, roughness: 0.95 }));
+    land.rotateX(-Math.PI / 2);
+    land.position.set(((a[0] + a[2] - x0 - x1) / 2) * perUnit, apron.position.y + 0.5, -((a[1] + a[3] - y0 - y1) / 2) * perUnit);
+    land.receiveShadow = true;
+    (apron.material as T.MeshStandardMaterial).color.set(color);
+    scene.add(land); dirty = true;
+  })().catch(() => {});
 
   // Buildings: walls (stucco with window rows) and roofs (photo on top, so tile and solar panels show).
   const windows = (() => {
@@ -879,6 +894,15 @@ export function startScenery(host: HTMLElement, data: SceneryData, shapes?: Trac
   const drawTop = (cam: T.OrthographicCamera) => {
     scene.fog = null;
     if (!topView) return;
+    if (topView.ground) { // the 3D view (free roam, owner 2026-12-31): same page, same touch maths (topDown.ts tiltCamera)
+      scene.fog = haze; // low down the far ground fades into the sky, as in Scout
+      const { eye, look } = tiltCamera(topView);
+      camera.clearViewOffset(); camera.fov = TILT_FOV; camera.aspect = topView.w / topView.h; camera.near = 1; camera.far = 4000;
+      camera.position.set(eye[0], eye[2], -eye[1]); camera.up.set(0, 1, 0); camera.lookAt(look[0], look[2], -look[1]);
+      camera.updateProjectionMatrix();
+      renderer.render(scene, camera);
+      return;
+    }
     const v = topView, halfW = (v.w / 2) * v.mpp, halfH = (v.h / 2) * v.mpp;
     cam.position.set(v.cx, topHeight, -v.cy);
     cam.up.set(Math.cos(v.rot), 0, -Math.sin(v.rot)); // screen up = this ground direction

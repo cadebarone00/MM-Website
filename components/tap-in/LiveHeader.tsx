@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
-import { pointsText, type TvBoardData, type TvStatusItem } from "@/lib/platform/liveTv";
+import { tvTeamText, type TvBoardData, type TvStatusItem } from "@/lib/platform/liveTv";
 import { tvFromWatch } from "@/lib/platform/liveTvFromWatch";
 import type { WatchView } from "@/lib/platform/watchView";
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
@@ -57,7 +57,7 @@ export function LiveHeader({ code, sample }: { code: string; sample?: WatchView 
   }, [teamKey]);
   return <header className={styles.header} style={match ? { "--left": match.teams[0].color, "--right": match.teams[1].color } as CSSProperties : undefined} data-teams={match ? "" : undefined}>
     {match && match.teams.map((team, i) => <div key={team.name} className={`${styles.team} ${i === 1 ? styles.right : ""}`} style={{ "--team": team.color } as CSSProperties}>
-      <span ref={(el) => { names.current[i] = el; }} className={styles.teamName}>{team.name}</span><b className={styles.teamPoints}>{pointsText(team.points)}</b>
+      <span ref={(el) => { names.current[i] = el; }} className={styles.teamName}>{team.name}</span><b className={styles.teamPoints}>{tvTeamText(team)}</b>
     </div>)}
     <div className={styles.line}>
       <Link href="/balata-live" prefetch={false} className={styles.back}><ChevronLeft size={16} aria-hidden="true" /> All events</Link>

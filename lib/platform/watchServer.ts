@@ -10,6 +10,12 @@ import type { TripRoundScoring } from "./tripScoring.ts";
 import type { BoardNetInputs } from "./boardTripMatches.ts";
 import { boardTripNetInputs } from "./boardTripNetServer.ts";
 import { watchedResults } from "./watchRound.ts";
+import { teamBoardNetRounds, watchTeamBoards, type WatchTeamBoards } from "./watchTeamBoards";
+import { handicapStrokes } from "./countingScoresServer";
+import { predictTeamChances } from "./predictTeamOddsServer.ts";
+import { predictSettingsFrom } from "./tripHome.ts";
+import { QR_LINK_ORIGIN } from "./qrLinks.ts";
+import { watchPhotoLinks } from "./watchPhotos.ts";
 import { getLeague } from "./leaguesServer.ts";
 import { spectatorLeague, spectatorTournament, spectatorTrip, tripLivePlace, watchRoundNumber, type WatchView } from "./watchView.ts";
 
@@ -105,8 +111,12 @@ async function viewFor(found: { kind: "tournament" | "trip" | "league"; id: stri
   if (tripError) { console.error("get_golf_trip (watch) failed:", tripError.message); return { status: "failed" }; }
   const saved = tripData as SavedGolfTrip | null;
   if (!saved) return { status: "missing" };
-  // Photos only where the player shows them publicly (an empty viewer id is nobody's own profile).
-  const [photos, withdrawals] = await Promise.all([withMemberPhotos(saved.members, ""), results ? loadWithdrawals(found.id) : undefined]);
+  // A watch code shows every player's photo (owner 2026-12-31), through a link without their account id. Without a code
+  // (the live round sheet) only photos from Public profiles, as before.
+  const code = results ? watchId.replace(/^watch-/, "") : null;
+  const [photos, withdrawals] = await Promise.all([
+    withMemberPhotos(saved.members, code ? found.organizer : "").then((members) => code ? watchPhotoLinks(members, code, process.env.VERCEL_ENV === "production" ? QR_LINK_ORIGIN : "") : members),
+    results ? loadWithdrawals(found.id) : undefined]);
   const trip: SavedGolfTrip = { ...saved, members: withWithdrawnPlaces(photos, withdrawals), ...(withdrawals ? { withdrawals } : {}) };
   // The latest round that has been started or has a score, else the first round (owner 2026-12-30: no clock; the page
   // shows what the scores say). Its saved groups and scores (read only, nothing is created).
@@ -119,10 +129,30 @@ async function viewFor(found: { kind: "tournament" | "trip" | "league"; id: stri
   const loaded = await Promise.all(numbers.map(async (n) => { const first = await read(n); return first === "failed" ? read(n) : first; }));
   const scored = loaded.filter((s): s is TripRoundScoring => s !== null && s !== "failed");
   const scoring = scored.find((s) => s.roundNumber === roundNumber) ?? null;
-  const setup = setupForViewer(await loadSavedTripSetup(trip), false);
+  const savedSetup = await loadSavedTripSetup(trip);
+  const setup = setupForViewer(savedSetup, false);
   const match = results ? watchedResults(trip, setup, scored.filter((s) => s.groups.length > 0), roundNumber, await netInputsFor(trip, setup, scored)) : undefined;
+  const boards = results ? await teamBoardsFor(trip, setup, scored) : undefined;
+  const teamWin = results ? await teamWinFor(found.id, savedSetup.values) : undefined;
   // The location only rides along for a Public trip (it's in the directory then): TV mode shows it under the name.
-  return { status: "ok", view: { kind: "trip", trip: { ...spectatorTrip(trip, scoring, setup, watchId, match), place: tripLivePlace(saved.trip) } } };
+  return { status: "ok", view: { kind: "trip", trip: { ...spectatorTrip(trip, scoring, setup, watchId, match, boards), ...(teamWin ? { teamWin } : {}), place: tripLivePlace(saved.trip) } } };
+}
+
+/** Each team's chance of winning (%), from the odds Predict saved; none when the organizer has Predict or that bet off. */
+async function teamWinFor(tripId: string, values: Record<string, unknown>): Promise<[number, number] | undefined> {
+  const predict = predictSettingsFrom(values), type = values.localCompetitionType as { team?: string | null } | undefined;
+  if (!predict.on || predict.off.includes("teamWinner") || !type?.team || type.team === "Pairs") return undefined;
+  const chances = await predictTeamChances(tripId).catch(() => null);
+  return chances ? [Math.round(chances[0] * 100), Math.round(chances[2] * 100)] : undefined;
+}
+
+/** Pairs and Counting Scores boards. Handicaps stay on the server; a problem here never blanks the event. */
+async function teamBoardsFor(trip: SavedGolfTrip, setup: TripSetupSnapshot, scored: TripRoundScoring[]): Promise<WatchTeamBoards | undefined> {
+  try {
+    const nameOf = new Map(trip.members.flatMap((m) => m.profileId ? [[m.profileId, m.displayName] as const] : []));
+    const received = await Promise.all(teamBoardNetRounds(trip, setup, scored).map(async ({ round, ids, par }) => [round, await handicapStrokes(ids, nameOf, par)] as const));
+    return watchTeamBoards(trip, setup, scored, new Map(received));
+  } catch (error) { console.error("watch team boards failed:", error instanceof Error ? error.message : error); return undefined; }
 }
 
 /** Handicap strokes, only when a round is scored Net or Both. They stay on the server: watchers get the net scores. */

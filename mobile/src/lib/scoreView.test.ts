@@ -82,6 +82,11 @@ test("a placed pin's spot is sent as `at` (a restarted page shows it there); a q
   assert.deepEqual(buildScoreState(input({ placedAt, flow: flowOf(hole([]), { prompt: { kind: "out_of_bounds", point: spot } }) })).pin.at, [-96.3002, 30.6007]);
 });
 
+test("putting: the pin marks where the putt stopped, dots can be dragged, no yardage line", () => {
+  const state = buildScoreState(input({ flow: flowOf(hole([{ end: { lat: 30.6009, lng: -96.3 }, lie: "green" }]), { onGreen: true }) }));
+  assert.deepEqual([state.pin.show, state.pin.kind, state.canMoveDots, state.guide], [true, "shot", true, false]);
+});
+
 test("placing a penalty drop uses the drop pin", () => {
   const h = hole([{ end: { lat: 30.6005, lng: -96.3 }, lie: "water", penalty: 1 }]);
   const state = buildScoreState(input({ flow: flowOf(h, { placingDrop: true }) }));
@@ -102,7 +107,7 @@ test("a question open or the hole done: no pin and no moving dots", () => {
 test("a question about the spot just submitted keeps the pin there: shot pin at that spot, no moving dots", () => {
   const spot = { lat: 30.6007, lng: -96.3002 };
   const h = hole([{ end: { lat: 30.6005, lng: -96.3 }, lie: "fairway" }]);
-  const prompts: HoleFlow["prompt"][] = [{ kind: "putting", point: spot }, { kind: "penalty_area", point: spot, lie: "water" }, { kind: "out_of_bounds", point: spot }];
+  const prompts: HoleFlow["prompt"][] = [{ kind: "penalty_area", point: spot, lie: "water" }, { kind: "out_of_bounds", point: spot }];
   for (const prompt of prompts) {
     const state = buildScoreState(input({ flow: flowOf(h, { prompt }), pinReset: 5, label: "88 yd" }));
     assert.deepEqual(state.pin, { show: true, kind: "shot", reset: 5, at: [-96.3002, 30.6007], label: "88 yd" }, prompt?.kind);
@@ -136,4 +141,10 @@ test("no flow and nothing being set (the map isn't ready): no pin", () => {
   assert.equal(state.pin.show, false);
   assert.equal(state.tee, null);
   assert.equal(state.flag, null);
+});
+
+test("a tapped ball, or the grass", () => {
+  assert.deepEqual(scoreMessage('{"t":"pick","player":2}'), { t: "pick", player: 2 });
+  assert.deepEqual(scoreMessage('{"t":"pick","player":null}'), { t: "pick", player: null });
+  for (const bad of ['{"t":"pick"}', '{"t":"pick","player":-1}', '{"t":"pick","player":"2"}']) assert.equal(scoreMessage(bad), null);
 });

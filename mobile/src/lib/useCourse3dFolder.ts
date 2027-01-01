@@ -11,6 +11,13 @@ function course3dList(): Promise<unknown> {
   return list;
 }
 
+/** The whole list (null while unknown): which rounds GPS Scoring can cover (lib/platform/tripGpsRounds.ts). */
+export function useCourse3dList(): unknown {
+  const [value, setValue] = useState<unknown>(null);
+  useEffect(() => { let live = true; void course3dList().then((next) => { if (live) setValue(next); }); return () => { live = false; }; }, []);
+  return value;
+}
+
 /** A course's 3D folder ("pete-dye") for the scorecard's GPS button, or null while unknown or when it has no 3D holes. */
 export function useCourse3dFolder(ref: string | null): string | null {
   const [folder, setFolder] = useState<string | null>(null);

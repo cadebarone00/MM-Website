@@ -46,6 +46,9 @@ export function playOrder(startHole = 1): number[] {
   return holeOrder([0, HOLES], startHole).map((index) => index + 1);
 }
 
+/** More strokes than anyone gets on one hole. */
+const NET_LIFT = 10;
+
 /** Scores one Press match as far as it can go (stops at a missing score or a choice still to make). */
 export function pressRun(input: PressRunInput): PressRun {
   const ids = [...input.a, ...input.b];
@@ -53,7 +56,8 @@ export function pressRun(input: PressRunInput): PressRun {
   const grossAt = (id: string, hole: number) => input.gross[id]?.[hole - 1] ?? null;
   const rows = ids.map(id => Array.from({ length: HOLES }, (_, i) => {
     const s = grossAt(id, i + 1);
-    return s === null ? null : s - (input.strokes?.[id]?.[i] ?? 0);
+    // Net can reach 0 or less (a 2 with two strokes); Press only compares scores on a hole, so everyone is lifted by the same amount.
+    return s === null ? null : s - (input.strokes?.[id]?.[i] ?? 0) + (input.strokes ? NET_LIFT : 0);
   }));
   const teams = ids.map((_, i) => (i < input.a.length ? 0 : 1));
   const decisions: (boolean | undefined)[] = Array.from({ length: HOLES }, (_, i) => {

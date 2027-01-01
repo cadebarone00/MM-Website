@@ -1,3 +1,4 @@
+import type { WatchTeamBoards } from "./watchTeamBoards";
 import type { CodeTournament } from "./codeTournaments.ts";
 import type { League } from "./leagues.ts";
 import { savedTripAsDraft, type SavedGolfTrip } from "./golfTripCreate.ts";
@@ -17,7 +18,11 @@ export interface SpectatorTrip { savedTrip: SavedGolfTrip; scoring: TripRoundSco
   place?: string | null;
   /** The whole trip's leaderboard, matches and team score, worked out on the server like the trip's own Golf tab. Absent =
    *  only the shown round's hole scores (older replies, the live round sheet). */
-  match?: GolfMatchPreview }
+  match?: GolfMatchPreview;
+  /** Pairs standings and Counting Scores rounds, when the trip plays them (watchTeamBoards.ts). */
+  boards?: WatchTeamBoards;
+  /** Each team's chance of winning the trip (%), from Predict's saved odds. Absent = none saved, or Predict is off. */
+  teamWin?: [number, number] }
 
 /** A trip's location for watchers: its destination text when the trip is Public, else nothing (never coordinates). */
 export function tripLivePlace(trip: Pick<SavedGolfTrip["trip"], "destination" | "live_visibility">): string | null {
@@ -38,6 +43,8 @@ function publicSetupValues(values: Record<string, unknown>): Record<string, unkn
   const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
   for (const key of ["teamNames", "teamColors"]) if (Array.isArray(values[key])) shown[key] = values[key].filter(item => typeof item === "string" || item === null);
   for (const key of ["playerTotal", "dayCount"]) if (typeof values[key] === "number") shown[key] = values[key];
+  // The team box's RETAIN number (project_specs.md "Balata Live website: the Board looks like the app's Board").
+  if (values.teamTieBreaker === "retain") shown.teamTieBreaker = "retain";
   if (object(values.localCompetitionType)) shown.localCompetitionType = Object.fromEntries(["individual", "team"].filter(key => values.localCompetitionType && (typeof (values.localCompetitionType as Record<string, unknown>)[key] === "string" || (values.localCompetitionType as Record<string, unknown>)[key] === null)).map(key => [key, (values.localCompetitionType as Record<string, unknown>)[key]]));
   for (const key of ["compRounds", "roundsPerDay", "teamPicks"]) if (object(values[key])) shown[key] = Object.fromEntries(Object.entries(values[key]).filter(([index, value]) => /^\d+(?:-\d+)?$/.test(index) && (typeof value === "boolean" || typeof value === "number")));
   if (Array.isArray(values.submittedTeams) && values.submittedTeams.every(group => Array.isArray(group) && group.every(index => Number.isInteger(index) && index >= 0 && index < 64))) shown.submittedTeams = values.submittedTeams;
@@ -90,7 +97,7 @@ function startOf(group: TripRoundScoring["groups"][number]): { startedAt?: strin
   return at ? { startedAt: at } : {};
 }
 
-export function spectatorTrip(trip: SavedGolfTrip, scoring: TripRoundScoring | null, setup: TripSetupSnapshot, watchId: string, match?: GolfMatchPreview): SpectatorTrip {
+export function spectatorTrip(trip: SavedGolfTrip, scoring: TripRoundScoring | null, setup: TripSetupSnapshot, watchId: string, match?: GolfMatchPreview, boards?: WatchTeamBoards): SpectatorTrip {
   const accepted = trip.members.filter((m) => m.invitationStatus === "accepted" && m.profileId);
   const ids = new Map<string, string>(accepted.map((m, i) => [m.profileId as string, `p${i + 1}`]));
   trip.members.forEach((m, i) => { ids.set(m.id, `m${i + 1}`); if (m.withdrawnProfileId) ids.set(m.withdrawnProfileId, `w${i + 1}`); });
@@ -126,5 +133,5 @@ export function spectatorTrip(trip: SavedGolfTrip, scoring: TripRoundScoring | n
       penaltyFairway: entry.penaltyFairway ?? false, penaltyGreen: entry.penaltyGreen ?? false, clientUpdatedAt: "", version: 1,
     })),
   } : null;
-  return swapIds({ savedTrip, scoring: publicScoring, setup: publicSetup, draft, ...(match ? { match } : {}) }, ids);
+  return swapIds({ savedTrip, scoring: publicScoring, setup: publicSetup, draft, ...(match ? { match } : {}), ...(boards?.pairs || boards?.counting ? { boards } : {}) }, ids);
 }

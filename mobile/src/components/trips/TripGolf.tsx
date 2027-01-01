@@ -1,4 +1,4 @@
-import { playerBoardStats, pointsPerGame } from "@/lib/platform/teamCardStats";
+import { playerBoardStats, teamPuttsPerGreen } from "@/lib/platform/teamCardStats";
 import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { AppState, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Text } from "~/components/Text.tsx";
@@ -541,13 +541,12 @@ export function TeamSummary({ match, all = match, teams = null, predictOn, showS
   useEffect(() => { onPopupRoom?.(room); }, [room, onPopupRoom]);
   useEffect(() => () => onPopupRoom?.(0), [onPopupRoom]);
   const show = () => setOpen(true);
-  // Owner 2026-12-17: real numbers. PPG = points ÷ finished matches (whole trip); FWY / GIR come from the scored holes.
-  const finished = all.matches.filter((m) => !!m.result).length;
-  const allPoints = teamPoints(all);
+  // Owner 2026-12-17: real numbers, from the scored holes. PPG = putts per green over the whole trip (owner 2026-12-31).
+  const putts = useMemo(() => ([0, 1] as const).map((i) => teamPuttsPerGreen(all, i, teams?.[i]?.players.map((p) => p.name))), [all, teams]);
   const teamStats = (side: GolfMatchSide): [string, string | undefined][] => {
     const i = side === left ? 0 : 1;
     // Owner 2026-12-24: same order as the match boxes. FWY outside, GIR middle, PPG inside (the right side is mirrored).
-    return [["FWY", side.fairwayPct || "—"], ["GIR", side.greenPct || "—"], ["PPG", allPoints ? pointsPerGame(allPoints.points[i], finished) : "—"]];
+    return [["FWY", side.fairwayPct || "—"], ["GIR", side.greenPct || "—"], ["PPG", putts[i]]];
   };
   const score = (i: 0 | 1) => strokes ? toParLabel(strokes.total[i]) : team ? halves(team.points[i] + (extra?.[i] ?? 0)) : match.sides[i].score || "—";
   // PROJECTED (owner 2026-12-21): Predict's average final points for the whole competition (not "if live matches end now").
@@ -597,7 +596,7 @@ export function TeamSummary({ match, all = match, teams = null, predictOn, showS
           return <View key={side} style={[styles.teamStatsSide, side === "left" && styles.teamStatsLeft]} accessibilityLabel={`${side === "left" ? left.name : right.name} team stats`}>
             {(side === "right" ? [...stats].reverse() : stats).map(([label, value]) => <View key={label} style={styles.roundStat}>
               <Text style={styles.teamStatLabel}>{label}</Text>
-              <Text style={styles.roundStatValue}>{!value?.trim() || /^(?:[-\u2014\u2013?]|\?%)$/.test(value.trim()) ? (label === "PPG" ? "0.00" : "0%") : value}</Text>
+              <Text style={styles.roundStatValue}>{!value?.trim() || /^(?:[-\u2014\u2013?]|\?%)$/.test(value.trim()) ? (label === "PPG" ? "—" : "0%") : value}</Text>
             </View>)}
           </View>;
         })}
@@ -619,7 +618,7 @@ export type TeamRoster = { name: string; players: { name: string; avatarUrl?: st
  */
 type BoardStat = "pts" | "fwy" | "gir" | "ppg";
 /** The pop-up's selector: id, the tab's words, the spoken name. */
-const BOARD_STATS: [BoardStat, string, string][] = [["pts", "Pts Ern", "points earned"], ["fwy", "FWY", "fairways hit"], ["gir", "GIR", "greens in regulation"], ["ppg", "PPG", "points per game"]];
+const BOARD_STATS: [BoardStat, string, string][] = [["pts", "Pts Ern", "points earned"], ["fwy", "FWY", "fairways hit"], ["gir", "GIR", "greens in regulation"], ["ppg", "PPG", "putts per green"]];
 
 function TeamPointsPopup({ match, all, showStats, teams, paint, scores, onHeight, finished, onClose }: { /** The pop-up's height once laid out (the page makes room for it). */ onHeight: (height: number) => void; match: GolfMatchPreview; /** The whole trip (FWY / GIR / PPG count every round). */ all: GolfMatchPreview; /** Player Stats on: FWY and GIR are in the selector. */ showStats: boolean; teams: TeamRoster[] | null; paint: [TeamPaint, TeamPaint];
   scores: [string, string]; /** Every team point is decided: Share shows (spec "Integrations pack"). */ finished: boolean; onClose: () => void }) {
@@ -628,16 +627,13 @@ function TeamPointsPopup({ match, all, showStats, teams, paint, scores, onHeight
   const glass = useGlass();
   const earned = playerPoints(withHoleStandings(match));
   // The selector (owner 2026-12-24): Pts Ern / FWY / GIR / PPG, each list best first, so the leader of each stat is on
-  // top. FWY / GIR / PPG are whole-trip numbers like the board's own row; FWY and GIR only with Player Stats on.
+  // top. FWY / GIR / PPG are whole-trip numbers like the board's own row, only with Player Stats on. PPG = putts per green, so the fewest is on top.
   const [stat, setStat] = useState<BoardStat>("pts");
-  const tabs = BOARD_STATS.filter(([id]) => showStats || (id !== "fwy" && id !== "gir"));
+  const tabs = BOARD_STATS.filter(([id]) => showStats || id === "pts");
   const tripStats = useMemo(() => playerBoardStats(all), [all]);
-  const tripPoints = useMemo(() => playerPoints(withHoleStandings(all)), [all]);
   const valueOf = (name: string): number | null => {
     if (stat === "pts") return earned.find((e) => e.name === name)?.points ?? 0;
-    const row = tripStats.get(name);
-    if (stat === "ppg") return row?.games ? (tripPoints.find((e) => e.name === name)?.points ?? 0) / row.games : null;
-    return row?.[stat] ?? null;
+    return tripStats.get(name)?.[stat] ?? null;
   };
   const shown = (value: number | null) => value === null ? "—" : stat === "pts" ? halves(value) : stat === "ppg" ? value.toFixed(2) : `${Math.round(value)}%`;
   const avatars = new Map(teams?.flatMap((t) => t.players.map((p) => [p.name, p.avatarUrl ?? null] as const)) ?? []);
@@ -645,7 +641,7 @@ function TeamPointsPopup({ match, all, showStats, teams, paint, scores, onHeight
     const side = i ? "right" : "left";
     const names = new Set([...(teams?.[i]?.players.map((p) => p.name) ?? []), ...earned.filter((e) => e.side === side && !teams?.some((t) => t.players.some((p) => p.name === e.name))).map((e) => e.name)]);
     const rows = [...names].map((name) => ({ name, value: valueOf(name) }))
-      .sort((a, b) => (b.value ?? -1) - (a.value ?? -1) || a.name.localeCompare(b.name));
+      .sort((a, b) => (stat === "ppg" ? (a.value ?? 99) - (b.value ?? 99) : (b.value ?? -1) - (a.value ?? -1)) || a.name.localeCompare(b.name));
     return { name: teams?.[i]?.name || match.sides[i].name, rows };
   });
   const statName = BOARD_STATS.find(([id]) => id === stat)![2];

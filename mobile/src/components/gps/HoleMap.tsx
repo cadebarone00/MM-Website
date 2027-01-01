@@ -4,6 +4,7 @@ import { Text } from "~/components/Text.tsx";
 import Svg, { Circle, G, Line, Path, Text as SvgText } from "react-native-svg";
 import * as Location from "expo-location";
 import type { CourseMapFeature } from "@/lib/platform/golfGps/courseMap/features";
+import { lineStart, type ShotMark } from "@/lib/platform/golfGps/shots/dots";
 import type { GolfCoordinate } from "@/lib/platform/golfGps/domain";
 import { greenFramePoints, holeFramePoints, mapFrame, type MapFrame } from "@/lib/platform/golfGps/shots/mapFrame";
 import { colors, fonts, minTap } from "~/lib/theme.ts";
@@ -38,7 +39,7 @@ type Size = { width: number; height: number };
 export interface HoleMapProps {
   features: CourseMapFeature[]; tee: GolfCoordinate; pin: GolfCoordinate; zoom: "hole" | "green";
   /** Dropped shots, numbered: `label` is the number drawn in the dot. */
-  dots: { key: string; point: GolfCoordinate; label: string }[];
+  dots: (Omit<ShotMark, "key"> & { key: string })[];
   /** The dot being placed, with its live label from the parent ("88 yd"). */
   drag: null | { point: GolfCoordinate; label: string };
   /** A tee or pin marker being set: dragged instead of a shot dot. */
@@ -172,10 +173,14 @@ export function HoleMap(props: HoleMapProps) {
       {shapes}
       <TeeMark at={teeAt} />
       <PinFlag at={pinAt} />
-      {chain.slice(1).map((b, i) => (
-        <Line key={`line-${i}`} x1={chain[i].x} y1={chain[i].y} x2={b.x} y2={b.y} stroke={colors.gold} strokeWidth={2} />
-      ))}
-      {dots.map((dot, i) => <ShotDot key={dot.key} at={chain[i]} label={dot.label} />)}
+      {chain.map((b, i) => {
+        // From where the shot was played: a penalty shot's line stops at it, the next starts at the drop (or where it was played again).
+        const from = lineStart(dots, i), drop = from !== "tee" && from.drop ? dots[from.dot].drop : undefined;
+        const a = from === "tee" ? null : drop ? screen(drop) : chain[from.dot];
+        return a && <Line key={`line-${i}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={dots[i]?.penalty ? PENALTY_RED : colors.gold} strokeWidth={2} />;
+      })}
+      {dots.map((dot) => { const at = dot.drop && screen(dot.drop); return at && <Circle key={`drop-${dot.key}`} cx={at.x} cy={at.y} r={6} fill={colors.fairway800} stroke={colors.gold} strokeWidth={2} />; })}
+      {dots.map((dot, i) => <ShotDot key={dot.key} at={chain[i]} label={dot.label} penalty={dot.penalty} />)}
       {dragAt && <ShotDot at={dragAt} label={String(dots.length + 1)} />}
       {me && <MeDot at={screen(me)} />}
     </>
@@ -234,11 +239,12 @@ function Magnifier({ finger, size, label, children }: { finger: Xy; size: Size; 
   );
 }
 
-function ShotDot({ at, label }: { at: Xy; label: string }) {
+/** Red = the shot took a penalty. */
+function ShotDot({ at, label, penalty = false }: { at: Xy; label: string; penalty?: boolean }) {
   return (
     <G>
-      <Circle cx={at.x} cy={at.y} r={DOT_RADIUS} fill={colors.gold} stroke={colors.fairway800} strokeWidth={1.5} />
-      <SvgText x={at.x} y={at.y + 4.5} fontSize={13} fontFamily={fonts.bold} fill={colors.fairway800} textAnchor="middle">{label}</SvgText>
+      <Circle cx={at.x} cy={at.y} r={DOT_RADIUS} fill={penalty ? PENALTY_RED : colors.gold} stroke={penalty ? colors.white : colors.fairway800} strokeWidth={1.5} />
+      <SvgText x={at.x} y={at.y + 4.5} fontSize={13} fontFamily={fonts.bold} fill={penalty ? colors.white : colors.fairway800} textAnchor="middle">{label}</SvgText>
     </G>
   );
 }
@@ -253,8 +259,14 @@ function PinFlag({ at }: { at: Xy }) {
   );
 }
 
+/** A ball sitting on a tee: the peg's point is the spot. */
 function TeeMark({ at }: { at: Xy }) {
-  return <Circle cx={at.x} cy={at.y} r={6} fill={colors.cream} stroke={colors.fairway800} strokeWidth={1.5} />;
+  return (
+    <G>
+      <Path d={`M ${at.x - 5} ${at.y - 11} L ${at.x + 5} ${at.y - 11} L ${at.x + 1.2} ${at.y - 8} L ${at.x} ${at.y} L ${at.x - 1.2} ${at.y - 8} Z`} fill={colors.gold} stroke={colors.fairway800} strokeWidth={1} />
+      <Circle cx={at.x} cy={at.y - 16} r={5.5} fill={colors.white} stroke={colors.fairway800} strokeWidth={1.25} />
+    </G>
+  );
 }
 
 function MeDot({ at }: { at: Xy }) {

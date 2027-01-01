@@ -36,6 +36,61 @@
 - 2026-12-20 Trip scoring sheet shows each hole's yards (from the round's course and tee) on the hole header and the Scorecard tab.
 - **Home round card: smaller course and tee time (owner 2026-12-20, App):** 24 to 19 points.
 
+## Draft Room: real player stats (owner request 2026-12-31) - APPROVED + BUILT 2026-12-31 (`lib/platform/draftStats.ts`), waiting on the owner's phone check; needs the website update first
+**Side:** App and Website (same shared numbers), plus a small addition to an existing server route
+
+**Problem:** the Players list and the player card in the Draft Room always show dashes. The app's dashes are typed in; the website's Team Draft and Match Selection rooms never ask for the numbers (the Match Selection room fills in HCP only).
+**Who uses it:** a trip's members, mostly captains while they pick.
+
+**What it does**
+1. **HCP, AVG, ADJ, PPG, FWY%, GIR%, BPR** fill in from each player's saved rounds on their profile, with the same math as Profile -> Stats (`lib/profile/roundStats.ts`). ADJ = each hole capped at double bogey. PPG = putts per green (putts / holes with putts, two decimals). BPR = birdies or better per 18 holes.
+2. **Where:** the app's Draft Room (list and player card), and the website's Team Draft and Match Selection rooms. Same labels, same order, same look.
+3. **A dash** only when that player hasn't recorded that stat. The list opens at once and the numbers fill in after; if they can't load, the dashes stay and drafting still works.
+
+**How**
+- The existing members-only route `GET /api/golf-trips/<trip>/match-selection/stats` (today: handicap and average) also returns the other five numbers per accepted player, never rounds or scores. No new route. Loaded once when the room opens, not with every pick, so picks stay fast.
+- Private profiles: trip members already see each other's stats in Compare, so the same rule applies.
+- One shared function turns the stats into the row, used by both the app and the website.
+
+**Not included:** sorting or filtering by a stat, the app's Match Selection room (it already loads stats its own way), any change to how picks work.
+**Data:** no SQL and nothing new stored.
+**Needs:** a website update, then a new TestFlight build for the app part.
+
+**Done when:** a player with rounds shows real numbers that match their Profile -> Stats; a player with none shows dashes; someone outside the trip is refused; a failed load doesn't stop a pick; related tests and type checks pass; the owner has seen it in Expo Go.
+
+## Balata Live website: the Board looks like the app's Board (owner request 2026-12-31) - Part 1 REDONE 2026-12-31, waiting on the owner's look (preview: /dev/live/board)
+**Side:** Website (the app doesn't change)
+
+**What the owner asked for:** Balata Live should feel more dynamic. First step: on the website, the Board side should look like the app's Board looks today.
+**Who uses it:** anyone with an event's Balata Live link, no sign-in. Page: `/balata-live/<code>`, Board side only.
+**Look to copy:** the app's Golf tab, Board (`mobile/src/components/trips/TripGolf.tsx`).
+
+**Part 1: match the app's Board (this task)**
+1. **Top:** the app's glass Board | Stats selector, then Team | Indi when a trip has both. The tray with the date, the "See tee sheet" line and the small handle go away.
+2. **Indi:** the app's columns and row spacing. TOT = the whole trip to par; THRU = just the number ("8", not "Thru 8"), then the round's score once finished; TDY = this round to par. Before anyone has a score: places 1, 2, 3 and E, not dashes. Under par red, E gold. The hole 10 (*) and shotgun (s) marks, HCP and Gross / Net when net counts, and the NOT IN CONTENTION line.
+3. **Team:** one box with each team's color glowing in its corner, TO WIN (and RETAIN), the big points with TODAY between them, then FWY / GIR / PPG. PROJECTED and the win bar only if the public link's data already has them; Predict data is not opened up.
+4. **Rounds and matches:** the app's round selector with the course and format under it, then its glass match boxes with the leading side glowing and FWY / GIR / PPG along the bottom.
+5. **Formats:** Pairs, Counting Scores and strokes trips use the app's version of the board.
+6. **Computer:** the board stays on the left and the dashboard box on the right. **Phone browser:** the same board, full width.
+
+**Stays the same:** TV mode, the event list, tournaments and leagues, what a visitor may see, Balata green (maroon for The Maroon's own events), how often scores refresh. The members' trip pages share some of these pieces, so the new look is switched on only for Balata Live.
+
+**Owner's changes after seeing it (2026-12-31), which win over the list above:** keep the old look (maroon page, the date tray with "See tee sheet", glowing gold Board | Stats, Team | Indi and round words, gold outlined boxes) and put the new content in it; no made-up numbers; load the profile pictures.
+- **Numbers:** the old "50%" bar was made up. It now shows each team's saved Predict odds (`teamWin`), and is hidden when there are none, or Predict or Team Winner is off. This makes that one number public. A stat nobody has recorded is a dash. The match pop-up shows recorded FWY / GIR / putts; its "Chance to win" is left out for visitors (it needs handicaps, which they never get), and so is an empty HCP column.
+- **Pictures:** visitors load them from `/api/watch/<code>/photo/<file>`, so the player's account id stays private. Every accepted player's photo shows, Private profiles too, to anyone with the event link (before: only Public ones, and those links were broken). Trips only; tournaments and leagues are unchanged.
+- **PPG = putts per green everywhere (owner 2026-12-31), website and app:** putts ÷ holes with putts, two decimals, over the whole trip. It was points per game in the team box and its player pop-up. Fewest putts lists first; it hides with Player Stats off, like FWY and GIR; a dash until a putt is recorded. The draft room's PPG means the same.
+- **No matches yet:** "No matches have been set yet. Ask Your Organizer" (visitors aren't told Match Draft times, so the page can't say whether one is set).
+
+**Part 2: more dynamic (its own plan, after Part 1 is approved on screen).** Ideas: scores flash and rows slide when places change; the empty "Live rounds" box becomes a live feed or a player's round; live shots on the 3D holes (being worked on in the other window).
+
+**Data:** nothing new is stored. No SQL, no new services; it reads the existing `/api/watch/<code>`. Numbers come from the shared `lib/platform` rules the app uses, so both always agree.
+
+**Done when:** a sample Indi trip, team trip, both, Pairs and Counting Scores trip each match the app's Board at computer and phone width; not started, live and finished rounds all read right; a member's trip page looks exactly as before; related tests and type checks pass; the owner has seen it before it goes live.
+
+## GPS Scoring 3D: Back / Middle / Front like Scout (owner request 2026-12-31) - BUILT, waiting on the owner's phone check
+**Side:** App
+Back, Middle and Front stacked in the top left under the top bar, same sizes and shadow as Scout, no card (`mobile/src/lib/greenYards.ts`). From you when you're on the hole, else from where your next shot is played. Hidden while putting, dropping, setting the tee or pin, answering a question, on the rundown and in the green zoom.
+
 ## Scout In 3D: free roam instead of the slider (2026-12-30) - APPROVED + BUILT 2026-12-30
 
 **Side:** Website (the 3D page the app opens, so no new app build)
@@ -15063,3 +15118,237 @@ Owner rule: scores go in and produce the truths (results, stats and records, odd
 - **Older app builds:** still see two boxes; the server only accepts the editor's score, so results stay right. Everyone needs the new build before a shared-ball round.
 - **Works alongside:** the newest scoring changes on GitHub (Scorekeeper on trips, the both-green rule) touch the same files, so those are merged first.
 - **Done looks like:** tests for 5s v 6s = 90 v 108; the partner can't edit but sees each score; all three ways to score submit once per side; the match reads the same on the trip board, match page, Balata Live and Predict; the round never touches a handicap or average; own-ball rounds behave exactly as before.
+
+## GPS scoring on trips + 3D shots on Balata Live (owner request 2026-12-30) — BUILT 2026-12-30 (not pushed; SQL not run; not tried on a phone)
+
+Builds "Plan 4" of `docs/superpowers/specs/2026-12-18-gps-scoring-design.md`; where the two differ, this section wins. Comes before the open Balata Live display fixes. Target: ready as an option for The Maroon Masters 2027, first round January 6, 2027.
+
+### Part 1: GPS scoring on trip rounds
+**Side:** App + Server
+
+- **Where:** a trip round on a 3D course opens the same hole screen Play rounds use (3D from above; the flat map only as the backup when 3D fails to load). Own-ball formats only. Alternate Shot, Scramble and Chapman keep the shared score box.
+- **Who plots:** each player plots only their own shots. Attesting is unchanged: the other player still types the score.
+- **Marking the ball:** drag the pin as today, plus a new **I'm at my ball** button that drops it where the phone is. It can be nudged before Submit Shot. The button is off with a short reason when location is off, or the phone is not on the hole.
+- **Tees and pins:** pin setters set them (organizers always can). One tee and one pin per hole per round, shared by everyone. If one is missing when a group arrives, anyone in that group can set it: first save wins for everyone. After that only a setter or organizer can change it, and players who already finished the hole are told, as in the December design.
+- **Turning it on (owner 2026-12-30):** one **GPS Scoring** button for the whole trip, off to start.
+  - **Trip Builder:** on the last page (Features), beside Predict, Handicaps and Skins. The courses are already picked by then.
+  - **Trip Settings:** the same button in Extras, beside Predict and Stats. Organizers can change it any time. Turning it off mid-round keeps scores and shots already saved.
+  - **Only with a 3D course:** the button shows only when at least one round's course is in the 3D list (`public/course-3d/courses.json`) and is switched GPS-ready in HQ. No such course: no button, and no message. A course changed later shows or hides it.
+  - **On** covers only the rounds on 3D courses with an own-ball format. Every other round scores as it does today.
+  - **Require GPS:** with the button on, each covered round gets its own switch in Trip Settings, off to start. Off: any hole can be typed instead. On: the round cannot be submitted until every hole has shots, and the app lists the holes missing.
+- **Choosing pin setters (owner 2026-12-30):**
+  - **Trip Builder:** nothing about pin setters, only the GPS Scoring button.
+  - **The player card:** a pop-up card listing every player on the trip, with a check beside each one picked (up to 8) and one Save button. Hint: "Pick someone in the first group." The same card is used everywhere below.
+  - **Trip Settings:** turning GPS Scoring on opens the card straight away. After that a **Pin Setters** row, shown while it is on, opens the card to change them any time.
+  - **Warning (owner 2026-12-30, timing changed):** not when the trip is opened. One hour before the first tee time of a round that uses GPS Scoring, if nobody is picked, organizers, co-organizers and team captains get a notification: "No pin setters picked. First tee time is 8:00 AM." Tapping it opens the player card. Opening the app in that hour without tapping it shows the same thing as a pop-up, with **Pick Now** and **Not Now** (Not Now closes it for that round). Sent once per round; it stops for everyone once someone is picked. No tee times saved for the round: no warning. Uses the course's local time. Other players never see it.
+  - **Captains** may save pin setters, and nothing else in Trip Settings; the server checks this.
+  - Applies to the whole trip. Each person picked gets a notification. With nobody picked, the "anyone in the group" rule covers every hole.
+- **Minimal screen (owner 2026-12-30):** the hole fills the screen, with one short line on top (hole, par, yards to the pin) and one main button at the bottom that changes with the step: Set Tee, Set Pin, Submit Shot, Submit Hole. I'm at my ball is a small round button on the map. Club is one small tappable label. Everything else (undo, penalty, height and curve, move tee or pin, type score) sits behind one "..." button. A player who is not a setter never sees the tee and pin steps unless one is missing.
+- **Markers (owner 2026-12-30):** the arrow is replaced by a golf flag on its pin for the hole, and a ball sitting on a tee for the tee box, on both the 3D and the flat map. The exact spot is the bottom of the pin and the bottom of the tee.
+- **2D / 3D (owner 2026-12-30):** one small toggle on the map: **2D** (straight down from above, as today) or **3D** (tilted, looking from the tee side toward the green). Shots can be placed in both. The phone remembers the last choice.
+- **Yardage line (owner 2026-12-30):** like a normal golf GPS app, a line runs tee → dot → pin with the yards on each part. On the hole, the dot is the player's phone. Not on the hole (or location off), the dot sits on the line between the tee and the green, and can be dragged to measure. The line is a guide only; it never places a shot.
+- **Club:** the app fills in a likely club from the distance; tap to change. Later: "What's in the bag" (each player's own distances) feeds the same guess. Not built here.
+- **Sending:** each shot goes to the server at Submit Shot, and again when it is moved, undone or its club changes. No signal: kept on the phone and sent later. Submit Hole still fills the scorecard; a shot by itself never changes a score.
+
+### Part 2: 3D shots on Balata Live
+**Side:** Website + Server (the app's Balata Live player shows the same page)
+
+- **The hold:** the server shows a shot to watchers only 30 seconds after its last change, so edits made in that time never reach the TV. The wait is on the server, not the phone, because phones get locked right after a shot. An edit after a shot has played is not replayed; the score still corrects.
+- **The loop:** leaderboard 10 seconds, then up to 3 shots, then the leaderboard. No new shots: stay on the leaderboard. A hole that arrives all at once (plotted late, or back in signal) plays as one hole and counts as one turn.
+- **Order:** birdie-or-better putts, then matches that are close late, then the individual leaders, then newest. A shot more than 10 minutes old is skipped, except a hole-out for birdie or better.
+- **Cameras:** tee shots from behind the player; approaches from the saved grandstand by the green, with the ball flying in (behind the green when the hole has no stand); putts from close to the green. The saved tournament layout and crowd show.
+- **Graphics (from the owner's TV photo):**
+  - **Player card, top right:** last name and score to par; under it the hole, its yards and the shot numbers with the current one bright; under that a white strip, "To Hole: 138 Yards" (feet on a putt).
+  - **Mini leaderboard, bottom right:** a white strip with the trip name, the round, then 8 rows: place (tied places shown once), last name, score to par in a white box, and holes played (the round score once finished). The player hitting is highlighted, and takes the last row when outside the top 8.
+  - The trip's own colors and logo. No PGA TOUR logo or name.
+- **No spoilers:** while a shot is waiting to play, that player's new score on that hole is held back on the TV page, for 2 minutes at most.
+- **Who sees it:** anyone who can open the trip's Balata Live page. Always on, no switches. Players are told once, before their first shot of the trip: "Your shots show on Balata Live." A Private trip has no watch page, so nothing shows.
+- **What is sent:** player name, hole, tee, pin, shot spots, club, height, curve. No account ids, emails, live phone location or times.
+- **Backup:** a course without 3D, a slow TV or a failed load keeps the leaderboard running with no error on screen.
+
+### Server and Supabase
+- One new SQL file: the Require GPS switch per round, "anyone in the group" for a missing tee or pin, and a watch read that applies the 30 second hold. It changes the rule in `round_hole_shots.sql` that nobody else ever sees a golfer's shots, for trip rounds only. Play rounds stay private.
+- Needs `round_hole_markers.sql` and `round_hole_shots.sql` run first. Whether they have been is unknown.
+
+### Courses
+- 3D today: Pete Dye. Arnold Palmer is being built separately. Rounds on other courses score as normal and show the leaderboard only.
+
+### Order
+1. GPS scoring on trips. 2. The 3D shot player and graphics, on a sample round. 3. Real shots into the player. 4. A practice trip end to end. 5. The open Balata Live display fixes.
+
+### Done means
+- Two test players on a pretend trip plot a hole on Pete Dye; each shot plays on the TV page about 30 to 60 seconds later, in the right order, with the right name, hole, yards and club.
+- A shot moved or undone inside 30 seconds never plays in its old spot.
+- A missing pin set by one player shows for the whole trip; a second player cannot overwrite it; a setter can.
+- The builder and Trip Settings show the GPS Scoring button for a trip with a Pete Dye round, and not for a trip with no 3D course. Changing it in one place shows in the other.
+- With GPS Scoring on and no pin setters, an organizer and a captain get the warning one hour before the round's first tee time (not before, and only once) and can pick from it; a regular player does not see it, and the server refuses a regular player's save.
+- Require GPS on: a round with a hole missing shots cannot be submitted; off: it can. GPS Scoring off: no round has the GPS button.
+- The watch data holds none of the private fields above; a Private trip and a Play round return no shots.
+- Trips and Play rounds not using GPS behave exactly as before.
+
+**Built notes (2026-12-30):** the builder's Competition page comes before the courses are picked, so the GPS Scoring button shows beside Predict once a 3D course is known, and again under the Golf Schedule where the course is picked. The no-spoiler hold keeps the whole TV board on its last scores (2 minutes at most), not one player's row. With no grandstand saved near a hole, approaches use the view from behind the green, where trees can cover part of the picture. The minimal hole screen, 2D / 3D, yardage line and club guess also apply to Play rounds (same screen). TV preview: `/dev/live/shots` (dev only). Still open: the Balata Live display fixes (Net, Nassau, Press, shotgun, Pairs).
+
+**TV changes (owner 2026-12-30, after seeing the preview):** the boards switch faster: each shows all its rows (4 seconds at the top, scrolls if it needs to, 4 seconds at the bottom), then shots, then the OTHER board (individual, then matches). This replaces "leaderboard 10 seconds". When the hitter's match is tied or 1 up, the shot shows that match's scoreboard instead of the small leaderboard. No ball on Balata Live, just the tracer (HQ's Play a Round keeps its ball).
+
+**TV cameras (owner 2026-12-30):** the grandstands saved in HQ show on Balata Live. The camera is only ever where a person could be: standing (eyes 1.7 m up) on dry ground, never in water, sand, a tree or a building, or in a grandstand seat, with a clear view of the shot. It stays put, turns with the ball and zooms. Tee shots, approaches and putts each take turns between the spots that work (grandstands, behind the player, beside the player, by the landing spot on each side, behind the green). This replaces the fixed camera per kind of shot. Rules: `lib/courseKit/tvCameras.ts`.
+
+**Fewer cameras (owner 2026-12-30, after the preview):** no zoom. Tee shots and layups take turns between behind the player and beside the landing spot. Shots to the green (par 3 tee shots too) take turns between a grandstand and behind the green, and the chips and putts after it are watched from that same spot, even when the leaderboard showed in between.
+
+**Tracer glitch fixed (2026-12-30):** the TV camera follows the tracer tip exactly, so it stops when the shot does (it used to lag and slide back after landing), and the last bit of the line draws smoothly.
+
+## GPS scoring: tap-the-green putting, automatic stats and a simpler screen (owner requests 2026-12-30 and 2026-12-31) — BUILT 2026-12-31, uncommitted
+**Side:** App (hole screen, simulator) + Website (the map page `/course-3d/score.html` the app loads). No SQL and no new saved field.
+
+**Putting**
+- A ball on the green goes straight to putting (no "Putting?" question). The top line says "Putt 1 · 24 ft".
+- The cursor stays (owner 2026-12-31: no − / + feet): it says its feet to the hole as it moves. Missed: drag it to where the ball stopped, then **Submit Putt**. In: **Made It** (or tap the flag, or submit at 0 ft). **Tap-In** = this putt missed and the next, from 2 ft, went in.
+- A ball already on the green is moved by dragging its dot, also in feet.
+- A putt's length is the distance from its ball's spot to the pin, so lengths, stats and Balata Live's putts always agree.
+- A shot dropped at the hole (it reads 0 ft) went in, a putt too: the hole ends.
+
+**The screen**
+- Bottom: the main button with **Penalty** beside it, always tappable (in ••• while putting).
+- Penalty is about the pin's spot when it was placed but not submitted, else the last shot: **Drop** (place where), **Stroke and Distance** (play it again), **Lost Ball** (one more shot was hit and not found: that shot, 1 penalty, play again) or, on the green, **Add 1 Stroke**. A second unplayable after a drop counts too. While a drop is waiting to be placed it can be changed to Stroke and Distance without a second stroke. Cancel changes nothing.
+- Right side, top to bottom: 2D/3D, green view, **Undo**, I'm at my ball (when on the hole), the last shot's **club** (a line drawing of a golf club, no name on it; tap to see or change it), **•••**.
+- **•••** holds only what is rarely needed: Pick Up (Conceded while putting), Not on the Green (putting), and Move Tee and Move Pin for people allowed to move them. No Type Score: Back goes to the scorecard, where a score can be typed.
+- After each shot the cursor waits in the middle of the map (it was the bottom). The yardage dot, for someone not on the hole, starts nearer the pin (about 70% of the way) so the two don't overlap.
+- A shot that took a penalty is red, dot and line, and its line stops there. The drop spot is a small open circle and the next shot starts a new line from it (Stroke and Distance and Lost Ball: from where that shot was played). Add 1 Stroke on the green changes no colors.
+- Distances are in feet whenever the pin or a dot is over the green, else yards.
+
+**Automatic stats:** strokes, fairway, green in regulation, putts and penalties come from the shots and the mapped shapes; the rundown shows them with the putt lengths and the player can correct them. The simulator adds a **Stats so far** line.
+
+**3D moves like Scout's free roam (owner 2026-12-31).** One finger slides over the ground and glides to a stop; two fingers pinch to zoom, twist to turn, and move up or down to tilt. Same limits as Scout (`roam.ts`): the view stays over this hole, above the ground and trees. It opens low behind the ball looking down the hole (from the tee before the first shot) and flies behind the new ball after each shot. The green button zooms to the green, and tapped again goes back behind the ball. 2D is unchanged: straight down, the whole hole, best for exact placing.
+
+**2D/3D did nothing on a phone** because the app loads the map page from the live website, which doesn't have the new one until this is pushed. In development only, the app now uses this computer's copy (port 3001) when it answers.
+
+**Not in this:** putting stats on profiles, strokes gained.
+
+## Play: Continue asks Continue Round or Start a New Round (owner request 2026-12-30) — BUILT 2026-12-30, uncommitted
+**Side:** App
+- While a Play round is open, the gold **Continue** button on Play home opens a pop-up with the course name: **Continue Round** (straight to the scorecard), **Start a New Round** (the Tee Sheet, to pick a course) or **Cancel**. It used to go straight to the Tee Sheet.
+- Nothing is deleted by the pop-up. A player can only have one open round, so Create Round then shows the existing Round In Progress page, which asks before deleting (host) or leaving (player) the old one.
+- With no open round the button still says **Play** and opens the Tee Sheet.
+
+## Tap a hole to see its shots in 3D (owner request 2026-12-31) — approved by the owner and built 2026-12-31, on this Mac only (not pushed)
+
+**Side:** App + Server (website scorecards later, not in this)
+
+**What it does:** on any app scorecard, tapping a hole that was scored with GPS opens that hole in 3D with the player's shots on it.
+
+- **Saving:** nothing new to save. Submit Hole already keeps the tee, every shot's spot, club, height, curve, penalties and putts in `round_hole_shots`, per player, per hole.
+- **Which holes:** a small mark on the hole's number means it has shots. Holes without it are not tappable. Only courses with a 3D model.
+- **The hole page (view only):** the scoring map with no cursor or scoring buttons. Same shot lines (white, red for a penalty, new line after it), free roam, 2D/3D. Top: player, hole, par, score. A list of shots (club, yards; putts in feet). A Play button draws the shots in order. Arrows = next hole with shots (no swipe).
+- **Where, Play:** live round page, saved round page, Round Summary and recap.
+- **Where, trips (owner: "should be added to trips too"):** a player's trip card for every round, the match page (player names along the top of the hole page), the round card inside trip stats, and the Balata Live player card in the app.
+- **Not on:** past-trip Records cards or share pictures.
+- **Lock screen Live Activity:** a tap opens the round's scorecard; pick the hole there.
+- **Who can see:** exactly who can already open that scorecard. A private round's shots stay private. This changes today's rule (own shots only). The server checks it on every request, using the same check as the scorecard itself.
+- **Timing:** a hole appears after Submit Hole, never shot by shot. On Balata Live it also waits for the TV's hold so nothing is spoiled early.
+- **Edits:** changing the hole's shots changes what everyone sees. If the score was typed over later, the page shows the saved score with "Score edited after the shots."
+- **Saved rounds** find their shots through the round's existing post key, so there is no new SQL file.
+- **Simulator:** the GPS Scoring simulator answers it too, on a real course with 3D holes.
+
+**Done looks like:** score a hole with GPS, open the scorecard, tap the hole, see the shots in 3D; a friend allowed to see the round sees the same; someone not allowed gets nothing (test); holes without shots behave as today.
+
+## Different Tees on trips — ON HOLD until after Jan 6 2027 (owner 2026-12-31)
+
+**Side:** App + Server
+
+Not approved to build yet; ask the owner again after The Maroon Masters starts. Until then a trip round has one set of tees for everyone and one shared tee spot per hole.
+
+- **Idea:** a Different Tees row in the trip's Round Setup. Players start on the round's tees; the organizer changes anyone who differs.
+- **Only when someone's tees differ:** that round's players each set their own tee spot per hole (one extra tap), and pin setters set only the pin. Handicaps and Net strokes use each player's own tees.
+
+## GPS Scoring: Plot Shots button on the scorecard (owner 2026-12-31) — built, on this Mac only (not pushed)
+
+**Side:** App
+
+- The top left GPS SCORING / EDIT SHOTS button is gone. A **Plot Shots** button sits under the scores instead (Edit Shots once the hole is plotted).
+- **GPS required (a trip round the organizer marked Required, and every Play round with GPS Scoring switched on, owner 2026-12-31):** Plot Shots replaces the fairway, green and putts rows; the shots fill those in. My score is read only ("-" until the hole is plotted, then what the shots made): no − / +. With attesting on, the player I mark keeps a row with − / +, so I can check their score against their plotted one. Submit Hole never saves a par for me on a hole I haven't plotted.
+- Round Summary's score row shows my name instead of YOU.
+- **GPS optional (trip rounds not marked Required):** Plot Shots shows above the stat rows, so stats can still be typed.
+- Rounds without GPS Scoring keep the plain GPS button (the 3D hole view) top left. If the map isn't available, the card is locked or stats are being edited after submit, the stat rows show as before.
+- No mark on holes with shots (owner 2026-12-31, the gold dot was removed): tapping the hole still opens them.
+
+## What's in the bag: pick your 14 clubs, used by GPS scoring (owner request 2026-12-31) — approved (no Chipper) and built 2026-12-31, on this Mac only (not pushed)
+
+**Side:** App + Server
+
+**What it does:** the profile bag becomes a list of every type of club. The player taps the ones they carry, up to 14. Those clubs are the ones Select Club offers in 3D GPS scoring.
+
+- **The list, in groups:**
+  - Woods: Driver, Mini Driver, 2, 3, 4, 5, 7, 9, 11 Wood
+  - Hybrids: 2, 3, 4, 5, 6, 7 Hybrid
+  - Irons: Driving Iron, 1 to 9 Iron
+  - Wedges: PW, GW, SW, LW, and by loft 46° to 64° (every 2 degrees)
+  - Putter (owner: no Chipper)
+- **Picking:** tap to add or remove, with a "9 of 14" count. At 14 the rest grey out until one is removed. Fewer than 14 can be saved. The golf ball line stays.
+- **Putter:** counts as one of the 14, but is not in Select Club, because putts are recorded without choosing a club. A full bag with a putter shows 13 clubs there.
+- **Make and model:** each picked club has an optional line for it ("TaylorMade Qi10"). Bags people already typed are matched to a club where the words make it clear, and the words are kept on that line. Anything that can't be matched stays listed as "Pick a club for this" until the player sorts or removes it; nothing typed is lost by opening the page.
+- **Select Club (Play and trips):** shows only the bag's clubs, longest to shortest. No bag saved = today's 15 clubs, with a line saying the bag can be set on the profile.
+- **Club guess:** the app guesses only from the bag's clubs, using typical distances for each. Own distances per club are not in this.
+- **No signal:** the phone keeps a copy of the bag, so it works on the course.
+- **Old shots** keep the club they were saved with, even if it is no longer in the bag.
+- **Other people** see the picked clubs (and make and model) on public profiles, as today.
+- **Data:** the same `profile_golf_bags` table, no new SQL. `supabase/profile_golf_bags.sql` must already have been run. The server already accepts any club name, so the app and website can update in either order.
+
+**Done looks like:** pick 14 clubs, open a GPS hole, Select Club shows those and nothing else; the guess is always a club in the bag; it still works in airplane mode; an old typed bag opens with its words kept; a player with no bag sees today's list. Tests cover the 14 limit, matching old bags, the guess and refused club names.
+
+## GPS scoring: every shot's height and curve, one numbered tab each (owner 2026-12-31) — built, on this Mac only (not pushed)
+
+**Side:** App
+
+- The club button opens the shot page with one numbered tab per shot not hit with a putter (the same number as its dot on the map, with its club under it). The tab picked is gold and the title says "Shot 2" and its yards, so it is clear which shot is being set.
+- Under the tabs: club (from the bag), and the height and shape **sliders** with the tracer preview, as before (owner: "leave the slider mechanic"). "Shot 3 ›" goes to the next one; tabs jump to any. **Done** saves them all together; Cancel changes nothing.
+- During a hole it opens on the newest shot; from the hole's last page it opens on shot 1.
+- Everything starts filled in: the guessed club, and that club's last height and shape. Only wrong ones need a change.
+- The hole's last page (before Submit Hole) has a **Height and curve** row that opens the same page, so all of them can be done at once. It is optional and never holds up Submit Hole.
+- Shots already saved keep their exact numbers unless changed here.
+
+## Tap a hole: Player / Group / Trip (owner request 2026-12-31) — BUILT on this Mac, not pushed
+
+**Side:** App / Server
+
+- **Toggle at the top of the 3D hole page:** Player (as before), Group (a Play round: everyone in it; a trip: that player's playing group that day), Trip (everyone in that trip round). A choice only shows when it has more people than the one before it.
+- **Laid out like the scoring screen (owner 2026-12-31):** the same top bar (hole, par, score), the same round buttons on the right (2D/3D, green) and the same bottom row: a gold Play and a side button. The toggle (named Single / Group / Trip) is Liquid Glass under the top bar. The side button lists the shots (Single) or picks which shots show (Group, Trip).
+- **Group and Trip open on tee shots.** The side button picks Tee Shots, 2nd, 3rd ... or All. 2nd shots and later are seen from behind where they were hit; putts zoom to the green.
+- **Each player has their own calm colour (nothing bright or neon), and a shaded 3D golf ball with their initials on a tag beside it** (owner: no photos, no key). A player keeps the same colour in Group and Trip. More than 12 players: colours repeat, the initials still tell them apart. Two players with the same initials get a longer label.
+- **Balls stay where they landed; each tag takes a free spot beside its ball** so every one can be read and tapped. Tap a ball: that player stands out and their name and shot show at the bottom. Tap it again, or the grass, to let go.
+- **Penalty:** the line keeps the player's colour; the ball gets a red ring and its tag a red edge.
+- **Play:** everyone's shot flies at the same time; on All, shot after shot.
+- **Who shows:** only players who finished plotting that hole and whose scorecard you may already open. A Private round stays private, also from the others in it. Balata Live keeps its delay and never gets account ids.
+- **Data:** nothing new in Supabase. The two shot routes take `with=round`.
+- **Done when:** tests cover who shows, no ids to watchers, colours, initials and the shot picker; the map page is checked in pictures; the GPS Scoring simulator shows pretend players.
+
+## Balata Live TV as a golf broadcast (owner request 2026-12-31) — APPROVED + BUILT 2026-12-31 on this Mac, not pushed, not yet seen by the owner
+
+**Side:** Website + Server (the app's Balata Live player shows the same page)
+
+- **Time split, over each 2 minutes or so:** 70% shots and holes in 3D, 20% leaderboards, 10% stats. One loop: shots 42 s, total score board 12 s, shots 42 s, match play board 12 s, one stat 12 s. This replaces "a board, then up to 3 shots". A shot is never cut off, so the split is an average, not to the second. A long board shows the next rows on its next turn.
+- **Which shots:** as today (30 second hold, biggest moments first, a hole sent in one go plays whole).
+- **Too few new shots to fill 70%:** play the best shots from earlier in the round, marked "Earlier Today" (birdies, long putts made, longest drives, closest approaches). Each is used once before any repeats.
+- **The stat (one a loop, taking turns, skipped until there is enough to show):**
+  1. Hardest Hole: everyone's shots on it at once, with calm colours and initials like the app's Group view, and the average score.
+  2. Longest Drives: the best three flying together on one hole, with yards.
+  3. Closest to the Pin on a par 3: everyone's tee shot, with the feet left.
+  4. Longest Putt made.
+  5. Leaders: birdies, fairways, greens, putts.
+- **Looks:** a short wipe with the trip's name and colours between parts; the player card and small leaderboard stay as they are; a title strip on each stat.
+- **Before the first shot:** a flyover of the holes with the day's matches and tee times. **After the round:** the best shots of the day, the boards and the stats.
+- **No spoilers:** stats and "Earlier Today" only use holes already shown on the TV or past their wait.
+- **Fallback:** GPS Scoring off, no 3D course or a slow TV: boards and the Leaders stat only.
+- **Server:** the shots route also sends the round's finished holes for the stats and replays, with stand-in ids and no account ids, times or phone locations. No new SQL.
+- **Known display bugs fixed with it:** the Press + Net crash; Net trips labelled Gross; match scores that differ from the trip page; match points shown on trips won by strokes; no team standings for Pairs, 3-Ball and 4-Ball.
+- **Done when:** a test runs a pretend round through the loop and gets 70 / 20 / 10 (give or take 5) over 10 minutes; no stat gives away a waiting hole; the TV simulator plays every part; the boards match the trip page for every format.
+- **As built (2026-12-31):** the loop is `lib/platform/tvDirector.ts`; stats and replays `tvStats.ts`; which round and which holes `tvRound.ts` + `/api/watch/<code>/round-shots`; group shots and flyover `components/courseKit/groupStage.ts`; all shown by `LiveShotsLayer.tsx`. Every stat has its own title (owner). Simulator: `/dev/live/shots?stage=before|live|after` (`&stat=0..4` picks the first stat).
+- **Slower and closer (owner 2026-12-31, after watching it; wins over the times above):** shots 60 s, each board 17 s, each stat 17 s, each hole of the flyover 15 s; every shot plays 30% slower with longer pauses. On whole-hole stats the camera sits closer and follows the balls down the hole. The 70/20/10 split stays.
+- **Bounce and roll (owner 2026-12-31):** the plotted spot is where the ball stopped, so on TV it lands short, takes two shrinking bounces and rolls out, slowing down, to exactly that spot. Longer and lower shots run more, wedges stop quickly, rough holds it, sand and penalties stop it dead; putts slow into the hole. The ball itself shows only while it is on the ground; in the air it is still just the tracer. `lib/courseKit/shotRoll.ts`. A look, never a stat.
+- **A holed putt moves the leaderboard (owner 2026-12-31):** the result shows ("Birdie"), then that player's score changes on the card and the small leaderboard, and their row slides to its new place. In a close match the small leaderboard takes the match box's place for that moment. Only that player changes; anyone whose finished hole hasn't been shown keeps the old score (`lib/platform/tvReveal.ts`). Replays change nothing. Scores wait at most 3 minutes for their shot (was 2).
+- **A pause before every shot (owner 2026-12-31):** about 4 seconds (3 and a half for a putt) with a caption: the player and hole, the shot ("2nd Shot", "Putt for Birdie"), how far, and what a good one does ("Hit the green for a Birdie putt"). Only what is known before it is hit (`lib/platform/tvShotIntro.ts`). Stats hold for 3 seconds on their title first. The loop is now a little over 3 minutes, still 70 / 20 / 10.
+- **Smaller leaderboard over a flyover (owner 2026-12-31):** once the 3D course is up, each leaderboard is a smaller box in the middle with a slow flight down the holes behind it, a new hole each time. Without a 3D course it fills the screen as before.
+- **No bouncing on water (owner 2026-12-31):** a ball that ends in water drops straight in and disappears; one that ends just past water comes down past it.
+- **A touch higher and further back (owner 2026-12-31):** the shot cameras stand on a small TV tower (about 15 feet up), 14 m behind the player and 25 to 40 m from the landing or green, instead of at eye level right beside it. Grandstand seats are unchanged.
+- **Two cameras on a full shot (owner 2026-12-31; replaces taking turns between views):** every shot over about 75 yards starts from behind the player and, just before the top of its flight, cuts to where it comes down (beside the fairway, a grandstand or behind the green), so the landing and roll are close. Shorter shots, chips and putts keep one view, and putts stay where the approach was watched from. If trees or water rule a spot out, the other view is used throughout.
+- **Score fixes as built:** TV uses the trip page's own results. Net matches and Net rounds show Net; Stableford ranks by points; trips won by strokes show team totals to par ("Best 4" between them); Pairs / 3-Ball / 4-Ball get a team standings board; Press with Net no longer breaks; TODAY's team points come from the trip's own round points. Test: `tvFormats.test.ts`.
+- **Still open:** hole-by-hole for earlier rounds on watcher pages, and the Follow button over "LIVE" on a computer (with the Board page work in the other window).
+

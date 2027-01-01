@@ -5,6 +5,8 @@ import { savedTripPresentation } from "./savedTripPresentation.ts";
 import { golfDayNumber } from "./savedTripSetup.ts";
 import { roundScoringFrom, teamPoints } from "./teamPoints.ts";
 import type { RoundCompSettings } from "./roundCompetition.ts";
+import { pointsText } from "./liveTv.ts";
+import { tripSchedule } from "./tripScheduleView.ts";
 import type { TvBoardData, TvMatchRow, TvPhase, TvPlayerRow, TvStatusItem, TvTeam } from "./liveTv.ts";
 import type { SpectatorTrip, WatchView } from "./watchView.ts";
 
@@ -47,8 +49,8 @@ const shortTime = (time: string | undefined) => {
 };
 
 /** Best total first; players with no score go last (by name). Shared places get a "T". */
-function ranked(rows: TvPlayerRow[], before: boolean): TvPlayerRow[] {
-  const sorted = [...rows].sort((a, b) => a.total == null ? (b.total == null ? a.name.localeCompare(b.name) : 1) : b.total == null ? -1 : a.total - b.total || a.name.localeCompare(b.name));
+export function ranked(rows: TvPlayerRow[], before: boolean, most = false): TvPlayerRow[] {
+  const sorted = [...rows].sort((a, b) => a.total == null ? (b.total == null ? a.name.localeCompare(b.name) : 1) : b.total == null ? -1 : (most ? b.total - a.total : a.total - b.total) || a.name.localeCompare(b.name));
   return sorted.map((row) => {
     if (before || row.total == null) return { ...row, position: before ? "" : "–" };
     const first = sorted.findIndex((r) => r.total === row.total);
@@ -75,13 +77,18 @@ function matchRow(pairing: GolfMatchPairing, index: number, net: boolean): TvMat
   return { number: index + 1, left: label(left), right: label(right), middle, score, leader };
 }
 
+/** Between the two totals on a trip won by strokes. */
+const strokesWord = (counted: number | null | undefined) => (counted ? `Best ${counted}` : "Strokes");
+
 type Round = { number: number; date: string | null; course?: string | null };
 
 /** A trip's or tournament's board, from the leaderboard / matches the app already draws (GolfMatchPreview). */
 export function tvFromPreview(p: GolfMatchPreview, event: { name: string; place: string | null; rounds: Round[]; ended: boolean; colors?: (string | null)[];
   /** Who is in the shown round's groups. Someone sitting it out (or withdrawn) doesn't keep it "Live". Left out: everyone. */ playing?: Set<string>;
-  /** A group pressed Start round: live before its first score. */ started?: boolean }, today: string): TvBoardData {
-  const net = matchScoring(p) === "Net";
+  /** A group pressed Start round: live before its first score. */ started?: boolean;
+  /** The trip page's own results (`trip.match`): each match counts Net when it has a net result, the leaderboard only on a Net round. */ results?: { net: boolean; stableford: boolean } }, today: string): TvBoardData {
+  const net = event.results ? event.results.net : matchScoring(p) === "Net", stableford = !!event.results?.stableford;
+  const netMatch = (m: GolfMatchPairing) => (event.results ? !!m.net : net);
   const played = (holes: (number | null)[], thru: string) => thru === "F" ? 18 : holes.filter((h) => h != null).length;
   const entries = p.leaderboard.map((e) => ({ e, played: played(e.holes ?? [], e.golfer.thru) }));
   const anyStarted = !!event.started || entries.some((x) => x.played > 0);
@@ -89,7 +96,7 @@ export function tvFromPreview(p: GolfMatchPreview, event: { name: string; place:
   const pairings = p.matches.filter((m) => (m.round ?? p.round) === p.round);
   // One ball a side (Alternate Shot, Scramble): a player has no score of their own and only one partner's card may be
   // filled in, so they are done when their match is.
-  const overFor = new Set(pairings.flatMap((m, i) => matchRow(m, i, net).middle === "F" ? [m.left, ...(m.right ? [m.right] : [])].flatMap((side) => normalizeCompetitor(side).golfers.map((g) => g.name)) : []));
+  const overFor = new Set(pairings.flatMap((m, i) => matchRow(m, i, netMatch(m)).middle === "F" ? [m.left, ...(m.right ? [m.right] : [])].flatMap((side) => normalizeCompetitor(side).golfers.map((g) => g.name)) : []));
   const noOwnScore = (e: (typeof p.leaderboard)[number]) => parseToPar(e.today) == null && parseToPar(e.netToday) == null;
   const allDone = expected.length > 0 && expected.every((x) => x.played >= Math.max(18, (p.par ?? []).length || 18) || x.e.golfer.thru === "F" || (noOwnScore(x.e) && overFor.has(x.e.golfer.name)));
   const anyTotals = p.leaderboard.some((e) => parseToPar(net ? e.netTotal : e.total) != null);
@@ -104,16 +111,16 @@ export function tvFromPreview(p: GolfMatchPreview, event: { name: string; place:
 
   const individual = ranked(p.leaderboard.map((e) => {
     const thru = e.golfer.thru === "F" ? "F" : /^Thru (\d+)$/.exec(e.golfer.thru)?.[1] ?? (/^\d+$/.test(e.thru) ? e.thru : "");
-    return { position: "", name: e.golfer.name, total: parseToPar(net ? e.netTotal : e.total), today: parseToPar(net ? e.netToday : e.today),
+    return { position: "", name: e.golfer.name, total: stableford ? e.pointsTotal ?? null : parseToPar(net ? e.netTotal : e.total), today: stableford ? e.pointsToday ?? null : parseToPar(net ? e.netToday : e.today),
       thru: thru || (phase === "between" || phase === "final" ? "F" : shortTime(e.golfer.teeTime) || "–") };
-  }), phase === "before");
+  }), phase === "before", stableford);
 
-  const points = teamPoints(p);
+  const points = teamPoints(p), byStrokes = p.teamResult && p.teamResult.by !== "points" ? p.teamResult : null;
   const colors = event.colors ?? [];
   const match = pairings.length ? {
-    teams: [0, 1].map((i) => ({ name: p.sides[i].name, color: colors[i] || DEFAULT_COLORS[i], points: points?.points[i] ?? 0 })) as [TvTeam, TvTeam],
-    toWin: points ? toWinFrom(points.available) : null,
-    matches: pairings.map((m, i) => matchRow(m, i, net)),
+    teams: [0, 1].map((i) => ({ name: p.sides[i].name, color: colors[i] || DEFAULT_COLORS[i], points: byStrokes ? 0 : points?.points[i] ?? 0, ...(byStrokes ? { total: byStrokes.strokes?.[i] ?? null } : {}) })) as [TvTeam, TvTeam],
+    toWin: points && !byStrokes ? toWinFrom(points.available) : null, ...(byStrokes ? { strokes: strokesWord(byStrokes.counted) } : {}),
+    matches: pairings.map((m, i) => matchRow(m, i, netMatch(m))),
   } : null;
   const courseOf = (n: number) => event.rounds.find((r) => r.number === n)?.course || null;
   const item = (word: TvStatusItem["word"], n: number): TvStatusItem => ({ word, round: n, course: courseOf(n) });
@@ -121,7 +128,7 @@ export function tvFromPreview(p: GolfMatchPreview, event: { name: string; place:
   const statusItems: TvStatusItem[] = phase === "before" ? [item("Upcoming", p.round)] : phase === "live" ? [item("Live", p.round)]
     : phase === "between" ? [...(nextNumber > 1 ? [item("Final", nextNumber - 1)] : []), item("Upcoming", nextNumber)]
     : [item("Final", Math.max(p.round, p.roundCount))];
-  return { eventName: event.name, place: event.place, roundLabel, phase, individual: individual.length ? individual : null, match, statusItems };
+  return { eventName: event.name, place: event.place, roundLabel, phase, individual: individual.length ? individual : null, match, statusItems, ...(stableford ? { stableford } : {}) };
 }
 
 /** A tournament: today's round, else the latest round with scores, else round 1. */
@@ -136,18 +143,28 @@ export function tvFromTrip(trip: SpectatorTrip, today: string): TvBoardData {
   const values = trip.setup.values;
   const preview = tripPreview(trip, today);
   const colors = values.teamColors as (string | null)[] | undefined;
-  const data = tvFromPreview(preview, {
+  const competition = values.localCompetitionType as { individual?: string | null; team?: string | null } | undefined;
+  const slot = tripSchedule(values, trip.setup.basis).slots.find((s) => s.number === preview.round);
+  const comp = slot && (values.compFormats as Record<string, RoundCompSettings> | undefined)?.[slot.key];
+  const pairs = trip.boards?.pairs;
+  const shown = tvFromPreview(preview, {
+    ...(trip.match ? { results: { net: comp?.scoring === "Net", stableford: competition?.individual === "Stableford" } } : {}),
     name: savedTrip.trip.name, place: trip.place || preview.course || null,
     rounds: savedTrip.rounds.map((r) => ({ number: r.roundNumber, date: r.playDate, course: r.courseName })), ended: savedTrip.trip.status === "completed",
     colors, started: !!trip.scoring?.groups.some((g) => g.startedAt), ...(trip.scoring?.groups.length ? { playing: new Set(trip.scoring.groups.flatMap((g) => g.players.map((p) => p.displayName))) } : {}),
   }, today);
+  // Pairs / 3-Ball / 4-Ball: every team's place, and no "Team 1 v Team 2" over the matches.
+  const data: TvBoardData = !pairs ? shown : { ...shown, match: shown.match && { ...shown.match, teamHeader: false }, standings: {
+    by: pairs.mode === "score" ? "strokes" : "points",
+    rows: pairs.rows.map((r) => ({ position: r.place === null ? "–" : `${pairs.rows.filter((o) => o.place === r.place).length > 1 ? "T" : ""}${r.place}`, name: r.names.join(" / "),
+      ...(pairs.mode === "score" ? { total: r.toPar, today: r.today, thru: r.thru === null ? "–" : r.thru >= 18 ? "F" : String(r.thru) } : { points: pointsText(r.points), record: `${r.won}-${r.lost}-${r.halved}` }) })) } };
+  if (pairs) return data;
   // A 2-team competition with no matches made yet: no match board, but the teams (and their colors) still show in the header.
-  const competition = values.localCompetitionType as { team?: string | null } | undefined;
   if (!data.match && competition?.team) {
-    const points = teamPoints(preview);
+    const points = teamPoints(preview), byStrokes = preview.teamResult && preview.teamResult.by !== "points" ? preview.teamResult : null;
     return { ...data, headerTeams: {
-      teams: [0, 1].map((i) => ({ name: preview.sides[i].name, color: colors?.[i] || DEFAULT_COLORS[i], points: points?.points[i] ?? 0 })) as [TvTeam, TvTeam],
-      toWin: points ? toWinFrom(points.available) : null } };
+      teams: [0, 1].map((i) => ({ name: preview.sides[i].name, color: colors?.[i] || DEFAULT_COLORS[i], points: points?.points[i] ?? 0, ...(byStrokes ? { total: byStrokes.strokes?.[i] ?? null } : {}) })) as [TvTeam, TvTeam],
+      toWin: points && !byStrokes ? toWinFrom(points.available) : null } };
   }
   return data;
 }

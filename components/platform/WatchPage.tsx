@@ -3,14 +3,10 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
-import { GolfTripHome } from "./GolfTripHome";
+import { LiveBoard } from "@/components/tap-in/LiveBoard";
 import { CodeTournamentHome } from "./CodeTournamentHome";
 import { LeagueHome } from "./LeagueHome";
 import { SavedTripSetupProvider } from "./SavedTripSetupProvider";
-import { tapInStats } from "@/lib/platform/tapInStats";
-import { savedTripPresentation } from "@/lib/platform/savedTripPresentation";
-import { roundScoringFrom } from "@/lib/platform/teamPoints";
-import type { RoundCompSettings } from "@/lib/platform/roundCompetition";
 import type { SpectatorTrip, WatchView } from "@/lib/platform/watchView";
 import homeStyles from "./GolfTripHome.module.css";
 import styles from "./CodeTournament.module.css";
@@ -62,14 +58,9 @@ function LiveTopBar() {
   </nav>;
 }
 
-/** A trip's Golf tab for spectators: the same leaderboard and matches members see, built the same way. */
+/** A trip for spectators: the app's Board (LiveBoard), with the same numbers members see. */
 function SpectatorTrip({ trip, problem, toolbar, brand, chrome }: { trip: SpectatorTrip; problem: string | null; toolbar?: ReactNode; brand: string; chrome: boolean }) {
-  const { savedTrip, scoring, setup, draft } = trip;
-  const values = setup.values;
-  const types = values.localCompetitionType as { individual: string | null; team: string | null } | undefined;
-  const previewMatch = trip.match ?? { ...savedTripPresentation(savedTrip, scoring, undefined, values.teamNames),
-    roundScoring: roundScoringFrom(savedTrip.rounds.map((r) => ({ number: r.roundNumber, dayNumber: r.dayNumber })), values.compFormats as Record<string, RoundCompSettings> | undefined,
-      values.compRounds as Record<string, boolean> | undefined, Number(values.playerTotal) || savedTrip.members.length) };
+  const { savedTrip, scoring, setup } = trip;
   return <SavedTripSetupProvider tripId={savedTrip.trip.id} snapshot={setup} editable={false}>
     <div className={tapStyles.spectator}>
       {chrome && <><LiveTopBar />{toolbar}</>}
@@ -83,8 +74,7 @@ function SpectatorTrip({ trip, problem, toolbar, brand, chrome }: { trip: Specta
     {/* Desktop (owner 2026-12-14): the board and stats controls on the left, a dashboard on the right. Phones just get the board. */}
     <div className={tapStyles.watchLayout}>
       <div className={tapStyles.watchBoard}>
-        <GolfTripHome tripStats={tapInStats(trip)} spectator preview={draft} settingsHref="" previewMatch={previewMatch} competitionKey={savedTrip.trip.id}
-          savedCompetitionType={types} savedTeamColors={values.teamColors as (string | null)[] | undefined} />
+        <LiveBoard trip={trip} />
       </div>
       <aside className={tapStyles.watchDashboard} aria-label="Live dashboard"><p>Live rounds</p><span>Pick a player to follow their round. Coming soon.</span></aside>
     </div>

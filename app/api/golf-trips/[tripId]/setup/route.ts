@@ -13,6 +13,7 @@ import { stablefordMixError } from "@/lib/platform/countingScores";
 import { pushTeamRole, pushTeamRoleRemoved, pushTeamsChanged, pushTeamsSet } from "@/lib/notifications/eventPushes";
 import { newCaptains, planTeamChange, removedCaptains, teamMap, withLockedTeams } from "@/lib/notifications/eventPushPlans";
 import { signalsTrip } from "@/lib/platform/tripLiveSignal";
+import { pushPinSettersPicked } from "@/lib/notifications/tripPushes";
 import { competitionLockError } from "@/lib/platform/competitionLock";
 import { setupDatabaseRefusal } from "@/lib/platform/setupSaveReply";
 import { DEFAULT_TRIP_TIME_ZONE, isTimeZone, localNow, teeTimeChanges } from "@/lib/notifications/reminders";
@@ -63,6 +64,9 @@ async function savePUT(request: Request, { params }: { params: Promise<{ tripId:
     // may have just changed, so the server copies the pars now (it reads the settings just saved, not this request's copy).
     forgetRoundParsAttempts(tripId);
     await fillRoundPars(view.trip);
+    // New pin setters hear it (owner 2026-12-30), as they do from the pop-up card.
+    const hadPins = new Set(Array.isArray(before?.pinSetters) ? before.pinSetters as string[] : []);
+    pushPinSettersPicked(tripId, (Array.isArray(body.values.pinSetters) ? body.values.pinSetters as string[] : []).filter((id) => !hadPins.has(id) && id !== view.viewer.profileId));
     notifyTeams(tripId, memberIds, before, body.values, view.viewer.profileId);
     void recordTeeChanges(tripId, before ?? {}, body.values, snapshot.basis).catch(() => undefined); // "Tee time changed" (Round Moments A5)
     // Teams, formats, matches… changed: Predict's odds are worked out again (the member's own view of the trip, already loaded).

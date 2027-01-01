@@ -6,6 +6,8 @@ import type { GpsScoringCourse } from "@/lib/platform/golfGps/courseMap/gpsScori
 import { nineHoleCourse, type PersonalRoundSetup, type ScoringCourse } from "@/lib/platform/personalRound";
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
 import { SimButton, SimRow, SimulatorShell } from "~/components/dev/SimulatorShell.tsx";
+import { useJoinMe } from "~/lib/joinMe.ts";
+import { useCourse3dFolder } from "~/lib/useCourse3dFolder.ts";
 import { setSimFlatMap } from "~/components/gps/Hole3dView.tsx";
 import { setSimLocationAnswer } from "~/components/gps/HoleMap.tsx";
 import { SharedRoundScreen } from "~/app/rounds/[id].tsx";
@@ -13,11 +15,13 @@ import { apiRaw } from "~/lib/api.ts";
 import { useAuth } from "~/lib/auth.tsx";
 import { saveDrafts, saveRoundShots, withDraft } from "~/lib/gpsScoringStore.ts";
 import {
-  downloadedGpsCourse, sampleGpsCourse, sampleGpsDraft, sampleGpsMarkers, setMockGpsCourseReady, setMockGpsForward, setMockGpsSignal, simScoringCourse, startMockGps,
+  downloadedGpsCourse, sampleGpsCourse, sampleGpsDraft, sampleGpsMarkers, setMockGpsCourseReady, setMockGpsFolder, setMockGpsForward, setMockGpsSignal, simScoringCourse, startMockGps,
   startMockScoring, startMockSharedRound, stopMockScoring, type SampleGpsDraft,
 } from "~/lib/mockScoringServer.ts";
 import { SAMPLE_SCORING_COURSE } from "~/lib/scoringSamples.ts";
 import { forgetGpsNotReady } from "~/lib/useGpsRound.ts";
+import { gpsStatsSoFar } from "~/lib/gpsCard.ts";
+import type { HoleShots } from "@/lib/platform/golfGps/shots/model";
 import { saveMyStats } from "~/lib/useRoundScoring.ts";
 import { colors, fonts } from "~/lib/theme.ts";
 
@@ -52,25 +56,27 @@ const HOLE_STATES: [HoleState, string][] = [
 /** On a real course only these work: the others start from drafts drawn on the sample hole. */
 const REAL_HOLE_STATES = HOLE_STATES.filter(([id]) => id === "none" || id === "markers");
 const HINTS: Record<HoleState, string> = {
-  none: "Tap GPS SCORING (top left) on hole 1, set the tee, then the pin.",
-  markers: "Tap GPS SCORING (top left) on any hole: the tee and pin are already saved.",
-  on_green: "Tap GPS SCORING (top left) on hole 1: two shots in, now putting.",
-  penalty: "Tap GPS SCORING (top left) on hole 1, then drag your next shot onto the blue water to see Penalty Area, or tap Penalty to see Penalty.",
-  rundown: "Tap GPS SCORING (top left) on hole 1: the rundown of a holed 4.",
-  picked_up: "Tap GPS SCORING (top left) on hole 1: picked up, type a score in the rundown.",
+  none: "Tap Plot Shots on hole 1, set the tee, then the pin.",
+  markers: "Tap Plot Shots on any hole: the tee and pin are already saved.",
+  on_green: "Tap Plot Shots on hole 1: two shots in, now putting.",
+  penalty: "Tap Plot Shots on hole 1, then drag your next shot onto the blue water to see Penalty Area, or tap Penalty to see Penalty.",
+  rundown: "Tap Plot Shots on hole 1: the rundown of a holed 4.",
+  picked_up: "Tap Plot Shots on hole 1: picked up, type a score in the rundown.",
 };
 
 /** The course the round is on: the sample, or a downloaded real course. */
 type SimCourse = { scoring: ScoringCourse; gps: GpsScoringCourse };
 const SAMPLE_SIM: SimCourse = { scoring: SAMPLE_COURSE, gps: SAMPLE_GPS };
 
-/** A pretend round with only me in it (the host keeps score), on the simulator's course, stats on. */
-function pretendRound(me: string, course: ScoringCourse): SharedRound {
+const CAM = { profileId: "sim-cam", name: "Cam Latto" };
+/** A pretend round on the simulator's course, stats on: only me, or with Cam to attest (Cam made par on every hole). */
+function pretendRound(me: string, myName: string, course: ScoringCourse, attesting: boolean): SharedRound {
   const tee = course.tees[0];
-  const setup: PersonalRoundSetup = { course, tee: { name: tee.name, rating: tee.rating, slope: tee.slope }, holes: nineHoleCourse(course) ? "front" : "18", stats: true, gpsScoring: true, countForHandicap: true, datePlayed: new Date().toLocaleDateString("en-CA") };
+  const setup: PersonalRoundSetup = { course, tee: { name: tee.name, rating: tee.rating, slope: tee.slope }, holes: nineHoleCourse(course) ? "front" : "18", stats: true, gpsScoring: true, countForHandicap: true, datePlayed: new Date().toLocaleDateString("en-CA"), ...(attesting ? { attestPairs: [[me, CAM.profileId]] } : {}) };
   return {
     id: ROUND_ID, host: me, status: "live", setup, startedAt: new Date().toISOString(),
-    players: [{ profileId: me, name: "You", position: 0, status: "joined" }], holes: [], guestHoles: [], picks: [], attestHoles: [],
+    players: [{ profileId: me, name: myName, position: 0, status: "joined" }, ...(attesting ? [{ ...CAM, position: 1, status: "joined" as const }] : [])],
+    holes: attesting ? course.par.map((strokes, i) => ({ profileId: CAM.profileId, hole: i + 1, strokes })) : [], guestHoles: [], picks: [], attestHoles: [],
   };
 }
 
@@ -94,12 +100,16 @@ export default function GpsScoringSimulator() {
   // round", which HQ's Play a Round can watch. Never a real round. Only on a real course (the sample hole is nowhere real).
   const [sendTo3d, setSendTo3d] = useState(false);
   const [sendNote, setSendNote] = useState<string | null>(null);
+  // Stats so far (owner 2026-12-31): what the submitted holes' shots add up to.
+  const [played, setPlayed] = useState<HoleShots[]>([]);
   // Bumped to reopen the round screen (its GPS loads again from the pretend server and the phone).
   const [seed, setSeed] = useState(0);
   const reopen = () => setSeed((n) => (n > 0 ? n + 1 : n)); // while preparing, the prepare opens it
   // The Signal and Ready picks and the course, read by `prepare` (a new hole state keeps them).
-  const modes = useRef({ signal, courseReady });
-  modes.current = { signal, courseReady };
+  const myName = useJoinMe()?.name ?? "Player";
+  const [attesting, setAttesting] = useState(false);
+  const modes = useRef({ signal, courseReady, attesting, myName });
+  modes.current = { signal, courseReady, attesting, myName };
   const simCourse = useRef<SimCourse>(SAMPLE_SIM);
   // Only the newest prepare (or course download) shows its round (picks tapped quickly one after another).
   const preparing = useRef(0);
@@ -110,8 +120,9 @@ export default function GpsScoringSimulator() {
     const { scoring, gps } = simCourse.current;
     const onSample = gps === SAMPLE_GPS;
     setSeed(0); // nothing shows while the data is being prepared
+    setPlayed([]);
     startMockScoring({ saveFails: false });
-    startMockSharedRound(pretendRound(me, scoring), me, null);
+    startMockSharedRound(pretendRound(me, modes.current.myName, scoring, modes.current.attesting), me, null);
     startMockGps(ROUND_ID, gps, me, state === "none" ? [] : sampleGpsMarkers(gps, me));
     setMockGpsSignal(modes.current.signal);
     setMockGpsCourseReady(modes.current.courseReady);
@@ -124,7 +135,10 @@ export default function GpsScoringSimulator() {
     if (preparing.current === mine) setSeed(1);
   }, [me]);
 
-  useEffect(() => { void prepare("none"); }, [prepare]);
+  useEffect(() => { void prepare("none"); }, [prepare, myName]);
+  // Tapping a finished hole on the card opens its shots in 3D, as on a real round (a real course with 3D holes only).
+  const folder = useCourse3dFolder(courseChoice === SAMPLE ? null : courseChoice);
+  useEffect(() => { setMockGpsFolder(folder); }, [folder, seed]);
   useEffect(() => () => {
     preparing.current++;
     stopMockScoring();
@@ -169,8 +183,9 @@ export default function GpsScoringSimulator() {
   };
 
   useEffect(() => {
-    if (!sendTo3d) { setMockGpsForward(null); return; }
     setMockGpsForward((hole) => {
+      setPlayed((holes) => [...holes.filter((h) => h.hole !== hole.hole), hole]);
+      if (!sendTo3d) return;
       const courseRef = simCourse.current.gps.ref;
       if (simCourse.current.gps === SAMPLE_GPS) { setSendNote("Pick Pete Dye Challenge first: the sample hole is not a real place."); return; }
       void apiRaw<{ ok?: boolean }>("/api/app/gps-sim", { method: "PUT", body: { courseRef, hole } }).then((reply) => {
@@ -207,9 +222,11 @@ export default function GpsScoringSimulator() {
     setSimFlatMap(flat);
     reopen();
   };
+  const pickAttesting = (on: boolean) => { setAttesting(on); modes.current.attesting = on; void prepare(holeState); };
   const onReal = courseChoice !== SAMPLE;
+  const stats = gpsStatsSoFar(played, simCourse.current.gps);
   const holeHint = onReal ? `${HINTS[holeState]} ${flatMap ? "On a real course, play the hole by hand." : "Drag the pin, then tap Submit Shot."}` : HINTS[holeState];
-  const hint = !courseReady ? "Course not ready: the GPS Scoring button is hidden, score on the card."
+  const hint = !courseReady ? "Course not ready: the Plot Shots button is hidden, score on the card."
     : !signal ? "No signal: Submit Hole still moves on and the header shows how many are unsent. Pick Signal to send them."
     : locationDenied ? `${holeHint} No blue dot for you on the map.`
     : holeHint;
@@ -220,6 +237,7 @@ export default function GpsScoringSimulator() {
         <SimRow label="Course" items={COURSE_CHOICES} value={courseChoice} onChange={pickCourseChoice} />
         {loadProblem && <Text style={styles.problem}>{loadProblem}</Text>}
         <SimRow label="Hole" items={onReal ? REAL_HOLE_STATES : HOLE_STATES} value={holeState} onChange={pickHole} />
+        <SimRow label="Attesting" items={[[false, "Off"], [true, "Cam (to attest)"]]} value={attesting} onChange={pickAttesting} />
         <SimRow label="Signal" items={[[true, "Signal"], [false, "No signal"]]} value={signal} onChange={pickSignal} />
         <SimRow label="Ready" items={[[true, "GPS-ready"], [false, "Course not ready"]]} value={courseReady} onChange={pickReady} />
         <SimRow label="Location" items={[[false, "Allowed"], [true, "Location denied"]]} value={locationDenied} onChange={pickLocation} />
@@ -227,6 +245,8 @@ export default function GpsScoringSimulator() {
         <SimRow label="3D course" items={[[false, "Off"], [true, "Send to the 3D course"]]} value={sendTo3d} onChange={(on: boolean) => { setSendTo3d(on); setSendNote(on && !onReal ? "Pick Pete Dye Challenge above, then submit a hole." : on ? "On: every hole you submit is sent. Watch it in HQ, Graphics, Play a Round, Phone simulator." : null); }} />
         {sendTo3d && <SimButton label="Clear simulator round" onPress={clearSimRound} />}
         {sendNote && <Text style={styles.problem}>{sendNote}</Text>}
+        <Text style={styles.hint}>{stats.holes === 0 ? "Stats so far: submit a hole to see them count." :
+          `Stats so far, ${stats.holes} ${stats.holes === 1 ? "hole" : "holes"}: fairways ${stats.fairways.join("/")}, greens ${stats.greens.join("/")}, putts ${stats.putts}${stats.firstPutt === null ? "" : `, average first putt ${stats.firstPutt} ft`}${stats.longestMade === null ? "" : `, longest made ${stats.longestMade} ft`}.`}</Text>
         <SimButton label="New round" onPress={() => void prepare(holeState)} />
         <Text style={styles.hint}>{hint}</Text>
       </>
