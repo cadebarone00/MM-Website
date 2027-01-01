@@ -6,21 +6,20 @@ import { shotStart, type HoleShots } from "@/lib/platform/golfGps/shots/model";
 import { parseHoleShots } from "@/lib/platform/golfGps/shots/parse";
 import { distanceMeters } from "@/lib/platform/golfGps/distance";
 import { partLengths } from "@/lib/courseKit/crowd";
-import { grandstandSpec, standFloorUp, standSeat } from "@/lib/courseKit/grandstands";
 import { roundMoment, SAMPLE_ROUND_PLAYER, sampleRound, shotInfo, toParThrough, type RoundHole } from "@/lib/courseKit/playRound";
 import type { SponsorArt } from "@/lib/courseKit/sponsors";
 import { TEE_BALL_VIEWS, type TeeBallView } from "@/lib/courseKit/teeBallGraph";
 import { golfScore, type TournamentOptions } from "@/lib/courseKit/tournament";
-import { holeMarks, markedLine, pieceStructure, type SetupPiece, type TournamentSetup } from "@/lib/courseKit/tournamentSetup";
+import { holeMarks, markedLine, pieceStructure, type TournamentSetup } from "@/lib/courseKit/tournamentSetup";
 import type { StageTools } from "@/components/dev/scenery/scene";
 import { SceneryStage } from "@/components/courseKit/SceneryStage";
+import { lineOf, seatIn, standRoundSpots, standsWatching } from "@/components/courseKit/roundSeats";
 import type { RoundProgress, RoundStage } from "@/components/courseKit/roundStage";
 import type { CourseStage } from "@/components/courseKit/stageTools";
 import type { TeeBallSeat } from "@/components/courseKit/teeBallStage";
 import c from "./coursePage.module.css";
 import g from "./graphics.module.css";
 
-type Stand = SetupPiece & { stand: NonNullable<SetupPiece["stand"]> };
 const STAND_KINDS = { bleacher: "Bleacher", pavilion: "Pavilion", suite: "Suite", marquee: "Marquee stand", twoDeck: "Two-deck hospitality" } as const;
 const SPEEDS = [1, 2, 4] as const;
 /** The view picker's words here: the Tee Ball Graph's "Traditional" is the player's view. */
@@ -30,31 +29,6 @@ type Source = "sample" | "sim";
 const SIM_LOOK_MS = 5000, SIM_GIVE_UP_MS = 20 * 60 * 1000;
 const sameCourse = (ref: string, id: string) => ref.replace(/^maroon:/, "") === id.replace(/^maroon:/, "");
 const VIEW_LABELS: Record<TeeBallView, string> = { traditional: "Player", green: "Green view", side: "Side view", free: "Free roam", stand: "Grandstands" };
-
-const lineOf = (hole: HoleView): [number, number][] => {
-  const feature = hole.features.find((f) => f.kind === "hole_line" && f.geometry.type === "LineString");
-  return feature?.geometry.type === "LineString" ? (feature.geometry.coordinates as [number, number][]) : [];
-};
-/** The grandstands to watch a hole from: the ones set to watch it, or, when none is, every stand within 450 m of its green. */
-function standsWatching(saved: TournamentSetup | null, hole: number, line: [number, number][]): Stand[] {
-  const all = (saved?.pieces ?? []).filter((p): p is Stand => p.kind === "grandstand" && !!p.stand);
-  const watching = all.filter((p) => p.views?.some((v) => v.hole === hole));
-  if (watching.length > 0 || line.length < 2) return watching;
-  const [glng, glat] = line[line.length - 1], meters = (Math.PI * 6371008.8) / 180, east = meters * Math.cos((glat * Math.PI) / 180);
-  return all.filter((p) => Math.hypot((p.position[0] - glng) * east, (p.position[1] - glat) * meters) <= 450);
-}
-/** A seat in a stand: eyes in the stand, looking at what it watches on this hole (or straight out its front). */
-function seatIn(tools: StageTools, piece: Stand, hole: number, line: [number, number][]): TeeBallSeat {
-  const [x, north] = tools.local(piece.position), turn = (piece.rotationDeg * Math.PI) / 180, where = standSeat(piece.stand);
-  // A piece's front (its own +Z) points along (sin turn, cos turn) in the scene's x and z (z runs south).
-  const ex = x + Math.sin(turn) * where.forward, ez = -north + Math.cos(turn) * where.forward;
-  const eye = { x: ex, y: tools.groundAt(x, north) + standFloorUp(grandstandSpec(piece.stand), { x, z: -north }, turn, (sx, sz) => tools.groundAt(sx, -sz), piece.lift) + where.up, z: ez };
-  const watches = piece.views?.find((v) => v.hole === hole)?.lookAt;
-  const point = watches === "tee" ? line[0] : watches === "green" ? line[line.length - 1] : watches === "fairway" ? line[Math.floor((line.length - 1) / 2)] : null;
-  if (!point) return { eye, lookAt: { x: ex + Math.sin(turn) * 100, y: eye.y - 12, z: ez + Math.cos(turn) * 100 } };
-  const [tx, tn] = tools.local(point);
-  return { eye, lookAt: { x: tx, y: tools.groundAt(tx, tn) + 1, z: -tn } };
-}
 
 /**
  * Play a Round (graphic 3, owner 2026-12-20; rules in project_specs.md): one player's round shot by shot on the
@@ -128,26 +102,7 @@ export function RoundGraph({ view, pageHole, folder, saved, sponsors }: { view: 
   // there is always a cup and a flag to putt at.
   useEffect(() => {
     if (!engine || round.length === 0) return;
-    const theme = saved?.theme ?? "maroonMasters", edit = engine.tournamentEdit;
-    const spots = (saved?.pieces ?? []).filter((p) => (p.kind === "tee_spot" || p.kind === "pin_spot") && round.some((h) => h.hole === p.hole));
-    const preset = source === "sim" ? spots : [];
-    preset.forEach((p) => edit.remove(p.id));
-    const mine: string[] = [];
-    for (const h of round) {
-      const meters = (Math.PI * 6371008.8) / 180, east = meters * Math.cos((h.tee.lat * Math.PI) / 180);
-      // The tee's two markers stand square to the way the hole plays: its front faces the pin.
-      const turn = ((Math.atan2((h.pin.lng - h.tee.lng) * east, -(h.pin.lat - h.tee.lat) * meters) * 180) / Math.PI + 360) % 360;
-      for (const [type, at, rotationDeg] of [["tee_spot", h.tee, turn], ["pin_spot", h.pin, 0]] as const) {
-        if (source !== "sim" && spots.some((p) => p.kind === type && p.hole === h.hole)) continue;
-        const id = `phone-${type}-${h.hole}`;
-        mine.push(id);
-        void edit.commit({ id, type, hole: h.hole, position: [at.lng, at.lat], rotationDeg, lift: 0, placed: true }).catch((error) => console.error("Phone tee or pin could not be drawn", error));
-      }
-    }
-    return () => {
-      mine.forEach((id) => edit.remove(id));
-      preset.forEach((p) => void edit.commit(pieceStructure(p, theme)).catch(() => {}));
-    };
+    return standRoundSpots(engine.tournamentEdit, saved, round, source === "sim");
   }, [engine, source, round, saved]);
   const stands = useMemo(() => hole ? standsWatching(saved, hole.number, hole.line) : [], [saved, hole]);
   const standAt = stands.length ? ((standIndex % stands.length) + stands.length) % stands.length : 0;

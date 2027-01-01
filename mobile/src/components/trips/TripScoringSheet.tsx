@@ -5,6 +5,14 @@ import { SideDistanceBox } from "./TripSideGames.tsx";
 import { Pressable, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import { useCourse3dFolder } from "~/lib/useCourse3dFolder.ts";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import type { HoleCard } from "@/lib/platform/golfGps/shots/card";
+import { holesNeededLabel, holesNeedingShots } from "@/lib/platform/golfGps/shots/complete";
+import type { HoleShots } from "@/lib/platform/golfGps/shots/model";
+import { GpsHoleScreen } from "~/components/gps/GpsHoleScreen.tsx";
+import { prefetchCourse3dList } from "~/components/gps/Hole3dView.tsx";
+import { becomesManual, statsWithHole } from "~/lib/gpsCard.ts";
+import { useGpsRound } from "~/lib/useGpsRound.ts";
 import { Text } from "~/components/Text.tsx";
 import { cardDone } from "@/lib/platform/roundScoring";
 import { holeEditable, openCorrectionHoles, type TripCorrections } from "@/lib/platform/tripCorrections";
@@ -56,7 +64,8 @@ const holeList = (holes: number[]) => holes.length === 1 ? `hole ${holes[0]}` : 
  *   - Corrections (slice 4): after submitting I can ask to correct holes; once the organizer approves, only those holes
  *     of my card reopen, my attester enters them again (made for that request) and I resubmit. Locked holes never change.
  */
-export function TripScoringSheet({ tripId, profileId, initial, initialCorrections, onVisibilityChange, openAtStart = false, openSignal = 0, onSubmitted, match, statsOn = true, sideGames = [], press = [], withdrawn = [], ballRound = false, onBarChange }: { /** The scorecard bar came on screen / went away (submitted, or still waiting to show). */ onBarChange?: (showing: boolean) => void; tripId: string; profileId: string; initial: TripRoundScoring; initialCorrections?: TripCorrections | null; onVisibilityChange?: (open: boolean) => void;
+export function TripScoringSheet({ tripId, profileId, initial, initialCorrections, onVisibilityChange, openAtStart = false, openSignal = 0, onSubmitted, match, statsOn = true, sideGames = [], press = [], withdrawn = [], ballRound = false, gps: gpsSetting = null, onBarChange }: { /** The scorecard bar came on screen / went away (submitted, or still waiting to show). */ onBarChange?: (showing: boolean) => void; tripId: string; profileId: string; initial: TripRoundScoring; initialCorrections?: TripCorrections | null; onVisibilityChange?: (open: boolean) => void;
+  /** GPS Scoring covers this round (lib/platform/tripGpsRounds.ts): shots needed on every hole, and may I move a saved tee or pin. */ gps?: { required: boolean; mayMove: boolean } | null;
   /** A one-ball format (Alternate Shot, Scramble, Chapman): wait to hear who keeps each side's score before showing a card. */ ballRound?: boolean;
   /** This round asks for putts, fairways and greens (owner 2026-12-09: stats on / off per round). */ statsOn?: boolean;
   /** Profile ids of players who withdrew (WD): a withdrawn attestee's row never blocks my Submit Round. */ withdrawn?: string[];
@@ -100,6 +109,11 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
     });
     return () => { live = false; };
   }, [tripId, profileId, initial.roundNumber, sheetOpen]);
+  // GPS Scoring (owner 2026-12-30): my own shots, one hole at a time, over the 3D hole.
+  const gps = useGpsRound(initial.roundId, gpsSetting && !ballRound ? initial.pars?.courseRef ?? null : null, undefined, { tripId, mayMove: gpsSetting?.mayMove === true });
+  const [gpsHole, setGpsHole] = useState<number | null>(null);
+  const [gpsOpen, setGpsOpen] = useState(false);
+  useEffect(() => { if (gpsSetting) prefetchCourse3dList(); }, [gpsSetting]);
   const view = score.view;
   const pars = score.scoring.pars?.pars ?? [];
   // A Scorekeeper round has no attesting, whatever the old switch says.
@@ -114,6 +128,7 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
   // isn't the scorekeeper must never get an Individual card to type into).
   if (!attestationRequired && !keeping.loaded) return null;
   const { card, seat } = view;
+  const gpsReady = gps.state.status === "ready" ? gps.state : null;
   const keeperSeat = scorekeeperSeat(score.scoring, keeping.keeping, profileId);
   // I keep everyone's score / someone else keeps mine / an ordinary round.
   const iKeep = keeperSeat?.iKeep === true, kept = keeperSeat !== null && !keeperSeat.iKeep;
@@ -169,6 +184,12 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
   const submit = async () => {
     if (iKeep) { await submitGroup(); return; }
     setSubmitting(true);
+    // The last shots go in first: a round that requires GPS is checked on the server too.
+    if (gpsReady) {
+      const missing = gpsSetting?.required ? holesNeedingShots(gpsReady.holes, pars.map((_, i) => i + 1)) : [];
+      if (missing.length) { const text = `This round needs GPS shots. ${holesNeededLabel(missing)}.`; setSubmitting(false); setMessage(text); showToast(text); return; }
+      if (await gps.flush() > 0 && gpsSetting?.required) { const text = "Your shots are still being saved. Try again in a moment."; setSubmitting(false); setMessage(text); showToast(text); return; }
+    }
     const result = await score.submit(open.own ?? [], statsOn);
     await corr.refresh();
     setSubmitting(false);
@@ -292,6 +313,23 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
   };
   const others = iKeep && keeperSeat && keeperRows ? keeperSeat.others.map((p) => ({ key: p.profileId, name: p.displayName, strokes: keeperRows.strokes[p.profileId] })) : [];
   if (ball && ballSide) return ballSheet(ball, ballSide);
+  const mayPlot = gpsReady !== null && !sheetLocked && !kept;
+  const gpsSaved = (hole: number) => gpsReady?.holes.find((h) => h.hole === hole + 1);
+  const openGps = (hole: number) => {
+    setGpsHole(hole); setGpsOpen(true);
+    // Said once per trip on this phone: anyone with the watch link sees these shots.
+    const key = `balata-gps-live-note:${tripId}`;
+    void AsyncStorage.getItem(key).then((seen) => { if (!seen) { showToast("Your shots show on Balata Live."); void AsyncStorage.setItem(key, "1"); } }).catch(() => {});
+  };
+  const submitGpsHole = (shots: HoleShots, hole: HoleCard) => {
+    if (gpsHole === null) return;
+    gps.submitHole(shots);
+    void send("own", { ...ownEntry(gpsHole, statsOn ? statsWithHole(myStats, gpsHole, hole) : myStats), strokes: hole.strokes });
+    // The next hole without a score, in my group's playing order.
+    const start = (myGroup?.startHole ?? 1) - 1, order = pars.map((_, i) => (start + i) % pars.length);
+    const next = order.slice(order.indexOf(gpsHole) + 1).find((h) => card.holes[h] == null);
+    if (next === undefined) setGpsOpen(false); else setGpsHole(next);
+  };
   // Submitted = gone (owner 2026-12-31): Start Round brings the scorecard, Submit Round takes it away. Submit only goes
   // through once my row and the row I keep are both green, so nothing is left to do here; a wrong hole is the
   // organizer's to fix in Trip Settings. A scorekeeper keeps it until every card in the group is in, and a card the
@@ -301,22 +339,29 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
     canSubmit={kept ? false : iKeep ? groupReady : check.ready} lockedPeople={lockedPeople}
     people={[{ key: profileId, name: seat.myName, strokes: card.holes }, ...(attestationRequired && attesteeId ? [{ key: attesteeId, name: seat.attesteeName || "Player", strokes: card.opponentHoles }] : []), ...others]}
     meKey={profileId} par={pars} range={[0, 18]} stats={kept ? false : statsOn} myStats={myStats} onMyStats={statsChanged}
-    onStrokes={(key, hole, strokes) => { if (key === profileId) void send("own", { ...ownEntry(hole), strokes }); else if (iKeep) keep(key, hole, strokes); else void send("attest", { hole: hole + 1, strokes }); }}
+    onStrokes={(key, hole, strokes) => { if (key === profileId && becomesManual(gpsSaved(hole), strokes)) gps.markManual(hole + 1); if (key === profileId) void send("own", { ...ownEntry(hole), strokes }); else if (iKeep) keep(key, hole, strokes); else void send("attest", { hole: hole + 1, strokes }); }}
     // Submit Hole (owner 2026-12-29): my score and my stats go in as ONE entry, then the player I mark.
     onSubmitHole={(hole, entry) => {
+      if (entry.changed.includes(profileId) && becomesManual(gpsSaved(hole), entry.strokes[profileId])) gps.markManual(hole + 1);
       if (entry.changed.includes(profileId) || entry.statsChanged) void send("own", { ...ownEntry(hole, entry.stats), strokes: entry.strokes[profileId] });
       if (attesteeId && entry.changed.includes(attesteeId)) void send("attest", { hole: hole + 1, strokes: entry.strokes[attesteeId] });
       // Scorekeeper: everyone else in the group, score only.
       for (const other of others) if (entry.changed.includes(other.key)) keep(other.key, hole, entry.strokes[other.key]);
     }}
     submitted={seat.submitted}
-    gps={folder3d ? { kind: "view", available: () => true, onOpen: (hole) => router.push({ pathname: "/courses/scout", params: { folder: folder3d, hole: String(hole + 1) } }) } : undefined}
+    gps={mayPlot ? { kind: "scoring", required: gpsSetting?.required === true, available: (hole) => gpsReady!.course.holes.some((h) => h.number === hole + 1),
+      scored: (hole) => { const shots = gpsSaved(hole); return !!shots && shots.ending !== null && !shots.manual; }, onOpen: openGps } : folder3d ? { kind: "view", available: () => true, onOpen: (hole) => router.push({ pathname: "/courses/scout", params: { folder: folder3d, hole: String(hole + 1) } }) } : undefined}
     onFinish={() => {}} holeAlert={(h) => card.holes[h] != null && (myGames.some((g) => holePickMissing(g.config, g.inputs[h])) || pressWaiting.includes(h + 1))} holeExtra={holeExtra}
     game={null} gameFits={false} sideGames={undefined} inputs={[]} onPick={() => {}}
     onSubmit={() => void submit()} submitting={submitting} cardNotice={cardNotice} rows={rows}
     // My group's starting hole (1, 10 or a shotgun hole): the sheet plays in that order (owner 2026-12-30).
     startHole={myGroup?.startHole ?? 1}
-    locked={sheetLocked} yardage={yardage} /></>;
+    locked={sheetLocked} yardage={yardage} />
+    {gpsHole !== null && mayPlot && <GpsHoleScreen visible={gpsOpen} hole={gpsHole + 1} par={pars[gpsHole]} gps={gps}
+      partnerName={attestationRequired && attesteeId ? firstOf(seat.attesteeName || "Player") : undefined} partnerStrokes={attesteeId ? card.opponentHoles[gpsHole] : undefined}
+      onPartnerStrokes={attestationRequired && attesteeId ? (strokes) => void send("attest", { hole: gpsHole + 1, strokes }) : undefined}
+      onSubmitHole={submitGpsHole} onManualScore={gpsSetting?.required ? undefined : () => setGpsOpen(false)} onClose={() => setGpsOpen(false)} />}
+  </>;
 
   /** Alternate Shot, Scramble, Chapman: the same sheet, one row per side. `side` is mine. */
   function ballSheet(round: TripSharedBall, side: TripBallSide) {

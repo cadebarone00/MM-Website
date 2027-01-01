@@ -133,7 +133,7 @@ export function TripOnboarding({ simulate = false, simStart, profileId, displayN
 
   if (step === "rounds") return open === "rounds" && trip ? (
     <Page step={index} title="Golf Schedule" note="Add as much or as little as you want. You can add or take away rounds later." onBack={back} primary={{ label: "Next", onPress: next }} later={later}>
-      <DraftSettings trip={trip}>{(props) => <ScheduleCompetition {...props} />}</DraftSettings>
+      <DraftSettings trip={trip}>{(props) => <><ScheduleCompetition {...props} /><CompetitionExtras only="gps" values={props.values} writeMany={props.writeMany!} basis={props.basis} /></>}</DraftSettings>
     </Page>
   ) : (
     <Question step={index} title="Add rounds?" body="Pick your courses and tee times now, or add them later." onBack={back}
@@ -201,7 +201,7 @@ function CompetitionPicker({ page, setPage, ...props }: EditorProps & { page: nu
       <CompetitionTypeTile kind="team" active={!!types.team} onToggle={(v) => toggle("team", v)} onOpen={() => setPage("team")} />
       <CompetitionTypeTile kind="individual" active={!!types.individual} onToggle={(v) => toggle("individual", v)} onOpen={() => setPage("individual")} />
     </View>
-    <CompetitionExtras values={props.values} writeMany={props.writeMany!} />
+    <CompetitionExtras values={props.values} writeMany={props.writeMany!} basis={props.basis} />
   </>;
 }
 

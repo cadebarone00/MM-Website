@@ -29,7 +29,7 @@ export type NotificationSwitch = (typeof NOTIFICATION_SWITCHES)[number]["id"];
 /** Where a type shows: the phone notification (push), the bell's list, the banner at the top while the app is open. */
 export type NotificationSurface = "phone" | "bell" | "banner";
 /** Icon names (drawn with lucide-react by the screens). */
-export const NOTIFICATION_ICONS = ["flame", "calendarClock", "clipboardCheck", "alertTriangle", "trophy", "userPlus", "check", "x", "mail", "link", "plane", "megaphone", "users", "listOrdered", "timer", "messageCircle"] as const;
+export const NOTIFICATION_ICONS = ["flame", "calendarClock", "clipboardCheck", "alertTriangle", "trophy", "userPlus", "check", "x", "mail", "link", "plane", "megaphone", "users", "listOrdered", "timer", "messageCircle", "flag"] as const;
 export type NotificationIcon = (typeof NOTIFICATION_ICONS)[number];
 
 export type Wording = { title: string; body: string };
@@ -125,6 +125,21 @@ export const NOTIFICATION_CATALOG = [
     { title: "Round {Round} has gone quiet", body: "No new scores in 30 minutes. Is play delayed?" },
     { title: "Quiet out there", body: "Nobody has entered a Round {Round} score in 30 minutes. Start a delay?" },
     { title: "Is Round {Round} on hold?", body: "No scores for 30 minutes. Add a delay if play stopped." },
+  ] },
+  { kind: "markerMoved", name: "Pin moved", switch: "scoresPosted", icon: "flag", audience: "Players on the round who already plotted that hole", trigger: "A pin setter or organizer moves a shared tee box or pin (owner 2026-12-18)", link: `${TRIP}#golf`, surfaces: ["phone", "bell"], approved: true, wording: [
+    { title: "Oops, Hole {Hole} {What} was not right.", body: "Tap to fix your shots." },
+    { title: "Oops, Hole {Hole} {What} was not right.", body: "Tap to fix your shots." },
+    { title: "Oops, Hole {Hole} {What} was not right.", body: "Tap to fix your shots." },
+  ] },
+  { kind: "pinSettersMissing", name: "No pin setters picked", switch: "scoresPosted", icon: "flag", audience: "The organizer, co-organizers and team captains", trigger: "An hour before the first tee time of a round with GPS Scoring, when nobody is a pin setter (owner 2026-12-30)", link: `${TRIP}#pin-setters`, surfaces: ["phone", "bell"], approved: true, wording: [
+    { title: "No pin setters picked", body: "First tee time is {Time}. Tap to pick them." },
+    { title: "No pin setters picked", body: "First tee time is {Time}. Tap to pick them." },
+    { title: "No pin setters picked", body: "First tee time is {Time}. Tap to pick them." },
+  ] },
+  { kind: "pinSetterPicked", name: "You're a pin setter", switch: "scoresPosted", icon: "flag", audience: "Each player picked", trigger: "An organizer or captain picks them as a pin setter (owner 2026-12-30)", link: TRIP, surfaces: ["phone", "bell"], approved: true, wording: [
+    { title: "You're a pin setter", body: "Set the tee and pin on each hole for {Trip}." },
+    { title: "You're a pin setter", body: "Set the tee and pin on each hole for {Trip}." },
+    { title: "You're a pin setter", body: "Set the tee and pin on each hole for {Trip}." },
   ] },
   { kind: "setupCheck", name: "Round not set up", switch: "scoresPosted", icon: "alertTriangle", audience: "The organizer and co-organizers", trigger: "The night before a round (6–8 PM) and about an hour before its first tee time, if the course, tee times, groups or teams are still missing (owner 2026-12-21); on a net round also when a player has no handicap or the course has no hole handicaps (owner 2026-12-30)", link: `${TRIP}/settings`, surfaces: ["phone", "bell"], approved: true, wording: [
     { title: "Round {Round} isn't set up yet", body: "{Missing}. Tap to finish it in Trip Settings." },

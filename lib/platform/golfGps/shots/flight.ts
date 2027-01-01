@@ -7,9 +7,15 @@ import { shotStart, type HoleShots } from "./model";
  * between the shot's real start and end. Pure: no React, nothing node-only.
  */
 
-/** The clubs the shot details sheet offers, in order. */
-export const CLUBS = ["Driver", "3 Wood", "5 Wood", "Hybrid", "3 Iron", "4 Iron", "5 Iron", "6 Iron", "7 Iron", "8 Iron", "9 Iron", "PW", "GW", "SW", "LW"] as const;
+/** Every club a shot can be hit with, longest to shortest (What's in the bag picks from these, owner 2026-12-31). */
+export const CLUBS = [
+  "Driver", "Mini Driver", "2 Wood", "3 Wood", "4 Wood", "1 Iron", "2 Hybrid", "5 Wood", "Driving Iron", "2 Iron", "3 Hybrid", "7 Wood", "Hybrid", "3 Iron",
+  "4 Hybrid", "9 Wood", "4 Iron", "5 Hybrid", "11 Wood", "5 Iron", "6 Hybrid", "6 Iron", "7 Hybrid", "7 Iron", "8 Iron", "9 Iron",
+  "PW", "46°", "48°", "50°", "GW", "52°", "54°", "56°", "SW", "58°", "60°", "LW", "62°", "64°",
+] as const;
 export type Club = (typeof CLUBS)[number];
+/** What the shot details sheet offers a player with no bag, in order. */
+export const DEFAULT_CLUBS: readonly Club[] = ["Driver", "3 Wood", "5 Wood", "Hybrid", "3 Iron", "4 Iron", "5 Iron", "6 Iron", "7 Iron", "8 Iron", "9 Iron", "PW", "GW", "SW", "LW"];
 
 /** The height slider: all the way down and all the way up, in feet of apex. */
 export const APEX_MIN_FEET = 5;
@@ -27,9 +33,11 @@ const RISE_TOP = Math.pow(PEAK_AT, RISE) * (1 - PEAK_AT);
 
 /** A good amateur's stock apex for each club, in feet. */
 const STOCK_APEX: Record<Club, number> = {
-  Driver: 95, "3 Wood": 90, "5 Wood": 90, Hybrid: 90,
-  "3 Iron": 85, "4 Iron": 87, "5 Iron": 89, "6 Iron": 92, "7 Iron": 94, "8 Iron": 97, "9 Iron": 100,
+  Driver: 95, "Mini Driver": 92, "2 Wood": 90, "3 Wood": 90, "4 Wood": 90, "5 Wood": 90, "7 Wood": 93, "9 Wood": 95, "11 Wood": 97,
+  Hybrid: 90, "2 Hybrid": 88, "3 Hybrid": 90, "4 Hybrid": 91, "5 Hybrid": 92, "6 Hybrid": 93, "7 Hybrid": 95,
+  "Driving Iron": 78, "1 Iron": 78, "2 Iron": 82, "3 Iron": 85, "4 Iron": 87, "5 Iron": 89, "6 Iron": 92, "7 Iron": 94, "8 Iron": 97, "9 Iron": 100,
   PW: 90, GW: 87, SW: 84, LW: 80,
+  "46°": 90, "48°": 89, "50°": 88, "52°": 87, "54°": 85, "56°": 84, "58°": 82, "60°": 80, "62°": 78, "64°": 76,
 };
 
 export function stockApexFeet(club: Club): number {

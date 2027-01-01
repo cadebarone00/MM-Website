@@ -185,3 +185,17 @@
 .footerEnd .modeSwitch button{height:30px}
 /* TOT / TDY / THRU tighter and a little further right (the titles and every player row share these columns, so they stay lined up). */
 .screen[data-band] .row{grid-template-columns:12cqh 1fr 14cqh 14cqh 12cqh;padding-right:calc(var(--edge) - .6cqw)}
+
+/* The small leaderboard over the flight down the holes (owner 2026-12-31). The panel is its own box, so every size on the
+   board (cqh / cqw) shrinks with it. The rest of the time it isn't there and the board fills the screen. */
+.panel{display:contents}
+.screen:has(> [data-behind]) .panel{position:absolute;z-index:1;inset:9cqh 19cqw;container-type:size;box-sizing:border-box;display:grid;grid-template-rows:auto auto 1fr auto;gap:1.6cqh;padding:14px 0 10px;overflow:hidden;
+  border-top:3px solid var(--gold);background:color-mix(in srgb,var(--live-bg,#240001) 93%,transparent);box-shadow:0 12px 50px rgba(0,0,0,.45)}
+.screen[data-board="match"]:has(> [data-behind]) .panel{background:radial-gradient(ellipse 40% 55% at 0 18%,color-mix(in srgb,var(--glow-left) 30%,transparent),transparent 75%),
+  radial-gradient(ellipse 40% 55% at 100% 18%,color-mix(in srgb,var(--glow-right) 30%,transparent),transparent 75%),color-mix(in srgb,var(--live-bg,#240001) 93%,transparent)}
+.screen[data-surface="desktop"]:has(> [data-behind]) :is(.teams,.matchRow){width:86cqw}
+/* Under the event header the column titles bring their own gold band, since they no longer sit on the header's. */
+.screen[data-band]:has(> [data-behind]) .panel{inset:calc(44px + 5cqh) 16cqw 6cqh;padding-top:0;row-gap:0}
+.screen[data-band]:has(> [data-behind]) .headRow{background:var(--gold)}
+.screen[data-band][data-board="match"]:has(> [data-behind]) .panel{padding-top:2cqh}
+.screen:is([data-surface="mobile"],[data-surface="app"]):has(> [data-behind]) .panel{inset:28px 12px}

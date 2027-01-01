@@ -6,7 +6,7 @@ import { holeStep, startHole } from "@/lib/platform/golfGps/shots/flow";
 import { lieAt } from "@/lib/platform/golfGps/shots/lie";
 import type { GpsScoringCourse } from "@/lib/platform/golfGps/courseMap/gpsScoringCourse";
 import {
-  downloadedGpsCourse, mockScoringReply, sampleGpsCourse, simScoringCourse, sampleGpsDraft, sampleGpsMarkers, sampleGpsPoint, setMockGpsCourseReady, setMockGpsSignal, startMockGps, startMockScoring, stopMockScoring,
+  downloadedGpsCourse, mockScoringReply, sampleGpsCourse, simScoringCourse, sampleGpsDraft, sampleGpsMarkers, sampleGpsPoint, setMockGpsCourseReady, setMockGpsFolder, setMockGpsSignal, startMockGps, startMockScoring, stopMockScoring,
   type SampleGpsDraft,
 } from "./mockScoringServer.ts";
 import { SAMPLE_SCORING_COURSE as course, sampleStats, sampleStrokes } from "./scoringSamples.ts";
@@ -123,6 +123,17 @@ const startGps = (withMarkers = false) => {
   return gps;
 };
 const greenRing = (feature: { geometry: unknown }) => (feature.geometry as { coordinates: [number, number][][] }).coordinates[0];
+
+test("GPS round: a finished hole's shots answer the 3D shot page, only on a course with a 3D folder", () => {
+  startGps();
+  const ask = () => JSON.parse(mockScoringReply("/api/app/live-rounds/me/shots?key=play:x", "GET", undefined)!.text).data;
+  const put = (hole: unknown) => mockScoringReply(`/api/rounds/shared/${GPS_ROUND}/shots`, "PUT", { hole });
+  assert.equal(put(sampleGpsDraft(1, "rundown"))?.status, 200);
+  assert.equal(ask(), null);
+  setMockGpsFolder("pete-dye");
+  assert.deepEqual([ask().course, ask().holes.map((h: { hole: number }) => h.hole), ask().holes[0].shots.length], ["pete-dye", [1], 4]);
+  stopMockScoring();
+});
 
 test("GPS sample course: 18 holes, each the fixture hole moved over, pars from the round's course", () => {
   const gps = sampleGpsCourse(GPS_REF, course.par);

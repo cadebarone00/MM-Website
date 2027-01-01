@@ -56,6 +56,6 @@ export function SavedRoundSheet({ round, owner, onClose }: { round: ProfileHisto
   // Like / Followed / Share row under the top box (owner 2026-12-24); Appeal + my gear stay top right.
   const bar = useRoundTopBar({ profileId: post?.ownerId ?? "", roundKey: post?.key ?? null, username: owner.username, name: owner.name, live: false });
   return <LiveRoundSheetView state={{ status: "live", round: live, problem: null, open: null }} event={null} engagement={post ? engagement : undefined}
-    settingsButton={topRight} socialRow={bar.socialRow} innerSheet={appealSheet ?? innerSheet ?? bar.innerSheet} compactTotal={round.total} onClose={onClose} />;
+    settingsButton={topRight} socialRow={bar.socialRow} innerSheet={appealSheet ?? innerSheet ?? bar.innerSheet} compactTotal={round.total} shotKey={post?.key ?? null} onClose={onClose} />;
 }
 

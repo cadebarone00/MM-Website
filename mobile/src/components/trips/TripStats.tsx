@@ -138,7 +138,7 @@ function CourseView({ rounds, nameOf }: { rounds: TripRound[]; nameOf: (id: stri
     <View style={styles.parRow}>{c.byPar.map((p) => <View key={p.par} style={styles.parTile}><Text style={styles.parLabel}>Par {p.par}s</Text><Text style={styles.parValue}>{p.avgToPar === null ? "—" : toPar(p.avgToPar)}</Text></View>)}</View>
     <>
       <Text style={styles.heading}>Every hole</Text>
-      {totalHoles > 0 && <View style={styles.mix} accessibilityLabel={mix.map(([l, n]) => `${l} ${n}`).join(", ")}>{mix.map(([l, n, color]) => n > 0 && <View key={l} style={{ flexGrow: n, minWidth: 3, backgroundColor: color }} />)}</View>
+      {totalHoles > 0 && <View style={styles.mix} accessibilityLabel={mix.map(([l, n]) => `${l} ${n}`).join(", ")}>{mix.map(([l, n, color]) => n > 0 && <View key={l} style={{ flexGrow: n, minWidth: 3, backgroundColor: color }} />)}</View>}
       <View style={styles.legend}>{mix.map(([l, n, color]) => <View key={l} style={styles.legendItem}><View style={[styles.dot, { backgroundColor: color }]} /><Text style={styles.legendText}>{l} <Text style={styles.legendNum}>{totalHoles ? n : "\u2014"}</Text></Text></View>)}</View>
     </>
   </View>;

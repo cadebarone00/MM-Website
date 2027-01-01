@@ -1,3 +1,5 @@
+import { GpsSettings, useGpsRounds } from "./TripGps.tsx";
+import { gpsSwitchValues } from "@/lib/platform/tripGpsRounds";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useEffect, useRef, useState } from "react";
 import { TeamDragArea, TeamDragScrollView } from "./TeamDrag.tsx";
@@ -69,7 +71,7 @@ const EDITORS = ["Games", "Individual Competition", "Golf Schedule and Competiti
 // Balata Live is its own General row in the app, organizer only, right under Players (owner 2026-12-06). The website keeps its shared list.
 // Golf Schedule sits between them (owner 2026-12-31), organizers and co-organizers only: the one place the schedule is changed.
 const APP_GENERAL_CARDS = GENERAL_CARDS.flatMap((name) => name === "Players" ? [name, "Golf Schedule", "Balata Live"] : [name]);
-type Page = "Golf Schedule" | "Team Settings" | "Indi Settings" | "home" | "Players" | "Balata Live" | "Notifications" | "Scorecard View" | "Player Scoring" | "Predict" | "Penalty Area" | "Archive" | (typeof EDITORS)[number] | { later: string };
+type Page = "Golf Schedule" | "Team Settings" | "Indi Settings" | "home" | "Players" | "Balata Live" | "Notifications" | "Scorecard View" | "Player Scoring" | "Predict" | "GPS Scoring" | "Penalty Area" | "Archive" | (typeof EDITORS)[number] | { later: string };
 const BADGE: Record<MemberState, string> = { organizer: "Organizer", accepted: "Member", pending: "Invited", declined: "Declined" };
 const SCORING_FIELDS = ["Opponent's score", "Putts", "Fairway", "Greens in regulation"];
 const tipsStore = { getItem: (k: string) => { try { return SecureStore.getItem(k); } catch { return null; } }, setItem: (k: string, v: string) => { try { SecureStore.setItem(k, v); } catch { /* this visit only */ } } };
@@ -169,6 +171,8 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
   const lct = setup.values.localCompetitionType as { individual?: unknown; team?: unknown } | undefined;
   // Team and Indi can be independently enabled, so keep their controls visible even when both are off.
   const compOn = competitionIsOn(setup.values);
+  // GPS Scoring (owner 2026-12-30): only when a round is on a course with a finished 3D model.
+  const gpsList = useGpsRounds(setup.values, basis);
   let roundsNeedingCourse = 0;
   try {
     roundsNeedingCourse = tripTeeSheet(setup.values, basis, acceptedMembers(trip.members).map((member) => member.displayName), compOn)
@@ -306,6 +310,11 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
                 })}
               </View>
             </>}
+            {runs && section === "Competition" && gpsList.length > 0 && <View style={styles.settingsGroup}>
+              <Pressable accessibilityRole="button" onPress={() => setPage("GPS Scoring")} style={({ pressed }) => [styles.settingsGroupRow, pressed && { opacity: 0.72 }]}>
+                <Text style={styles.settingsGroupLabel}>GPS Scoring</Text>
+              </Pressable>
+            </View>}
             {runs && section === "Competition" && <Pressable accessibilityRole="button" onPress={restoreDefaults}
               style={({ pressed }) => [styles.restoreGlass, pressed && { opacity: 0.78 }]}>
               <GlassBacking radius={radius.control} tint={glassGoldTint} />
@@ -333,6 +342,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
           {page === "Scorecard View" && <Note text={`In the app, scoring opens from the bar at the bottom of the trip page on the day of a round. ${setup.values.playerStats !== false ? "Your organizer requires stats: putts, fairways and greens on every hole." : "Stats (putts, fairways and greens) are asked for when your organizer turns Player Stats on."}`} />}
           {page === "Player Scoring" && <><PlayerScoring tripId={trip.trip.id} profileId={viewer.profileId} values={setup.values} write={setup.write} />{organizer && <TripAttesterSettings tripId={trip.trip.id} profileId={viewer.profileId} rounds={trip.rounds} scoring={scoring ?? null} onChanged={onChanged} />}</>}
           {page === "Predict" && <PredictSettings values={setup.values} write={setup.write} teamEvent={Boolean((setup.values.localCompetitionType as { team?: string | null } | undefined)?.team)} />}
+          {page === "GPS Scoring" && organizer && <GpsSettings values={setup.values} writeMany={setup.writeMany} rounds={gpsList} trip={trip} />}
           {page === "Penalty Area" && viewer.isOwner === true && <PenaltyArea trip={trip} profileId={viewer.profileId} onLeft={onLeft} onChanged={onChanged} />}
           {typeof page === "object" && <Note text={`${page.later} comes to the app in the next part of Golf Trips 2g. Until then, change it on the website's Trip Settings (or the current Balata app).`} />}
         </TeamDragScrollView></TeamDragArea></TripSettingsDetailContext.Provider>}
@@ -429,14 +439,20 @@ export function CompetitionTypeTile({ kind, active, onToggle, onOpen }: { kind: 
  * are per round now, on the round's Comp tab.
  * Tap a box: on (gold, filled circle) or off, saved straight away.
  */
-export function CompetitionExtras({ values, writeMany }: { values: Record<string, unknown>; writeMany: (patch: Record<string, unknown>) => Promise<boolean> }) {
+export function CompetitionExtras({ values, writeMany, basis, only }: { values: Record<string, unknown>; writeMany: (patch: Record<string, unknown>) => Promise<boolean>;
+  /** With the schedule, GPS Scoring shows too once a round is on a 3D course (owner 2026-12-30). */ basis?: SetupBasis; /** Just the GPS box (the builder's Golf Schedule page, where the course is picked). */ only?: "gps" }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const predict = predictSettingsFrom(values);
-  const extras: { id: string; label: string; icon: SFSymbol; note?: string; on: boolean; patch: (on: boolean) => Record<string, unknown> }[] = [
+  const gps = useGpsRounds(values, basis);
+  type Extra = { id: string; label: string; icon: SFSymbol; note?: string; on: boolean; patch: (on: boolean) => Record<string, unknown> };
+  const all: Extra[] = [
     { id: "predict", label: "Predict", note: "Recommended", icon: "chart.line.uptrend.xyaxis", on: predict.on, patch: (on) => ({ predictSettings: { ...predict, on } }) },
     { id: "stats", label: "Stats", icon: "chart.bar.fill", on: values.playerStats !== false, patch: (on) => ({ playerStats: on }) },
+    ...(gps.length ? [{ id: "gps", label: "GPS Scoring", note: "Plot shots in 3D", icon: "flag.fill" as SFSymbol, on: values.gpsScoring === true, patch: gpsSwitchValues }] : []),
   ];
+  const extras = all.filter((extra) => !only || extra.id === only);
+  if (!extras.length) return null;
   return <View style={styles.extras}>
     <Text style={styles.extrasHeading}>Extras</Text>
     <View style={styles.extrasGrid}>

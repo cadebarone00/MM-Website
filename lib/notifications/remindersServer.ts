@@ -5,6 +5,8 @@ import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { validSetup } from "@/lib/platform/savedTripSetup";
 import { DEFAULT_TRIP_TIME_ZONE, dueDraft, dueGroupWaiting, dueQuiet, dueTripDayReminder, roundTeeGroups, teeChangeDue, type QuietRound, dueMatchReminders, dueNightBefore, dueSetupChecks, netRoundsToCheck, setupGapsText, dueStartPrompts, dueTeeTimes, isTimeZone, localNow, myTripRounds, tripPlaceIds } from "./reminders.ts";
 import { catalogEntry } from "./catalog.ts";
+import { pinSetterWarning } from "@/lib/platform/tripGpsRounds";
+import { COURSES_3D } from "@/lib/platform/tripGpsServer";
 import { dueFinishReminders } from "./finishRound.ts";
 import { dueDayReminders } from "./dayReminders.ts";
 import { roundStamped } from "@/lib/platform/roundState/finished";
@@ -280,6 +282,16 @@ export async function runReminders(now = new Date()): Promise<ReminderRun> {
         if (!leads.length || !await claim(check.key)) continue;
         const gaps = check.when === "tomorrow" && foldedMatches.has(check.round) ? [...check.gaps, "matches not picked"] : check.gaps;
         const result = await sendPush({ to: leads, kind: "setupCheck", values: { Round: check.round, Missing: setupGapsText(gaps), Count: gaps.length, Trip: trip.name, "Trip ID": trip.id }, groupId: trip.id });
+        if (result.status === "ok") sent += result.sent;
+      }
+    }
+    // No pin setters (owner 2026-12-30): an hour before a GPS round's first tee time, organizers + co-organizers + captains.
+    const pins = catalogEntry("pinSettersMissing").approved ? pinSetterWarning(trip.id, values, setup.basis as never, COURSES_3D, nowLocal) : null;
+    if (pins && await claim(pins.key)) {
+      const captains = Object.values((values.draftCaptains ?? {}) as Record<string, string>).filter((id) => everyone.includes(id));
+      const to = [...new Set([...await tripLeads(trip.id), ...captains])];
+      if (to.length) {
+        const result = await sendPush({ to, kind: "pinSettersMissing", values: { Round: pins.round, Time: pins.time, Trip: trip.name, "Trip ID": trip.id }, groupId: trip.id });
         if (result.status === "ok") sent += result.sent;
       }
     }

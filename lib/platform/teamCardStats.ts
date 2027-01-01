@@ -20,31 +20,36 @@ export function teamCardStats(rounds: TripRoundScoring[], rosters: [string[], st
   return [side(rosters[0]), side(rosters[1])];
 }
 
+export type PlayerBoardStats = { fwy: number | null; gir: number | null; /** Putts per green. */ ppg: number | null; putts: number; putted: number };
+
 /**
  * The team board's pop-up selector (owner 2026-12-24): each player's whole-trip fairways hit %, greens in regulation %
- * and finished matches, by name. Every round's own card is counted once (the round being played + the earlier rounds'
- * snapshots); hit = "center", fairways skip par 3s. null = nothing recorded yet. Pure.
+ * and putts per green (PPG, owner 2026-12-31: putts ÷ holes with putts, everywhere), by name. Every round's own card is
+ * counted once (the round being played + the earlier rounds' snapshots); hit = "center", fairways skip par 3s. null =
+ * nothing recorded yet. Pure.
  */
-export function playerBoardStats(match: GolfMatchPreview): Map<string, { fwy: number | null; gir: number | null; games: number }> {
+export function playerBoardStats(match: GolfMatchPreview): Map<string, PlayerBoardStats> {
   const boards = (match.roundStandings ?? []).filter((r) => r.standingsRound === undefined || r.standingsRound === r.round).map((r) => r.leaderboard);
   if (!match.roundStandings?.some((r) => r.round === match.round)) boards.push(match.leaderboard);
-  // Each player's cards (one per round) go to the Stats truth; this view only keeps the two shares and counts games.
-  const cardsOf = new Map<string, StatCard[]>(), games = new Map<string, number>();
+  // Each player's cards (one per round) go to the Stats truth for the two shares; putts per green counts every hole with putts.
+  const cardsOf = new Map<string, StatCard[]>(), putting = new Map<string, { putts: number; putted: number }>();
   boards.forEach((board, b) => board.forEach((entry) => {
-    const name = entry.golfer.name;
+    const name = entry.golfer.name, tally = putting.get(name) ?? { putts: 0, putted: 0 };
     cardsOf.set(name, [...(cardsOf.get(name) ?? []), ...(entry.holeDetails?.length ? [cardFromHoles(`${b}:${name}`, name, entry.holeDetails, false)] : [])]);
+    for (const putts of entry.putts ?? entry.holeDetails?.map((hole) => hole.putts) ?? []) if (typeof putts === "number") { tally.putts += putts; tally.putted++; }
+    putting.set(name, tally);
   }));
-  for (const pairing of match.matches) {
-    if (!pairing.result) continue;
-    for (const side of [pairing.left, pairing.right]) if (side) for (const golfer of normalizeCompetitor(side).golfers) games.set(golfer.name, (games.get(golfer.name) ?? 0) + 1);
-  }
-  return new Map([...new Set([...cardsOf.keys(), ...games.keys()])].map((name) => {
-    const stats = statsFor(cardsOf.get(name) ?? [], { includeInProgress: true });
-    return [name, { fwy: stats.fairways ? (stats.fairways.hit / stats.fairways.holes) * 100 : null, gir: stats.greens ? (stats.greens.hit / stats.greens.holes) * 100 : null, games: games.get(name) ?? 0 }];
+  return new Map([...cardsOf].map(([name, cards]) => {
+    const stats = statsFor(cards, { includeInProgress: true }), { putts, putted } = putting.get(name)!;
+    return [name, { fwy: stats.fairways ? (stats.fairways.hit / stats.fairways.holes) * 100 : null, gir: stats.greens ? (stats.greens.hit / stats.greens.holes) * 100 : null, ppg: putted ? putts / putted : null, putts, putted }];
   }));
 }
 
-/** Points per game: a team's points ÷ the matches already finished ("—" before any finish). */
-export function pointsPerGame(points: number, finished: number): string {
-  return finished ? (points / finished).toFixed(2) : "—";
+/** A team's putts per green over the whole trip ("—" until a putt is recorded). No roster = the players on its side of the matches. */
+export function teamPuttsPerGreen(match: GolfMatchPreview, side: 0 | 1, roster?: string[] | null): string {
+  const names = roster?.length ? roster : match.matches.flatMap((pairing) => { const s = side ? pairing.right : pairing.left; return s ? normalizeCompetitor(s).golfers.map((g) => g.name) : []; });
+  const stats = playerBoardStats(match);
+  const rows = [...new Set(names)].flatMap((name) => stats.get(name) ?? []);
+  const putted = rows.reduce((sum, r) => sum + r.putted, 0);
+  return putted ? (rows.reduce((sum, r) => sum + r.putts, 0) / putted).toFixed(2) : "—";
 }

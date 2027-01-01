@@ -6,7 +6,7 @@
  */
 import { lineLength, pointOnLine } from "../../components/website/replay/sampleHole";
 import { distanceMeters } from "../platform/golfGps/distance";
-import { type Club } from "../platform/golfGps/shots/flight";
+import { clubFor } from "../platform/golfGps/shots/clubGuess";
 import { shotStart, strokesFromShots, type HoleShots, type Shot } from "../platform/golfGps/shots/model";
 
 type LatLng = { lat: number; lng: number };
@@ -19,11 +19,7 @@ export function scoreName(strokes: number, par: number): string {
   return diff <= -3 ? "Albatross" : diff === -2 ? "Eagle" : diff === -1 ? "Birdie" : diff === 0 ? "Par" : diff === 1 ? "Bogey" : diff === 2 ? "Double bogey" : diff === 3 ? "Triple bogey" : `+${diff}`;
 }
 
-/** The club a sample shot of this many yards is hit with. */
-export function clubFor(yards: number): Club {
-  const table: [number, Club][] = [[232, "Driver"], [215, "3 Wood"], [202, "5 Wood"], [190, "Hybrid"], [180, "4 Iron"], [170, "5 Iron"], [160, "6 Iron"], [149, "7 Iron"], [138, "8 Iron"], [126, "9 Iron"], [110, "PW"], [90, "GW"], [60, "SW"]];
-  return table.find(([least]) => yards >= least)?.[1] ?? "LW";
-}
+export { clubFor };
 
 /** One shot of a round as the page shows it. */
 export interface RoundShotInfo {

@@ -21,6 +21,8 @@ export interface RoundMarkersDeps {
   signal(): void;
   /** Called after a shared marker is first saved. Must never throw. */
   pushSet(marker: HoleMarker): void;
+  /** Called after a shared marker is moved. Must never throw. */
+  pushChanged?(marker: HoleMarker): void;
 }
 
 type Reply = { status: number; body: unknown };
@@ -57,6 +59,7 @@ function answer(deps: RoundMarkersDeps, result: MarkerSaveResult): Reply {
   }
   if (result.marker.shared && (result.status === "saved" || result.status === "changed")) quietly(() => deps.signal());
   if (result.marker.shared && result.status === "saved") { const marker = result.marker; quietly(() => deps.pushSet(marker)); }
+  if (result.marker.shared && result.status === "changed") { const marker = result.marker; quietly(() => deps.pushChanged?.(marker)); }
   return { status: 200, body: { ok: true, status: result.status, marker: result.marker } };
 }
 

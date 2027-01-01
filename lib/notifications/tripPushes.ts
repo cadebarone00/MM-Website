@@ -93,6 +93,21 @@ export function pushMarkerSet(tripId: string, marker: HoleMarker, pinSetters: st
   }));
 }
 
+/** A shared tee or pin moved (owner 2026-12-18): players who already finished that hole plotted against the old spot. */
+export function pushMarkerMoved(tripId: string, roundId: string, marker: HoleMarker) {
+  quietly(async () => {
+    const { data } = await db().from("round_hole_shots").select("profile_id, shots").eq("scope", "trip").eq("round_id", roundId).eq("hole", marker.hole);
+    const to = ((data ?? []) as { profile_id: string; shots: { ending?: unknown } | null }[])
+      .filter((row) => row.shots?.ending && row.profile_id !== marker.setBy.profileId).map((row) => row.profile_id);
+    if (to.length) await sendPush({ to, kind: "markerMoved", groupId: tripId, values: { Hole: marker.hole, What: marker.kind === "tee" ? "tee box" : "pin", "Trip ID": tripId } });
+  });
+}
+
+/** Someone was picked as a pin setter (owner 2026-12-30). */
+export function pushPinSettersPicked(tripId: string, to: string[]) {
+  if (to.length) quietly(async () => sendPush({ to, kind: "pinSetterPicked", groupId: tripId, values: { Trip: await tripName(tripId), "Trip ID": tripId } }));
+}
+
 /**
  * Match selection started (owner 2026-12-16): everyone on the trip but the organizer who started it, and (owner
  * 2026-12-24: no doubles) the captain and co-captains of a team that just went on the clock, who hear "On the clock".

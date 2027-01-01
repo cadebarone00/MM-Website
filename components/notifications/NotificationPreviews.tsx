@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Bell, CalendarClock, Camera, Check, ClipboardCheck, Flame, Flashlight, Link2, ListOrdered, LockKeyhole, Mail, Megaphone, MessageCircle, Plane, Timer, Trophy, UserPlus, Users, X, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Bell, CalendarClock, Camera, Check, ClipboardCheck, Flag, Flame, Flashlight, Link2, ListOrdered, LockKeyhole, Mail, Megaphone, MessageCircle, Plane, Timer, Trophy, UserPlus, Users, X, type LucideIcon } from "lucide-react";
 import { createElement, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { appleSystem, androidSystem } from "@/lib/fonts/notifications";
 import { useSimulator } from "@/components/dev/SimulatorBridge";
@@ -379,7 +379,7 @@ function AndroidNoteBody({ note }: { note: AppNotification }) {
 /** The master list's icon names (lib/notifications/catalog.ts) as drawn. */
 const ICONS: Record<NotificationIcon, LucideIcon> = {
   flame: Flame, calendarClock: CalendarClock, clipboardCheck: ClipboardCheck, alertTriangle: AlertTriangle, trophy: Trophy, userPlus: UserPlus,
-  check: Check, x: X, mail: Mail, link: Link2, plane: Plane, megaphone: Megaphone, users: Users, listOrdered: ListOrdered, timer: Timer, messageCircle: MessageCircle,
+  check: Check, x: X, mail: Mail, link: Link2, plane: Plane, megaphone: Megaphone, users: Users, listOrdered: ListOrdered, timer: Timer, messageCircle: MessageCircle, flag: Flag,
 };
 /** A type's icon (master list): the All types page only — the bell and banner don't show type icons. Drawn with createElement: the icon is picked from a fixed table, not made during render. */
 export function KindIcon({ kind, size = 18 }: { kind: NotificationKind; size?: number }) {

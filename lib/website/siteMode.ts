@@ -161,6 +161,8 @@ export function classifyRoute(path: string, method: string): RouteClass {
     if (new RegExp(`^/(balata-live|tap-in)/${WATCH_CODE}(/tv)?$`).test(path)) return { kind: "spectator", surface: "page", why: "Balata Live spectator page for one watch code (read only)" };
     if (new RegExp(`^/watch/${WATCH_CODE}$`).test(path)) return { kind: "spectator", surface: "page", why: "watch page for one watch code (read only)" };
     if (new RegExp(`^/api/watch/${WATCH_CODE}$`).test(path)) return { kind: "spectator", surface: "api", why: "read-only data for one watch code; the database function hides Private events" };
+    if (new RegExp(`^/api/watch/${WATCH_CODE}/(shots|round-shots|hole-shots|course)$`).test(path)) return { kind: "spectator", surface: "api", why: "read-only 3D shots for one watch code (owner 2026-12-30: anyone with the link can watch); each route checks the code and hides Private events" };
+    if (new RegExp(`^/api/watch/${WATCH_CODE}/photo/\\d{10,16}\\.(jpg|png|webp)$`).test(path)) return { kind: "spectator", surface: "api", why: "one player's profile picture on that event (no account id)" };
   }
 
   // 3. public asset folders, approved extensions only

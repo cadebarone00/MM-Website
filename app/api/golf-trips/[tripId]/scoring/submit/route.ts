@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 import { getCurrentProfileForRequest } from "@/lib/profile/currentProfile";
+import { getGolfTripForProfile } from "@/lib/platform/golfTripsServer";
+import { requiredGpsHoles } from "@/lib/platform/tripGpsServer";
+import { holesNeededLabel } from "@/lib/platform/golfGps/shots/complete";
 import { isGolfTripId } from "@/lib/platform/golfTripCreate";
 import { checkTripScoringWriteScope, submitTripScorecard } from "@/lib/platform/tripScoringServer";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -56,6 +59,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
     const keeper = await scorekeeperOfGroup(groupId);
     if (keeper === "unknown") return NextResponse.json({ ok: false, error: "Couldn't submit the card. Try again." }, { status: 503 });
     if (keeper) return NextResponse.json({ ok: false, error: "Your group's scorekeeper submits this round." }, { status: 403 });
+    // Require GPS (owner 2026-12-30): every hole needs its shots first. A check that can't be made never blocks a card.
+    const missing = await getGolfTripForProfile(tripId, current)
+      .then((view) => view.status === "ok" ? requiredGpsHoles(view.trip, groupId, current.profile.profileId) : []).catch(() => []);
+    if (missing.length) return NextResponse.json({ ok: false, reason: "gps-required", holes: missing, error: `This round needs GPS shots. ${holesNeededLabel(missing)}` }, { status: 409 });
     const submitted = await submitTripScorecard(current.profile.profileId, groupId, golferProfileId, cardVersion);
     if (!submitted.ok) {
       if (submitted.status >= 500) console.error("submit_trip_scorecard failed:", submitted.error);

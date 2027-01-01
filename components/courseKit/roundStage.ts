@@ -9,11 +9,18 @@ import { Line2 } from "three/addons/lines/Line2.js";
 import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import type { StageTools } from "@/components/dev/scenery/scene";
+import { movingShot, shotAt, type MovingShot } from "@/lib/courseKit/shotRoll";
 import { shotSeconds, worldPath } from "@/components/website/replay/replayPath";
 import { flightPath, shotFlightInput } from "@/lib/platform/golfGps/shots/flight";
 import { shotStart, type HoleShots } from "@/lib/platform/golfGps/shots/model";
 import { greenViews, sideViews, teeView, type Flat, type TeeBallView, type World } from "@/lib/courseKit/teeBallGraph";
+import { shotKind, type TvShot, type TvSpot, topOf } from "@/lib/courseKit/tvCameras";
 import type { TeeBallSeat } from "./teeBallStage";
+
+/** Balata Live plays every shot this much slower than a replay (owner 2026-12-31). */
+const TV_SLOWER = 1.3;
+/** How far up its climb (in time) a full shot is when Balata Live cuts to the landing camera. */
+const CUT_AT = 0.88;
 
 export type RoundPhase = "aim" | "fly" | "rest" | "done";
 /** Where the round is: which hole and shot (both 0-based indexes into the round), what is happening, and whether it is running. */
@@ -39,9 +46,11 @@ export function startRoundStage(opts: {
   tools: StageTools; host: HTMLElement;
   round: HoleShots[];
   view?: TeeBallView; seat?: TeeBallSeat | null;
+  /** Balata Live: play only these shots (the hole's others still show faint), cutting from shot to shot like TV. The camera stays where it is (a person standing or in a seat), and turns with the ball; it never zooms. */
+  tv?: { water?(p: Flat): boolean; plays(holeIndex: number, shotIndex: number): boolean; camera(shot: TvShot, holeIndex: number): TvSpot };
   onProgress(progress: RoundProgress): void;
 }): RoundStage {
-  const { tools, host, round } = opts;
+  const { tools, host, round, tv } = opts;
   const { scene, camera, controls } = tools;
   const flat = (p: { lat: number; lng: number }): Flat => { const [x, north] = tools.local([p.lng, p.lat]); return { x, z: -north }; };
   const heightAt = (x: number, z: number) => tools.groundAt(x, -z);
@@ -55,18 +64,23 @@ export function startRoundStage(opts: {
     const input = shotFlightInput(hole, shotIndex);
     if (!input || !shot.end) return [];   // a lost ball has no spot: nothing to fly
     const start = flat(shotStart(hole, shotIndex).point), end = flat(shot.end);
-    const points = worldPath(start, end, flightPath(input, input.roll ? 24 : 48), heightAt, input.roll);
+    // Balata Live: it lands, bounces and rolls out to the spot (shotRoll.ts). Elsewhere it flies straight to it.
+    const plain = tv ? null : worldPath(start, end, flightPath(input, input.roll ? 24 : 48), heightAt, input.roll), flat1x = shotSeconds(input.lengthMeters, input.roll);
+    const moving: MovingShot = plain ? { points: plain, times: plain.map((_, i) => (i / (plain.length - 1)) * flat1x), seconds: flat1x, landsAt: flat1x }
+      : movingShot({ start, end, input, lie: shot.penalty ? "penalty" : shot.lie, holed: shot.holed }, heightAt, TV_SLOWER, tv?.water);
+    const sunk = !!tv && (shot.lie === "water" || !!tv.water?.(end));   // in the water: no ball to see
+    const { points } = moving;
     const geometry = new LineGeometry();
     geometry.setPositions(points.flatMap((p) => [p.x, p.y + (input.roll ? 0.06 : 0), p.z]));
     const line = new Line2(geometry, bright);
     line.renderOrder = 20; line.visible = false; line.frustumCulled = false;
     group.add(line);
-    return [{ holeIndex, shotIndex, start, end, points, roll: input.roll, length: input.lengthMeters, seconds: shotSeconds(input.lengthMeters, input.roll), line, geometry, tee: flat(hole.tee), pin: flat(hole.pin), holed: shot.holed === true }];
+    return [{ holeIndex, shotIndex, start, end, points, roll: input.roll, length: input.lengthMeters, seconds: moving.seconds, moving, sunk, line, geometry, tee: flat(hole.tee), pin: flat(hole.pin), holed: shot.holed === true }];
   }));
   // The ball rests ON its spot (its lowest point is the spot), so it is never half in the grass.
   const ballShape = new T.SphereGeometry(1, 24, 16).translate(0, 1, 0), ballLook = new T.MeshPhongMaterial({ color: "#ffffff", specular: "#ffffff", shininess: 120 });
   const ball = new T.Mesh(ballShape, ballLook);
-  ball.visible = steps.length > 0;
+  ball.visible = steps.length > 0 && !tv;   // Balata Live shows just the tracer (owner 2026-12-30)
   group.add(ball);
 
   // ---- The mouse controls as they were, put back when the graphic is closed.
@@ -115,8 +129,11 @@ export function startRoundStage(opts: {
   let views: { start: View; end: View } | null = null, from: View = cameraNow(), blendFrom: View | null = null, blendLeft = 0, seated = false;
   const report = () => { const s = steps[cursor]; opts.onProgress({ holeIndex: s?.holeIndex ?? 0, shotIndex: s?.shotIndex ?? 0, phase, playing }); };
   /** How long the camera takes to get into place for a shot: longer onto a new hole's tee, short between putts. */
-  const aimSeconds = (i: number) => { const s = steps[i], before = steps[i - 1]; return !before || before.holeIndex !== s.holeIndex ? 2.8 : s.roll ? 1 : 1.5; };
-  const restSeconds = (i: number) => steps[i].holed ? 1.9 : 0.8;
+  const aimSeconds = (i: number) => { const s = steps[i], before = steps[i - 1]; if (tv) return s.roll ? 3.4 : 4.2;   // the caption says what the shot is first (owner 2026-12-31)
+    return !before || before.holeIndex !== s.holeIndex ? 2.8 : s.roll ? 1 : 1.5; };
+  const restSeconds = (i: number) => tv ? (steps[i].holed ? 5.6 : 2.8) : steps[i].holed ? 1.9 : 0.8;
+  /** The next shot to play from `i` on; none left = steps.length. */
+  const playable = (i: number) => { while (tv && i < steps.length && !tv.plays(steps[i].holeIndex, steps[i].shotIndex)) i++; return i; };
   /** Shows the tracers of the hole being played (earlier shots faint) and puts the ball where the current shot starts. */
   function arrange() {
     const now = steps[cursor];
@@ -126,9 +143,37 @@ export function startRoundStage(opts: {
     });
     if (now) { const p = phase === "done" ? now.points[now.points.length - 1] : now.points[0]; ball.position.set(p.x, p.y, p.z); if (phase === "done") { now.line.visible = true; } }
   }
+  /** Draws a tracer up to `tip`, which is on its segment `i`: that segment is cut short there, the ones before are whole. */
+  function drawTo(step: (typeof steps)[number], i: number, tip: World) {
+    const ends = step.geometry.getAttribute("instanceEnd") as T.InterleavedBufferAttribute, lift = step.roll ? 0.06 : 0;
+    for (let n = Math.max(0, step.geometry.instanceCount === Infinity ? 0 : step.geometry.instanceCount - 1); n < i; n++) { const p = step.points[n + 1]; ends.setXYZ(n, p.x, p.y + lift, p.z); }
+    ends.setXYZ(i, tip.x, tip.y + lift, tip.z);
+    ends.data.needsUpdate = true;
+    step.geometry.instanceCount = i + 1;
+  }
+  // ---- Balata Live's camera: the spot this shot is watched from and what it is looking at.
+  let spot: TvSpot | null = null, look: World = { x: 0, y: 0, z: 0 }, behind: World = { x: 0, y: 0, z: 0 }, following: boolean | null = null;
+  /** What to look at for a ball at `tip`: the ball, or down the hole while it is still at the feet of someone standing beside it. */
+  function lookAt(tip: World, start: Flat, end: Flat): World {
+    if (!spot?.near || Math.hypot(tip.x - spot.eye.x, tip.z - spot.eye.z) > 45) return tip;
+    const dx = end.x - start.x, dz = end.z - start.z, length = Math.hypot(dx, dz) || 1, ahead = Math.min(length, 45), x = start.x + (dx / length) * ahead, z = start.z + (dz / length) * ahead;
+    return { x, y: Math.max(heightAt(x, z) + (length > 35 ? 2 : 0), tip.y * 0.6), z };
+  }
   function enter(i: number, keepPlaying = playing) {
     cursor = Math.max(0, Math.min(steps.length - 1, i));
     phase = "aim"; clock = 0; playing = keepPlaying; seated = false;
+    if (tv && steps[cursor]) {
+      const s = steps[cursor], was = spot;
+      spot = tv.camera({ start: s.start, end: s.end, pin: s.pin, path: s.points, kind: shotKind(s.length, s.roll, Math.hypot(s.end.x - s.pin.x, s.end.z - s.pin.z)) }, s.holeIndex);
+      // Still in the same spot (the approach, then the putt): the camera just carries on.
+      if (was !== spot) look = lookAt(s.points[0], s.start, s.end);
+      following = null;
+      controls.enabled = false; controls.minPolarAngle = 0; controls.maxPolarAngle = Math.PI; controls.minDistance = 0; controls.maxDistance = Infinity;
+      lookFrom({ eye: spot.eye, target: look });
+      from = cameraNow(); views = null; blendFrom = null;
+      arrange(); report(); tools.redraw();
+      return;
+    }
     from = cameraNow(); views = steps[cursor] ? shotViews(steps[cursor]) : null; blendFrom = null;
     if (views || (mode === "stand" && seat)) { controls.enabled = false; controls.maxPolarAngle = Math.PI * 0.6; controls.minDistance = 0; controls.maxDistance = Infinity; } else freeControls();
     arrange(); report(); tools.redraw();
@@ -154,19 +199,34 @@ export function startRoundStage(opts: {
       const t = Math.min(1, clock / aimSeconds(cursor));
       if (views) wanted = mix3(from, views.start, smooth(t));
       else if (mode === "stand" && seat && !seated) { wanted = mix3(from, seatView(seat), smooth(t)); if (t >= 1) { seated = true; lookFrom(wanted); wanted = null; freeControls(); } }
-      if (t >= 1) { phase = "fly"; clock = 0; step.line.visible = true; step.line.material = bright; step.line.geometry.instanceCount = 1; report(); }
+      if (t >= 1) { phase = "fly"; clock = 0; if (tv) ball.visible = step.roll; step.line.visible = true; step.line.material = bright; step.line.geometry.instanceCount = 1; report(); }
     } else if (phase === "fly") {
-      const t = Math.min(1, clock / step.seconds), segments = step.points.length - 1, along = t * segments, i = Math.min(segments - 1, Math.floor(along)), f = along - i, a = step.points[i], b = step.points[i + 1];
-      ball.position.set(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f);
-      step.line.geometry.instanceCount = Math.max(1, Math.ceil(along));
+      const t = Math.min(1, clock / step.seconds), segments = step.points.length - 1, { index: i, position } = shotAt(step.moving, clock);
+      ball.position.set(position.x, position.y, position.z);
+      // On TV only the tracer flies (owner 2026-12-30); the ball itself shows once it is on the ground, so its roll can be seen.
+      if (tv) ball.visible = !step.sunk && (step.roll || clock >= step.moving.landsAt);
+      drawTo(step, i, ball.position);
+      // Just before the top of its flight the picture cuts to where it will land, already on the ball.
+      if (spot?.then && clock >= step.moving.times[topOf(step.points)] * CUT_AT) { spot = spot.then; look = { ...position }; following = null; }
       if (views) wanted = mix3(views.start, views.end, gentle(t));
-      if (t >= 1) { phase = "rest"; clock = 0; step.line.geometry.instanceCount = Infinity; if (step.holed) ball.position.y -= 0.12; report(); }
+      if (t >= 1) { phase = "rest"; clock = 0; drawTo(step, segments - 1, step.points[segments]); step.line.geometry.instanceCount = Infinity; if (step.holed) { ball.position.y -= 0.12; if (tv) ball.visible = false; } report(); }
     } else if (phase === "rest") {
       if (views) wanted = views.end;
       if (clock >= restSeconds(cursor)) {
-        if (cursor >= steps.length - 1) { phase = "done"; playing = false; freeControls(); report(); }
-        else enter(cursor + 1, true);
+        if (playable(cursor + 1) >= steps.length) { phase = "done"; playing = false; freeControls(); report(); }
+        else enter(playable(cursor + 1), true);
       }
+    }
+    if (tv && spot) {
+      // The camera stays right on the tip, so it stops when the tracer does. Were it to lag and catch up afterwards, the end
+      // of the tracer would slide back as if it were drawn again (owner 2026-12-30). Only a change of what it follows is eased.
+      const tip = phase === "aim" ? step.points[0] : phase === "rest" ? step.points[step.points.length - 1] : ball.position, to = lookAt(tip, step.start, step.end);
+      if (following !== (to === tip)) { following = to === tip; behind = { x: look.x - to.x, y: look.y - to.y, z: look.z - to.z }; }
+      const fade = Math.exp(-gone * 5);
+      behind = { x: behind.x * fade, y: behind.y * fade, z: behind.z * fade };
+      look = { x: to.x + behind.x, y: to.y + behind.y, z: to.z + behind.z };
+      lookFrom({ eye: spot.eye, target: look });
+      return true;
     }
     if (wanted) {
       // Coming back from a pause (or a change of view) the camera eases onto its path instead of jumping.
@@ -177,11 +237,13 @@ export function startRoundStage(opts: {
   });
 
   freeControls();
-  if (steps.length) { arrange(); report(); }
+  if (tv && playable(0) < steps.length) enter(playable(0), false);
+  else if (steps.length) { arrange(); report(); }
   tools.redraw();
   return {
     play() {
       if (disposed || !steps.length) return;
+      if (tv) { playing = true; lastFrame = null; report(); tools.redraw(); return; }
       if (phase === "done") { enter(0, true); return; }
       playing = true; lastFrame = null;
       if (views || (mode === "stand" && seat && !seated)) { blendFrom = cameraNow(); blendLeft = 0.6; controls.enabled = false; controls.maxPolarAngle = Math.PI * 0.6; controls.minDistance = 0; controls.maxDistance = Infinity; }

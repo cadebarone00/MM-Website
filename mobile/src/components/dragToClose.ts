@@ -17,6 +17,10 @@ export type SheetDrag = { report: (id: number, scrolled: boolean) => void; dragg
   /** Something inside is being dragged on purpose (a held card being reordered): the sheet leaves the drag alone. */ hold?: (on: boolean) => void };
 export const SheetDragContext = createContext<SheetDrag | null>(null);
 
+/** A full page is open over the sheets (its touches still reach them): they all stay put until it closes. */
+let covered = 0;
+export function useSheetsCovered(): void { useEffect(() => { covered++; return () => { covered--; }; }, []); }
+
 /** Drag a sheet from its grabber, its top strip, or anywhere on it (`bodyPanHandlers`, owner 2026-12-12). */
 export function useDragToClose(onClose: () => void, height: number, visible = true) {
   const y = useRef(new Animated.Value(0)).current;
@@ -45,7 +49,7 @@ export function useDragToClose(onClose: () => void, height: number, visible = tr
   }), [y, height]);
   // The full-width top strip responds only to a downward drag; a tap outside the visible grabber does nothing.
   const stripPan = useMemo(() => PanResponder.create({
-    onMoveShouldSetPanResponder: (_, g) => downward(g),
+    onMoveShouldSetPanResponder: (_, g) => !covered && downward(g),
     onPanResponderGrant: () => { Keyboard.dismiss(); y.stopAnimation(); setDragging(true); },
     onPanResponderTerminationRequest: () => false,
     onPanResponderMove: (_, g) => { y.setValue(Math.max(0, g.dy)); },
@@ -61,7 +65,7 @@ export function useDragToClose(onClose: () => void, height: number, visible = tr
   // swipes and upward drags still reach the content. Released past 12% of the way or flicked, it closes; otherwise it
   // springs back up.
   const bodyPan = useMemo(() => PanResponder.create({
-    onMoveShouldSetPanResponderCapture: (_, g) => !held.current && downward(g) && ![...scrolled.current.values()].some(Boolean),
+    onMoveShouldSetPanResponderCapture: (_, g) => !covered && !held.current && downward(g) && ![...scrolled.current.values()].some(Boolean),
     onPanResponderGrant: () => { Keyboard.dismiss(); y.stopAnimation(); setDragging(true); },
     onPanResponderTerminationRequest: () => false,
     onPanResponderMove: (_, g) => { y.setValue(Math.max(0, g.dy)); },

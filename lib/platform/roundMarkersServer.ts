@@ -8,7 +8,7 @@ import { findLibraryCourse } from "./golfGps/repository/courseLibrarySearch";
 import { markerFromRow, type HoleMarker, type MarkerInput, type MarkerRow, type MarkerScope } from "./golfGps/shots/markers";
 import { getGolfTripForProfile } from "./golfTripsServer";
 import { notifyTripChanged } from "./tripLiveSignal";
-import { pushMarkerSet } from "@/lib/notifications/tripPushes";
+import { pushMarkerMoved, pushMarkerSet } from "@/lib/notifications/tripPushes";
 import { tripGpsSettings } from "./tripGpsScoring";
 import { loadSavedTripSetup } from "./savedTripSetupServer";
 import { loadSharedRound } from "./sharedRoundSave";
@@ -133,6 +133,8 @@ export function markerDeps(request: Request, target: MarkerTarget): RoundMarkers
     signal() { if (target.scope === "trip") { try { notifyTripChanged(target.tripId, "markers"); } catch { /* a signal never fails the save */ } } },
     // Only a first shared save reaches here, and only on a trip; the other pin setters hear it.
     pushSet(marker) { if (target.scope === "trip" && setupValues) pushMarkerSet(target.tripId, marker, tripGpsSettings(setupValues).pinSetters); },
+    // Players who finished the hole against the old spot are asked to look at their shots again.
+    pushChanged(marker) { if (target.scope === "trip") pushMarkerMoved(target.tripId, target.roundId, marker); },
   };
 }
 

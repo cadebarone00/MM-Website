@@ -6,7 +6,7 @@ import type { ShotResult } from "@/lib/platform/playerRounds";
 import { stepStrokes } from "@/lib/platform/roundScoring";
 import { colors, fonts, minTap, radius } from "~/lib/theme.ts";
 
-/** Row height: five rows and the buttons fit the hole screen's fixed panel. */
+/** Row height: six rows and the buttons fit the hole screen's fixed panel. */
 export const RUNDOWN_ROW = 40;
 
 const FAIRWAY: { value: ShotResult; symbol: string; name: string }[] = [
@@ -21,8 +21,10 @@ const GREEN: { value: ShotResult; symbol: string; name: string }[] = [
  * dots and can be corrected. `needsScore`: a Picked up / Conceded hole with no score typed yet (Submit Hole waits for it).
  * Remount it (key) for a new hole or a new ending, so it starts from that hole's card.
  */
-export function HoleRundown({ par, card, needsScore, partnerName, partnerStrokes, onKeepEditing, onSubmit }: {
+export function HoleRundown({ par, card, needsScore, puttFeet, shots, onShots, partnerName, partnerStrokes, onKeepEditing, onSubmit }: {
   par: number; card: HoleCard; needsScore: boolean;
+  /** Each putt's length, shown while the number of putts still matches. */ puttFeet: number[];
+  /** Full shots on the hole, and the page with their club, height and curve (null = none). */ shots: number; onShots: (() => void) | null;
   /** First name of the partner I attest for; no name = no partner row. */
   partnerName?: string; partnerStrokes?: number | null;
   onKeepEditing(): void;
@@ -40,9 +42,14 @@ export function HoleRundown({ par, card, needsScore, partnerName, partnerStrokes
       <View style={styles.rows}>
         {par >= 4 && <Row label="Fairway hit"><Choices label="Fairway" options={FAIRWAY} value={fairway} onChange={setFairway} /></Row>}
         <Row label="Green hit"><Choices label="Green" options={GREEN} value={green} onChange={setGreen} /></Row>
-        <Row label="Putts">
+        <Row label={putts && putts === puttFeet.length ? `Putts (${puttFeet.join(", ")} ft)` : "Putts"}>
           <Stepper label="putts" value={putts} onStep={(d) => setPutts(Math.min(10, Math.max(0, (putts ?? 0) + d)))} />
         </Row>
+        {onShots && <Row label="Height and curve">
+          <Pressable accessibilityRole="button" accessibilityLabel={`Height and curve of ${shots} ${shots === 1 ? "shot" : "shots"}`} hitSlop={(minTap - 36) / 2} onPress={onShots} style={({ pressed }) => [styles.chip, styles.shots, pressed && styles.pressed]}>
+            <Text style={styles.chipText}>{`${shots} ${shots === 1 ? "Shot" : "Shots"}  ›`}</Text>
+          </Pressable>
+        </Row>}
         <Row label="Your score">
           <Stepper label="your score" value={strokes} onStep={(d) => setStrokes(stepStrokes(strokes, par, d))} />
         </Row>
@@ -112,6 +119,7 @@ const styles = StyleSheet.create({
   label: { flex: 1, minWidth: 0, fontFamily: fonts.semibold, fontSize: 17, color: colors.cream },
   choices: { flexDirection: "row", alignItems: "center", gap: 6 },
   chip: { width: 36, height: 36, borderRadius: radius.close, alignItems: "center", justifyContent: "center", backgroundColor: colors.fairway500 },
+  shots: { width: "auto", paddingHorizontal: 14 },
   chipHit: { backgroundColor: colors.gold },
   chipMiss: { backgroundColor: colors.tripPillLine },
   chipText: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },

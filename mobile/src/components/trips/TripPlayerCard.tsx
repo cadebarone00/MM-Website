@@ -44,6 +44,9 @@ import { colors as defaultColors, lift as defaultLift, maroonMastersColors, maro
 import { useMaroonMastersMod, useTripColors } from "~/lib/tripModContext.ts";
 import { useTripCollapse } from "~/lib/tripScroll.ts";
 import { GoldBox } from "./GoldBox.tsx";
+import { ShotMapSheet } from "~/components/gps/ShotMapSheet.tsx";
+import { useShotMaps } from "~/lib/useShotMaps.ts";
+import { shotHoles, type ShotSource } from "~/lib/shotMap.ts";
 import { value as statValue, type TripStatsView } from "./TripStats.tsx";
 
 /**
@@ -131,6 +134,8 @@ type CardProps = {
   onNamePress?: () => void;
   /** The live look: tells the sheet when the slim bar (small photo, name, score) is showing, so it can hide its gear. */
   onCompactChange?: (compact: boolean) => void;
+  /** Where this player's GPS shots on a round come from: its holes with shots open in 3D (owner 2026-12-31). */
+  shotsOf?: (round: number) => ShotSource | null;
 };
 
 /**
@@ -140,7 +145,8 @@ type CardProps = {
 export const TripPlayerLive = createContext<{ tripId: string; profileIdOf: (name: string) => string | null; courseOf?: (round: number) => string | null;
   /** The two teams' colors (left, right), for the Match page's card. */ paint?: [TeamPaint, TeamPaint];
   /** A round's course search handle (null = none picked, or typed by hand), for the scorecard-with-yardages pop-up. */ courseRefOf?: (round: number) => string | null;
-  formatsOf?: (round: number) => RoundFormats | null; teeOf?: (round: number) => TeeDetails | null } | null>(null);
+  formatsOf?: (round: number) => RoundFormats | null; teeOf?: (round: number) => TeeDetails | null;
+  /** Where a player's GPS shots on a round come from (tap a hole to see them, owner 2026-12-31). */ shotsOf?: (name: string, round: number) => ShotSource | null } | null>(null);
 
 type TeeDetails = { date?: string | null; tee?: string | null; yards?: number | null; rating?: number | null; slope?: number | null };
 
@@ -165,10 +171,11 @@ export function TripPlayerCard({ onClose, ...card }: CardProps & { onClose: () =
   const profileId = !card.sample ? trip?.profileIdOf(card.name) ?? null : null;
   // The sheet is a pop-up over the trip: close it, then open their profile page (owner 2026-12-16).
   const username = !card.sample ? card.username : null;
+  const shotsOf = card.sample ? undefined : (n: number) => trip?.shotsOf?.(card.name, n) ?? null;
   const onNamePress = username ? () => { onClose(); router.push({ pathname: "/profile/[username]", params: { username } }); } : undefined;
   return <SlideUp onClose={onClose} flushTop>
-    {trip && profileId ? <TripLiveCard tripId={trip.tripId} profileId={profileId} card={{ courseOf: trip.courseOf, formatsOf: trip.formatsOf, teeOf: trip.teeOf, onNamePress, ...card }} />
-      : <TripPlayerCardBody atmosphericStats courseOf={trip?.courseOf} formatsOf={trip?.formatsOf} teeOf={trip?.teeOf} onNamePress={onNamePress} {...card} />}
+    {trip && profileId ? <TripLiveCard tripId={trip.tripId} profileId={profileId} card={{ courseOf: trip.courseOf, formatsOf: trip.formatsOf, teeOf: trip.teeOf, onNamePress, shotsOf, ...card }} />
+      : <TripPlayerCardBody atmosphericStats courseOf={trip?.courseOf} formatsOf={trip?.formatsOf} teeOf={trip?.teeOf} onNamePress={onNamePress} shotsOf={shotsOf} {...card} />}
   </SlideUp>;
 }
 
@@ -234,7 +241,7 @@ function useUpcomingRoundPar(roundNumber: number | null): number[] | null {
 }
 
 /** The card itself, for a sheet that's already open (the live round sheet keeps one slide-up while it loads). */
-export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stableford, holes, snapshot, tripStats, showStats, sample, sampleNumbers, solo = false, liveLine, footer, today, aboveScorecard, headerContent, course, teeDetails, courseOf, formatsOf, teeOf, compactStatus, cardReaction, statReaction, todayLabel = "Today", atmosphericStats = false, holeStats, graphParsKnown = false, statsTracking, onRoundChange, onNamePress, onCompactChange }: CardProps) {
+export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stableford, holes, snapshot, tripStats, showStats, sample, sampleNumbers, solo = false, liveLine, footer, today, aboveScorecard, headerContent, course, teeDetails, courseOf, formatsOf, teeOf, compactStatus, cardReaction, statReaction, todayLabel = "Today", atmosphericStats = false, holeStats, graphParsKnown = false, statsTracking, onRoundChange, onNamePress, onCompactChange, shotsOf }: CardProps) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const round = match.round;
@@ -295,6 +302,9 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
   const matchSheet = sheetProps && MatchSheetView ? <MatchSheetView {...sheetProps} /> : null;
   const cardHoles = selected === round ? holes : pastRow?.holes ?? Array<null>(18).fill(null);
   const played = cardHoles.filter((h): h is number => typeof h === "number");
+  // GPS shots on the shown round: read again when a score goes in.
+  const shots = useShotMaps([teamRound ? null : shotsOf?.(selected) ?? null], played.length)[0];
+  const [shotHole, setShotHole] = useState<number | null>(null);
   const roundTotal = played.length ? String(played.reduce((a, b) => a + b, 0)) : null;
   // On a trip (owner 2026-12-16): Trip Handicap (the handicap the trip plays them off), Trip Average and Trip Low (real
   // 18-hole trip rounds only). A Play round keeps their profile numbers.
@@ -464,7 +474,8 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
               <View style={styles.teamRow}><Text style={styles.snapLabel}>Competitors</Text><Text style={styles.teamValue}>{teamRound.competitors.join(" & ") || "Not assigned"}</Text></View>
               <Text style={styles.teamResult}>{teamRound.result}</Text>
             </View> : <>
-              <Scorecard keepEmpty par={shownPar} holes={cardHoles} stats={atmosphericStats && !trackingOff && statsVisible ? (selected === round && holeStats?.length ? holeStats : blankStats(shownPar)) : undefined} />
+              <Scorecard keepEmpty par={shownPar} holes={cardHoles} stats={atmosphericStats && !trackingOff && statsVisible ? (selected === round && holeStats?.length ? holeStats : blankStats(shownPar)) : undefined}
+                shotHoles={shotHoles(shots?.holes, cardHoles)} onShotHole={setShotHole} />
             </>}
             </View>}
             {/* The Match page (owner 2026-12-24): the match's own card, exactly as tall as the Card page so nothing moves when you switch. */}
@@ -493,6 +504,7 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
           {footer}
         </ScrollView>
         {matchOpen && matchSheet}
+        {shotHole !== null && shots && <ShotMapSheet hole={shotHole} par={shownPar} players={[{ name, map: shots, scores: cardHoles, source: shotsOf?.(selected) ?? null }]} onClose={() => setShotHole(null)} />}
         {courseCardOpen && <CourseCardPopup courseRef={courseRefOf?.(selected) ?? null} course={shownCourseFull} tee={shownTee.tee ?? null} pars={shownPar} ratingSlope={ratingSlope || null} onClose={() => setCourseCardOpen(false)} />}
         {atmosphericStats && <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.pinnedHeader, { opacity: compactOpacity }]}>
           <GoldBox flushTop topGlow={false} outline="none" corner={0} style={styles.slimBox}>
@@ -640,11 +652,12 @@ const blankStats = (par: (number | null)[]): LiveRoundHole[] => par.map((p, i) =
  * THE trip scorecard (the player sheet's; also a record's drop-down, owner 2026-12-24). `lit` = hole numbers outlined in
  * gold (the holes that set a record); `putts` adds a Putts row. A nine with no par (a 9-hole card) is left off.
  */
-export function Scorecard({ par, holes, stats, lit, putts, keepEmpty = false, scoreLabel, status, extraRows }: { par: (number | null)[]; holes: (number | null)[]; stats?: LiveRoundHole[]; lit?: number[]; putts?: (number | null)[];
+export function Scorecard({ par, holes, stats, lit, putts, keepEmpty = false, scoreLabel, status, extraRows, shotHoles: withShots, onShotHole }: { par: (number | null)[]; holes: (number | null)[]; stats?: LiveRoundHole[]; lit?: number[]; putts?: (number | null)[];
   /** No pars in hand yet (they are still loading): keep both nines on screen with empty boxes, so the card never goes away and comes back (owner 2026-12-24). */ keepEmpty?: boolean;
   /** Round Summary (owner 2026-12-30): the Score row's name ("YOU"), each hole's attest status (green / red / grey box, 18 long),
    *  and more score rows right under it (the player I keep score for). All optional: without them the card is as it always was. */
-  scoreLabel?: string; status?: HoleStatus[]; extraRows?: { label: string; holes: (number | null)[]; status?: HoleStatus[] }[] }) {
+  scoreLabel?: string; status?: HoleStatus[]; extraRows?: { label: string; holes: (number | null)[]; status?: HoleStatus[] }[];
+  /** Hole numbers with GPS shots; tapping one opens them (owner 2026-12-31). */ shotHoles?: number[]; onShotHole?: (hole: number) => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const sum = (values: (number | null | undefined)[]) => { const played = values.filter((v): v is number => typeof v === "number"); return played.length ? played.reduce((a, b) => a + b, 0) : null; };
@@ -682,11 +695,14 @@ export function Scorecard({ par, holes, stats, lit, putts, keepEmpty = false, sc
           const litStyle = c.lit && [styles.scLit, k === 0 && styles.scLitTop, k === lines.length - 1 && styles.scLitBottom];
           // Attest status (Round Summary): a tint behind the box, never a size change.
           const state = !c.total && c.par !== null ? line.status?.[from + i] : undefined;
-          return <View key={i} style={[styles.scCell, c.total && styles.scTotal, litStyle, state && styles.scState, state === "agreed" && styles.scAgreed, state === "mismatch" && styles.scMismatch, state === "open" && styles.scOpen]}
-            {...(state ? { accessible: true, accessibilityLabel: `Hole ${c.label}: ${text || "no score"}, ${statusWord[state]}` } : null)}>
+          const opens = !c.total && onShotHole && withShots?.includes(Number(c.label));
+          const Cell = opens ? Pressable : View;
+          return <Cell key={i} style={[styles.scCell, c.total && styles.scTotal, litStyle, state && styles.scState, state === "agreed" && styles.scAgreed, state === "mismatch" && styles.scMismatch, state === "open" && styles.scOpen]}
+            {...(state ? { accessible: true, accessibilityLabel: `Hole ${c.label}: ${text || "no score"}, ${statusWord[state]}` } : null)}
+            {...(opens ? { onPress: () => onShotHole(Number(c.label)), hitSlop: 2, ...(line.key === "label" ? { accessibilityRole: "button" as const, accessibilityLabel: `Hole ${c.label}. See the shots.` } : null) } : null)}>
             {mark ? <ScoreMark value={value as number} par={c.par!} size={22} fontSize={15} color={colors.white} ringColor={cream(0.75)} />
               : <Text style={[styles.scText, line.key === "label" && { color: colors.avatarGold, fontSize: 13 }, line.key === "par" && { color: cream(0.7) }, c.total && { fontFamily: fonts.bold }]}>{text}</Text>}
-          </View>;
+          </Cell>;
         })}
       </View>)}
       {stats && ([ ["FWY", "fairway"], ["GIR", "green"], ["PUT", "putts"] ] as const).map(([label, key]) => <View key={key} style={styles.scRow}>

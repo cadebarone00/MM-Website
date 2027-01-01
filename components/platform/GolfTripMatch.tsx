@@ -29,6 +29,7 @@ import {
 import styles from "./GolfTripMatch.module.css";
 import homeStyles from "./GolfTripHome.module.css";
 import { value as statValue, type TripStatsView } from "./GolfTripStats";
+import type { MatchSideStats } from "@/lib/platform/matchSideStats";
 import { PLAYER_STAT_DEFS, playerStats } from "@/lib/platform/tripInsights";
 import { MatchDraftStatus } from "./MatchDraftStatus";
 import { hasHoleScores, matchCard, winCurve, winNow, withHoleStandings, type MatchCard, type WinPoint } from "@/lib/platform/matchCenter";
@@ -239,9 +240,9 @@ export function GolfTripLeaderboard({ match, byToday = false, tripStats, cut, wi
  * The Maroon Live, Desktop = TV (owner 2026-11-23): one golfer's public trip profile opened by name from outside the
  * leaderboard (the TV board on a computer). Same sheet the leaderboard opens; nothing when the name isn't on it.
  */
-export function PublicTripProfileSheet({ match, name, tripStats, onClose }: { match: GolfMatchPreview; name: string; tripStats?: TripStatsView; onClose: () => void }) {
+export function PublicTripProfileSheet({ match, name, tripStats, onClose, net }: { /** The Gross / Net choice on the board it opened from; left out = net only on a Net trip. */ net?: boolean; match: GolfMatchPreview; name: string; tripStats?: TripStatsView; onClose: () => void }) {
   const isStableford = resolveGolfFormat(match.formatDef?.key ?? match.format).scoringMethod === "stableford";
-  const showNet = matchScoring(match) === "Net";
+  const showNet = net ?? matchScoring(match) === "Net";
   const card = rankLeaderboard(match.leaderboard, { net: showNet, stableford: isStableford, today: false }).find(row => row.golfer.name === name);
   if (!card) return null;
   return <PlayerPublicTripProfile match={match} name={card.golfer.name} avatarUrl={card.golfer.avatarUrl ?? null} username={card.golfer.username ?? null} round={match.round} roundCount={match.roundCount}
@@ -863,7 +864,7 @@ function TeamStatsSheet({ match, initialTeam, stats, onClose }: { match: GolfMat
       }
     }}>{side.name}</button>)}</div>
     <div id="team-stats-panel" role="tabpanel" aria-labelledby={"team-stats-tab-" + team} className={styles.teamStatsBody}>
-      <table className={styles.teamStatsTable}><caption>PPG ? Putts Per Green</caption><thead><tr><th scope="col">Player</th><th scope="col">PPG</th><th scope="col">FWY %</th><th scope="col">GIR %</th></tr></thead>
+      <table className={styles.teamStatsTable}><caption>PPG = Putts Per Green</caption><thead><tr><th scope="col">Player</th><th scope="col">PPG</th><th scope="col">FWY %</th><th scope="col">GIR %</th></tr></thead>
       <tbody>{names.map(name => {
         const player = stats?.players.find(p => p.name === name);
         const holes = player ? stats?.rounds?.filter(r => r.profileId === player.profileId).flatMap(r => r.holes).filter(h => h.putts !== null) ?? [] : [];
@@ -908,12 +909,12 @@ function scoreMark(toPar: number): string {
  * playing and where it stands, the match-play scorecard, the chance of winning after every hole (Predict's model), and
  * both sides' stats. Hole scores are this round's leaderboard; other rounds show the data's result only.
  */
-function MatchDetail({ match, pairing, number, round, net, teamNames, onClose }: { match: GolfMatchPreview; pairing: GolfMatchPairing; number: number; round: number; net: boolean; teamNames: [string, string]; onClose: () => void }) {
+export function MatchDetail({ match, pairing, number, round, net, teamNames, watching, onClose }: { /** Balata Live: these recorded stats, and no Chance to win (the odds model needs handicaps, which visitors never get). */ watching?: { stats: [MatchSideStats, MatchSideStats] | null }; match: GolfMatchPreview; pairing: GolfMatchPairing; number: number; round: number; net: boolean; teamNames: [string, string]; onClose: () => void }) {
   // Organizer → Player Scoring → Player Stats off: no stats anywhere on the Golf tab.
   const showStats = usePlayerStats();
   const scored = (pairing.round ?? match.round) === match.round;
   const card = useMemo(() => matchCard(scored ? match : { ...match, leaderboard: [] }, pairing, net), [match, pairing, net, scored]);
-  const curve = useMemo(() => winCurve(match, card), [match, card]);
+  const curve = useMemo(() => watching ? [] : winCurve(match, card), [watching, match, card]);
   const dialogRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -932,11 +933,12 @@ function MatchDetail({ match, pairing, number, round, net, teamNames, onClose }:
   const statusLead = scored ? (card.played === 0 || lead === 0 ? undefined : lead > 0 ? "left" : "right") : dataStanding?.leader ?? undefined;
   // Stats from the data's per-match numbers (fairways / greens hit %, putts over the holes they cover).
   const statsFor = (i: 0 | 1) => {
+    if (watching) { const s = watching.stats?.[i]; return [["Fairways", s?.fwy || "—"], ["Greens", s?.gir || "—"], ["Putts per green", s?.ppg || "—"]] as const; }
     const side = pairing.sides?.[i];
     const comp = i === 0 ? normalizeCompetitor(pairing.left) : pairing.right ? normalizeCompetitor(pairing.right) : null;
     const holes = holesDone(comp?.thru ?? comp?.golfers[0]?.thru);
     const putts = Number(side?.putts);
-    return [["Fairways", side?.fairwayPct || "—"], ["Greens", side?.greenPct || "—"], ["Putts / hole", holes && Number.isFinite(putts) && putts > 0 ? (putts / holes).toFixed(1) : "—"]] as const;
+    return [["Fairways", side?.fairwayPct || "—"], ["Greens", side?.greenPct || "—"], ["Putts per green", holes && Number.isFinite(putts) && putts > 0 ? (putts / holes).toFixed(2) : "—"]] as const;
   };
   const now = curve.at(-1);
   return <dialog ref={dialogRef} className={`${styles.leaderboardScoreSheet} ${styles.matchSheet}`} aria-label={`Match ${number}`} onCancel={onClose}>
@@ -957,7 +959,7 @@ function MatchDetail({ match, pairing, number, round, net, teamNames, onClose }:
         : card.played === 0 && <p className={styles.matchSheetNote}>Scores show here hole by hole once the match starts.</p>}
     </section>
 
-    <section aria-label="Chance to win">
+    {!watching && <section aria-label="Chance to win">
       <h3 className={styles.matchSheetTitle}>Chance to win</h3>
       {scored && curve.length > 0 && now ? <>
         <WinChart curve={curve} holes={match.par.length} teamNames={teamNames} />
@@ -968,9 +970,9 @@ function MatchDetail({ match, pairing, number, round, net, teamNames, onClose }:
         </dl>
         <p className={styles.matchSheetNote}>From each player&apos;s history and handicap, with the holes played so far locked in (same model as Predict).</p>
       </> : <p className={styles.matchSheetNote}>Odds show for the round being played.</p>}
-    </section>
+    </section>}
 
-    {showStats && <section aria-label="Team stats">
+    {showStats && (!watching || watching.stats) && <section aria-label="Team stats">
       <h3 className={styles.matchSheetTitle}>Stats</h3>
       <div className={styles.matchStatsGrid}>
         <b data-side="left">{teamNames[0]}</b><span /><b data-side="right">{teamNames[1]}</b>

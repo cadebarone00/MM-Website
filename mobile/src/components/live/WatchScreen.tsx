@@ -103,7 +103,7 @@ export function WatchScreen({ code, fallbackName, sample }: { code: string; fall
         <Text accessibilityRole="header" style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{name}</Text>
         {!!edition && <Text style={styles.edition} numberOfLines={1}>{edition}</Text>}
       </View>
-      {view?.kind === "trip" && <WatchTrip trip={view.trip} live={live} />}
+      {view?.kind === "trip" && <WatchTrip trip={view.trip} live={live} code={sample ? null : code} />}
       {view?.kind === "tournament" && <ScrollView contentContainerStyle={styles.tourney}>
         <TournamentDetail tournament={view.tournament} spectator busy={refreshing} refresh={() => void fetchView()}
           onOpenProfile={(username) => router.push({ pathname: "/profile/[username]", params: { username } })} />
@@ -114,7 +114,7 @@ export function WatchScreen({ code, fallbackName, sample }: { code: string; fall
 }
 
 /** A trip: the real Golf tab (TripGolf), read only, with only Board and Stats. Shared lib/ code works out every number. */
-function WatchTrip({ trip, live }: { trip: SpectatorTrip; live: boolean }) {
+function WatchTrip({ trip, live, code }: { trip: SpectatorTrip; live: boolean; /** null = made-up scores: no shots to load. */ code: string | null }) {
   const values = trip.setup.values as Record<string, unknown>;
   const golf = useMemo(() => tripGolfView(trip.savedTrip, values, trip.scoring, ""), [trip, values]);
   const stats = useMemo(() => tapInStats(trip), [trip]);
@@ -131,7 +131,12 @@ function WatchTrip({ trip, live }: { trip: SpectatorTrip; live: boolean }) {
       const slot = tripSchedule(values, trip.setup.basis).slots.find((item) => item.number === round);
       return slot ? roundSheetTee(values, slot.key, slot.date) : null;
     },
-  }), [trip, values]);
+    // GPS shots by the player's stand-in id ("p3"): never an account id.
+    shotsOf: (name: string, round: number) => {
+      const player = trip.savedTrip.members.find((m) => m.displayName === name)?.profileId;
+      return code && player ? { kind: "watch" as const, code, player, round } : null;
+    },
+  }), [trip, values, code]);
   return <View style={styles.golf}><TripPlayerLive.Provider value={playerLive}>
     <TripGolf match={trip.match ?? golf.match} schedule={trip.draft} structure={golf.structure} viewerName={null} roundLive={live}
       playerStats={values.playerStats !== false} predict={{ on: false, off: [] }} games={null} spectator watching tripStats={stats}

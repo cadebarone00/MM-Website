@@ -228,7 +228,8 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
   const gpsSaved = (h: number) => gpsReady?.holes.find((x) => x.hole === h + 1);
   // The scorecard's top-left spot: GPS Scoring when it's on and the course is ready, else GPS (3D holes), else nothing.
   const gpsSheet = gpsReady ? {
-    kind: "scoring" as const,
+    // GPS Scoring on in Play = shots are how I score: Plot Shots instead of the stat rows (owner 2026-12-31).
+    kind: "scoring" as const, required: true,
     available: (h: number) => h >= range[0] && h < range[1] && gpsReady.course.holes.some((x) => x.number === h + 1),
     scored: (h: number) => { const shots = gpsSaved(h); return !!shots && shots.ending !== null && !shots.manual; },
     onOpen: (h: number) => { setGpsHole(h); setGpsOpen(true); },
@@ -369,7 +370,7 @@ export function SharedRoundScreen({ id, localKey }: { id: string;
             <GpsHoleScreen visible={gpsOpen} hole={gpsHole + 1} par={view.par[gpsHole]} gps={gps}
               partnerName={partner ? firstOf(partnerName) : undefined} partnerStrokes={partner ? copyStrokes[gpsHole] : undefined}
               onPartnerStrokes={partner ? (strokes) => setCopy(gpsHole, strokes) : undefined}
-              onSubmitHole={submitGpsHole} onManualScore={() => setGpsOpen(false)} onClose={() => setGpsOpen(false)} />
+              onSubmitHole={submitGpsHole} onClose={() => setGpsOpen(false)} />
           )}
         </>
       )}

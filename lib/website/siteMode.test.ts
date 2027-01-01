@@ -254,9 +254,14 @@ test("spectators cannot reach the directory, other pages, writes, or admin/score
   for (const p of [
     "/balata-live", "/api/live", "/api/live/standings", "/api/app/live", "/api/app/live-events/trip/00000000-0000-0000-0000-000000000000", "/api/tap-in/display",
     "/balata-live/WC4ZGX/admin", "/balata-live/WC4ZGX/score", "/balata-live/WC4ZGX/x/tv", "/balata-live/ABCDEF", "/balata-live/W", "/balata-live/WC4ZGX.png", "/balata-live/WC4ZGX/tv.json",
-    "/t/maroon/2027", "/broadcast", "/api/watch", "/api/watch/WC4ZGX/extra", "/api/watch/x", "/api/golf-trips/00000000-0000-0000-0000-000000000000/scoring",
+    "/t/maroon/2027", "/broadcast", "/api/watch", "/api/watch/WC4ZGX/extra", "/api/watch/WC4ZGX/photo", "/api/watch/WC4ZGX/photo/me.jpg", "/api/watch/WC4ZGX/photo/1766900000000.svg", "/api/watch/x", "/api/golf-trips/00000000-0000-0000-0000-000000000000/scoring",
   ]) {
     assert.equal(allowed(run("prelaunch", stranger, p)), false, p);
+  }
+  assert.equal(classifyRoute("/api/watch/WC4ZGX/photo/1766900000000.jpg", "GET").kind, "spectator");
+  for (const part of ["shots", "round-shots", "hole-shots", "course"]) {
+    assert.equal(classifyRoute(`/api/watch/WC4ZGX/${part}`, "GET").kind, "spectator", part);
+    assert.equal(classifyRoute(`/api/watch/WC4ZGX/${part}`, "POST").kind, "protected", `${part} is read only`);
   }
   for (const p of ["/api/watch/WC4ZGX", "/balata-live/WC4ZGX", "/watch/WC4ZGX"]) {
     for (const method of ["POST", "PUT", "PATCH", "DELETE"]) assert.equal(allowed(run("prelaunch", stranger, p, method)), false, `${method} ${p}`);

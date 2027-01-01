@@ -69,7 +69,7 @@ const NAMES = ["Alex Morgan", "Jordan Reed", "Sam Taylor", "Casey Brooks", "Rile
 export function sampleStats(handicap: number, index: number) {
   const r1 = (value: number) => Math.round(value * 10) / 10;
   const average = r1(72 + handicap * 1.05 + (index % 3) * 0.4);
-  return { average, adjusted: r1(average - 1 - handicap * 0.12), ppg: r1(Math.max(0.2, 1.8 - handicap * 0.07 + (index % 2) * 0.1)),
+  return { average, adjusted: r1(average - 1 - handicap * 0.12), ppg: Math.round((1.62 + handicap * 0.02 + (index % 2) * 0.05) * 100) / 100,
     fairwayPct: Math.max(20, 68 - handicap * 1.6), girPct: Math.max(8, 62 - handicap * 2.4), birdiesPerRound: r1(Math.max(0.1, 3.4 - handicap * 0.17)) };
 }
 

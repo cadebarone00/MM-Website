@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import Constants from "expo-constants";
 import * as Location from "expo-location";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { WebView } from "react-native-webview";
@@ -20,9 +21,24 @@ const PAGE_WAIT_MS = 20000;
  * The website's list of courses with 3D holes. Fetched when a round screen opens (`prefetchCourse3dList`), kept for the
  * app session once it arrives; a failed fetch leaves it unknown and the next round screen tries again.
  */
+/**
+ * Dev only: the computer running this app also serves the website (npm run dev), so its own copy of the map page is used
+ * when it answers. Otherwise a map change that isn't live yet would do nothing on the phone (owner 2026-12-31: 2D / 3D).
+ */
+let devSite: string | null = null;
+let devAsked = false;
+function findDevSite(): void {
+  const computer = __DEV__ ? Constants.expoConfig?.hostUri?.split(":")[0] : undefined;
+  if (!computer || devAsked) return;
+  devAsked = true;
+  const site = `http://${computer}:3001`;
+  fetch(`${site}/course-3d/score.html`).then((reply) => { if (reply.ok) devSite = site; }, () => {});
+}
+
 let fetching = false;
 let fetched: { value: unknown } | null = null;
 export function prefetchCourse3dList(): void {
+  findDevSite();
   if (fetched || fetching) return;
   fetching = true;
   fetch(assetUrl(COURSE_3D_LIST))
@@ -99,13 +115,15 @@ export function Hole3dView({ folder, hole, state, resend = 0, onMessage, onFaile
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, attempt, ready]);
 
-  const ours = assetUrl("/course-3d/");
+  const [site] = useState(devSite); // never changes under an open hole
+  const pageUrl = (path: string) => (site ? `${site}${path}` : assetUrl(path));
+  const ours = pageUrl("/course-3d/");
   return (
     <View style={styles.box}>
       <WebView<object>
         key={`${page}:${attempt}`}
         ref={web}
-        source={{ uri: assetUrl(scorePagePath(folder, hole)) }}
+        source={{ uri: pageUrl(scorePagePath(folder, hole)) }}
         style={styles.web}
         scrollEnabled={false}
         bounces={false}

@@ -1,22 +1,21 @@
 import { TripAreaHeader } from "./TripAreaHeader.tsx";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Animated, PanResponder, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
 import { Text } from "~/components/Text.tsx";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { ScrollView } from "~/components/ScrollView.tsx";
+import { draftStatCells, type DraftPlayerStats, type DraftStatsReply } from "@/lib/platform/draftStats";
 import { teamDraftSize, teamLetter } from "@/lib/platform/teamDraft";
 import { teamDraftRoomState } from "@/lib/platform/teamDraftPicks";
 import { Avatar } from "~/components/Avatar.tsx";
 import { FullScreenPage } from "~/components/FullScreenPage.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
+import { apiGet } from "~/lib/api.ts";
 import { useAppTeamDraft } from "~/lib/useAppTeamDraft.ts";
 import { clockText, useDraftClock } from "~/lib/useDraftClock.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, radius, withAlpha, motion } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { GoldBox } from "./GoldBox.tsx";
-
-/** The stats row under each player (website statCells); saved trips have none yet, so "—" like the website. */
-const STAT_LABELS = ["HCP", "AVG", "ADJ", "PPG", "FWY%", "GIR%", "BPR"];
 
 /**
  * The Team Draft room in the app (website TripDraftRoom with a saved trip, project_specs.md Golf Trips part 2e): the
@@ -31,6 +30,13 @@ export function TripDraftRoom({ tripId, when, target, teamNames, onClose }: { tr
   const draft = useAppTeamDraft(tripId, true);
   const room = teamDraftRoomState(draft.data);
   const clock = useDraftClock(target);
+  // Everyone's stats from their saved rounds, loaded once when the room opens; dashes until then (or if it can't load).
+  const [stats, setStats] = useState<Record<string, DraftPlayerStats>>({});
+  useEffect(() => {
+    let on = true;
+    void apiGet<DraftStatsReply>(`/api/golf-trips/${encodeURIComponent(tripId)}/match-selection/stats`).then((reply) => { if (on && reply.ok && reply.data.players) setStats(reply.data.players); }).catch(() => {});
+    return () => { on = false; };
+  }, [tripId]);
   const [expanded, setExpanded] = useState(false);
   const expandedRef = useRef(expanded); expandedRef.current = expanded;
   const panel = useRef(new Animated.Value(0)).current;
@@ -117,7 +123,7 @@ export function TripDraftRoom({ tripId, when, target, teamNames, onClose }: { tr
                 <Avatar name={m.name} photoUrl={m.avatarUrl} size={34} /><Text style={styles.rowName} numberOfLines={1}>{m.name}</Text>
               </Pressable>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ gap: 12 }}>
-                {STAT_LABELS.map((s) => <View key={s} style={{ alignItems: "center" }}><Text style={styles.statLabel}>{s}</Text><Text style={styles.statValue}>—</Text></View>)}
+                {draftStatCells(stats[m.profileId]).map(([name, value]) => <View key={name} accessible accessibilityLabel={`${name} ${value === "—" ? "none yet" : value}`} style={{ alignItems: "center" }}><Text style={styles.statLabel}>{name}</Text><Text style={styles.statValue}>{value}</Text></View>)}
               </ScrollView>
               <View style={{ width: 70, alignItems: "flex-end" }}>
                 {picking && <Pressable accessibilityRole="button" accessibilityLabel={`Draft ${m.name} to ${label(turn!)}`} onPress={() => void draft.pick(m.profileId)} style={styles.pick}><Text style={styles.pickText}>Draft</Text></Pressable>}
@@ -135,7 +141,7 @@ export function TripDraftRoom({ tripId, when, target, teamNames, onClose }: { tr
               <Text style={styles.teamName}>{shown.name}</Text>
               {shown.username && <Text style={styles.small}>@{shown.username}</Text>}
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 14, justifyContent: "center" }}>
-                {STAT_LABELS.map((s) => <View key={s} style={{ alignItems: "center" }}><Text style={styles.statLabel}>{s}</Text><Text style={styles.statValue}>—</Text></View>)}
+                {draftStatCells(stats[shown.profileId]).map(([name, value]) => <View key={name} accessible accessibilityLabel={`${name} ${value === "—" ? "none yet" : value}`} style={{ alignItems: "center" }}><Text style={styles.statLabel}>{name}</Text><Text style={styles.statValue}>{value}</Text></View>)}
               </View>
             </GoldBox>
           </Pressable>

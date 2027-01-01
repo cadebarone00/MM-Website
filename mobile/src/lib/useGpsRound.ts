@@ -42,9 +42,13 @@ const withMarker = (markers: HoleMarker[], marker: HoleMarker) =>
  * shots. Shots are kept on the phone first and sent one hole at a time, oldest first; what doesn't send waits for the
  * next save or for the app to come back to the front, so weak signal never blocks play. No timers.
  * `localKey` names what this phone keeps for the round (default: the round id).
+ * `trip`: a Golf Trip round. Tees and pins are the pin setters' (shared), and every shot is sent as it is submitted,
+ * moved or undone, so Balata Live can show it (the server holds it for 30 seconds). `mayMove` = I may move a saved one.
  */
-export function useGpsRound(roundId: string, courseRef: string | null, localKey?: string) {
+export function useGpsRound(roundId: string, courseRef: string | null, localKey?: string, trip?: { tripId: string; mayMove: boolean }) {
   const roundKey = localKey ?? roundId;
+  const tripId = trip?.tripId ?? null;
+  const base = tripId ? `/api/golf-trips/${encodeURIComponent(tripId)}/rounds/${encodeURIComponent(roundId)}` : `/api/rounds/shared/${encodeURIComponent(roundId)}`;
   const [state, setState] = useState<GpsRoundState>(courseRef ? { status: "loading" } : { status: "off" });
 
   // The live values, so sends started earlier always see the newest. `run` changes on every (re)load and on unmount.
@@ -56,13 +60,15 @@ export function useGpsRound(roundId: string, courseRef: string | null, localKey?
   const problem = useRef<string | null>(null);
   // The send loop running now, if any: a second flush waits on it instead of starting another.
   const sending = useRef<Promise<void> | null>(null);
-  // Holes being played but not submitted: on the phone only, never sent.
+  // Trip rounds send after every shot, so "unsent" only shows once a send has failed.
+  const stuck = useRef(false);
+  // Holes being played but not submitted: a Play round keeps them on the phone; a trip round sends them too.
   const drafts = useRef<HoleDrafts>({});
 
   const show = useCallback(() => {
     if (!course.current) return;
-    setState({ status: "ready", course: course.current, markers: markers.current, holes: holes.current, unsent: pending.current.length, problem: problem.current });
-  }, []);
+    setState({ status: "ready", course: course.current, markers: markers.current, holes: holes.current, unsent: tripId && !stuck.current ? 0 : pending.current.length, problem: problem.current });
+  }, [tripId]);
 
   const keep = useCallback(() => saveRoundShots(roundKey, { holes: holes.current, pending: pending.current }), [roundKey]);
 
@@ -71,18 +77,19 @@ export function useGpsRound(roundId: string, courseRef: string | null, localKey?
     const mine = run.current;
     while (pending.current.length > 0 && course.current) {
       const next = pending.current[0];
-      const reply = await call(`/api/rounds/shared/${encodeURIComponent(roundId)}/shots`, { method: "PUT", body: { hole: next.shots } });
+      const reply = await call(`${base}/shots`, { method: "PUT", body: { hole: next.shots } });
       if (run.current !== mine) return;
       const sent = okBody(reply) !== null;
       // 400 / 403: the server will never take it, so drop it and say so. Anything else: keep it for the next try.
-      if (!sent && reply.status !== 400 && reply.status !== 403) break;
+      stuck.current = !sent && reply.status !== 400 && reply.status !== 403;
+      if (stuck.current) { show(); break; }
       if (!sent) problem.current = errorText(reply, SHOTS_DROPPED);
       // A newer save for the same hole made while this one was sending stays queued.
       pending.current = pending.current.filter((p) => p !== next);
       void keep();
       show();
     }
-  }, [roundId, keep, show]);
+  }, [base, keep, show]);
 
   /**
    * Sends the waiting saves now, or waits for the send already going, and answers how many are still unsent.
@@ -108,7 +115,6 @@ export function useGpsRound(roundId: string, courseRef: string | null, localKey?
     drafts.current = {};
     if (!courseRef || notReadyThisSession.has(courseRef)) { setState({ status: "off" }); return; }
     setState({ status: "loading" });
-    const base = `/api/rounds/shared/${encodeURIComponent(roundId)}`;
     void (async () => {
       const [saved, phone, phoneDrafts] = await Promise.all([readCourse(courseRef), readRoundShots(roundKey), readDrafts(roundKey)]);
       if (run.current !== mine) return;
@@ -159,7 +165,7 @@ export function useGpsRound(roundId: string, courseRef: string | null, localKey?
       });
     })();
     return () => { run.current++; };
-  }, [roundId, courseRef, roundKey, keep, show, flush]);
+  }, [base, courseRef, roundKey, keep, show, flush]);
 
   // Back in the front: try the waiting saves again.
   useEffect(() => {
@@ -178,12 +184,16 @@ export function useGpsRound(roundId: string, courseRef: string | null, localKey?
     void keep().then(() => { if (run.current === mine) void flush(); });
   }, [keep, show, flush, roundKey]);
 
-  /** A hole being played, kept on this phone only (never sent) until Submit Hole. */
+  /** A hole being played: kept on this phone until Submit Hole; on a trip it is also sent after every change. */
   const saveDraft = useCallback((hole: HoleShots) => {
     if (!course.current) return;
     drafts.current = withDraft(drafts.current, hole);
     void saveDrafts(roundKey, drafts.current);
-  }, [roundKey]);
+    if (!tripId) return;
+    const mine = run.current;
+    pending.current = queueSave(pending.current, { hole: hole.hole, shots: hole });
+    void keep().then(() => { if (run.current === mine) void flush(); });
+  }, [roundKey, tripId, keep, flush]);
   /** The phone's unsubmitted copy of a hole, if any. Loaded with the round's other phone data, before it is ready. */
   const draftFor = useCallback((hole: number): HoleShots | null => drafts.current[hole] ?? null, []);
 
@@ -203,22 +213,23 @@ export function useGpsRound(roundId: string, courseRef: string | null, localKey?
   }, [submitHole]);
 
   const refetchMarkers = useCallback(async (mine: number) => {
-    const reply = await call(`/api/rounds/shared/${encodeURIComponent(roundId)}/markers`);
+    const reply = await call(`${base}/markers`);
     const body = okBody(reply);
     if (run.current !== mine || !body) return;
     markers.current = markersFrom(body.markers);
     show();
-  }, [roundId, show]);
+  }, [base, show]);
+  /** A trip's tees and pins can change while I play: asked for again when a hole opens. */
+  const refreshMarkers = useCallback(() => { if (tripId && course.current) void refetchMarkers(run.current); }, [tripId, refetchMarkers]);
 
   const saveMarker = useCallback(async (hole: number, kind: "tee" | "pin", point: GolfCoordinate): Promise<MarkerResult> => {
     if (!course.current) return { ok: false, message: SAVE_FAILED };
     const mine = run.current;
-    const base = `/api/rounds/shared/${encodeURIComponent(roundId)}/markers`;
-    // In a Play round markers are always my own: change mine when I have one, else set one.
-    const existing = markers.current.find((m) => m.hole === hole && m.kind === kind && !m.shared);
+    // In a Play round markers are always my own; on a trip they are everyone's. Change the saved one, else set one.
+    const existing = markers.current.find((m) => m.hole === hole && m.kind === kind && m.shared === !!tripId);
     const reply = existing
-      ? await call(`${base}/${encodeURIComponent(existing.id)}`, { method: "PUT", body: { lat: point.lat, lng: point.lng, expectedRevision: existing.revision } })
-      : await call(base, { method: "POST", body: { hole, kind, lat: point.lat, lng: point.lng, shared: false } });
+      ? await call(`${base}/markers/${encodeURIComponent(existing.id)}`, { method: "PUT", body: { lat: point.lat, lng: point.lng, expectedRevision: existing.revision } })
+      : await call(`${base}/markers`, { method: "POST", body: { hole, kind, lat: point.lat, lng: point.lng, shared: !!tripId } });
     if (run.current !== mine) return { ok: false, message: SAVE_FAILED };
     const body = okBody(reply);
     const marker = parseMarker(body?.marker);
@@ -231,7 +242,7 @@ export function useGpsRound(roundId: string, courseRef: string | null, localKey?
     markers.current = withMarker(markers.current, marker);
     show();
     return { ok: true, marker };
-  }, [roundId, show, refetchMarkers]);
+  }, [base, tripId, show, refetchMarkers]);
 
-  return { state, saveMarker, submitHole, markManual, flush, saveDraft, draftFor, clear };
+  return { state, saveMarker, submitHole, markManual, flush, saveDraft, draftFor, clear, refreshMarkers, trip: !!tripId, mayMove: trip ? trip.mayMove : true };
 }

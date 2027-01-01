@@ -3,7 +3,8 @@ import { test } from "node:test";
 import type { HoleCard } from "@/lib/platform/golfGps/shots/card";
 import type { HoleShots } from "@/lib/platform/golfGps/shots/model";
 import type { MyStats } from "./useRoundScoring.ts";
-import { becomesManual, movedShotDistance, statsWithHole } from "./gpsCard.ts";
+import { becomesManual, gpsStatsSoFar, movedShotDistance, statsWithHole } from "./gpsCard.ts";
+import { sampleGpsCourse, sampleGpsDraft } from "./mockScoringServer.ts";
 
 // Same shape as useRoundScoring's emptyStats (that module needs the app runtime).
 const none = () => Array.from({ length: 18 }, () => null);
@@ -88,4 +89,16 @@ test("movedShotDistance: feet when the moved shot is a putt (stored lie green)",
 test("movedShotDistance: a fringe shot stays in yards even close to the pin", () => {
   const fringe: HoleShots = { ...holed, shots: [{ end: { lat: pin.lat - 0.00005, lng: pin.lng }, lie: "fringe" }] };
   assert.equal(movedShotDistance(fringe, 0, { lat: pin.lat - 0.00005, lng: pin.lng }).unit, "yd");
+});
+
+test("stats so far: fairways, greens, putts and putt lengths come from the submitted holes' shots", () => {
+  const course = sampleGpsCourse("sim", Array.from({ length: 18 }, () => 4));
+  const none = gpsStatsSoFar([sampleGpsDraft(1, "on_green")], course);
+  assert.deepEqual([none.holes, none.firstPutt], [0, null], "a hole still being played doesn't count");
+  const stats = gpsStatsSoFar([sampleGpsDraft(1, "rundown"), sampleGpsDraft(2, "picked_up")], course);
+  assert.equal(stats.holes, 2);
+  assert.deepEqual(stats.fairways, [2, 2]);
+  assert.deepEqual(stats.greens, [1, 2]);
+  assert.equal(stats.putts, 2);
+  assert.deepEqual([stats.firstPutt, stats.longestMade], [13, 11]);
 });

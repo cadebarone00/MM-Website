@@ -1,3 +1,6 @@
+import { ShotMapSheet } from "~/components/gps/ShotMapSheet.tsx";
+import { useShotMaps } from "~/lib/useShotMaps.ts";
+import { shotHoles } from "~/lib/shotMap.ts";
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -89,7 +92,7 @@ export function RoundRecapFor({ roundId, saved, extra, onlyIfUnseen = false, onC
     onClose?.();
     if (openRounds) router.push({ pathname: "/profile", params: { tab: "rounds" } });
   };
-  return <RoundRecapView round={round} extra={extra} onContinue={() => close(false)} onViewRounds={() => close(true)} />;
+  return <RoundRecapView shots round={round} extra={extra} onContinue={() => close(false)} onViewRounds={() => close(true)} />;
 }
 
 /**
@@ -129,7 +132,7 @@ export function RoundRecap() {
     setShown(null);
     if (openRounds) router.push({ pathname: "/profile", params: { tab: "rounds" } });
   };
-  return <RoundRecapView round={shown?.round ?? null} extra={shown?.extra} onContinue={() => close(false)} onViewRounds={() => close(true)} />;
+  return <RoundRecapView shots round={shown?.round ?? null} extra={shown?.extra} onContinue={() => close(false)} onViewRounds={() => close(true)} />;
 }
 
 /** The match result for a caught-up round, from the round or league it came from (nothing if that can't load). */
@@ -159,8 +162,11 @@ const dateLabel = (datePlayed: string) => {
 };
 
 /** The recap screen itself (also the dev Building blocks sample). */
-export function RoundRecapView({ round, extra, onContinue, onViewRounds }: { round: RecapRound | null; extra?: RecapExtra; onContinue: () => void; onViewRounds: () => void }) {
+export function RoundRecapView({ round, extra, shots = false, onContinue, onViewRounds }: { round: RecapRound | null; extra?: RecapExtra; /** A real saved round: its GPS holes open in 3D. */ shots?: boolean; onContinue: () => void; onViewRounds: () => void }) {
   const summary = useMemo(() => (round ? recapSummary(round.holes) : null), [round]);
+  const map = useShotMaps([shots && round ? { kind: "saved", roundId: round.id } : null])[0];
+  const [shotHole, setShotHole] = useState<number | null>(null);
+  const eighteen = (pick: (h: RecapRound["holes"][number]) => number) => Array.from({ length: 18 }, (_, i) => { const h = round?.holes.find((x) => x.number === i + 1); return h ? pick(h) : null; });
   const match = extra?.match ?? null;
   const curve = extra?.curve ?? null;
   // Share: a picture of the recap (Instagram, Snapchat… need an image) plus a one-line caption (Messages shows both).
@@ -218,7 +224,7 @@ export function RoundRecapView({ round, extra, onContinue, onViewRounds }: { rou
 
               {/* Match play: the result sits just above the scorecard, over "Out" and hole 1 (green won, red lost). */}
               {match && <Text style={[styles.match, capturing && styles.cMatch, match.result === "won" && styles.won, match.result === "lost" && styles.lost]}>{match.label}</Text>}
-              <Scorecard holes={round.holes} compact={capturing} />
+              <Scorecard holes={round.holes} compact={capturing} shotHoles={capturing ? undefined : shotHoles(map?.holes, eighteen((h) => h.strokes))} onShotHole={setShotHole} />
 
               <StatsSlider summary={summary} holes={round.holes} seed={round.id} hideDots={capturing} curve={curve} games={extra?.games ?? []} match={match} />
 
@@ -229,6 +235,7 @@ export function RoundRecapView({ round, extra, onContinue, onViewRounds }: { rou
               </View>}
               </View>
             </ScrollView>
+            {shotHole !== null && map && <ShotMapSheet hole={shotHole} par={eighteen((h) => h.par)} players={[{ name: null, map, scores: eighteen((h) => h.strokes), source: round ? { kind: "saved", roundId: round.id } : null }]} onClose={() => setShotHole(null)} />}
             <View style={styles.actions}>
               <Pressable accessibilityRole="button" accessibilityHint="Send a picture of this recap by text or to social media" disabled={capturing || story.busy} onPress={shareMenu}
                 style={({ pressed }) => [styles.primary, styles.shareRow, pressed && styles.pressed]}><SymbolView name={SHARE_ICON} size={17} weight="semibold" tintColor={colors.cream} /><Text style={styles.primaryText}>SHARE ROUND</Text></Pressable>
@@ -247,7 +254,8 @@ export function RoundRecapView({ round, extra, onContinue, onViewRounds }: { rou
 }
 
 /** Front and back nine: Hole / Par / Score, circles for birdies, boxes for bogeys (doubled for eagles / doubles). */
-export function Scorecard({ holes, compact = false }: { holes: RecapRound["holes"]; /** Share picture: tighter rows. */ compact?: boolean }) {
+export function Scorecard({ holes, compact = false, shotHoles: withShots, onShotHole }: { holes: RecapRound["holes"]; /** Share picture: tighter rows. */ compact?: boolean;
+  /** Hole numbers with GPS shots with a score; tapping one opens them. */ shotHoles?: number[]; onShotHole?: (hole: number) => void }) {
   const nines = [holes.filter((h) => h.number <= 9), holes.filter((h) => h.number >= 10)].filter((n) => n.length);
   return (
     <View style={[styles.card, compact && styles.cCard]} accessibilityLabel="Scorecard">
@@ -255,7 +263,10 @@ export function Scorecard({ holes, compact = false }: { holes: RecapRound["holes
         <View key={i} style={styles.nine}>
           <View style={styles.row}>
             <Text style={[styles.head, compact && styles.cCellPad, styles.faint]}>{nine[0].number <= 9 ? "Out" : "In"}</Text>
-            {nine.map((h) => <Text key={h.number} style={[styles.cell, compact && styles.cCellPad, styles.faint]}>{h.number}</Text>)}
+            {nine.map((h) => withShots?.includes(h.number) && onShotHole
+              ? <Pressable key={h.number} accessibilityRole="button" accessibilityLabel={`Hole ${h.number}. See the shots.`} hitSlop={{ top: 8, bottom: 20 }} onPress={() => onShotHole(h.number)} style={styles.shotCell}>
+                  <Text style={[styles.cell, compact && styles.cCellPad, styles.faint]}>{h.number}</Text></Pressable>
+              : <Text key={h.number} style={[styles.cell, compact && styles.cCellPad, styles.faint]}>{h.number}</Text>)}
             <Text style={[styles.cell, styles.sum, compact && styles.cCellPad, styles.faint]}>Tot</Text>
           </View>
           <View style={styles.row}>
@@ -265,7 +276,7 @@ export function Scorecard({ holes, compact = false }: { holes: RecapRound["holes
           </View>
           <View style={styles.row}>
             <Text style={[styles.head, compact && styles.cCellPad]}>Score</Text>
-            {nine.map((h) => <View key={h.number} style={[styles.markCell, compact && styles.cMarkCell]}><ScoreMark value={h.strokes} par={h.par} /></View>)}
+            {nine.map((h) => <Pressable key={h.number} disabled={!onShotHole || !withShots?.includes(h.number)} onPress={() => onShotHole?.(h.number)} style={[styles.markCell, compact && styles.cMarkCell]}><ScoreMark value={h.strokes} par={h.par} /></Pressable>)}
             <Text style={[styles.cell, styles.sum, compact && styles.cCellPad]}>{nine.reduce((t, h) => t + h.strokes, 0)}</Text>
           </View>
         </View>
@@ -545,6 +556,7 @@ const styles = StyleSheet.create({
   faint: { opacity: 0.6 },
   cell: { flex: 1, paddingVertical: 6, textAlign: "center", fontFamily: fonts.regular, fontSize: 12, color: colors.white },
   sum: { flex: 1.3, fontFamily: fonts.semibold },
+  shotCell: { flex: 1 },
   markCell: { flex: 1, height: 32, alignItems: "center", justifyContent: "center" },
   section: { marginTop: 26 },
   sectionTitle: { color: colors.goldBright, fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 2.5, marginBottom: 10 },

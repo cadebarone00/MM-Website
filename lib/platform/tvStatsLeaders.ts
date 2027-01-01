@@ -1,3 +1,4 @@
+import type { TvStat } from "./tvStats";
 import { statsFor } from "./stats/count";
 import { playerStats, statCard, type TripRound } from "./tripInsights";
 
@@ -80,3 +81,11 @@ export function formatTvStat(unit: TvStatUnit, value: number | null): string {
   return value.toFixed(value >= 10 ? 1 : 2);
 }
 
+/** The same boards as single stats for the broadcast, each under its own title: only ones with at least two players' numbers. */
+export function boardStats(stats: { players: { profileId: string; name: string }[]; rounds?: (TripRound & { roundNumber?: number })[] }): TvStat[] {
+  const names = new Map(stats.players.map((p) => [p.profileId, p.name])), rounds = stats.rounds ?? [], number = rounds[0]?.roundNumber;
+  return tvStatPairs(rounds, (id) => names.get(id) ?? "Player").flat().flatMap((b): TvStat[] => {
+    const rows = b.rows.filter((r) => r.value !== null).slice(0, 8);
+    return rows.length < 2 ? [] : [{ key: b.id, title: b.title.replace(/(^|[\s-])[a-z]/g, (c) => c.toUpperCase()), sub: number ? `Round ${number}` : "", rows: rows.map((r) => ({ name: r.name, value: formatTvStat(b.unit, r.value) })) }];
+  });
+}
