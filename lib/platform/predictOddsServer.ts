@@ -13,6 +13,7 @@ import { predictStamp, runPredictServer, SERVER_SIMS, shortStamp } from "@/lib/p
 import { roundsDone, type Market } from "@/lib/platform/predictBets";
 import { daySettled } from "@/lib/platform/predictResults";
 import { loadRoundsFinished } from "@/lib/platform/roundState/server";
+import { tripHasCompetition } from "@/lib/platform/tripCompetition";
 import { predictShadow } from "@/lib/platform/predictSettle/server";
 import { todaysTripRounds } from "@/lib/platform/tripScoring";
 import { headlineKeys, holePrices, matchupPrices, poolByKey, poolsFor } from "@/lib/platform/predictPools";
@@ -104,7 +105,11 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
   // cards are submitted, not when the last hole is typed in. (A round finished with holes missing still stays open: roundsDone.)
   // If it can't be read, Predict's own count of the holes stands in for this run.
   const finished = await loadRoundsFinished(view.trip, snapshot).catch(() => null);
-  const setup = { ...tripSetupFromPreview(golf.match, golf.structure, {}, profiles, saved, days, strokes), ...(finished ? { finished } : {}) };
+  // The trip-long bets pay on the organizer's End Trip Comp (owner 2026-12-31), on a trip with a competition that ends
+  // on or after the day that rule came in. Older trips and trips with no competition end with their last round, as before.
+  const waitsForComp = tripHasCompetition(view.trip.trip.includes_tournament, values) && view.trip.trip.end_date >= "2026-12-31";
+  const setup = { ...tripSetupFromPreview(golf.match, golf.structure, {}, profiles, saved, days, strokes), ...(finished ? { finished } : {}),
+    ...(finished && waitsForComp ? { tripFinal: values.compEnded === true } : {}) };
   const kept = await loadOddsSnapshot(tripId);
   // Odds from before lists had a fixed order: tie every open bet to who it's on now, before those odds are replaced
   // (owner 2026-12-29). If that can't be saved, the old odds stay until it can.

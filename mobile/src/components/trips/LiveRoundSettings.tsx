@@ -7,7 +7,8 @@ import { apiRaw } from "~/lib/api.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { showToast } from "~/components/Toast.tsx";
 import { GoldButton } from "./TripGolfBox.tsx";
-import { finishButtonLabel, finishRound, finishWarning, type FinishItem } from "~/lib/finishRound.ts";
+import { finishButtonLabel, finishRound, finishWarning, tripCompAction, type CompState, type FinishItem } from "~/lib/finishRound.ts";
+import { END_COMP_WARNING, START_COMP_WARNING, compButton } from "@/lib/platform/tripCompetition";
 
 /**
  * Live Round settings (project_specs.md "Round Moments" -> Step 5a/5b, owner 2026-12-16/17; a gear in Home's Round box
@@ -16,7 +17,11 @@ import { finishButtonLabel, finishRound, finishWarning, type FinishItem } from "
  * round becomes official, any card still out closes as it stands; or Don't count it / Cancel) and Restart
  * round (Restart the round / Delete completely, each with "Are you sure?"). Tee times don't move; scores can still go in.
  */
-export function LiveRoundSettings({ tripId, round, delay, onChanged, slotKey = null, onOpenSchedule, started = true, turnOnNext = null, finish = null, button = false, today = [] }: {
+export function LiveRoundSettings({ tripId, round, delay, onChanged, slotKey = null, onOpenSchedule, started = true, turnOnNext = null, finish = null, button = false, today = [], comp = null, compResult = null, wheel: showWheel = true }: {
+  /** Where the trip competition stands (owner 2026-12-31): before Round 1 the row is "Start Trip Comp"; once every
+   *  competition round is ended it is "End Trip Comp". Null = not read yet, or the trip has none. */ comp?: CompState | null;
+  /** How the competition stands, for End Trip Comp's warning ("Maroon 14.5, Gold 9.5"); null = not shown. */ compResult?: string | null;
+  /** false = no round today to run (no delays or restart to offer): the row is only the competition's own button. */ wheel?: boolean;
   /** Drawn as the organizer's own row in Home's golf box, under Start Round (owner 2026-12-31), not the bare gear: one
    *  button per round today ("Turn On Round n", then "End Round n" once it is on) and the small settings wheel beside them. */ button?: boolean;
   /** Today's rounds the organizer still runs (a finished one is left out), in round order. `on` = turned on; `finish` =
@@ -115,16 +120,26 @@ Don't count it: the round leaves the competition; scores stay for stats.`, [
   ]);
 
   if (button) {
-    const wheel = <GoldButton label={`Round ${round} settings`} icon="gearshape.fill" busy={busy === "delay" || busy === "restart"} onPress={busy ? undefined : open} />;
+    const wheel = showWheel ? <GoldButton label={`Round ${round} settings`} icon="gearshape.fill" busy={busy === "delay" || busy === "restart"} onPress={busy ? undefined : open} /> : null;
+    // The competition's own step comes first (owner 2026-12-31): Start Trip Comp stands where Turn On Round 1 would be,
+    // and End Trip Comp shows once every competition round is ended. Each warns before it does anything.
+    const compStep = compButton(comp);
+    const compDo = (action: "start" | "end") => void (async () => { setBusy("comp"); const problem = await tripCompAction(tripId, action); setBusy(null); if (problem) showToast(problem); onChanged(); })();
+    const askComp = () => compStep === "start"
+      ? Alert.alert("Start Trip Comp?", START_COMP_WARNING, [{ text: "Cancel", style: "cancel" }, { text: "Start Trip Comp", onPress: () => compDo("start") }])
+      : Alert.alert("End Trip Comp?", `${compResult ? `${compResult}\n\n` : ""}${END_COMP_WARNING}`, [{ text: "Cancel", style: "cancel" }, { text: "End Trip Comp", onPress: () => compDo("end") }]);
+    const rounds = compStep ? [] : today;
+    if (!compStep && !rounds.length && !wheel) return null;
     return <View style={styles.row}>
       <View style={styles.rowMain}>
-        {today.map((r) => <View key={r.number} style={styles.rowButton}>
+        {compStep && <View style={styles.rowButton}><GoldButton label={compStep === "start" ? "Start Trip Comp" : "End Trip Comp"} busy={busy === "comp"} onPress={busy ? undefined : askComp} /></View>}
+        {rounds.map((r) => <View key={r.number} style={styles.rowButton}>
           {r.on
             ? <GoldButton label={`End Round ${r.number}`} busy={busy === `end${r.number}`} onPress={r.finish && !busy ? () => finishNow(r.finish!) : undefined} />
             : <GoldButton label={`Turn On Round ${r.number}`} busy={busy === `on${r.number}`} onPress={busy ? undefined : () => void turnOn(r.number)} />}
         </View>)}
       </View>
-      <View style={styles.rowSide}>{wheel}</View>
+      {wheel && <View style={styles.rowSide}>{wheel}</View>}
     </View>;
   }
   return <Pressable accessibilityRole="button" accessibilityLabel={`Round ${round} settings`} accessibilityState={{ busy: !!busy }} disabled={!!busy} onPress={open} hitSlop={8} style={styles.gear}>

@@ -43,7 +43,8 @@ export function tripFacts(trip: SavedGolfTrip, setup: TripSetupSnapshot, scoring
   return {
     rounds,
     withdrawn: Object.fromEntries((trip.withdrawals ?? []).map((w) => [w.profileId, w.round])),
-    competitionEndedAt: typeof ended === "string" && ended ? ended : null,
+    // End Trip Comp (owner 2026-12-31) is a Trip Settings mark, `compEnded`; it has no time of its own.
+    competitionEndedAt: values.compEnded === true ? "ended" : typeof ended === "string" && ended ? ended : null,
     endDate: trip.trip.end_date ?? null,
   };
 }

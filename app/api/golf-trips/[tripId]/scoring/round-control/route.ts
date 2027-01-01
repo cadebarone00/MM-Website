@@ -8,7 +8,7 @@ import { signalsTrip } from "@/lib/platform/tripLiveSignal";
 import { getGolfTripForProfile } from "@/lib/platform/golfTripsServer";
 import { canEditTripSetup } from "@/lib/platform/golfTripCoOrganizersServer";
 import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
-import { loadFinishQueue } from "@/lib/platform/roundState/server";
+import { loadFinishBoard, loadFinishQueue } from "@/lib/platform/roundState/server";
 import { roundStamped } from "@/lib/platform/roundState/finished";
 import { refreshPredictOddsAfter } from "@/lib/platform/predictOddsServer";
 
@@ -95,9 +95,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ trip
     if (!view || view.status !== "ok") return NextResponse.json({ ok: false, error: "Trip not found." }, { status: 404, headers });
     if (!(await canEditTripSetup(tripId, view.viewer))) return NextResponse.json({ ok: true, rounds: [] }, { headers });
     const setup = await loadSavedTripSetup(view.trip);
-    const rounds = setup.available ? await loadFinishQueue(view.trip, setup) : [];
-    if (!rounds) return NextResponse.json({ ok: false, error: "Couldn't reach the rounds. Try again." }, { status: 503, headers });
-    return NextResponse.json({ ok: true, rounds }, { headers });
+    const board = setup.available ? await loadFinishBoard(view.trip, setup) : { rounds: [], comp: null };
+    if (!board) return NextResponse.json({ ok: false, error: "Couldn't reach the rounds. Try again." }, { status: 503, headers });
+    // `comp`: where the trip competition stands (Start Trip Comp / End Trip Comp, owner 2026-12-31).
+    return NextResponse.json({ ok: true, rounds: board.rounds, comp: board.comp }, { headers });
   } catch (error) {
     console.error("Finish queue failed:", error instanceof Error ? error.message : error);
     return NextResponse.json({ ok: false, error: "Couldn't reach the rounds. Try again." }, { status: 503, headers });

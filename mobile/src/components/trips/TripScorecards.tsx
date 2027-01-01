@@ -14,7 +14,7 @@ import { teeTimeLabel } from "@/lib/platform/codeTournaments";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { apiRaw } from "~/lib/api.ts";
-import { reopenRound } from "~/lib/finishRound.ts";
+import { reopenRound, tripCompAction } from "~/lib/finishRound.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import type { ScheduleRound } from "./TripGolfSchedule.tsx";
@@ -41,7 +41,27 @@ export function TripScorecards({ tripId, values, basis, members, competitive }: 
   const [open, setOpen] = useState<ScheduleRound | null>(null);
   /** Rounds reopened while this page is up (its copy of the settings is from when it opened). */
   const [reopened, setReopened] = useState<string[]>([]);
+  // Reopen Trip Comp (owner 2026-12-31): an ended competition can be opened again to add a round or fix a result (picks
+  // already paid stay paid). One started by mistake can be un-started while no round has been turned on.
+  const [compUndone, setCompUndone] = useState<"" | "reopened" | "unstarted">("");
+  const [compBusy, setCompBusy] = useState(false);
+  const [compNote, setCompNote] = useState("");
+  const compEnded = values.compEnded === true && !compUndone, compStartedOnly = values.compStarted === true && values.compEnded !== true && !compUndone;
+  const reopenComp = async (what: "reopened" | "unstarted") => {
+    setCompBusy(true); setCompNote("");
+    const problem = await tripCompAction(tripId, "reopen");
+    setCompBusy(false);
+    if (problem) setCompNote(problem);
+    else { setCompUndone(what); setCompNote(what === "reopened" ? "The trip competition is open again. End it again from the trip's Home when you're done." : "The trip competition is not started any more."); }
+  };
   return <>
+    {(compEnded || compStartedOnly) && <View style={styles.group}>
+      <Text style={styles.muted}>{compEnded ? "The trip competition is ended." : "The trip competition is started."}</Text>
+      <Pressable accessibilityRole="button" accessibilityState={{ busy: compBusy }} disabled={compBusy} onPress={() => void reopenComp(compEnded ? "reopened" : "unstarted")} hitSlop={8}>
+        <Text style={[styles.back, compBusy && { opacity: 0.5 }]}>{compEnded ? "Reopen Trip Comp" : "Undo Start Trip Comp"}</Text>
+      </Pressable>
+    </View>}
+    {!!compNote && <Text style={styles.muted}>{compNote}</Text>}
     {!rounds.length ? <Text style={styles.muted}>No rounds yet. Add them in the trip's ☰ menu → Golf Schedule.</Text> : <View style={styles.roundGroup}>
       {rounds.map((round) => <Pressable key={round.key} accessibilityRole="button" accessibilityLabel={`Open scorecard for round ${round.number}`} onPress={() => setOpen(round)}
         style={({ pressed }) => [styles.roundRow, pressed && styles.pressed]}>

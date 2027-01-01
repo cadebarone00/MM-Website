@@ -158,6 +158,12 @@ export const NOTIFICATION_CATALOG = [
     { title: "Your spot on {Trip} is waiting", body: "Join before the first tee so you're in the group." },
     { title: "Still coming to {Trip}?", body: "You haven't joined yet. Tap to accept the invite." },
   ] },
+  // Start Trip Comp (owner 2026-12-31). Wording written with the approved spec.
+  { kind: "compStarted", name: "Trip competition started", switch: "scoresPosted", icon: "flame", audience: "Everyone on the trip (not the organizer who started it)", trigger: "The organizer presses Start Trip Comp", link: `${TRIP}#golf`, surfaces: ALL, approved: true, wording: [
+    { title: "The competition is on", body: "{Trip}: the teams and formats are locked. Round 1 is next." },
+    { title: "{Trip} has started", body: "The competition is locked in. Good luck out there." },
+    { title: "Game on at {Trip}", body: "The organizer started the competition. Teams and formats are set." },
+  ] },
   { kind: "tripFinal", name: "Trip final", switch: "scoresPosted", icon: "trophy", audience: "Everyone on the trip", trigger: "The trip's last round is final", link: `${TRIP}#golf`, surfaces: ALL, approved: true, wording: [
     { title: "The trip is final 🏆", body: "{Trip} is over. See the final results." },
     { title: "That's a wrap on {Trip}", body: "Every round is final. Check who won." },

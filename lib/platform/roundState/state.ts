@@ -132,6 +132,15 @@ export function competitionComplete(trip: TripFacts): boolean {
   return rounds.length > 0 && rounds.every((r) => roundFinished(trip, r.number));
 }
 
+/**
+ * Every round that counts in the competition is OFFICIAL, ended by the organizer (and there is one): what End Trip Comp
+ * waits for (owner 2026-12-31). A practice round outside the competition never holds it up.
+ */
+export function competitionOfficial(trip: TripFacts): boolean {
+  const rounds = counted(trip).filter((r) => r.inCompetition !== false);
+  return rounds.length > 0 && rounds.every((r) => roundOfficial(trip, r.number));
+}
+
 /** The organizer pressed End Competition (and hasn't reopened it). Never by date, never automatic. */
 export const competitionFinal = (trip: TripFacts): boolean => trip.competitionEndedAt !== null;
 

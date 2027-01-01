@@ -1,10 +1,11 @@
 import * as Crypto from "expo-crypto";
 import { useEffect, useRef, useState } from "react";
 import type { FinishItem } from "@/lib/platform/roundState/finished";
+import type { CompState } from "@/lib/platform/tripCompetition";
 import { apiRaw } from "~/lib/api.ts";
 
 export { finishButtonLabel, finishHeadline, finishWarning } from "./finishRoundWords.ts";
-export type { FinishItem };
+export type { FinishItem, CompState };
 
 /**
  * Finish Round (owner 2026-12-31): a round, a day and the trip are official when the ORGANIZER finishes them, not when
@@ -46,20 +47,31 @@ export const reopenRound = (tripId: string, slotKey: string) => saveRoundFlags(t
  * again whenever `stamp` changes (a card went in, a round was finished or reopened) and otherwise at most once a
  * minute while the trip keeps refreshing (`tick`), so a card going in on another round is still noticed.
  */
-export function useFinishQueue(tripId: string, on: boolean, stamp: string, tick: unknown): { rounds: FinishItem[]; refresh: () => void } {
+export function useFinishQueue(tripId: string, on: boolean, stamp: string, tick: unknown): { rounds: FinishItem[]; /** Where the trip competition stands (Start / End Trip Comp); null until read. */ comp: CompState | null; refresh: () => void } {
   const [rounds, setRounds] = useState<FinishItem[]>([]);
+  const [comp, setComp] = useState<CompState | null>(null);
   const [again, setAgain] = useState(0);
   const last = useRef({ stamp: "", at: 0, again: -1 });
   useEffect(() => {
-    if (!on) { setRounds([]); return; }
+    if (!on) { setRounds([]); setComp(null); return; }
     const now = Date.now();
     if (last.current.stamp === stamp && last.current.again === again && now - last.current.at < 60_000) return;
     last.current = { stamp, at: now, again };
     let active = true;
-    void apiRaw<{ ok?: boolean; rounds?: FinishItem[] }>(`${base(tripId)}/scoring/round-control`).then((reply) => {
-      if (active && reply.status === 200 && reply.body?.ok && Array.isArray(reply.body.rounds)) setRounds(reply.body.rounds);
+    void apiRaw<{ ok?: boolean; rounds?: FinishItem[]; comp?: CompState | null }>(`${base(tripId)}/scoring/round-control`).then((reply) => {
+      if (active && reply.status === 200 && reply.body?.ok && Array.isArray(reply.body.rounds)) { setRounds(reply.body.rounds); setComp(reply.body.comp ?? null); }
     }).catch(() => {});
     return () => { active = false; };
   }, [tripId, on, stamp, tick, again]);
-  return { rounds, refresh: () => setAgain((n) => n + 1) };
+  return { rounds, comp, refresh: () => setAgain((n) => n + 1) };
+}
+
+/**
+ * Start Trip Comp / End Trip Comp / Reopen (owner 2026-12-31, lib/platform/tripCompetition.ts). The server checks the
+ * state and saves it in one go. Null = done; else what to tell the organizer.
+ */
+export async function tripCompAction(tripId: string, action: "start" | "end" | "reopen"): Promise<string | null> {
+  const reply = await apiRaw<{ ok?: boolean; error?: string }>(`${base(tripId)}/competition`, { method: "POST", body: { action } });
+  if (reply.status >= 200 && reply.status < 300 && reply.body?.ok) return null;
+  return reply.status === 0 ? "You're offline. Nothing changed." : reply.body?.error || "Couldn't save that. Try again.";
 }

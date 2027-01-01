@@ -513,3 +513,17 @@ test("a finished round with holes missing (sit-out, withdrawn, ended early) is n
   const endedEarly: TripSetup = { ...teamTrip, live: { holes: { a: [half, []], b: [card(1), []], c: [card(2), []], d: [card(3), []] } }, currentRound: 1, finished: [true, false] };
   assert.deepEqual(roundsDone(endedEarly), [false, false]);
 });
+
+test("a trip with a competition: the trip-long bets pay on End Trip Comp, not when the last round is ended (owner 2026-12-31)", () => {
+  const card = (over: number) => PAR.map((p) => p + over);
+  const everyCard = { holes: { a: [card(0), card(0)], b: [card(1), card(1)], c: [card(2), card(2)], d: [card(3), card(3)] } };
+  const trip: TripSetup = { ...teamTrip, live: everyCard, currentRound: 1, finished: [true, true] };
+  const tripBets = (setup: TripSetup) => priceTrip(setup, 200, 1).filter((m) => !m.span && !("round" in m && typeof m.round === "number") && m.kind !== "headToHead" && m.kind !== "holes");
+  assert.ok(tripBets(trip).length > 0, "there are trip-long bets to check");
+  assert.ok(tripBets({ ...trip, tripFinal: false }).every((m) => !m.done), "every round ended, the comp not ended: nothing trip-long pays");
+  assert.ok(tripBets({ ...trip, tripFinal: true }).some((m) => m.done), "End Trip Comp: they pay");
+  assert.ok(tripBets(trip).some((m) => m.done), "no competition to end (or an old trip): the trip is over with its rounds, as before");
+  // The rounds' own bets don't wait for it.
+  const roundBets = priceTrip({ ...trip, tripFinal: false }, 200, 1).filter((m) => "round" in m && m.round === 0 && m.kind === "outcomes");
+  assert.ok(roundBets.length > 0 && roundBets.every((m) => m.done));
+});

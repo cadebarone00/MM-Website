@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { SavedGolfTrip } from "../golfTripCreate.ts";
 import type { TripSetupSnapshot } from "../savedTripSetup.ts";
 import { tripSchedule } from "../tripScheduleView.ts";
-import { finishQueue, roundStamped, roundsFinished, type SeatLoad } from "./finished.ts";
+import { compState, finishQueue, roundStamped, roundsFinished, type SeatLoad } from "./finished.ts";
 
 const S = "2027-01-06T20:00:00Z";
 const ROUNDS = [{ roundNumber: 1, dayNumber: 1, playDate: "2027-01-06", courseName: "Stadium" }, { roundNumber: 2, dayNumber: 2, playDate: "2027-01-07", courseName: "Dunes" }];
@@ -83,4 +83,37 @@ test("roundStamped reads the organizer's mark by round number", () => {
   assert.equal(roundStamped(finishedBy(2), setup().basis, 2), true);
   assert.equal(roundStamped(finishedBy(2), setup().basis, 1), false);
   assert.equal(roundStamped({}, setup().basis, 9), false);
+});
+
+// Start Trip Comp / End Trip Comp (owner 2026-12-31).
+const compTrip = () => ({ ...saved(), trip: { ...saved().trip, includes_tournament: "yes" } }) as unknown as SavedGolfTrip;
+const bothIn = [seat(1, "a", true), seat(1, "b", true), seat(2, "a", true), seat(2, "b", true)];
+
+test("the trip competition starts with the organizer's Start Trip Comp, or counts as started once a round is on", () => {
+  assert.deepEqual(compState(compTrip(), setup(), [], new Set()), { has: true, started: false, ended: false, complete: false });
+  assert.equal(compState(compTrip(), setup({ compStarted: true }), [], new Set()).started, true);
+  assert.equal(compState(compTrip(), setup(), [], new Set([1])).started, true, "a trip already under way");
+});
+
+test("End Trip Comp waits until every competition round has been ended by the organizer", () => {
+  const on = new Set([1, 2]);
+  assert.equal(compState(compTrip(), setup({ compStarted: true, ...finishedBy(1) }), bothIn, on).complete, false, "round 2's cards are in but it isn't ended");
+  assert.equal(compState(compTrip(), setup({ compStarted: true, ...finishedBy(1, 2) }), bothIn, on).complete, true);
+  assert.equal(compState(compTrip(), setup({ compStarted: true, compEnded: true, ...finishedBy(1, 2) }), bothIn, on).ended, true);
+});
+
+test("a practice round outside the competition never holds End Trip Comp up", () => {
+  const practice = { compStarted: true, compRounds: { [keyOf(2)]: false }, ...finishedBy(1) };
+  assert.equal(compState(compTrip(), setup(practice), [seat(1, "a", true), seat(2, "a", false)], new Set([1, 2])).complete, true);
+});
+
+test("a trip with no competition has nothing to start or end", () => {
+  assert.equal(compState(saved(), setup(finishedBy(1, 2)), bothIn, new Set([1, 2])).has, false);
+  assert.equal(compState(saved(), setup(finishedBy(1, 2)), bothIn, new Set([1, 2])).complete, false);
+});
+
+test("on a trip with a competition the last round's button ends the round and the day, not the trip", () => {
+  const last = (trip: SavedGolfTrip) => finishQueue(trip, setup(finishedBy(1)), bothIn, new Set([1, 2]))[0].step;
+  assert.equal(last(compTrip()), "day");
+  assert.equal(last(saved()), "trip");
 });

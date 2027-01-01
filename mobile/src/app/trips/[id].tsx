@@ -343,11 +343,17 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
   // Finish Round (owner 2026-12-31): the rounds waiting for the organizer to make them official. Read again when a card
   // goes in on today's round, or a round is finished or reopened; otherwise at most once a minute.
   const finishStamp = runsRounds && live ? JSON.stringify([todayScoring?.roundNumber ?? null, todayScoring?.turnedOnAt ?? null,
-    todayScoring?.groups.flatMap((g) => g.players.map((p) => (p.submittedAt ? 1 : 0))) ?? [], live.setupSnapshot.values.roundsFinal ?? null]) : "";
+    todayScoring?.groups.flatMap((g) => g.players.map((p) => (p.submittedAt ? 1 : 0))) ?? [], live.setupSnapshot.values.roundsFinal ?? null,
+    live.setupSnapshot.values.compStarted ?? null, live.setupSnapshot.values.compEnded ?? null]) : "";
   const finishQueue = useFinishQueue(id, runsRounds && !retired, finishStamp, live);
   // On Home: every round whose cards are all in, and a round with a card still out when it isn't the one being played
   // now (that one is finished from its gear).
   const finishRounds = finishQueue.rounds.filter((r) => !r.waiting.length || r.roundNumber !== todayScoring?.roundNumber);
+  // Start Trip Comp (owner 2026-12-31): on a trip with a competition no round starts before the organizer has started
+  // the competition. Not read yet = allowed here (the server still refuses).
+  const compAllowsRounds = !finishQueue.comp?.has || finishQueue.comp.started;
+  // How the team competition stands, for End Trip Comp's warning.
+  const compResult = view?.structure.team && view.match.sides.every((s) => !!s.name && !!s.score) ? view.match.sides.map((s) => `${s.name} ${s.score}`).join(", ") : null;
   const roundControls = useMemo((): RoundControl[] => {
     if (!runsRounds || !live) return [];
     const values = live.setupSnapshot.values as Record<string, unknown>, today = now.slice(0, 10);
@@ -513,13 +519,16 @@ export function TripPage({ id, name, start, round: fromIsland, chat, openBet = n
             onRoom={(which, roundKey) => { setSelectionRound(roundKey ?? null); setRoom(which); }} onOpenLive={() => setTab("Golf")} roleActionsFor={(name) => holdActionsFor(name, false)}
             onEditTeams={live ? () => { setSettingsStart("Teams"); setSettingsOpen(true); } : undefined}
             onViewLive={liveCode ? () => router.push({ pathname: "/live/[code]", params: { code: liveCode, name: live!.savedTrip.trip.name } }) : undefined}
-            startRound={startView?.round ?? null} startRoundReady={!!startView?.ready && (startView.turnedOn || runsRounds) && !myGroupStarted} onStartRound={startView ? () => setStartOpen(true) : undefined}
+            startRound={startView?.round ?? null} startRoundReady={!!startView?.ready && (startView.turnedOn || (runsRounds && compAllowsRounds)) && !myGroupStarted} onStartRound={startView ? () => setStartOpen(true) : undefined}
             suspended={todayScoring?.delay ? delayLabel(todayScoring.delay) : null}
-            liveSettings={runsRounds && todayScoring
-              ? <LiveRoundSettings button today={roundControls} tripId={id} round={todayScoring.roundNumber} delay={todayScoring.delay ?? null} onChanged={() => { finishQueue.refresh(); void reload(); }}
-                finish={finishQueue.rounds.find((r) => r.roundNumber === todayScoring.roundNumber) ?? null}
-                slotKey={tripSchedule(live!.setupSnapshot.values as Record<string, unknown>, live!.setupSnapshot.basis).slots.find((slot) => slot.number === todayScoring.roundNumber)?.key ?? null}
-                onOpenSchedule={() => setMenuArea("schedule")} started={todayScoring.turnedOnAt !== null} /> : null}
+            // The organizer's row (owner 2026-12-31): Start Trip Comp before Round 1, each round's Turn On / End on its
+            // day with the settings wheel, then End Trip Comp. With no round today there is no wheel (nothing to delay).
+            liveSettings={runsRounds
+              ? <LiveRoundSettings button today={roundControls} comp={finishQueue.comp} compResult={compResult} wheel={!!todayScoring}
+                tripId={id} round={todayScoring?.roundNumber ?? 0} delay={todayScoring?.delay ?? null} onChanged={() => { finishQueue.refresh(); void reload(); }}
+                finish={todayScoring ? finishQueue.rounds.find((r) => r.roundNumber === todayScoring.roundNumber) ?? null : null}
+                slotKey={todayScoring ? tripSchedule(live!.setupSnapshot.values as Record<string, unknown>, live!.setupSnapshot.basis).slots.find((slot) => slot.number === todayScoring.roundNumber)?.key ?? null : null}
+                onOpenSchedule={() => setMenuArea("schedule")} started={!!todayScoring && todayScoring.turnedOnAt !== null} /> : null}
             // Open Scorecard only while there is a scorecard to open (owner 2026-12-31): once my round is submitted it's gone.
             scoringRound={barShowing && seated && myGroup && playerStarted(myGroup, live!.viewer.profileId) ? seated.roundNumber : null} onOpenScoring={barShowing && seated && myGroup && playerStarted(myGroup, live!.viewer.profileId) ? () => setScorecardOpens((n) => n + 1) : undefined} /></>
         </TeamDragScrollView></TeamDragArea>

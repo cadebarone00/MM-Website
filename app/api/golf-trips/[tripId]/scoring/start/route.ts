@@ -8,6 +8,7 @@ import { pushTripGroupStarted, pushTripRoundStarted } from "@/lib/notifications/
 import { pushFollowersGroupStarted, pushFollowersRoundStarted } from "@/lib/notifications/followPushes";
 import { signalsTrip } from "@/lib/platform/tripLiveSignal";
 import { pushRoundLive, pushRoundLiveForGroup } from "@/lib/notifications/tripPushes";
+import { competitionAllowsRounds } from "@/lib/platform/tripCompetitionServer";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -30,6 +31,9 @@ async function savePOST(request: Request, { params }: { params: Promise<{ tripId
     let body: Record<string, unknown>;
     try { body = await request.json(); } catch { return NextResponse.json({ ok: false, error: "Invalid request." }, { status: 400 }); }
     const me = current.profile.profileId;
+    // Golf context (owner 2026-12-31): a trip with a competition starts with the organizer's Start Trip Comp (it locks
+    // the competition after a warning). No round is turned on or started before that.
+    if (!(await competitionAllowsRounds(tripId))) return NextResponse.json({ ok: false, error: "The organizer starts the trip competition first (Start Trip Comp on the trip's Home).", reason: "comp-not-started" }, { status: 409 });
     const notReady = async (which: { groupId: string } | { roundNumber: number }) => {
       const ready = await startRoundReady(me, tripId, which);
       if (ready === "failed") return NextResponse.json({ ok: false, error: "Couldn't start the round. Try again." }, { status: 503 });

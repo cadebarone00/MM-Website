@@ -12,6 +12,7 @@ import { catalogEntry, type NotificationKind } from "./catalog.ts";
 import { loadCoCaptains } from "@/lib/platform/golfTripCoCaptainsServer";
 import type { Clock } from "@/lib/platform/onTheClock";
 import { loadRoundStamped } from "@/lib/platform/roundState/server";
+import { tripFinalWaitsForComp } from "@/lib/platform/tripCompetitionServer";
 
 /** Round Moments Step 4 types send only once the owner approves their wording (catalog `approved`). */
 const approved = (kind: NotificationKind) => catalogEntry(kind).approved;
@@ -202,10 +203,39 @@ async function announceRoundFinal(round: { tripId: string; number: number; cours
   const everyone = ((members ?? []) as { profile_id: string | null }[]).flatMap((m) => (m.profile_id ? [m.profile_id] : []));
   const last = await db().from("golf_trip_rounds").select("round_number").eq("golf_trip_id", round.tripId).order("round_number", { ascending: false }).limit(1).maybeSingle();
   const lastRound = !last.error && (last.data as { round_number: number } | null)?.round_number === round.number;
-  if (lastRound && approved("tripFinal")) {
+  // Golf context (owner 2026-12-31): on a trip with a competition "The trip is final" waits for the organizer's End
+  // Trip Comp (pushTripCompEnded), so its last round is announced like any other round. A trip with no competition
+  // still ends with its last round.
+  if (lastRound && approved("tripFinal") && !(await tripFinalWaitsForComp(round.tripId))) {
     if (await claimOnce(`trip-final:${round.tripId}`)) await sendPush({ to: everyone, kind: "tripFinal", values: { ...base, Trip: await tripName(round.tripId) }, groupId: round.tripId });
   } else await sendPush({ to: everyone, kind: "roundFinal", values: base, groupId: round.tripId });
   await notifyFollowersRoundFinal(round.tripId, round.number, round.course, lastRound); // Balata Live followers (owner 2026-12-16)
+}
+
+/** Everyone on the trip with an account. */
+async function tripEveryone(tripId: string): Promise<string[]> {
+  const { data } = await db().from("golf_trip_members").select("profile_id").eq("golf_trip_id", tripId).eq("invitation_status", "accepted");
+  return ((data ?? []) as { profile_id: string | null }[]).flatMap((m) => (m.profile_id ? [m.profile_id] : []));
+}
+
+/** Start Trip Comp (owner 2026-12-31): everyone but the organizer who pressed it hears the competition is on. Once. */
+export function pushTripCompStarted(tripId: string, actorId: string) {
+  quietly(async () => {
+    if (!approved("compStarted") || !await claimOnce(`comp-started:${tripId}`)) return;
+    const to = (await tripEveryone(tripId)).filter((id) => id !== actorId);
+    if (to.length) await sendPush({ to, kind: "compStarted", values: { Trip: await tripName(tripId), "Trip ID": tripId }, groupId: tripId });
+  });
+}
+
+/** End Trip Comp (owner 2026-12-31): everyone hears "The trip is final". Once, even if it is reopened and ended again. */
+export function pushTripCompEnded(tripId: string) {
+  quietly(async () => {
+    if (!approved("tripFinal") || !await claimOnce(`trip-final:${tripId}`)) return;
+    const last = await db().from("golf_trip_rounds").select("round_number, course_name").eq("golf_trip_id", tripId).order("round_number", { ascending: false }).limit(1).maybeSingle();
+    const round = last.data as { round_number: number; course_name: string | null } | null;
+    const to = await tripEveryone(tripId);
+    if (to.length) await sendPush({ to, kind: "tripFinal", values: { Round: round?.round_number ?? 1, Course: round?.course_name ?? "the course", Trip: await tripName(tripId), "Trip ID": tripId }, groupId: tripId });
+  });
 }
 
 /** The organizer finished the round (Finish Round, owner 2026-12-31): everyone hears "Round N is final". */

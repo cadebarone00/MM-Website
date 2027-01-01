@@ -15508,7 +15508,7 @@ Built after the Finish Round work above, in this order.
 
 **Full screen fix (owner 2026-12-31: "blurry and static, can't press the exit button"), built, not phone-checked:** the app used to turn the web view itself a quarter turn. Now the web view stays upright and fills the screen, and the TV page turns its own board (`/balata-live/<code>/tv?embed=1&turn=1`, `app/balata-live/[code]/tv/page.tsx`). The X is a plain, larger button on top of it, bottom right of the phone (the board's top right). Needs the website deployed before the app change is used, or full screen shows the board upright and squeezed.
 
-## A round that has not started can change its date (owner 2026-12-31) — APPROVED ("yes write it"); SQL WRITTEN, NOT RUN in production; app part built, not phone-checked
+## A round that has not started can change its date (owner 2026-12-31) — APPROVED ("yes write it"); SQL RUN in production 2026-12-31 by the owner, who confirmed a round's date and tee time now change and save; started-round refusal not yet tried
 
 **Side:** Server (database) + App.
 
@@ -15521,3 +15521,42 @@ Built after the Finish Round work above, in this order.
 **Not changed:** "This trip has scoring groups. Its dates cannot be changed." (the trip's own arrival / departure dates) stays as it is.
 
 **Done looks like:** on a test trip, a round saved for today can be moved to another day and its tee time changed in one Save; a round where a group pressed Start still refuses, with the real reason on screen. The SQL has not been run against a database yet; the first run in production is the test.
+
+## Start Trip Comp and End Trip Comp (owner 2026-12-31) — APPROVED 2026-12-31 (yes to all four decisions), BUILT, uncommitted, not phone-checked
+
+**As built (2026-12-31):**
+- **Marks:** two Trip Settings values, `compStarted` and `compEnded`. No SQL. The rule is `lib/platform/tripCompetition.ts` (`compButton`: start, then the rounds, then end) and `compState` in `roundState/finished.ts`; End waits for `competitionOfficial` (every competition round ended by the organizer).
+- **Server:** `POST /api/golf-trips/<id>/competition` `{ action: "start" | "end" | "reopen" }` checks the state and saves the mark itself in one go. `scoring/start` refuses to turn on or start a round before Start Trip Comp (a trip with a round already on counts as started). The competition lock (`competitionLock.ts`) now starts at Start Trip Comp.
+- **Predict:** `tripFinal` on the setup; the trip-long bets pay on End Trip Comp. Only for trips with a competition ending on or after 2026-12-31; older trips and trips without a competition end with their last round, as before.
+- **Notifications:** "The competition is on" on Start (`compStarted`); "The trip is final" moves from the last round to End Trip Comp on a trip with a competition.
+- **App:** the organizer's row in Home's golf box: Start Trip Comp, then each round's Turn On / End with the settings wheel, then End Trip Comp. The row shows before round day too (without the wheel). The last round's End no longer says "and Trip". Trip Settings, Scorecards: Reopen Trip Comp (ended) or Undo Start Trip Comp (started, no round on yet).
+- **NOT built:** the tie breaker. Nothing in the results engine applies "retain" to a level team score yet, so End Trip Comp does not decide a tie; the warning shows the team score as it stands. Needs its own change.
+- **Tests:** `tripCompetition.test.ts`, `roundState/finished.test.ts` (competition state, practice round, last round's label), `predictBets.test.ts` (trip bets wait for End Trip Comp).
+
+
+**Side:** App + Server (no SQL planned: both marks are Trip Settings records, like Finish Round's).
+
+**Owner rule (2026-12-31):** the trip's competition has a start and an end that the ORGANIZER presses. Before Round 1 the organizer's row in Home's golf box shows "Start Trip Comp"; after the last round is ended it shows "End Trip Comp". Each warns first.
+
+**Today (what changes):** the competition locks by itself the moment a counting round is turned on (`lib/platform/competitionLock.ts`), with no warning. Nothing ends it: the trip's Predict picks pay when the last round is finished, the tie breaker ("retain") is never applied, and "The trip is final" goes out with the last round. `lib/platform/roundState` already has the place for it (`competitionFinal`, "the organizer pressed End Competition"), never wired to a button.
+
+**The organizer's row, in order**
+1. **Start Trip Comp** (before any round is turned on). Warning: "This locks the competition: its type, the teams, how it's won and each started round's format can't be changed after this." Confirm = Start Trip Comp.
+2. **Turn On Round 1**, then **End Round 1**, and so on through the trip (built 2026-12-31). "Turn On" is off until the comp is started.
+3. **End Trip Comp** once every competition round is ended. Warning names the result ("Team Maroon win 14.5 to 9.5" / the individual winner), says the tie breaker is applied, and that Predict's trip picks pay out. Confirm = End Trip Comp.
+4. After that the row shows nothing to run. **Reopen Trip Comp** lives in Trip Settings (to add a round or fix a result); picks already paid stay paid.
+
+**What each one triggers**
+- **Start Trip Comp:** the competition lock (today's rules, same fields) starts here instead of at the first turn-on; teams lock; everyone hears "The competition is on". Predict: trip-long picks stay open as today (live betting); nothing pays.
+- **End Round n** (unchanged): that round's and that day's picks pay. Its label no longer says "and Trip".
+- **End Trip Comp:** the competition is final: the tie breaker decides a level team score (retain = last year's winner keeps it), the champion is set, "The trip is final" goes out here (not with the last round), and Predict's trip-long picks pay.
+
+**Decisions for the owner**
+1. Must Start Trip Comp be pressed before Round 1 can be turned on? Recommended: yes (that is the point of the warning).
+2. A trip with no competition (just golf): no Start / End Trip Comp buttons, rounds turn on as today. Recommended: yes.
+3. Trips already under way when this ships (a round is already on): treated as started, no Start button. Recommended: yes.
+4. A round not in the competition (practice round) does not hold up End Trip Comp. Recommended: yes (already the rule in `competitionComplete`).
+
+**Risk:** it moves when the trip's Predict picks pay and when "The trip is final" is sent, so it needs the same two-phone run as Finish Round. Code changes are allowed through Jan 3.
+
+**Done looks like:** tests for the row's order (no comp started, started, rounds on, all ended, comp ended; a trip with no competition; a trip already under way); Turn On refused before Start; the lock applies from Start; trip picks do not pay on the last End Round and do pay on End Trip Comp; a level team score with "retain" goes to last year's winner; Reopen does not take back paid picks; type checks clean.

@@ -153,7 +153,11 @@ export interface TripSetup { held?: string[]; players: TripPlayer[]; rounds: Tri
    *  round has submitted, or the organizer ended it early. The server passes it for a real trip. It can only HOLD a
    *  round open (cards not in yet), never close one with holes missing: see roundsDone. Absent (the sample trip, older
    *  callers): the holes alone decide, as before. */
-  finished?: boolean[] }
+  finished?: boolean[];
+  /** A real trip with a competition (owner 2026-12-31): false until the organizer presses End Trip Comp. The trip-long
+   *  bets pay then, not when the last round is ended. Absent (the sample trip, a trip with no competition, an old trip):
+   *  the trip is over when its rounds are, as before. */
+  tripFinal?: boolean }
 export interface TeamStrokesSetup { count: number; rounds: ({ net: boolean } | null)[] }
 
 export interface Outcome { id: string; label: string; chance: number }
@@ -618,7 +622,7 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
     b + (setup.live?.roundTotals?.[p.id]?.[ri] != null ? r.course.par.length : (setup.live?.holes?.[p.id]?.[ri] ?? []).filter((h) => h != null).length), 0), 0);
   const upset = UPSET_SHARE * Math.max(0, 1 - holesPlayed / Math.max(1, holesTotal));
   // A finished round's bets keep no upset slice: their chances are the result (settlement, owner 2026-12-07).
-  const done = roundsDone(setup), tripDone = done.every(Boolean);
+  const done = roundsDone(setup), tripDone = done.every(Boolean) && setup.tripFinal !== false;
   const outcomes = (wins: number[], decided = false): Outcome[] => players.map((p, i) => ({ id: p.id, label: p.name, chance: decided ? wins[i] / n : (1 - upset) * (wins[i] / n) + upset / players.length })).sort(byId);
   const markets: Market[] = [];
   const heldAt = heldLines(setup.held);

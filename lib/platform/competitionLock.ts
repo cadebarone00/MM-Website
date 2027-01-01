@@ -7,7 +7,8 @@ import { tripSchedule } from "./tripScheduleView.ts";
 /**
  * The competition lock (Round Moments Step 5d, project_specs.md "Competition lock", owner 2026-12-16/17). A competition is
  * worked out ahead of time, so parts of it lock as it goes live:
- * - Each comp (Team, Individual) locks once one of its counting rounds (in the competition) has been turned on.
+ * - Each comp (Team, Individual) locks when the organizer presses Start Trip Comp (owner 2026-12-31), or once one of its
+ *   counting rounds (in the competition) has been turned on (a trip already under way).
  * - Locked: its type, the teams (Team comp) and how it's won. Switching the type is the only way out: it cancels this
  *   competition (every round already turned on leaves it) and starts a new one, after a warning.
  * - A round that's been turned on keeps its format (format, match / stroke, points, count, scoring) while it counts;
@@ -31,7 +32,9 @@ function startedCounting(values: Record<string, unknown>, basis: SetupBasis, tur
 
 export function compLocks(values: Record<string, unknown>, basis: SetupBasis, turnedOn: number[]): CompLocks {
   const types = typesOf(values);
-  const started = startedCounting(values, basis, turnedOn).length > 0;
+  // Locked from Start Trip Comp (owner 2026-12-31), or from a counting round being turned on (a trip under way before
+  // that button existed).
+  const started = values.compStarted === true || startedCounting(values, basis, turnedOn).length > 0;
   return { team: started && !!types.team, individual: started && !!types.individual };
 }
 

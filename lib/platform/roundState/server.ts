@@ -2,7 +2,8 @@ import "server-only";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import type { SavedGolfTrip } from "../golfTripCreate.ts";
 import type { TripSetupSnapshot } from "../savedTripSetup.ts";
-import { finishQueue, roundStamped, roundsFinished, type FinishItem, type SeatLoad } from "./finished.ts";
+import { compState, finishQueue, roundStamped, roundsFinished, type FinishItem, type SeatLoad } from "./finished.ts";
+import type { CompState } from "../tripCompetition.ts";
 
 /** Every seat of the trip's rounds, and which rounds are turned on, in three small queries whatever the number of rounds. null = it couldn't be read. */
 async function loadSeats(tripId: string): Promise<{ seats: SeatLoad[]; turnedOn: Set<number> } | null> {
@@ -42,6 +43,12 @@ export async function loadRoundsFinished(trip: SavedGolfTrip, setup: TripSetupSn
 export async function loadFinishQueue(trip: SavedGolfTrip, setup: TripSetupSnapshot): Promise<FinishItem[] | null> {
   const loaded = await loadSeats(trip.trip.id);
   return loaded && finishQueue(trip, setup, loaded.seats, loaded.turnedOn);
+}
+
+/** The finish list and where the trip competition stands, from one read of the seats. null = it couldn't be read. */
+export async function loadFinishBoard(trip: SavedGolfTrip, setup: TripSetupSnapshot): Promise<{ rounds: FinishItem[]; comp: CompState } | null> {
+  const loaded = await loadSeats(trip.trip.id);
+  return loaded && { rounds: finishQueue(trip, setup, loaded.seats, loaded.turnedOn), comp: compState(trip, setup, loaded.seats, loaded.turnedOn) };
 }
 
 /**
