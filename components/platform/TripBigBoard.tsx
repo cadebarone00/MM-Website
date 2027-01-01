@@ -95,7 +95,7 @@ function ScoreTop({ score, highlights }: { score: BigBoardScore; highlights: Mom
     <div className={styles.splitTeam}>
       <span className={styles.splitRow}><span className={styles.teamName}>{score.left.name}</span><span className={styles.splitPoints}>{halves(score.left.points)}</span></span>
       <span className={styles.splitRow}><span className={styles.teamName}>{score.right.name}</span><span className={styles.splitPoints}>{halves(score.right.points)}</span></span>
-      <span className={styles.splitToWin}><small>TO WIN</small> {halves(score.toWin)}</span>
+      <span className={styles.splitToWin}><small>TO WIN</small> {score.toWin === null ? "—" : halves(score.toWin)}</span>
       {line}
     </div>
     <span className={styles.splitLine} aria-hidden />
@@ -108,7 +108,7 @@ function ScoreTop({ score, highlights }: { score: BigBoardScore; highlights: Mom
     {score.kind === "team"
       ? <div className={styles.teams}>
         <span className={styles.team}><span className={styles.teamName}>{score.left.name}</span><span className={styles.points}>{halves(score.left.points)}</span></span>
-        <span className={styles.toWin}><small>TO WIN</small>{halves(score.toWin)}</span>
+        <span className={styles.toWin}><small>TO WIN</small>{score.toWin === null ? "—" : halves(score.toWin)}</span>
         <span className={`${styles.team} ${styles.teamRight}`}><span className={styles.teamName}>{score.right.name}</span><span className={styles.points}>{halves(score.right.points)}</span></span>
       </div>
       : <div className={styles.leader}>

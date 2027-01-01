@@ -11,6 +11,9 @@ export interface TeamScore {
   byRound: { round: number; won: [number, number]; projected: [number, number] }[];
   /** Points trips: the points a team needs to win outright (half of what's available plus a half) and to keep the title on a tie (half). */
   toWin: number | null; retain: number | null;
+  /** Points trips (owner 2027-01-01): a competition round has no groups and no matches yet, so `available` (and TO WIN)
+   *  is only a guess. Boards show TO WIN blank while this is true. */
+  pending?: boolean;
 }
 
 /**
@@ -58,7 +61,7 @@ export function teamPointsScore(matches: MatchResult[], counting: { round: numbe
   }
   // TO WIN covers the whole trip (every competition round, played or not): matches × points (× 2 Nassau: ½ + ½ + 1); a Counting
   // Scores round pays its points; a round with no matches set yet uses its settings' total (teamPoints.ts roundScoringFrom).
-  let available = 0;
+  let available = 0, pending = false;
   for (const rule of rounds) {
     if (!rule.inCompetition) continue;
     const countingRound = counting.find((c) => c.round === rule.round);
@@ -69,9 +72,10 @@ export function teamPointsScore(matches: MatchResult[], counting: { round: numbe
       ? (rule.nassauPoints ?? [rule.pointsPerMatch / 2, rule.pointsPerMatch / 2, rule.pointsPerMatch]).reduce((sum, points) => sum + points, 0)
       : rule.pointsPerMatch;
     available += count > 0 ? count * pointsPerMatch : rule.pointsAvailable ?? 0;
+    if (count === 0 && rule.groupsSet === false) pending = true;
   }
   return { by: "points", won, projected, available, strokes: null, counted: null,
-    byRound: [...perRound.values()].sort((x, y) => x.round - y.round), toWin: available / 2 + 0.5, retain: available / 2 };
+    byRound: [...perRound.values()].sort((x, y) => x.round - y.round), toWin: available / 2 + 0.5, retain: available / 2, ...(pending ? { pending: true } : {}) };
 }
 
 /**

@@ -26,7 +26,7 @@ import { roundStatsOn } from "@/lib/platform/roundStatsSetting";
 import { tapInStats } from "@/lib/platform/tapInStats";
 import { playerBoardStats, teamPuttsPerGreen } from "@/lib/platform/teamCardStats";
 import { teamPaint, type TeamPaint } from "@/lib/platform/teamPaint";
-import { dayTeamPoints, teamPoints } from "@/lib/platform/teamPoints";
+import { dayTeamPoints, teamPoints, toWinOf } from "@/lib/platform/teamPoints";
 import { toParLabel } from "@/lib/platform/teamWin";
 import { tripGolfView } from "@/lib/platform/tripHome";
 import { engineTeamStrokes, teamStrokesLabel, type TeamStrokesShown } from "@/lib/platform/tripResults/preview";
@@ -264,8 +264,8 @@ function TeamBox({ match, all, paint, rosters, extra, strokes, todayRounds, show
       <span className={styles.teamTop}>
         <span className={styles.teamName}>{match.sides[0].name}</span>
         {strokes ? <span className={styles.toWin}><small>{teamStrokesLabel(strokes)}</small></span>
-          : <><span className={styles.toWin}><small>TO WIN</small><b>{team ? halves(team.available / 2 + 0.5) : "—"}</b></span>
-            {showRetain && <span className={styles.toWin}><small>RETAIN</small><b>{halves(team.available / 2)}</b></span>}</>}
+          : <><span className={styles.toWin}><small>TO WIN</small><b>{toWinOf(team) !== null ? halves(toWinOf(team)!) : "—"}</b></span>
+            {showRetain && !team?.pending && <span className={styles.toWin}><small>RETAIN</small><b>{halves(team.available / 2)}</b></span>}</>}
         <span className={styles.teamName}>{match.sides[1].name}</span>
       </span>
       <span className={styles.teamScores}>

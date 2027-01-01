@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { canEditTripSetup } from "@/lib/platform/golfTripCoOrganizersServer";
 import { getGolfTrip } from "@/lib/platform/golfTripsServer";
 import { golfTripDetailsFromBody } from "@/lib/platform/golfTripDetails";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
@@ -13,7 +14,8 @@ async function savePATCH(request: Request, { params }: { params: Promise<{ tripI
   const { tripId } = await params;
   const view = await getGolfTrip(tripId);
   if (view.status !== "ok") return NextResponse.json({ ok: false, error: view.status === "signed-out" ? "Log in first." : "Trip not found." }, { status: view.status === "signed-out" ? 401 : 404 });
-  if (!view.viewer.isOrganizer) return NextResponse.json({ ok: false, error: "Only the organizer can change trip details." }, { status: 403 });
+  // The organizer or a co-organizer (owner 2027-01-01: co-organizers have the same Trip Settings controls).
+  if (!(await canEditTripSetup(tripId, view.viewer))) return NextResponse.json({ ok: false, error: "Only the organizer or a co-organizer can change trip details." }, { status: 403 });
   const parsed = golfTripDetailsFromBody(await request.json().catch(() => null));
   if (!parsed.ok) return NextResponse.json({ ok: false, error: parsed.errors[0].message, errors: parsed.errors }, { status: 400 });
   const { details } = parsed;

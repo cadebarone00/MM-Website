@@ -31,7 +31,7 @@ import { roundTeamNames } from "@/lib/platform/matchTeamNames";
 import { standingsFormat as describeStandingsFormat } from "@/lib/platform/historicalTripStandings";
 import { withHoleStandings } from "@/lib/platform/matchCenter";
 import { shownUsername } from "@/lib/platform/playerUsername";
-import { dayTeamPoints, teamPoints } from "@/lib/platform/teamPoints";
+import { dayTeamPoints, teamPoints, toWinOf } from "@/lib/platform/teamPoints";
 import { engineTeamStrokes, teamStrokesLabel, type TeamStrokesShown } from "@/lib/platform/tripResults/preview";
 import { sitOutCounts, sitOutLine } from "@/lib/platform/tripResults/sitOuts";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
@@ -326,13 +326,19 @@ function Leaderboard({ match, byToday, tripStats, showStats, sample, winMarkets 
         <Text style={[styles.lbCol, styles.lbNum]}>{stableford ? "PTS" : "TOT"}</Text>
         <Text style={[styles.lbCol, styles.lbNum, styles.lbThruHead]} numberOfLines={1}>THRU</Text><Text style={[styles.lbCol, styles.lbNum]}>TDY</Text>
       </View>
-      {rows.map(({ position, golfer, total, thru, today, netTotal, netToday, pointsTotal, pointsToday, inContention, holes, startHole }, rowIndex) => {
+      {rows.map(({ position, golfer, total, thru, today, netTotal, netToday, pointsTotal, pointsToday, inContention, holes, startHole, current }, rowIndex) => {
         const tot = fresh ? (stableford ? "0" : "E") : stableford ? (pointsTotal !== undefined ? `${pointsTotal}` : total) : parLabel(showNet ? netTotal : total);
-        const tdy = fresh ? "" : stableford ? (pointsToday !== undefined ? `${pointsToday}` : today) : parLabel(showNet ? netToday : today);
-        const finished = fresh ? null : roundScore(holes, parLabel(showNet ? netToday : today));
-        const thruText = fresh ? "" : finished ?? holesThru(thru);
+        // Owner 2027-01-01: the row follows the PLAYER's own round (`current`, from the results engine). TDY is the round
+        // being played, never the calendar day. THRU is never blank: their tee time ("7:49 AM", or -:-- with none set)
+        // until hole 1 is in, then the holes done, then the round's score. TDY is E until hole 1 is in.
+        const waiting = !!current && current.holes === 0;
+        const tdy = waiting ? (stableford ? "0" : "E") : fresh ? "" : stableford ? (pointsToday !== undefined ? `${pointsToday}` : today) : parLabel(showNet ? netToday : today);
+        const finished = current ? (current.strokes === null ? null : String(showNet && current.netStrokes !== null ? current.netStrokes : current.strokes))
+          : fresh ? null : roundScore(holes, parLabel(showNet ? netToday : today));
+        const teeText = waiting ? (current!.teeTime ? teeTimeLabel(current!.teeTime) : "-:--") : null;
+        const thruText = teeText ?? (current ? finished ?? String(current.holes) : fresh ? "" : finished ?? holesThru(thru));
         // Holes completed, with a small mark at the top right while they play (owner 2026-12-30): * = started on 10, s = shotgun.
-        const thruMark = !fresh && !finished && /\d/.test(thruText) ? thruStartMark(startHole) : "";
+        const thruMark = !fresh && !teeText && !finished && /\d/.test(thruText) ? thruStartMark(startHole) : "";
         // Players who can't win the trip's individual prize (missed a round) sit under their own header (trip results engine).
         const firstOut = inContention === false && rows[rowIndex - 1]?.inContention !== false;
         const winLine = winLines.get(golfer.name);
@@ -356,7 +362,8 @@ function Leaderboard({ match, byToday, tripStats, showStats, sample, winMarkets 
             {/* The same mark, unseen, on the left keeps the number in the middle of its column. */}
             <Text style={[styles.lbMark, { opacity: 0 }]}>{thruMark}</Text><Text style={styles.lbValue}>{thruText}</Text><Text style={[styles.lbMark, thruMark === "s" && styles.lbMarkS]}>{thruMark}</Text>
           </View>
-            : <Text style={[styles.lbValue, styles.lbNum]} accessibilityLabel={fresh ? "Not started" : finished ? `Round score ${finished}` : `Thru ${holesThru(thru)}`}>{thruText}</Text>}
+            // A tee time is wider than the column: it stays on ONE line (owner 2027-01-01) and shrinks to fit, never wraps.
+            : <Text style={[styles.lbValue, styles.lbNum, teeText ? styles.lbTee : null]} numberOfLines={1} adjustsFontSizeToFit={!!teeText} minimumFontScale={0.5} accessibilityLabel={teeText ? (current?.teeTime ? `Tee time ${teeText}` : "Tee time not set") : fresh ? "Not started" : finished ? `Round score ${finished}` : `Thru ${thruText}`}>{thruText}</Text>}
           <Text style={[styles.lbValue, styles.lbNum, scoreColor(stableford ? undefined : parColor(tdy), colors)]} accessibilityLabel={`Today ${tdy}`}>{minusSign(tdy)}</Text>
         </View>
         </Fragment>;
@@ -580,7 +587,7 @@ export function TeamSummary({ match, all = match, teams = null, predictOn, showS
           ? <View style={styles.toWinBox} accessibilityLabel="Won on strokes"><Text style={styles.toWinLabel}>{teamStrokesLabel(strokes)}</Text></View>
           : <View style={styles.toWinBox}>
               {/* Only TO WIN, centered (owner 2026-12-30): no RETAIN beside it, even when the tie breaker is Retain. */}
-              <View style={styles.toWinPart} accessibilityLabel="Points to win"><Text style={styles.toWinLabel}>TO WIN</Text><Text style={styles.toWin}>{team ? halves(team.available / 2 + 0.5) : "—"}</Text></View>
+              <View style={styles.toWinPart} accessibilityLabel="Points to win"><Text style={styles.toWinLabel}>TO WIN</Text><Text style={styles.toWin}>{toWinOf(team) !== null ? halves(toWinOf(team)!) : "—"}</Text></View>
             </View>}
         <Text style={[styles.teamName, styles.teamSide]} numberOfLines={2}>{right.name}</Text>
       </View>
@@ -1135,6 +1142,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   // The word THRU is a little wider than its 34 column and was cut off (owner 2026-12-30): the label gets 6 more on each
   // side, taken out of the 8 gaps beside it, so it shows whole, still centered on the column, and no column moves.
   lbThruHead: { width: 46, marginHorizontal: -6 },
+  // A tee time in the THRU column: the column's 34 plus 8 each side of the gaps around it, so "10:49 AM" has room on one line.
+  lbTee: { width: 50, marginHorizontal: -8 },
   // THRU with a start mark: the same 34 column; the small mark sits at the top right of the number.
   lbThru: { width: 34, flexDirection: "row", justifyContent: "center", alignItems: "flex-start" },
   lbMark: { fontFamily: fonts.semibold, fontSize: 10, lineHeight: 12, color: colors.white },

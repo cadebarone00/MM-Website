@@ -42,9 +42,20 @@ export type SignupReply = { status: number; body: { ok: true } | { ok: false; er
 const CHECK_YOUR_EMAIL: SignupReply = { status: 200, body: { ok: true } };
 export const ACCOUNT_EXISTS_REPLY: SignupReply = { status: 409, body: { ok: false, code: "account_exists", error: ACCOUNT_EXISTS } };
 
-/** The fixed refusals of the Before User Created hook (supabase/signup_gate.sql); only these exact texts are shown. */
+/** The fixed refusals of the Before User Created hook (supabase/signup_gate.sql); only these exact texts are recognized. */
 export const GATE_REFUSALS = ["Registration is closed.", "New accounts can only be created with email.",
   "Registration is invite-only right now.", "Start with your birthday."] as const;
+
+/**
+ * What the person reads for each refusal (owner 2027-01-01: a friendlier invite-only message). The database's own words
+ * stay as they are (they are how the refusal is recognized); these are what the app and the website show.
+ */
+export const GATE_REFUSAL_WORDS: Record<(typeof GATE_REFUSALS)[number], string> = {
+  "Registration is closed.": "Balata isn't open for new accounts yet. It's coming soon, so check back shortly.",
+  "New accounts can only be created with email.": "For now, new accounts are made with an email address. Sign up with your email instead.",
+  "Registration is invite-only right now.": "Balata is invite-only for now, and this email isn't on the list yet. Ask the person who invited you which email they added, or check back once we open to everyone.",
+  "Start with your birthday.": "Start with your birthday, then come back to this step.",
+};
 
 /** What the endpoint answers for Supabase's signUp result. */
 export function signupReply(error: AuthError): SignupReply {
@@ -61,7 +72,7 @@ export function signupReply(error: AuthError): SignupReply {
   if (code === "email_address_invalid" || code === "validation_failed") return { status: 400, body: { ok: false, error: "Enter a valid email address." } };
   if (code === "signup_disabled") return { status: 403, body: { ok: false, error: "New accounts aren't open yet." } };
   const refusal = GATE_REFUSALS.find((text) => message.includes(text));
-  if (refusal) return { status: 403, body: { ok: false, error: refusal } };
+  if (refusal) return { status: 403, body: { ok: false, error: GATE_REFUSAL_WORDS[refusal] } };
   if (error.status === 429) return { status: 429, body: { ok: false, error: "Too many tries. Wait a minute and try again." } };
   return { status: 503, body: { ok: false, error: "Couldn't create your account. Try again." } };
 }

@@ -119,7 +119,7 @@ export function tvFromPreview(p: GolfMatchPreview, event: { name: string; place:
   const colors = event.colors ?? [];
   const match = pairings.length ? {
     teams: [0, 1].map((i) => ({ name: p.sides[i].name, color: colors[i] || DEFAULT_COLORS[i], points: byStrokes ? 0 : points?.points[i] ?? 0, ...(byStrokes ? { total: byStrokes.strokes?.[i] ?? null } : {}) })) as [TvTeam, TvTeam],
-    toWin: points && !byStrokes ? toWinFrom(points.available) : null, ...(byStrokes ? { strokes: strokesWord(byStrokes.counted) } : {}),
+    toWin: points && !byStrokes && !points.pending ? toWinFrom(points.available) : null, ...(byStrokes ? { strokes: strokesWord(byStrokes.counted) } : {}),
     matches: pairings.map((m, i) => matchRow(m, i, netMatch(m))),
   } : null;
   const courseOf = (n: number) => event.rounds.find((r) => r.number === n)?.course || null;
@@ -164,7 +164,7 @@ export function tvFromTrip(trip: SpectatorTrip, today: string): TvBoardData {
     const points = teamPoints(preview), byStrokes = preview.teamResult && preview.teamResult.by !== "points" ? preview.teamResult : null;
     return { ...data, headerTeams: {
       teams: [0, 1].map((i) => ({ name: preview.sides[i].name, color: colors?.[i] || DEFAULT_COLORS[i], points: points?.points[i] ?? 0, ...(byStrokes ? { total: byStrokes.strokes?.[i] ?? null } : {}) })) as [TvTeam, TvTeam],
-      toWin: points && !byStrokes ? toWinFrom(points.available) : null } };
+      toWin: points && !byStrokes && !points.pending ? toWinFrom(points.available) : null } };
   }
   return data;
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { canEditTripSetup } from "@/lib/platform/golfTripCoOrganizersServer";
 import { getGolfTrip } from "@/lib/platform/golfTripsServer";
 import { isTripTimeZone } from "@/lib/platform/tripTimeZones";
 import { followDestination, loadTripZone, saveTripZone } from "@/lib/platform/tripTimeZoneServer";
@@ -27,7 +28,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tri
   const loaded = await trip(tripId);
   if ("error" in loaded) return loaded.error;
   // A trip made before the zone followed the destination is filled in when its organizer looks.
-  const zone = loaded.view.viewer.isOrganizer ? await followDestination(tripId) : await loadTripZone(tripId);
+  const zone = await canEditTripSetup(tripId, loaded.view.viewer) ? await followDestination(tripId) : await loadTripZone(tripId);
   if (zone === "not_installed") return NextResponse.json({ ok: false, code: "not_installed", error: "Couldn't load the time zone." }, { status: 503, headers });
   if (!zone) return NextResponse.json({ ok: false, code: "failed", error: "Couldn't load the time zone." }, { status: 500, headers });
   return NextResponse.json({ ok: true, timeZone: zone.timeZone, recommended: zone.recommended, pickedByHand: zone.pickedByHand }, { headers });
@@ -37,7 +38,8 @@ async function savePUT(request: Request, { params }: { params: Promise<{ tripId:
   const { tripId } = await params;
   const loaded = await trip(tripId);
   if ("error" in loaded) return loaded.error;
-  if (!loaded.view.viewer.isOrganizer) return NextResponse.json({ ok: false, error: "Only the organizer can change the time zone." }, { status: 403, headers });
+  // The organizer or a co-organizer (owner 2027-01-01).
+  if (!(await canEditTripSetup(tripId, loaded.view.viewer))) return NextResponse.json({ ok: false, error: "Only the organizer or a co-organizer can change the time zone." }, { status: 403, headers });
   const body = await request.json().catch(() => null) as { timeZone?: unknown; useRecommended?: unknown } | null;
   let timeZone: string, byHand = true;
   if (body?.useRecommended === true) {

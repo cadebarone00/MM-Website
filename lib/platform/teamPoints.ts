@@ -1,7 +1,7 @@
 import { matchScoring, matchStatus, normalizeCompetitor, type GolfMatchPreview, type RoundScoring } from "./golfTripPreviewFixture";
 import { matchCard, withHoleStandings } from "./matchCenter";
 import { dayPoints } from "./tripResults/teamScore";
-import { defaultRoundComp, roundPointsAvailable, type RoundCompSettings } from "./roundCompetition";
+import { defaultRoundComp, isCountingScores, roundPointsAvailable, type RoundCompSettings } from "./roundCompetition";
 
 /**
  * Team points for the tournament box (owner rule 2026-10-19): the organizer's Team Competition settings for each round
@@ -25,17 +25,23 @@ export function roundScoringFrom(rounds: { number: number; dayNumber: number }[]
     const key = `${round.dayNumber - 1}-${slot}`;
     if (compRounds?.[key] === false) return [];
     const settings = compFormats?.[key] ?? defaultRoundComp(players);
-    return [{ round: round.number, matchPlay: settings.matchType === "Match Play", pointsPerMatch: settings.pointsPerMatch, nassau: settings.nassau, pointsAvailable: roundPointsAvailable(settings, teeTimes?.[key], groupSizes?.[key]), ...(settings.nassauPoints ? { nassauPoints: settings.nassauPoints } : {}) }];
+    return [{ round: round.number, matchPlay: settings.matchType === "Match Play", pointsPerMatch: settings.pointsPerMatch, nassau: settings.nassau, pointsAvailable: roundPointsAvailable(settings, teeTimes?.[key], groupSizes?.[key]),
+      // Known only once the round has groups (owner 2027-01-01); callers that don't pass tee times leave it unset.
+      ...(teeTimes && settings.matchType === "Match Play" && !isCountingScores(settings) ? { groupsSet: (teeTimes[key]?.length ?? 0) > 0 } : {}), ...(settings.nassauPoints ? { nassauPoints: settings.nassauPoints } : {}) }];
   });
 }
 
-export interface TeamPoints { points: [number, number]; available: number; /** The engine's projected points (live matches by their lead), when it has them. */ projected?: [number, number] }
+export interface TeamPoints { points: [number, number]; available: number; /** The engine's projected points (live matches by their lead), when it has them. */ projected?: [number, number];
+  /** A round has no groups and no matches yet, so `available` is a guess: show TO WIN blank (owner 2027-01-01). */ pending?: boolean }
 
 /** Team totals across the trip, round by round. Null when there's nothing to count (no settings and no matches). */
+/** TO WIN for a board: half the points plus a half; null while it is only a guess (owner 2027-01-01: show it blank). */
+export const toWinOf = (team: TeamPoints | null): number | null => (team && !team.pending ? team.available / 2 + 0.5 : null);
+
 export function teamPoints(source: GolfMatchPreview): TeamPoints | null {
   const engine = source.teamResult;
   if (engine?.by === "points" && engine.won && engine.available !== null) {
-    return { points: engine.won, available: engine.available, ...(engine.projected ? { projected: engine.projected } : {}) };
+    return { points: engine.won, available: engine.available, ...(engine.projected ? { projected: engine.projected } : {}), ...(engine.pending ? { pending: true } : {}) };
   }
   const match = withHoleStandings(source);
   const settings = match.roundScoring ?? [];
@@ -76,7 +82,8 @@ export function teamPoints(source: GolfMatchPreview): TeamPoints | null {
   const roundsWithMatches = [...new Set(match.matches.map((p) => p.round ?? match.round))];
   const available = settings.reduce((sum, s) => sum + s.pointsAvailable, 0)
     + roundsWithMatches.filter((r) => !forRound(r)).reduce((sum, r) => sum + match.matches.filter((p) => (p.round ?? match.round) === r).length, 0);
-  return { points, available };
+  const pending = settings.some((s) => s.groupsSet === false && !roundsWithMatches.includes(s.round));
+  return { points, available, ...(pending ? { pending: true } : {}) };
 }
 
 /**

@@ -1,4 +1,4 @@
-import type { TripRoundScoring } from "../tripScoring.ts";
+import { playerStarted, type TripRoundScoring } from "../tripScoring.ts";
 import { ownStrokes } from "./holes.ts";
 import { OWN_BALL_FORMATS, type RoundRules } from "./types.ts";
 
@@ -8,6 +8,15 @@ export interface IndividualRow {
   todayGross: number | null; todayNet: number | null; todayPoints: number | null; thru: string; rounds: number;
   /** Withdrawn (Round Moments Step 5c): bottom of the board, "WD"; every score they entered is kept. */
   withdrawn?: boolean;
+  /**
+   * The player's OWN round, which THRU and TDY are about (owner 2027-01-01). TDY is the round being played, never the
+   * calendar day: the latest counted round this player has started (pressed Start, a hole in, or a card submitted).
+   * The organizer turning the next round on changes nothing; the row moves on when the PLAYER starts that round.
+   * Before they have started any round it is their first one. null = no counted round to show.
+   * `holes` = holes with a score; `strokes` / `netStrokes` = the round's score once every hole is in (else null);
+   * `teeTime` = "HH:MM" or null when none is set.
+   */
+  current?: { round: number; holes: number; strokes: number | null; netStrokes: number | null; teeTime: string | null } | null;
 }
 
 const counted = (r: RoundRules) => r.inIndividual ?? (r.inCompetition && OWN_BALL_FORMATS.has(r.format));
@@ -50,7 +59,8 @@ export function individualBoard(input: {
   strokes: Record<number, Record<string, number[]>>; kind: "Stroke Play" | "Stableford"; liveRound: number | null;
   withdrawn?: Set<string>;
 }): IndividualRow[] {
-  const { players, rounds, scores, strokes, kind, liveRound } = input;
+  // `liveRound` (the trip's round being played) no longer picks the row's round: each player's own round does.
+  const { players, rounds, scores, strokes, kind } = input;
   const wd = input.withdrawn ?? new Set<string>();
   const countedRounds = rounds.filter(counted);
   const out = outOfContention(players, rounds, scores);
@@ -63,16 +73,27 @@ export function individualBoard(input: {
       if (t.holes > 0) roundsPlayed++;
       total.holes += t.holes; total.gross += t.gross; total.net += t.net; total.points += t.points;
     }
-    const live = countedRounds.find(r => r.round === liveRound);
+    // The player's own round (owner 2027-01-01): the latest counted round they have started; before any, their first.
+    const begun = (r: RoundRules): boolean => {
+      const scoring = scores[r.round];
+      if (!scoring) return false;
+      const group = scoring.groups.find(g => g.players.some(p => p.profileId === id));
+      if (!group) return false;
+      return playerStarted(group, id) || !!group.players.find(p => p.profileId === id)?.submittedAt || tally(r, scoring, id, strokes[r.round]).holes > 0;
+    };
+    const live = [...countedRounds].reverse().find(begun) ?? countedRounds[0];
     const today = live ? tally(live, scores[live.round], id, strokes[live.round]) : null;
     const hasToday = !!today && today.holes > 0;
     const thru = !today || today.holes === 0 ? "" : today.holes >= live!.par.length ? "F" : `Thru ${today.holes}`;
     const any = total.holes > 0;
+    const parTotal = live ? live.par.reduce((sum, p) => sum + p, 0) : 0;
+    const done = !!today && !!live && today.holes >= live.par.length;
     return {
       id, position: "", inContention: !out.has(id),
       gross: any ? total.gross : null, net: any ? total.net : null, points: any ? total.points : null,
       todayGross: hasToday ? today!.gross : null, todayNet: hasToday ? today!.net : null, todayPoints: hasToday ? today!.points : null,
       thru, rounds: roundsPlayed,
+      current: live && today ? { round: live.round, holes: today.holes, strokes: done ? parTotal + today.gross : null, netStrokes: done ? parTotal + today.net : null, teeTime: live.teeTimeOf?.[id] ?? null } : null,
     };
   });
 

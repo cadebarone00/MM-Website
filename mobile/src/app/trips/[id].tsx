@@ -330,7 +330,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, pins, openB
     return true;
   };
   // Balata Live → View on Home (owner 2026-12-31): this trip's in-app Balata Live, the same watch screen everyone else
-  // gets (TV + Board). A Private trip has no live site, so View keeps opening the Golf tab there.
+  // gets (TV + Board). A Private trip has no live site, so Home has no Balata Live box there (owner 2027-01-01).
   const liveCode = live && liveSettingsFrom(live.savedTrip.trip.live_visibility, live.savedTrip.trip.live_players_can_share, "link").visibility !== "private"
     ? tapInPath(live.savedTrip.trip.watch_code)?.split("/").pop() ?? null : null;
   // `withCaptains` false = Trip Home (owner 2026-12-31): Captain / Co-captain are set in Trip Settings → Team Selection.
@@ -524,6 +524,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, pins, openB
             onOpenFlights={() => setFlightsOpen(true)} onSettings={settings} onMatchSettings={matchSettings}
             onRoom={(which, roundKey) => { setSelectionRound(roundKey ?? null); setRoom(which); }} onOpenLive={() => setTab("Golf")} roleActionsFor={(name) => holdActionsFor(name, false)}
             onEditTeams={live ? () => { setSettingsStart("Teams"); setSettingsOpen(true); } : undefined}
+            livePrivate={!!live && liveSettingsFrom(live.savedTrip.trip.live_visibility, live.savedTrip.trip.live_players_can_share, "link").visibility === "private"}
             onViewLive={liveCode ? () => router.push({ pathname: "/live/[code]", params: { code: liveCode, name: live!.savedTrip.trip.name } }) : undefined}
             startRound={startView?.round ?? null} startRoundReady={!!startView?.ready && (startView.turnedOn || (runsRounds && canTurnOn(startView.round))) && !myGroupStarted} onStartRound={startView ? () => setStartOpen(true) : undefined}
             suspended={todayScoring?.delay ? delayLabel(todayScoring.delay) : null}

@@ -60,3 +60,10 @@ test("dayTeamPoints: only that day's rounds (Rounds 1 + 2 = Day 1), finished mat
   assert.deepEqual(dayTeamPoints(t, [3]), [0, 1]);
   assert.equal(dayTeamPoints(t, []), null);
 });
+
+test("toWinOf: half the points plus a half, or null while a round has no groups yet (owner 2027-01-01)", async () => {
+  const { toWinOf } = await import("./teamPoints.ts");
+  assert.equal(toWinOf({ points: [0, 0], available: 12 }), 6.5);
+  assert.equal(toWinOf({ points: [0, 0], available: 12, pending: true }), null);
+  assert.equal(toWinOf(null), null);
+});

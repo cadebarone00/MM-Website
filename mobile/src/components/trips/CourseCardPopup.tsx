@@ -6,12 +6,13 @@ import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, withAlpha } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
-type CourseCard = { teeSets?: { name: string; totalYards?: number }[]; scorecard?: { number: number; par: number; yards?: Record<string, number> }[] };
+type CourseCard = { teeSets?: { name: string; totalYards?: number }[]; scorecard?: { number: number; par: number; strokeIndex?: number; yards?: Record<string, number> }[] };
 const NINE = Array.from({ length: 9 }, (_, i) => i);
 
 /**
  * The course's scorecard with yardages (owner 2026-12-24), opened by tapping the date / course / tee / yardage / rating
- * block on a trip round sheet. Each nine: Hole, Yds (the round's tees) and Par, with OUT / IN, then the totals.
+ * block on a trip round sheet. Each nine: Hole, Yds (the round's tees), Par and Hcp (each hole's handicap, 1 = the
+ * hardest; owner 2027-01-01), with OUT / IN, then the totals. Hcp has no total.
  * The box is there from the first moment, with empty boxes until the course's card arrives (nothing appears late or
  * moves). `pars` = the round's pars already on the sheet, shown straight away. Tap anywhere to close.
  */
@@ -39,6 +40,7 @@ export function CourseCardPopup({ courseRef, course, tee, pars, ratingSlope, onC
   const shownTee = tee && (tees.includes(tee) || !tees.length) ? tee : tees[0] ?? tee;
   const yards = (h: number): number | null => (shownTee ? holes[h]?.yards?.[shownTee] : undefined) ?? null;
   const par = (h: number): number | null => holes.length === 18 ? holes[h]?.par ?? null : pars[h] ?? null;
+  const hcp = (h: number): number | null => (holes.length === 18 ? holes[h]?.strokeIndex : undefined) ?? null;
   const sum = (from: number, to: number, pick: (h: number) => number | null) => {
     const values = Array.from({ length: to - from }, (_, i) => pick(from + i));
     return values.every((v) => v !== null) ? (values as number[]).reduce((a, b) => a + b, 0) : null;
@@ -52,6 +54,7 @@ export function CourseCardPopup({ courseRef, course, tee, pars, ratingSlope, onC
     {line("Hole", start, (h) => h + 1, start === 0 ? "OUT" : "IN", styles.gold)}
     {line("Yds", start, yards, sum(start, start + 9, yards), styles.yards)}
     {line("Par", start, par, sum(start, start + 9, par))}
+    {line("Hcp", start, hcp, null, styles.yards)}
   </View>;
   const totalYards = sum(0, 18, yards), totalPar = sum(0, 18, par);
   const under = [shownTee ? `${shownTee} tees` : null, totalYards != null ? `${totalYards.toLocaleString()} yds` : null, totalPar != null ? `Par ${totalPar}` : null, ratingSlope].filter(Boolean).join("  |  ");

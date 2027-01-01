@@ -23,6 +23,11 @@ export interface RoundRules {
   /** Round Moments Step 5b, "End round early -> Count it as is": every match counts as finished where it stands
    *  (whoever is ahead wins it, level = halved). */
   endedEarly?: boolean;
+  /** false = a match-play round with no groups yet (owner 2027-01-01): its points are only a guess from the player count,
+   *  so TO WIN shows blank until the groups are set. Unset = known. */
+  groupsSet?: boolean;
+  /** Each player's tee time in this round, "HH:MM" (their group's; the round's one tee time when it has only one). No entry = not set. */
+  teeTimeOf?: Record<string, string>;
 }
 
 /** lead > 0 = side a ahead. */

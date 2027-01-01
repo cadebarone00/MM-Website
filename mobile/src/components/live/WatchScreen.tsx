@@ -51,6 +51,8 @@ export function WatchScreen({ code, fallbackName, sample }: { code: string; fall
   useLightStatusBar();
   const [load, setLoad] = useState<Load>(sample ? { kind: "ready", view: sample } : { kind: "loading" });
   const [refreshing, setRefreshing] = useState(false);
+  /** A refresh failed while the last scores are on screen (owner 2027-01-01: no signal keeps the last board, like a paused TV). */
+  const [stale, setStale] = useState(false);
   const loaded = useRef(!!sample);
   const fetchView = useCallback(async () => {
     if (sample) return;
@@ -60,14 +62,16 @@ export function WatchScreen({ code, fallbackName, sample }: { code: string; fall
     const body = reply.body;
     if (reply.status === 200 && body?.ok && (body.kind === "trip" || body.kind === "tournament" || body.kind === "league")) {
       loaded.current = true;
+      setStale(false);
       setLoad({ kind: "ready", view: body as unknown as WatchView });
       return;
     }
-    // A refresh that fails keeps the last scores on screen; only say why when there's nothing to show yet.
-    if (loaded.current) return;
+    // A refresh that fails keeps the last scores on screen (it tries again every 15 seconds and catches up by itself);
+    // only say why when there's nothing to show yet.
+    if (loaded.current) { if (reply.status === 0) setStale(true); return; }
     if (reply.status === 401) setLoad({ kind: "signed-out" });
     else if (reply.status === 404) setLoad({ kind: "missing" });
-    else setLoad({ kind: "error", message: reply.status === 0 ? "No connection. Check your signal and try again." : "Couldn't load this event." });
+    else setLoad({ kind: "error", message: reply.status === 0 ? "No signal right now. This loads by itself once you're back online." : "Couldn't load this event." });
   }, [code, sample]);
   // Every 15 seconds while this screen is open and the app is in front; paused in the background (docs/architecture/scaling.md).
   useCheckWhileOpen(fetchView, WATCH_POLL_MS, !sample);
@@ -86,10 +90,9 @@ export function WatchScreen({ code, fallbackName, sample }: { code: string; fall
     <SafeAreaView style={[styles.page, maroon && { backgroundColor: maroonMastersColors.page }]} edges={["top"]}>
       <View style={styles.bar}>
         <BackButton onPress={() => router.back()} />
-        {/* Owner 2026-12-31: the name sits under the TV, centered; the bar keeps Back, LIVE, Follow and Share. */}
-        <View style={styles.titleBox}>
-          {live && <View style={styles.liveBadge}><Text style={styles.liveBadgeText}>LIVE</Text></View>}
-        </View>
+        {/* Owner 2026-12-31: the name sits under the TV, centered. 2027-01-01: LIVE moved onto the TV (top left, like a
+            live video), so the bar is Back, Follow and Share. */}
+        <View style={styles.titleBox} />
         {view?.kind === "trip" && !sample && <FollowPill code={code} />}
         <ShareButton onPress={() => void shareLink({ url: shareUrl(`/balata-live/${code}`), text: `Follow ${name} on Balata Live` }).then((ok) => { if (!ok) showToast("Couldn't share. Try again."); })} />
       </View>
@@ -97,11 +100,16 @@ export function WatchScreen({ code, fallbackName, sample }: { code: string; fall
       {load.kind === "missing" && <StateSlot state={{ kind: "empty", message: "This event isn't available. It may be private, or its organizer stopped sharing it." }} height={240} tone="dark" />}
       {load.kind === "signed-out" && <StateSlot state={{ kind: "error", message: "You're signed out. Log in again to watch.", onRetry: retry }} height={240} tone="dark" />}
       {load.kind === "error" && <StateSlot state={{ kind: "error", message: load.message, onRetry: retry }} height={240} tone="dark" />}
-      {view && view.kind !== "league" && <TvPlayer code={code} sample={!!sample} />}
+      {view && view.kind !== "league" && <TvPlayer code={code} sample={!!sample} live={live} />}
       {/* Under the TV, centered: the event's name, then this year's edition (trips). */}
       <View style={styles.nameBlock}>
-        <Text accessibilityRole="header" style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{name}</Text>
+        <View style={styles.nameLine}>
+          {/* A league has no TV, so its LIVE sits next to the name. */}
+          {live && view?.kind === "league" && <View style={styles.liveBadge}><Text style={styles.liveBadgeText}>LIVE</Text></View>}
+          <Text accessibilityRole="header" style={[styles.title, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{name}</Text>
+        </View>
         {!!edition && <Text style={styles.edition} numberOfLines={1}>{edition}</Text>}
+        {stale && <Text style={styles.stale} accessibilityLiveRegion="polite">No signal. Showing the last update.</Text>}
       </View>
       {view?.kind === "trip" && <WatchTrip trip={view.trip} live={live} code={sample ? null : code} />}
       {view?.kind === "tournament" && <ScrollView contentContainerStyle={styles.tourney}>
@@ -152,22 +160,33 @@ const ourPage = (url: string) => url.startsWith(shareUrl("/balata-live/"));
  * The 16:9 TV player (owner 2026-12-22: "almost like YouTube"; 2026-12-31: edge to edge, square corners): the TV board
  * playing in it (it can't be touched, so the page below still scrolls), a TV label and a full-screen button.
  */
-function TvPlayer({ code, sample }: { code: string; sample: boolean }) {
+function TvPlayer({ code, sample, live = false }: { code: string; sample: boolean; live?: boolean }) {
   const { width } = useWindowDimensions();
   const boxWidth = width;
   const [full, setFull] = useState(false);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  // Owner 2027-01-01 (like a paused TV): once the board has shown, losing signal never swaps it for an error; the page
+  // keeps the last board and catches up when the signal is back. Before it has shown, it tries again every 15 seconds.
+  const shown = useRef(false);
+  const fail = useCallback(() => { if (!shown.current) setFailed(true); }, []);
+  useEffect(() => {
+    if (!failed) return;
+    const timer = setTimeout(() => { setFailed(false); setAttempt((n) => n + 1); }, WATCH_POLL_MS);
+    return () => clearTimeout(timer);
+  }, [failed]);
   return <View style={[styles.tv, { width: boxWidth, height: (boxWidth * 9) / 16 + 2 }]}>
     {sample ? <View style={styles.tvEmpty}><Text style={styles.tvEmptyText}>The live TV board plays here on a real event.</Text></View>
       : failed ? <View style={styles.tvEmpty}>
-        <Text style={styles.tvEmptyText}>The TV board couldn't load.</Text>
+        <Text style={styles.tvEmptyText}>Waiting for signal. The TV board loads by itself.</Text>
         <Pressable accessibilityRole="button" onPress={() => { setFailed(false); setAttempt((n) => n + 1); }} style={styles.tvRetry}><Text style={styles.tvRetryText}>Try again</Text></Pressable>
       </View>
       : <View pointerEvents="none" style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <TvWeb key={attempt} code={code} onFail={() => setFailed(true)} />
+        <TvWeb key={attempt} code={code} onFail={fail} onLoaded={() => { shown.current = true; }} />
       </View>}
-    <View pointerEvents="none" style={styles.tvLabel}><Text style={styles.tvLabelText}>TV</Text></View>
+    {/* Top left: LIVE (red) while the event is live, else the TV label. */}
+    {live && !sample ? <View pointerEvents="none" style={[styles.tvLabel, styles.liveBadge]} accessibilityLabel="Live"><Text style={styles.liveBadgeText}>LIVE</Text></View>
+      : <View pointerEvents="none" style={styles.tvLabel}><Text style={styles.tvLabelText}>TV</Text></View>}
     {!sample && !failed && <Pressable accessibilityRole="button" accessibilityLabel="Watch the TV board full screen" onPress={() => setFull(true)}
       style={({ pressed }) => [styles.fullButton, pressed && { opacity: 0.7 }]}>
       <View style={styles.fullCircle}><SymbolView name="arrow.up.left.and.arrow.down.right" size={15} weight="semibold" tintColor={colors.cream} /></View>
@@ -176,8 +195,8 @@ function TvPlayer({ code, sample }: { code: string; sample: boolean }) {
   </View>;
 }
 
-function TvWeb({ code, onFail, turned = false }: { code: string; onFail: () => void; turned?: boolean }) {
-  return <WebView<object> source={{ uri: tvUrl(code, turned) }} style={styles.web} scrollEnabled={false} bounces={false} overScrollMode="never"
+function TvWeb({ code, onFail, onLoaded, turned = false }: { code: string; onFail: () => void; /** The board drew at least once. */ onLoaded?: () => void; turned?: boolean }) {
+  return <WebView<object> source={{ uri: tvUrl(code, turned) }} onLoad={onLoaded} style={styles.web} scrollEnabled={false} bounces={false} overScrollMode="never"
     contentInsetAdjustmentBehavior="never" allowsLinkPreview={false} mediaPlaybackRequiresUserAction allowsInlineMediaPlayback={false}
     showsHorizontalScrollIndicator={false} showsVerticalScrollIndicator={false}
     onShouldStartLoadWithRequest={({ url }) => ourPage(url)} onError={onFail} onHttpError={({ nativeEvent }) => { if (nativeEvent.statusCode >= 400) onFail(); }} />;
@@ -245,6 +264,8 @@ const styles = StyleSheet.create({
   nameBlock: { alignItems: "center", gap: 2, paddingHorizontal: gutter, paddingBottom: 10 },
   title: { fontFamily: fonts.bold, fontSize: 20, color: colors.white, textAlign: "center" },
   edition: { fontFamily: fonts.regular, fontSize: 14, color: colors.cream, textAlign: "center" },
+  nameLine: { flexDirection: "row", alignItems: "center", gap: 8, maxWidth: "100%" },
+  stale: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.cream, 0.7), textAlign: "center" },
   // The app's red LIVE box (ProfileHero's badge), sitting in the line instead of on a photo.
   liveBadge: { height: 20, paddingHorizontal: 7, borderRadius: 6, alignItems: "center", justifyContent: "center", backgroundColor: colors.liveRed },
   liveBadgeText: { fontFamily: fonts.bold, fontSize: 11, includeFontPadding: false, textAlignVertical: "center", color: colors.cream },

@@ -130,3 +130,14 @@ test("decidingMatches: gross rounds count gross, Net / Both count net, a net rou
   const kept = decidingMatches(all, [rules({ round: 1 }), rules({ round: 2, scoring: "Both" }), rules({ round: 3, scoring: "Net" }), rules({ round: 4, inCompetition: false })]);
   assert.deepEqual(kept.map((x) => [x.round, x.mode]), [[1, "gross"], [2, "net"], [3, "gross"]]);
 });
+
+test("TO WIN is not known while a match-play round has no groups and no matches (owner 2027-01-01: show it blank)", () => {
+  const noGroups = [rules({ round: 1, format: "Singles", matchType: "Match Play", pointsAvailable: 6, groupsSet: false })];
+  assert.equal(teamPointsScore([], [], noGroups).pending, true);
+  // Its groups are set: the number is real.
+  assert.equal(teamPointsScore([], [], [{ ...noGroups[0], groupsSet: true }]).pending, undefined);
+  // Older callers (no flag): as before.
+  assert.equal(teamPointsScore([], [], [rules({ round: 1, format: "Singles", matchType: "Match Play", pointsAvailable: 6 })]).pending, undefined);
+  // Matches picked for it: they count, so it is known.
+  assert.equal(teamPointsScore([], [], noGroups, { 1: 3 }).pending, undefined);
+});

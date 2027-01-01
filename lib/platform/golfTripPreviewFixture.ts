@@ -178,6 +178,9 @@ export type GolfLeaderboardEntry = {
   pointsTotal?: number;
   pointsToday?: number;
   holes: (number | null)[];
+  /** The player's own round (results engine, owner 2027-01-01; tripResults/individual.ts `current`): what THRU and TDY are
+   *  about. Absent = a sample or imported trip: the older rule (the trip's live round) stands. */
+  current?: { round: number; holes: number; strokes: number | null; netStrokes: number | null; teeTime: string | null } | null;
   /** The hole they teed off on in the shown round, when it isn't hole 1 (10, or a shotgun hole): THRU gets a small mark. */
   startHole?: number;
   /** Putts per hole from the scorecard, when entered (Games → Snake finds the last 3-putt from these). */
@@ -191,7 +194,7 @@ export type GolfLeaderboardEntry = {
 };
 
 /** One competition round's settings from the organizer's Team Competition → Format (what each match pays). */
-export type RoundScoring = { round: number; matchPlay: boolean; pointsPerMatch: number; nassau: boolean; pointsAvailable: number; nassauPoints?: [number, number, number] };
+export type RoundScoring = { round: number; matchPlay: boolean; pointsPerMatch: number; nassau: boolean; pointsAvailable: number; /** false = no groups yet, so pointsAvailable is a guess (owner 2027-01-01). */ groupsSet?: boolean; nassauPoints?: [number, number, number] };
 
 /** A round with skins on, and who's in it (names; null = everyone on the leaderboard). */
 export type RoundSkins = { round: number; players: string[] | null; /** Handicap strokes off first. */ net?: boolean;

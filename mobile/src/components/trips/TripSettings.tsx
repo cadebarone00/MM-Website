@@ -106,7 +106,9 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [page, setPage] = useState<Page>(startPage && startPage !== "Competition" && startPage !== "Trip Control" ? startPage : "home");
   const organizer = viewer.isOrganizer;
-  // Owner 2026-12-31: co-organizers get the Competition tab too (General and Competition; Scorecards stays the organizer's).
+  // Co-organizers have the same Trip Settings controls as the organizer (owner 2026-12-31 Competition, 2027-01-01
+  // everything): only deleting or handing off the trip, adding / removing the co-organizer, and the edition name
+  // (a trip-folder setting, set_trip_edition_name) stay the organizer's.
   const runs = organizer || canEditSchedule;
   // Owner 2026-11-30: nothing in Settings saves until the organizer taps Save (top right). Leaving with unsaved changes asks first.
   const setup = useTripSetup(trip.trip.id, setupValues, { manualSave: runs });
@@ -140,7 +142,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
   const editionDirty = editionBase !== null && editionBase.editable && edition.trim() !== editionBase.value;
   const detailsDirty = details.name !== detailsBase.name || details.destination !== detailsBase.destination;
   const inviteDirty = invitePermission !== null && inviteBase !== null && invitePermission !== inviteBase;
-  const dirty = runs && (setup.dirty || (organizer && (detailsDirty || inviteDirty || editionDirty)));
+  const dirty = runs && (setup.dirty || detailsDirty || inviteDirty || (organizer && editionDirty));
   const [saving, setSaving] = useState(false);
   // Team Selection's teams area saves each move itself (the trip page then re-reads the trip): read the saved settings
   // again so this page's own controls never work from teams that are out of date.
@@ -261,18 +263,18 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
         {page === "Archive" ? <TripArchivePage tripId={trip.trip.id} onLeave={onClose} /> : <TripSettingsDetailContext.Provider value={page !== "home"}><TeamDragArea><TeamDragScrollView contentContainerStyle={{ padding: gutter, paddingTop: page === "home" ? 4 : gutter, gap: page === "home" ? 14 : 8, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
           {page === "home" && <>
             {/* Edit sits centered right over the trip name, organizer only (owner 2026-12-16). */}
-            {organizer && <Pressable accessibilityRole="button" accessibilityLabel="Edit trip name, location and dates" onPress={() => setEditingDetails(true)} style={styles.tripEdit}>
+            {runs && <Pressable accessibilityRole="button" accessibilityLabel="Edit trip name, location and dates" onPress={() => setEditingDetails(true)} style={styles.tripEdit}>
               <SymbolView name="square.and.pencil" size={17} tintColor={colors.goldBright} /><Text style={styles.tripEditText}>Edit</Text>
             </Pressable>}
-            <View style={[styles.tripIdentity, !organizer && styles.tripIdentityLower]}>
+            <View style={[styles.tripIdentity, !runs && styles.tripIdentityLower]}>
               <Text accessibilityRole="header" numberOfLines={2} style={styles.tripName}>{details.name}</Text>{!!edition.trim() && <Text numberOfLines={1} style={styles.tripEdition}>{edition.trim()}</Text>}<Text numberOfLines={1} style={styles.tripLocation}>{details.destination || "Location not set"}</Text><Text style={styles.tripDates}>{tripDates}</Text>
             </View>
             {/* Organizer only: a pop-up in the middle of the screen to edit the name, location and dates. Still saved by Save. */}
-            {organizer && editingDetails && <Modal visible transparent animationType="fade" onRequestClose={() => setEditingDetails(false)}>
+            {runs && editingDetails && <Modal visible transparent animationType="fade" onRequestClose={() => setEditingDetails(false)}>
               <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.detailsPopupBackdrop}>
                 <View style={styles.detailsPopup} accessibilityViewIsModal>
                   <Text accessibilityRole="header" style={styles.detailsPopupTitle}>EDIT TRIP</Text>
-                  <TripSettingsDetailContext.Provider value><TripDetailsEditor {...editorProps} details={details} onDetails={setDetails} afterLocation={viewer.isOrganizer ? <TripTimeZone tripId={trip.trip.id} destination={details.destination} /> : undefined} edition={editionBase ? { value: edition, editable: editionBase.editable, onChange: setEdition } : undefined} /></TripSettingsDetailContext.Provider>
+                  <TripSettingsDetailContext.Provider value><TripDetailsEditor {...editorProps} details={details} onDetails={setDetails} afterLocation={runs ? <TripTimeZone tripId={trip.trip.id} destination={details.destination} /> : undefined} edition={editionBase ? { value: edition, editable: editionBase.editable, onChange: setEdition } : undefined} /></TripSettingsDetailContext.Provider>
                   <Pressable accessibilityRole="button" onPress={() => setEditingDetails(false)} style={({ pressed }) => [styles.detailsPopupDone, pressed && { opacity: 0.8 }]}>
                     <Text style={styles.detailsPopupDoneText}>Done</Text>
                   </Pressable>
@@ -280,12 +282,12 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
               </KeyboardAvoidingView>
             </Modal>}
             {/* Organizer (owner 2026-12-16): the share box sits as far above the section slider (16) as the slider sits above what's under it; the slider doesn't move. */}
-            <View style={runs && styles.tripShareLowered}><TripShareBoxes trip={trip} invite={invite} canInvite={organizer || invitePermission === true} /></View>
+            <View style={runs && styles.tripShareLowered}><TripShareBoxes trip={trip} invite={invite} canInvite={runs || invitePermission === true} /></View>
             {runs ? <GlassSegments items={APP_SECTIONS.map((name) => ({ id: name, text: name }))} value={section}
               onPress={setSection} label="Settings sections" style={styles.tabs} /> : <Text style={styles.playerSettingsTitle}>Trip Settings</Text>}
             {(!runs || section === "General") && <>
               {(() => {
-                const names = [...APP_GENERAL_CARDS.filter((name) => name !== "General Settings" && name !== "Show tips again"), ...(organizer ? ["Player Scoring"] : []), "Trip Tutorials", ...(viewer.isOwner === true ? ["Penalty Area"] : [])]
+                const names = [...APP_GENERAL_CARDS.filter((name) => name !== "General Settings" && name !== "Show tips again"), ...(runs ? ["Player Scoring"] : []), "Trip Tutorials", ...(viewer.isOwner === true ? ["Penalty Area"] : [])]
                   .filter((name) => name !== "Watch the Golf Trips tour" && (organizer || canEditSchedule || name !== "Golf Schedule"));
                 return <View style={styles.settingsGroup}>{names.map((name) => <Pressable key={name} accessibilityRole="button"
                   accessibilityLabel={name === "Golf Schedule" && roundsNeedingCourse ? `${name}, ${roundsNeedingCourse} rounds need a course` : name}
@@ -334,15 +336,15 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
           {/* Pairs (owner 2026-12-08): pair-vs-pair matchups set by the organizer or drawn at random. */}
           {page === "Match Selection" && (setup.values.localCompetitionType as { team?: string | null } | undefined)?.team === "Pairs"
             ? <PairsMatchups {...editorProps} />
-            : page === "Match Selection" && <MatchSelection {...editorProps} readOnly={!organizer && !runsTrip} onOpenRoom={onOpenSelection ? setOpenRoom : undefined}
+            : page === "Match Selection" && <MatchSelection {...editorProps} readOnly={!runs && !runsTrip} onOpenRoom={onOpenSelection ? setOpenRoom : undefined}
               onReopened={() => { void refreshSetup(); onChanged?.(); }} />}
-          {page === "Players" && <><PlayerAmountSetting values={setup.values} write={setup.write} trip={trip} readOnly={!organizer} /><Players scoring={scoring} basis={basis} trip={trip} viewer={viewer} values={setup.values} writeMany={setup.writeMany} saveWith={setup.saveWith} onChanged={onChanged} onLeft={onLeft} invitePermission={organizer ? { value: invitePermission, onChange: setInvitePermission } : undefined} /></>}
-          {page === "Balata Live" && <BalataLiveSettings trip={trip} onChanged={onChanged} canEdit={organizer} />}
+          {page === "Players" && <><PlayerAmountSetting values={setup.values} write={setup.write} trip={trip} readOnly={!runs} /><Players manage={runs} scoring={scoring} basis={basis} trip={trip} viewer={viewer} values={setup.values} writeMany={setup.writeMany} saveWith={setup.saveWith} onChanged={onChanged} onLeft={onLeft} invitePermission={runs ? { value: invitePermission, onChange: setInvitePermission } : undefined} /></>}
+          {page === "Balata Live" && <BalataLiveSettings trip={trip} onChanged={onChanged} canEdit={runs} />}
           {page === "Notifications" && <Note text="Push notifications aren't in the new app yet. Trip news shows in the trip's Feed, and the current Balata app still sends reminders." />}
           {page === "Scorecard View" && <Note text={`In the app, scoring opens from the bar at the bottom of the trip page on the day of a round. ${setup.values.playerStats !== false ? "Your organizer requires stats: putts, fairways and greens on every hole." : "Stats (putts, fairways and greens) are asked for when your organizer turns Player Stats on."}`} />}
-          {page === "Player Scoring" && <><PlayerScoring tripId={trip.trip.id} profileId={viewer.profileId} values={setup.values} write={setup.write} />{organizer && <TripAttesterSettings tripId={trip.trip.id} profileId={viewer.profileId} rounds={trip.rounds} scoring={scoring ?? null} onChanged={onChanged} />}</>}
+          {page === "Player Scoring" && <><PlayerScoring tripId={trip.trip.id} profileId={viewer.profileId} values={setup.values} write={setup.write} />{runs && <TripAttesterSettings tripId={trip.trip.id} profileId={viewer.profileId} rounds={trip.rounds} scoring={scoring ?? null} onChanged={onChanged} />}</>}
           {page === "Predict" && <PredictSettings values={setup.values} write={setup.write} teamEvent={Boolean((setup.values.localCompetitionType as { team?: string | null } | undefined)?.team)} />}
-          {page === "GPS Scoring" && organizer && <GpsSettings values={setup.values} writeMany={setup.writeMany} rounds={gpsList} trip={trip} />}
+          {page === "GPS Scoring" && runs && <GpsSettings values={setup.values} writeMany={setup.writeMany} rounds={gpsList} trip={trip} />}
           {page === "Penalty Area" && viewer.isOwner === true && <PenaltyArea trip={trip} profileId={viewer.profileId} onLeft={onLeft} onChanged={onChanged} />}
           {typeof page === "object" && <Note text={`${page.later} comes to the app in the next part of Golf Trips 2g. Until then, change it on the website's Trip Settings (or the current Balata app).`} />}
         </TeamDragScrollView></TeamDragArea></TripSettingsDetailContext.Provider>}
@@ -480,10 +482,10 @@ function ExtraBox({ label, note, icon, on: saved, onToggle }: { label: string; n
   </Pressable>;
 }
 
-function Players({ trip, viewer, values, writeMany, saveWith, onChanged, onLeft, invitePermission, scoring, basis }: { /** Today's round (WD round + match). */ scoring?: TripRoundScoring | null; /** For Counting Scores' "count one less". */ basis?: SetupBasis; trip: SavedGolfTrip; viewer: { profileId: string; memberId: string; isOrganizer: boolean }; values: Record<string, unknown>; writeMany: (patch: Record<string, unknown>) => Promise<boolean>; saveWith: (build: (latest: Record<string, unknown>) => Record<string, unknown> | null) => Promise<boolean>; onChanged: () => void; onLeft: () => void; invitePermission?: { value: boolean | null; onChange: (on: boolean) => void } }) {
+function Players({ trip, viewer, values, writeMany, saveWith, onChanged, onLeft, invitePermission, scoring, basis, manage = viewer.isOrganizer }: { /** Organizer or co-organizer (owner 2027-01-01): remove players, cancel invites, set roles. Adding / removing the co-organizer stays the organizer's (tripRoleOptions). */ manage?: boolean; /** Today's round (WD round + match). */ scoring?: TripRoundScoring | null; /** For Counting Scores' "count one less". */ basis?: SetupBasis; trip: SavedGolfTrip; viewer: { profileId: string; memberId: string; isOrganizer: boolean }; values: Record<string, unknown>; writeMany: (patch: Record<string, unknown>) => Promise<boolean>; saveWith: (build: (latest: Record<string, unknown>) => Record<string, unknown> | null) => Promise<boolean>; onChanged: () => void; onLeft: () => void; invitePermission?: { value: boolean | null; onChange: (on: boolean) => void } }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
-  const tripId = trip.trip.id, manage = viewer.isOrganizer;
+  const tripId = trip.trip.id;
   // A player removed as WD keeps a place on the trip but no account: not listed here (Round Moments Step 5c).
   const [members, setMembers] = useState<Member[]>(trip.members.filter((m) => !m.withdrawnProfileId));
   const [coOrganizers, setCoOrganizers] = useState<string[] | null>(null);
@@ -606,7 +608,7 @@ async function sendJson(path: string, method: "POST" | "DELETE" | "PATCH", body?
  */
 const RECENT_FOLLOWERS = 5;
 function BalataLiveSettings({ trip, onChanged, canEdit }: { trip: SavedGolfTrip; onChanged: () => void;
-  /** The organizer. Everyone else on the trip (owner 2026-12-31) gets the link and the followers, without the choices. */ canEdit: boolean }) {
+  /** The organizer or a co-organizer (owner 2027-01-01). Everyone else on the trip (owner 2026-12-31) gets the link and the followers, without the choices. */ canEdit: boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [live, setLive] = useState(liveSettingsFrom(trip.trip.live_visibility, trip.trip.live_players_can_share, "link"));

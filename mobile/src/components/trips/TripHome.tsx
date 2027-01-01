@@ -60,10 +60,12 @@ import { localDate } from "@/lib/platform/liveRoundDay";
  * Trip Home (project_specs.md Golf Trips part 2c), drawn from the shared lib/platform/tripHome.ts view: the maroon head
  * (Your trip to … + dates, the Big Board), Balata Live, Players / Teams with the invite link, Competition.
  */
-export function TripHome({ view, invite, setup, basis, playerStats = false, tripStats, onOpenItinerary, onOpenFlights, onSettings, onMatchSettings, onRoom, onOpenLive, startRound = null, startRoundReady = false, onStartRound, scoringRound = null, onOpenScoring, onCompetitionLayout, profileIdOf, roleActionsFor, onEditTeams, onViewLive, suspended = null, liveSettings = null }: {
+export function TripHome({ view, invite, setup, basis, playerStats = false, tripStats, onOpenItinerary, onOpenFlights, onSettings, onMatchSettings, onRoom, onOpenLive, startRound = null, startRoundReady = false, onStartRound, scoringRound = null, onOpenScoring, onCompetitionLayout, profileIdOf, roleActionsFor, onEditTeams, onViewLive, livePrivate = false, suspended = null, liveSettings = null }: {
   view: TripHomeView;
   /** Balata Live → View (owner 2026-12-31): opens this trip's in-app Balata Live (the watch screen: TV + Board). Missing = the Golf tab, as before (a Private trip has no live site). */
   onViewLive?: () => void;
+  /** The trip is Private (owner 2027-01-01): it has no live site, so Home has no Balata Live box at all. It comes back
+   *  once the trip is switched to Public or Link only. */ livePrivate?: boolean;
   /** Press-and-hold → the roles that aren't about teams (Co-Organizer, Withdraw). Captains are set in Trip Settings → Team Selection. */
   roleActionsFor?: (name: string) => HoldAction[];
   /** Organizer / co-organizers (owner 2026-12-31): Home's Teams is read-only; Edit opens Trip Settings → Team Selection, where teams are worked on. */
@@ -119,7 +121,7 @@ export function TripHome({ view, invite, setup, basis, playerStats = false, trip
           <Button label="See results" variant="glass" onPress={onOpenLive} /></View>
           : <View style={{ gap: 10 }}><TripGolfBox box={view.golf} paint={teamPaint(setup)} startRound={startRound} startReady={startRoundReady} onStartRound={onStartRound}
         scoringRound={scoringRound} onOpenScoring={onOpenScoring} onOpenMatch={(round, matchIndex) => setMatchOpen({ round, matchIndex })} suspended={suspended} gear={liveSettings} /></View>} score={null} mine={mine} onOpenMine={openMine} highlights={view.highlights} mom={view.mom} slides={view.slides} paint={teamPaint(setup)} startRound={startRoundReady ? startRound : null} onStartRound={onStartRound}
-        onOpen={(slide) => slide.opens === "flights" ? onOpenFlights() : onOpenItinerary()} live={{ path: view.livePath, tripName: view.tripName, onView: onViewLive ?? onOpenLive, tripId: invite.tripId }} />
+        onOpen={(slide) => slide.opens === "flights" ? onOpenFlights() : onOpenItinerary()} live={livePrivate ? null : { path: view.livePath, tripName: view.tripName, onView: onViewLive ?? onOpenLive, tripId: invite.tripId }} />
       {view.drafts && <TripHomeDrafts drafts={view.drafts} hasTeams={!!view.roster.teams} isOrganizer={view.runsTrip} onSettings={onSettings} onMatchSettings={onMatchSettings} onRoom={onRoom}
         onGroup={invite.tripId ? () => setGrouping(true) : undefined} />}
       {grouping && invite.tripId && view.drafts?.match && <MatchGroupsSheet tripId={invite.tripId} onClose={() => setGrouping(false)}
@@ -425,7 +427,7 @@ function ScoreTop({ score, strokes, highlights }: { score: BigBoardScore; stroke
       <View style={{ flex: 1, gap: 2 }}>
         <View style={styles.splitRow}><Text style={styles.teamName} numberOfLines={1}>{score.left.name}</Text><Text style={styles.splitPoints}>{pts(0, score.left.points)}</Text></View>
         <View style={styles.splitRow}><Text style={styles.teamName} numberOfLines={1}>{score.right.name}</Text><Text style={styles.splitPoints}>{pts(1, score.right.points)}</Text></View>
-        <Text style={styles.toWinSmall}>{how ?? `TO WIN ${halves(score.toWin)}`}</Text>
+        <Text style={styles.toWinSmall}>{how ?? `TO WIN ${score.toWin === null ? "—" : halves(score.toWin)}`}</Text>
         {projectedRow}
         {line}
       </View>
@@ -444,7 +446,7 @@ function ScoreTop({ score, strokes, highlights }: { score: BigBoardScore; stroke
         <View>
           <View style={styles.teams}>
             <Text style={[styles.teamName, styles.teamCell]} numberOfLines={1}>{score.left.name}</Text>
-            <View style={styles.toWin}><Text style={styles.toWinLabel}>{how ?? "TO WIN"}</Text>{!how && <Text style={styles.toWinValue}>{halves(score.toWin)}</Text>}</View>
+            <View style={styles.toWin}><Text style={styles.toWinLabel}>{how ?? "TO WIN"}</Text>{!how && <Text style={styles.toWinValue}>{score.toWin === null ? "—" : halves(score.toWin)}</Text>}</View>
             <Text style={[styles.teamName, styles.teamCell]} numberOfLines={1}>{score.right.name}</Text>
           </View>
           <View style={styles.teams}>

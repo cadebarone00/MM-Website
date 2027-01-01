@@ -5,6 +5,7 @@ import type { BoardNetInputs } from "../boardTripMatches.ts";
 import { memberPlaceIds } from "../predictFromSaved.ts";
 import { tripRoundMatches } from "../tripRoundMatches.ts";
 import { tripSchedule } from "../tripScheduleView.ts";
+import { tripTeeSheet } from "../tripTeeSheet.ts";
 import { countOf, defaultRoundComp, isCountingScores, roundPointsAvailable, type RoundCompSettings } from "../roundCompetition.ts";
 import { countByOf } from "../countingScores.ts";
 import { courseHandicap, strokesReceived } from "../roundGames.ts";
@@ -38,6 +39,18 @@ export function resultsInputFromTrip(trip: SavedGolfTrip, setup: TripSetupSnapsh
   // Same default and tee slots as the Golf tab's roundScoringFrom (tripHome.ts), so TO WIN matches the round settings.
   const playerTotal = Number(values.playerTotal) || trip.members.filter(m => m.profileId && m.invitationStatus === "accepted").length;
   const teeTimes = (values.teeTimes ?? {}) as Record<string, string[]>;
+  // Who tees off when (owner 2027-01-01: the board shows a player's tee time until their first hole is in). The tee sheet
+  // names players by their place on the trip, so passing the ids as the names gives ids back.
+  let teeSheet: ReturnType<typeof tripTeeSheet> = [];
+  try { teeSheet = tripTeeSheet(values, setup.basis, places.map(id => id ?? ""), true); } catch { teeSheet = []; }
+  const teeTimeOf = (key: string): Record<string, string> => {
+    const groups = teeSheet.find(round => round.key === key)?.groups ?? [];
+    const times = [...new Set(groups.flatMap(group => (group.time ? [group.time] : [])))];
+    const out: Record<string, string> = {};
+    if (times.length === 1) for (const id of players) out[id] = times[0];
+    for (const group of groups) if (group.time) for (const id of group.players) if (id) out[id] = group.time;
+    return out;
+  };
   for (const slot of slots) {
     const comp = formats[slot.key] ?? defaultRoundComp(playerTotal);
     const pars = scoresByRound[slot.number]?.pars?.pars;
@@ -51,6 +64,8 @@ export function resultsInputFromTrip(trip: SavedGolfTrip, setup: TripSetupSnapsh
       ...(isCountingScores(comp) ? { count: countOf(comp), ...(countByOf(comp) === "stableford" ? { countBy: "stableford" as const } : {}) } : {}),
       pointsAvailable: roundPointsAvailable(comp, teeTimes[slot.key], (values.groupSizes as Record<string, number[]> | undefined)?.[slot.key]),
       ...((values.endedEarly as Record<string, boolean> | undefined)?.[slot.key] ? { endedEarly: true } : {}),
+      teeTimeOf: teeTimeOf(slot.key),
+      groupsSet: isCountingScores(comp) || comp.matchType !== "Match Play" || (teeTimes[slot.key]?.length ?? 0) > 0,
     });
 
     const inputs = net[slot.number];

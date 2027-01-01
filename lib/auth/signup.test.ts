@@ -53,3 +53,15 @@ test("hasSocialIdentity: an Apple or Google identity on the login (owner 2026-12
   assert.equal(hasSocialIdentity(null), false);
   assert.equal(hasSocialIdentity(undefined), false);
 });
+
+test("the sign-up gate's refusals read friendly (owner 2027-01-01), never the database's own words", async () => {
+  const { GATE_REFUSALS, GATE_REFUSAL_WORDS } = await import("./signup.ts");
+  for (const text of GATE_REFUSALS) {
+    const reply = signupReply({ message: `Hook said: ${text}`, status: 403 } as never);
+    assert.equal(reply.status, 403);
+    assert.equal((reply.body as { error?: string }).error, GATE_REFUSAL_WORDS[text]);
+    assert.notEqual((reply.body as { error?: string }).error, text);
+  }
+  assert.match(GATE_REFUSAL_WORDS["Registration is invite-only right now."], /invite-only/);
+});
+

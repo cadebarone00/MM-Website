@@ -35,7 +35,7 @@ test("big board score: nothing before play starts or without a match; otherwise 
   assert.match(score.line, /^Round \d+/);
   if (score.kind === "team") {
     assert.equal(score.left.name, GOLF_MATCH_PREVIEW.sides[0].name);
-    assert.ok(score.toWin > 0);
+    assert.ok(score.toWin !== null && score.toWin > 0);
   }
   const solo = bigBoardScore({ ...GOLF_MATCH_PREVIEW, matches: [] }, true);
   if (solo) assert.equal(solo.kind, "individual");
