@@ -255,3 +255,16 @@ A step with `allowed: false` and `why: null` is not there to press (already done
 
 - The website (server) and a new app build go out together. With this server, an app build from before 2027-01-01 cannot end a round by itself when a card is out, cannot end a round early, and has no Start Day button, so on a trip with a competition it cannot turn a round on once the day gate applies.
 - Nothing here is committed or deployed. Deploying it before the Trip Control screen is in a build would stop organizers from running a trip.
+
+## Built by the Trip Control session, 2027-01-01 (items 1, 2 and 3 of "NOT built yet")
+
+Uncommitted, app type check clean for these files, not pressed on a phone.
+
+1. **The Trip Control screen** (`mobile/src/components/trips/TripScorecards.tsx`): drawn from `flow` alone. Top to bottom: Start Trip Comp; per day its date, Start Day n, its rounds (status, who-is-where button, Turn On / End Round), End Day n, and "Day n is ended" with Reopen Day n; then End Trip Comp, and Reopen Trip Comp once ended. A step with `allowed: false` and a `why` is grey and a tap shows `why` as a toast; with no `why` it is not drawn.
+   - **Start Day pop-up:** Start Day only / Start Day and Round n (the day's first round) / Cancel, through `startDay`.
+   - **Who-is-where pop-up:** the round's `players[]` as SUBMITTED (with the score), LIVE (thru n) and NOT STARTED.
+   - **A round's own page** (`RoundControlPage`) takes its Turn On / End Round / Reopen Round button from the same `flow` round, grey with `why` the same way.
+2. **Removed what the server refuses:** `LiveRoundSettings.tsx` is now only delays and Restart Round (no End Round Early, no Count it as is, no Don't count it, no Turn On); End Round's confirm no longer offers to close cards still out; `TripFinishBox.tsx` no longer ends anything.
+3. **Home's golf box:** the organizer's row is one button, "Trip Control", which opens Trip Settings → Trip Control. The "All cards are in for Round n" box at the top of Home now has one button, "Open Trip Control". The organizer's own Start Round waits for the round's `turnOn.allowed`.
+
+Still not built: items 4, 5 and 6 above.

@@ -14,7 +14,8 @@ import { teeTimeLabel } from "@/lib/platform/codeTournaments";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { apiRaw } from "~/lib/api.ts";
-import { finishRound, finishWarning, reopenRound, tripCompAction, useFinishQueue, type FinishItem } from "~/lib/finishRound.ts";
+import { finishRound, finishWarning, reopenRound, startDay, tripCompAction, tripDayAction, turnOnRound, useFinishQueue, type FlowDay, type FlowPlayer, type FlowRound, type Step } from "~/lib/finishRound.ts";
+import { SymbolView } from "expo-symbols";
 import { END_COMP_WARNING, START_COMP_WARNING } from "@/lib/platform/tripCompetition";
 import { Alert } from "react-native";
 import { Button } from "~/components/Button.tsx";
@@ -67,82 +68,117 @@ export function TripScorecards({ tripId, values, basis, members, competitive, on
   try { rounds = tripTeeSheet(values, basis, accepted.map((m) => m.displayName), competitive); } catch { rounds = []; }
   const [openKey, setOpenKey] = useState<string | null>(startKey);
   const open = rounds.find((r) => r.key === openKey) ?? null;
-  // (A round's page: Turn On / End and its settings wheel, then Tee Times · Matches · Comp. See RoundControlPage.)
-  const setOpen = (round: ScheduleRound | null) => setOpenKey(round?.key ?? null);
   let slots: ScheduleSlot[] = [];
   try { slots = tripSchedule(values, basis).slots; } catch { slots = []; }
-  // This page's copy of the settings is from when it opened, so what it does itself is remembered here.
-  const [reopened, setReopened] = useState<string[]>([]);
-  const [ended, setEnded] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  // The whole timeline comes from the server (lib/platform/tripFlow.ts): what stands where, what can be pressed now and,
+  // when it can't, the sentence that says what to press first. This page decides no rule; it draws the reply.
   const queue = useFinishQueue(tripId, true, "", null);
-  const comp = queue.comp;
+  const flow = queue.flow;
   const after = () => { queue.refresh(); onChanged?.(); };
-  const run = async (key: string, work: () => Promise<string | null>, done?: () => void) => {
+  const run = async (key: string, work: () => Promise<string | null>) => {
     setBusy(key); setNote("");
     const problem = await work();
     setBusy(null);
-    if (problem) setNote(problem); else done?.();
+    if (problem) setNote(problem);
     after();
   };
-  const compAsk = (action: "start" | "end") => Alert.alert(action === "start" ? "Start Trip Comp?" : "End Trip Comp?", action === "start" ? START_COMP_WARNING : END_COMP_WARNING, [
-    { text: "Cancel", style: "cancel" },
-    { text: action === "start" ? "Start Trip Comp" : "End Trip Comp", onPress: () => void run("comp", () => tripCompAction(tripId, action)) },
-  ]);
-  const turnOn = (n: number) => void run(`on${n}`, async () => {
-    const r = await apiRaw<{ ok?: boolean; error?: string }>(`/api/golf-trips/${encodeURIComponent(tripId)}/scoring/start`, { method: "POST", body: { roundNumber: n, turnOn: true } });
-    return r.status >= 200 && r.status < 300 && r.body?.ok ? null : `Couldn't turn on Round ${n}. ${r.status === 0 ? "Check your connection." : r.body?.error || "Try again."}`;
-  });
-  const endRound = (item: FinishItem, key: string) => Alert.alert(`End Round ${item.roundNumber}?`, finishWarning(item.roundNumber, item.step, item.waiting), [
-    { text: "Cancel", style: "cancel" },
-    { text: `End Round ${item.roundNumber}`, style: item.waiting.length ? "destructive" : "default", onPress: () => void run(`end${item.roundNumber}`, () => finishRound(tripId, item), () => { setEnded((keys) => [...keys, key]); setReopened((keys) => keys.filter((k) => k !== key)); }) },
-  ]);
-  const isEnded = (key: string) => ended.includes(key) || ((values.roundsFinal as Record<string, boolean> | undefined)?.[key] === true && !reopened.includes(key));
-  const compWaits = !!comp?.has && !comp.started;
+  /** A step's button press: do it when the server allows it, else say what has to happen first. */
+  const press = (step: Step, go: () => void) => { if (busy) return; if (step.allowed) go(); else if (step.why) showToast(step.why); };
+  const confirm = (title: string, message: string, label: string, go: () => void) => Alert.alert(title, message, [{ text: "Cancel", style: "cancel" }, { text: label, onPress: go }]);
+  const startComp = () => confirm("Start Trip Comp?", START_COMP_WARNING, "Start Trip Comp", () => void run("comp", () => tripCompAction(tripId, "start")));
+  const endComp = () => confirm("End Trip Comp?", END_COMP_WARNING, "End Trip Comp", () => void run("comp", () => tripCompAction(tripId, "end")));
+  const reopenComp = () => void run("comp", () => tripCompAction(tripId, "reopen"));
+  // Start Day (owner 2027-01-01): one question, three answers. Starting a day never turns a round on unless it is asked to.
+  const askStartDay = (day: FlowDay) => {
+    const first = day.rounds[0];
+    Alert.alert(`Start Day ${day.number}?`, "Its rounds can be turned on once the day is started.", [
+      { text: "Start Day only", onPress: () => void run(`day${day.key}`, () => startDay(tripId, day.key)) },
+      ...(first ? [{ text: `Start Day and Round ${first.number}`, onPress: () => void run(`day${day.key}`, () => startDay(tripId, day.key, first.number)) }] : []),
+      { text: "Cancel", style: "cancel" as const },
+    ]);
+  };
+  const askEndDay = (day: FlowDay) => confirm(`End Day ${day.number}?`, `Day ${day.number} becomes official. Everyone hears it is final, and Predict's day picks pay out.`, `End Day ${day.number}`, () => void run(`day${day.key}`, () => tripDayAction(tripId, "endDay", day.key)));
+  const turnOn = (n: number) => void run(`on${n}`, () => turnOnRound(tripId, n));
+  const askEndRound = (n: number) => confirm(`End Round ${n}?`, finishWarning(n, "round", []), `End Round ${n}`, () => void run(`end${n}`, () => finishRound(tripId, { roundNumber: n })));
+  const reopen = (n: number) => void run(`reopen${n}`, () => reopenRound(tripId, n));
+  // Who is where (owner 2027-01-01): the round's players as Submitted (with the round score), Live (with the hole they
+  // are through) and Not started.
+  const whoIsWhere = (round: FlowRound) => {
+    const of = (state: FlowPlayer["state"]) => round.players.filter((p) => p.state === state);
+    const part = (title: string, list: FlowPlayer[], line: (p: FlowPlayer) => string) => (list.length ? `${title}\n${list.map(line).join("\n")}` : `${title}\nNobody`);
+    Alert.alert(`Round ${round.number}`, [
+      part("SUBMITTED", of("submitted"), (p) => (p.score === null ? p.name : `${p.name}  ${p.score}`)),
+      part("LIVE", of("live"), (p) => (p.thru === null ? p.name : p.thru === 0 ? `${p.name}  started` : `${p.name}  thru ${p.thru}`)),
+      part("NOT STARTED", of("notStarted"), (p) => p.name),
+    ].join("\n\n"));
+  };
+  const shown = (step: Step) => step.allowed || !!step.why; // a step with neither is not there to press
+  const dayTitle = (date: string) => { const d = new Date(`${date}T12:00:00`); return Number.isNaN(d.getTime()) ? date : d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }); };
+  const flowRounds = flow?.days.flatMap((d) => d.rounds) ?? [];
+  const openFlow = open ? flowRounds.find((r) => r.number === open.number) ?? null : null;
 
   return <>
-    {/* The trip competition itself (owner 2026-12-31): Start, then End once every competition round is ended. */}
-    {comp?.has && <View style={styles.compBox}>
-      {!comp.started ? <Button label="Start Trip Comp" loading={busy === "comp"} disabled={!!busy} onPress={() => compAsk("start")} />
-        : !comp.ended ? <>
-          <Button label="End Trip Comp" loading={busy === "comp"} disabled={!!busy || !comp.complete} onPress={() => compAsk("end")} />
-          {!comp.complete && <Text style={styles.muted}>The trip competition is on. End it here once every competition round is ended.</Text>}
-          {values.compStarted === true && !queue.rounds.length && !rounds.some((r) => isEnded(r.key)) && <Pressable accessibilityRole="button" disabled={!!busy} onPress={() => void run("comp", () => tripCompAction(tripId, "reopen"))} hitSlop={8}><Text style={styles.back}>Undo Start Trip Comp</Text></Pressable>}
-        </> : <>
-          <Text style={styles.muted}>The trip competition is ended.</Text>
-          <Pressable accessibilityRole="button" disabled={!!busy} onPress={() => void run("comp", () => tripCompAction(tripId, "reopen"))} hitSlop={8}><Text style={[styles.back, !!busy && { opacity: 0.5 }]}>Reopen Trip Comp</Text></Pressable>
-        </>}
-    </View>}
     {!!note && <Text style={[styles.muted, styles.problem]} accessibilityRole="alert">{note}</Text>}
-    {!rounds.length ? <Text style={styles.muted}>No rounds yet. Add them in the trip's ☰ menu → Golf Schedule.</Text> : <View style={styles.roundGroup}>
-      {rounds.map((round) => {
-        const item = queue.rounds.find((q) => q.roundNumber === round.number) ?? null;
-        const done = isEnded(round.key) && !item;
-        const status = done ? "Ended" : item ? (item.waiting.length ? `Live, ${item.waiting.length} ${item.waiting.length === 1 ? "card" : "cards"} still out` : "All cards are in") : "";
-        return <Pressable key={round.key} accessibilityRole="button" accessibilityLabel={`Open round ${round.number}${status ? `. ${status}` : ""}`} onPress={() => setOpen(round)}
-          style={({ pressed }) => [styles.roundRow, pressed && styles.pressed]}>
-          <View style={styles.flex}>
-            <Text style={styles.roundTitle}>Round {round.number}</Text>
-            <Text style={styles.sub} numberOfLines={1}>{courseDisplayName(round.course)} · {roundDay(round.date)}</Text>
-            {/* Only once there is something to say (live, all cards in, ended). Before that the Turn On button says it. */}
-            {!!status && <Text style={[styles.sub, styles.roundStatus]} numberOfLines={1}>{status}</Text>}
-          </View>
-          {!done && (item
-            ? <Pressable accessibilityRole="button" accessibilityLabel={`End round ${round.number}`} disabled={!!busy} onPress={() => endRound(item, round.key)} hitSlop={6} style={[styles.roundAction, !!busy && { opacity: 0.5 }]}>
-              {busy === `end${round.number}` ? <ActivityIndicator color={colors.goldBright} /> : <Text style={styles.roundActionText}>End Round</Text>}</Pressable>
-            : <Pressable accessibilityRole="button" accessibilityLabel={`Turn on round ${round.number}`} disabled={!!busy} onPress={() => (compWaits ? showToast("Start the Trip Comp first") : turnOn(round.number))} hitSlop={6} style={[styles.roundAction, (!!busy || compWaits) && { opacity: 0.4 }]}>
-              {busy === `on${round.number}` ? <ActivityIndicator color={colors.goldBright} /> : <Text style={styles.roundActionText}>Turn On</Text>}</Pressable>)}
-        </Pressable>;
-      })}
+    {!flow ? <Text style={styles.muted}>{rounds.length ? "Loading the trip's timeline…" : "No rounds yet. Add them in the trip's ☰ menu → Golf Schedule."}</Text> : <View style={styles.timeline}>
+      {/* The timeline (owner 2027-01-01), top to bottom: it ladders. Each step waits for the one above it; a step that
+          isn't ready is grey and a tap says what to press first. */}
+      {flow.comp.has && shown(flow.comp.start) && <FlowButton label="Start Trip Comp" step={flow.comp.start} busy={busy === "comp"} onPress={() => press(flow.comp.start, startComp)} />}
+      {!flow.days.length && <Text style={styles.muted}>No rounds yet. Add them in the trip's ☰ menu → Golf Schedule.</Text>}
+      {flow.days.map((day) => <View key={day.key} style={styles.day}>
+        <Text style={styles.dayTitle} accessibilityRole="header">{dayTitle(day.date)}</Text>
+        <View style={styles.dayLine} />
+        {shown(day.start) && <FlowButton label={`Start Day ${day.number}`} step={day.start} busy={busy === `day${day.key}`} onPress={() => press(day.start, () => askStartDay(day))} />}
+        <View style={styles.roundGroup}>
+          {day.rounds.map((round) => {
+            const sheet = rounds.find((r) => r.number === round.number) ?? null;
+            const out = round.players.filter((p) => p.state !== "submitted").length;
+            const status = round.ended ? "Ended" : !round.turnedOn ? "" : !round.players.length ? "On" : out ? `Live, ${out} ${out === 1 ? "card" : "cards"} still out` : "All cards are in";
+            const action: { label: string; step: Step; key: string; go: () => void } | null =
+              shown(round.turnOn) ? { label: "Turn On", step: round.turnOn, key: `on${round.number}`, go: () => turnOn(round.number) }
+              : shown(round.end) ? { label: "End Round", step: round.end, key: `end${round.number}`, go: () => askEndRound(round.number) }
+              : null;
+            return <Pressable key={round.number} accessibilityRole="button" accessibilityLabel={`Open round ${round.number}${status ? `. ${status}` : ""}`} disabled={!sheet} onPress={() => sheet && setOpenKey(sheet.key)}
+              style={({ pressed }) => [styles.roundRow, pressed && styles.pressed]}>
+              <View style={styles.flex}>
+                <Text style={styles.roundTitle}>Round {round.number}</Text>
+                <Text style={styles.sub} numberOfLines={1}>{courseDisplayName(round.course)}</Text>
+                {!!status && <Text style={[styles.sub, styles.roundStatus]} numberOfLines={1}>{status}</Text>}
+              </View>
+              {/* Who is where: Submitted, Live, Not started. */}
+              {round.players.length > 0 && <Pressable accessibilityRole="button" accessibilityLabel={`Who is where in round ${round.number}`} onPress={() => whoIsWhere(round)} hitSlop={8} style={styles.whoButton}>
+                <SymbolView name="person.2.fill" size={18} tintColor={colors.goldBright} /></Pressable>}
+              {action && <Pressable accessibilityRole="button" accessibilityLabel={`${action.label} round ${round.number}`} onPress={() => press(action.step, action.go)} hitSlop={6} style={[styles.roundAction, (!!busy || !action.step.allowed) && { opacity: 0.4 }]}>
+                {busy === action.key ? <ActivityIndicator color={colors.goldBright} /> : <Text style={styles.roundActionText}>{action.label}</Text>}</Pressable>}
+            </Pressable>;
+          })}
+        </View>
+        {shown(day.end) && <FlowButton label={`End Day ${day.number}`} step={day.end} busy={busy === `day${day.key}`} onPress={() => press(day.end, () => askEndDay(day))} />}
+        {day.ended && <View style={styles.endedRow}>
+          <Text style={styles.muted}>Day {day.number} is ended.</Text>
+          {shown(day.reopen) && <Pressable accessibilityRole="button" onPress={() => press(day.reopen, () => void run(`day${day.key}`, () => tripDayAction(tripId, "reopenDay", day.key)))} hitSlop={8}><Text style={[styles.back, !day.reopen.allowed && { opacity: 0.5 }]}>Reopen Day {day.number}</Text></Pressable>}
+        </View>}
+      </View>)}
+      {flow.comp.has && shown(flow.comp.end) && <FlowButton label="End Trip Comp" step={flow.comp.end} busy={busy === "comp"} onPress={() => press(flow.comp.end, endComp)} />}
+      {flow.comp.has && flow.comp.ended && <View style={styles.endedRow}>
+        <Text style={styles.muted}>The trip competition is ended.</Text>
+        {shown(flow.comp.reopen) && <Pressable accessibilityRole="button" onPress={() => press(flow.comp.reopen, reopenComp)} hitSlop={8}><Text style={[styles.back, !flow.comp.reopen.allowed && { opacity: 0.5 }]}>Reopen Trip Comp</Text></Pressable>}
+      </View>}
+      {/* Started by mistake, before anything else has been pressed: the server un-starts it. */}
+      {flow.comp.has && flow.comp.started && !flow.comp.ended && !flow.days.some((d) => d.started) && <Pressable accessibilityRole="button" disabled={!!busy} onPress={reopenComp} hitSlop={8}><Text style={styles.back}>Undo Start Trip Comp</Text></Pressable>}
     </View>}
     {open && <RoundControlPage tripId={tripId} trip={trip} round={open} slot={slots.find((s) => s.key === open.key) ?? null} values={values} basis={basis} members={accepted} competitive={competitive}
       today={scoring} saveWith={saveWith} saveProblem={saveProblem} onOpenSelection={onOpenSelection} viewer={viewer}
-      item={queue.rounds.find((q) => q.roundNumber === open.number) ?? null} ended={isEnded(open.key)} compWaits={compWaits} busy={busy}
-      onTurnOn={() => turnOn(open.number)} onEnd={(item) => endRound(item, open.key)} onChanged={after}
-      onReopened={() => { setReopened((keys) => [...keys, open.key]); setEnded((keys) => keys.filter((k) => k !== open.key)); after(); }}
-      onClose={() => { setOpen(null); after(); }} />}
+      flow={openFlow} busy={busy} onTurnOn={() => turnOn(open.number)} onEnd={() => askEndRound(open.number)} onReopen={() => reopen(open.number)} onChanged={after}
+      onClose={() => { setOpenKey(null); after(); }} />}
   </>;
+}
+
+/** One step of the timeline as a full-width button. Not ready = grey, and a tap says what to press first. */
+function FlowButton({ label, step, busy, onPress }: { label: string; step: Step; busy: boolean; onPress: () => void }) {
+  const styles = useTripColors() === defaultColors ? defaultStyles : modStyles;
+  return <View style={!step.allowed && !busy ? styles.dim : null}><Button label={label} loading={busy} onPress={onPress} /></View>;
 }
 
 /**
@@ -153,13 +189,13 @@ export function TripScorecards({ tripId, values, basis, members, competitive, on
  * place only; on Tee Times each player has a Scorecard button beside their name (their card; tap a hole to change it).
  * The course is set up in the ☰ Golf Schedule.
  */
-function RoundControlPage({ tripId, trip, round, slot, values, basis, members, competitive, today, saveWith, saveProblem, onOpenSelection, item, ended, compWaits, busy, onTurnOn, onEnd, onChanged, onReopened, onClose, viewer }: {
+function RoundControlPage({ tripId, trip, round, slot, values, basis, members, competitive, today, saveWith, saveProblem, onOpenSelection, flow, busy, onTurnOn, onEnd, onReopen, onChanged, onClose, viewer }: {
   viewer: { profileId: string; isOrganizer: boolean };
   tripId: string; trip: SavedGolfTrip; round: ScheduleRound; slot: ScheduleSlot | null; values: Record<string, unknown>; basis: SetupBasis; members: Member[]; competitive: boolean;
   today: TripRoundScoring | null; saveWith: (build: (latest: Record<string, unknown>) => Record<string, unknown> | null) => Promise<boolean>; saveProblem?: () => string | null;
   onOpenSelection?: (roundKey: string) => void;
-  /** The round as it waits to be ended (turned on, who is still out); null = not turned on, or ended. */ item: FinishItem | null;
-  ended: boolean; compWaits: boolean; busy: string | null; onTurnOn: () => void; onEnd: (item: FinishItem) => void; onChanged: () => void; onReopened: () => void; onClose: () => void;
+  /** This round on the server's timeline: what stands, and which step (Turn On, End, Reopen) can be pressed and why not. Null = not read yet. */ flow: FlowRound | null;
+  busy: string | null; onTurnOn: () => void; onEnd: () => void; onReopen: () => void; onChanged: () => void; onClose: () => void;
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -168,8 +204,6 @@ function RoundControlPage({ tripId, trip, round, slot, values, basis, members, c
   const [player, setPlayer] = useState<Member | null>(null);
   const [attesters, setAttesters] = useState(false);
   const [mode, setMode] = useState<ScoringMode | null>(null);
-  const [reopening, setReopening] = useState(false);
-  const [note, setNote] = useState("");
   const path = `/api/golf-trips/${encodeURIComponent(tripId)}`;
   const loadScoring = () => void apiRaw<{ ok?: boolean; scoring?: TripRoundScoring }>(`${path}/scoring?round=${round.number}`).then((r) => {
     setScoring(r.status === 200 && r.body?.scoring ? r.body.scoring : "none");
@@ -183,17 +217,20 @@ function RoundControlPage({ tripId, trip, round, slot, values, basis, members, c
     return () => { live = false; };
   }, [path, round.number]);
   const loaded = scoring !== "loading" && scoring !== "none" ? scoring : null;
-  const reopen = async () => {
-    setReopening(true); setNote("");
-    const problem = await reopenRound(tripId, round.key);
-    setReopening(false);
-    if (problem) setNote(problem); else { setNote(`Round ${round.number} is open again. Fix what you need, then end it again here.`); onReopened(); }
-  };
-  const done = ended && !item;
-  const on = !!item || (!!loaded?.turnedOnAt && !ended);
+  const done = !!flow?.ended;
+  const on = !!flow?.turnedOn && !done;
+  const out = flow?.players.filter((p) => p.state !== "submitted").map((p) => p.name) ?? [];
   const status = loaded?.delay ? `Play suspended: ${delayLabel(loaded.delay)}`
     : done ? "Ended. Its results are locked."
-    : item ? (item.waiting.length ? `Live. Still out: ${item.waiting.join(", ")}.` : "All cards are in.") : "";
+    : on && flow?.players.length ? (out.length ? `Live. Still out: ${out.join(", ")}.` : "All cards are in.") : "";
+  // The round's next step, from the server's timeline: Turn On, then End Round, then Reopen Round. Not ready = grey, and
+  // a tap says what to press first.
+  const shown = (step: Step | undefined) => !!step && (step.allowed || !!step.why);
+  const next: { label: string; step: Step; key: string; go: () => void; glass?: boolean } | null = !flow ? null
+    : shown(flow.turnOn) ? { label: `Turn On Round ${round.number}`, step: flow.turnOn, key: `on${round.number}`, go: onTurnOn }
+    : shown(flow.end) ? { label: `End Round ${round.number}`, step: flow.end, key: `end${round.number}`, go: onEnd }
+    : shown(flow.reopen) ? { label: "Reopen Round", step: flow.reopen, key: `reopen${round.number}`, go: onReopen, glass: true }
+    : null;
   // The Round Preview's Marking For card (owner 2027-01-01): on an Attesting round players see who they keep score for on
   // Start Round, so the preview shows it too. Once the pairs are made and I'm playing, it is my real one; before that a stand-in.
   const attestingRound = loaded ? loaded.attestationRequired !== false && mode !== "scorekeeper" && mode !== "individual" : mode === "attesting";
@@ -204,16 +241,13 @@ function RoundControlPage({ tripId, trip, round, slot, values, basis, members, c
   // The round's next step, and its settings wheel beside it.
   const controls = <View style={styles.controlArea}>
     <View style={styles.controlRow}>
-      <View style={[styles.flex, !done && !item && !on && compWaits && styles.dim]}>
-        {done ? <Button label="Reopen Round" variant="glass" disabled={reopening || !!busy} loading={reopening} onPress={() => void reopen()} />
-          : item ? <Button label={`End Round ${round.number}`} disabled={!!busy} loading={busy === `end${round.number}`} onPress={() => onEnd(item)} />
-          : on ? <Button label={`Round ${round.number} Is On`} disabled onPress={() => {}} />
-          : <Button label={`Turn On Round ${round.number}`} disabled={!!busy} loading={busy === `on${round.number}`} onPress={() => (compWaits ? showToast("Start the Trip Comp first") : onTurnOn())} />}
+      <View style={[styles.flex, !!next && !next.step.allowed && styles.dim]}>
+        {next ? <Button label={next.label} variant={next.glass ? "glass" : "primary"} loading={busy === next.key} onPress={() => { if (busy) return; if (next.step.allowed) next.go(); else if (next.step.why) showToast(next.step.why); }} />
+          : <Button label={done ? `Round ${round.number} Is Ended` : on ? `Round ${round.number} Is On` : `Round ${round.number}`} disabled onPress={() => {}} />}
       </View>
       <LiveRoundSettings tripId={tripId} round={round.number} delay={loaded?.delay ?? null} started={on} onChanged={() => { loadScoring(); onChanged(); }} />
     </View>
     {!!status && <Text style={styles.statusLine}>{status}</Text>}
-    {!!note && <Text style={styles.muted} accessibilityLiveRegion="polite">{note}</Text>}
   </View>;
   const tabs: RoundTab[] = [
     { id: "tees", label: "Tee Times" },
@@ -478,6 +512,12 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   pressed: { opacity: 0.8 },
   muted: { fontFamily: fonts.regular, fontSize: 15, color: colors.wizardMuted },
   compBox: { gap: 8, paddingBottom: 12 },
+  timeline: { gap: 14 },
+  day: { gap: 10 },
+  dayTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
+  dayLine: { height: StyleSheet.hairlineWidth, backgroundColor: colors.wizardLine, marginTop: -4 },
+  endedRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  whoButton: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
   tabBody: { paddingHorizontal: gutter, paddingTop: 12, gap: 12 },
   controlArea: { marginHorizontal: gutter, marginTop: 12, gap: 8 },
   attesting: { alignSelf: "stretch", marginHorizontal: gutter, marginTop: 8, paddingTop: 12, gap: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.wizardLine },

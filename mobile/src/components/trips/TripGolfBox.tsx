@@ -23,8 +23,8 @@ import type { TeamPaint } from "./teamPaint.ts";
  * Never "·" between pieces (owner rule).
  */
 export function TripGolfBox({ box, paint, startRound, startReady, onStartRound, scoringRound, onOpenScoring, onOpenMatch, now, suspended = null, gear = null }: {
-  /** The organizer's own row (owner 2026-12-31), under Start Round: Turn On / End for each round today and the small
-   *  settings wheel (LiveRoundSettings). Start Round keeps its own full row: that one is for playing. */ gear?: ReactNode;
+  /** The organizer's own row (owner 2027-01-01), under Start Round: one button that opens Trip Settings → Trip Control,
+   *  where the trip is run. Start Round keeps its own full row: that one is for playing. */ gear?: ReactNode;
   box: GolfBox; paint?: [TeamPaint, TeamPaint];
   /** Play suspended (Round Moments Step 5a): "Rain delay" etc.; shown in the note line under the button. */ suspended?: string | null;
   /** A simulator's clock ("YYYY-MM-DDTHH:mm"): the countdown uses it instead of the phone's. */ now?: string;
