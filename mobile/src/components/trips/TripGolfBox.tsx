@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { SymbolView, type SFSymbol } from "expo-symbols";
 import { Text } from "~/components/Text.tsx";
 import { LinearGradient } from "expo-linear-gradient";
 import { golfBoxDateLabel, type GolfBox, type GolfBoxSection } from "@/lib/platform/golfBox";
@@ -22,7 +23,8 @@ import type { TeamPaint } from "./teamPaint.ts";
  * Never "·" between pieces (owner rule).
  */
 export function TripGolfBox({ box, paint, startRound, startReady, onStartRound, scoringRound, onOpenScoring, onOpenMatch, now, suspended = null, gear = null }: {
-  /** The organizer's Live Round settings gear (owner 2026-12-20), top right. */ gear?: ReactNode;
+  /** The organizer's own row (owner 2026-12-31), under Start Round: Turn On / End for each round today and the small
+   *  settings wheel (LiveRoundSettings). Start Round keeps its own full row: that one is for playing. */ gear?: ReactNode;
   box: GolfBox; paint?: [TeamPaint, TeamPaint];
   /** Play suspended (Round Moments Step 5a): "Rain delay" etc.; shown in the note line under the button. */ suspended?: string | null;
   /** A simulator's clock ("YYYY-MM-DDTHH:mm"): the countdown uses it instead of the phone's. */ now?: string;
@@ -57,7 +59,6 @@ export function TripGolfBox({ box, paint, startRound, startReady, onStartRound, 
           {/* Owner 2026-12-29: every word shows in this box; nothing is cut off with "...", long text wraps. */}
           <Text style={styles.course}>{courseDisplayName(box.course)}</Text>
         </View>
-        {gear}
         {/* The tee time is always up here (owner 2026-12-29; it sat inside the match from 2026-12-20). */}
         {/* No tee time yet on a round still days out: its date instead of "TBD" (owner 2026-12-24). */}
         {(!box.teeTime && box.state === "next" && box.date ? <View style={styles.teeSide}>
@@ -76,7 +77,7 @@ export function TripGolfBox({ box, paint, startRound, startReady, onStartRound, 
         <View style={i === 0 ? styles.underTitle : styles.line} />
         <Section section={section} onOpenMatch={box.round ? (index) => onOpenMatch(box.round!, index) : undefined} />
       </View>)}
-      {<StartRow box={box} startRound={startRound} startReady={startReady} onStartRound={onStartRound} scoringRound={scoringRound} onOpenScoring={onOpenScoring} suspended={suspended} />}
+      {<StartRow gear={gear} box={box} startRound={startRound} startReady={startReady} onStartRound={onStartRound} scoringRound={scoringRound} onOpenScoring={onOpenScoring} suspended={suspended} />}
     </LiftedBox>
   );
 }
@@ -155,25 +156,28 @@ function DraftCountdown({ target }: { target: number }) {
  * shade at the bottom, a thin bright top edge and a soft shadow under it; pressing pushes it down a little. Off = the
  * same gold, faded (waiting for the organizer).
  */
-function GoldButton({ label, onPress, accessibilityLabel }: { label: string; onPress?: () => void; accessibilityLabel?: string }) {
-  const styles = useTripColors() === defaultColors ? defaultStyles : modStyles;
-  const off = !onPress;
+export function GoldButton({ label, onPress, accessibilityLabel, icon, busy = false }: { label: string; onPress?: () => void; accessibilityLabel?: string;
+  /** Draws this symbol in place of the words (the organizer's small settings button; `label` is then what it's called). */ icon?: SFSymbol; /** A spinner in place of the symbol / words; can't be pressed. */ busy?: boolean }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const off = !onPress || busy;
   const face = (pressed: boolean) => <View style={[styles.buttonFace, off && styles.buttonOff]}>
     <LinearGradient pointerEvents="none" colors={["rgba(255,255,255,0.42)", "rgba(255,255,255,0.08)", "rgba(0,0,0,0)", "rgba(0,0,0,0.22)"]} locations={[0, 0.45, 0.55, 1]} style={StyleSheet.absoluteFill} />
     <View pointerEvents="none" style={styles.buttonEdge} />
-    <Text style={[styles.buttonText, pressed && { opacity: 0.9 }]}>{label}</Text>
+    {busy ? <ActivityIndicator color={colors.page} /> : icon ? <SymbolView name={icon} size={20} tintColor={colors.page} /> : <Text style={[styles.buttonText, pressed && { opacity: 0.9 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{label}</Text>}
   </View>;
-  if (off) return <View accessibilityRole="button" accessibilityState={{ disabled: true }} accessibilityLabel={accessibilityLabel ?? label} style={[styles.button, styles.buttonShadowOff]}>{face(false)}</View>;
-  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} onPress={onPress}
+  if (off && !busy) return <View accessibilityRole="button" accessibilityState={{ disabled: true }} accessibilityLabel={accessibilityLabel ?? label} style={[styles.button, styles.buttonShadowOff]}>{face(false)}</View>;
+  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} accessibilityState={{ busy }} disabled={busy} onPress={onPress}
     style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}>{({ pressed }) => face(pressed)}</Pressable>;
 }
 
-function StartRow({ box, startRound, startReady, onStartRound, scoringRound, onOpenScoring, suspended }: { box: GolfBox; startRound: number | null; startReady: boolean; onStartRound?: () => void; scoringRound: number | null; onOpenScoring?: () => void; suspended: string | null }) {
+function StartRow({ box, startRound, startReady, onStartRound, scoringRound, onOpenScoring, suspended, gear }: { gear?: ReactNode; box: GolfBox; startRound: number | null; startReady: boolean; onStartRound?: () => void; scoringRound: number | null; onOpenScoring?: () => void; suspended: string | null }) {
   const styles = useTripColors() === defaultColors ? defaultStyles : modStyles;
   // A button, and a note line under it only when there is something to say (owner 2026-12-31: no empty room under the
   // button; it used to keep that line's space even when empty so the box never changed height).
   // Play suspended (Step 5a) takes the note line on round day, in gold.
-  const row = (button: ReactNode, note = "") => <><View style={styles.line} />{button}
+  // The organizer's row sits under it (owner 2026-12-31): running the rounds is kept apart from playing one.
+  const row = (button: ReactNode, note = "") => <><View style={styles.line} />{button}{gear ? <View style={styles.organizerRow}>{gear}</View> : null}
     {suspended && box.state === "today" ? <Text style={[styles.waiting, styles.suspended]} accessibilityLiveRegion="polite">{`Play suspended: ${suspended}`}</Text>
       : box.note ? <Text style={[styles.waiting, styles.suspended]} accessibilityLiveRegion="polite">{box.note}</Text>
       : note ? <Text style={styles.waiting}>{note}</Text> : null}</>;
@@ -217,12 +221,13 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   // Gold with depth (owner 2026-12-16): see GoldButton.
   // Outside = the shadow (iOS drops shadows on clipped views); inside (buttonFace) = the gold, clipped to the pill.
   button: { borderRadius: radius.pill, backgroundColor: colors.tripGold, shadowColor: colors.black, shadowOpacity: 0.45, shadowRadius: 6, shadowOffset: { width: 0, height: 4 }, elevation: 5 },
-  buttonFace: { minHeight: minTap, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, overflow: "hidden", backgroundColor: colors.tripGold,
+  buttonFace: { minHeight: minTap, paddingHorizontal: 8, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, overflow: "hidden", backgroundColor: colors.tripGold,
     borderWidth: StyleSheet.hairlineWidth * 2, borderColor: withAlpha(colors.black, 0.28) },
   buttonPressed: { transform: [{ translateY: 2 }], shadowOpacity: 0.25, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
   buttonEdge: { position: "absolute", top: 1, left: 14, right: 14, height: StyleSheet.hairlineWidth * 2, borderRadius: 1, backgroundColor: withAlpha(colors.white, 0.65) },
   buttonText: { fontFamily: fonts.bold, fontSize: BOX_TEXT, color: colors.page, textShadowColor: withAlpha(colors.white, 0.35), textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 0 },
   buttonOff: { opacity: 0.45 },
+  organizerRow: { marginTop: 10 },
   buttonShadowOff: { backgroundColor: "transparent", shadowOpacity: 0.15, elevation: 0 },
   waiting: { marginTop: 8, textAlign: "center", fontFamily: fonts.regular, fontSize: BOX_TEXT, color: colors.tripLabel },
   suspended: { fontFamily: fonts.bold, color: colors.tripGold },

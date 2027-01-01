@@ -54,6 +54,8 @@ type Props = { values: Record<string, unknown>; write: Write; basis: SetupBasis;
   scoring?: TripRoundScoring | null;
   /** Reload the trip after the organizer starts a group. */
   onReload?: () => void;
+  /** Why the last save was refused, in the server's words (the round screen shows it). */
+  saveProblem?: () => string | null;
   /** Golf Schedule: a round's Comp tab → Competition Settings (organizer). */
   onCompSettings?: () => void;
   /** Several settings in one save (the round screen). */
@@ -1217,7 +1219,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   createBoxText: { fontFamily: fonts.bold, fontSize: 15, color: colors.page },
   sheetRow: { minHeight: minTap, justifyContent: "center", paddingHorizontal: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.boardBorderSoft },
 });/** Organizer Golf Schedule: search added courses, add a round, and open a saved round to edit it. */
-export function ScheduleCompetition({ values, saveWith, basis, trip, readOnly, scoring, onReload, onCompSettings }: Props) {
+export function ScheduleCompetition({ values, saveWith, basis, trip, readOnly, scoring, onReload, onCompSettings, saveProblem }: Props) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const view = tripSchedule(values, basis);
@@ -1238,7 +1240,7 @@ export function ScheduleCompetition({ values, saveWith, basis, trip, readOnly, s
       <Pressable accessibilityRole="button" accessibilityLabel="Search courses to add a round" onPress={() => setAdding(true)}>
         <View pointerEvents="none"><SearchBar value="" onChange={() => {}} placeholder="Search courses" /></View>
       </Pressable>}
-    {(adding || editing) && saveWith && <TripRoundScreen onCompSettings={onCompSettings} groupNames={editing ? savedGroupNames(editing.key) : undefined} rundownFor={(round: number) => rundownFor(trip, values, basis, round)} key={editing?.key ?? "new-round"} tripId={trip.trip.id} tripInfo={{ name: trip.trip.name, destination: trip.trip.destination ?? null, startDate: trip.trip.start_date, endDate: trip.trip.end_date }} slot={editing} values={values} basis={basis} writeMany={(patch) => saveWith(() => patch)} saveWith={saveWith}
+    {(adding || editing) && saveWith && <TripRoundScreen saveProblem={saveProblem} onCompSettings={onCompSettings} groupNames={editing ? savedGroupNames(editing.key) : undefined} rundownFor={(round: number) => rundownFor(trip, values, basis, round)} key={editing?.key ?? "new-round"} tripId={trip.trip.id} tripInfo={{ name: trip.trip.name, destination: trip.trip.destination ?? null, startDate: trip.trip.start_date, endDate: trip.trip.end_date }} slot={editing} values={values} basis={basis} writeMany={(patch) => saveWith(() => patch)} saveWith={saveWith}
       competitive={competitive} players={total} scoring={scoring ?? null} onClose={() => { setAdding(false); setEditing(null); }} onSaved={() => { setAdding(false); setEditing(null); onReload?.(); }} />}
     {!matching.length && <Text style={styles.muted}>No golf rounds scheduled yet. Search for a course to add one.</Text>}
     {/* Owner 2026-12-31: the rounds are one box with a row each, the same list as Trip Settings → Scorecards. Tap one to edit it. */}

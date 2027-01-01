@@ -64,7 +64,8 @@ const timeLabel = (t: string) => { const [h, m] = t.split(":").map(Number); retu
 const NAME_LINE = 44;
 const bump = (t: string) => { const [h, m] = t.split(":").map(Number); const total = (h * 60 + m + 10) % (24 * 60); return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`; };
 
-export function TripRoundScreen({ tripId, slot, values, basis, writeMany, competitive, players, scoring, onClose, onSaved, onEditCompetition, saveWith, tripInfo, rundownFor, groupNames, readOnly = false, onCompSettings }: {
+export function TripRoundScreen({ tripId, slot, values, basis, writeMany, competitive, players, scoring, onClose, onSaved, onEditCompetition, saveWith, tripInfo, rundownFor, groupNames, readOnly = false, onCompSettings, saveProblem }: {
+  /** Why the last save was refused, in the server's words (useTripSetup's lastProblem); null = not reached / unknown. */ saveProblem?: () => string | null;
   /** Organizer: the Comp tab's Competition Settings button (to Trip Settings → Competition). Missing = no button (players). */ onCompSettings?: () => void;
   /** ☰ Golf Schedule for players (owner 2026-12-31): the same page with nothing changeable. */ readOnly?: boolean;
   /** The saved round's groups, each one's player names (owner 2026-12-31); a group nobody is in yet is empty. */ groupNames?: string[][];
@@ -258,7 +259,7 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
     const patch = saveWith ? null : build(values);
     const ok = saveWith ? await saveWith(build) : patch ? await writeMany(patch) : false;
     if (noRoom) { setBusy(null); setProblem("That day already has 2 rounds. Pick another day."); return false; }
-    if (!ok) { setBusy(null); setProblem("Couldn't save the round. Check your connection and try again."); return false; }
+    if (!ok) { setBusy(null); setProblem(saveProblem?.() ?? "Couldn't save the round. Check your connection and try again."); return false; }
 
     // 2. A course with a scorecard: the server already copied its pars with the save above; this only hands it the same
     //    card sooner and never stops the save. A course typed by hand: the pars typed here are the only ones there are.

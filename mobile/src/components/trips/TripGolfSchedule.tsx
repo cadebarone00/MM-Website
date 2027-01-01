@@ -72,7 +72,7 @@ function EditRound({ slot, groupNames, values, basis, trip, scoring, competitive
   slot: ScheduleSlot | null; groupNames?: string[][]; onCompSettings?: () => void; values: Record<string, unknown>; basis: SetupBasis; trip: SavedGolfTrip; scoring: TripRoundScoring | null; competitive: boolean; players: number; onClose: () => void; onSaved: () => void;
 }) {
   const setup = useTripSetup(trip.trip.id, values);
-  return <TripRoundScreen tripId={trip.trip.id} slot={slot} groupNames={groupNames} rundownFor={(round: number) => rundownFor(trip, setup.values, basis, round)} values={setup.values} basis={basis} writeMany={(patch) => setup.saveWith(() => patch)} saveWith={setup.saveWith}
+  return <TripRoundScreen tripId={trip.trip.id} slot={slot} groupNames={groupNames} rundownFor={(round: number) => rundownFor(trip, setup.values, basis, round)} values={setup.values} basis={basis} writeMany={(patch) => setup.saveWith(() => patch)} saveWith={setup.saveWith} saveProblem={setup.lastProblem}
     tripInfo={{ name: trip.trip.name, destination: trip.trip.destination ?? null, startDate: trip.trip.start_date, endDate: trip.trip.end_date }}
     competitive={competitive} players={players} scoring={scoring} onClose={onClose} onSaved={onSaved} onCompSettings={onCompSettings} />;
 }

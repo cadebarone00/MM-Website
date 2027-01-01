@@ -15497,3 +15497,27 @@ Built after the Finish Round work above, in this order.
 **Round → Comp tab: Competition Settings button, same day (owner 2026-12-31, built, not phone-checked):** the "This trip has no competition. Turn one on in Trip Settings → Competition." line is gone. Organizers get a **Competition Settings** glass button at the top of the Comp tab, which opens Trip Settings on its Competition tab (asks first if the round has unsaved changes). Players never see it. Under it: "No comp selected" when the trip has no competition, otherwise the round's competition as before. Side Games stay below. Co-organizers don't get the button, because Trip Settings → Competition is organizer-only today.
 
 **Changed again, same day (owner 2026-12-31, built, not phone-checked) — Golf Schedule works the same in both spots:** for organizers and co-organizers, ☰ Golf Schedule is no longer read-only. Tapping a round opens the editable round setup, exactly like Trip Settings → Golf Schedule; the read-only round page's Edit button is removed. Players still get the read-only round page. The Add Round pill stays in ☰; Trip Settings keeps its Search courses bar. The Comp tab's button reads "Competition Settings ›" and sits right-aligned.
+
+## Trip Home → Balata Live → View opens the in-app Balata Live (owner 2026-12-31) — BUILT, uncommitted, not phone-checked
+
+**Side:** App (`trips/[id].tsx`, `TripHome.tsx`). View on the Balata Live box (under My Performance) used to switch to the Golf tab. It now opens this trip's in-app Balata Live: the same watch screen people who are not on the trip get (`/live/<code>`: the 16:9 TV box with full screen, then the Board and Stats). Back returns to the trip. A Private trip has no live site, so View still opens the Golf tab there. "See results" and the My Day taps still go to the Golf tab.
+
+**Trip Settings: "Saved" moves into the pill (owner 2026-12-31, built, not phone-checked):** the small centered "Saved" line under the header is gone. The top-right pill reads **Saved**, greyed out, when there is nothing to save, **Save** in gold once something changes, and **Saving…** while it saves. The "Unsaved changes" line and red error messages still show under the header.
+
+**Same day, watch screen layout (built):** the TV box runs edge to edge with square corners. The event's name moved under it, centered, with this year's edition under that (trips; the watch reply now carries `editionName`, so it shows once the website is deployed). The "Round N at Course" line is gone. The top bar keeps Back, the red LIVE box, Follow and Share.
+
+**Full screen fix (owner 2026-12-31: "blurry and static, can't press the exit button"), built, not phone-checked:** the app used to turn the web view itself a quarter turn. Now the web view stays upright and fills the screen, and the TV page turns its own board (`/balata-live/<code>/tv?embed=1&turn=1`, `app/balata-live/[code]/tv/page.tsx`). The X is a plain, larger button on top of it, bottom right of the phone (the board's top right). Needs the website deployed before the app change is used, or full screen shows the board upright and squeezed.
+
+## A round that has not started can change its date (owner 2026-12-31) — APPROVED ("yes write it"); SQL WRITTEN, NOT RUN in production; app part built, not phone-checked
+
+**Side:** Server (database) + App.
+
+**What was wrong:** changing a round's date failed with "Couldn't save the round. Check your connection." The database (`save_golf_trip_setup`) froze the date of any round that had playing groups, and playing groups are made by themselves as soon as a round is saved for today. So a brand-new round could never move to another day.
+
+**What changes**
+- `supabase/golf_trip_setup_move_unstarted_rounds.sql` (replaces `save_golf_trip_setup`, everything else copied unchanged): a round is only fixed once it has **started** = it has playing groups and the organizer turned it on, or a group pressed Start, or a score is in, or a card is submitted. When a round that has not started moves, its not-started playing groups are deleted (no scores in them) and made again when the round next opens. Started rounds are as protected as before. Undo: re-run `golf_trip_co_organizer_schedule.sql`.
+- App: when a round save is refused, the round page shows the server's own reason instead of "check your connection" (`useTripSetup` `lastProblem` → `TripRoundScreen` `saveProblem`).
+
+**Not changed:** "This trip has scoring groups. Its dates cannot be changed." (the trip's own arrival / departure dates) stays as it is.
+
+**Done looks like:** on a test trip, a round saved for today can be moved to another day and its tee time changed in one Save; a round where a group pressed Start still refuses, with the real reason on screen. The SQL has not been run against a database yet; the first run in production is the test.

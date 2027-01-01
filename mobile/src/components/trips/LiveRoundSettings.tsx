@@ -1,11 +1,12 @@
 import { useState } from "react";
 import * as Crypto from "expo-crypto";
-import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet } from "react-native";
+import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, View } from "react-native";
 import { SymbolView } from "expo-symbols";
 import { delayLabel, type RoundDelay } from "@/lib/platform/tripScoring";
 import { apiRaw } from "~/lib/api.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { showToast } from "~/components/Toast.tsx";
+import { GoldButton } from "./TripGolfBox.tsx";
 import { finishButtonLabel, finishRound, finishWarning, type FinishItem } from "~/lib/finishRound.ts";
 
 /**
@@ -15,7 +16,11 @@ import { finishButtonLabel, finishRound, finishWarning, type FinishItem } from "
  * round becomes official, any card still out closes as it stands; or Don't count it / Cancel) and Restart
  * round (Restart the round / Delete completely, each with "Are you sure?"). Tee times don't move; scores can still go in.
  */
-export function LiveRoundSettings({ tripId, round, delay, onChanged, slotKey = null, onOpenSchedule, started = true, turnOnNext = null, finish = null }: {
+export function LiveRoundSettings({ tripId, round, delay, onChanged, slotKey = null, onOpenSchedule, started = true, turnOnNext = null, finish = null, button = false, today = [] }: {
+  /** Drawn as the organizer's own row in Home's golf box, under Start Round (owner 2026-12-31), not the bare gear: one
+   *  button per round today ("Turn On Round n", then "End Round n" once it is on) and the small settings wheel beside them. */ button?: boolean;
+  /** Today's rounds the organizer still runs (a finished one is left out), in round order. `on` = turned on; `finish` =
+   *  what ending it finishes and whose card is still out (null while that isn't known yet: End waits). */ today?: RoundControl[];
   tripId: string; round: number; delay: RoundDelay | null; onChanged: () => void;
   /** This round as it waits for the organizer's Finish Round: what finishing it finishes and whose card is still out. Null = not known yet (the old End Round Early is offered). */ finish?: FinishItem | null;
   /** Two rounds in one day (owner 2026-12-24): today's next round, not turned on yet. The organizer can turn it on while
@@ -50,7 +55,8 @@ export function LiveRoundSettings({ tripId, round, delay, onChanged, slotKey = n
     return false;
   };
   /** One Trip Settings record entry for this round (compRounds / endedEarly), saved on the latest settings. */
-  const setFlag = async (field: "compRounds" | "endedEarly", on: boolean): Promise<boolean> => {
+  const setFlag = async (field: "compRounds" | "endedEarly", on: boolean, forSlot: string | null = slotKey): Promise<boolean> => {
+    const slotKey = forSlot;
     if (!slotKey) return false;
     const path = `/api/golf-trips/${encodeURIComponent(tripId)}/setup`;
     const latest = await apiRaw<{ values?: Record<string, unknown>; revision?: number }>(path);
@@ -67,11 +73,11 @@ export function LiveRoundSettings({ tripId, round, delay, onChanged, slotKey = n
     { text: "Cancel", style: "cancel" },
   ]);
   /** Finish Round (owner 2026-12-31): official from here; a card still out closes as it stands, after a warning naming who. */
-  const finishNow = (item: FinishItem) => Alert.alert(`${finishButtonLabel(item.step)}?`, `${finishWarning(round, item.step, item.waiting)}
+  const finishNow = (item: FinishItem) => Alert.alert(button ? `End Round ${item.roundNumber}?` : `${finishButtonLabel(item.step)}?`, `${finishWarning(item.roundNumber, item.step, item.waiting)}
 
 Don't count it: the round leaves the competition; scores stay for stats.`, [
-    { text: finishButtonLabel(item.step), onPress: () => void (async () => { setBusy("end"); const problem = await finishRound(tripId, item); setBusy(null); if (problem) showToast(problem); onChanged(); })() },
-    { text: "Don't count it", style: "destructive", onPress: () => void (async () => { setBusy("end"); const ok = await setFlag("compRounds", false); setBusy(null); if (ok) onChanged(); })() },
+    { text: finishButtonLabel(item.step), onPress: () => void (async () => { setBusy(`end${item.roundNumber}`); const problem = await finishRound(tripId, item); setBusy(null); if (problem) showToast(problem); onChanged(); })() },
+    { text: "Don't count it", style: "destructive", onPress: () => void (async () => { setBusy(`end${item.roundNumber}`); const ok = await setFlag("compRounds", false, item.slotKey); setBusy(null); if (ok) onChanged(); })() },
     { text: "Cancel", style: "cancel" },
   ]);
   const restart = () => Alert.alert(`Restart Round ${round}?`, "Restart the round: scores are cleared and it goes back to not live (tee times and settings stay).\n\nDelete completely: cleared, then removed from the schedule.", [
@@ -87,7 +93,7 @@ Don't count it: the round leaves the competition; scores stay for stats.`, [
   ]);
 
   const turnOn = async (next: number) => {
-    setBusy("turnOn");
+    setBusy(`on${next}`);
     const reply = await apiRaw<{ ok?: boolean; error?: string }>(`/api/golf-trips/${encodeURIComponent(tripId)}/scoring/start`, { method: "POST", body: { roundNumber: next, turnOn: true } });
     setBusy(null);
     if (reply.status >= 200 && reply.status < 300 && reply.body?.ok) { showToast(`Round ${next} is on`); onChanged(); }
@@ -100,15 +106,40 @@ Don't count it: the round leaves the competition; scores stay for stats.`, [
       { text: "Frost Delay", onPress: () => void send({ kind: "frost" }) },
       { text: "Other Delay", onPress: other },
     ]),
-    ...(turnOnNext ? [{ text: `Turn On Round ${turnOnNext}`, onPress: () => void turnOn(turnOnNext) }] : []),
-    ...(started && finish ? [{ text: finishButtonLabel(finish.step), onPress: () => finishNow(finish) }] : started && slotKey ? [{ text: "End Round Early", onPress: endEarly }] : []),
+    // In the golf box the rounds have their own Turn On / End buttons beside this wheel (owner 2026-12-31), so the
+    // pop-up is only delays and Restart there.
+    ...(!button && turnOnNext ? [{ text: `Turn On Round ${turnOnNext}`, onPress: () => void turnOn(turnOnNext) }] : []),
+    ...(button ? [] : started && finish ? [{ text: finishButtonLabel(finish.step), onPress: () => finishNow(finish) }] : started && slotKey ? [{ text: "End Round Early", onPress: endEarly }] : []),
     ...(started ? [{ text: "Restart Round", style: "destructive" as const, onPress: restart }] : []),
     { text: "Cancel", style: "cancel" as const },
   ]);
 
+  if (button) {
+    const wheel = <GoldButton label={`Round ${round} settings`} icon="gearshape.fill" busy={busy === "delay" || busy === "restart"} onPress={busy ? undefined : open} />;
+    return <View style={styles.row}>
+      <View style={styles.rowMain}>
+        {today.map((r) => <View key={r.number} style={styles.rowButton}>
+          {r.on
+            ? <GoldButton label={`End Round ${r.number}`} busy={busy === `end${r.number}`} onPress={r.finish && !busy ? () => finishNow(r.finish!) : undefined} />
+            : <GoldButton label={`Turn On Round ${r.number}`} busy={busy === `on${r.number}`} onPress={busy ? undefined : () => void turnOn(r.number)} />}
+        </View>)}
+      </View>
+      <View style={styles.rowSide}>{wheel}</View>
+    </View>;
+  }
   return <Pressable accessibilityRole="button" accessibilityLabel={`Round ${round} settings`} accessibilityState={{ busy: !!busy }} disabled={!!busy} onPress={open} hitSlop={8} style={styles.gear}>
     {busy ? <ActivityIndicator color={colors.tripGold} /> : <SymbolView name="gearshape.fill" size={20} tintColor={colors.tripGold} />}
   </Pressable>;
 }
 
-const styles = StyleSheet.create({ gear: { width: 36, height: 36, alignItems: "center", justifyContent: "center" } });
+/** One of today's rounds in the organizer's row. */
+export type RoundControl = { number: number; on: boolean; finish: FinishItem | null };
+
+const styles = StyleSheet.create({
+  gear: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
+  // The organizer's row: the round buttons share four fifths, the settings wheel takes one fifth.
+  row: { flexDirection: "row", alignItems: "center", gap: 10 },
+  rowMain: { flex: 4, flexDirection: "row", gap: 10 },
+  rowButton: { flex: 1 },
+  rowSide: { flex: 1 },
+});

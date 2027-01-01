@@ -18,6 +18,9 @@ export function useTripSetup(tripId: string, initial: Record<string, unknown>, o
   const manual = options.manualSave === true;
   const [values, setValues] = useState<Record<string, unknown>>(initial);
   const [status, setStatus] = useState<{ text: string; failed: boolean } | null>(null);
+  /** Why the last save was refused, in the server's words; null = it saved, or the server was not reached. */
+  const problem = useRef<string | null>(null);
+  const lastProblem = useCallback(() => problem.current, []);
   const [dirty, setDirty] = useState(false);
   const saved = useRef<Record<string, unknown>>(initial);
   const pending = useRef<Record<string, unknown>>({});
@@ -55,6 +58,7 @@ export function useTripSetup(tripId: string, initial: Record<string, unknown>, o
     let ok = false;
     queue.current = queue.current.then(async () => {
       setStatus({ text: "Saving…", failed: false });
+      problem.current = null;
       const latest = await apiRaw<{ values?: Record<string, unknown>; revision?: number; error?: string }>(path);
       if (latest.status !== 200 || !latest.body?.values || !Number.isInteger(latest.body.revision)) {
         setStatus({ text: latest.status === 0 ? "You're offline. Your changes weren't saved." : latest.body?.error ?? "Couldn't load the trip's settings.", failed: true }); return;
@@ -81,6 +85,8 @@ export function useTripSetup(tripId: string, initial: Record<string, unknown>, o
       }
       // Manual save keeps your edits on screen so you can try again; auto save shows the latest.
       if (!manual) setValues(latest.body.values);
+      // The server's own reason (owner 2026-12-31: "a round that has opened for scoring keeps its date" was showing as "check your connection").
+      problem.current = reply.status === 0 ? null : reply.body?.error ?? null;
       setStatus({ text: reply.status === 409 ? "Settings changed on another device. Try saving again." : reply.status === 403 ? reply.body?.error ?? "Only the organizer can change trip settings." : reply.body?.error ?? "Couldn't save your changes.", failed: true });
     });
     return queue.current.then(() => ok);
@@ -131,5 +137,5 @@ export function useTripSetup(tripId: string, initial: Record<string, unknown>, o
    */
   const saveWith = useCallback((build: (latest: Record<string, unknown>) => Record<string, unknown> | null): Promise<boolean> => send(build), [send]);
 
-  return { values, write, writeMany, status, dirty, save, discard, saveWith, needsDraftConfirmation, refresh };
+  return { values, write, writeMany, status, dirty, save, discard, saveWith, needsDraftConfirmation, refresh, lastProblem };
 }

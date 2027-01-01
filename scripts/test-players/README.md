@@ -13,3 +13,28 @@ They are real Balata accounts on the live site, so everything (boards, matches, 
 6. **Past rounds (for Predict):** `npx tsx scripts/test-players/rounds.ts` gives each test player without rounds 10 made-up
    ones on "Test Course", played to their handicap. Take them away: add `--delete`.
 7. **Cleanup:** Take Test Players Off This Trip. Delete the accounts for good: `npx tsx scripts/test-players/setup.ts --delete`.
+
+# Full-trip rehearsal
+
+Twelve brand-new testers play the whole Maroon Masters by themselves: sign up, create the trip, join, set the matches,
+play all 8 rounds, finish, and check every result against answers worked out beforehand. Nothing is tapped on a phone:
+the script uses the same server doors the app uses. Spec: `project_specs.md` "Full-trip rehearsal".
+
+**On this computer (safe, repeatable, about 40 minutes):**
+
+1. `npx tsx scripts/test-players/practice.ts` and leave that window open. It builds a practice database from every file
+   in `supabase/` and starts the website against it. Nothing reaches the live site.
+2. In a second window: `npx tsx scripts/test-players/full-trip.ts --practice`
+   (add `--clean` to play it with nobody misbehaving).
+3. Each step prints as it happens. The report is saved in `out/` and its name is printed at the end.
+
+**On the live site (only when the owner says go):**
+
+1. `npx tsx scripts/test-players/full-trip.ts --live` and type YES. It makes 12 tester accounts and one private trip
+   called "ZZ Rehearsal (test)". The real Maroon Masters trip is never touched.
+2. Look at the finished trip on a phone if you like.
+3. `npx tsx scripts/test-players/full-trip.ts --live --cleanup` removes the trip and the 12 accounts.
+
+**The files:** `full-trip.ts` (the run), `fullTripPlan.ts` (the fixed scores and the right answers),
+`maroonMastersSetup.ts` (the real trip's settings, with no people in it), `practice.ts` + `practiceChain.ts` (the
+practice copy), `liveSite.ts` (the live site).

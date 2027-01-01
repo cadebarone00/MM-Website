@@ -106,7 +106,11 @@ async function viewFor(found: { kind: "tournament" | "trip" | "league"; id: stri
   const saved = tripData as SavedGolfTrip | null;
   if (!saved) return { status: "missing" };
   // Photos only where the player shows them publicly (an empty viewer id is nobody's own profile).
-  const [photos, withdrawals] = await Promise.all([withMemberPhotos(saved.members, ""), results ? loadWithdrawals(found.id) : undefined]);
+  // This year's edition name too (owner 2026-12-31: under the trip's name on the in-app watch screen). A database without
+  // trip folders, or a read that fails, just leaves it out.
+  const [photos, withdrawals, edition] = await Promise.all([withMemberPhotos(saved.members, ""), results ? loadWithdrawals(found.id) : undefined,
+    db.from("golf_trips").select("edition_name").eq("id", found.id).maybeSingle()]);
+  const editionName = edition.error ? null : ((edition.data as { edition_name?: string | null } | null)?.edition_name ?? "").trim() || null;
   const trip: SavedGolfTrip = { ...saved, members: withWithdrawnPlaces(photos, withdrawals), ...(withdrawals ? { withdrawals } : {}) };
   // The latest round that has been started or has a score, else the first round (owner 2026-12-30: no clock; the page
   // shows what the scores say). Its saved groups and scores (read only, nothing is created).
@@ -122,7 +126,7 @@ async function viewFor(found: { kind: "tournament" | "trip" | "league"; id: stri
   const setup = setupForViewer(await loadSavedTripSetup(trip), false);
   const match = results ? watchedResults(trip, setup, scored.filter((s) => s.groups.length > 0), roundNumber, await netInputsFor(trip, setup, scored)) : undefined;
   // The location only rides along for a Public trip (it's in the directory then): TV mode shows it under the name.
-  return { status: "ok", view: { kind: "trip", trip: { ...spectatorTrip(trip, scoring, setup, watchId, match), place: tripLivePlace(saved.trip) } } };
+  return { status: "ok", view: { kind: "trip", trip: { ...spectatorTrip(trip, scoring, setup, watchId, match), place: tripLivePlace(saved.trip), editionName } } };
 }
 
 /** Handicap strokes, only when a round is scored Net or Both. They stay on the server: watchers get the net scores. */

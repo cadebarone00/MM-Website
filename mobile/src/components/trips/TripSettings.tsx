@@ -152,7 +152,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
   const back = () => { setFromTrip(false); setPage("home"); };
   const title = typeof page === "string" ? (page === "home" ? "Trip Settings" : page === "Golf Schedule and Competition" ? "Golf Schedule" : page) : page.later;
   const [draftSwitchConfirmed, setDraftSwitchConfirmed] = useState(false);
-  const editorProps = { values: setup.values, write: setup.write, writeMany: setup.writeMany, saveWith: setup.saveWith, basis, trip, readOnly: !organizer, scoring, onReload: onChanged, onDraftSwitchConfirmed: setDraftSwitchConfirmed };
+  const editorProps = { values: setup.values, write: setup.write, writeMany: setup.writeMany, saveWith: setup.saveWith, saveProblem: setup.lastProblem, basis, trip, readOnly: !organizer, scoring, onReload: onChanged, onDraftSwitchConfirmed: setDraftSwitchConfirmed };
 
   const openCard = (name: string) => {
       if (name === "Trip Tutorials") { clearSeen(TIPS_SEEN_KEY, viewer.profileId, tipsStore); showToast("Tips are back. They'll show the next time you open the trip page."); return; }
@@ -231,10 +231,11 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
     ]);
   };
   const failed = !!detailsError || !!setup.status?.failed;
-  const statusText = detailsError || (setup.status?.failed ? setup.status.text : saving ? "Saving…" : dirty ? "Unsaved changes. Tap Save to keep them." : setup.status?.text ?? "");
+  const statusText = detailsError || (setup.status?.failed ? setup.status.text : saving ? "Saving…" : dirty ? "Unsaved changes. Tap Save to keep them." : "");
   // The same Save as Edit profile (owner 2026-11-30): gold text, dim until something changes.
+  // Owner 2026-12-31: no centered "Saved" line; the pill itself says Saved, greyed out, when there is nothing left to save.
   const saveButton = organizer ? <View style={styles.saveAttentionWrap}>
-    <SaveButton onPress={() => void saveAll()} disabled={!dirty} saving={saving} glass />
+    <SaveButton onPress={() => void saveAll()} disabled={!dirty} saving={saving} label={dirty ? "Save" : "Saved"} glass />
     {failed && <View accessibilityLabel="Settings save needs attention" style={styles.attentionBadge}><Text style={styles.attentionBadgeText}>!</Text></View>}
   </View> : undefined;
 

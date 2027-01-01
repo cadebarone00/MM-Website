@@ -60,8 +60,10 @@ import { localDate } from "@/lib/platform/liveRoundDay";
  * Trip Home (project_specs.md Golf Trips part 2c), drawn from the shared lib/platform/tripHome.ts view: the maroon head
  * (Your trip to … + dates, the Big Board), Balata Live, Players / Teams with the invite link, Competition.
  */
-export function TripHome({ view, invite, setup, basis, playerStats = false, tripStats, onOpenItinerary, onOpenFlights, onSettings, onMatchSettings, onRoom, onOpenLive, startRound = null, startRoundReady = false, onStartRound, scoringRound = null, onOpenScoring, onCompetitionLayout, profileIdOf, roleActionsFor, onEditTeams, suspended = null, liveSettings = null }: {
+export function TripHome({ view, invite, setup, basis, playerStats = false, tripStats, onOpenItinerary, onOpenFlights, onSettings, onMatchSettings, onRoom, onOpenLive, startRound = null, startRoundReady = false, onStartRound, scoringRound = null, onOpenScoring, onCompetitionLayout, profileIdOf, roleActionsFor, onEditTeams, onViewLive, suspended = null, liveSettings = null }: {
   view: TripHomeView;
+  /** Balata Live → View (owner 2026-12-31): opens this trip's in-app Balata Live (the watch screen: TV + Board). Missing = the Golf tab, as before (a Private trip has no live site). */
+  onViewLive?: () => void;
   /** Press-and-hold → the roles that aren't about teams (Co-Organizer, Withdraw). Captains are set in Trip Settings → Team Selection. */
   roleActionsFor?: (name: string) => HoldAction[];
   /** Organizer / co-organizers (owner 2026-12-31): Home's Teams is read-only; Edit opens Trip Settings → Team Selection, where teams are worked on. */
@@ -117,7 +119,7 @@ export function TripHome({ view, invite, setup, basis, playerStats = false, trip
           <Button label="See results" variant="glass" onPress={onOpenLive} /></View>
           : <View style={{ gap: 10 }}><TripGolfBox box={view.golf} paint={teamPaint(setup)} startRound={startRound} startReady={startRoundReady} onStartRound={onStartRound}
         scoringRound={scoringRound} onOpenScoring={onOpenScoring} onOpenMatch={(round, matchIndex) => setMatchOpen({ round, matchIndex })} suspended={suspended} gear={liveSettings} /></View>} score={null} mine={mine} onOpenMine={openMine} highlights={view.highlights} mom={view.mom} slides={view.slides} paint={teamPaint(setup)} startRound={startRoundReady ? startRound : null} onStartRound={onStartRound}
-        onOpen={(slide) => slide.opens === "flights" ? onOpenFlights() : onOpenItinerary()} live={{ path: view.livePath, tripName: view.tripName, onView: onOpenLive, tripId: invite.tripId }} />
+        onOpen={(slide) => slide.opens === "flights" ? onOpenFlights() : onOpenItinerary()} live={{ path: view.livePath, tripName: view.tripName, onView: onViewLive ?? onOpenLive, tripId: invite.tripId }} />
       {view.drafts && <TripHomeDrafts drafts={view.drafts} hasTeams={!!view.roster.teams} isOrganizer={view.runsTrip} onSettings={onSettings} onMatchSettings={onMatchSettings} onRoom={onRoom}
         onGroup={invite.tripId ? () => setGrouping(true) : undefined} />}
       {grouping && invite.tripId && view.drafts?.match && <MatchGroupsSheet tripId={invite.tripId} onClose={() => setGrouping(false)}
@@ -533,7 +535,7 @@ export function LiveCard({ path, tripName, onView }: { path: string | null; trip
     <GoldBox style={styles.liveCard} accessibilityLabel="Balata Live invite">
       <View style={styles.liveTop}>
         <Text style={styles.liveTitle}>Balata Live</Text>
-        {/* View stays in the app: the live leaderboard, matches and stats are the Golf tab. Share sends the web link for people without the app. */}
+        {/* View stays in the app: it opens the trip's in-app Balata Live (TV + Board). Share sends the web link for people without the app. */}
         <Pressable accessibilityRole="button" accessibilityLabel="View Balata Live" onPress={onView} hitSlop={6} style={({ pressed }) => [styles.livePill, glass && styles.glassClear, pressed && { opacity: 0.8 }]}>
           <GlassBacking radius={999} />
           <Text style={styles.liveView}>View</Text>
