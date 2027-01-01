@@ -6,7 +6,8 @@
 export type Person = string;
 export type Side = 0 | 1;
 
-export interface RecHole { n: number; par: number | null; strokes: number | null; putts: number | null; fairway: "left" | "center" | "right" | "miss" | null; gir: boolean | null }
+/** The Stats truth's hole (lib/platform/stats/types.ts): Records and stats count the very same shape. */
+export type RecHole = import("../stats/types.ts").StatHole;
 /** A player's own-ball card. `holes` are in the order played (a shotgun start begins elsewhere). */
 export interface RecCard { id: string; trip: string; round: number; who: Person; course: string; courseKey: string; size: 9 | 18; holes: RecHole[];
   /** Whole handicap strokes for the round; null when the trip saved none. */ handicap: number | null }
@@ -25,4 +26,4 @@ export interface RecTrip { id: string; name: string; year: number; start: string
   names: Record<Person, string> }
 
 /** A number a fix rule changed, or a card left out; for the owner's report. */
-export interface Fix { trip: string; round: number; who: string; hole: number | null; rule: "score-beats-putts" | "website-fills-gap" | "green-from-score" | "left-out"; from: string; to: string }
+export interface Fix { trip: string; round: number; who: string; hole: number | null; rule: "putts-not-possible" | "left-out"; from: string; to: string }

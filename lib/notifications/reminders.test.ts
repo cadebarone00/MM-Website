@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dueDraft, dueSetupChecks, roundSetupGaps, setupGapsText, dueGroupWaiting, dueMatchReminders, dueNightBefore, dueQuiet, dueTeeTimes, isTimeZone, localNow, nightBeforeMinute } from "./reminders.ts";
+import { dueDraft, dueSetupChecks, netRoundsToCheck, roundSetupGaps, setupGapsText, dueGroupWaiting, dueMatchReminders, dueNightBefore, dueQuiet, dueTeeTimes, isTimeZone, localNow, nightBeforeMinute } from "./reminders.ts";
 
 const basis = { startDate: "2027-04-22", endDate: "2027-04-24", rounds: [
   { roundNumber: 1, dayNumber: 1, playDate: "2027-04-22", courseName: "Pinehurst No. 2" },
@@ -163,6 +163,20 @@ test("setup checks: the night before (6-8 pm) and about an hour before the first
   const ready = { ...gappy, teePlayers: { "0-0": { 0: [0, 1, 3, 4] } } };
   assert.deepEqual(at("2027-04-22T07:30", ready), [], "all set: nothing");
   assert.equal(at("2027-04-22T07:05", { dayCount: 3 })[0].when, "soon", "no tee time: 7 AM that day");
+});
+
+test("net setup: only net rounds in a check window are looked at, and their gaps join the same message (owner 2026-12-30)", () => {
+  const net = { dayCount: 3, teeTimes: { "0-0": ["08:30", "08:40"] }, teePlayers: { "0-0": { 0: [0, 1], 1: [3, 4] } }, compFormats: { "0-0": { scoring: "Net" } } };
+  assert.deepEqual(netRoundsToCheck(net, basis, "2027-04-21T18:05"), [1], "the night before, first run");
+  assert.deepEqual(netRoundsToCheck(net, basis, "2027-04-21T19:30"), [], "later in the evening window: already sent");
+  assert.deepEqual(netRoundsToCheck(net, basis, "2027-04-22T07:35"), [1], "about an hour before the first tee time");
+  assert.deepEqual(netRoundsToCheck(net, basis, "2027-04-22T12:00"), [], "outside the windows");
+  assert.deepEqual(netRoundsToCheck({ ...net, compFormats: { "0-0": { scoring: "Gross" } } }, basis, "2027-04-21T18:05"), [], "a gross round is never looked at");
+  assert.deepEqual(netRoundsToCheck({ ...net, compFormats: {}, skinsOn: true, skinsScoring: "Net" }, basis, "2027-04-21T18:05"), [1], "net skins count");
+  // A round with nothing else missing still warns when the server found net gaps.
+  const due = dueSetupChecks("t", net, basis, members, "2027-04-21T18:05", { 1: ["2 players have no handicap, so they get no strokes"] });
+  assert.deepEqual(due.map((c) => [c.round, c.when, c.gaps]), [[1, "tomorrow", ["2 players have no handicap, so they get no strokes"]]]);
+  assert.deepEqual(dueSetupChecks("t", net, basis, members, "2027-04-21T18:05"), []);
 });
 
 test("setup gaps read as one sentence", () => {

@@ -14,6 +14,7 @@ import { teeTimeLabel } from "@/lib/platform/codeTournaments";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { apiRaw } from "~/lib/api.ts";
+import { reopenRound, tripCompAction } from "~/lib/finishRound.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import type { ScheduleRound } from "./TripGolfSchedule.tsx";
@@ -23,6 +24,8 @@ import type { ScheduleRound } from "./TripGolfSchedule.tsx";
  * One Help/Inbox-style group lists rounds. A round → its tee sheet with a
  * button per player → that player's scorecard and stats for the round. Tap a hole to change it (saved right away and
  * logged; supabase/golf_trip_organizer_score_edits.sql). Holes the organizer changed show a gold dot.
+ * A round the organizer finished (owner 2026-12-31) is locked: Reopen Round here first, fix the score, then finish it
+ * again from the trip's Home.
  */
 type Member = SavedGolfTrip["members"][number];
 type Edited = { golferProfileId: string; hole: number };
@@ -36,21 +39,54 @@ export function TripScorecards({ tripId, values, basis, members, competitive }: 
   let rounds: ScheduleRound[] = [];
   try { rounds = tripTeeSheet(values, basis, accepted.map((m) => m.displayName), competitive); } catch { rounds = []; }
   const [open, setOpen] = useState<ScheduleRound | null>(null);
+  /** Rounds reopened while this page is up (its copy of the settings is from when it opened). */
+  const [reopened, setReopened] = useState<string[]>([]);
+  // Reopen Trip Comp (owner 2026-12-31): an ended competition can be opened again to add a round or fix a result (picks
+  // already paid stay paid). One started by mistake can be un-started while no round has been turned on.
+  const [compUndone, setCompUndone] = useState<"" | "reopened" | "unstarted">("");
+  const [compBusy, setCompBusy] = useState(false);
+  const [compNote, setCompNote] = useState("");
+  const compEnded = values.compEnded === true && !compUndone, compStartedOnly = values.compStarted === true && values.compEnded !== true && !compUndone;
+  const reopenComp = async (what: "reopened" | "unstarted") => {
+    setCompBusy(true); setCompNote("");
+    const problem = await tripCompAction(tripId, "reopen");
+    setCompBusy(false);
+    if (problem) setCompNote(problem);
+    else { setCompUndone(what); setCompNote(what === "reopened" ? "The trip competition is open again. End it again from the trip's Home when you're done." : "The trip competition is not started any more."); }
+  };
   return <>
+    {(compEnded || compStartedOnly) && <View style={styles.group}>
+      <Text style={styles.muted}>{compEnded ? "The trip competition is ended." : "The trip competition is started."}</Text>
+      <Pressable accessibilityRole="button" accessibilityState={{ busy: compBusy }} disabled={compBusy} onPress={() => void reopenComp(compEnded ? "reopened" : "unstarted")} hitSlop={8}>
+        <Text style={[styles.back, compBusy && { opacity: 0.5 }]}>{compEnded ? "Reopen Trip Comp" : "Undo Start Trip Comp"}</Text>
+      </Pressable>
+    </View>}
+    {!!compNote && <Text style={styles.muted}>{compNote}</Text>}
     {!rounds.length ? <Text style={styles.muted}>No rounds yet. Add them in the trip's ☰ menu → Golf Schedule.</Text> : <View style={styles.roundGroup}>
       {rounds.map((round) => <Pressable key={round.key} accessibilityRole="button" accessibilityLabel={`Open scorecard for round ${round.number}`} onPress={() => setOpen(round)}
         style={({ pressed }) => [styles.roundRow, pressed && styles.pressed]}>
         <View style={styles.flex}><Text style={styles.roundTitle}>Round {round.number}</Text><Text style={styles.sub} numberOfLines={1}>{courseDisplayName(round.course)} · {roundDay(round.date)}</Text></View>
       </Pressable>)}
     </View>}
-    {open && <RoundScorecards tripId={tripId} round={open} members={accepted} onClose={() => setOpen(null)} />}
+    {open && <RoundScorecards tripId={tripId} round={open} members={accepted} onClose={() => setOpen(null)}
+      finished={(values.roundsFinal as Record<string, boolean> | undefined)?.[open.key] === true && !reopened.includes(open.key)} onReopened={() => setReopened((keys) => [...keys, open.key])} />}
   </>;
 }
 
 /** One round: its tee times with a button for each player; a player → their card. */
-function RoundScorecards({ tripId, round, members, onClose }: { tripId: string; round: ScheduleRound; members: Member[]; onClose: () => void }) {
+function RoundScorecards({ tripId, round, members, onClose, finished, onReopened }: { tripId: string; round: ScheduleRound; members: Member[]; onClose: () => void;
+  /** The organizer finished this round: its scores are locked until it is reopened. */ finished: boolean; onReopened: () => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const [reopening, setReopening] = useState(false);
+  const [reopenNote, setReopenNote] = useState("");
+  const reopen = async () => {
+    setReopening(true); setReopenNote("");
+    const problem = await reopenRound(tripId, round.key);
+    setReopening(false);
+    if (problem) setReopenNote(problem);
+    else { setReopenNote(`Round ${round.number} is open again. Fix the score, then finish the round again from the trip's Home.`); onReopened(); }
+  };
   const [player, setPlayer] = useState<Member | null>(null);
   const [scoring, setScoring] = useState<TripRoundScoring | null | "loading" | "none">("loading");
   const [edited, setEdited] = useState<Edited[]>([]);
@@ -82,6 +118,11 @@ function RoundScorecards({ tripId, round, members, onClose }: { tripId: string; 
         </View>
       </View>
       <ScrollView contentContainerStyle={styles.body}>
+        {finished && <View style={styles.group}>
+          <Text style={styles.muted}>Round {round.number} is finished, so its scores are locked.</Text>
+          <Pressable accessibilityRole="button" accessibilityState={{ busy: reopening }} disabled={reopening} onPress={() => void reopen()} hitSlop={8}><Text style={[styles.back, reopening && { opacity: 0.5 }]}>Reopen Round</Text></Pressable>
+        </View>}
+        {!!reopenNote && <Text style={styles.muted}>{reopenNote}</Text>}
         {!player ? (!round.groups.length ? <Text style={styles.muted}>Tee times and groups have not been set.</Text> : round.groups.map((group, i) => <View key={i} style={styles.group}>
           <Text style={styles.time}>{group.time ? teeTimeLabel(group.time) : "Tee time TBD"}</Text>
           <View style={styles.players}>

@@ -195,13 +195,23 @@ export type RoundScoring = { round: number; matchPlay: boolean; pointsPerMatch: 
 
 /** A round with skins on, and who's in it (names; null = everyone on the leaderboard). */
 export type RoundSkins = { round: number; players: string[] | null; /** Handicap strokes off first. */ net?: boolean;
-  /** Each player's handicap index for this round, by name (real trips; the leaderboard's hcp is 0 there). */ handicaps?: Record<string, number> };
+  /** Net skins: the strokes each player gets on each hole this round, by name, from THE strokes answer
+   *  (lib/platform/roundInputs; owner 2026-12-30). Skins never works strokes out itself. Missing = no strokes (gross). */
+  strokes?: Record<string, number[]> };
 
 export type GolfMatchPreview = {
   /** Rounds with the organizer's skins on (the Leaderboard's SKINS column). */
   skins?: RoundSkins[];
+  /**
+   * True when `matches`, `leaderboard` and `teamResult` came from the trip results engine (tripResults/preview.ts): every
+   * match's standing, thru and result are already THE answer, and no screen works them out again (review 2026-12-31).
+   */
+  engine?: true;
   /** The organizer's competition settings per round (team points and TO WIN use these when present). */
   roundScoring?: RoundScoring[];
+  /** A real trip's EARLIER skins rounds (owner 2026-12-31: a round's skins stay with that round): each one's pars and
+   *  every player's hole scores from its saved cards, so Games still shows its skins after the page moves to a later round. */
+  skinsBoards?: { round: number; par: number[]; leaderboard: GolfLeaderboardEntry[] }[];
   /** Round-specific standings and scorecards from supplied archive data or fictional development scenarios. */
   roundStandings?: { round: number; standingsRound?: number; datePlayed?: string; format?: string; par?: number[]; leaderboard: GolfLeaderboardEntry[] }[];
   /** Development source identity; absent from public and saved-trip data. */

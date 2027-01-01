@@ -8,10 +8,10 @@ import { loadSavedTripSetup } from "./savedTripSetupServer.ts";
 import { getTripRoundScoring, tripToday } from "./tripScoringServer.ts";
 import type { TripRoundScoring } from "./tripScoring.ts";
 import type { BoardNetInputs } from "./boardTripMatches.ts";
-import { boardTripNetInputs } from "./boardTripNetServer.ts";
+import { boardTripNetInputs, tripRoundInputs } from "./boardTripNetServer.ts";
 import { watchedResults } from "./watchRound.ts";
 import { teamBoardNetRounds, watchTeamBoards, type WatchTeamBoards } from "./watchTeamBoards";
-import { handicapStrokes } from "./countingScoresServer";
+import { netStrokes } from "./roundInputs/roundInputs.ts";
 import { predictTeamChances } from "./predictTeamOddsServer.ts";
 import { predictSettingsFrom } from "./tripHome.ts";
 import { QR_LINK_ORIGIN } from "./qrLinks.ts";
@@ -114,9 +114,13 @@ async function viewFor(found: { kind: "tournament" | "trip" | "league"; id: stri
   // A watch code shows every player's photo (owner 2026-12-31), through a link without their account id. Without a code
   // (the live round sheet) only photos from Public profiles, as before.
   const code = results ? watchId.replace(/^watch-/, "") : null;
-  const [photos, withdrawals] = await Promise.all([
+  const [photos, withdrawals, edition] = await Promise.all([
     withMemberPhotos(saved.members, code ? found.organizer : "").then((members) => code ? watchPhotoLinks(members, code, process.env.VERCEL_ENV === "production" ? QR_LINK_ORIGIN : "") : members),
-    results ? loadWithdrawals(found.id) : undefined]);
+    results ? loadWithdrawals(found.id) : undefined,
+    // This year's edition name too (owner 2026-12-31: under the trip's name on the in-app watch screen). A database without
+    // trip folders, or a read that fails, just leaves it out.
+    db.from("golf_trips").select("edition_name").eq("id", found.id).maybeSingle()]);
+  const editionName = edition.error ? null : ((edition.data as { edition_name?: string | null } | null)?.edition_name ?? "").trim() || null;
   const trip: SavedGolfTrip = { ...saved, members: withWithdrawnPlaces(photos, withdrawals), ...(withdrawals ? { withdrawals } : {}) };
   // The latest round that has been started or has a score, else the first round (owner 2026-12-30: no clock; the page
   // shows what the scores say). Its saved groups and scores (read only, nothing is created).
@@ -135,7 +139,7 @@ async function viewFor(found: { kind: "tournament" | "trip" | "league"; id: stri
   const boards = results ? await teamBoardsFor(trip, setup, scored) : undefined;
   const teamWin = results ? await teamWinFor(found.id, savedSetup.values) : undefined;
   // The location only rides along for a Public trip (it's in the directory then): TV mode shows it under the name.
-  return { status: "ok", view: { kind: "trip", trip: { ...spectatorTrip(trip, scoring, setup, watchId, match, boards), ...(teamWin ? { teamWin } : {}), place: tripLivePlace(saved.trip) } } };
+  return { status: "ok", view: { kind: "trip", trip: { ...spectatorTrip(trip, scoring, setup, watchId, match, boards), ...(teamWin ? { teamWin } : {}), place: tripLivePlace(saved.trip), editionName } } };
 }
 
 /** Each team's chance of winning (%), from the odds Predict saved; none when the organizer has Predict or that bet off. */
@@ -150,8 +154,10 @@ async function teamWinFor(tripId: string, values: Record<string, unknown>): Prom
 async function teamBoardsFor(trip: SavedGolfTrip, setup: TripSetupSnapshot, scored: TripRoundScoring[]): Promise<WatchTeamBoards | undefined> {
   try {
     const nameOf = new Map(trip.members.flatMap((m) => m.profileId ? [[m.profileId, m.displayName] as const] : []));
-    const received = await Promise.all(teamBoardNetRounds(trip, setup, scored).map(async ({ round, ids, par }) => [round, await handicapStrokes(ids, nameOf, par)] as const));
-    return watchTeamBoards(trip, setup, scored, new Map(received));
+    const rounds = teamBoardNetRounds(trip, setup, scored);
+    // The same strokes the trip page uses, so the two never disagree.
+    const inputs = rounds.length ? await tripRoundInputs(trip, await tripToday(trip.trip.id), scored, rounds[0].ids) : new Map();
+    return watchTeamBoards(trip, setup, scored, new Map(rounds.map(({ round, ids }) => [round, netStrokes(inputs.get(round), ids, nameOf)])));
   } catch (error) { console.error("watch team boards failed:", error instanceof Error ? error.message : error); return undefined; }
 }
 

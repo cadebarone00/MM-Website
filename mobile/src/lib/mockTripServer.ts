@@ -36,6 +36,14 @@ export function setMockMatchComments(mode: MockMatchComments): void { matchComme
 export type MockFollowers = "none" | "few" | "many";
 let followers: MockFollowers = "few";
 export function setMockFollowers(mode: MockFollowers): void { followers = mode; }
+/**
+ * Simulator pick for how the live round is scored (owner 2026-12-30, docs/architecture/scoring-modes.md): "off" = as the
+ * round is set (Attesting or Individual); "mine" = a Scorekeeper round where I keep my group's card; "theirs" = a
+ * Scorekeeper round where another player of my group keeps it.
+ */
+export type MockScorekeeping = "off" | "mine" | "theirs";
+let scorekeeping: MockScorekeeping = "off";
+export function setMockScorekeeping(mode: MockScorekeeping): void { scorekeeping = mode; }
 /** Switch the fictional viewer without discarding the simulator's round selections. */
 export function setMockTripViewer(index: number): void {
   if (!store) return;
@@ -233,6 +241,50 @@ export function mockReply(path: string, method: string, body: unknown): Reply | 
     return json(200, input?.all ? { ok: true, started: groups.length } : { ok: true, startedAt: mine?.startedAt ?? at, startedBy: mine?.startedBy ?? by });
   }
 
+  // Scorekeeper on trips (the real route: app/api/app/golf-trips/[tripId]/scorekeeping).
+  if (sub === "/scorekeeping") {
+    const live = s.page.scoring?.scoring ?? null, viewer = s.page.viewer.profileId;
+    const keeperOf = (g: TripRoundScoring["groups"][number]) => {
+      const players = [...g.players].sort((a, b) => a.playOrder - b.playOrder);
+      const mine = players.some((p) => p.profileId === viewer);
+      return (mine && scorekeeping === "mine" ? viewer : players.find((p) => p.profileId !== viewer)?.profileId) ?? players[0]?.profileId ?? null;
+    };
+    if (method === "GET") {
+      const round = roundOf(s, (r) => r.roundNumber === Number(params.get("round")));
+      if (!round) return json(404, { ok: false, error: "Round not found." });
+      const on = scorekeeping !== "off" && round.roundNumber === live?.roundNumber;
+      return json(200, { ok: true, installed: true, scorekeeping: { mode: on ? "scorekeeper" : round.attestationRequired === false ? "individual" : "attesting",
+        groups: round.groups.map((g) => ({ groupId: g.id, scorekeeperId: on ? keeperOf(g) : null })) } });
+    }
+    const input = (body ?? {}) as { action?: string; groupId?: string };
+    const group = live?.groups.find((g) => g.id === input.groupId);
+    if (!live || !group || scorekeeping === "off") return json(404, { ok: false, error: "Round not found." });
+    if (keeperOf(group) !== viewer) return json(403, { ok: false, error: "Only your group's scorekeeper can enter scores." });
+    if (input.action === "scores") {
+      const queued = holeOpsFromBody(body);
+      if (!queued.ok) return json(400, { ok: false, error: queued.error });
+      const scored = queued.scoredProfileId, now = new Date().toISOString();
+      let entries = live.entries;
+      // Saved as that player's OWN entry, as the real function does.
+      for (const op of queued.ops) entries = [...entries.filter((x) => !(x.scoredProfileId === scored && x.enteredByProfileId === scored && x.hole === op.entry.hole)),
+        { scoredProfileId: scored, enteredByProfileId: scored, hole: op.entry.hole, strokes: op.entry.strokes ?? null, putts: null, fairway: null, green: null, penaltyFairway: false, penaltyGreen: false, clientUpdatedAt: now, version: op.baseVersion + 1 }];
+      const scoring = { ...live, entries };
+      s.page = { ...s.page, scoring: { ...s.page.scoring!, scoring } };
+      return json(200, { ok: true, results: queued.ops.map((op) => ({ opId: op.opId, status: "applied", version: op.baseVersion + 1 })), scoring });
+    }
+    if (input.action === "submit") {
+      const missing = group.players.flatMap((p) => {
+        const holes = Array.from({ length: 18 }, (_, i) => i + 1).filter((h) => !live.entries.some((e) => e.scoredProfileId === p.profileId && e.enteredByProfileId === p.profileId && e.hole === h && e.strokes !== null));
+        return holes.length ? [{ profileId: p.profileId, holes }] : [];
+      });
+      if (missing.length) return json(200, { ok: true, status: "rejected", reason: "incomplete", missing, scoring: live });
+      const at = new Date().toISOString();
+      const scoring = { ...live, groups: live.groups.map((g) => g.id === group.id ? { ...g, players: g.players.map((p) => ({ ...p, submittedAt: p.submittedAt ?? at })) } : g) };
+      s.page = { ...s.page, scoring: { ...s.page.scoring!, scoring } };
+      return json(200, { ok: true, status: "submitted", players: group.players.length, scoring });
+    }
+    return json(400, { ok: false, error: "Invalid request." });
+  }
   if (sub === "/scoring" && method === "GET") {
     const scoring = roundOf(s, (r) => r.roundNumber === Number(params.get("round")));
     return scoring ? json(200, { ok: true, scoring }) : json(404, { ok: false, error: "Round not found." });

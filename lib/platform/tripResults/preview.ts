@@ -97,5 +97,5 @@ export function tripResultsPreview(base: GolfMatchPreview, results: TripResults,
 
   // No individual competition (team-only trip): the engine has no board, so keep the base list of players (Home's roster
   // and the Golf tab read every member from it).
-  return { ...base, matches, leaderboard: results.individual.length ? ordered : base.leaderboard, ...(results.team ? { teamResult: results.team } : {}), sitOuts: results.sitOuts };
+  return { ...base, engine: true, matches, leaderboard: results.individual.length ? ordered : base.leaderboard, ...(results.team ? { teamResult: results.team } : {}), sitOuts: results.sitOuts };
 }

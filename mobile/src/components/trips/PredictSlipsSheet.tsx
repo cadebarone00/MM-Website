@@ -18,7 +18,7 @@ export interface SlipLine { name: string; bet: string; price: number }
  * comes true, `value` = what it sells for now. `canSell` false = it can't be priced right now (a leg's bet isn't showing).
  */
 /** `settled`: paid out (`pays` coins at `at`); shown as Won / Lost with no Sell. */
-export interface Slip { id: string; index: number; at?: number; lines: SlipLine[]; paid: number; payout: number; value: number; canSell: boolean; settled?: { pays: number; at: number; sold?: true } }
+export interface Slip { id: string; index: number; at?: number; lines: SlipLine[]; paid: number; payout: number; value: number; canSell: boolean; settled?: { pays: number; at: number; sold?: true }; /** A match pick whose match is decided but whose round the organizer has not finished yet (owner 2026-12-31): it pays on Finish Round. */ awaiting?: boolean }
 
 const UP = paper.up, DOWN = paper.down, INK = paper.ink, PAPER = paper.fill;
 /** The receipt's torn bottom: 24 teeth pointing down, on a 240 x 6 box stretched to the receipt's width. */
@@ -118,7 +118,8 @@ export function PredictSlipsSheet({ slips, onSell, busy, onClose, format, title 
                     </View>;
                   })() : <>
                   <Row label="Worth now" value={`${coins(s.value)}  (${signed(diff)})`} styles={styles} color={diff >= 0 ? UP : DOWN} />
-                  {!readOnly && <Pressable accessibilityRole="button" accessibilityLabel={locked ? `Can sell in ${clock}` : `Sell for ${coins(s.value)} coins`} disabled={busy || locked || !s.canSell}
+                  {s.awaiting ? <Text style={styles.awaiting}>Pays when the organizer finishes the round</Text> : null}
+                  {!readOnly && !s.awaiting && <Pressable accessibilityRole="button" accessibilityLabel={locked ? `Can sell in ${clock}` : `Sell for ${coins(s.value)} coins`} disabled={busy || locked || !s.canSell}
                     onPress={() => onSell(s.index)} style={[styles.sell, (busy || locked || !s.canSell) && { opacity: 0.45 }]}>
                     <Text style={styles.sellText}>{locked ? `Sell in ${clock}` : `Sell ${coins(s.value)}`}</Text>
                   </Pressable>}</>}
@@ -171,6 +172,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   rowValue: { fontFamily: fonts.semibold, fontSize: 14, color: INK, fontVariant: ["tabular-nums"] },
   sell: { marginTop: 12, minHeight: 40, borderRadius: radius.chip, borderWidth: 1.5, borderColor: INK, alignItems: "center", justifyContent: "center" },
   sellText: { fontFamily: fonts.bold, fontSize: 14, color: INK },
+  awaiting: { marginTop: 8, textAlign: "center", fontFamily: fonts.semibold, fontSize: 13, color: INK },
   stamp: { alignSelf: "center", marginTop: 12, paddingHorizontal: 16, paddingVertical: 6, borderWidth: 2, borderRadius: 6, transform: [{ rotate: "-4deg" }] },
   stampText: { fontFamily: fonts.bold, fontSize: 16, letterSpacing: 1.5 },
   paper: { position: "absolute", left: 0, right: 0, top: 0, bottom: 6, backgroundColor: PAPER },

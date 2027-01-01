@@ -5,9 +5,10 @@
 -- What it does, in one sentence: a trip round can be set to Scorekeeper, where one player of each playing group enters
 -- everyone's scores and submits the round for the whole group, and every card goes straight to its player's profile.
 --
--- * golf_trip_rounds.scoring_mode: 'scorekeeper' | 'individual' | 'attesting'. Empty = read from the old switch
---   (attestation_required: true = attesting, false = individual), so every existing round and every older app build
---   behaves exactly as before. Setting a mode keeps the old switch in step (only 'attesting' turns it on).
+-- * golf_trip_rounds.scoring_mode: 'scorekeeper' | 'individual' | 'attesting'. The old switch (attestation_required)
+--   stays the truth for attesting: on = Attesting. With it off the round is Scorekeeper when that was picked, else
+--   Individual. So every existing round and every older app build behaves exactly as before, and an older build that
+--   flips only the old switch can never leave the two out of step. Setting a mode keeps the old switch in step.
 -- * scoring_groups.scorekeeper_profile_id: the group's scorekeeper. Empty = the group's first player (play order).
 -- * set_trip_scoring_mode: the organizer picks the mode, until the round starts (the same lock as the attesting switch).
 -- * set_trip_group_scorekeeper: the organizer (or a co-organizer) picks a group's scorekeeper, until that group's cards
@@ -53,14 +54,33 @@ create index if not exists trip_scorekeeper_entries_group_idx on public.trip_sco
 alter table public.trip_scorekeeper_entries enable row level security;
 revoke all on public.trip_scorekeeper_entries from anon, authenticated;
 
--- A round's scoring mode: the one saved, else what the old attesting switch says.
+-- A round's scoring mode. The old attesting switch stays the truth for attesting (on = Attesting, whatever else is
+-- saved), so an older app build that flips only that switch can never leave the two out of step. With it off, the round
+-- is Scorekeeper when that was picked, else Individual.
 create or replace function public.trip_round_scoring_mode(p_round uuid) returns text
 language sql stable security definer set search_path = public as $$
-  select coalesce(r.scoring_mode, case when r.attestation_required then 'attesting' else 'individual' end)
+  select case when r.attestation_required then 'attesting' when r.scoring_mode = 'scorekeeper' then 'scorekeeper' else 'individual' end
     from golf_trip_rounds r where r.id = p_round;
 $$;
 revoke all on function public.trip_round_scoring_mode(uuid) from public, anon, authenticated;
 grant execute on function public.trip_round_scoring_mode(uuid) to service_role;
+
+-- The old attesting switch flipped on its own (an older app build or the website, which know nothing of scoring_mode)
+-- forgets the saved pick, so the round is exactly what that switch says: On = Attesting, Off = Individual. Without
+-- this, Off would quietly bring a forgotten Scorekeeper pick back. set_trip_scoring_mode writes the pick AFTER the
+-- switch, so its own choice stands.
+create or replace function public.trip_scoring_mode_follows_switch() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.attestation_required is distinct from old.attestation_required and new.scoring_mode is not distinct from old.scoring_mode then
+    new.scoring_mode := null;
+  end if;
+  return new;
+end $$;
+revoke all on function public.trip_scoring_mode_follows_switch() from public, anon, authenticated;
+drop trigger if exists golf_trip_rounds_scoring_mode_follows_switch on public.golf_trip_rounds;
+create trigger golf_trip_rounds_scoring_mode_follows_switch before update of attestation_required on public.golf_trip_rounds
+  for each row execute function public.trip_scoring_mode_follows_switch();
 
 -- A group's scorekeeper: the one picked if they are still in the group, else the group's first player.
 create or replace function public.trip_group_scorekeeper(p_group uuid) returns uuid
@@ -126,6 +146,45 @@ end $$;
 revoke all on function public.get_trip_scorekeeping(uuid, uuid, integer) from public, anon, authenticated;
 grant execute on function public.get_trip_scorekeeping(uuid, uuid, integer) to service_role;
 
+-- Does this round keep stats? Off when the trip's Player Stats switch is off, or this round's is (Trip Settings, saved in
+-- golf_trip_setup.settings: playerStats = false, or roundStats."<round number>" = false). The same rule as the app's
+-- roundStatsOn (lib/platform/roundStatsSetting.ts). No setup saved (or that table isn't installed) = stats on.
+create or replace function public.trip_round_stats_on(p_trip uuid, p_round_number integer) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare v_settings jsonb;
+begin
+  if to_regclass('public.golf_trip_setup') is null then return true; end if;
+  execute 'select settings from public.golf_trip_setup where golf_trip_id = $1' into v_settings using p_trip;
+  if v_settings is null then return true; end if;
+  if v_settings->'playerStats' = 'false'::jsonb then return false; end if;
+  return (v_settings->'roundStats'->(p_round_number::text)) is distinct from 'false'::jsonb;
+end $$;
+revoke all on function public.trip_round_stats_on(uuid, integer) from public, anon, authenticated;
+grant execute on function public.trip_round_stats_on(uuid, integer) to service_role;
+
+-- For the app's routes: a group's round mode and its scorekeeper, so the ordinary score and submit routes can refuse
+-- anyone who isn't the scorekeeper in a Scorekeeper round. { mode, scorekeeperId } (scorekeeperId null outside it).
+create or replace function public.trip_group_scorekeeping(p_group uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('mode', trip_round_scoring_mode(g.golf_trip_round_id),
+    'scorekeeperId', case when trip_round_scoring_mode(g.golf_trip_round_id) = 'scorekeeper' then trip_group_scorekeeper(g.id) end)
+    from scoring_groups g where g.id = p_group and g.source = 'trip';
+$$;
+revoke all on function public.trip_group_scorekeeping(uuid) from public, anon, authenticated;
+grant execute on function public.trip_group_scorekeeping(uuid) to service_role;
+
+-- Has this player withdrawn from the trip (supabase/golf_trip_withdrawals.sql, when that table exists)?
+create or replace function public.trip_scorekeeper_player_out(p_trip uuid, p_profile uuid) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare v_out boolean := false;
+begin
+  if to_regclass('public.golf_trip_withdrawals') is null then return false; end if;
+  execute 'select exists (select 1 from public.golf_trip_withdrawals w where w.golf_trip_id = $1 and w.profile_id = $2)' into v_out using p_trip, p_profile;
+  return v_out;
+end $$;
+revoke all on function public.trip_scorekeeper_player_out(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.trip_scorekeeper_player_out(uuid, uuid) to service_role;
+
 -- The scorekeeper writes another player's holes (strokes only), as that player's own entries.
 create or replace function public.save_scorekeeper_hole_ops(p_profile uuid, p_group uuid, p_scored uuid, p_ops jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
@@ -163,7 +222,9 @@ begin
   if v_group.started_at is null and not exists (select 1 from scoring_group_players where group_id = p_group and profile_id = p_profile and started_at is not null) then
     raise exception 'Start the round first.' using errcode = '42501';
   end if;
-  -- The scorekeeper's Start is the group's: the player being scored counts as started, so their entry is accepted.
+  -- The scorekeeper's Start is the group's: the group counts as started (nobody else has to press Start in a Scorekeeper
+  -- round), and the player being scored counts as started, so their entry is accepted.
+  update scoring_groups set started_at = coalesce(started_at, now()), started_by = coalesce(started_by, p_profile) where id = p_group;
   update scoring_group_players set started_at = coalesce(started_at, now()) where group_id = p_group and profile_id = p_scored;
   select * into v_correction from scorecard_correction_requests where group_id = p_group and golfer_profile_id = p_scored and status = 'approved';
 
@@ -226,6 +287,10 @@ declare
   v_card jsonb;
   v_version integer;
   v_submission scorecard_submissions;
+  v_existing scorecard_submissions;
+  v_correction scorecard_correction_requests;
+  v_revision integer;
+  v_played integer;
   v_count integer := 0;
 begin
   select * into v_group from scoring_groups where id = p_group for update;
@@ -240,6 +305,14 @@ begin
   end if;
   select * into v_round from golf_trip_rounds where id = v_group.golf_trip_round_id;
   if not exists (select 1 from scoring_group_players where group_id = p_group and submitted_at is null) then
+    -- A replay: publishing the same revision again is "unchanged", or saves a profile round that failed the first time.
+    for v_existing in select * from scorecard_submissions where group_id = p_group and reopened_at is null loop
+      begin
+        perform publish_trip_submission(v_existing);
+      exception when others then
+        raise notice 'Scorekeeper submit (again): % card not published to the profile: %', v_existing.golfer_profile_id, sqlerrm;
+      end;
+    end loop;
     return jsonb_build_object('status', 'already-submitted', 'scoring', get_trip_round_scoring(p_profile, v_group.golf_trip_id, v_round.round_number));
   end if;
 
@@ -248,6 +321,8 @@ begin
     select p.profile_id, p.play_order, array_agg(h order by h) as holes
       from scoring_group_players p cross join generate_series(1, 18) h
       where p.group_id = p_group and p.submitted_at is null
+        -- A player who withdrew never blocks the group: their card closes as it stands.
+        and not trip_scorekeeper_player_out(v_group.golf_trip_id, p.profile_id)
         and not exists (select 1 from hole_score_entries e where e.group_id = p_group and e.scored_profile_id = p.profile_id
           and e.entered_by_profile_id = p.profile_id and e.hole = h and e.strokes is not null)
       group by p.profile_id, p.play_order) m;
@@ -256,9 +331,13 @@ begin
       'scoring', get_trip_round_scoring(p_profile, v_group.golf_trip_id, v_round.round_number));
   end if;
 
-  -- The scorekeeper's own card: their stats on every hole (no fairway on a par 3), putts lower than the score.
+  -- The scorekeeper's own card, while it is open: their stats on every hole (no fairway on a par 3), putts lower than the score.
   select coalesce(array_agg(h order by h), '{}') into v_holes from generate_series(1, 18) h
-    where not exists (select 1 from hole_score_entries e where e.group_id = p_group and e.scored_profile_id = p_profile
+    where exists (select 1 from scoring_group_players p where p.group_id = p_group and p.profile_id = p_profile and p.submitted_at is null)
+    -- Not asked in a round with stats switched off, or of a scorekeeper who withdrew (their card closes as it stands).
+    and trip_round_stats_on(v_group.golf_trip_id, v_round.round_number)
+    and not trip_scorekeeper_player_out(v_group.golf_trip_id, p_profile)
+    and not exists (select 1 from hole_score_entries e where e.group_id = p_group and e.scored_profile_id = p_profile
       and e.entered_by_profile_id = p_profile and e.hole = h and e.putts is not null and e.green is not null
       and (e.fairway is not null or v_round.momentum_pars[h] = 3));
   if cardinality(v_holes) > 0 then
@@ -266,7 +345,9 @@ begin
       'scoring', get_trip_round_scoring(p_profile, v_group.golf_trip_id, v_round.round_number));
   end if;
   select coalesce(array_agg(e.hole order by e.hole), '{}') into v_holes from hole_score_entries e
-    where e.group_id = p_group and e.scored_profile_id = p_profile and e.entered_by_profile_id = p_profile and e.putts >= e.strokes;
+    where e.group_id = p_group and e.scored_profile_id = p_profile and e.entered_by_profile_id = p_profile and e.putts >= e.strokes
+      and not trip_scorekeeper_player_out(v_group.golf_trip_id, p_profile)
+      and exists (select 1 from scoring_group_players p where p.group_id = p_group and p.profile_id = p_profile and p.submitted_at is null);
   if cardinality(v_holes) > 0 then
     return jsonb_build_object('status', 'rejected', 'reason', 'inconsistent', 'holes', to_jsonb(v_holes),
       'scoring', get_trip_round_scoring(p_profile, v_group.golf_trip_id, v_round.round_number));
@@ -275,28 +356,46 @@ begin
   -- Close every open card the way a normal submit does: a submission (the card as it stands) and its first revision,
   -- then the player's profile (publish_trip_submission). If publishing one card is refused, that card still closes.
   for v_player in select * from scoring_group_players where group_id = p_group and submitted_at is null order by play_order loop
-    select coalesce(sum(e.version), 0) into v_version from hole_score_entries e
+    select coalesce(sum(e.version), 0), count(e.hole) filter (where e.strokes is not null) into v_version, v_played from hole_score_entries e
       where e.group_id = p_group and e.scored_profile_id = v_player.profile_id and e.entered_by_profile_id = v_player.profile_id;
-    select jsonb_agg(jsonb_build_object('hole', e.hole, 'strokes', e.strokes, 'putts', e.putts, 'fairway', e.fairway, 'green', e.green,
-        'penaltyFairway', coalesce(e.penalty_fairway, false), 'penaltyGreen', coalesce(e.penalty_green, false), 'attestStrokes', null) order by e.hole)
-      into v_card from hole_score_entries e
-      where e.group_id = p_group and e.scored_profile_id = v_player.profile_id and e.entered_by_profile_id = v_player.profile_id;
-    v_submission := null;
-    insert into scorecard_submissions (group_id, golfer_profile_id, golf_trip_id, golf_trip_round_id, submitted_by, card_version, card, revision)
-    values (p_group, v_player.profile_id, v_group.golf_trip_id, v_group.golf_trip_round_id, p_profile, v_version, v_card, 1)
-    on conflict do nothing
-    returning * into v_submission;
-    if v_submission.id is not null then
-      insert into scorecard_submission_revisions (group_id, golfer_profile_id, revision, submitted_at, submitted_by, card_version, card, correction_request_id)
-      values (p_group, v_player.profile_id, 1, v_submission.submitted_at, p_profile, v_version, v_card, null);
-      begin
-        perform publish_trip_submission(v_submission);
-      exception when others then
-        raise notice 'Scorekeeper submit: % card not published to the profile: %', v_player.profile_id, sqlerrm; -- the card still closes
-      end;
-    end if;
-    update scoring_group_players set submitted_at = coalesce(v_submission.submitted_at, now()) where group_id = p_group and profile_id = v_player.profile_id;
+    -- All 18 holes, unplayed ones blank (a withdrawn player's card closes as it stands; a saved card always lists 18).
+    select jsonb_agg(jsonb_build_object('hole', h, 'strokes', e.strokes, 'putts', e.putts, 'fairway', e.fairway, 'green', e.green,
+        'penaltyFairway', coalesce(e.penalty_fairway, false), 'penaltyGreen', coalesce(e.penalty_green, false), 'attestStrokes', null) order by h)
+      into v_card from generate_series(1, 18) h
+      left join hole_score_entries e on e.group_id = p_group and e.scored_profile_id = v_player.profile_id
+        and e.entered_by_profile_id = v_player.profile_id and e.hole = h;
     v_count := v_count + 1;
+    if v_played = 0 then
+      -- Nothing was ever scored for them (a player who withdrew before the first hole): the card just closes.
+      update scoring_group_players set submitted_at = now() where group_id = p_group and profile_id = v_player.profile_id;
+      continue;
+    end if;
+    select * into v_existing from scorecard_submissions where group_id = p_group and golfer_profile_id = v_player.profile_id for update;
+    v_submission := null; v_correction := null;
+    if v_existing.id is null then
+      v_revision := 1;
+      insert into scorecard_submissions (group_id, golfer_profile_id, golf_trip_id, golf_trip_round_id, submitted_by, card_version, card, revision)
+      values (p_group, v_player.profile_id, v_group.golf_trip_id, v_group.golf_trip_round_id, p_profile, v_version, v_card, 1)
+      returning * into v_submission;
+    else
+      -- A reopened card (an approved correction): the next revision becomes current and answers the request, exactly as
+      -- the golfer's own resubmit does (submit_trip_scorecard).
+      select * into v_correction from scorecard_correction_requests where group_id = p_group and golfer_profile_id = v_player.profile_id and status = 'approved';
+      v_revision := v_existing.revision + 1;
+      update scorecard_submissions set revision = v_revision, reopened_at = null, submitted_at = now(), submitted_by = p_profile, card_version = v_version, card = v_card
+        where id = v_existing.id returning * into v_submission;
+      if v_correction.id is not null then
+        update scorecard_correction_requests set status = 'resubmitted', resubmitted_at = now() where id = v_correction.id;
+      end if;
+    end if;
+    insert into scorecard_submission_revisions (group_id, golfer_profile_id, revision, submitted_at, submitted_by, card_version, card, correction_request_id)
+    values (p_group, v_player.profile_id, v_revision, v_submission.submitted_at, p_profile, v_version, v_card, v_correction.id);
+    begin
+      perform publish_trip_submission(v_submission);
+    exception when others then
+      raise notice 'Scorekeeper submit: % card not published to the profile: %', v_player.profile_id, sqlerrm; -- the card still closes
+    end;
+    update scoring_group_players set submitted_at = v_submission.submitted_at where group_id = p_group and profile_id = v_player.profile_id;
   end loop;
   return jsonb_build_object('status', 'submitted', 'players', v_count,
     'scoring', get_trip_round_scoring(p_profile, v_group.golf_trip_id, v_round.round_number));

@@ -7,14 +7,15 @@ type Response = { status: number; body: unknown };
 type Request = (path: string, init: { method: "POST"; body: unknown }) => Promise<Response>;
 
 /** Submit only a freshly loaded, fully synchronized card belonging to this account. */
-export async function submitTripCard(input: { engine: Engine; tripId: string; profileId: string; refresh: () => Promise<TripRoundScoring | null>; request: Request; correctionHoles?: number[] }): Promise<{ ok: boolean; message: string }> {
+export async function submitTripCard(input: { engine: Engine; tripId: string; profileId: string; refresh: () => Promise<TripRoundScoring | null>; request: Request; correctionHoles?: number[];
+  /** The round has stats switched off: the card needs only its scores. Missing = stats on. */ statsOn?: boolean }): Promise<{ ok: boolean; message: string }> {
   try {
     await input.engine.sync();
     if (input.engine.status() !== "synced" || input.engine.ops().length) return { ok: false, message: "Resolve or sync your score changes before submitting." };
     const scoring = await input.refresh();
     if (!scoring) return { ok: false, message: "Couldn't refresh your card. Try again when you're online." };
     if (input.engine.status() !== "synced" || input.engine.ops().length) return { ok: false, message: "Resolve or sync your score changes before submitting." };
-    const check = submissionCheck(scoring, input.profileId, input.profileId, input.correctionHoles);
+    const check = submissionCheck(scoring, input.profileId, input.profileId, input.correctionHoles, input.statsOn !== false);
     if (!check.ok) {
       const message = "holes" in check ? submitRefusal({ status: "rejected", reason: check.reason, holes: check.holes, scoring: null }) : "This card cannot be submitted without an attester.";
       return { ok: false, message };

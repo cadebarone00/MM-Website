@@ -5,12 +5,14 @@ import { playerBoardStats, teamCardStats, teamPuttsPerGreen } from "./teamCardSt
 const e = (id: string, hole: number, fairway: string | null, green: string | null, by = id) => ({ scoredProfileId: id, enteredByProfileId: by, hole, strokes: 4, fairway, green }) as never;
 
 test("fairways skip par 3s; only own entries count; '—' with nothing tracked", () => {
-  const round = { roundId: "r", roundNumber: 1, pars: { pars: [4, 3, 5] }, groups: [], entries: [
+  const players = ["a", "b", "c"].map((profileId) => ({ profileId, submittedAt: null })); // a live screen: cards in progress count
+  const round = { roundId: "r", roundNumber: 1, pars: { pars: [4, 3, 5, ...Array(15).fill(4)] }, groups: [{ players }], entries: [
     e("a", 1, "center", "center"), e("a", 2, "left", "left"), e("b", 3, "right", "center"), e("c", 1, "center", "center", "a")] } as never;
   assert.deepEqual(teamCardStats([round], [["a", "b"], ["c"]]), [{ fairwayPct: "50%", greenPct: "67%" }, { fairwayPct: "—", greenPct: "—" }]);
 });
 
-const hole = (par: number, fairway: string | null, green: string | null, putts: number | null) => ({ par, fairway, green, putts });
+let n = 0;
+const hole = (par: number, fairway: string | null, green: string | null, putts: number | null) => ({ number: ++n, par, strokes: par, fairway, green, putts });
 const entry = (name: string, holeDetails: unknown[]) => ({ golfer: { name }, holeDetails });
 const match = { round: 2, leaderboard: [entry("Al", [hole(4, "center", "left", 1), hole(3, "center", "center", 2)])],
   roundStandings: [{ round: 1, leaderboard: [entry("Al", [hole(4, "left", "center", 3)]), entry("Bo", []), { ...entry("Cy", []), putts: [1, null, 2] }] },

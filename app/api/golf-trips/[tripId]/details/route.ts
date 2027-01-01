@@ -3,6 +3,7 @@ import { getGolfTrip } from "@/lib/platform/golfTripsServer";
 import { golfTripDetailsFromBody } from "@/lib/platform/golfTripDetails";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { signalsTrip } from "@/lib/platform/tripLiveSignal";
+import { followDestination } from "@/lib/platform/tripTimeZoneServer";
 
 /**
  * PATCH { tripName, destination, destinationPlaceId?, destinationLatitude?, destinationLongitude?, travelMode }
@@ -28,6 +29,8 @@ async function savePATCH(request: Request, { params }: { params: Promise<{ tripI
     return NextResponse.json({ ok: false, error: "Couldn't save trip details. Try again." }, { status: 500 });
   }
   if (data !== true) return NextResponse.json({ ok: false, error: "Trip not found." }, { status: 404 });
+  // The trip's time zone follows its destination (owner 2026-12-31), unless the organizer picked one by hand.
+  await followDestination(tripId, { changed: details.destination.trim() !== (view.trip.trip.destination ?? "").trim() });
   return NextResponse.json({ ok: true });
 }
 

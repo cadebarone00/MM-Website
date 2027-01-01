@@ -2,6 +2,7 @@ import { createSupabaseServerClient, createSupabaseServiceRoleClient } from "@/l
 import { getCurrentProfile } from "@/lib/profile/currentProfile";
 import type { SavedGolfTrip } from "./golfTripCreate.ts";
 import { submitResultFromJson } from "./tripSubmission.ts";
+import { lockedRefusal } from "./scoringRefusals.ts";
 import { correctionsFromJson, tripCorrectionListFromJson, type TripCorrectionList, type TripCorrections } from "./tripCorrections.ts";
 import { groupFollowsRoundStart, groupStarted, myRoundState, myRoundToday, myScoringToday, opResultsFromJson, parsReady, todaysTripRounds, tripGroupsPayload, tripScoringFromJson, withTeeTimes, type HoleEntryInput, type HoleOpInput, type TripRoundScoring } from "./tripScoring.ts";
 import { loadSavedTripSetup } from "./savedTripSetupServer";
@@ -129,8 +130,9 @@ export async function tripToday(tripId: string, now = new Date()): Promise<strin
 
 /** Database errors → what the API answers (the function's own messages are safe to show). */
 export function scoringFailure(error: { code?: string; message?: string }): { status: number; error: string; reason?: "locked" } {
-  // A submitted card is locked: the phone stops resending changes to it (they stay on the phone).
-  if (error.code === "42501" && error.message === "That card is already submitted.") return { status: 403, error: error.message, reason: "locked" };
+  // A refusal that can never succeed later (a submitted card, a shared-ball side someone else now scores): the phone
+  // stops resending those changes (they stay on the phone). See scoringRefusals.ts.
+  if (lockedRefusal(error)) return { status: 403, error: error.message!, reason: "locked" };
   if (error.code === "42501") return { status: 403, error: error.message ?? "You can't change that score." };
   if (error.code === "P0002") return { status: 404, error: "Round not found." };
   if (error.code === "22023") return { status: 400, error: error.message ?? "Check the hole scores." };

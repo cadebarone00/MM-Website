@@ -44,6 +44,20 @@ export async function getProfileRounds(ownerId: ProfileId): Promise<ProfileHisto
   return { status: "ok", isOwner: viewerId === ownerId, rounds: profileHistoryFromJson(data) };
 }
 
+/**
+ * A saved round that someone else scored for its player (a Tourney Scorekeeper round; owner 2026-12-30): remember who,
+ * so the player can appeal it (supabase/scored_round_appeals.sql). The round is found by whose it is and where it
+ * came from ("tourney", "tourney:<id>:<round>"). Never throws and never blocks the save: before that file is run, or
+ * on any error, the round is simply saved without it. (Leagues are marked by a trigger; Play and trip rounds are not
+ * appealed this way.)
+ */
+export async function markRoundScorerByKey(profileId: string, source: string, sourceKey: string, scorerId: string): Promise<void> {
+  try {
+    const { error } = await createSupabaseServiceRoleClient().rpc("mark_player_round_scorer_by_key", { p_profile: profileId, p_source: source, p_source_key: sourceKey, p_scorer: scorerId });
+    if (error && error.code !== "PGRST202" && error.code !== "42883") console.error("mark_player_round_scorer_by_key failed:", error.message);
+  } catch (error) { console.error("mark_player_round_scorer_by_key failed:", error instanceof Error ? error.message : error); }
+}
+
 /** Saves once; a second save of the same round returns the one already saved. Throws if the database refuses it. */
 export async function saveMyPlayerRound(profileId: ProfileId, round: PlayerRound, sourceLabel: string | null): Promise<{ saved: boolean; round: PlayerRound }> {
   const { data, error } = await createSupabaseServiceRoleClient().rpc("save_player_round", { p_profile: profileId, p_round: playerRoundPayload(round, sourceLabel) });

@@ -96,6 +96,11 @@ export function teeClock(local: string): string {
   return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")}`;
 }
 
+/** The tee time with AM / PM, for spots with room (the lock screen pill, owner 2026-12-31): "2:24 PM". */
+export function teeClockLong(local: string): string {
+  return `${teeClock(local)} ${Number(local.slice(11, 13)) >= 12 ? "PM" : "AM"}`;
+}
+
 /** Minutes until the tee time, never below 0 (the organizer may start a little late). */
 export function minutesUntil(teeTime: string, nowLocal: string): number {
   const minutes = Math.ceil(wallMinutes(teeTime) - wallMinutes(nowLocal));

@@ -1,4 +1,4 @@
-import { countOf, defaultRoundComp, selectionGroupsPerTeeTime, ROUND_FORMATS } from "./roundCompetition.ts";
+import { countOf, defaultRoundComp, fillOpenPlaces, groupOfMatch, ROUND_FORMATS } from "./roundCompetition.ts";
 import { tripSchedule } from "./tripScheduleView.ts";
 import { indiRoundCounts } from "./indiRounds.ts";
 import type { SetupBasis } from "./savedTripSetup.ts";
@@ -39,21 +39,21 @@ export function tripTeeSheet(values: Record<string, unknown>, basis: SetupBasis,
   const included = (values.compRounds ?? {}) as Record<string, boolean>;
   const results = (values.matchSelectionResults ?? {}) as Record<string, { a: number[]; b: number[] }[]>;
   const completed = Array.isArray(values.completedMatchDrafts) ? values.completedMatchDrafts : [];
+  const sizes = (values.groupSizes ?? {}) as Record<string, number[]>;
   return schedules.map((slot) => {
     const format = competitive && included[slot.key] !== false ? formats[slot.key]?.format : undefined;
     const knownFormat = ROUND_FORMATS.find((item) => item.name === format);
     const published = completed.includes(slot.key) && knownFormat ? results[slot.key] : undefined;
     const matchGroups = published ? published.reduce<number[][]>((groups, match, index) => {
-      const group = Math.floor(index / selectionGroupsPerTeeTime(knownFormat!.name));
+      const group = groupOfMatch(knownFormat!.name, index, sizes[slot.key]);
       (groups[group] ??= []).push(...match.a, ...match.b);
       return groups;
     }, []) : [];
     const assigned = teePlayers[slot.key] ?? {};
     const count = Math.max(slot.teeTimes.length, matchGroups.length, ...Object.keys(assigned).map((key) => Number(key) + 1).filter((index) => Number.isInteger(index) && index > 0 && index <= 64), 0);
-    const groups = Array.from({ length: count }, (_, index) => {
-      const positions = matchGroups[index] ?? assigned[index] ?? [];
-      return { time: slot.teeTimes[index] || null, players: positions.map((position) => names[position]).filter((name): name is string => !!name) };
-    });
+    // A 3-some's extra player (no match) shows in the group they play with (owner 2026-12-31): fillOpenPlaces.
+    const placed = fillOpenPlaces(Array.from({ length: count }, (_, index) => matchGroups[index] ?? assigned[index] ?? []), sizes[slot.key], names.map((_, place) => place));
+    const groups = placed.map((positions, index) => ({ time: slot.teeTimes[index] || null, players: positions.map((position) => names[position]).filter((name): name is string => !!name) }));
     const formatLine = competitive ? roundFormatLine(values, slot.key) : null;
     return { ...slot, format, formatLine, groups };
   });

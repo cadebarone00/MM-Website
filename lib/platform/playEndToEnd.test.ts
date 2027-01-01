@@ -8,6 +8,7 @@ import { holePickMissing, submitCard } from "./roundScoring.ts";
 import { playGamesRecap } from "./roundRecap.ts";
 import { sideGamesOn } from "./sideGames.ts";
 import type { SharedRound } from "./sharedRoundTypes.ts";
+import { playBallSides } from "./playSharedBall.ts";
 
 /**
  * Play, end to end (owner 2026-12-10: "test all games in play and test play fully"): rounds set up the way Play's setup
@@ -148,6 +149,10 @@ for (const v of variants()) {
     const r = rng(v.seed * 7919);
     const keys = ["host", ...(setup.players ?? []).map((p) => p.profileId!), ...(setup.guests ?? []).map((g) => g.id)];
     const cards = new Map(keys.map((k, i) => [k, PAR18.map((_, h) => Math.max(1, (setup.course.par[h] ?? 4) + Math.floor(r() * 4) - 1 + (i % 3 === 2 && r() < 0.3 ? 2 : 0)))]));
+    // A shared ball (Scramble, Alternate Shot, Chapman): the server saves a side's one score for every player on it
+    // (lib/platform/playSharedBall.ts), so partners never hold different numbers. Without this the earlier game's money
+    // moved when the round changed to an own ball game, which a real round can't do.
+    for (const side of playBallSides(roundFrom(setup, cards, new Map(), [])) ?? []) for (const p of side.players) cards.set(p.id, cards.get(side.rowId)!);
     const picks = new Map<number, HoleInput>();
     const n = keys.length;
     let earlierFrozen: number[] | null = null, changeAt = -1;

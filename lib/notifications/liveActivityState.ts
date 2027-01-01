@@ -1,4 +1,4 @@
-import { formatPoints, formatToPar, liveLeaderboard, LIVE_LOOKS, liveTeamText, opponentLabel, pillStatus, resultTone, thruLabel, type LiveLook } from "./format.ts";
+import { formatPoints, formatToPar, liveLeaderboard, LIVE_LOOKS, liveTeamText, opponentLabel, pillStatus, resultTone, teeClockLong, thruLabel, type LiveLook } from "./format.ts";
 import type { LiveRoundActivity } from "./types.ts";
 
 /**
@@ -12,8 +12,8 @@ import type { LiveRoundActivity } from "./types.ts";
 
 /** Text colors the Swift side knows: white, white at 85% / 65% (dim / faint), gold, red (under par), gray (a loss). */
 export type LiveTone = "white" | "dim" | "faint" | "gold" | "red" | "gray";
-/** A run of text: bold or not, in one color. A line is a few of these side by side. */
-export type LiveSeg = { t: string; b: boolean; c: LiveTone };
+/** A run of text: bold or not, in one color. A line is a few of these side by side. `s` = drawn smaller (the word "Thru"). */
+export type LiveSeg = { t: string; b: boolean; c: LiveTone; s?: true };
 
 /** Fixed for the whole round (Apple: ActivityAttributes). */
 export type LiveActivityAttributes = { tripName: string; round: number; tripId: string };
@@ -36,6 +36,12 @@ export type LiveActivityState = {
   /** The card's bottom pill, left and right. */
   pillLeft: LiveSeg[];
   pillRight: LiveSeg[];
+  /**
+   * The small tile's bottom line (CarPlay and Apple Watch, owner 2026-12-31): the pill's words, except that before the
+   * round the course always shows (you're driving there), and between rounds it leads with the next tee time and course.
+   */
+  carLeft: LiveSeg[];
+  carRight: LiveSeg[];
   /** The tiny circle (another app's Live Activity is also running): about 3 characters. */
   tiny: LiveSeg;
 };
@@ -59,28 +65,42 @@ export function liveActivityState(activity: LiveRoundActivity, nowLocal: string)
   const vs = opponent ? [seg(` vs ${opponent}`)] : [];
   const score = seg(formatToPar(activity.toPar), true, parTone(activity.toPar));
   const thru = thruLabel(activity);
+  // Alternate shot (a shared ball): no score of my own, so only the hole shows (owner 2026-12-31).
+  // The lock screen pill has no separators (owner 2026-12-31): "+2 Thru 15", with a smaller "Thru" tight to its number
+  // (a thin space) so the score and the hole read as two things.
+  const hole = (word: string): LiveSeg[] => word.startsWith("Thru ") ? [{ ...seg("Thru"), s: true }, seg(` ${word.slice(5)}`)] : [seg(word)];
+  const scoreThru = (word: string): LiveSeg[] => activity.sharedBall ? hole(word) : [score, seg(" "), ...hole(word)];
+  // Tee times on the pill read "2:24 PM" (the island stays "2:24": no room).
+  const teeLong = activity.teeTime ? teeClockLong(activity.teeTime) : "";
   const mark = activity.match ? arrow(activity.match.status) : null;
 
   let pillLeft: LiveSeg[];
   let pillRight: LiveSeg[];
   let islandRight: LiveSeg[];
+  let carLeft: LiveSeg[] | null = null;
+  let carRight: LiveSeg[] | null = null;
   if (status.kind === "countdown") {
-    pillLeft = [seg("Tee "), seg(status.clock, true), ...(opponent ? vs : [seg(`, ${activity.course}`)])];
+    carLeft = [seg("Tee "), seg(teeLong || status.clock, true), seg(` ${activity.course}`)];
+    pillLeft = [seg("Tee "), seg(teeLong || status.clock, true), ...(opponent ? vs : [seg(` ${activity.course}`)])];
     pillRight = [seg(status.minutes, true)];
     islandRight = [seg(status.minutes, true), seg(` ${status.clock}`, false, "faint")];
   } else if (status.kind === "live" && activity.suspended) {
     // Play suspended (Step 5a): the delay replaces the match / round on the left; my score stays on the right.
     pillLeft = [seg("Suspended: ", false, "gold"), seg(activity.suspended, true, "gold")];
-    pillRight = [score, seg(`, ${thru === "F" ? "Final" : thru}`)];
-    islandRight = [seg(status.toPar, true, parTone(activity.toPar)), seg(" Paused", false, "gold")];
+    pillRight = scoreThru(thru === "F" ? "Final" : thru);
+    islandRight = [...(activity.sharedBall ? [] : [seg(status.toPar, true, parTone(activity.toPar))]), seg(activity.sharedBall ? "Paused" : " Paused", false, "gold")];
   } else if (status.kind === "live") {
-    pillLeft = activity.match ? [...(mark ? [seg(mark, true, "gold")] : []), ...vs] : [seg(`Round ${activity.round}, ${activity.course}`)];
-    pillRight = [score, seg(`, ${thru === "F" ? "Final" : thru}`)];
-    islandRight = [seg(status.toPar, true, parTone(activity.toPar)), ...(mark ? [seg(` ${mark}`, true, "gold")] : []), seg(` ${thru === "F" ? "F" : status.thru}`, false, "faint")];
+    pillLeft = activity.match ? [...(mark ? [seg(mark, true, "gold")] : []), ...vs] : [seg(`Round ${activity.round} ${activity.course}`)];
+    pillRight = scoreThru(thru === "F" ? "Final" : thru);
+    islandRight = activity.sharedBall
+      ? [...(mark ? [seg(mark, true, "gold")] : []), seg(`${mark ? " " : ""}${thru === "F" ? "F" : status.thru}`, false, "faint")]
+      : [seg(status.toPar, true, parTone(activity.toPar)), ...(mark ? [seg(` ${mark}`, true, "gold")] : []), seg(` ${thru === "F" ? "F" : status.thru}`, false, "faint")];
   } else if (status.kind === "next") {
-    pillLeft = activity.result ? [seg(activity.result, true, resultColor(activity.result)), ...vs] : [seg(`Round ${activity.round}, `), score];
-    pillRight = [seg(status.clock, true), ...(activity.nextCourse ? [seg(`, ${activity.nextCourse}`)] : [])];
+    pillLeft = activity.result ? [seg(activity.result, true, resultColor(activity.result)), ...vs] : [seg(`Round ${activity.round} `), score];
+    pillRight = [seg(teeLong || status.clock, true), ...(activity.nextCourse ? [seg(` ${activity.nextCourse}`)] : [])];
     islandRight = [seg("Next ", false, "faint"), seg(status.clock, true)];
+    carLeft = [seg("Next "), seg(teeLong || status.clock, true), ...(activity.nextCourse ? [seg(` ${activity.nextCourse}`)] : [])];
+    carRight = activity.result ? [seg(activity.result, true, resultColor(activity.result))] : [score];
   } else {
     pillLeft = [seg(status.result, true, resultColor(status.result)), ...vs];
     pillRight = [seg("Final")];
@@ -88,18 +108,20 @@ export function liveActivityState(activity: LiveRoundActivity, nowLocal: string)
   }
 
   const look: LiveLook = activity.look ?? "balata";
-  const team = (side: NonNullable<LiveRoundActivity["teams"]>["mine"]): LiveTeam => ({ name: side.name, points: formatPoints(side.points), color: liveTeamText(side.onDark, LIVE_LOOKS[look].card) });
+  const team = (side: NonNullable<LiveRoundActivity["teams"]>["mine"]): LiveTeam => ({ name: side.name, points: side.label ?? formatPoints(side.points), color: liveTeamText(side.onDark, LIVE_LOOKS[look].card) });
   return {
     step: activity.state, look,
     teams: activity.teams ? { mine: team(activity.teams.mine), other: team(activity.teams.other) } : null,
-    board: board.map((row) => ({ pos: row.position, name: row.name, score: formatToPar(row.toPar), c: parTone(row.toPar), me: row.me })),
+    board: board.map((row) => ({ pos: row.position, name: row.name, score: row.label ?? formatToPar(row.toPar), c: row.label ? "white" : parTone(row.toPar), me: row.me })),
     header: activity.teams ? null : activity.groupName,
     islandRank: activity.teams ? null : activity.leaderboard?.find((row) => row.me)?.position ?? null,
     islandRight, pillLeft, pillRight,
+    carLeft: carLeft ?? pillLeft, carRight: carRight ?? pillRight,
     tiny: seg(status.tiny, true, status.kind === "result" ? resultColor(status.result) : "gold"),
   };
 }
 
 export function liveActivityAttributes(activity: LiveRoundActivity): LiveActivityAttributes {
-  return { tripName: activity.groupName, round: activity.round, tripId: activity.groupId };
+  // `round` is the Live Activity's own number (how the phone and the server tell two apart), not always the round's.
+  return { tripName: activity.groupName, round: activity.activityNumber ?? activity.round, tripId: activity.groupId };
 }

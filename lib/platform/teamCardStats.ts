@@ -1,5 +1,8 @@
 import { normalizeCompetitor, type GolfMatchPreview } from "./golfTripPreviewFixture";
 import type { TripRoundScoring } from "./tripScoring";
+import { statsFor, wholePercent } from "./stats/count";
+import { cardFromHoles, cardsFromTripRound } from "./stats/readers";
+import type { StatCard } from "./stats/types";
 
 /**
  * Each team's fairways and greens hit for the Team Points card (owner 2026-12-17: real numbers, not placeholders).
@@ -7,17 +10,12 @@ import type { TripRoundScoring } from "./tripScoring";
  * fairways on par 4s and 5s only, a hit = "center". "—" until the team has a tracked hole.
  */
 export function teamCardStats(rounds: TripRoundScoring[], rosters: [string[], string[]]): [{ fairwayPct: string; greenPct: string }, { fairwayPct: string; greenPct: string }] {
-  const pct = (hit: number, of: number) => of ? `${Math.round((hit / of) * 100)}%` : "—";
+  // A VIEW only (Stats truth, owner 2026-12-30): the Team Points card is a live screen, so cards in progress count.
+  const cards = rounds.flatMap((round) => cardsFromTripRound("trip", round, { date: null, ownBall: true }));
+  const pct = (part: { hit: number; holes: number } | null) => part ? `${wholePercent(part.hit, part.holes)}%` : "—";
   const side = (roster: string[]) => {
-    const team = new Set(roster);
-    let fairways = 0, fairwaysHit = 0, greens = 0, greensHit = 0;
-    for (const round of rounds) for (const entry of round.entries) {
-      if (!team.has(entry.scoredProfileId) || entry.enteredByProfileId !== entry.scoredProfileId) continue;
-      const par = round.pars?.pars?.[entry.hole - 1];
-      if (entry.fairway && par !== 3) { fairways++; if (entry.fairway === "center") fairwaysHit++; }
-      if (entry.green) { greens++; if (entry.green === "center") greensHit++; }
-    }
-    return { fairwayPct: pct(fairwaysHit, fairways), greenPct: pct(greensHit, greens) };
+    const stats = statsFor(cards.filter((card) => roster.includes(card.who)), { includeInProgress: true });
+    return { fairwayPct: pct(stats.fairways), greenPct: pct(stats.greens) };
   };
   return [side(rosters[0]), side(rosters[1])];
 }
@@ -33,18 +31,18 @@ export type PlayerBoardStats = { fwy: number | null; gir: number | null; /** Put
 export function playerBoardStats(match: GolfMatchPreview): Map<string, PlayerBoardStats> {
   const boards = (match.roundStandings ?? []).filter((r) => r.standingsRound === undefined || r.standingsRound === r.round).map((r) => r.leaderboard);
   if (!match.roundStandings?.some((r) => r.round === match.round)) boards.push(match.leaderboard);
-  const tally = new Map<string, { fairways: number; fairwaysHit: number; greens: number; greensHit: number; putts: number; putted: number }>();
-  const row = (name: string) => { if (!tally.has(name)) tally.set(name, { fairways: 0, fairwaysHit: 0, greens: 0, greensHit: 0, putts: 0, putted: 0 }); return tally.get(name)!; };
-  for (const board of boards) for (const entry of board) {
-    const t = row(entry.golfer.name);
-    for (const hole of entry.holeDetails ?? []) {
-      if (hole.fairway && hole.par !== 3) { t.fairways++; if (hole.fairway === "center") t.fairwaysHit++; }
-      if (hole.green) { t.greens++; if (hole.green === "center") t.greensHit++; }
-    }
-    for (const putts of entry.putts ?? entry.holeDetails?.map((hole) => hole.putts) ?? []) if (typeof putts === "number") { t.putts += putts; t.putted++; }
-  }
-  return new Map([...tally].map(([name, t]) => [name, { fwy: t.fairways ? (t.fairwaysHit / t.fairways) * 100 : null, gir: t.greens ? (t.greensHit / t.greens) * 100 : null,
-    ppg: t.putted ? t.putts / t.putted : null, putts: t.putts, putted: t.putted }]));
+  // Each player's cards (one per round) go to the Stats truth for the two shares; putts per green counts every hole with putts.
+  const cardsOf = new Map<string, StatCard[]>(), putting = new Map<string, { putts: number; putted: number }>();
+  boards.forEach((board, b) => board.forEach((entry) => {
+    const name = entry.golfer.name, tally = putting.get(name) ?? { putts: 0, putted: 0 };
+    cardsOf.set(name, [...(cardsOf.get(name) ?? []), ...(entry.holeDetails?.length ? [cardFromHoles(`${b}:${name}`, name, entry.holeDetails, false)] : [])]);
+    for (const putts of entry.putts ?? entry.holeDetails?.map((hole) => hole.putts) ?? []) if (typeof putts === "number") { tally.putts += putts; tally.putted++; }
+    putting.set(name, tally);
+  }));
+  return new Map([...cardsOf].map(([name, cards]) => {
+    const stats = statsFor(cards, { includeInProgress: true }), { putts, putted } = putting.get(name)!;
+    return [name, { fwy: stats.fairways ? (stats.fairways.hit / stats.fairways.holes) * 100 : null, gir: stats.greens ? (stats.greens.hit / stats.greens.holes) * 100 : null, ppg: putted ? putts / putted : null, putts, putted }];
+  }));
 }
 
 /** A team's putts per green over the whole trip ("—" until a putt is recorded). No roster = the players on its side of the matches. */

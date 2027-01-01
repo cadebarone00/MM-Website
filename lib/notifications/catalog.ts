@@ -141,7 +141,7 @@ export const NOTIFICATION_CATALOG = [
     { title: "You're a pin setter", body: "Set the tee and pin on each hole for {Trip}." },
     { title: "You're a pin setter", body: "Set the tee and pin on each hole for {Trip}." },
   ] },
-  { kind: "setupCheck", name: "Round not set up", switch: "scoresPosted", icon: "alertTriangle", audience: "The organizer and co-organizers", trigger: "The night before a round (6–8 PM) and about an hour before its first tee time, if the course, tee times, groups or teams are still missing (owner 2026-12-21)", link: `${TRIP}/settings`, surfaces: ["phone", "bell"], approved: true, wording: [
+  { kind: "setupCheck", name: "Round not set up", switch: "scoresPosted", icon: "alertTriangle", audience: "The organizer and co-organizers", trigger: "The night before a round (6–8 PM) and about an hour before its first tee time, if the course, tee times, groups or teams are still missing (owner 2026-12-21); on a net round also when a player has no handicap or the course has no hole handicaps (owner 2026-12-30)", link: `${TRIP}/settings`, surfaces: ["phone", "bell"], approved: true, wording: [
     { title: "Round {Round} isn't set up yet", body: "{Missing}. Tap to finish it in Trip Settings." },
     { title: "Before Round {Round}: {Count} to fix", body: "{Missing}." },
     { title: "Round {Round} needs a few things", body: "{Missing}. Fix it before the first tee time." },
@@ -173,6 +173,12 @@ export const NOTIFICATION_CATALOG = [
     { title: "Your spot on {Trip} is waiting", body: "Join before the first tee so you're in the group." },
     { title: "Still coming to {Trip}?", body: "You haven't joined yet. Tap to accept the invite." },
   ] },
+  // Start Trip Comp (owner 2026-12-31). Wording written with the approved spec.
+  { kind: "compStarted", name: "Trip competition started", switch: "scoresPosted", icon: "flame", audience: "Everyone on the trip (not the organizer who started it)", trigger: "The organizer presses Start Trip Comp", link: `${TRIP}#golf`, surfaces: ALL, approved: true, wording: [
+    { title: "The competition is on", body: "{Trip}: the teams and formats are locked. Round 1 is next." },
+    { title: "{Trip} has started", body: "The competition is locked in. Good luck out there." },
+    { title: "Game on at {Trip}", body: "The organizer started the competition. Teams and formats are set." },
+  ] },
   { kind: "tripFinal", name: "Trip final", switch: "scoresPosted", icon: "trophy", audience: "Everyone on the trip", trigger: "The trip's last round is final", link: `${TRIP}#golf`, surfaces: ALL, approved: true, wording: [
     { title: "The trip is final 🏆", body: "{Trip} is over. See the final results." },
     { title: "That's a wrap on {Trip}", body: "Every round is final. Check who won." },
@@ -188,7 +194,18 @@ export const NOTIFICATION_CATALOG = [
     { title: "Quick check on hole {Hole}", body: "Your card and {Player}'s don't agree yet." },
     { title: "Card mismatch", body: "Hole {Hole} needs a second look before Round {Round} is final." },
   ] },
-  { kind: "roundFinal", name: "Round final", switch: "scoresPosted", icon: "trophy", audience: "Everyone on the trip", trigger: "Every card in the round is submitted", link: `${TRIP}#golf`, surfaces: ALL, approved: true, wording: [
+  // Finish Round (owner 2026-12-31): the organizer makes a round official. Wording written with the approved spec.
+  { kind: "finishRound", name: "Finish the round", switch: "scoresPosted", icon: "clipboardCheck", audience: "The organizer and co-organizers", trigger: "The last card of a round is submitted", link: TRIP, surfaces: ["phone", "bell"], approved: true, wording: [
+    { title: "All cards are in for Round {Round}", body: "Finish the round to make it official and pay out Predict." },
+    { title: "Round {Round} is ready to finish", body: "Every card is submitted. Open the trip to finish the round." },
+    { title: "Time to finish Round {Round}", body: "All scores are in at {Course}. Finish the round to lock the results." },
+  ] },
+  { kind: "finishRoundReminder", name: "Round still not finished", switch: "scoresPosted", icon: "timer", audience: "The organizer and co-organizers", trigger: "30 minutes after the last card of a round was submitted, if the round is still not finished; once", link: TRIP, surfaces: ["phone", "bell"], approved: true, wording: [
+    { title: "Round {Round} is still open", body: "All cards are in. Finish the round so the results and Predict are official." },
+    { title: "Don't forget Round {Round}", body: "Everyone has submitted. Finish the round to pay out Predict." },
+    { title: "Round {Round} is waiting on you", body: "The cards are in. Open the trip and finish the round." },
+  ] },
+  { kind: "roundFinal", name: "Round final", switch: "scoresPosted", icon: "trophy", audience: "Everyone on the trip", trigger: "The organizer finishes the round (owner 2026-12-31; before that, the last card going in)", link: `${TRIP}#golf`, surfaces: ALL, approved: true, wording: [
     { title: "Round {Round} is final", body: "See where you finished on the leaderboard." },
     { title: "That's a wrap on Round {Round} 🏁", body: "Results are in for {Course}." },
     { title: "Final scores are in", body: "Round {Round} at {Course} is locked. Check the standings." },

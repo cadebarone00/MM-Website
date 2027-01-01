@@ -10,7 +10,18 @@ import { STAT_LABELS, type StatKey } from "./predictStats";
 /** One tradable market: its outcomes (names) and the model's current chance for each. */
 /** `done`: decided (its chances are the result), so slips on it pay out (settlement, owner 2026-12-07). */
 /** `ids`: each option's lasting id in a list bet (who or what it is); a bet saves it (predictPicks.ts). */
-export type Pool = { key: string; title: string; outcomes: string[]; chances: number[]; done?: boolean; ids?: string[]; /** Closed for now: no buying or selling (Hole Bets, owner 2026-12-29). */ locked?: boolean };
+export type Pool = { key: string; title: string; outcomes: string[]; chances: number[]; done?: boolean; ids?: string[]; /** Closed for now: no buying or selling (Hole Bets, owner 2026-12-29). */ locked?: boolean;
+  /** A match's pools (winner, margin, Ends By, team score): which match this is (matchStamp). A pick remembers it, so a
+   *  pick can never slide onto a different match put in the same slot later (owner 2026-12-31). */ match?: string };
+
+/** A short stamp of who plays a match: it changes when either side's players do. */
+export function matchStamp(left: string, right: string): string {
+  let h = 2166136261;
+  for (const ch of `${left}|${right}`) { h ^= ch.codePointAt(0)!; h = Math.imul(h, 16777619); }
+  return `m${(h >>> 0).toString(36)}`;
+}
+/** A match pool's key: "todayMatches:<round>:<match>" and its lines ("…:m-1.5", "…:e0:15.5", "…:t1:66.5"). */
+export const isMatchKey = (key: string) => /^todayMatches(?:@\w+)?:\d+:\d+(?::|$)/.test(key);
 
 /** Every pool a market needs: outcome bets = one pool; ladders / spreads = one yes / no pool per line; two-sided = most + least. */
 export function poolsFor(market: Market): Pool[] {
@@ -21,13 +32,16 @@ export function poolsFor(market: Market): Pool[] {
   if (market.kind === "statLines" && market.done) return pools.map((p) => (p.locked ? p : { ...p, done: true }));
   if (market.done) return pools.map((p) => ({ ...p, done: true }));
   // A decided match settles on its own (owner 2026-12-21): its winner, margin and Ends By pools, not its team-score lines.
+  // On a real trip that waits for the organizer's Finish Round (`hold`, owner 2026-12-31).
   if (market.kind === "matches") return pools.map((p) => {
     // The winner pool once it's certain; a margin / Ends By line once its answer is certain (a blank partner card can
     // leave how much, or how soon, still open).
     const m = market.matches[Number(p.key.split(":")[2])];
     if (!m?.decided || /:t[01]:/.test(p.key)) return p;
     const line = p.key.split(":").length > 3; // bet:round:match is the winner pool; :m… / :e… are lines
-    return !line || m.complete || p.chances[0] === 0 || p.chances[0] === 1 ? { ...p, done: true } : p;
+    if (line && !m.complete && p.chances[0] !== 0 && p.chances[0] !== 1) return p;
+    // Until the organizer finishes the round (owner 2026-12-31) a decided match is closed for betting, not paid.
+    return market.hold ? { ...p, locked: true } : { ...p, done: true };
   });
   return pools;
 }
@@ -54,14 +68,15 @@ function rawPools(market: Market): Pool[] {
     case "matches": return market.matches.flatMap((m, i) => {
       const head = `Round ${market.round + 1} ${m.left} vs ${m.right}`, base = `${bet}:${market.round}:${i}`;
       const sign = (n: number) => n > 0 ? `+${n}` : String(n);
-      return [{ key: base, title: head, outcomes: [m.left, "Halved", m.right], chances: m.chances },
+      const stamped = (pools: Pool[]): Pool[] => { const match = matchStamp(m.left, m.right); return pools.map((p) => ({ ...p, match })); };
+      return stamped([{ key: base, title: head, outcomes: [m.left, "Halved", m.right], chances: m.chances },
         ...(m.margins ?? []).map((l) => ({ key: `${base}:m${l.spread}`, title: `${head} Margin`, outcomes: [`${m.left} ${sign(l.spread)}`, `${m.right} ${sign(-l.spread)}`], chances: [l.chanceA, 1 - l.chanceA] })),
         // Ends By (owner 2026-12-20): "Team A 16½" = Team A wins and it's over by hole 16.
         ...(m.endsBy ?? []).flatMap((lines, side) => lines.map((l) => {
           const who = m.sides?.[side]?.teamName ?? (side ? m.right : m.left);
           return { key: `${base}:e${side}:${l.line}`, title: `${head} Ends By`, outcomes: [`${who} ${endsByLabel(l.line)}`, "No"], chances: [l.chance, 1 - l.chance] };
         })),
-        ...(m.teams ?? []).flatMap((t, side) => t.lines.map((l) => ({ key: `${base}:t${side}:${l.line}`, title: `${head} Team score`, outcomes: [`${t.name} over ${l.line}`, `${t.name} under ${l.line}`], chances: [l.over, 1 - l.over] })))];
+        ...(m.teams ?? []).flatMap((t, side) => t.lines.map((l) => ({ key: `${base}:t${side}:${l.line}`, title: `${head} Team score`, outcomes: [`${t.name} over ${l.line}`, `${t.name} under ${l.line}`], chances: [l.over, 1 - l.over] })))]);
     });
     // One yes / no pool per line on the player's wheel (owner 2026-12-02); the 50 / 50 line keeps its old key.
     case "playerLines": return market.rows.flatMap((row) => rowLines(row).map((l) => {

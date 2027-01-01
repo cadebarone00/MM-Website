@@ -62,7 +62,7 @@ test("the group submit's answer is read safely and put in words", () => {
   assert.equal(scorekeeperRefusal(short as never, names), "Every player needs a score on every hole. Missing: Jake (holes 17 and 18); Cade (hole 4).");
   const stats = scorekeeperSubmitFromJson({ status: "rejected", reason: "stats", holes: [2, 3, 9] });
   assert.equal(scorekeeperRefusal(stats as never, names), "Finish your own stats on holes 2, 3 and 9 before submitting.");
-  assert.match(scorekeeperRefusal(scorekeeperSubmitFromJson({ status: "rejected", reason: "inconsistent", holes: [3] }) as never, names), /do not align on your hole 3/);
+  assert.match(scorekeeperRefusal(scorekeeperSubmitFromJson({ status: "rejected", reason: "inconsistent", holes: [3] }) as never, names), /Score & Putts are not possible on your hole 3/);
   assert.equal(scorekeeperSubmitFromJson({ status: "submitted", players: 3 })?.status, "submitted");
   // Anything this build doesn't know is never a success.
   assert.equal(scorekeeperSubmitFromJson({ status: "rejected", reason: "something-new" }), null);

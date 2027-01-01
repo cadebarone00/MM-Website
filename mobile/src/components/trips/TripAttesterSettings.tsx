@@ -3,7 +3,9 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "~/components/Text.tsx";
 import { validateScoringAssignments, type ScoringAssignment } from "@/lib/platform/scoringAssignments";
 import { tripScoringFromJson, type TripRoundScoring, type TripScoringGroup } from "@/lib/platform/tripScoring";
-import { apiJson } from "~/lib/api.ts";
+import { apiJson, apiRaw } from "~/lib/api.ts";
+import { SCORING_MODES, modeFromOldSwitch, type ScoringMode } from "@/lib/platform/tripScorekeeping";
+import { useTripScorekeeping } from "~/lib/useTripScorekeeping.ts";
 import { colors as defaultColors, maroonMastersColors, fonts, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 
@@ -40,7 +42,6 @@ export function TripAttesterSettings({ tripId, profileId, rounds, scoring: initi
     {!!message && <Text style={styles.note} accessibilityRole="alert">{message}</Text>}
     {startUnknown && <Text style={styles.note}>Could not confirm whether this round has started. Reload assignments before editing.</Text>}
     {scoring && <><AttestationSetting key={scoring.roundId} tripId={tripId} profileId={profileId} scoring={scoring} locked={locked} onSaved={saved => { setScoring(current => current?.roundId === saved.roundId ? saved : current); onChanged(); }} />
-      <Text style={styles.note}>{scoring.attestationRequired === false ? "Each player keeps their own score." : "Everyone records one other player's score. Assignments lock when anyone starts scoring."}</Text>
       <RegroupReview key={scoring.roundId} tripId={tripId} profileId={profileId} scoring={scoring} locked={locked} onSaved={saved => { setScoring(current => current?.roundId === saved.roundId ? saved : current); onChanged(); }} />
       {scoring.attestationRequired !== false && scoring.groups.map(group => <GroupAssignments key={`${group.id}:${group.players.map(p => p.attesterProfileId).join(",")}`} tripId={tripId} profileId={profileId} round={scoring.roundNumber} group={group} locked={locked} startUnknown={startUnknown} onSaved={saved => { setScoring(current => current?.roundId === saved.roundId ? saved : current); onChanged(); }} />)}
     </>}
@@ -64,6 +65,49 @@ function AttestationSetting({ tripId, profileId, scoring, locked, onSaved }: { t
     setMessage("Attestation setting saved."); onSaved(saved);
   };
   const unavailable = scoring.attestationRequired === undefined;
+  // The three ways to score (owner 2026-12-30, docs/architecture/scoring-modes.md), once supabase/golf_trip_scorekeeper.sql
+  // is run. Until then: the old On / Off attesting switch below.
+  const keeping = useTripScorekeeping(tripId, scoring.roundNumber);
+  const mode: ScoringMode = keeping.keeping?.mode ?? modeFromOldSwitch(scoring.attestationRequired);
+  const reloadRound = async () => {
+    const reply = await apiRaw<{ ok?: boolean; scoring?: unknown }>(`/api/golf-trips/${encodeURIComponent(tripId)}/scoring?round=${scoring.roundNumber}`);
+    const saved = reply.status === 200 && reply.body?.ok ? tripScoringFromJson(reply.body.scoring) : null;
+    if (saved && saved.roundId === scoring.roundId) onSaved(saved);
+  };
+  const post = async (body: object, done: string) => {
+    if (busy) return;
+    setBusy(true); setMessage("");
+    const result = await apiJson<unknown>(`/api/app/golf-trips/${encodeURIComponent(tripId)}/scorekeeping`, { method: "POST", expectedAccount: profileId, body });
+    if (!result.ok) { setBusy(false); setMessage(result.error || "Couldn't save. Try again."); return; }
+    await Promise.all([keeping.refresh(), reloadRound()]);
+    setBusy(false); setMessage(done);
+  };
+  if (keeping.installed) {
+    const keeperOf = (group: TripScoringGroup) => keeping.keeping?.groups.find(g => g.groupId === group.id)?.scorekeeperId ?? [...group.players].sort((a, b) => a.playOrder - b.playOrder)[0]?.profileId ?? null;
+    return <View style={styles.box}>
+      <Text style={styles.heading}>How This Round Is Scored</Text>
+      <Text style={styles.note}>Choose before play. It locks once anyone starts the round.</Text>
+      <View style={styles.choices} accessibilityRole="radiogroup">{SCORING_MODES.map(option => <Pressable key={option.id} accessibilityRole="radio" disabled={locked || busy}
+        accessibilityState={{ checked: mode === option.id, disabled: locked || busy }}
+        onPress={() => { if (mode !== option.id) void post({ action: "mode", round: scoring.roundNumber, mode: option.id }, "Saved."); }} style={[styles.choice, mode === option.id && styles.selected, (locked || busy) && styles.disabled]}>
+        <Text style={styles.choiceText}>{option.label}</Text></Pressable>)}</View>
+      <Text style={styles.note}>{SCORING_MODES.find(option => option.id === mode)?.note}</Text>
+      {mode === "scorekeeper" && scoring.groups.map(group => {
+        const keeper = keeperOf(group), submitted = group.players.some(player => player.submittedAt !== null);
+        return <View key={group.id} style={styles.player}>
+          <Text style={styles.label}>{`Group ${group.groupNumber} scorekeeper`}</Text>
+          {/* Can change during play (a phone died): scores already saved stay. Not once the group's round is submitted. */}
+          <View style={styles.choices} accessibilityRole="radiogroup">{[...group.players].sort((a, b) => a.playOrder - b.playOrder).map(player => <Pressable key={player.profileId} accessibilityRole="radio" disabled={busy || submitted}
+            accessibilityState={{ checked: keeper === player.profileId, disabled: busy || submitted }}
+            onPress={() => { if (keeper !== player.profileId) void post({ action: "keeper", groupId: group.id, profileId: player.profileId }, `${player.displayName} keeps score for Group ${group.groupNumber}.`); }}
+            style={[styles.choice, keeper === player.profileId && styles.selected, (busy || submitted) && styles.disabled]}>
+            <Text style={styles.choiceText}>{player.displayName}</Text></Pressable>)}</View>
+        </View>;
+      })}
+      {mode === "scorekeeper" && scoring.groups.length === 0 && <Text style={styles.note}>Groups appear here once the round has its players. The first player in each group keeps score unless you pick someone else.</Text>}
+      {!!message && <Text style={styles.note} accessibilityRole="alert">{message}</Text>}
+    </View>;
+  }
   return <View style={styles.box}>
     <Text style={styles.heading}>Attestation</Text>
     <Text style={styles.note}>Choose before play. With attestation on, another player checks each score; with it off, each player submits their own card.</Text>
@@ -72,6 +116,7 @@ function AttestationSetting({ tripId, profileId, scoring, locked, onSaved }: { t
       onPress={() => void setRequired(required)} style={[styles.choice, scoring.attestationRequired === required && styles.selected, (locked || busy || unavailable) && styles.disabled]}>
       <Text style={styles.choiceText}>{required ? "On" : "Off"}</Text></Pressable>)}</View>
     {unavailable && <Text style={styles.note}>The attestation setting is not available for this round yet.</Text>}
+    <Text style={styles.note}>{scoring.attestationRequired === false ? "Each player keeps their own score." : "Everyone records one other player's score. Assignments lock when anyone starts scoring."}</Text>
     {!!message && <Text style={styles.note} accessibilityRole="alert">{message}</Text>}
   </View>;
 }

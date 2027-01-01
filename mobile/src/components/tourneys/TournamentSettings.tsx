@@ -4,7 +4,8 @@ import { Text } from "~/components/Text.tsx";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { shareLink, SHARE_ICON } from "~/lib/shareLink.ts";
 import { joinPath } from "@/lib/platform/codeInvites";
-import { formatCode, type CodeTournament, type TournamentCut } from "@/lib/platform/codeTournaments";
+import { formatCode, roundTeeSheet, scorekeepersAfterPick, tourneyRoundMode, type CodeTournament, type TournamentCut } from "@/lib/platform/codeTournaments";
+import { SCORING_MODES } from "@/lib/platform/tripScorekeeping";
 import { tapInPath } from "@/lib/platform/tapIn";
 import { liveSettingsFrom, type LiveVisibility } from "@/lib/platform/liveVisibility";
 import { TournamentAddRound } from "~/components/tourneys/TournamentAddRound.tsx";
@@ -80,8 +81,24 @@ export function TournamentSettings({ tournament, reload, onDeleted }: { tourname
       {tournament.status === "live" && <TournamentInvites tournamentId={tournament.id} net={tournament.scoring === "Net"} />}
       <TournamentAddRound tournament={tournament} reload={reload} />
       <TournamentTeeEditor tournament={tournament} reload={reload} />
-      <Text style={styles.heading}>Round attestation</Text><Text style={styles.text}>Choose before scoring starts. When on, players verify one another's cards.</Text>
+      {/* The three ways to score (owner 2026-12-30, docs/architecture/scoring-modes.md), once supabase/tournament_scorekeeper.sql is run; until then the attesting On / Off switch. */}
+      {tournament.scorekeeperAvailable ? <>
+        <Text style={styles.heading}>How Each Round Is Scored</Text><Text style={styles.text}>Choose before scoring starts. In a Scorekeeper round one player of each tee sheet group keeps the whole group's card.</Text>
+        {tournament.rounds.map(r => { const mode = tourneyRoundMode(tournament, r.number); const fixed = busy || needsRefresh || tournament.status !== "live" || !!r.scoringStartedAt; return <View key={r.number} style={{ gap: 6 }}>
+          <Text style={styles.text}>Round {r.number}</Text>
+          <View style={styles.row}>{SCORING_MODES.map(option => <Button key={option.id} label={option.label} selected={mode === option.id} disabled={fixed} onPress={() => { if (mode !== option.id) void send({ action: "scoringMode", round: r.number, mode: option.id }); }} />)}</View>
+          <Text style={styles.text}>{SCORING_MODES.find(option => option.id === mode)?.note}</Text>
+          {/* Who keeps each group's card: the first player unless another is picked. Can change during play (a phone died); scores already saved stay. */}
+          {mode === "scorekeeper" && roundTeeSheet(tournament, r.number).groups.map((group, g) => { const picked = r.scorekeepers ?? []; const keeper = group.players.find(id => picked.includes(id)) ?? group.players[0]; return <View key={g} style={{ gap: 6 }}>
+            <Text style={styles.text}>{`Group ${g + 1} scorekeeper`}</Text>
+            <View style={styles.row}>{group.players.map(id => <Button key={id} label={tournament.players.find(p => p.profileId === id)?.name ?? "Player"} selected={keeper === id} disabled={busy || needsRefresh || tournament.status !== "live"}
+              onPress={() => { if (keeper !== id) void send({ action: "scorekeepers", round: r.number, keepers: scorekeepersAfterPick(picked, group.players, id) }); }} />)}</View>
+          </View>; })}
+        </View>; })}
+      </> : <>
+        <Text style={styles.heading}>Round attestation</Text><Text style={styles.text}>Choose before scoring starts. When on, players verify one another's cards.</Text>
       {tournament.rounds.map(r => <View style={styles.row} key={r.number}><Text style={styles.text}>Round {r.number}: {r.attestationRequired === false ? "Off" : "On"}</Text><Switch accessibilityLabel={`Require attestation for round ${r.number}`} value={r.attestationRequired !== false} disabled={busy || needsRefresh || tournament.status !== "live" || !!r.scoringStartedAt || r.attestationRequired === undefined} onValueChange={required => void send({ action: "attestationSetting", round: r.number, required })} /></View>)}
+      </>}
       <TournamentDocuments tournament={tournament} reload={async () => { await reload(); }} />
       <Text style={styles.heading}>Cut</Text>{(reviewCut || cutBaseline !== JSON.stringify(tournament.cut ?? null)) && <Button label="Load saved cut" disabled={busy || needsRefresh} onPress={loadSavedCut} />}{tournament.rounds.length < 2 ? <Text style={styles.text}>A cut needs two or more rounds.</Text> : <><View style={styles.row}>{(["none", "top", "score"] as const).map(k => <Button key={k} label={k === "none" ? "No cut" : k === "top" ? "Top players" : "Cut number"} disabled={busy || needsRefresh || tournament.status !== "live"} selected={kind === k} onPress={() => setKind(k)} />)}</View>{kind !== "none" && <><TextInput accessibilityLabel={kind === "top" ? "Players making the cut" : "Cut score to par"} value={cutValue} onChangeText={setCutValue} placeholder={kind === "top" ? "Number of players" : "e.g. +4 or E"} style={styles.input} /><Text style={styles.text}>Cut after round</Text><View style={styles.row}>{tournament.rounds.slice(0, -1).map(r => <Button key={r.number} label={String(r.number)} selected={after === r.number} disabled={busy || needsRefresh || tournament.status !== "live"} onPress={() => setAfter(r.number)} />)}</View></>}<Button label="Save cut" disabled={busy || needsRefresh || tournament.status !== "live"} onPress={saveCut} /></>}
       {tournament.status === "live" && <Button label="End tournament" disabled={busy || needsRefresh} onPress={() => Alert.alert("End tournament?", "Scores will lock and the event moves to past tournaments.", [{ text: "Cancel", style: "cancel" }, { text: "End tournament", style: "destructive", onPress: () => void send({ action: "end" }) }])} />}

@@ -5,7 +5,6 @@ import { SymbolView } from "expo-symbols";
 import { setStatusBarHidden } from "expo-status-bar";
 import { WebView } from "react-native-webview";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { liveThemeFor, watchViewName } from "@/lib/platform/liveTheme";
 import { tvFromWatch } from "@/lib/platform/liveTvFromWatch";
 import { tapInStats } from "@/lib/platform/tapInStats";
@@ -79,21 +78,17 @@ export function WatchScreen({ code, fallbackName, sample }: { code: string; fall
   const maroon = liveThemeFor(name) === "maroon";
   const today = localToday();
   const tv = useMemo(() => { try { return view ? tvFromWatch(view, today) : null; } catch { return null; } }, [view, today]);
-  const status = tv?.statusItems?.[0];
-  const roundLine = status ? [status.round ? `Round ${status.round}` : null, courseDisplayName(status.course) || null].filter(Boolean).join(" at ") : "";
   const live = tv?.phase === "live";
+  const edition = view?.kind === "trip" ? view.trip.editionName?.trim() || null : null;
   const retry = () => { setLoad({ kind: "loading" }); void fetchView(); };
 
   return <TripModContext.Provider value={maroon}>
     <SafeAreaView style={[styles.page, maroon && { backgroundColor: maroonMastersColors.page }]} edges={["top"]}>
       <View style={styles.bar}>
         <BackButton onPress={() => router.back()} />
+        {/* Owner 2026-12-31: the name sits under the TV, centered; the bar keeps Back, LIVE, Follow and Share. */}
         <View style={styles.titleBox}>
-          <Text accessibilityRole="header" style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{name}</Text>
-          {(live || !!roundLine) && <View style={styles.subRow}>
-            {live && <View style={styles.liveBadge}><Text style={styles.liveBadgeText}>LIVE</Text></View>}
-            {!!roundLine && <Text style={styles.roundLine} numberOfLines={1}>{roundLine}</Text>}
-          </View>}
+          {live && <View style={styles.liveBadge}><Text style={styles.liveBadgeText}>LIVE</Text></View>}
         </View>
         {view?.kind === "trip" && !sample && <FollowPill code={code} />}
         <ShareButton onPress={() => void shareLink({ url: shareUrl(`/balata-live/${code}`), text: `Follow ${name} on Balata Live` }).then((ok) => { if (!ok) showToast("Couldn't share. Try again."); })} />
@@ -103,6 +98,11 @@ export function WatchScreen({ code, fallbackName, sample }: { code: string; fall
       {load.kind === "signed-out" && <StateSlot state={{ kind: "error", message: "You're signed out. Log in again to watch.", onRetry: retry }} height={240} tone="dark" />}
       {load.kind === "error" && <StateSlot state={{ kind: "error", message: load.message, onRetry: retry }} height={240} tone="dark" />}
       {view && view.kind !== "league" && <TvPlayer code={code} sample={!!sample} />}
+      {/* Under the TV, centered: the event's name, then this year's edition (trips). */}
+      <View style={styles.nameBlock}>
+        <Text accessibilityRole="header" style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{name}</Text>
+        {!!edition && <Text style={styles.edition} numberOfLines={1}>{edition}</Text>}
+      </View>
       {view?.kind === "trip" && <WatchTrip trip={view.trip} live={live} code={sample ? null : code} />}
       {view?.kind === "tournament" && <ScrollView contentContainerStyle={styles.tourney}>
         <TournamentDetail tournament={view.tournament} spectator busy={refreshing} refresh={() => void fetchView()}
@@ -144,21 +144,21 @@ function WatchTrip({ trip, live, code }: { trip: SpectatorTrip; live: boolean; /
   </TripPlayerLive.Provider></View>;
 }
 
-/** The website's TV board for this event, only our own Balata Live pages. */
-const tvUrl = (code: string) => shareUrl(`/balata-live/${code}/tv?embed=1`);
+/** The website's TV board for this event, only our own Balata Live pages. `turned`: full screen (the page turns its own board). */
+const tvUrl = (code: string, turned = false) => shareUrl(`/balata-live/${code}/tv?embed=1${turned ? "&turn=1" : ""}`);
 const ourPage = (url: string) => url.startsWith(shareUrl("/balata-live/"));
 
 /**
- * The 16:9 TV player (owner 2026-12-22: "almost like YouTube"): the full width inside the 16pt gutter, the TV board
+ * The 16:9 TV player (owner 2026-12-22: "almost like YouTube"; 2026-12-31: edge to edge, square corners): the TV board
  * playing in it (it can't be touched, so the page below still scrolls), a TV label and a full-screen button.
  */
 function TvPlayer({ code, sample }: { code: string; sample: boolean }) {
   const { width } = useWindowDimensions();
-  const boxWidth = width - gutter * 2;
+  const boxWidth = width;
   const [full, setFull] = useState(false);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  return <View style={[styles.tv, { width: boxWidth, height: (boxWidth * 9) / 16 }]}>
+  return <View style={[styles.tv, { width: boxWidth, height: (boxWidth * 9) / 16 + 2 }]}>
     {sample ? <View style={styles.tvEmpty}><Text style={styles.tvEmptyText}>The live TV board plays here on a real event.</Text></View>
       : failed ? <View style={styles.tvEmpty}>
         <Text style={styles.tvEmptyText}>The TV board couldn't load.</Text>
@@ -176,19 +176,22 @@ function TvPlayer({ code, sample }: { code: string; sample: boolean }) {
   </View>;
 }
 
-function TvWeb({ code, onFail }: { code: string; onFail: () => void }) {
-  return <WebView<object> source={{ uri: tvUrl(code) }} style={styles.web} scrollEnabled={false} bounces={false} overScrollMode="never"
+function TvWeb({ code, onFail, turned = false }: { code: string; onFail: () => void; turned?: boolean }) {
+  return <WebView<object> source={{ uri: tvUrl(code, turned) }} style={styles.web} scrollEnabled={false} bounces={false} overScrollMode="never"
     contentInsetAdjustmentBehavior="never" allowsLinkPreview={false} mediaPlaybackRequiresUserAction allowsInlineMediaPlayback={false}
     showsHorizontalScrollIndicator={false} showsVerticalScrollIndicator={false}
     onShouldStartLoadWithRequest={({ url }) => ourPage(url)} onError={onFail} onHttpError={({ nativeEvent }) => { if (nativeEvent.statusCode >= 400) onFail(); }} />;
 }
 
 /**
- * Full screen: the TV board fills the phone drawn sideways (the app stays portrait; turning the phone itself needs a new
- * native build, after launch). The clock and battery hide while it shows. Reduce Motion: it appears without a fade.
+ * Full screen: the TV board fills the phone, drawn sideways (the app stays portrait; turning the phone itself needs a
+ * new native build, after launch). The clock and battery hide while it shows. Reduce Motion: it appears without a fade.
+ *
+ * Owner 2026-12-31: the app no longer turns the web view (a turned web view came out blurry and frozen on iPhone, and
+ * its X couldn't be pressed). The web view stays upright and fills the screen; the TV page turns its own board
+ * (`?turn=1`), so it draws sharp. The X is a plain button on top, in the corner that is the board's top right.
  */
 function FullScreenTv({ code, onClose }: { code: string; onClose: () => void }) {
-  const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
   useEffect(() => {
@@ -197,16 +200,14 @@ function FullScreenTv({ code, onClose }: { code: string; onClose: () => void }) 
   }, [reduceMotion]);
   return <AppModal visible presentationStyle="fullScreen" animationType={reduceMotion ? "none" : "fade"} statusBarTranslucent supportedOrientations={["portrait"]} onRequestClose={onClose}>
     <View style={styles.fullPage}>
-      {/* Turned a quarter clockwise: the board's top faces the phone's right edge, so it reads with the phone turned to the left. */}
-      <View style={[styles.sideways, { width: height, height: width, left: (width - height) / 2, top: (height - width) / 2 }]}>
-        <View pointerEvents="none" style={[styles.sidewaysBoard, { paddingLeft: insets.top, paddingRight: insets.bottom }]}>
-          <TvWeb code={code} onFail={() => undefined} />
-        </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Exit full screen" onPress={onClose}
-          style={({ pressed }) => [styles.exitButton, { right: 12 + insets.bottom }, pressed && { opacity: 0.7 }]}>
-          <View style={styles.fullCircle}><SymbolView name="xmark" size={15} weight="semibold" tintColor={colors.cream} /></View>
-        </Pressable>
+      {/* The board's top faces the phone's right edge, so it reads with the phone turned to the left. Kept clear of the notch and the home bar. */}
+      <View pointerEvents="none" style={[styles.fullBoard, { top: insets.top, bottom: insets.bottom }]}>
+        <TvWeb code={code} turned onFail={() => undefined} />
       </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Exit full screen" onPress={onClose} hitSlop={12}
+        style={({ pressed }) => [styles.exitButton, { bottom: 8 + insets.bottom }, pressed && { opacity: 0.7 }]}>
+        <View style={styles.exitCircle}><SymbolView name="xmark" size={17} weight="semibold" tintColor={colors.cream} /></View>
+      </Pressable>
     </View>
   </AppModal>;
 }
@@ -240,18 +241,18 @@ function ShareButton({ onPress }: { onPress: () => void }) {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.page },
   bar: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: gutter, minHeight: 64 },
-  titleBox: { flex: 1, minWidth: 0, gap: 4 },
-  title: { fontFamily: fonts.bold, fontSize: 20, color: colors.white },
-  subRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  roundLine: { flexShrink: 1, fontFamily: fonts.regular, fontSize: 13, color: colors.cream },
+  titleBox: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center" },
+  nameBlock: { alignItems: "center", gap: 2, paddingHorizontal: gutter, paddingBottom: 10 },
+  title: { fontFamily: fonts.bold, fontSize: 20, color: colors.white, textAlign: "center" },
+  edition: { fontFamily: fonts.regular, fontSize: 14, color: colors.cream, textAlign: "center" },
   // The app's red LIVE box (ProfileHero's badge), sitting in the line instead of on a photo.
   liveBadge: { height: 20, paddingHorizontal: 7, borderRadius: 6, alignItems: "center", justifyContent: "center", backgroundColor: colors.liveRed },
   liveBadgeText: { fontFamily: fonts.bold, fontSize: 11, includeFontPadding: false, textAlignVertical: "center", color: colors.cream },
   shareTouch: { width: minTap, height: minTap, alignItems: "center", justifyContent: "center" },
   shareCircle: { width: 40, height: 40, borderRadius: 20, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   glassFallback: { backgroundColor: withAlpha(colors.cream, 0.12), borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.cream, 0.2) },
-  tv: { alignSelf: "center", marginBottom: 12, borderRadius: radius.control, overflow: "hidden", backgroundColor: colors.black,
-    borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.cream, 0.25) },
+  // A thin gold line above and below the TV (owner 2026-12-31), outside the 16:9 picture so nothing is covered.
+  tv: { alignSelf: "center", marginBottom: 10, overflow: "hidden", backgroundColor: colors.black, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.goldBright },
   web: { flex: 1, backgroundColor: colors.black },
   tvEmpty: { flex: 1, alignItems: "center", justifyContent: "center", padding: 16, gap: 4 },
   tvEmptyText: { fontFamily: fonts.regular, fontSize: 14, color: colors.cream, textAlign: "center" },
@@ -262,9 +263,9 @@ const styles = StyleSheet.create({
   fullButton: { position: "absolute", right: 2, bottom: 2, width: minTap, height: minTap, alignItems: "center", justifyContent: "center" },
   fullCircle: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: withAlpha(colors.black, 0.55) },
   fullPage: { flex: 1, backgroundColor: colors.black },
-  sideways: { position: "absolute", transform: [{ rotate: "90deg" }] },
-  sidewaysBoard: { flex: 1 },
-  exitButton: { position: "absolute", top: 8, width: minTap, height: minTap, alignItems: "center", justifyContent: "center" },
+  fullBoard: { position: "absolute", left: 0, right: 0 },
+  exitButton: { position: "absolute", right: 8, width: minTap, height: minTap, alignItems: "center", justifyContent: "center" },
+  exitCircle: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: withAlpha(colors.black, 0.7), borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.cream, 0.5) },
   golf: { flex: 1 },
   tourney: { paddingHorizontal: gutter, paddingBottom: 48 },
   league: { paddingHorizontal: gutter, paddingTop: 16, gap: 12 },

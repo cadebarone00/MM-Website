@@ -1,11 +1,10 @@
 import type { GolfMatchPreview, RoundSkins } from "./golfTripPreviewFixture";
-import { courseHandicap, strokesReceived } from "./roundGames";
 
 /**
  * Trip skins (owner rule 2026-10-21): everyone in the round's skins game plays one skins game. A hole's skin goes to
  * the one player with the lowest score; if two or more tie for low, nobody gets it (no carryover). A hole only counts
- * once everyone in skins has a score on it. Gross or net (the organizer's choice): net takes each player's handicap
- * strokes off on the hardest holes first, the same way Play a round's games do (unknown handicap = no strokes).
+ * once everyone in skins has a score on it. Gross or net (the organizer's choice): net takes off the strokes each player
+ * gets on each hole that round, the same strokes the trip's net matches use (unknown handicap = no strokes).
  *
  * Settings come from the organizer's Competition → Skins (any trip): on / off, each round on unless switched off, and
  * each round's players (positions on the trip roster; everyone unless changed).
@@ -29,13 +28,13 @@ export function skinsRoundsFrom(rounds: { number: number; dayNumber: number }[],
 }
 
 /** Each hole's skin winner (name) for one round's rows, null = no skin yet / tied. `players`: who's in it (null = all). */
-function holeWinners(rows: GolfMatchPreview["leaderboard"], par: number[], skins: RoundSkins): { names: string[]; winners: (string | null)[] } {
+function holeWinners(rows: GolfMatchPreview["leaderboard"], skins: RoundSkins): { names: string[]; winners: (string | null)[] } {
   const inIt = rows.filter((row) => !skins.players || skins.players.includes(row.golfer.name));
   const winners: (string | null)[] = Array(18).fill(null);
   if (inIt.length < 2) return { names: inIt.map((row) => row.golfer.name), winners };
-  const course = { par: par.length === 18 ? par : Array(18).fill(4), rating: null, slope: null };
-  const strokes = inIt.map((row) => { const hcp = skins.handicaps?.[row.golfer.name] ?? row.golfer.hcp;
-    return skins.net && hcp ? strokesReceived(courseHandicap(hcp, course, [0, 18]), course, [0, 18]) : Array(18).fill(0); });
+  // Net: the strokes come with the round (THE strokes answer). Skins never works a handicap out itself, and a round whose
+  // course has no hole handicaps has none to give, so it plays gross (owner 2026-12-30).
+  const strokes = inIt.map((row): number[] => (skins.net ? skins.strokes?.[row.golfer.name] : undefined) ?? Array(18).fill(0));
   for (let h = 0; h < 18; h++) {
     const scores = inIt.map((row, i) => row.holes[h] == null ? null : (row.holes[h] as number) - strokes[i][h]);
     if (scores.some((x) => x == null)) continue;
@@ -50,7 +49,7 @@ function holeWinners(rows: GolfMatchPreview["leaderboard"], par: number[], skins
 export function skinsCount(match: GolfMatchPreview): Map<string, number> | null {
   const round = match.skins?.find((s) => s.round === match.round);
   if (!round) return null;
-  const { names, winners } = holeWinners(match.leaderboard, match.par, round);
+  const { names, winners } = holeWinners(match.leaderboard, round);
   const counts = new Map(names.map((name) => [name, 0]));
   for (const w of winners) if (w) counts.set(w, (counts.get(w) ?? 0) + 1);
   return counts;
@@ -66,15 +65,18 @@ export function initialsOf(name: string): string {
 export type SkinsCard = { round: number; par: number[]; winners: (string | null)[]; scored: boolean };
 
 /**
- * Every skins round's card. A round's scores: the shown round's leaderboard, else its saved standings.
+ * Every skins round's card. A round's scores: the shown round's leaderboard, else its saved standings, else (a real
+ * trip) that round's own saved cards.
  * `scored` = someone has a score in it (rounds not started yet are left out of Settled).
  */
 export function skinsCards(match: GolfMatchPreview): SkinsCard[] {
   return (match.skins ?? []).map((skins): SkinsCard => {
     const snapshot = match.roundStandings?.find((r) => r.round === skins.round && (r.standingsRound === undefined || r.standingsRound === skins.round));
-    const rows = skins.round === match.round ? match.leaderboard : snapshot?.leaderboard ?? [];
-    const par = skins.round === match.round ? match.par : snapshot?.par ?? [];
-    const { winners } = holeWinners(rows, par, skins);
+    // A real trip keeps each earlier skins round's own cards (owner 2026-12-31): its skins never disappear when the page moves on.
+    const kept = match.skinsBoards?.find((b) => b.round === skins.round);
+    const rows = skins.round === match.round ? match.leaderboard : snapshot?.leaderboard ?? kept?.leaderboard ?? [];
+    const par = skins.round === match.round ? match.par : snapshot?.par ?? kept?.par ?? [];
+    const { winners } = holeWinners(rows, skins);
     return { round: skins.round, par: par.length === 18 ? par : Array(18).fill(null), winners, scored: rows.some((row) => row.holes.some((h) => h != null)) };
   });
 }

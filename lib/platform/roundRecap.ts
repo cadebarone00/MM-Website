@@ -7,6 +7,8 @@ import { gameCourse as tripGameCourse, gamePlayers as tripGamePlayers, gameStrok
 import { gameInputs, orderPeople, roundGameView, roundPeople } from "./roundBoard";
 import type { SharedRound } from "./sharedRoundTypes";
 import type { SideGames, SideMoney } from "./sideGames";
+import { oneDecimal, statsFor } from "./stats/count";
+import { cardFromHoles } from "./stats/readers";
 
 /**
  * The after-round recap (project_specs.md "After-round recap", approved 2026-11-29): what the full-screen recap shows
@@ -30,22 +32,19 @@ export const toParText = (n: number) => (n === 0 ? "E" : n > 0 ? `+${n}` : `−$
 export function recapSummary(holes: PlayerRoundHole[]): RecapSummary {
   const total = holes.reduce((sum, h) => sum + h.strokes, 0);
   const par = holes.reduce((sum, h) => sum + h.par, 0);
-  const counts: RecapCounts = { eagles: 0, birdies: 0, pars: 0, bogeys: 0, doubles: 0 };
-  for (const h of holes) {
-    const diff = h.strokes - h.par;
-    if (diff <= -2) counts.eagles++; else if (diff === -1) counts.birdies++; else if (diff === 0) counts.pars++; else if (diff === 1) counts.bogeys++; else counts.doubles++;
-  }
+  // The counts and stats are the Stats truth's (owner 2026-12-30); the recap only lays them out. "birdies" is exactly
+  // birdies, eagles are their own count.
+  const truth = statsFor([cardFromHoles("recap", "me", holes, true)]);
+  const counts: RecapCounts = truth.mix;
   const nine = (from: number, to: number) => {
     const part = holes.filter((h) => h.number >= from && h.number <= to);
     return part.length ? part.reduce((sum, h) => sum + h.strokes, 0) : null;
   };
-  const recorded = holes.length > 0 && holes.every((h) => h.putts != null && h.green != null);
-  const fairwayHoles = holes.filter((h) => h.par !== 3 && h.fairway != null);
-  const putts = holes.reduce((sum, h) => sum + (h.putts ?? 0), 0);
+  const recorded = truth.holes > 0 && truth.putts?.holes === truth.holes && truth.greens?.holes === truth.holes;
   const stats: RecapStats | null = !recorded ? null : {
-    putts, puttsPerHole: Math.round((putts / holes.length) * 10) / 10,
-    fairways: { hit: fairwayHoles.filter((h) => h.fairway === "center").length, of: fairwayHoles.length },
-    greens: { hit: holes.filter((h) => h.green === "center").length, of: holes.length },
+    putts: truth.putts!.total, puttsPerHole: oneDecimal(truth.putts!.perHole)!,
+    fairways: { hit: truth.fairways?.hit ?? 0, of: truth.fairways?.holes ?? 0 },
+    greens: { hit: truth.greens!.hit, of: truth.greens!.holes },
     penalties: holes.reduce((sum, h) => sum + (h.penalties?.fairway ? 1 : 0) + (h.penalties?.green ? 1 : 0), 0),
   };
   return { total, par, toPar: total - par, toParLabel: toParText(total - par), counts, front: nine(1, 9), back: nine(10, 18), stats };
@@ -170,9 +169,10 @@ export function toParTimeline(holes: PlayerRoundHole[]): { hole: number; toPar: 
 
 /** Average score on the par 3s, par 4s and par 5s (null when the round had none of that par). */
 export function parAverages(holes: PlayerRoundHole[]): { par: 3 | 4 | 5; average: number | null; holes: number }[] {
+  const byPar = statsFor([cardFromHoles("recap", "me", holes, true)]).byPar;
   return ([3, 4, 5] as const).map((par) => {
-    const these = holes.filter((h) => h.par === par);
-    return { par, holes: these.length, average: these.length ? Math.round((these.reduce((sum, h) => sum + h.strokes, 0) / these.length) * 10) / 10 : null };
+    const of = byPar.find((p) => p.par === par);
+    return { par, holes: of?.holes ?? 0, average: of ? oneDecimal(of.strokes / of.holes) : null };
   });
 }
 

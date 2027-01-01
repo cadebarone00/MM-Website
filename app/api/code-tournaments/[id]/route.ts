@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient, createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { addCodeTournamentRound, deleteCodeTournament, endCodeTournament, getCodeTournament, setCodeTournamentAttest, setCodeTournamentAttestationSetting, setCodeTournamentCut, setCodeTournamentLive, setCodeTournamentPublic, setCodeTournamentStrokes, setCodeTournamentTeeSheet, submitCodeTournamentCard } from "@/lib/platform/codeTournamentsServer";
-import { attestAgrees, attestPairs, type TeeSheet } from "@/lib/platform/codeTournaments";
+import { attestAgrees, attestPairs, tourneyScorekeeperSeat, type TeeSheet } from "@/lib/platform/codeTournaments";
+import { getCodeTournamentWithModes, setCodeTournamentScorekeepers, setCodeTournamentScoringMode, setCodeTournamentStrokesFor, submitCodeTournamentGroup } from "@/lib/platform/codeTournamentsServer";
 import { liveSettingsFrom, liveSettingsFromBody } from "@/lib/platform/liveVisibility";
 import { badRequest, cutFrom, reply, roundFrom, signedOut } from "@/lib/platform/codeTournamentsRequest";
+import { markRoundScorerByKey } from "@/lib/platform/playerRoundsServer";
 import { pushFriendRoundFinished, pushFriendRoundStarted } from "@/lib/notifications/friendRoundPushes";
 import { pushRoundAlerts } from "@/lib/notifications/roundAlertPushes";
 import { pushTourneyResults } from "@/lib/notifications/eventPushes";
@@ -28,7 +30,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   const { data: { user } } = await (await createSupabaseServerClient()).auth.getUser();
   if (!user) return signedOut();
-  const result = await getCodeTournament(user.id, id);
+  // With each round's scoring mode on it (Scorekeeper rounds, supabase/tournament_scorekeeper.sql).
+  const result = await getCodeTournamentWithModes(user.id, id);
   if (result.ok && !result.value) return NextResponse.json({ ok: false, code: "not_member" }, { status: 404 });
   // The organizer also gets the watch code (none until supabase/watch_codes.sql is run) and who can watch
   // (supabase/balata_live_visibility.sql; before it's run, the old Public / Private switch decides).
@@ -53,7 +56,7 @@ async function savePOST(request: Request, { params }: { params: Promise<{ id: st
   const { id } = await params;
   const { data: { user } } = await (await createSupabaseServerClient()).auth.getUser();
   if (!user) return signedOut();
-  const body = await request.json().catch(() => null) as { action?: string; round?: unknown; hole?: unknown; strokes?: unknown; setup?: unknown; date?: unknown; teeSheet?: unknown; cut?: unknown; isPublic?: unknown; player?: unknown; visibility?: unknown; playersCanShare?: unknown; required?: unknown } | null;
+  const body = await request.json().catch(() => null) as { action?: string; round?: unknown; hole?: unknown; strokes?: unknown; setup?: unknown; date?: unknown; teeSheet?: unknown; cut?: unknown; isPublic?: unknown; player?: unknown; visibility?: unknown; playersCanShare?: unknown; required?: unknown; mode?: unknown } | null;
   switch (body?.action) {
     case "strokes":
       if (!whole(body.round, 1, 10) || !whole(body.hole, 1, 18) || !(body.strokes === null || whole(body.strokes, 1, 20))) return badRequest();
@@ -61,6 +64,44 @@ async function savePOST(request: Request, { params }: { params: Promise<{ id: st
       const saved = await setCodeTournamentStrokes(user.id, id, body.round, body.hole, body.strokes);
       if (saved.ok) { pushFriendRoundStarted(user.id); pushRoundAlerts(user.id, body.hole); } // friends' live rounds (first score = started; sent once) + round alerts
       return reply(saved, () => ({}));
+    }
+    // Scorekeeper rounds (owner 2026-12-30, docs/architecture/scoring-modes.md): the group's scorekeeper (the first
+    // player of the tee sheet group) writes every card in the group, their own too, and submits them all at once.
+    case "keeperStrokes": {
+      if (!whole(body.round, 1, 10) || !whole(body.hole, 1, 18) || typeof body.player !== "string" || !(body.strokes === null || whole(body.strokes, 1, 20))) return badRequest();
+      const t = await getCodeTournamentWithModes(user.id, id);
+      if (!t.ok || !t.value) return reply(t.ok ? { ok: false, code: "refused", message: "You're not in this tournament." } : t, () => ({}));
+      const seat = tourneyScorekeeperSeat(t.value, user.id, body.round);
+      if (!seat) return reply({ ok: false, code: "refused", message: "This isn't a Scorekeeper round." }, () => ({}));
+      if (!seat.iKeep) return reply({ ok: false, code: "refused", message: "Only your group's scorekeeper can enter scores." }, () => ({}));
+      if (!seat.players.includes(body.player)) return reply({ ok: false, code: "refused", message: "That player isn't in your group." }, () => ({}));
+      const saved = await setCodeTournamentStrokesFor(user.id, id, body.round, body.player, body.hole, body.strokes);
+      if (saved.ok) { pushFriendRoundStarted(body.player); pushRoundAlerts(body.player, body.hole); }
+      return reply(saved, () => ({}));
+    }
+    case "submitGroup": {
+      if (!whole(body.round, 1, 10)) return badRequest();
+      const t = await getCodeTournamentWithModes(user.id, id);
+      if (!t.ok || !t.value) return reply(t.ok ? { ok: false, code: "refused", message: "You're not in this tournament." } : t, () => ({}));
+      const seat = tourneyScorekeeperSeat(t.value, user.id, body.round);
+      if (!seat) return reply({ ok: false, code: "refused", message: "This isn't a Scorekeeper round." }, () => ({}));
+      if (!seat.iKeep) return reply({ ok: false, code: "refused", message: "Only your group's scorekeeper can submit the round." }, () => ({}));
+      const submitted = await submitCodeTournamentGroup(user.id, id, body.round, seat.players);
+      if (submitted.ok && submitted.value.status === "submitted") {
+        for (const player of seat.players) pushFriendRoundFinished(player); // friends' live rounds
+        // Each other player's saved round remembers who scored it, so they can appeal it (supabase/scored_round_appeals.sql).
+        await Promise.all(seat.players.filter((player) => player !== user.id).map((player) => markRoundScorerByKey(player, "tourney", `tourney:${id}:${body.round}`, user.id)));
+      }
+      return reply(submitted, (result) => ({ result }));
+    }
+    case "scorekeepers": {
+      const keepers = (body as { keepers?: unknown }).keepers;
+      if (!whole(body.round, 1, 10) || !Array.isArray(keepers) || keepers.length > 50 || !keepers.every((id) => typeof id === "string" && id.length <= 64)) return badRequest();
+      return reply(await setCodeTournamentScorekeepers(user.id, id, body.round, keepers as string[]), (saved) => ({ scorekeepers: saved }));
+    }
+    case "scoringMode": {
+      if (!whole(body.round, 1, 10) || (body.mode !== "scorekeeper" && body.mode !== "individual" && body.mode !== "attesting")) return badRequest();
+      return reply(await setCodeTournamentScoringMode(user.id, id, body.round, body.mode), (mode) => ({ mode }));
     }
     case "attest": {
       if (!whole(body.round, 1, 10) || !whole(body.hole, 1, 18) || typeof body.player !== "string" || !(body.strokes === null || whole(body.strokes, 1, 20))) return badRequest();

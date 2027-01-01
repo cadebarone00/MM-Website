@@ -3,11 +3,6 @@ import { courseKey, fixHole, nameKey } from "./fixCard.ts";
 import { matchHoles, marginOf, marginFromText } from "./matchHoles.ts";
 import type { Fix, Person, RecCard, RecMatch, RecTrip } from "./types.ts";
 
-/** Putts the app never got but the website has (owner 2026-12-20, rule 3): trip start date, round, player → 18 putts. */
-const WEBSITE_PUTTS: { start: string; round: number; player: string; putts: number[] }[] = [
-  { start: "2026-01-06", round: 3, player: "Jacques Currier", putts: [3, 1, 2, 3, 1, 1, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 1, 2] },
-];
-
 /** A past trip brought in with Import a Trip. `accounts`: player spot → account id, for spots that have one. */
 export function importedRecTrip(id: string, trip: ImportedTrip, accounts: Record<string, string>, fixes: Fix[] = []): RecTrip {
   const person = new Map<string, Person>(trip.players.map((p) => [p.id, accounts[p.id] ?? p.profileId ?? nameKey(p.name)]));
@@ -33,15 +28,10 @@ export function importedRecTrip(id: string, trip: ImportedTrip, accounts: Record
     if (add(strokes) !== null && add(strokes) !== score.total) { leftOut(`holes add to ${add(strokes)}, card says ${score.total}`); continue; }
     if (r.par !== null && add(pars) !== null && add(pars) !== r.par) { leftOut(`hole pars add to ${add(pars)}, course par is ${r.par}`); continue; }
     const on = r.stats !== false;
-    const filled = WEBSITE_PUTTS.find((w) => w.start === trip.startDate && w.round === r.number && nameKey(w.player) === nameKey(who));
     cards.push({ id: `${id}:${r.number}:${keyOf(score.player)}`, trip: id, round: r.number, who: keyOf(score.player), course: r.course, courseKey: courseKey(r.course), size,
       handicap: trip.players.find((p) => p.id === score.player)?.handicap == null ? null : Math.round(trip.players.find((p) => p.id === score.player)!.handicap! * (size === 9 ? 0.5 : 1)),
       holes: strokes.map((s, h) => {
-        let putts = on ? score.putts?.[h] ?? null : null;
-        if (putts === null && on && filled && s !== null) {
-          putts = filled.putts[h];
-          fixes.push({ trip: id, round: r.number, who, hole: h + 1, rule: "website-fills-gap", from: "blank", to: String(putts) });
-        }
+        const putts = on ? score.putts?.[h] ?? null : null;
         const green = on ? score.green?.[h] ?? null : null;
         return fixHole({ n: h + 1, par: pars[h], strokes: s, putts, fairway: on ? fairway(score.fairway?.[h] ?? null) : null, green: green === null ? null : green === "center" },
           (fix) => fixes.push({ trip: id, round: r.number, who, ...fix }));

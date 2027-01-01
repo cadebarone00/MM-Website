@@ -59,7 +59,8 @@ test("a level-par card: every number", () => {
   const stats = statsFor([card("a", level())]);
   assert.deepEqual([stats.cards, stats.eighteens, stats.scoringAvg, stats.low18, stats.holes, stats.strokes, stats.toPar], [1, 1, 72, 72, 18, 72, 0]);
   assert.deepEqual(stats.mix, { eagles: 0, birdies: 0, pars: 18, bogeys: 0, doubles: 0 });
-  assert.deepEqual(stats.putts, { holes: 18, total: 36, perHole: 2, onePutts: 0, threePutts: 0, perRound: 36, perGreenHit: 2 });
+  assert.deepEqual(stats.putts, { holes: 18, total: 36, perHole: 2, onePutts: 0, threePutts: 0, perRound: 36, threePuttsPerRound: 0, perGreenHit: 2 });
+  assert.deepEqual([stats.bounceBack, stats.fallOff, stats.perRound], [null, null, { rounds: 1, toPar: 0, birdiesOrBetter: 0 }]);
   assert.deepEqual(stats.fairways, { holes: 14, hit: 14, left: 0, right: 0 });
   assert.deepEqual(stats.greens, { holes: 18, hit: 18 });
   assert.equal(stats.scrambling, null);
@@ -169,4 +170,17 @@ test("a trip round with misfit putts or no pars: reported, not guessed", () => {
   assert.deepEqual(notes, [{ card: "t1:1:cade", who: "cade", hole: 3, rule: "putts-do-not-fit", detail: "Score & Putts are not possible" }]);
   const stats = statsFor(cardsFromTripRound("t1", { ...tripRound("x"), pars: null }, { date: null, ownBall: true }));
   assert.deepEqual([stats.cards, stats.leftOut.length], [0, 1]);
+});
+
+test("bounce back, fall off and per-round numbers; a live round's Today counts the round being played", () => {
+  // Bogey on 1, birdie on 2 (a bounce back), then bogey on 3 (a fall off), par the rest.
+  const one = card("a", level({ 1: { strokes: 5 }, 2: { strokes: 3 }, 3: { strokes: 4, putts: 3 } }));
+  const stats = statsFor([one]);
+  assert.deepEqual(stats.bounceBack, { chances: 2, made: 1 }); // after the bogeys on 1 and 3
+  assert.deepEqual(stats.fallOff, { chances: 1, made: 1 });    // after the birdie on 2
+  assert.deepEqual(stats.perRound, { rounds: 1, toPar: 1, birdiesOrBetter: 1 });
+  assert.equal(stats.putts?.threePuttsPerRound, 1);
+  const live = card("b", level().slice(0, 6), { submitted: false });
+  assert.equal(statsFor([live], { includeInProgress: true }).perRound, null);                       // six holes is not a round
+  assert.equal(statsFor([live], { includeInProgress: true, roundInProgress: true }).perRound?.rounds, 1); // unless it is the round being played
 });

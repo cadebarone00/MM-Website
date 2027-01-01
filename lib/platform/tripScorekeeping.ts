@@ -100,5 +100,5 @@ export function scorekeeperRefusal(result: Extract<ScorekeeperSubmit, { status: 
   const list = (holes: number[]) => (holes.length === 1 ? `hole ${holes[0]}` : `holes ${holes.slice(0, -1).join(", ")} and ${holes[holes.length - 1]}`);
   if (result.reason === "incomplete") return `Every player needs a score on every hole. Missing: ${result.missing.map((m) => `${nameOf(m.profileId)} (${list(m.holes)})`).join("; ")}.`;
   if (result.reason === "stats") return `Finish your own stats on ${list(result.holes)} before submitting.`;
-  return `Score and putts do not align on your ${list(result.holes)}. Putts must be lower than the score.`;
+  return `Score & Putts are not possible on your ${list(result.holes)}. Putts must be lower than the score.`;
 }

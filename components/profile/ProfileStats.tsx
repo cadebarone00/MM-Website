@@ -38,7 +38,7 @@ export function ProfileStats({ rounds, isOwner, compareWith }: { rounds: Profile
         {stats.scrambling && <Meter label="Scrambling" value={stats.scrambling.pct} note={`Par or better after missing the green · ${stats.scrambling.chances} chances`} />}
       </div>
       {stats.putting && <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-maroon-900/10 pt-3 text-center">
-        <div><dt className="text-xs text-maroon-900/60">Putts / round</dt><dd className="m-0 font-serif text-xl font-bold">{stats.putting.perRound}</dd></div>
+        <div><dt className="text-xs text-maroon-900/60">Putts / round</dt><dd className="m-0 font-serif text-xl font-bold">{stats.putting.perRound ?? "—"}</dd></div>
         <div><dt className="text-xs text-maroon-900/60">1-putts</dt><dd className="m-0 font-serif text-xl font-bold">{stats.putting.onePuttPct}%</dd></div>
         <div><dt className="text-xs text-maroon-900/60">3-putts</dt><dd className="m-0 font-serif text-xl font-bold">{stats.putting.threePuttPct}%</dd></div>
       </dl>}

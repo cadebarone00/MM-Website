@@ -393,7 +393,7 @@ const RETIRED_BETS = new Set<BetId>(["lowTotal", "highTotalPlayer", "lowTotalLin
  */
 const NO_BOX = new Set<BetId>(["lastPlace", "winMargin", "topThree", "groupBirdies", "groupDoubles"]);
 /** Everyone's total for the trip (owner 2026-12-30), a row on its most / fewest bet's page. */
-const GROUP_TOTAL: Partial<Record<BetId, { bet: BetId; title: string; noun: string }>> = { birdies: { bet: "groupBirdies", title: "Everyone's Birdies", noun: "birdies" }, doubles: { bet: "groupDoubles", title: "Everyone's Doubles Or Worse", noun: "doubles or worse" } };
+const GROUP_TOTAL: Partial<Record<BetId, { bet: BetId; title: string; noun: string }>> = { birdies: { bet: "groupBirdies", title: "Everyone's Birdies Or Better", noun: "birdies or better" }, doubles: { bet: "groupDoubles", title: "Everyone's Doubles Or Worse", noun: "doubles or worse" } };
 /**
  * Bets that are one box with another (owner 2026-12-24). Individual Finish: the trip's (and a two-round day's) winner /
  * last, and each round's (Low Round / High Round are a round's winner and last). Total Scores: each player's score line
@@ -405,7 +405,7 @@ const GROUP_AS: Partial<Record<BetId, BetId>> = { lowRoundToday: "individualWinn
  * for both: "Total Birdies" (each player's line), then "Most and Fewest", for the trip, each day and each round.
  */
 const TOTAL_OF: Partial<Record<BetId, { lines: BetId[]; stat?: StatKey; title: string; noun: string }>> = {
-  birdies: { lines: ["roundBirdies"], title: "Total Birdies", noun: "birdies" },
+  birdies: { lines: ["roundBirdies"], title: "Total Birdies Or Better", noun: "birdies or better" },
   doubles: { lines: ["roundDoubles"], title: "Total Doubles Or Worse", noun: "doubles or worse" },
   greensLeader: { lines: ["tripStats", "roundStats"], stat: "gir", title: "Total Greens", noun: "greens" },
   fairwaysLeader: { lines: ["tripStats", "roundStats"], stat: "fairways", title: "Total Fairways", noun: "fairways" },
@@ -476,8 +476,8 @@ const SHORT_BET: Record<BetId, string> = {
   teamWinner: "Team Win", teamSpread: "Team Spread", individualWinner: "Winner", winMargin: "Win Margin", topThree: "Top 3",
   lastPlace: "Last Place", headToHead: "H2H", topPointEarner: "Points Earned", bottomPointEarner: "Fewest Points", playerPoints: "Points", holeBets: "Hole Bets",
   lowTotal: "Low Total", lowRound: "Low Round", lowTotalLine: "Low Total", highTotal: "High Total", highRound: "High Round", tripScore: "Trip Score",
-  birdies: "Birdies", doubles: "Doubles+", groupBirdies: "Group Birdies", groupDoubles: "Group Doubles+", holeInOne: "Ace", matchMargin: "Match Margin", tripStats: "Trip Stats",
-  todayMatches: "Match", roundBirdies: "Birdies", roundDoubles: "Doubles+", lowRoundToday: "Low Round", frontNine: "Front 9",
+  birdies: "Birdies+", doubles: "Doubles+", groupBirdies: "Group Birdies+", groupDoubles: "Group Doubles+", holeInOne: "Ace", matchMargin: "Match Margin", tripStats: "Trip Stats",
+  todayMatches: "Match", roundBirdies: "Birdies+", roundDoubles: "Doubles+", lowRoundToday: "Low Round", frontNine: "Front 9",
   backNine: "Back 9", roundScore: "Score", roundStats: "Stats",
   highTotalPlayer: "High Total", highRoundToday: "High Round", greensLeader: "Greens", fairwaysLeader: "Fairways", puttsLeader: "Putts",
 };
@@ -858,6 +858,8 @@ export function TripPredict({ tripId, tripName, match, structure, off, sample = 
     ({ name: on ? pickName(on.pool, on.outcome) : p.pick ?? "Your pick", bet: on?.pool.title ?? `${BETS.find((b) => b.id === p.key.split(/[:@|]/)[0])?.title ?? "Bet"} (no price right now)`, price });
   const slipsOf = (list: ReturnType<typeof valued>): Slip[] => list.map((p) => ({
     id: p.legs ? p.key : `${p.index}`, index: p.index, at: p.at, paid: p.paid, payout: p.shares, value: p.settled?.pays ?? p.value, canSell: p.priced && p.value > 0 && ![p.on, ...(p.legsOn ?? [])].some((x) => x?.pool.locked && !x.pool.done), settled: p.settled,
+    // A decided match is closed, not paid, until the organizer finishes its round (owner 2026-12-31).
+    awaiting: !p.settled && [p.on, ...(p.legsOn ?? [])].some((x) => !!x && !!x.pool.locked && !x.pool.done && x.pool.key.startsWith("todayMatches")),
     lines: p.legs ? p.legs.map((l, i) => slipLine(l, p.legsOn?.[i] ?? null, l.price)) : [slipLine(p, p.on, p.shares > 0 ? p.paid / p.shares : 0)],
   }));
   const slipList = slipsOf(all);

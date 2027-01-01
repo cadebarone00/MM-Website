@@ -34,7 +34,8 @@ export const MOCK_MATCH_PRESETS = [
   { id: "response-singles", label: "Response · Singles 4 v 4", round: round("Response", 1, 4), perTeam: 4 },
   { id: "response-pairs", label: "Response · Pairs (2 v 2), 4 per team", round: round("Response", 2, 2), perTeam: 4 },
   { id: "response-singles-partial", label: "Some selected · Singles (2 of 4 matches)", round: round("Response", 1, 4), perTeam: 4, partial: true },
-  { id: "response-pairs-partial", label: "Some selected · Pairs (1 of 2 matches)", round: round("Response", 2, 2), perTeam: 4, partial: true },
+  // Three matches, not two: once only one match is left it fills by itself (last-match autofill, 2026-12-21), so "1 of 2" could never stay partial.
+  { id: "response-pairs-partial", label: "Some selected · Pairs (1 of 3 matches)", round: round("Response", 2, 3), perTeam: 6, partial: true },
   { id: "ranks-singles", label: "Ranks · Singles 4 v 4", round: round("Ranks", 1, 4), perTeam: 4 },
   { id: "ranks-pairs", label: "Ranks · Pairs (2 v 2), 4 per team", round: round("Ranks", 2, 2), perTeam: 4 },
   { id: "randomized", label: "Randomized · Singles 4 v 4", round: round("Randomized", 1, 4), perTeam: 4 },

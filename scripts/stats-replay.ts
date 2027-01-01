@@ -58,7 +58,6 @@ function replay(id: string, label: string, trip: ImportedTrip) {
     if (truth.putts && recPutts !== truth.putts.total) say("5 putts: Records vs the truth", where, `Records ${recPutts}, truth ${truth.putts.total}`);
     if (truth.mix.eagles) say("6 birdies: exact vs or better", where, `exactly birdies ${truth.mix.birdies}, birdie or better ${truth.birdiesOrBetter}`);
   }
-  for (const fix of fixes.filter((f) => f.rule === "website-fills-gap").slice(0, 1)) say("7 Records fill putts from the old website", `${label} R${fix.round} ${fix.who}`, "putts for this card are hard-coded in tripRecords/fromImported.ts (WEBSITE_PUTTS)");
   console.log(`   ${cards} own-ball cards, ${holes} holes read`);
 }
 

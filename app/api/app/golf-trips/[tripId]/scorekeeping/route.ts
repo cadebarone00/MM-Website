@@ -8,7 +8,10 @@ import { getTripScorekeeping, saveBallOps, saveScorekeeperHoleOps, setBallEditor
 import { getGolfTripForProfile } from "@/lib/platform/golfTripsServer";
 import { notifyGroupRoundChanged, notifyRoundChanged } from "@/lib/platform/tripLiveSignal";
 import { pushIslands } from "@/lib/notifications/islandPushServer";
-import { pushMoments } from "@/lib/notifications/tripPushes";
+import { pushCardSubmitted, pushMoments } from "@/lib/notifications/tripPushes";
+import { pushHighlights } from "@/lib/notifications/highlightPushes";
+import { pushRoundAlerts } from "@/lib/notifications/roundAlertPushes";
+import { pushFriendRoundFinished } from "@/lib/notifications/friendRoundPushes";
 import { refreshTripCardOddsAfter } from "@/lib/platform/tripCardOddsServer";
 import { refreshPredictOddsAfter, tripLoader } from "@/lib/platform/predictOddsServer";
 
@@ -98,9 +101,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
       }
       // The same follow-ups as any saved score (they never wait and never change this answer).
       if (saved.scoring) notifyRoundChanged(tripId, saved.scoring.roundNumber);
-      pushMoments(tripId); pushIslands(tripId);
+      pushHighlights(tripId, saved.scoring, me); pushMoments(tripId); pushIslands(tripId);
       refreshTripCardOddsAfter(tripId, true);
-      refreshPredictOddsAfter(tripId, tripLoader(tripId, current), false);
+      // A player's 18th score settles their Predict bets now, as it does when they score themselves.
+      const done = !!saved.scoring && saved.scoring.entries.filter((e) => e.scoredProfileId === ops.scoredProfileId && e.enteredByProfileId === ops.scoredProfileId && e.strokes != null).length >= 18;
+      refreshPredictOddsAfter(tripId, tripLoader(tripId, current), done);
+      pushRoundAlerts(ops.scoredProfileId, ops.ops.at(-1)?.entry.hole);
       return NextResponse.json({ ok: true, results: saved.results, scoring: saved.scoring }, { headers });
     }
 
@@ -128,7 +134,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
       if (body.action === "ball-submit") {
         const submitted = await submitBallSide(me, ball, side);
         if (!submitted.ok) { if (submitted.status >= 500) console.error("submit_trip_ball_side failed:", submitted.error); return fail(submitted.error, submitted.status); }
-        if (submitted.result.status === "submitted") { refreshPredictOddsAfter(tripId, tripLoader(tripId, current), true); notifyGroupRoundChanged(tripId, groupId); pushIslands(tripId); }
+        if (submitted.result.status === "submitted") { refreshPredictOddsAfter(tripId, tripLoader(tripId, current), true); notifyGroupRoundChanged(tripId, groupId); pushIslands(tripId); pushCardSubmitted(groupId, me, side.players); /* the same news an own-ball submit sends, naming the side (owner 2026-12-31) */ }
         return NextResponse.json({ ok: true, ...submitted.result }, { headers });
       }
       if (!ops?.ok) return fail("Invalid request.", 400);
@@ -148,12 +154,20 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
     }
 
     if (body.action === "submit") {
+      if (body.expectedProfileId !== me) return fail("This round was opened under a different account.", 409, { reason: "wrong-account" });
       const submitted = await submitScorekeeperGroup(me, groupId);
       if (!submitted.ok) {
         if (submitted.status >= 500) console.error("submit_scorekeeper_group failed:", submitted.error);
         return fail(submitted.error, submitted.status);
       }
-      if (submitted.result.status === "submitted") { refreshPredictOddsAfter(tripId, tripLoader(tripId, current), true); notifyGroupRoundChanged(tripId, groupId); pushIslands(tripId); }
+      if (submitted.result.status === "submitted") {
+        refreshPredictOddsAfter(tripId, tripLoader(tripId, current), true); notifyGroupRoundChanged(tripId, groupId); pushIslands(tripId);
+        // The same news an ordinary submit sends: the round is in (and final, when this was the last group), and each
+        // player's friends hear their round finished.
+        pushCardSubmitted(groupId, me);
+        const players = submitted.result.scoring?.groups.find((g) => g.id === groupId)?.players ?? [];
+        for (const player of players) pushFriendRoundFinished(player.profileId);
+      }
       return NextResponse.json({ ok: true, ...submitted.result }, { headers });
     }
     return fail("Invalid request.", 400);

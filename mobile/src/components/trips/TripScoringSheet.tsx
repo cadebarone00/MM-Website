@@ -64,7 +64,7 @@ const holeList = (holes: number[]) => holes.length === 1 ? `hole ${holes[0]}` : 
  *   - Corrections (slice 4): after submitting I can ask to correct holes; once the organizer approves, only those holes
  *     of my card reopen, my attester enters them again (made for that request) and I resubmit. Locked holes never change.
  */
-export function TripScoringSheet({ tripId, profileId, initial, initialCorrections, onVisibilityChange, openAtStart = false, openSignal = 0, onSubmitted, match, statsOn = true, sideGames = [], press = [], withdrawn = [], ballRound = false, gps: gpsSetting = null }: { tripId: string; profileId: string; initial: TripRoundScoring; initialCorrections?: TripCorrections | null; onVisibilityChange?: (open: boolean) => void;
+export function TripScoringSheet({ tripId, profileId, initial, initialCorrections, onVisibilityChange, openAtStart = false, openSignal = 0, onSubmitted, match, statsOn = true, sideGames = [], press = [], withdrawn = [], ballRound = false, gps: gpsSetting = null, onBarChange }: { /** The scorecard bar came on screen / went away (submitted, or still waiting to show). */ onBarChange?: (showing: boolean) => void; tripId: string; profileId: string; initial: TripRoundScoring; initialCorrections?: TripCorrections | null; onVisibilityChange?: (open: boolean) => void;
   /** GPS Scoring covers this round (lib/platform/tripGpsRounds.ts): shots needed on every hole, and may I move a saved tee or pin. */ gps?: { required: boolean; mayMove: boolean } | null;
   /** A one-ball format (Alternate Shot, Scramble, Chapman): wait to hear who keeps each side's score before showing a card. */ ballRound?: boolean;
   /** This round asks for putts, fairways and greens (owner 2026-12-09: stats on / off per round). */ statsOn?: boolean;
@@ -116,9 +116,12 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
   useEffect(() => { if (gpsSetting) prefetchCourse3dList(); }, [gpsSetting]);
   const view = score.view;
   const pars = score.scoring.pars?.pars ?? [];
-  const attestationRequired = score.scoring.attestationRequired !== false;
+  // A Scorekeeper round has no attesting, whatever the old switch says.
+  const attestationRequired = score.scoring.attestationRequired !== false && keeping.keeping?.mode !== "scorekeeper";
   // A shared ball: one row per side, never a card each.
-  if (ballRound && !keeping.loaded) return null;
+  // Wait for a real answer (the server's, or the one kept on this phone), never the no-signal guess: the guess has no
+  // sides, so it would show an ordinary card each.
+  if (ballRound && !keeping.answered) return null;
   const ball = keeping.ball, ballSide = ball?.sides.find((s) => s.players.includes(profileId)) ?? null;
   if (!view || pars.length !== 18 || (attestationRequired && !view.seat.attesteeId && !ballSide)) return null;
   // A round with attesting off is Individual or Scorekeeper: wait to know which before showing a card (a player who
@@ -169,7 +172,7 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
     setSubmitting(true);
     const fail = (text: string) => { setSubmitting(false); setMessage(text); showToast(`Couldn't submit. ${text}`); };
     if (!(await score.flush())) { fail("Scores are still being saved. Try again in a moment."); return; }
-    const reply = await apiRaw<{ ok?: boolean; error?: string }>(`/api/app/golf-trips/${encodeURIComponent(tripId)}/scorekeeping`, { method: "POST", body: { action: "submit", groupId: keeperSeat.groupId } });
+    const reply = await apiRaw<{ ok?: boolean; error?: string }>(`/api/app/golf-trips/${encodeURIComponent(tripId)}/scorekeeping`, { method: "POST", body: { action: "submit", groupId: keeperSeat.groupId, expectedProfileId: profileId } });
     if (reply.status < 200 || reply.status >= 300 || !reply.body?.ok) { fail(reply.body?.error || "Try again when you're online."); return; }
     const result = scorekeeperSubmitFromJson(reply.body);
     if (!result) { fail("Couldn't confirm the round went in. Refresh and check."); return; }
@@ -187,7 +190,7 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
       if (missing.length) { const text = `This round needs GPS shots. ${holesNeededLabel(missing)}.`; setSubmitting(false); setMessage(text); showToast(text); return; }
       if (await gps.flush() > 0 && gpsSetting?.required) { const text = "Your shots are still being saved. Try again in a moment."; setSubmitting(false); setMessage(text); showToast(text); return; }
     }
-    const result = await score.submit(open.own ?? []);
+    const result = await score.submit(open.own ?? [], statsOn);
     await corr.refresh();
     setSubmitting(false);
     setMessage(result.message);
@@ -227,8 +230,22 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
 
   // My games this round that have something to tap on a hole (Wolf partner, Vegas pairs, Daytona, BBB, 3-putts, doubles).
   // A tap never locks the card while it saves (owner 2026-12-20): saves queue on the phone and send in order.
+  // Scorekeeper: which cards are still open. A correction reopens one player's card after the round went in; the
+  // scorekeeper is the one who fixes it and submits again, so their sheet opens for that player alone.
+  const myCardOpen = !seat.submitted || reopened;
+  const openOthers = iKeep && keeperSeat ? keeperSeat.others.filter((p) => !p.submitted) : [];
+  const lockedPeople = iKeep && keeperSeat ? [...(myCardOpen ? [] : [profileId]), ...keeperSeat.others.filter((p) => p.submitted).map((p) => p.profileId)] : undefined;
+  // A refused scorekeeper score (that card went in, or the scorecard was handed to someone else) is only reported; it
+  // never locks the sheet. Anything else refused does, as before.
+  const blocking = rejected.filter((op) => op.kind !== "keeper");
   // Someone else keeps my score: my card is read only.
-  const sheetLocked = kept || (seat.submitted && !reopened) || submitting || Boolean(score.problem) || conflicts.length > 0 || rejected.length > 0;
+  const sheetLocked = kept || (iKeep ? !myCardOpen && openOthers.length === 0 : !myCardOpen) || submitting || Boolean(score.problem) || conflicts.length > 0 || blocking.length > 0;
+  // The group can be submitted when every OPEN card is whole and saved: mine (unless it is already in), and every
+  // other player's who hasn't withdrawn.
+  const groupReady = iKeep && keeperSeat && keeperRows
+    ? (myCardOpen ? check.ready || (reopened && check.verified && check.own.done) : check.verified) && (myCardOpen || openOthers.length > 0)
+      && openOthers.filter((p) => !withdrawn.includes(p.profileId)).every((p) => keeperRows.rows[p.profileId].done)
+    : false;
   const mainPicks = (g: TripGame) => Boolean((gameDef(g.config.id).holeInput && !(g.config.id === "snake" && g.config.snakeTrack === "stats"))
     || (g.config.id === "vegas" && g.config.vegasTeams === "hole") || (g.config.doubles && allowsDoubles(g.config.id)));
   const hasPicks = (g: TripGame) => mainPicks(g) || !!g.config.sideGames;
@@ -313,8 +330,13 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
     const next = order.slice(order.indexOf(gpsHole) + 1).find((h) => card.holes[h] == null);
     if (next === undefined) setGpsOpen(false); else setGpsHole(next);
   };
-  return <><ScoringSheet liveProfile={{ profileId, expectedKey: `trip:${tripId}:${initial.roundNumber}` }} open={sheetOpen} onOpenChange={setSheetOpen} referencePar
-    canSubmit={!kept && check.ready && (keeperRows?.ready ?? true)}
+  // Submitted = gone (owner 2026-12-31): Start Round brings the scorecard, Submit Round takes it away. Submit only goes
+  // through once my row and the row I keep are both green, so nothing is left to do here; a wrong hole is the
+  // organizer's to fix in Trip Settings. A scorekeeper keeps it until every card in the group is in, and a card the
+  // organizer reopened brings it back for those holes.
+  if (!myCardOpen && openOthers.length === 0) return null;
+  return <><BarShowing onChange={onBarChange} /><ScoringSheet liveProfile={{ profileId, expectedKey: `trip:${tripId}:${initial.roundNumber}` }} open={sheetOpen} onOpenChange={setSheetOpen} referencePar
+    canSubmit={kept ? false : iKeep ? groupReady : check.ready} lockedPeople={lockedPeople}
     people={[{ key: profileId, name: seat.myName, strokes: card.holes }, ...(attestationRequired && attesteeId ? [{ key: attesteeId, name: seat.attesteeName || "Player", strokes: card.opponentHoles }] : []), ...others]}
     meKey={profileId} par={pars} range={[0, 18]} stats={kept ? false : statsOn} myStats={myStats} onMyStats={statsChanged}
     onStrokes={(key, hole, strokes) => { if (key === profileId && becomesManual(gpsSaved(hole), strokes)) gps.markManual(hole + 1); if (key === profileId) void send("own", { ...ownEntry(hole), strokes }); else if (iKeep) keep(key, hole, strokes); else void send("attest", { hole: hole + 1, strokes }); }}
@@ -350,12 +372,20 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
     const mine = side.editorId === profileId, scorekeeper = round.mode === "scorekeeper";
     const kept = mine ? here.find((s) => s.id === side.keepsId) ?? null : null;
     const queued = score.ops ?? [], connected = score.connected && !score.problem;
+    const out = (s: TripBallSide) => s.players.some((id) => withdrawn.includes(id));
+    // My side or the side keeping my score has a withdrawn player: my row is no longer checked against their copy.
+    const stopped = out(side) || here.some((s) => s.id === side.keptById && out(s));
     // My side, then (Attesting) the side I keep, or (Scorekeeper) every other side in the group.
     const shown = [{ side, copy: false }, ...(kept ? [{ side: kept, copy: true }] : []), ...(scorekeeper && mine ? here.filter((s) => s !== side).map((s) => ({ side: s, copy: false })) : [])];
     const lines = shown.map(({ side: s, copy }) => ({ side: s, copy, name: nameOfSide(s),
       // My own side is checked against the side that keeps it; the side I keep, against their own score.
-      ...ballRow(score.scoring.entries, s, queued, connected, copy ? { by: side.id, against: s.id } : s === side && s.keptById ? { by: s.id, against: s.keptById } : null) }));
+      ...ballRow(score.scoring.entries, s, queued, connected, copy ? { by: side.id, against: s.id } : s === side && s.keptById && !stopped ? { by: s.id, against: s.keptById } : null) }));
+    // The rows Submit Round waits for. A side with a withdrawn player has stopped: its card closes as it stands, the
+    // copy kept of it isn't asked for, and it no longer keeps anyone's (the server's rule, golf_trip_shared_ball_fixes.sql).
+    const needed = lines.filter((l) => !out(l.side) && !(l.copy && out(side)));
     const submitted = !!playerOf(profileId)?.submittedAt;
+    // Submitted = gone (owner 2026-12-31), the same as an ordinary card.
+    if (submitted) return null;
     const conflicts = queued.filter((op) => op.kind === "ball" && op.status === "conflict"), refused = queued.filter((op) => op.kind === "ball" && op.status === "rejected");
     const url = `/api/app/golf-trips/${encodeURIComponent(tripId)}/scorekeeping`;
     const enter = (key: string, hole: number, strokes: number | null) => {
@@ -404,16 +434,22 @@ export function TripScoringSheet({ tripId, profileId, initial, initialCorrection
       </View>)}
       {message && <Text style={styles.text}>{message}</Text>}
     </View>;
-    return <ScoringSheet liveProfile={{ profileId, expectedKey: `trip:${tripId}:${initial.roundNumber}` }} open={sheetOpen} onOpenChange={setSheetOpen} referencePar
+    return <><BarShowing onChange={onBarChange} /><ScoringSheet liveProfile={{ profileId, expectedKey: `trip:${tripId}:${initial.roundNumber}` }} open={sheetOpen} onOpenChange={setSheetOpen} referencePar
       people={lines.map((l) => ({ key: l.side.id, name: l.name, strokes: l.strokes }))} meKey={side.id} rows={mine ? Object.fromEntries(lines.map((l) => [l.side.id, l.status])) : undefined}
       par={pars} range={[0, 18]} stats={false} myStats={emptyStats()} onMyStats={() => {}} onStrokes={enter} submitted={submitted}
       gps={folder3d ? { kind: "view", available: () => true, onOpen: (hole) => router.push({ pathname: "/courses/scout", params: { folder: folder3d, hole: String(hole + 1) } }) } : undefined}
       onFinish={() => {}} holeAlert={(h) => lines[0].strokes[h] != null && myGames.some((g) => holePickMissing(g.config, g.inputs[h]))}
       holeExtra={(hole) => <View><View style={styles.side}>{keeper}</View>{holeExtra(hole)}</View>}
       game={null} gameFits={false} sideGames={undefined} inputs={[]} onPick={() => {}}
-      canSubmit={mine && lines.every((l) => l.status.done)} onSubmit={() => void send()} submitting={submitting} cardNotice={notice}
-      startHole={group?.startHole ?? 1} locked={!mine || submitted || submitting || Boolean(score.problem) || conflicts.length > 0} yardage={yardage} />;
+      canSubmit={mine && needed.every((l) => l.status.done)} mustScore={needed.length < lines.length ? needed.map((l) => l.side.id) : undefined} onSubmit={() => void send()} submitting={submitting} cardNotice={notice}
+      startHole={group?.startHole ?? 1} locked={!mine || submitted || submitting || Boolean(score.problem) || conflicts.length > 0} yardage={yardage} /></>;
   }
+}
+
+/** Tells the trip page while the scorecard bar is really on screen, so room is held at the bottom only then (owner 2026-12-31). */
+function BarShowing({ onChange }: { onChange?: (showing: boolean) => void }) {
+  useEffect(() => { onChange?.(true); return () => onChange?.(false); }, [onChange]);
+  return null;
 }
 
 /** The course's yards per hole for one tee (null until loaded, or when the course has none). */

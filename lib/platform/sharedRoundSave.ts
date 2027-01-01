@@ -41,6 +41,8 @@ export async function saveMembersRounds(me: string, id: string): Promise<MemberS
     const check = attestCheck(shared, member.profileId, card.strokes);
     if (check && (check.missing.length || check.mismatched.length)) return { name: member.name, saved: false };
     try {
+      // No appeal for a Play round a scorekeeper saved: its player can change the strokes on their own saved copy
+      // (Profile, Rounds; supabase/player_round_owner_edits.sql).
       await saveMyPlayerRound(member.profileId, personalRound(member.profileId, memberSetup(shared.setup, member.profileId), card, id), null);
       return { name: member.name, saved: true };
     } catch (error) {

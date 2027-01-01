@@ -24,9 +24,28 @@ export async function getTripScorekeeping(profileId: string, tripId: string, rou
   return data === null ? null : scorekeepingFromJson(data) ?? "failed";
 }
 
+/**
+ * A playing group's round mode and scorekeeper, for the ordinary score and submit routes: in a Scorekeeper round only
+ * the group's scorekeeper writes (their own card there, everyone else's through the scorekeeping route), and nobody
+ * submits a single card. null = not a Scorekeeper round, or the Scorekeeper SQL isn't installed: the round is scored
+ * the way it always was. "unknown" = the read failed for another reason: the caller answers "try again" (the phone
+ * keeps the score and resends it) rather than risk letting a non-scorekeeper write during a blip.
+ */
+export async function scorekeeperOfGroup(groupId: string): Promise<string | null | "unknown"> {
+  try {
+    const { data, error } = await createSupabaseServiceRoleClient().rpc("trip_group_scorekeeping", { p_group: groupId });
+    if (error) return missing(error) ? null : "unknown";
+    if (!data || typeof data !== "object") return null;
+    const v = data as { mode?: unknown; scorekeeperId?: unknown };
+    return v.mode === "scorekeeper" && typeof v.scorekeeperId === "string" ? v.scorekeeperId : null;
+  } catch { return "unknown"; }
+}
+
 type Answer<T> = ({ ok: true } & T) | { ok: false; status: number; error: string; reason?: "locked" };
 const refusal = (error: { code?: string; message?: string }): { ok: false; status: number; error: string; reason?: "locked" } =>
   missing(error) ? { ok: false, status: 503, error: "Scorekeeper rounds aren't set up yet." }
+    // The organizer handed the scorecard to someone else: these scores can never apply (the phone keeps them, stops sending).
+    : error.code === "42501" && error.message === "Only your group's scorekeeper can enter scores." ? { ok: false, status: 403, error: error.message, reason: "locked" }
     // The function's own messages are written for the player ("Choose Scorekeeper, Individual or Attesting." …).
     : error.code === "22023" ? { ok: false, status: 409, error: error.message ?? "That can't be changed now." }
     : { ok: false, ...scoringFailure(error) };

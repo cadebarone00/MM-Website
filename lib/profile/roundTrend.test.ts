@@ -6,7 +6,7 @@ const hole = (number: number, par: number, strokes: number, extra: Partial<Trend
   ({ number, par, strokes, putts: null, fairway: null, green: null, ...extra });
 const round = (id: string, date: string, holes: TrendRound["holes"]): TrendRound => ({ id, datePlayed: date, course: { name: "Eagle Pointe" }, holes, total: holes.reduce((s, h) => s + h.strokes, 0), holesPlayed: 18 });
 
-test("round values: to par, fairways (no par 3s), GIR, putts per 18, scrambling, par averages", () => {
+test("round values: to par, fairways (no par 3s), GIR, putts for a full 18 only, scrambling, par averages", () => {
   const r = round("a", "2026-11-01", [
     hole(1, 4, 4, { fairway: "center", green: "center", putts: 2 }),
     hole(2, 3, 4, { fairway: "left", green: "down", putts: 2 }),
@@ -15,7 +15,9 @@ test("round values: to par, fairways (no par 3s), GIR, putts per 18, scrambling,
   assert.equal(roundValue(r, "score"), 1);
   assert.equal(roundValue(r, "fairways"), 50, "par 3 skipped: 1 of 2");
   assert.equal(roundValue(r, "gir"), 33);
-  assert.equal(roundValue(r, "putts"), 30, "5 putts over 3 holes = 30 per 18");
+  assert.equal(roundValue(r, "putts"), null, "three holes are not a round: putts are never scaled up to 18 (owner 2026-12-14)");
+  const full = round("f", "2026-11-03", Array.from({ length: 18 }, (_, i) => hole(i + 1, 4, 4, { putts: i < 6 ? 1 : 2 })));
+  assert.equal(roundValue(full, "putts"), 30, "a full 18 with every putt in: its own 30 putts");
   assert.equal(roundValue(r, "scrambling"), 50, "missed 2 greens, saved par on the 5");
   assert.equal(roundValue(r, "par3"), 4);
   assert.equal(roundValue(round("b", "2026-11-02", [hole(1, 4, 5)]), "putts"), null, "no putts recorded");

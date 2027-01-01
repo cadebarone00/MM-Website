@@ -1,4 +1,4 @@
-import { isBirdieOrBetter, isParOrBetter, markerForToPar } from "../../golf/holeResult.ts";
+import { isBirdieOrBetter, isBogeyOrWorse, isParOrBetter, markerForToPar } from "../../golf/holeResult.ts";
 import type { CardSource, StatCard, StatHole, StatNote } from "./types.ts";
 
 /**
@@ -19,6 +19,11 @@ export interface Stats {
   eighteens: number;
   scoringAvg: number | null;
   low18: number | null;
+  /** Handicap-style 18-hole average: every hole capped at double bogey (par + 2) before adding up. Real 18s with a
+   *  hole-by-hole card only. */
+  scoringAvgCapped: number | null;
+  /** Average total over 9-hole rounds (every hole scored, or a total-only nine). */
+  scoringAvg9: number | null;
   /** Holes with a score, their strokes and strokes to par. */
   holes: number; strokes: number; toPar: number;
   /** `mix.birdies` is exactly birdies: the number for anything labelled "Birdies". An eagle is never a birdie. */
@@ -29,19 +34,33 @@ export interface Stats {
   /** The longest run of holes in a row, inside one card, each no worse than birdie, and how far under par it went.
    *  An eagle keeps it going (birdie, birdie, birdie, eagle, birdie = 5 holes, 6 under). */
   birdieStreak: { holes: number; underPar: number };
-  putts: { holes: number; total: number; perHole: number; onePutts: number; threePutts: number;
+  putts: { holes: number; total: number;
+    /** Putts per Green (PPG, owner 2026-12-30): putts divided by the greens played, which is every hole with putts in. */ perHole: number;
+    onePutts: number; threePutts: number;
     /** Average putts over real 18s where every hole has putts; null when there is none. */ perRound: number | null;
+    /** Average number of 3-putts (or worse) a round, over the same rounds as `perRound`; null when there is none. */ threePuttsPerRound: number | null;
     /** Average putts on the greens hit; null when no hit green has putts. */ perGreenHit: number | null } | null;
   fairways: { holes: number; hit: number; left: number; right: number } | null;
   greens: { holes: number; hit: number } | null;
   /** Par or better after a missed green. */
   scrambling: { chances: number; made: number } | null;
+  /** Bounce back: a birdie or better on the hole right after a bogey or worse (same card). */
+  bounceBack: { chances: number; made: number } | null;
+  /** Fall off: a bogey or worse on the hole right after a birdie or better (same card). */
+  fallOff: { chances: number; made: number } | null;
+  /** Per-round averages over the real 18s that have a hole-by-hole card: strokes to par, and birdies or better. */
+  perRound: { rounds: number; toPar: number; birdiesOrBetter: number } | null;
   byPar: { par: 3 | 4 | 5; holes: number; strokes: number }[];
   /** Cards this count left out, and why. */
   leftOut: StatNote[];
 }
 
-export interface StatsOptions { /** Live screens only: also count cards that are not submitted yet. */ includeInProgress?: boolean }
+export interface StatsOptions {
+  /** Live screens only: also count cards that are not submitted yet. */ includeInProgress?: boolean;
+  /** A live round's "Today" (owner 2026-12-07): the round being played stands in for a full round in the per-round
+   *  numbers, so they show from the first hole instead of waiting for 18. Never for trip or all-time numbers. */
+  roundInProgress?: boolean;
+}
 
 type Played = StatHole & { strokes: number; par: number };
 
@@ -65,8 +84,22 @@ export function statsFor(cards: StatCard[], options: StatsOptions = {}): Stats {
     return true;
   });
   const holes = counted.flatMap((card) => scored(card) as Played[]);
-  const eighteens = counted.filter(realEighteen);
+  const eighteens = counted.filter(options.roundInProgress ? (card) => scored(card).length > 0 : realEighteen);
   const totals = eighteens.map((card) => cardTotal(card)!);
+  const carded = eighteens.filter((card) => card.holes.length > 0);
+  const nines = counted.filter((card) => card.size === 9 && (card.holes.length ? scored(card).length === 9 : card.total != null));
+
+  // Hole after hole, inside one card: what followed a bad hole, and what followed a good one.
+  const follow = { bounceChances: 0, bounced: 0, fallChances: 0, fell: 0 };
+  for (const card of counted) {
+    const played = scored(card) as Played[];
+    played.forEach((h, i) => {
+      const next = played[i + 1];
+      if (!next) return;
+      if (isBogeyOrWorse(h.strokes - h.par)) { follow.bounceChances++; if (isBirdieOrBetter(next.strokes - next.par)) follow.bounced++; }
+      if (isBirdieOrBetter(h.strokes - h.par)) { follow.fallChances++; if (isBogeyOrWorse(next.strokes - next.par)) follow.fell++; }
+    });
+  }
 
   const mix = { eagles: 0, birdies: 0, pars: 0, bogeys: 0, doubles: 0 };
   const bucket = { eagle: "eagles", birdie: "birdies", par: "pars", bogey: "bogeys", "double-or-worse": "doubles" } as const;
@@ -83,7 +116,8 @@ export function statsFor(cards: StatCard[], options: StatsOptions = {}): Stats {
   }
 
   const putted = holes.filter((h) => h.putts !== null);
-  const puttRounds = eighteens.filter((card) => card.holes.length > 0 && card.holes.every((h) => h.putts !== null));
+  const puttRounds = carded.filter((card) => scored(card).every((h) => h.putts !== null));
+  const threePuttRounds = options.roundInProgress ? carded.filter((card) => card.holes.some((h) => h.putts !== null)) : puttRounds;
   const puttedGreens = putted.filter((h) => h.gir === true);
   const driven = holes.filter((h) => h.fairway !== null);
   const approached = holes.filter((h) => h.gir !== null);
@@ -94,6 +128,8 @@ export function statsFor(cards: StatCard[], options: StatsOptions = {}): Stats {
     eighteens: eighteens.length,
     scoringAvg: totals.length ? sum(totals) / totals.length : null,
     low18: totals.length ? Math.min(...totals) : null,
+    scoringAvgCapped: carded.length ? sum(carded.map((card) => sum((scored(card) as Played[]).map((h) => Math.min(h.strokes, h.par + 2))))) / carded.length : null,
+    scoringAvg9: nines.length ? sum(nines.map((card) => cardTotal(card)!)) / nines.length : null,
     holes: holes.length, strokes: sum(holes.map((h) => h.strokes)), toPar: sum(holes.map((h) => h.strokes - h.par)),
     mix,
     birdiesOrBetter: holes.filter((h) => isBirdieOrBetter(h.strokes - h.par)).length,
@@ -102,13 +138,19 @@ export function statsFor(cards: StatCard[], options: StatsOptions = {}): Stats {
     putts: putted.length ? {
       holes: putted.length, total: sum(putted.map((h) => h.putts!)), perHole: sum(putted.map((h) => h.putts!)) / putted.length,
       onePutts: putted.filter((h) => h.putts === 1).length, threePutts: putted.filter((h) => h.putts! >= 3).length,
-      perRound: puttRounds.length ? sum(puttRounds.map((card) => sum(card.holes.map((h) => h.putts!)))) / puttRounds.length : null,
+      perRound: puttRounds.length ? sum(puttRounds.map((card) => sum(scored(card).map((h) => h.putts!)))) / puttRounds.length : null,
+      threePuttsPerRound: threePuttRounds.length ? sum(threePuttRounds.map((card) => card.holes.filter((h) => (h.putts ?? 0) >= 3).length)) / threePuttRounds.length : null,
       perGreenHit: puttedGreens.length ? sum(puttedGreens.map((h) => h.putts!)) / puttedGreens.length : null,
     } : null,
     fairways: driven.length ? { holes: driven.length, hit: driven.filter((h) => h.fairway === "center").length,
       left: driven.filter((h) => h.fairway === "left").length, right: driven.filter((h) => h.fairway === "right").length } : null,
     greens: approached.length ? { holes: approached.length, hit: approached.filter((h) => h.gir).length } : null,
     scrambling: missed.length ? { chances: missed.length, made: missed.filter((h) => isParOrBetter(h.strokes - h.par)).length } : null,
+    bounceBack: follow.bounceChances ? { chances: follow.bounceChances, made: follow.bounced } : null,
+    fallOff: follow.fallChances ? { chances: follow.fallChances, made: follow.fell } : null,
+    perRound: carded.length ? { rounds: carded.length,
+      toPar: sum(carded.map((card) => sum((scored(card) as Played[]).map((h) => h.strokes - h.par)))) / carded.length,
+      birdiesOrBetter: sum(carded.map((card) => (scored(card) as Played[]).filter((h) => isBirdieOrBetter(h.strokes - h.par)).length)) / carded.length } : null,
     byPar: ([3, 4, 5] as const).flatMap((par) => { const these = holes.filter((h) => h.par === par); return these.length ? [{ par, holes: these.length, strokes: sum(these.map((h) => h.strokes)) }] : []; }),
     leftOut,
   };

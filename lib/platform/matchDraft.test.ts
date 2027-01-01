@@ -30,7 +30,8 @@ test("Randomized fills all slots once per team and rejects an insufficient roste
  assert.throws(()=>generateMatchDraft({...round,locked:true},players,"Ranks",[]),/already started/);
 });
 test("round schedules use per-round date overrides, configured format, disabled rounds and global method",()=>{
- const setup={roundsPerDay:{0:2,1:1},allRoundsMatch:{method:"Match Draft",draftType:"Ranks",date:"2027-04-20",time:"18:00"},matchSelections:{"0-1":{date:"2027-04-21",time:"19:00",method:"Manual"}},compRounds:{"1-0":false},compFormats:{"0-1":{players:8,format:"Fourball",matchType:"Match Play",nassau:false,pointsPerMatch:1,scoring:"Gross"}}};
+ // Owner 2026-12-31: a round's groups decide its matches, so each round here has its two groups.
+ const setup={teeTimes:{"0-0":["",""],"0-1":["08:00","08:10"]},roundsPerDay:{0:2,1:1},allRoundsMatch:{method:"Match Draft",draftType:"Ranks",date:"2027-04-20",time:"18:00"},matchSelections:{"0-1":{date:"2027-04-21",time:"19:00",method:"Manual"}},compRounds:{"1-0":false},compFormats:{"0-1":{players:8,format:"Fourball",matchType:"Match Play",nassau:false,pointsPerMatch:1,scoring:"Gross"}}};
  const rounds=[1,2,3].map((number,index)=>({number,date:index<2?"2027-04-22":"2027-04-23",course:"Course",format:"Singles"}));
  const result=matchDraftRounds(setup,rounds,8,1);
  assert.equal(result.length,2);assert.equal(result[0].locked,true);assert.equal(result[1].key,"0-1");assert.equal(result[1].date,"2027-04-21");assert.equal(result[1].type,"Ranks");assert.equal(result[1].perSide,2);assert.equal(result[1].matches,2);
@@ -45,10 +46,10 @@ test("match cards need a course and a configured format", () => {
  assert.equal(matchDraftRounds(setup, [{ number: 1, date: "2027-04-22", course: "Course", format: "Singles" }], 8).length, 1);
 });
 
-test("stroke-play head-to-head rounds get a match selection; Counting Scores gets groups; zero-capacity and individual rounds don't", () => {
+test("stroke-play head-to-head rounds get a match selection; Counting Scores gets groups; a round with no groups asks for them; individual rounds get none", () => {
  const round = { number: 1, date: "2027-04-22", course: "Course", format: "Scramble" };
  const comp = { players: 8, format: "Scramble", matchType: "Stroke Play", nassau: false, pointsPerMatch: 1, scoring: "Gross" };
- const setup = { allRoundsMatch: { method: "Match Draft" }, compFormats: { "0-0": comp } };
+ const setup = { teeTimes: { "0-0": ["", ""] }, allRoundsMatch: { method: "Match Draft" }, compFormats: { "0-0": comp } };
  // Owner 2026-12-16: any team vs format has a match selection, Stroke Play too.
  assert.equal(matchDraftRounds(setup, [round], 8).length, 1);
  assert.equal(matchDraftRounds({ ...setup, compFormats: { "0-0": { ...comp, format: "Singles" } } }, [round], 8)[0]?.matches, 4);
@@ -56,7 +57,11 @@ test("stroke-play head-to-head rounds get a match selection; Counting Scores get
  const counting = matchDraftRounds({ ...setup, compFormats: { "0-0": { ...comp, format: "Counting Scores" } } }, [round], 8)[0];
  assert.deepEqual([counting?.groups, counting?.matches, counting?.perSide, counting?.type], [true, 2, 2, "Randomized"]);
  assert.equal(matchDraftRounds({ ...setup, roundGroups: { "0-0": "Players" }, compFormats: { "0-0": { ...comp, format: "Counting Scores" } } }, [round], 8)[0]?.type, "Players");
- assert.deepEqual(matchDraftRounds({ ...setup, compFormats: { "0-0": { ...comp, players: 1, matchType: "Match Play" } } }, [round], 1), []);
+ // Owner 2026-12-31: no groups = no matches to select yet (never a guess from the player count); the round still shows.
+ assert.deepEqual(matchDraftRounds({ ...setup, teeTimes: {} }, [round], 8).map(r => [r.matches, r.needsGroups]), [[0, true]]);
+ // Only real play locks it, and the organizer's "Unlock to edit" opens it again.
+ assert.deepEqual([0, 1].map(played => matchDraftRounds(setup, [round], 8, played)[0].locked), [false, true]);
+ assert.equal(matchDraftRounds({ ...setup, unlockedRounds: { "0-0": true } }, [round], 8, 1)[0].locked, false);
  assert.deepEqual(matchDraftRounds({ allRoundsMatch: { method: "Match Draft" } }, [{ ...round, format: "Stroke Play" }], 8), []);
 });
 

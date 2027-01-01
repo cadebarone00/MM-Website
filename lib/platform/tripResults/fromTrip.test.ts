@@ -55,7 +55,7 @@ test("fromTrip: net strokes come from BoardNetInputs via courseHandicap + stroke
   const input = resultsInputFromTrip(trip, setup, [], { 1: netInputs({ a: 0, c: 18, b: Number.NaN }) }, null);
   assert.deepEqual(input.strokes[1].a, Array(18).fill(0));
   assert.deepEqual(input.strokes[1].c, Array(18).fill(1));
-  assert.equal(input.strokes[1].b, undefined, "unknown handicap = no strokes");
+  assert.deepEqual(input.strokes[1].b, Array(18).fill(0), "no handicap = plays as a 0: no strokes, and everyone else still plays net (owner 2026-12-30)");
   assert.equal(input.strokes[2], undefined, "no inputs for round 2");
   // End to end: c is 1 net better per hole, so net wins for c even though gross is a tie.
   const par = Array(18).fill(4);
@@ -69,5 +69,6 @@ test("fromTrip: shared-ball matches get sideStrokes from each team's average han
   const input = resultsInputFromTrip(trip, setup, [], { 1: netInputs({ a: 0, b: 0, c: 18, d: 18 }) }, null);
   assert.deepEqual(input.matches[1][0].sideStrokes, [Array(18).fill(0), Array(18).fill(1)]);
   const missing = resultsInputFromTrip(trip, setup, [], { 1: netInputs({ a: 0, b: 0, c: 18 }) }, null);
-  assert.equal(missing.matches[1][0].sideStrokes, undefined);
+  // A player with no handicap plays as a 0 (owner 2026-12-30): the side's average is (18 + 0) / 2 = 9 strokes.
+  assert.equal(missing.matches[1][0].sideStrokes?.[1].reduce((a, b) => a + b, 0), 9);
 });

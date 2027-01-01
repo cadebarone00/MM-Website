@@ -16,6 +16,8 @@ import type { GolfMatchPreview } from "./golfTripPreviewFixture.ts";
 export interface SpectatorTrip { savedTrip: SavedGolfTrip; scoring: TripRoundScoring | null; setup: TripSetupSnapshot; draft: GolfTripDraft;
   /** The trip's location text for TV mode, only when the trip is Public (the directory already shows it then); otherwise none. */
   place?: string | null;
+  /** This year's edition name (trip folders: "2027", "The Tenth"), shown under the trip's name on the in-app watch screen. Absent on older replies. */
+  editionName?: string | null;
   /** The whole trip's leaderboard, matches and team score, worked out on the server like the trip's own Golf tab. Absent =
    *  only the shown round's hole scores (older replies, the live round sheet). */
   match?: GolfMatchPreview;
@@ -70,7 +72,8 @@ export function spectatorTournament(t: CodeTournament): CodeTournament {
 export function spectatorLeague(league: League, watchId: string): League {
   const ids = new Map<string, string>(league.players.map((p, i) => [p.profileId, `p${i + 1}`]));
   ids.set(league.id, watchId);
-  const shown: League = { ...league, code: "", organizer: "", groups: league.groups.map((g) => ({ ...g, time: "", hole: 1 })) };
+  const shown: League = { ...league, code: "", organizer: "", // The starting hole stays (it isn't private, and the live sheet needs it to show holes in playing order); the tee time goes.
+    groups: league.groups.map((g) => ({ ...g, time: "" })) };
   delete (shown as Partial<League> & { watchCode?: string }).watchCode;
   return swapIds(shown, ids);
 }

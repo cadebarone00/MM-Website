@@ -1,4 +1,6 @@
 import type { PlayerRoundHole } from "./playerRounds.ts";
+import { statsFor } from "./stats/count.ts";
+import { cardFromHoles } from "./stats/readers.ts";
 
 /**
  * The Play tab video board's ticker when there's no Trip / Tourney / League round going on (project_specs.md "Board
@@ -37,14 +39,14 @@ export const EMPTY_TICKER_FEED: TickerFeed = { me: null, friends: [] };
 export function tickerRound(round: { datePlayed: string; course: { name: string }; holesPlayed: 9 | 18; holes: PlayerRoundHole[]; total: number }): TickerRound {
   const holes = round.holes;
   const full = holes.length > 0 && holes.length === round.holesPlayed;
-  const fwyHoles = holes.filter((h) => h.par >= 4 && h.fairway !== null);
-  const grnHoles = holes.filter((h) => h.green !== null);
+  // Fairways, greens and putts are the Stats truth's numbers for this one round (owner 2026-12-30).
+  const stats = statsFor([cardFromHoles("ticker", "player", holes, true, { size: round.holesPlayed })]);
   return {
     date: round.datePlayed, course: round.course.name.trim(), holes: round.holesPlayed, total: round.total,
     par: full ? holes.reduce((sum, h) => sum + h.par, 0) : null,
-    fwy: fwyHoles.length ? { hit: fwyHoles.filter((h) => h.fairway === "center").length, of: fwyHoles.length } : null,
-    grn: grnHoles.length ? { hit: grnHoles.filter((h) => h.green === "center").length, of: grnHoles.length } : null,
-    putts: full && holes.every((h) => typeof h.putts === "number") ? holes.reduce((sum, h) => sum + (h.putts ?? 0), 0) : null,
+    fwy: stats.fairways ? { hit: stats.fairways.hit, of: stats.fairways.holes } : null,
+    grn: stats.greens ? { hit: stats.greens.hit, of: stats.greens.holes } : null,
+    putts: full && stats.putts && stats.putts.holes === holes.length ? stats.putts.total : null,
   };
 }
 

@@ -8,11 +8,13 @@ import { tripSchedule } from "@/lib/platform/tripScheduleView";
 import { readLiveTripScoring, tripToday } from "@/lib/platform/tripScoringServer";
 import { predictSettingsFrom, tripGolfView } from "@/lib/platform/tripHome";
 import { tripSetupFromPreview } from "@/lib/platform/predictFromPreview";
-import { savedTeamStrokes, savedTripMatchesByName } from "@/lib/platform/predictFromSaved";
+import { savedTeamStrokes, savedTripMatchesByName, startedRounds } from "@/lib/platform/predictFromSaved";
 import { predictStamp, runPredictServer, SERVER_SIMS, shortStamp } from "@/lib/platform/predictRun";
 import { roundsDone, type Market } from "@/lib/platform/predictBets";
 import { daySettled } from "@/lib/platform/predictResults";
 import { loadRoundsFinished } from "@/lib/platform/roundState/server";
+import { tripHasCompetition } from "@/lib/platform/tripCompetition";
+import { predictShadow } from "@/lib/platform/predictSettle/server";
 import { todaysTripRounds } from "@/lib/platform/tripScoring";
 import { headlineKeys, holePrices, matchupPrices, poolByKey, poolsFor } from "@/lib/platform/predictPools";
 import { alignBook, heldKeys } from "@/lib/platform/predictPicks";
@@ -93,7 +95,7 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
   const live = await readLiveTripScoring(view.trip, view.viewer.profileId, await tripToday(tripId), "").catch(() => null);
   const golf = tripGolfView(view.trip, values, live, view.viewer.profileId);
   const profiles = await loadPredictProfiles(view.trip, tripId);
-  const saved = savedTripMatchesByName(values, snapshot.basis, view.trip.members);
+  const saved = savedTripMatchesByName(values, snapshot.basis, view.trip.members, startedRounds(view.trip.rounds));
   const strokes = savedTeamStrokes(values, snapshot.basis, view.trip.members); // team wins by strokes (owner 2026-12-10)
   // Each round's golf day (owner 2026-12-08: Day bets), from the schedule: the slot key is "<day index>-<slot>".
   const days = [...tripSchedule(values, snapshot.basis).slots].sort((x, y) => x.number - y.number).map((slot) => Number(slot.key.split("-")[0]));
@@ -103,7 +105,11 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
   // cards are submitted, not when the last hole is typed in. (A round finished with holes missing still stays open: roundsDone.)
   // If it can't be read, Predict's own count of the holes stands in for this run.
   const finished = await loadRoundsFinished(view.trip, snapshot).catch(() => null);
-  const setup = { ...tripSetupFromPreview(golf.match, golf.structure, {}, profiles, saved, days, strokes), ...(finished ? { finished } : {}) };
+  // The trip-long bets pay on the organizer's End Trip Comp (owner 2026-12-31), on a trip with a competition that ends
+  // on or after the day that rule came in. Older trips and trips with no competition end with their last round, as before.
+  const waitsForComp = tripHasCompetition(view.trip.trip.includes_tournament, values) && view.trip.trip.end_date >= "2026-12-31";
+  const setup = { ...tripSetupFromPreview(golf.match, golf.structure, {}, profiles, saved, days, strokes), ...(finished ? { finished } : {}),
+    ...(finished && waitsForComp ? { tripFinal: values.compEnded === true } : {}) };
   const kept = await loadOddsSnapshot(tripId);
   // Odds from before lists had a fixed order: tie every open bet to who it's on now, before those odds are replaced
   // (owner 2026-12-29). If that can't be saved, the old odds stay until it can.
@@ -193,6 +199,9 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
     const today = await tripToday(tripId).catch(() => null);
     const settled = !!today && daySettled(roundsDone(setup), todaysTripRounds(view.trip.rounds, today).map((r) => r.roundNumber));
     pushPredictResults({ trip: view.trip, oldPools: kept ? kept.markets.flatMap(poolsFor) : null, pools: markets.flatMap(poolsFor), wallets: walletsBefore?.map((w) => ({ ...w, book: alignBook(w.book, odds.pools, odds.h2h) })) ?? null, daySettled: settled });
+    // The settler in shadow (owner 2026-12-30, predictSettle/server.ts): logs where grading the finished bets from the
+    // real submitted cards would differ from the grading above. It pays nothing and changes nothing; it never throws.
+    if (today) { const note = await predictShadow({ trip: view.trip, snapshot, viewerId: view.viewer.profileId, today, live, finished, markets, pars: setup.rounds.map((r) => r.course.par), net: setup.net }); if (note) console.log(note); }
   }
   // One log line with everything needed to see what happened (owner 2026-12-07: charts / movers not showing).
   return `${reuse ? "odds unchanged" : "odds worked out"}; recorded ${changed.length} changed prices and ${matchups.length} matchups and holes (${fresh.length} prices, ${last.size} saved before, ${before.length} befores, midnight ${morningSaved}${morningNote})${errors.length ? ` ERRORS: ${errors.slice(0, 3).join(" | ")}` : ""}`;

@@ -27,10 +27,12 @@ export function tripFacts(trip: SavedGolfTrip, setup: TripSetupSnapshot, scoring
   const values = setup.values as Record<string, unknown>;
   const endedEarly = (values.endedEarly ?? {}) as Record<string, boolean>;
   const inComp = (values.compRounds ?? {}) as Record<string, boolean>;
+  const official = (values.roundsFinal ?? {}) as Record<string, boolean>; // the organizer's Finish Round (owner 2026-12-31)
   const byRound = new Map(scoring.map((s) => [s.roundNumber, s]));
   const rounds = tripSchedule(values, setup.basis).slots.map((slot): RoundFacts => ({
     number: slot.number, date: slot.date || null, ...(endedEarly[slot.key] ? { endedEarly: true } : {}),
     ...(inComp[slot.key] === false ? { inCompetition: false } : {}),
+    ...(official[slot.key] ? { official: true } : {}),
     ...(byRound.has(slot.number) ? {} : { unknown: true as const }),
     seats: (byRound.get(slot.number)?.groups ?? []).flatMap((group) => group.players.map((p): SeatFacts => ({
       id: p.profileId, submittedAt: p.submittedAt ?? null,
@@ -41,7 +43,8 @@ export function tripFacts(trip: SavedGolfTrip, setup: TripSetupSnapshot, scoring
   return {
     rounds,
     withdrawn: Object.fromEntries((trip.withdrawals ?? []).map((w) => [w.profileId, w.round])),
-    competitionEndedAt: typeof ended === "string" && ended ? ended : null,
+    // End Trip Comp (owner 2026-12-31) is a Trip Settings mark, `compEnded`; it has no time of its own.
+    competitionEndedAt: values.compEnded === true ? "ended" : typeof ended === "string" && ended ? ended : null,
     endDate: trip.trip.end_date ?? null,
   };
 }

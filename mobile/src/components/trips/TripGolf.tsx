@@ -9,7 +9,6 @@ import { checkEveryMs } from "@/lib/platform/liveSignals";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
-import { SymbolView } from "expo-symbols";
 import { LinearGradient } from "expo-linear-gradient";
 import { GlassBacking, useGlass } from "~/components/Glass.tsx";
 import { GlassSegments } from "./GlassSegments.tsx";
@@ -21,7 +20,7 @@ import { matchDraftRounds, type MatchDraftRound } from "@/lib/platform/matchDraf
 import { plannedMatchBoxes } from "@/lib/platform/plannedMatchBoxes";
 import { competitionMatchOffset } from "@/lib/platform/competitionMatchNumber";
 import { resolveGolfFormat } from "@/lib/platform/formats";
-import { rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
+import { preTripOrder, rankLeaderboard } from "@/lib/platform/golfLeaderboardOrder";
 import { holesDone, pairingStatus, playerPoints, parColor, parLabel, roundDay, teeMinutes, teeSheet, teeTimeLabel, thruStartMark } from "@/lib/platform/golfTab";
 import { formatToPar, minusSign } from "~/lib/playBoxLook.ts";
 import { plannedRounds, type GolfTripDraft } from "@/lib/platform/golfTripDraft";
@@ -40,7 +39,7 @@ import { roundFormatLine } from "@/lib/platform/tripTeeSheet";
 import { Avatar } from "~/components/Avatar.tsx";
 import { LiftedBox } from "~/components/LiftedBox.tsx";
 import { GoldBox } from "./GoldBox.tsx";
-import { MatchSelectionBoard } from "./MatchSelectionBoard.tsx";
+import { MatchSelectionCard } from "./TripHomeDrafts.tsx";
 import { TripPlayerCard, TripPlayerLive, setPlayerCardMatchSheet } from "./TripPlayerCard.tsx";
 import { TripGames, type TripGamesContext } from "./TripGames.tsx";
 import { sideGameOnRound, sideGamesOn } from "@/lib/platform/tripSideGames";
@@ -56,7 +55,7 @@ import { TripStats, type TripStatsView } from "./TripStats.tsx";
 import { CountingScoresCard, useTeamStrokes, useCountingRounds, type CountingRoundView } from "./CountingScoresCard.tsx";
 import { pairName, pairsModeOf, type PairRow, type PairsMode } from "@/lib/platform/pairsStandings";
 import { apiRaw } from "~/lib/api.ts";
-import { teamProjected, winLineLabel, winLinesByName } from "@/lib/platform/predictWinOdds";
+import { teamProjected, winLineLabel, winLineValue, winLinesByName } from "@/lib/platform/predictWinOdds";
 import { usePredictMoney } from "~/lib/predictMoney.ts";
 import { countOf, isCountingScores, type RoundCompSettings } from "@/lib/platform/roundCompetition";
 import { useTripScroll } from "~/lib/tripScroll.ts";
@@ -75,7 +74,8 @@ type Slot = GolfTripSection | "Predict";
  * Everything is worked out by the website's shared lib/ code. Match details, player and team cards: slice 1b; Games,
  * Stats and Predict (Predict's wallet on the account): slice 2.
  */
-export function TripGolf({ tripName, match: source, schedule, structure, viewerName, roundLive, playerStats, predict, games, notice, spectator = false, watching = false, tripStats, setup, basis, sample = false, onMatchSelection, selectionRounds, predictMatches, predictTeamStrokes, countingRounds, openBet, teams = null, manager = false }: {
+export function TripGolf({ tripName, match: source, schedule, structure, viewerName, roundLive, playerStats, predict, games, notice, spectator = false, watching = false, tripStats, setup, basis, sample = false, onMatchSelection, selectionRounds, predictMatches, predictTeamStrokes, countingRounds, openBet, teams = null, manager = false, bottomPad = 0 }: {
+  /** Room under the last box for the tucked scorecard bar: the list itself runs to the bottom of the screen (owner 2026-12-31). */ bottomPad?: number;
   /** The trip's name (Predict's bet screen names a whole-trip bet by it). */
   tripName?: string;
   /** With `spectator`: Balata Live's watch screen (owner 2026-12-22) — the normal section pill with only Board and Stats, then Team / Indi. */
@@ -161,7 +161,8 @@ export function TripGolf({ tripName, match: source, schedule, structure, viewerN
   }), [rounds, slotKeys, setup]);
   const teamFormatOf = (round: number) => {
     const key = slotKeys?.get(round);
-    return key && setup ? roundFormatLine(setup, key) : null;
+    // Team and Indi together read "Fourball & Stroke Play" here (owner 2026-12-31: no dot).
+    return key && setup ? roundFormatLine(setup, key)?.replace(" · ", " & ") ?? null : null;
   };
   // A round's competition settings (null when it's left out): Games leaves out games that clash with it (owner 2026-12-10).
   const roundComp = (round: number) => {
@@ -211,7 +212,7 @@ export function TripGolf({ tripName, match: source, schedule, structure, viewerN
 
   return (
     <PastTrip.Provider value={spectator}>
-    <ScrollView onScroll={tripScroll} scrollEventThrottle={16} contentContainerStyle={[styles.scroll, popupRoom > 0 && { minHeight: popupRoom }]}>
+    <ScrollView onScroll={tripScroll} scrollEventThrottle={16} scrollIndicatorInsets={{ bottom: bottomPad }} contentContainerStyle={[styles.scroll, bottomPad > 0 && { paddingBottom: 48 + bottomPad }, popupRoom > 0 && { minHeight: popupRoom }]}>
       {/* Board · Games · Stats · Predict (owner 2026-12-14): a slider only, like Team / Indi; the golf day moved to Home → My Performance. */}
       {(!spectator || watching) && <GlassSegments label="Golf sections" style={styles.boardTabs} value={(pillTabs.find(({ id }) => id === "Overview" || id === "Competition" ? boardActive : id === area)?.id ?? pillTabs[0]?.id) as Slot}
         onPress={openSection} items={pillTabs.map(({ id, label }) => ({ id, text: label }))} />}
@@ -281,10 +282,11 @@ function Leaderboard({ match, byToday, tripStats, showStats, sample, winMarkets 
   const ranked = rankLeaderboard(match.leaderboard, { net: showNet, stableford, today: byToday });
   const winLines = useMemo(() => winLinesByName(winMarkets ?? [], showNet ? "net" : "gross"), [winMarkets, showNet]);
   const [money] = usePredictMoney(); // % or × : the same choice as the Predict screen
-  // Before anyone has a score (owner 2026-12-01): everyone in the order they joined, POS 1–n, TOT E (0 points for
-  // Stableford), THRU and TDY blank.
+  // Before anyone has a score (owner 2026-12-01): POS 1–n, TOT E (0 points for Stableford), THRU and TDY blank.
+  // Their order then (owner 2026-12-30): best chance to win on top; Predict off (no odds) = A to Z by last name. The
+  // first score of the trip switches the board to score order.
   const fresh = ranked.every((r) => r.position === "—");
-  const rows = fresh ? match.leaderboard.map((r, i) => ({ ...r, position: String(i + 1) })) : ranked;
+  const rows = fresh ? preTripOrder(match.leaderboard, new Map([...winLines].map(([name, line]) => [name, line.chance] as const))).map((r, i) => ({ ...r, position: String(i + 1) })) : ranked;
   const [picked, setPicked] = useState<string | null>(null);
   // A finished round's THRU is its score: the strokes on the card, or net (par plus the net score to par) when net shows.
   const holeCount = match.par.length || 18;
@@ -311,7 +313,7 @@ function Leaderboard({ match, byToday, tripStats, showStats, sample, winMarkets 
         <Text style={[styles.lbCol, styles.lbPos]}>POS</Text><Text style={[styles.lbCol, { flex: 1, textAlign: "left", paddingLeft: 38 }]}>PLAYER</Text>
         {showNet && <Text style={[styles.lbCol, styles.lbHcp]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>HCP</Text>}
         <Text style={[styles.lbCol, styles.lbNum]}>{stableford ? "PTS" : "TOT"}</Text>
-        <Text style={[styles.lbCol, styles.lbNum]} numberOfLines={1}>THRU</Text><Text style={[styles.lbCol, styles.lbNum]}>TDY</Text>
+        <Text style={[styles.lbCol, styles.lbNum, styles.lbThruHead]} numberOfLines={1}>THRU</Text><Text style={[styles.lbCol, styles.lbNum]}>TDY</Text>
       </View>
       {rows.map(({ position, golfer, total, thru, today, netTotal, netToday, pointsTotal, pointsToday, inContention, holes, startHole }, rowIndex) => {
         const tot = fresh ? (stableford ? "0" : "E") : stableford ? (pointsTotal !== undefined ? `${pointsTotal}` : total) : parLabel(showNet ? netTotal : total);
@@ -330,9 +332,11 @@ function Leaderboard({ match, byToday, tripStats, showStats, sample, winMarkets 
           <Pressable style={styles.player} accessibilityRole="button" accessibilityLabel={`${golfer.name} public trip profile`} onPress={() => setPicked(golfer.name)}>
             <Avatar name={golfer.name} photoUrl={golfer.avatarUrl} size={30} />
             <View style={{ flex: 1, minWidth: 0 }}><Text style={styles.lbName} numberOfLines={1}>{golfer.name}</Text>{shownUsername(golfer.name, golfer.username) ? <Text style={styles.lbUser} numberOfLines={1}>{shownUsername(golfer.name, golfer.username)}</Text> : null}{winLine && winLineLabel(winLine.chance, money) ? <Pressable accessibilityRole="button" accessibilityLabel={`${golfer.name}, ${winLineLabel(winLine.chance, money)}. Opens this pick in Predict.`} disabled={!onPredict} hitSlop={6}
-              onPress={() => onPredict?.({ key: winLine.key, outcome: winLine.outcome })} style={({ pressed }) => [styles.lbWinLine, pressed && { opacity: 0.6 }]}>
-              <Text style={styles.lbWin} numberOfLines={1}>{winLineLabel(winLine.chance, money)}</Text>
-              {onPredict && <SymbolView name="chevron.right" size={9} weight="bold" tintColor={colors.goldBright} />}
+              onPress={() => onPredict?.({ key: winLine.key, outcome: winLine.outcome })} style={({ pressed }) => [styles.lbWinLine, showNet && styles.lbWinLineHcp, pressed && { opacity: 0.6 }]}>
+              {/* A Predict line (owner 2026-12-30): the number, left, over a line that starts at the name's left edge. A full
+                  line (100%) ends 24 from the next column; the gold part is this player's chance. */}
+              <Text style={styles.lbWin} numberOfLines={1}>{winLineValue(winLine.chance, money)}</Text>
+              <View style={styles.lbWinTrack}><View style={[styles.lbWinFill, { width: `${Math.min(100, Math.max(0, winLine.chance * 100))}%` }]} /></View>
             </Pressable> : null}</View>
           </Pressable>
           {showNet && <Text style={[styles.lbValue, styles.lbHcp]} accessibilityLabel={`Handicap ${golfer.hcp}`}>{golfer.hcp}</Text>}
@@ -449,7 +453,7 @@ function PairsLeaderboard({ standings, avatarOf }: { standings: { mode: PairsMod
       <View style={styles.lbHead} accessibilityElementsHidden>
         <Text style={[styles.lbCol, styles.lbPos]}>POS</Text><Text style={[styles.lbCol, { flex: 1, textAlign: "left", paddingLeft: 38 }]}>PAIR</Text>
         {match ? <><Text style={[styles.lbCol, styles.lbNum]}>PTS</Text><Text style={[styles.lbCol, styles.pairRecord]}>W-L-H</Text></>
-          : <><Text style={[styles.lbCol, styles.lbNum]}>TOT</Text><Text style={[styles.lbCol, styles.lbNum]} numberOfLines={1}>THRU</Text><Text style={[styles.lbCol, styles.lbNum]}>TDY</Text></>}
+          : <><Text style={[styles.lbCol, styles.lbNum]}>TOT</Text><Text style={[styles.lbCol, styles.lbNum, styles.lbThruHead]} numberOfLines={1}>THRU</Text><Text style={[styles.lbCol, styles.lbNum]}>TDY</Text></>}
       </View>
       {standings.rows.map((row) => {
         const tot = toPar(row.toPar), tdy = toPar(row.today);
@@ -522,10 +526,10 @@ function TeeSheet({ match }: { match: GolfMatchPreview }) {
 /** The two teams, their points (from the organizer's round settings) and TO WIN between them. */
 /** `extra`: points won outside matches (Counting Scores rounds, owner 2026-12-08), added to each team. */
 /** `strokes` (owner 2026-12-10): the team comp is won on strokes — each team's total to par, lower leads, no points. */
-export function TeamSummary({ match, all = match, teams = null, predictOn, showStats, paint, extra, strokes, todayRounds, projectedFinal = null, retain = false, onPopupRoom }: { /** The page length the open pop-up needs, from the top of the page (0 = closed). The page grows to it so you can scroll to the pop-up's end. */ onPopupRoom?: (height: number) => void; match: GolfMatchPreview; /** The whole trip's data (the Projected line follows every round's live matches, not just the shown round's). */ all?: GolfMatchPreview; teams?: TeamRoster[] | null; predictOn: boolean; showStats: boolean; paint: [TeamPaint, TeamPaint]; extra?: [number, number];
+export function TeamSummary({ match, all = match, teams = null, predictOn, showStats, paint, extra, strokes, todayRounds, projectedFinal = null, onPopupRoom }: { /** The page length the open pop-up needs, from the top of the page (0 = closed). The page grows to it so you can scroll to the pop-up's end. */ onPopupRoom?: (height: number) => void; match: GolfMatchPreview; /** The whole trip's data (the Projected line follows every round's live matches, not just the shown round's). */ all?: GolfMatchPreview; teams?: TeamRoster[] | null; predictOn: boolean; showStats: boolean; paint: [TeamPaint, TeamPaint]; extra?: [number, number];
   strokes?: TeamStrokesShown; /** The rounds on the same day as the round being played (Today's points, owner 2026-12-21). */ todayRounds?: number[];
   /** PROJECTED (owner 2026-12-21): each team's points when the whole competition is over, from Predict (null = Predict off). */ projectedFinal?: [number, number] | null;
-  /** Tie breaker = Retain (owner 2026-12-21): RETAIN beside TO WIN, the points that keep it for last year's winner (a tie). */ retain?: boolean }) {
+  /** Tie breaker = Retain. Not shown on the board (owner 2026-12-30: only TO WIN, centered, even with Retain picked). */ retain?: boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [left, right] = match.sides;
@@ -551,7 +555,6 @@ export function TeamSummary({ match, all = match, teams = null, predictOn, showS
   const score = (i: 0 | 1) => strokes ? toParLabel(strokes.total[i]) : team ? halves(team.points[i] + (extra?.[i] ?? 0)) : match.sides[i].score || "—";
   // PROJECTED (owner 2026-12-21): Predict's average final points for the whole competition (not "if live matches end now").
   const live = strokes ? null : projectedFinal;
-  const showRetain = retain && !strokes && !!team;
   // Today's points (owner 2026-12-21): every round on today's day, in the space between the big numbers.
   const today = !strokes && team && todayRounds ? dayTeamPoints(all, todayRounds) : null;
   const projected = live ? `${halves(live[0])}–${halves(live[1])}` : "";
@@ -564,21 +567,20 @@ export function TeamSummary({ match, all = match, teams = null, predictOn, showS
         <Text style={[styles.teamName, styles.teamSide]} numberOfLines={2}>{left.name}</Text>
         {strokes
           ? <View style={styles.toWinBox} accessibilityLabel="Won on strokes"><Text style={styles.toWinLabel}>{teamStrokesLabel(strokes)}</Text></View>
-          : <View style={[styles.toWinBox, showRetain && styles.toWinWide]}>
+          : <View style={styles.toWinBox}>
+              {/* Only TO WIN, centered (owner 2026-12-30): no RETAIN beside it, even when the tie breaker is Retain. */}
               <View style={styles.toWinPart} accessibilityLabel="Points to win"><Text style={styles.toWinLabel}>TO WIN</Text><Text style={styles.toWin}>{team ? halves(team.available / 2 + 0.5) : "—"}</Text></View>
-              {/* Retain (owner 2026-12-21): a tie keeps it for last year's winner, so half the points is enough for them. */}
-              {showRetain && <View style={styles.toWinPart} accessibilityLabel="Points to retain"><Text style={styles.toWinLabel}>RETAIN</Text><Text style={styles.toWin}>{halves(team!.available / 2)}</Text></View>}
             </View>}
         <Text style={[styles.teamName, styles.teamSide]} numberOfLines={2}>{right.name}</Text>
       </View>
       <View style={styles.teamScores}>
         <Text style={[styles.teamScore, styles.teamSide]}>{minusSign(score(0))}</Text>
-        <View style={[styles.toWinGap, showRetain && styles.toWinWide]} />
+        <View style={styles.toWinGap} />
         <Text style={[styles.teamScore, styles.teamSide]}>{minusSign(score(1))}</Text>
         {/* "3½ TODAY 2½" (owner 2026-12-21): today's points beside the word, in the middle of the two big numbers. Laid
             over the row so the big numbers don't move. */}
         {today && <View style={styles.todayMid} pointerEvents="none" accessibilityLabel={`Today ${halves(today[0])} to ${halves(today[1])}`}>
-          <Text style={styles.todayNum}>{halves(today[0])}</Text><Text style={styles.toWinLabel}>TODAY</Text><Text style={styles.todayNum}>{halves(today[1])}</Text>
+          <Text style={[styles.todayNum, styles.todayLift]}>{halves(today[0])}</Text><Text style={styles.toWinLabel}>TODAY</Text><Text style={[styles.todayNum, styles.todayLift]}>{halves(today[1])}</Text>
         </View>}
       </View>
       {/* "3½ TODAY 2½" (owner 2026-12-21): today's points, each team's number beside the word on its side. */}
@@ -756,7 +758,7 @@ function Matches({ configured, full, match, course, format, roundStarted, showSt
   const sideStatsOf = (view: MatchBoxView): [MatchSideStats, MatchSideStats] | null =>
     showStats ? [matchSideStats(view.left.names, match.leaderboard), matchSideStats(view.right.names, match.leaderboard)] : null;
   if (!pairings.length && pairs) return <Empty text="Matchups will show here" />;
-  if (!views.length) return setup ? <MatchDraftLine match={match} onMock={onMatchSelection ? () => onMatchSelection(match.round, true) : undefined} onOpen={onMatchSelection ? () => onMatchSelection(match.round) : undefined} /> : <Empty text="Your matchups will show here" />;
+  if (!views.length) return setup ? <View style={{ marginTop: 12 }}><MatchDraftLine match={match} onMock={onMatchSelection ? () => onMatchSelection(match.round, true) : undefined} onOpen={onMatchSelection ? () => onMatchSelection(match.round) : undefined} /></View> : <Empty text="Your matchups will show here" />;
   return (
     <MatchesStarting.Provider value={starting && !pending.length}>
     <View style={{ gap: 10, marginTop: 12 }}>
@@ -979,17 +981,19 @@ function MatchCardBody({ number, status, leader, paint, left, right, winPct, sta
   );
 }
 
-export function MatchCardHalf({ side, align, leading, wrap = false }: { side: MatchCardSide; align: "left" | "right"; leading: boolean;
-  /** Trip Home golf box (owner 2026-12-29): never cut a name off with "..."; long names go onto more lines. */ wrap?: boolean }) {
+export function MatchCardHalf({ side, align, leading, wrap = false, size }: { side: MatchCardSide; align: "left" | "right"; leading: boolean;
+  /** Trip Home golf box (owner 2026-12-29): never cut a name off with "..."; long names go onto more lines. */ wrap?: boolean;
+  /** Trip Home golf box (owner 2026-12-31): the names and the score in this text size, the box's one size. */ size?: number }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const names = side.names.length ? side.names : [side.fallback ?? "TBD"];
+  const sized = size ? { fontSize: size, lineHeight: Math.round(size * 1.35) } : null;
   return (
     <View style={[styles.matchHalf, align === "right" && { flexDirection: "row-reverse" }]}>
       <View style={[styles.matchNames, align === "right" && { alignItems: "flex-end" }]}>
-        {names.map((n) => <Text key={n} style={[styles.matchName, align === "right" && { textAlign: "right" }, leading && styles.onGlow]} numberOfLines={wrap ? undefined : names.length > 1 ? 1 : 2}>{n}</Text>)}
+        {names.map((n) => <Text key={n} style={[styles.matchName, align === "right" && { textAlign: "right" }, leading && styles.onGlow, sized]} numberOfLines={wrap ? undefined : names.length > 1 ? 1 : 2}>{n}</Text>)}
       </View>
-      <Text style={[styles.matchScore, leading && styles.onGlow]}>{side.score}</Text>
+      <Text style={[styles.matchScore, leading && styles.onGlow, sized]}>{side.score}</Text>
     </View>
   );
 }
@@ -999,13 +1003,8 @@ setPlayerCardMatchSheet(MatchSheet);
 
 /** Keep selection above the round's planned and assigned match boxes. */
 function MatchDraftLine({ match, onOpen, onMock }: { match: GolfMatchPreview; onOpen?: () => void; onMock?: () => void }) {
-  return <View style={{ marginHorizontal: gutter, marginTop: 14, gap: 10 }}>
-    <MatchSelectionBoard heading="Match Selection" number={match.round} course={match.course} format={match.format} when={null} target={null} onOpen={onOpen} />
-    <View style={{ flexDirection: "row", gap: 10 }}>
-      <View style={{ flex: 1 }}><Button label="Mock Draft" onPress={() => onMock?.()} disabled={!onMock} /></View>
-      <View style={{ flex: 1 }}><Button label="Selection Room" onPress={() => onOpen?.()} disabled={!onOpen} /></View>
-    </View>
-  </View>;
+  // The same look as Home's Match Selection (owner 2026-12-30): title, gold-outlined round box, two cream buttons.
+  return <MatchSelectionCard number={match.round} course={match.course} onOpen={onOpen} onMock={onMock} />;
 }
 
 function Empty({ text }: { text: string }) {
@@ -1118,6 +1117,9 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   lbCol: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.6, color: withAlpha(colors.white, 0.7), textAlign: "center" },
   lbPos: { width: 30, textAlign: "center" },
   lbNum: { width: 34, textAlign: "center" },
+  // The word THRU is a little wider than its 34 column and was cut off (owner 2026-12-30): the label gets 6 more on each
+  // side, taken out of the 8 gaps beside it, so it shows whole, still centered on the column, and no column moves.
+  lbThruHead: { width: 46, marginHorizontal: -6 },
   // THRU with a start mark: the same 34 column; the small mark sits at the top right of the number.
   lbThru: { width: 34, flexDirection: "row", justifyContent: "center", alignItems: "flex-start" },
   lbMark: { fontFamily: fonts.semibold, fontSize: 10, lineHeight: 12, color: colors.white },
@@ -1134,7 +1136,12 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   lbRank: { fontFamily: fonts.bold, fontSize: 13, color: colors.page },
   lbName: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 19, color: colors.white },
   lbUser: { fontFamily: fonts.regular, fontSize: 12, color: withAlpha(colors.white, 0.7) },
-  lbWinLine: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 3 },
+  // The Predict line under a name: as wide as the name column less 16, so with the row's 8 gap it ends 24 from TOT.
+  lbWinLine: { alignSelf: "stretch", marginRight: 16, marginTop: 1, gap: 2 },
+  // With the HCP column showing (Net), a full line ends 16 from it (owner 2026-12-30): 8 here + the row's 8 gap.
+  lbWinLineHcp: { marginRight: 8 },
+  lbWinTrack: { height: 3, borderRadius: 1.5, backgroundColor: withAlpha(colors.white, 0.14), overflow: "hidden" },
+  lbWinFill: { height: 3, minWidth: 2, borderRadius: 1.5, backgroundColor: colors.goldBright },
   lbWin: { fontFamily: fonts.regular, fontSize: 12, color: colors.goldBright },
   lbValue: { fontFamily: fonts.semibold, fontSize: 15, color: colors.white, fontVariant: ["tabular-nums"] },
   slider: { flexDirection: "row", width: 132, padding: 2, borderRadius: radius.control, borderWidth: 1, borderColor: withAlpha(colors.gold, 0.6), backgroundColor: colors.page },
@@ -1165,19 +1172,20 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   toWinGap: { width: 80 },
   // Half the big team numbers (32 → 16), the same font; TODAY uses the TO WIN label's font (owner 2026-12-21).
   todayNum: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream, fontVariant: ["tabular-nums"] },
-  // 8px above the % (owner 2026-12-21); every line box the same height so the numbers sit level with the word.
-  projectedMid: { height: 20, marginTop: 20, marginBottom: 8, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
+  // Today's numbers up a hair (owner 2026-12-30) so they sit level with the word TODAY.
+  todayLift: { transform: [{ translateY: -1.5 }] },
+  // 2px above the % (owner 2026-12-30: down 6, closer to the % number; was 8). The box stays the same height. Every line
+  // box the same height so the numbers sit level with the word.
+  projectedMid: { height: 20, marginTop: 26, marginBottom: 2, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
   // Nudged down a hair (owner 2026-12-21: Spectral's digits sit high next to the caps label).
   projectedNum: { color: colors.white, lineHeight: 20, includeFontPadding: false, textAlignVertical: "center", transform: [{ translateY: 1 }] },
   projectedHalfLeft: { flex: 1, alignItems: "flex-end" },
   projectedHalfRight: { flex: 1, alignItems: "flex-start" },
   projectedWord: { lineHeight: 20, includeFontPadding: false, textAlignVertical: "center" },
-  // Up close under TO WIN / RETAIN (owner 2026-12-21), laid over the big numbers' row so they don't move.
+  // Up close under TO WIN (owner 2026-12-21), laid over the big numbers' row so they don't move.
   todayMid: { position: "absolute", left: 0, right: 0, top: -2, height: 22, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
   toWinBox: { width: 80, flexDirection: "row", justifyContent: "center" },
   toWinPart: { width: 80, alignItems: "center" },
-  // TO WIN + RETAIN side by side: the big numbers' gap widens with it so names and numbers stay lined up.
-  toWinWide: { width: 140 },
   toWinLabel: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.1, color: colors.tripLabel },
   popup: { position: "absolute", left: gutter, right: gutter, borderRadius: 20, overflow: "hidden", padding: 16, gap: 12 },
   popupGlass: { borderWidth: StyleSheet.hairlineWidth, borderColor: withAlpha(colors.cream, 0.22) },

@@ -223,7 +223,7 @@ function GroupScoring({ league, group, act, scoreBlocked, scoreReady, scoreProbl
     else setOpen(false);
   }
   return (
-    <ScoringSheet fieldPosition={position} liveProfile={{ profileId: group.scorer, expectedKey: `league:${league.id}` }} open={open} onOpenChange={setOpen} people={people} meKey={group.scorer} par={league.course.par} range={[0, 18]} stats={false}
+    <ScoringSheet fieldPosition={position} liveProfile={{ profileId: group.scorer, expectedKey: `league:${league.id}` }} open={open} onOpenChange={setOpen} people={people} meKey={group.scorer} par={league.course.par} range={[0, 18]} startHole={group.hole} stats={false}
       myStats={stats} onMyStats={setStats} onStrokes={(key, hole, strokes) => void act({ action: "strokes", player: key, hole: hole + 1, strokes })}
       onFinish={() => {}} holeAlert={() => false} game={game?.config ?? null} gameFits={!!game} sideGames={undefined} inputs={inputs} onPick={setPick}
       onSubmit={() => void submit()} submitting={submitting} locked={Boolean(group.submitted) || !scoreReady} canSubmit={!scoreBlocked} referencePar

@@ -94,6 +94,8 @@ async function fixture(options: Options = {}) {
   let submitted = options.already === true;
   const service = { async rpc(name: string, args: Record<string, unknown>) {
     if (name === "account_deletion_state") return { data: { state: null }, error: null };
+    // Not a Scorekeeper round (scorekeeperOfGroup): the ordinary submit goes on as before.
+    if (name === "trip_group_scorekeeping") return { data: { mode: "attesting", scorekeeperId: null }, error: null };
     if (name === "save_hole_score_ops") {
       assert.equal(submitted, true);
       calls.push({ name, args });

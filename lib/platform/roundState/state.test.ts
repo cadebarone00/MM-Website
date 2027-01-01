@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { competitionComplete, competitionFinal, dayFinished, liveRound, myRound, playersIn, roundFinished, roundStarted, roundsComplete, roundsOn, tripPast, waitingOn,
+import { competitionComplete, competitionFinal, dayFinished, finishStep, liveRound, myRound, roundOfficial, playersIn, roundFinished, roundStarted, roundsComplete, roundsOn, tripPast, waitingOn,
   type RoundFacts, type SeatFacts, type TripFacts } from "./state.ts";
 
 const STAMP = "2027-01-06T15:00:00Z";
@@ -165,4 +165,32 @@ test("the competition is complete when its own rounds are; a practice round outs
   assert.equal(roundsComplete(t), false);
   assert.equal(competitionComplete(trip([{ number: 1, date: "2027-01-06", inCompetition: false, seats: [seat("a", true, true)] }])), false); // no competition rounds
   assert.equal(competitionComplete(oneOut), false);
+});
+
+// Finish Round (owner 2026-12-31): the organizer makes a round official; the button's label follows the schedule.
+const done = (number: number, date: string, official = false): RoundFacts => ({ number, date, ...(official ? { official: true } : {}), seats: [seat("a", true, true)] });
+
+test("official = the cards are in AND the organizer finished it", () => {
+  assert.equal(roundOfficial(trip([done(1, "2027-01-06")]), 1), false);
+  assert.equal(roundOfficial(trip([done(1, "2027-01-06", true)]), 1), true);
+  assert.equal(roundOfficial(trip([{ number: 1, date: "2027-01-06", official: true, seats: [seat("a", true, false)] }]), 1), false);
+});
+
+test("one round a day: Finish Round and Day, and the last one finishes the trip", () => {
+  assert.equal(finishStep(trip([done(1, "2027-01-06"), done(2, "2027-01-07")]), 1), "day");
+  assert.equal(finishStep(trip([done(1, "2027-01-06", true), done(2, "2027-01-07")]), 2), "trip");
+});
+
+test("two rounds a day: the morning is Finish Round, the afternoon is Finish Round and Day", () => {
+  assert.equal(finishStep(trip([done(1, "2027-01-06"), done(2, "2027-01-06"), done(3, "2027-01-07")]), 1), "round");
+  assert.equal(finishStep(trip([done(1, "2027-01-06", true), done(2, "2027-01-06"), done(3, "2027-01-07")]), 2), "day");
+});
+
+test("a round added after the last one: the old last round no longer finishes the trip", () => {
+  assert.equal(finishStep(trip([done(1, "2027-01-06", true), done(2, "2027-01-07")]), 2), "trip");
+  assert.equal(finishStep(trip([done(1, "2027-01-06", true), done(2, "2027-01-07"), { number: 3, date: "2027-01-08", seats: [] }]), 2), "day");
+});
+
+test("a round taken away: the round before it finishes the trip", () => {
+  assert.equal(finishStep(trip([done(1, "2027-01-06", true), done(2, "2027-01-07"), { number: 3, date: "2027-01-08", deleted: true, seats: [] }]), 2), "trip");
 });

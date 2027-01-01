@@ -24,7 +24,7 @@ import { TEAM_COLORS, teamColor } from "@/lib/platform/teamColors";
 import { TRIP_GAMES, tripGamesHidden } from "@/lib/platform/tripGames";
 import { GROUP_MODES, groupModeOf, type GroupMode } from "@/lib/platform/matchDraft";
 import { boxesFromLegacy, defaultBoxId, newBoxId, putBox, runningBoxIds, savedBoxes, startedBoxes, type BoxMethod, type MatchSelectionBox } from "@/lib/platform/matchSelectionBoxes";
-import { roundCompParts } from "@/lib/platform/tripTeeSheet";
+import { roundCompParts, tripTeeSheet } from "@/lib/platform/tripTeeSheet";
 import { roundDay } from "@/lib/platform/golfTab";
 import { daysWithRoom } from "@/lib/platform/tripRoundSlots";
 import { tripSchedule, type ScheduleSlot } from "@/lib/platform/tripScheduleView";
@@ -38,8 +38,7 @@ import { useTripColors } from "~/lib/tripModContext.ts";
 import { GoldBox } from "./GoldBox.tsx";
 import { useTripSettingsDetail } from "~/lib/tripSettingsDetail.ts";
 import { TripRoundScreen } from "./TripRoundScreen.tsx";
-import { RoundBox, ScheduleRoundBox } from "./TripGolfSchedule.tsx";
-import { roundBoxInfo } from "@/lib/platform/roundBoxInfo";
+import { ScheduleRoundList, ScheduleRoundBox } from "./TripGolfSchedule.tsx";
 import { FormatSlider } from "./FormatSlider.tsx";
 import { SelectField } from "~/components/SelectField.tsx";
 import { drawTeams } from "@/lib/platform/randomTeams";
@@ -55,6 +54,10 @@ type Props = { values: Record<string, unknown>; write: Write; basis: SetupBasis;
   scoring?: TripRoundScoring | null;
   /** Reload the trip after the organizer starts a group. */
   onReload?: () => void;
+  /** Why the last save was refused, in the server's words (the round screen shows it). */
+  saveProblem?: () => string | null;
+  /** Golf Schedule: a round's Comp tab → Competition Settings (organizer). */
+  onCompSettings?: () => void;
   /** Several settings in one save (the round screen). */
   writeMany?: (patch: Record<string, unknown>) => Promise<boolean>;
   /** Save now, built from the latest saved settings (one round's format, owner 2026-12-01). */
@@ -249,11 +252,11 @@ export function Competition({ values, write, saveWith, basis, trip, readOnly, sc
     {locked && !readOnly && <Text style={styles.muted}>{`The competition has started, so ${kind === "team" ? "its type, teams and how it's won are" : "its format is"} locked. Switching the format starts a new competition.`}</Text>}
     {kind === "team" ? <View style={styles.teamCompetition}>
       {/* iPhone Settings-style lists (owner 2026-12-16: cleaner, no boxes); saved values unchanged. */}
-      <PickList boxes title="Format" disabled={readOnly} value={current}
+      <PickList boxes title="Format" disabled={readOnly} value={current} explain={TEAM_FORMAT_WORDS}
         items={[["2 Teams", "Teams"], ["Pairs", "Pairs"], ["3-Ball", "3-Ball"], ["4-Ball", "4-Ball"]]}
         onPick={(value) => pickType(value)} />
       {current && <>
-        <PickList boxes title="Scoring" disabled={readOnly || locked} value={teamWinOf(values).by === "points" ? "points" : "strokes"}
+        <PickList boxes title="Scoring" disabled={readOnly || locked} explain={TEAM_SCORING_WORDS} value={teamWinOf(values).by === "points" ? "points" : "strokes"}
           items={[["points", "Points per match"], ["strokes", "Total strokes"]]}
           onPick={(value) => {
             const by = teamWinOf(values).by;
@@ -272,7 +275,7 @@ export function Competition({ values, write, saveWith, basis, trip, readOnly, sc
       </>}
     </View> : <View style={styles.teamCompetition}>
       {/* Indi: the format only, two boxes; rounds are set later (owner 2026-12-16). On / off is the Indi Comp card. */}
-      <PickList boxes title="Format" disabled={readOnly} value={current}
+      <PickList boxes title="Format" disabled={readOnly} value={current} explain={INDI_FORMAT_WORDS}
         items={[["Stroke Play", "Stroke Play"], ["Stableford", "Stableford"]]}
         onPick={(value) => pickType(value)} />
       {current && <TieBreaker field="indiTieBreaker" values={values} write={write} disabled={readOnly} />}
@@ -285,6 +288,21 @@ export function Competition({ values, write, saveWith, basis, trip, readOnly, sc
  * extra golf; Scorecard = decided by the scores on the card for certain holes (which holes: next step); Retain (teams only)
  * = last year's winning team keeps it (Maroon Masters 16½–16½); Finish tied = it stays a tie. Never picked = Playoff.
  */
+/** What each choice means, for the "i" pop-ups in Team / Indi Settings (owner 2026-12-31), by the choice's saved value. */
+const TEAM_FORMAT_WORDS: Record<string, string> = {
+  "2 Teams": "Everyone is split into two teams that play each other for the whole trip.",
+  Pairs: "Teams of two. Every pair plays against all the other pairs.",
+  "3-Ball": "Teams of three. Every team plays against all the other teams.",
+  "4-Ball": "Teams of four. Every team plays against all the other teams.",
+};
+const TEAM_SCORING_WORDS: Record<string, string> = {
+  points: "Each match is worth points. The team with the most points at the end of the trip wins.",
+  strokes: "Every stroke counts. The team with the fewest total strokes at the end of the trip wins.",
+};
+const INDI_FORMAT_WORDS: Record<string, string> = {
+  "Stroke Play": "Count every stroke. The lowest total for the trip wins.",
+  Stableford: "Each hole earns points for your score against par. The most points for the trip wins.",
+};
 const TIE_WORDS: Record<string, string> = {
   playoff: "A tie is settled with extra golf.",
   scorecard: "A tie is decided by the scores on the card for certain holes.",
@@ -292,19 +310,18 @@ const TIE_WORDS: Record<string, string> = {
   tied: "A tie stays a tie: both finish tied.",
 };
 function TieBreaker({ field, values, write, disabled }: { field: "teamTieBreaker" | "indiTieBreaker"; values: Record<string, unknown>; write: Props["write"]; disabled: boolean }) {
-  const colors = useTripColors();
-  const styles = colors === defaultColors ? defaultStyles : modStyles;
   const items: [string, string][] = [["playoff", "Playoff"], ["scorecard", "Scorecard"], ...(field === "teamTieBreaker" ? [["retain", "Retain"] as [string, string]] : []), ["tied", "Finish tied"]];
   const saved = values[field];
   const value = items.some(([id]) => id === saved) ? saved as string : "playoff";
-  return <PickList boxes title="Tie breaker" disabled={disabled} value={value} items={items}
-    onPick={(next) => { if (next !== value) void write(field, next); }}>
-    <Text style={styles.muted}>{TIE_WORDS[value]}</Text>
-  </PickList>;
+  // Owner 2026-12-31: no line under the choices; the little "i" next to the title opens what each one means.
+  return <PickList boxes title="Tie breaker" disabled={disabled} value={value} items={items} explain={TIE_WORDS}
+    onPick={(next) => { if (next !== value) void write(field, next); }} />;
 }
 
 /** Competition → Specific → Teams (owner 2026-11-30): team names + who's on each team, moved out of Team Comp. Needs a team competition. */
-export function TeamsEditor({ values, write, saveWith, trip, readOnly, onDraftSwitchConfirmed, basis }: Props) {
+export function TeamsEditor({ values, write, saveWith, trip, readOnly, onDraftSwitchConfirmed, basis, teamsArea }: Props & {
+  /** 2 Teams (owner 2026-12-31): Trip Home's Teams area, worked on here. It replaces the team names boxes and the player slots. */
+  teamsArea?: React.ReactNode }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const team = (values.localCompetitionType as { team?: string | null } | undefined)?.team ?? null;
@@ -313,12 +330,13 @@ export function TeamsEditor({ values, write, saveWith, trip, readOnly, onDraftSw
   const selectionRunning = runningBoxIds(values).length > 0;
   // The competition lock (Round Moments Step 5d): once its first counting round is turned on, the teams can't change.
   const compLocked = compLocks(values, basis, turnedOnRounds(trip)).team;
+  const area = team === "2 Teams" ? teamsArea : undefined;
   return <>
-    <TeamNames values={values} write={write} trip={trip} readOnly={readOnly || selectionRunning || compLocked || (values.teamSelection === "Manual" && teamsAreSaved(values))} teamType={team} />
+    {!area && <TeamNames values={values} write={write} trip={trip} readOnly={readOnly || selectionRunning || compLocked || (values.teamSelection === "Manual" && teamsAreSaved(values))} teamType={team} />}
     {compLocked && !readOnly && <Text style={styles.muted}>The competition has started, so players, team names and colors are locked.</Text>}
     {!compLocked && !selectionRunning && !readOnly && values.teamSelection === "Manual" && teamsAreSaved(values) && <Text style={styles.muted}>Unlock Teams to change players, team names or colors.</Text>}
     {selectionRunning && !readOnly && !compLocked && <Text style={styles.muted}>A match selection is running, so the teams are locked. Reset it in the Selection Room to change the teams.</Text>}
-    <Teams values={values} write={write} saveWith={saveWith} trip={trip} readOnly={readOnly || selectionRunning || compLocked} teamType={team} onDraftSwitchConfirmed={onDraftSwitchConfirmed} />
+    <Teams values={values} write={write} saveWith={saveWith} trip={trip} readOnly={readOnly || selectionRunning || compLocked} teamType={team} onDraftSwitchConfirmed={onDraftSwitchConfirmed} area={area} />
   </>;
 }
 
@@ -487,7 +505,7 @@ function TeamNames({ values, write, trip, readOnly, teamType }: { values: Record
  * Manual), Draft's order / type / captains. Then each team's slots: with Manual, an empty slot's Add opens a slide-up of
  * the players not on a team yet; with Draft / Random the slots show who's on each team once that's done.
  */
-function Teams({ values, write, saveWith, trip, readOnly, teamType, onDraftSwitchConfirmed }: { values: Record<string, unknown>; write: Write; saveWith?: Props["saveWith"]; trip: SavedGolfTrip; readOnly: boolean; teamType: string; onDraftSwitchConfirmed?: (confirmed: boolean) => void }) {
+function Teams({ values, write, saveWith, trip, readOnly, teamType, onDraftSwitchConfirmed, area }: { /** Trip Home's Teams area in place of the player slots (2 Teams). It saves each move itself. */ area?: React.ReactNode; values: Record<string, unknown>; write: Write; saveWith?: Props["saveWith"]; trip: SavedGolfTrip; readOnly: boolean; teamType: string; onDraftSwitchConfirmed?: (confirmed: boolean) => void }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const players = acceptedMembers(trip.members);
@@ -566,6 +584,12 @@ function Teams({ values, write, saveWith, trip, readOnly, teamType, onDraftSwitc
   // Locked Manual teams: no Remove / + Add until Unlock Teams.
   const editing = manual && !readOnly && !saved;
   const emptyWord = selection === "Draft" ? "Picked in the draft" : selection === "Random" ? "Drawn at random" : manual ? "" : "Pick how teams are made";
+  const drawButton = selection === "Random" && !readOnly && saveWith ? <Pressable accessibilityRole="button" disabled={players.length < 2} onPress={() => {
+    if (!saved) { void drawRandom(); return; }
+    Alert.alert("Draw Again?", "Everyone gets a new team and the captains start over.", [{ text: "Cancel", style: "cancel" }, { text: "Draw Again", onPress: () => void drawRandom() }]);
+  }} style={({ pressed }) => [styles.saveTeams, players.length < 2 && styles.dim, pressed && { opacity: 0.8 }]}>
+    <Text style={styles.saveTeamsText}>{saved ? "Draw Again" : "Draw Teams"}</Text></Pressable> : null;
+  const draftNote = selection === "Draft" && !saved ? <Text style={styles.muted}>The teams save when the draft finishes.</Text> : null;
 
   return <>
     <Box title="The Team Draft">
@@ -579,7 +603,8 @@ function Teams({ values, write, saveWith, trip, readOnly, teamType, onDraftSwitc
         }
         if (v !== "Draft") onDraftSwitchConfirmed?.(false);
         if (values.teamsSaved === true) void write("teamsSaved", false);
-        void write("teamSelection", v); if (v === "Manual") savePicks(picks);
+        // With the teams area, each move is already saved as it is made: nothing to copy across here.
+        void write("teamSelection", v); if (v === "Manual" && !area) savePicks(picks);
       }} />
       <View style={manual && styles.dim} accessibilityState={{ disabled: manual }}>
         <DateField label="Date" value={(values.draftDate as string) ?? ""} disabled={readOnly || manual} onChange={(v) => write("draftDate", v)} />
@@ -595,7 +620,13 @@ function Teams({ values, write, saveWith, trip, readOnly, teamType, onDraftSwitc
       </>}
     </Box>
 
-    <Box title="Teams">
+    {/* 2 Teams (owner 2026-12-31): the same Teams area as Trip Home, worked on here; then what Random and Draft still need. */}
+    {area ? <>
+      {area}
+      {drawButton}
+      {draftNote}
+      {!!teamNote && <Text style={styles.muted} accessibilityLiveRegion="polite">{teamNote}</Text>}
+    </> : <Box title="Teams">
       {Array.from({ length: count }, (_, t) => {
         const on = roster(t);
         return <View key={t} style={styles.teamBlock}>
@@ -623,14 +654,10 @@ function Teams({ values, write, saveWith, trip, readOnly, teamType, onDraftSwitc
         style={({ pressed }) => [styles.saveTeams, !saved && !everyTeamFilled && styles.dim, pressed && { opacity: 0.8 }]}>
         <Text style={styles.saveTeamsText}>{saved ? "Unlock Teams" : "Lock Teams"}</Text></Pressable>}
       {manual && !saved && !everyTeamFilled && !readOnly && <Text style={styles.muted}>Put at least one player on every team to lock the teams.</Text>}
-      {selection === "Random" && !readOnly && saveWith && <Pressable accessibilityRole="button" disabled={players.length < 2} onPress={() => {
-        if (!saved) { void drawRandom(); return; }
-        Alert.alert("Draw Again?", "Everyone gets a new team and the captains start over.", [{ text: "Cancel", style: "cancel" }, { text: "Draw Again", onPress: () => void drawRandom() }]);
-      }} style={({ pressed }) => [styles.saveTeams, players.length < 2 && styles.dim, pressed && { opacity: 0.8 }]}>
-        <Text style={styles.saveTeamsText}>{saved ? "Draw Again" : "Draw Teams"}</Text></Pressable>}
-      {selection === "Draft" && !saved && <Text style={styles.muted}>The teams save when the draft finishes.</Text>}
+      {drawButton}
+      {draftNote}
       {!!teamNote && <Text style={styles.muted} accessibilityLiveRegion="polite">{teamNote}</Text>}
-    </Box>
+    </Box>}
 
     {/* The 85% slide-up: the players who aren't on a team yet. Tap one to put them on this team. */}
     <Modal visible={adding !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setAdding(null)}>
@@ -874,7 +901,8 @@ export function PairsMatchups({ values, saveWith, basis, trip, readOnly }: Props
  * Main Trip Settings page, editable for the organizer: name / destination (trip details), arrival and length.
  * Player amount lives in Players; trip details use Trip Settings' existing Save action.
  */
-export function TripDetailsEditor({ values, write, basis, readOnly, details, onDetails, edition }: Props & { details: { name: string; destination: string }; onDetails: (d: { name: string; destination: string }) => void;
+export function TripDetailsEditor({ values, write, basis, readOnly, details, onDetails, edition, afterLocation }: Props & {
+  /** Shown right under Location (owner 2026-12-31: the trip's time zone sits with its location). */ afterLocation?: React.ReactNode; details: { name: string; destination: string }; onDetails: (d: { name: string; destination: string }) => void;
   /** This year's edition name (trip folders), between Name and Location; editable only by the folder's organizer. */
   edition?: { value: string; editable: boolean; onChange: (value: string) => void } }) {
   const colors = useTripColors();
@@ -893,7 +921,9 @@ export function TripDetailsEditor({ values, write, basis, readOnly, details, onD
   const saveArrival = (date: Date) => write("arrivalShift", shiftDays(basis.startDate, isoValue(date)));
   const saveDeparture = (date: Date) => write("dayCount", Math.max(1, Math.min(31, shiftDays(view.arrival, isoValue(date)) + 1)));
   return <>
-    <Box title="">
+    {/* The Edit trip popup (owner 2026-12-31): its "EDIT TRIP" header is the popup's own, centered above (TripSettings),
+        so this section has no title line and no line under it. Name / Edition / Location / Time Zone are spaced the same. */}
+    <Box title="" bare>
       <Text style={styles.tripFieldLabel}>Name</Text>
       <View style={[styles.tripFieldRow, styles.tripFieldRowTight]}>
         <TextInput value={details.name} onChangeText={(name) => onDetails({ ...details, name })} editable={!readOnly && editingName} maxLength={120} style={[styles.input, styles.tripFieldValue, styles.tripFieldInput]} accessibilityLabel="Trip name" />
@@ -911,6 +941,7 @@ export function TripDetailsEditor({ values, write, basis, readOnly, details, onD
         <TextInput value={details.destination} onChangeText={(destination) => onDetails({ ...details, destination })} editable={!readOnly && editingLocation} maxLength={200} style={[styles.input, styles.tripFieldValue, styles.tripFieldInput]} accessibilityLabel="Trip location" />
         {!readOnly && <Pressable accessibilityRole="button" accessibilityLabel={editingLocation ? "Done editing trip location" : "Edit trip location"} onPress={() => setEditingLocation(!editingLocation)} hitSlop={10} style={styles.tripEditButton}><SymbolView name={editingLocation ? "checkmark" : "square.and.pencil"} size={19} weight="medium" tintColor={colors.goldBright} /></Pressable>}
       </View>
+      {afterLocation}
       <View style={styles.tripDates}>
         {(["arrival", "departure"] as const).map((kind) => {
           const isArrival = kind === "arrival", selectedDate = isArrival ? arrivalDate : departureDate;
@@ -930,14 +961,16 @@ export function TripDetailsEditor({ values, write, basis, readOnly, details, onD
 
 export function PlayerAmountSetting({ values, write, trip, readOnly }: Pick<Props, "values" | "write" | "trip" | "readOnly">) {
   const joined = acceptedMembers(trip.members).length;
-  return <Box title="Players"><Stepper label="Player amount" value={Number(values.playerTotal) || joined} min={Math.max(1, joined)} max={MAX_TRIP_PLAYERS} disabled={readOnly} scorecardStyle onChange={(n) => write("playerTotal", n)} /></Box>;
+  // No gold "PLAYERS" line above it on the Players page (owner 2026-12-31): the page already says what it is.
+  return <Box title="Players" hideTitle><Stepper label="Player amount" value={Number(values.playerTotal) || joined} min={Math.max(1, joined)} max={MAX_TRIP_PLAYERS} disabled={readOnly} scorecardStyle onChange={(n) => write("playerTotal", n)} /></Box>;
 }
 
-function Box({ title, children }: { title: string; children: React.ReactNode }) {
+function Box({ title, children, bare = false, hideTitle = false }: { title: string; children: React.ReactNode; /** On a detail page: no title line and no line under the section (the popup has its own header and button). */ bare?: boolean; /** On a detail page: no title line (the section keeps its line underneath). */ hideTitle?: boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const detail = useTripSettingsDetail();
-  if (detail) return <View style={styles.detailSection} accessibilityLabel={title}><Text style={styles.detailTitle}>{title.toUpperCase()}</Text>{children}</View>;
+  if (detail && bare) return <View style={[styles.detailSection, styles.detailSectionBare]} accessibilityLabel={title}>{children}</View>;
+  if (detail) return <View style={styles.detailSection} accessibilityLabel={title}>{!hideTitle && <Text style={styles.detailTitle}>{title.toUpperCase()}</Text>}{children}</View>;
   return <GoldBox style={styles.box} accessibilityLabel={title}><Text style={styles.boxTitle}>{title}</Text>{children}</GoldBox>;
 }
 function Toggle({ label, note, value, onChange, disabled = false }: { label: string; note?: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
@@ -953,13 +986,28 @@ function Chips<T extends string | number>({ items, value, onChange, disabled = f
     style={[styles.chip, value === v && styles.chipOn, disabled && styles.dim]}><Text style={[styles.chipText, value === v && styles.chipTextOn]}>{label}</Text></Pressable>)}</View>;
 }
 /** One choice from a short list, drawn like iPhone Settings: small heading, rounded group; the picked row fills gold. */
-function PickList({ title, items, value, onPick, disabled = false, children, boxes = false }: { title: string; items: readonly (readonly [string, string])[]; value: string | null | undefined; onPick: (value: string) => void; disabled?: boolean; children?: React.ReactNode;
+function PickList({ title, items, value, onPick, disabled = false, children, boxes = false, explain }: { /** Boxes only: what each choice means, by its value. Puts a little "i" in a circle next to the title; tapping it opens them in a pop-up. */ explain?: Record<string, string>; title: string; items: readonly (readonly [string, string])[]; value: string | null | undefined; onPick: (value: string) => void; disabled?: boolean; children?: React.ReactNode;
   /** Two boxes per row instead of list rows (Team Comp format + scoring, owner 2026-12-16). */ boxes?: boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const pick = (id: string, on: boolean) => { if (!on) { void Haptics.selectionAsync().catch(() => undefined); onPick(id); } };
+  const [explaining, setExplaining] = useState(false);
   if (boxes) return <View style={styles.pickSection}>
-    <Text style={styles.pickHeading}>{title}</Text>
+    {explain ? <View style={styles.pickHeadingRow}>
+      <Text style={[styles.pickHeading, styles.pickHeadingFlush]}>{title}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={`What does ${title} mean?`} hitSlop={12} style={styles.info} onPress={() => setExplaining(true)}><Text style={styles.infoText}>i</Text></Pressable>
+    </View> : <Text style={[styles.pickHeading, styles.pickHeadingFlush]}>{title}</Text>}
+    {explain && <Modal visible={explaining} transparent animationType="fade" onRequestClose={() => setExplaining(false)}>
+      <View style={styles.colorBackdrop}>
+        <View style={styles.colorPicker} accessibilityViewIsModal>
+          <View style={styles.colorPickerHead}><Text accessibilityRole="header" style={styles.colorPickerTitle}>{title}</Text><SheetClose onPress={() => setExplaining(false)} /></View>
+          {items.map(([id, label]) => explain[id] ? <View key={id} style={styles.tieRow}>
+            <Text style={styles.tieName}>{label}</Text>
+            <Text style={styles.tieWords}>{explain[id]}</Text>
+          </View> : null)}
+        </View>
+      </View>
+    </Modal>}
     <View style={styles.pickBoxes} accessibilityRole="radiogroup" accessibilityLabel={title}>
       {items.map(([id, label]) => {
         const on = value === id;
@@ -1032,6 +1080,13 @@ function DateField({ label, value, onChange, disabled }: { label: string; value:
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   teamCompetition: { gap: 22 },
   pickSection: { gap: 7 },
+  pickHeadingRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  // Box choices (owner 2026-12-31): the title lines up with the left edge of the boxes under it.
+  pickHeadingFlush: { marginLeft: 0 },
+  // The "i" pop-up (Format, Scoring, Tie breaker): each choice's name, then what it means.
+  tieRow: { gap: 2 },
+  tieName: { fontFamily: fonts.bold, fontSize: 16, color: colors.goldBright },
+  tieWords: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 20, color: colors.cream },
   pickHeading: { fontFamily: fonts.semibold, fontSize: 13, letterSpacing: 0.2, color: colors.boardInk, opacity: 0.7, marginLeft: 16, textTransform: "uppercase" },
   pickGroup: { borderRadius: radius.control, backgroundColor: withAlpha(colors.white, 0.07), overflow: "hidden" },
   pickRow: { minHeight: 46, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 4 },
@@ -1071,10 +1126,9 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   scheduleAddText: { color: colors.page, fontFamily: fonts.semibold, fontSize: 14 },
   box: { gap: 8, padding: 14, borderRadius: radius.card, borderWidth: 1, borderColor: colors.boardBorderSoft, backgroundColor: colors.boardBottom },
   boxTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
-  // Same look as the top bar's title (TripAreaHeader), moved under Search courses on ☰ Golf Schedule.
-  scheduleTitle: { marginTop: 2, marginBottom: -4, fontFamily: fonts.bold, fontSize: 24, letterSpacing: -0.4, color: colors.cream },
   detailSection: { gap: 6, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.wizardLine },
   detailTitle: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 1.1, color: colors.gold },
+  detailSectionBare: { borderBottomWidth: 0, paddingTop: 0 },
   tripFieldLabel: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 20, color: colors.goldBright, marginTop: 0 },
   tripFieldValue: { fontFamily: fonts.semibold, fontSize: 19, minHeight: 34, paddingTop: 0, paddingBottom: 0 },
   tripFieldRow: { flexDirection: "row", alignItems: "center", gap: 10 },
@@ -1165,9 +1219,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   createBoxText: { fontFamily: fonts.bold, fontSize: 15, color: colors.page },
   sheetRow: { minHeight: minTap, justifyContent: "center", paddingHorizontal: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.boardBorderSoft },
 });/** Organizer Golf Schedule: search added courses, add a round, and open a saved round to edit it. */
-export function ScheduleCompetition({ values, saveWith, basis, trip, readOnly, scoring, onReload, title }: Props & {
-  /** ☰ Golf Schedule (owner 2026-12-16): the page title sits under the Search courses bar instead of in the top bar. */
-  title?: string }) {
+export function ScheduleCompetition({ values, saveWith, basis, trip, readOnly, scoring, onReload, onCompSettings, saveProblem }: Props) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const view = tripSchedule(values, basis);
@@ -1179,24 +1231,23 @@ export function ScheduleCompetition({ values, saveWith, basis, trip, readOnly, s
   // The round's Comp tab needs to know whether the trip really has a competition (owner 2026-12-16; it always said no).
   const types = values.localCompetitionType as { individual?: unknown; team?: unknown } | undefined;
   const competitive = !!(types && (types.individual || types.team));
+  // Each saved group's player names for the round screen (owner 2026-12-31): the same tee sheet players see.
+  const savedGroupNames = (key: string) => tripTeeSheet(values, basis, trip.members.filter((m) => m.invitationStatus === "accepted").map((m) => m.displayName), competitive).find((r) => r.key === key)?.groups.map((g) => g.players);
   return <>
     {/* Add a round like Play (owner 2026-12-16, project_specs.md "Trip rounds are added like Play rounds"): tap Search
         courses → the course search slides up → pick one → the round's settings pull up with it → Save. */}
-    {!readOnly && saveWith && (canAddRound
-      ? <Pressable accessibilityRole="button" accessibilityLabel="Search courses to add a round" onPress={() => setAdding(true)}>
-          <View pointerEvents="none"><SearchBar value="" onChange={() => {}} placeholder="Search courses" /></View>
-        </Pressable>
-      : <Text style={styles.muted}>Every trip day already has its rounds. Change the trip dates to add more.</Text>)}
-    {title && <Text accessibilityRole="header" style={styles.scheduleTitle}>{title}</Text>}
-    {(adding || editing) && saveWith && <TripRoundScreen rundownFor={(round: number) => rundownFor(trip, values, basis, round)} key={editing?.key ?? "new-round"} tripId={trip.trip.id} tripInfo={{ name: trip.trip.name, destination: trip.trip.destination ?? null, startDate: trip.trip.start_date, endDate: trip.trip.end_date }} slot={editing} values={values} basis={basis} writeMany={(patch) => saveWith(() => patch)} saveWith={saveWith}
+    {!readOnly && saveWith && canAddRound &&
+      <Pressable accessibilityRole="button" accessibilityLabel="Search courses to add a round" onPress={() => setAdding(true)}>
+        <View pointerEvents="none"><SearchBar value="" onChange={() => {}} placeholder="Search courses" /></View>
+      </Pressable>}
+    {(adding || editing) && saveWith && <TripRoundScreen saveProblem={saveProblem} onCompSettings={onCompSettings} groupNames={editing ? savedGroupNames(editing.key) : undefined} rundownFor={(round: number) => rundownFor(trip, values, basis, round)} key={editing?.key ?? "new-round"} tripId={trip.trip.id} tripInfo={{ name: trip.trip.name, destination: trip.trip.destination ?? null, startDate: trip.trip.start_date, endDate: trip.trip.end_date }} slot={editing} values={values} basis={basis} writeMany={(patch) => saveWith(() => patch)} saveWith={saveWith}
       competitive={competitive} players={total} scoring={scoring ?? null} onClose={() => { setAdding(false); setEditing(null); }} onSaved={() => { setAdding(false); setEditing(null); onReload?.(); }} />}
     {!matching.length && <Text style={styles.muted}>No golf rounds scheduled yet. Search for a course to add one.</Text>}
-    {/* Owner 2026-12-16: the round boxes are our lifted box (same as ☰ Golf Schedule), not Liquid Glass. Tap one to edit it. */}
-    {view.slots.filter((slot) => matching.some((match) => match.key === slot.key)).map((slot) =>
-      <Pressable key={slot.key} accessibilityRole="button" accessibilityLabel={`Edit round ${slot.number}, ${courseDisplayName(slot.course)}`} accessibilityState={{ disabled: readOnly }} disabled={readOnly}
-        onPress={() => setEditing(slot)} style={({ pressed }) => [readOnly && styles.dim, pressed && { opacity: 0.78 }]}>
-        <RoundBox number={slot.number} date={slot.date} course={slot.course} info={roundBoxInfo(values, slot.key)} />
-      </Pressable>)}
+    {/* Owner 2026-12-31: the rounds are one box with a row each, the same list as Trip Settings → Scorecards. Tap one to edit it. */}
+    {matching.length > 0 && <View style={readOnly && styles.dim}>
+      <ScheduleRoundList rounds={matching} disabled={readOnly} label={(slot) => `Edit round ${slot.number}, ${courseDisplayName(slot.course)}`}
+        onPress={(key) => setEditing(matching.find((slot) => slot.key === key) ?? null)} />
+    </View>}
   </>;
 }
 

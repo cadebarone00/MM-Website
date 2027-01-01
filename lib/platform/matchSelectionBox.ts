@@ -11,7 +11,7 @@
  *   - Randomized: each round drawn on its own;
  *   - Manual: only the organizer places, either team, any order, no timers, nothing hidden; Confirm finishes it.
  */
-import { CAPTAINS_NEEDED, mayActFor, selectionMinutes, type MatchSelectionResponse, type SelectionMember, type SelectionRosters, type SelectionRound, type SelectionSpot, type SelectionType, type SelectionViewer, type Side, type VisibleSpot } from "./matchSelection.ts";
+import { CAPTAINS_NEEDED, groupsNeeded, mayActFor, selectionMinutes, type MatchSelectionResponse, type SelectionMember, type SelectionRosters, type SelectionRound, type SelectionSpot, type SelectionType, type SelectionViewer, type Side, type VisibleSpot } from "./matchSelection.ts";
 import { teamLetter } from "./teamDraft.ts";
 
 export type BoxType = SelectionType;
@@ -75,7 +75,10 @@ export function boxTurn(session: BoxSession, spots: BoxSpot[]): BoxTurn | null {
 
 /** Why the box can't start (no rounds, teams too small for a round, captains missing), or null. */
 export function boxStartError(session: BoxSession, rosters: SelectionRosters, captains?: [string | null, string | null]): string | null {
-  if (!session.rounds.length || session.rounds.every(round => !round.matches)) return "This match selection has no matches to set.";
+  if (!session.rounds.length) return "This match selection has no matches to set.";
+  // Every round needs its groups first (owner 2026-12-31): starting without one would leave that round out for good.
+  const empty = session.rounds.find(round => !round.matches);
+  if (empty) return groupsNeeded(empty.number);
   if (!rosters[0].length && !rosters[1].length) return "Set the teams first (Settings → Teams).";
   for (const round of session.rounds) for (const team of [0, 1] as const) {
     const need = round.matches * round.perSide;

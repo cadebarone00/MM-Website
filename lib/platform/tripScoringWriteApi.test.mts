@@ -96,6 +96,8 @@ async function fixture(options: Options = {}) {
     if (name === "account_deletion_state") return { data: { state: null }, error: null };
     // Balata Press choices ride along with every saved round (withPressDecisions, 2026-12-17): none here.
     if (name === "get_golf_trip_press") return { data: null, error: null };
+    // Not a Scorekeeper round (scorekeeperOfGroup): the ordinary route goes on as before.
+    if (name === "trip_group_scorekeeping") return { data: { mode: "attesting", scorekeeperId: null }, error: null };
     assert.ok(["save_hole_scores", "save_hole_score_ops"].includes(name));
     calls.push({ name, args });
     if (options.throws) throw new Error("PRIVATE backend detail");

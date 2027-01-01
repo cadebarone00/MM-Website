@@ -36,6 +36,10 @@ export async function setLiveActivitiesOn(on: boolean): Promise<void> {
   await forgetIslandTokens();
 }
 let dismissed: string | null = null;
+/** After the round the server pops up a fresh Live Activity by push; the app gives that push this long before starting one itself. */
+const AFTER_ROUND_WAIT_MS = 5000;
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const pushedFor = (found: MyLiveRound) => listLiveActivities().find((a) => `${a.tripId}:${a.round}` === found.key);
 let busy = false;
 let again = false;
 const prompted = new Set<string>();
@@ -60,8 +64,14 @@ async function check(): Promise<void> {
     const found = reply.body.data?.activity ?? null;
     const step = islandStep(showing, found, dismissed);
     if (step === "end") { await endLiveActivities(); showing = null; }
+    // Nothing to show, yet one is still up that this app didn't start (the server popped it up and never got its
+    // address to end it): take it down.
+    if (step === "nothing" && !found && listLiveActivities().length) await endLiveActivities();
     if (step === "start" && found) {
-      const pushed = listLiveActivities().find((a) => `${a.tripId}:${a.round}` === found.key);
+      // After the round (myLiveRound AFTER_ROUND): the server ends the round's Live Activity and pops up a fresh one.
+      // Wait a moment for it, so the app doesn't start a second one beside it.
+      if (found.activity.activityNumber && !pushedFor(found)) await wait(AFTER_ROUND_WAIT_MS);
+      const pushed = pushedFor(found);
       if (pushed) {
         showing = { key: found.key, id: pushed.id }; // the server already put it up (S4): keep that one
         try { await updateLiveActivity(pushed.id, found.activity, found.nowLocal); } catch { showing = null; }

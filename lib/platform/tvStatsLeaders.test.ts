@@ -28,7 +28,7 @@ test("pairs come in the agreed order and each board is capped at the top 12", ()
 });
 
 test("count boards rank the most first; putts per green ranks the fewest first", () => {
-  const threePutty = round("a", even, [3, 3, 3, ...Array(15).fill(2)]);
+  const threePutty = round("a", even, [3, 3, 2, 3, ...Array(14).fill(2)]); // three 3-putts, none on the par 3 (3 putts on a 3 is not possible)
   const clean = round("b", even);
   const doubles = round("c", [2, 2, ...Array(16).fill(0)]);
   const pairs = tvStatPairs([threePutty, clean, doubles], (id) => id);

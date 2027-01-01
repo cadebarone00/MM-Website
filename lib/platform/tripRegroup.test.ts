@@ -25,3 +25,15 @@ test("a changed roster makes a new valid assignment and identifies replaced grou
   assert.equal(new Set(players.map(p => p.attesterProfileId)).size, 3);
   assert.ok(players.every(p => p.profileId !== p.attesterProfileId));
 });
+
+// Owner 2026-12-31: playing groups made early (the roster in order) follow the pairings once they are set.
+test("automatic regroup: nothing to do when the groups already match; a change when the pairings differ", async () => {
+  const { regroupChanges, regroupSnapshot } = await import("./tripRegroup.ts");
+  const four = members.slice(0, 4);
+  assert.equal(regroupChanges(planTripRegroup(four, [["b", "a"], ["d", "c"]], existing)), false, "same groups, any order: left alone");
+  assert.equal(regroupChanges(planTripRegroup(four, [], [{ id: "all", groupNumber: 1, lockedAt: null, players: ["a", "b", "c", "d"].map((id, i) => player(id, "a", i + 1)) }])), false, "nothing set yet: the roster as it is");
+  const plan = planTripRegroup(four, [["a", "c"], ["b", "d"]], existing);
+  assert.equal(regroupChanges(plan), true);
+  assert.deepEqual(plan.groups.map(g => g.players.map(p => p.profileId).sort()), [["a", "c"], ["b", "d"]]);
+  assert.deepEqual(regroupSnapshot([existing[1], existing[0]]).map(g => [g.id, g.number, g.startHole, g.players.map(p => p.profileId)]), [["old", 1, 7, ["a", "b"]], ["second", 2, 10, ["c", "d"]]]);
+});

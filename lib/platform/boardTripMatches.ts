@@ -10,7 +10,9 @@ import { selectionTeamsFrom } from "./matchSelectionSetup.ts";
 import { matchResult } from "./tripResults/matches.ts";
 import { DEFAULT_PAR, SHARED_BALL_FORMATS } from "./tripResults/types.ts";
 
-export type BoardNetInputs = { par: number[]; rating: number; slope: number; strokeIndex: number[]; handicapById: Record<string, number> };
+/** `rating` / `slope`: null when the round's tee has none saved; the course handicap is then the handicap index itself
+ *  (roundGames `courseHandicap`), so players still get their strokes on the hardest holes (Lane 3, owner 2026-12-30). */
+export type BoardNetInputs = { par: number[]; rating: number | null; slope: number | null; strokeIndex: number[]; handicapById: Record<string, number> };
 
 /** Gross match results from entered scores, including an unambiguous shared team ball. */
 export function boardTripMatches(trip: SavedGolfTrip, setup: TripSetupSnapshot, scoring: TripRoundScoring, net?: BoardNetInputs | null): string[] {

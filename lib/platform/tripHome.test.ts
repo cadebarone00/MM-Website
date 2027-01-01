@@ -169,3 +169,16 @@ test("Home view carries the golf box (owner 2026-12-16)", () => {
   assert.ok(Array.isArray(view.golf.sections));
   assert.ok(!JSON.stringify(view.golf).includes("·"));
 });
+
+// Owner 2026-12-31: only real play locks a round's Match Selection, never its date or being seated in a group.
+test("Match Selection: the morning of a round (groups made, nobody started) is not 'played'; a started round is", () => {
+  const roundsAt = (moment: SimMoment) => {
+    const page = sampleTripPage({ ...sampleOptions, competition: "team", players: 8, moment });
+    return { page, rounds: tripHomeView({ ...page }, "2027-04-23T10:00", []).drafts?.match?.rounds ?? [] };
+  };
+  const before = roundsAt(R(1, "before"));
+  assert.ok(before.rounds.length > 0, "the sample trip has match selection rounds");
+  assert.equal(before.rounds.find((r) => r.number === 1)?.played, false, "round 1 dated today, not started");
+  assert.equal(roundsAt(R(1, "live")).rounds.find((r) => r.number === 1)?.played, true, "round 1 under way");
+  assert.equal(roundsAt(R(3, "live")).rounds.find((r) => r.number === 1)?.played, true, "an earlier round stays played");
+});

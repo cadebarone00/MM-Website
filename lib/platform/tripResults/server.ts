@@ -64,3 +64,14 @@ export async function loadEngineInputs(trip: SavedGolfTrip, snapshot: TripSetupS
   return { played: [...past.played, ...rest.played], netInputs: Object.fromEntries([...past.net, ...rest.net]) as Record<number, BoardNetInputs>,
     notLoaded: [...past.notLoaded, ...rest.notLoaded], snapshot };
 }
+
+/**
+ * Every round already played, read FRESH and without the handicap inputs: for a caller that decides something from the
+ * cards themselves (the Predict settler) and so must see them as they are now, not a copy a few seconds old.
+ * `skip` = round numbers the caller already has (today's live round).
+ */
+export async function loadPlayedRounds(trip: SavedGolfTrip, viewerId: string, today: string, skip: number[]): Promise<{ played: TripRoundScoring[]; notLoaded: number[] }> {
+  const numbers = roundsToLoad(trip.rounds, today, null).filter((n) => !skip.includes(n));
+  const loaded = await Promise.all(numbers.map((n) => getTripRoundScoring(viewerId, trip.trip.id, n).catch(() => "failed" as const)));
+  return { played: loaded.filter((r): r is TripRoundScoring => r !== null && r !== "failed" && r.groups.length > 0), notLoaded: numbers.filter((_, i) => loaded[i] === "failed") };
+}

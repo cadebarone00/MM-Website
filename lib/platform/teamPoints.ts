@@ -17,13 +17,15 @@ import { defaultRoundComp, roundPointsAvailable, type RoundCompSettings } from "
 export function roundScoringFrom(rounds: { number: number; dayNumber: number }[], compFormats: Record<string, RoundCompSettings> | undefined,
   compRounds: Record<string, boolean> | undefined, players: number,
   /** setup.teeTimes: a round's tee slots decide its match count (owner 2026-12-09). */
-  teeTimes?: Record<string, string[]>): RoundScoring[] {
+  teeTimes?: Record<string, string[]>,
+  /** setup.groupSizes: each group's size (2, 3 or 4); a missing one is a 4-some (owner 2026-12-31). */
+  groupSizes?: Record<string, number[]>): RoundScoring[] {
   return rounds.flatMap((round): RoundScoring[] => {
     const slot = rounds.filter((r) => r.dayNumber === round.dayNumber).findIndex((r) => r.number === round.number);
     const key = `${round.dayNumber - 1}-${slot}`;
     if (compRounds?.[key] === false) return [];
     const settings = compFormats?.[key] ?? defaultRoundComp(players);
-    return [{ round: round.number, matchPlay: settings.matchType === "Match Play", pointsPerMatch: settings.pointsPerMatch, nassau: settings.nassau, pointsAvailable: roundPointsAvailable(settings, teeTimes?.[key]), ...(settings.nassauPoints ? { nassauPoints: settings.nassauPoints } : {}) }];
+    return [{ round: round.number, matchPlay: settings.matchType === "Match Play", pointsPerMatch: settings.pointsPerMatch, nassau: settings.nassau, pointsAvailable: roundPointsAvailable(settings, teeTimes?.[key], groupSizes?.[key]), ...(settings.nassauPoints ? { nassauPoints: settings.nassauPoints } : {}) }];
   });
 }
 

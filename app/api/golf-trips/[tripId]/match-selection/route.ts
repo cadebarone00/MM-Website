@@ -11,6 +11,7 @@ import { newClocks, onTheClock } from "@/lib/platform/onTheClock";
 import { responseTurn } from "@/lib/platform/matchSelection";
 import { resultsAsPositions, selectionRoomTeams, selectionRoundFrom, selectionRoundWithSavedLayout, selectionSourceRounds } from "@/lib/platform/matchSelectionSetup";
 import { signalsTrip } from "@/lib/platform/tripLiveSignal";
+import { followRoundGroups } from "@/lib/platform/tripRegroupServer";
 
 /**
  * Saved Match Selection (project_specs.md "Match Selection: rebuilt room, captains, saved and final").
@@ -51,7 +52,7 @@ async function load(tripId: string, roundKey: unknown) {
   const team = teams.rosters[0].includes(me) ? 0 : teams.rosters[1].includes(me) ? 1 : null;
   const captainOf = teams.captains[0] === me || coCaptain === 0 ? 0 : teams.captains[1] === me || coCaptain === 1 ? 1 : null;
   const members: SelectionMember[] = accepted.map(member => ({ profileId: member.profileId!, name: member.displayName, avatarUrl: member.avatarUrl ?? null, username: member.username ?? null }));
-  return { tripId, round: effectiveRound, memberIds, members, ...teams, version: saved.version, state, viewer: { profileId: me, isOrganizer: view.viewer.isOrganizer, team, captainOf } as const };
+  return { tripId, trip: view.trip, round: effectiveRound, memberIds, members, ...teams, version: saved.version, state, viewer: { profileId: me, isOrganizer: view.viewer.isOrganizer, team, captainOf } as const };
 }
 type Loaded = Exclude<Awaited<ReturnType<typeof load>>, { response: NextResponse }>;
 
@@ -104,6 +105,8 @@ async function savePOST(request: Request, { params }: { params: Promise<{ tripId
   if (!problem) tellClocks(loaded, loaded.state, result.state);
   // "Your match is set" (owner 2026-12-06): the organizer's final Confirm, for every placed player.
   if (!problem && body.action === "confirm" && result.state?.confirmedAt) pushMatchesSet(loaded.tripId, [{ key: loaded.round.key, number: loaded.round.number, spots: result.state.spots }]);
+  // Owner 2026-12-31: playing groups already made for this round (and not started) now follow the matches just set.
+  if (!problem && body.action === "confirm" && result.state?.confirmedAt) await followRoundGroups(loaded.viewer.profileId, loaded.trip, [loaded.round.number]);
   return problem ?? answer(loaded, result.state, now);
 }
 

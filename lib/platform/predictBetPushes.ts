@@ -47,7 +47,7 @@ const POOL_WORDS: Record<string, string> = {
   "greensLeader:most": "to hit the most greens", "greensLeader:least": "to hit the fewest greens",
   "fairwaysLeader:most": "to hit the most fairways", "fairwaysLeader:least": "to hit the fewest fairways",
   "puttsLeader:most": "to have the most putts", "puttsLeader:least": "to have the fewest putts",
-  "birdies:most": "to make the most birdies", "birdies:least": "to make the fewest birdies", "doubles:most": "to make the most doubles", "doubles:least": "to make the fewest doubles",
+  "birdies:most": "to make the most birdies or better", "birdies:least": "to make the fewest birdies or better", "doubles:most": "to make the most doubles", "doubles:least": "to make the fewest doubles",
 };
 const LINE_BETS = new Set(["roundScore", "tripScore", "frontNine", "backNine", "roundBirdies", "roundDoubles", "playerPoints"]);
 
@@ -69,7 +69,7 @@ function betAboutPlain(bet: string, base: string, parts: string[], no: { base: s
     const player = parts.slice(2, -1).join(":"), side = outcome === 0 ? "over" : "under";
     // The outcome's own words when known ("Cam over +4" for the trip, to par); else the line.
     const shown = outcomes?.[outcome]?.startsWith(`${player} `) ? outcomes[outcome].slice(player.length + 1) : `${side} ${parts[parts.length - 1]}`;
-    const what = bet === "playerPoints" ? `to earn ${shown} points` : bet === "roundBirdies" ? `to make ${shown} birdies` : bet === "roundDoubles" ? `to make ${shown} doubles`
+    const what = bet === "playerPoints" ? `to earn ${shown} points` : bet === "roundBirdies" ? `to make ${shown} birdies or better` : bet === "roundDoubles" ? `to make ${shown} doubles`
       : bet === "frontNine" ? `to shoot ${shown} on the front 9` : bet === "backNine" ? `to shoot ${shown} on the back 9` : `to shoot ${shown}`;
     return { player, pick: `on you ${what}` };
   }

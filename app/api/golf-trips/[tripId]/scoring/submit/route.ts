@@ -6,6 +6,7 @@ import { holesNeededLabel } from "@/lib/platform/golfGps/shots/complete";
 import { isGolfTripId } from "@/lib/platform/golfTripCreate";
 import { checkTripScoringWriteScope, submitTripScorecard } from "@/lib/platform/tripScoringServer";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { scorekeeperOfGroup } from "@/lib/platform/tripScorekeepingServer";
 import { pushCardMismatch, pushCardSubmitted } from "@/lib/notifications/tripPushes";
 import { pushIslands } from "@/lib/notifications/islandPushServer";
 import { refreshPredictOddsAfter, tripLoader } from "@/lib/platform/predictOddsServer";
@@ -54,9 +55,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
     if (player.error) return NextResponse.json({ ok: false, error: "Couldn't submit the card. Try again." }, { status: 500 });
     if (!player.data) return NextResponse.json({ ok: false, error: "Round not found." }, { status: 404 });
     if (player.data.profile_id !== current.profile.profileId) return NextResponse.json({ ok: false, error: "Couldn't submit the card. Try again." }, { status: 500 });
+    // A Scorekeeper round is submitted for the whole group by its scorekeeper (the scorekeeping route), never card by card.
+    const keeper = await scorekeeperOfGroup(groupId);
+    if (keeper === "unknown") return NextResponse.json({ ok: false, error: "Couldn't submit the card. Try again." }, { status: 503 });
+    if (keeper) return NextResponse.json({ ok: false, error: "Your group's scorekeeper submits this round." }, { status: 403 });
     // Require GPS (owner 2026-12-30): every hole needs its shots first. A check that can't be made never blocks a card.
-    const view = await getGolfTripForProfile(tripId, current);
-    const missing = view.status === "ok" ? await requiredGpsHoles(view.trip, groupId, current.profile.profileId).catch(() => []) : [];
+    const missing = await getGolfTripForProfile(tripId, current)
+      .then((view) => view.status === "ok" ? requiredGpsHoles(view.trip, groupId, current.profile.profileId) : []).catch(() => []);
     if (missing.length) return NextResponse.json({ ok: false, reason: "gps-required", holes: missing, error: `This round needs GPS shots. ${holesNeededLabel(missing)}` }, { status: 409 });
     const submitted = await submitTripScorecard(current.profile.profileId, groupId, golferProfileId, cardVersion);
     if (!submitted.ok) {

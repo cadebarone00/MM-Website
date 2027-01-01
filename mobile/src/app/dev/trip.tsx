@@ -14,7 +14,7 @@ import { placeCardBuilt, placeCardReady } from "~/lib/applePlaceCard.ts";
 import { SAMPLE_TRIP_ID, sampleTripPage, type SampleIndiType, type SampleRoundFormat, type SampleTeamType } from "@/lib/dev/sampleTripPage";
 import { momentLabel, stepMoment, SIM_SCHEDULE, type SimMoment, type SimPhase } from "@/lib/dev/simTimeline";
 import { TRIP_MOD_ASSIGNMENTS } from "@/lib/platform/tripMods";
-import { setMockFollowers, setMockMatchComments, startMockTrip, stopMockTrip, type MockFollowers, type MockMatchComments } from "~/lib/mockTripServer.ts";
+import { setMockFollowers, setMockMatchComments, setMockScorekeeping, startMockTrip, stopMockTrip, type MockFollowers, type MockMatchComments, type MockScorekeeping } from "~/lib/mockTripServer.ts";
 import { golfTabLiveActivity } from "~/lib/golfTabLiveActivity.ts";
 import { endLiveActivities, liveActivityBuilt, liveActivitySupported, startLiveActivity, updateLiveActivity } from "~/lib/liveActivity.ts";
 import { setSimulatorOwnsIsland } from "~/lib/liveActivityNudge.ts";
@@ -77,6 +77,8 @@ export default function TripSimulator() {
   const [look, setLook] = useState<"normal" | "maroon">("normal");
   const [matchComments, setMatchComments] = useState<MockMatchComments>("many");
   const [followersPick, setFollowersPick] = useState<MockFollowers>("few");
+  // How the live round is scored: as set, or a Scorekeeper round where I keep the card / someone else does.
+  const [keeperPick, setKeeperPick] = useState<MockScorekeeping>("off");
   const curtain = useTripCurtain();
   // Drawn copies of Apple's menu / New Event / place card for builds without the real add-ons ("Sim look-alikes").
   const [pretend, setPretend] = useState(true);
@@ -90,7 +92,7 @@ export default function TripSimulator() {
   // The whole made-up trip, served by the pretend server inside the app (lib/mockTripServer.ts) to the REAL trip page.
   // Any pick = a fresh trip (changes made in the simulator are only kept until then).
   const comps = JSON.stringify([indiComp, teamComp, winBy, winCount, pairsMode, roundFormats]);
-  const key = `${competition}:${players}:${momentKey}:${seed}:${predict}:${stats}:${colorsPick}:${viewAs}:${look}:${matchComments}:${followersPick}:${comps}`;
+  const key = `${competition}:${players}:${momentKey}:${seed}:${predict}:${stats}:${colorsPick}:${viewAs}:${look}:${matchComments}:${followersPick}:${comps}:${keeperPick}`;
   const tripPage = useMemo(() => {
     const clock = new Date();
     const page = sampleTripPage({ competition, players, moment, seed, predict, stats, teamColors: COLORS[colorsPick][1], viewAs,
@@ -109,6 +111,7 @@ export default function TripSimulator() {
   // The Golf tab picks it up on its next refresh (a few seconds).
   useMemo(() => setMockMatchComments(matchComments), [matchComments]);
   useMemo(() => setMockFollowers(followersPick), [followersPick]);
+  useMemo(() => setMockScorekeeping(keeperPick), [keeperPick]);
   // The Look switch also picks the Live Activity's colors (Balata green, or the Maroon Masters maroon).
   const live = useMemo(() => {
     const found = golfTabLiveActivity(sample, competition, state);
@@ -174,6 +177,7 @@ export default function TripSimulator() {
       <SimRow label="Player Stats" items={[[true, "On"], [false, "Off"]]} value={stats} onChange={setStats} />
       <SimRow label="Match comments" items={[["many", "Many"], ["few", "One"], ["none", "None yet"], ["off", "Off"]]} value={matchComments} onChange={setMatchComments} />
       <SimRow label="Followers" items={[["none", "None"], ["few", "Few"], ["many", "Many"]]} value={followersPick} onChange={setFollowersPick} />
+      <SimRow label="Scorekeeper" items={[["off", "Off"], ["mine", "I Keep Score"], ["theirs", "Someone Else"]]} value={keeperPick} onChange={setKeeperPick} />
       <SimRow label="Team colors" items={COLORS.map(([name], i) => [i, name] as [number, string])} value={colorsPick} onChange={setColorsPick} />
       <SimRow label="Island (drawing)" items={ISLAND} value={island} onChange={setIsland} />
       <SimRow label="Liquid Glass" items={[[true, "On"], [false, "Off"]]} value={glass} onChange={setGlass} />

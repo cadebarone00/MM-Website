@@ -4,6 +4,7 @@ import { Text } from "~/components/Text.tsx";
 import { minusSign } from "~/lib/playBoxLook.ts";
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
 import { standoutPlays, type TripRound } from "@/lib/platform/tripInsights";
+import { roundLine } from "@/lib/platform/tripStats";
 import { colors, fonts, gutter, withAlpha, radius } from "~/lib/theme.ts";
 import { SlideUp } from "~/components/SlideUp.tsx";
 import { RoundSheetSlider, Scorecard } from "~/components/RoundRecap.tsx";
@@ -51,7 +52,7 @@ export function TripStatDetail({ detail, rounds, nameOf, onClose }: { detail: St
             </View>
             <View style={{ alignItems: "flex-end" }}>
               <Text style={styles.player2}>{round.total}</Text>
-              <Text style={styles.sub}>{toPar(round.holes.reduce((a, h) => a + h.strokes - h.par, 0))}</Text>
+              <Text style={styles.sub}>{toPar(roundLine(round).toPar ?? 0)}</Text>
             </View>
           </View>
           <RoundCard round={round} name={nameOf(round.profileId)} />

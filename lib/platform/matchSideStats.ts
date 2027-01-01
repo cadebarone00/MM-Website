@@ -1,24 +1,26 @@
 import type { GolfLeaderboardEntry } from "./golfTripPreviewFixture.ts";
+import { statsFor } from "./stats/count.ts";
+import { cardFromHoles } from "./stats/readers.ts";
 
 /**
  * The match box's bottom row (project_specs.md "Match box bottom row = FWY / GIR / PPG", owner 2026-12-16): one side's
- * fairways hit %, greens in regulation % and putts per green. A side with 2+ players = each player's number on its own,
- * then averaged; players with nothing recorded are left out. "" = nothing recorded yet. Pure.
+ * fairways hit %, greens in regulation % and putts per hole. A side with 2+ players = each player's number on its own,
+ * then averaged; players with nothing recorded are left out. "" = nothing recorded yet.
+ * A VIEW only (Stats truth, owner 2026-12-30): every player's numbers come from `statsFor`; a live round's card is
+ * counted while it is still in progress. This file picks three numbers and words them.
  */
 export type MatchSideStats = { fwy: string; gir: string; ppg: string };
 
 type PlayerNumbers = { fwy: number | null; gir: number | null; ppg: number | null };
 
-/** One player's round from their leaderboard row: hit = "center", fairways skip par 3s, PPG = putts ÷ holes with putts. */
+/** One player's round from their leaderboard row. The row's own putts column, when it has one, is the same card's putts. */
 export function playerRoundNumbers(entry: Pick<GolfLeaderboardEntry, "putts" | "holeDetails">): PlayerNumbers {
-  const holes = entry.holeDetails ?? [];
-  const fairways = holes.filter((h) => h.par !== 3 && h.fairway !== null);
-  const greens = holes.filter((h) => h.green !== null);
-  const putts = (entry.putts ?? holes.map((h) => h.putts)).filter((p): p is number => typeof p === "number");
+  const holes = (entry.holeDetails ?? []).map((h) => ({ ...h, putts: entry.putts ? entry.putts[h.number - 1] ?? null : h.putts }));
+  const stats = statsFor([cardFromHoles("row", "player", holes, false)], { includeInProgress: true });
   return {
-    fwy: fairways.length ? (fairways.filter((h) => h.fairway === "center").length / fairways.length) * 100 : null,
-    gir: greens.length ? (greens.filter((h) => h.green === "center").length / greens.length) * 100 : null,
-    ppg: putts.length ? putts.reduce((sum, p) => sum + p, 0) / putts.length : null,
+    fwy: stats.fairways ? (stats.fairways.hit / stats.fairways.holes) * 100 : null,
+    gir: stats.greens ? (stats.greens.hit / stats.greens.holes) * 100 : null,
+    ppg: stats.putts?.perHole ?? null,
   };
 }
 

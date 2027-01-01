@@ -1,3 +1,4 @@
+import { followDestination } from "@/lib/platform/tripTimeZoneServer";
 import { NextResponse } from "next/server";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/profile/currentProfile";
@@ -51,5 +52,7 @@ export async function POST(request: Request) {
 
   const picks = tripCoursePicks(body as Record<string, unknown>, parsed.payload.rounds.map((round) => round.roundNumber));
   await prepareTripCourses(current, current.profile.profileId, tripId, picks);
+  // The new trip's time zone comes from its destination (owner 2026-12-31), so nobody has to remember to pick one.
+  await followDestination(tripId);
   return NextResponse.json({ ok: true, tripId, url: golfTripUrl(tripId) }, { status: 201 });
 }

@@ -1,4 +1,6 @@
 import { ownBallRounds, type PlayerRoundHole } from "@/lib/platform/playerRounds";
+import { oneDecimal, statsFor, wholePercent } from "@/lib/platform/stats/count";
+import { cardFromSavedRound } from "@/lib/platform/stats/readers";
 
 /**
  * Profile → Stats trend graph (owner 2026-11-30): one point per round, oldest first, for the stat picked. Same stat rules
@@ -10,41 +12,27 @@ export const TREND_STATS: { id: TrendStat; label: string }[] = [
   { id: "score", label: "Score" }, { id: "fairways", label: "Fairways %" }, { id: "gir", label: "GIR %" }, { id: "putts", label: "Putts" },
   { id: "scrambling", label: "Scrambling %" }, { id: "par3", label: "Par 3s" }, { id: "par4", label: "Par 4s" }, { id: "par5", label: "Par 5s" }, { id: "pnl", label: "P&L" },
 ];
-export type TrendRound = { id: string; datePlayed: string; course: { name: string }; holes: PlayerRoundHole[]; total: number; holesPlayed: 9 | 18; format?: string };
+export type TrendRound = { id: string; datePlayed: string; course: { name: string }; holes: PlayerRoundHole[]; total: number; holesPlayed: 9 | 18; format?: string; /** Where it came from (old Maroon rounds read their blanks as misses). */ source?: string };
 export type TrendMoney = { roundKey: string; datePlayed: string; money: number };
 export type TrendPoint = { id: string; date: string; course: string; value: number };
 
-const pct = (n: number, of: number) => Math.round((n / of) * 100);
-const avg = (values: number[]) => Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 100) / 100;
-
-/** One round's value for a stat, or null when the round didn't record it. */
+/**
+ * One round's value for a stat, or null when the round didn't record it. A VIEW only (Stats truth, owner 2026-12-30):
+ * the number is `statsFor`'s for that one round. Putts is the round's own putts, a full 18 with every hole's putts in;
+ * it is never scaled up from fewer holes.
+ */
 export function roundValue(round: TrendRound, stat: Exclude<TrendStat, "pnl">): number | null {
-  const holes = round.holes;
-  if (stat === "score") {
-    if (!holes.length) return null;
-    return holes.reduce((sum, h) => sum + h.strokes - h.par, 0);
-  }
+  const stats = statsFor([cardFromSavedRound({ source: "personal", ...round }, "me")]);
+  if (stat === "score") return stats.holes ? stats.toPar : null;
   if (stat === "par3" || stat === "par4" || stat === "par5") {
-    const par = Number(stat.slice(3));
-    const of = holes.filter((h) => h.par === par);
-    return of.length ? avg(of.map((h) => h.strokes)) : null;
+    const of = stats.byPar.find((p) => p.par === Number(stat.slice(3)));
+    return of ? Math.round((of.strokes / of.holes) * 100) / 100 : null;
   }
-  if (stat === "fairways") {
-    const driven = holes.filter((h) => h.par !== 3 && h.fairway);
-    return driven.length ? pct(driven.filter((h) => h.fairway === "center").length, driven.length) : null;
-  }
-  if (stat === "gir") {
-    const approached = holes.filter((h) => h.green);
-    return approached.length ? pct(approached.filter((h) => h.green === "center").length, approached.length) : null;
-  }
-  if (stat === "putts") {
-    const putted = holes.filter((h) => h.putts != null);
-    return putted.length ? Math.round((putted.reduce((s, h) => s + (h.putts as number), 0) / putted.length) * 18 * 10) / 10 : null;
-  }
-  const missed = holes.filter((h) => h.green && h.green !== "center");
-  return missed.length ? pct(missed.filter((h) => h.strokes <= h.par).length, missed.length) : null;
+  if (stat === "fairways") return stats.fairways ? wholePercent(stats.fairways.hit, stats.fairways.holes) : null;
+  if (stat === "gir") return stats.greens ? wholePercent(stats.greens.hit, stats.greens.holes) : null;
+  if (stat === "putts") return oneDecimal(stats.putts?.perRound ?? null);
+  return stats.scrambling ? wholePercent(stats.scrambling.made, stats.scrambling.chances) : null;
 }
-
 /** The graph's points for the last `count` rounds (null = all), oldest first. P&L counts only rounds with game $. */
 export function trendPoints(rounds: TrendRound[], money: TrendMoney[], stat: TrendStat, count: number | null): TrendPoint[] {
   if (stat === "pnl") {

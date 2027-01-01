@@ -29,16 +29,22 @@ export const MIGRATIONS = [
 const IDENT = /^[a-z_][a-z0-9_]*$/;
 const PG_STATUS = { "42501": 403, "23505": 409, "23503": 409, "PGRST116": 406 };
 
-export async function startFakeSupabase({ port, root = "supabase", migrations = MIGRATIONS, loadDataDir, onCall } = {}) {
+// `extensions` (PGlite extensions, e.g. pgcrypto) and `setupSql` (run before the migrations) are only passed by the
+// full-trip rehearsal (scripts/test-players/practice.ts), which loads every supabase/*.sql file; the defaults are unchanged.
+// `userClaims: true` runs each call as the signed-in user it came from (request.jwt.claim.sub), the way Supabase does, so
+// database functions that ask "who is calling?" (auth.uid()) work; the caller's setupSql must define auth.uid() to read it.
+export async function startFakeSupabase({ port, root = "supabase", migrations = MIGRATIONS, loadDataDir, onCall, extensions, setupSql, userClaims = false, tableWrites = false, recycleAfterErrors = 0 } = {}) {
   // A restored data directory already holds the roles, schemas and every migration.
-  const db = loadDataDir ? new PGlite({ loadDataDir }) : new PGlite();
+  let db = new PGlite({ ...(loadDataDir ? { loadDataDir } : {}), ...(extensions ? { extensions } : {}) });
   if (!loadDataDir) {
     await db.exec(`create role anon; create role authenticated; create role service_role;
       create schema auth; create table auth.users(id uuid primary key, email text, encrypted_password text);
       create function auth.uid() returns uuid language sql as $$select null::uuid$$;
       create schema storage; create table storage.buckets(id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
       create publication supabase_realtime;`);
-    for (const file of migrations) await db.exec(readFileSync(`${root}/${file}`, "utf8"));
+    if (setupSql) await db.exec(setupSql);
+    // Some files were saved with an invisible first character (a "BOM"), which Postgres refuses.
+    for (const file of migrations) await db.exec(readFileSync(`${root}/${file}`, "utf8").replace(/^﻿/, ""));
   }
 
   const tokens = new Map(); // access token -> user
@@ -64,13 +70,50 @@ export async function startFakeSupabase({ port, root = "supabase", migrations = 
     }
   }
 
+  /** Runs `work` with the caller's user id set for the database (only when userClaims is on). */
+  // One at a time (the practice database is a single connection): say who is calling, then run the call. Not wrapped in
+  // a transaction on purpose: a call that fails must not leave the connection stuck for everyone after it.
+  let callerQueue = Promise.resolve();
+  const asCaller = (req, work) => {
+    if (!userClaims) return work(db);
+    const sub = tokens.get((req.headers.authorization ?? "").replace(/^Bearer /, ""))?.id ?? "";
+    const run = async () => { await db.query("select set_config('request.jwt.claim.sub', $1, false)", [sub]); return work(db); };
+    const result = callerQueue.then(run, run);
+    callerQueue = result.catch(() => undefined);
+    return result;
+  };
+
   const send = (res, status, body, headers = {}) => {
     res.fakeStatus = status;
     res.fakeError = status >= 400 && body && typeof body === "object" ? (body.message ?? body.msg ?? String(status)) : undefined;
     res.writeHead(status, { "Content-Type": "application/json", ...headers });
     res.end(body === undefined ? "" : JSON.stringify(body));
   };
-  const pgError = (res, error) => send(res, PG_STATUS[error.code] ?? 400, { code: error.code ?? "XX000", message: error.message, details: null, hint: error.hint ?? null });
+  // The in-memory Postgres loses a little working room every time a call is refused, and after roughly 3,000 refusals
+  // every call fails with "stack depth limit exceeded". A long rehearsal gets there, so (only when `recycleAfterErrors`
+  // is set) the database is saved and reopened after that many refusals, between requests: same data, fresh engine.
+  let refusals = 0, served = 0, inFlight = 0, recycling = false, recycles = 0;
+  let gate = Promise.resolve();
+  async function recycle() {
+    recycling = true;
+    let open;
+    gate = new Promise((resolve) => { open = resolve; });
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      // Calls already being worked on finish first; one that hangs is not waited on for ever.
+      for (let waited = 0; inFlight > 0 && waited < 15_000; waited += 20) await new Promise((resolve) => setTimeout(resolve, 20));
+      await Promise.race([callerQueue, new Promise((resolve) => setTimeout(resolve, 15_000))]);
+      const saved = await db.dumpDataDir();
+      await db.close();
+      db = new PGlite({ loadDataDir: saved, ...(extensions ? { extensions } : {}) });
+      await db.query("select 1");
+      refusals = 0; served = 0; recycles++;
+    } catch (error) {
+      console.error("fake-supabase: recycling the database failed:", error instanceof Error ? error.message : error);
+    } finally { recycling = false; open(); }
+  }
+  const pgError = (res, error) => { refusals++; return pgErrorSend(res, error); };
+  const pgErrorSend = (res, error) => send(res, PG_STATUS[error.code] ?? 400, { code: error.code ?? "XX000", message: error.message, details: null, hint: error.hint ?? null });
 
   function parseValue(raw) {
     const value = decodeURIComponent(raw);
@@ -161,7 +204,61 @@ export async function startFakeSupabase({ port, root = "supabase", migrations = 
     return out.join(", ");
   }
 
-  async function handleTable(req, res, table, url) {
+  /**
+   * Table writes the way the app's server does them (rehearsal only, `tableWrites: true`): insert / upsert (POST, with
+   * Prefer: resolution=merge-duplicates or ignore-duplicates and ?on_conflict=), update (PATCH) and delete, with plain
+   * filters. Rows come back when the caller asks for them (Prefer: return=representation).
+   */
+  async function handleTableWrite(req, res, table, url, body) {
+    if (!IDENT.test(table)) return send(res, 404, { code: "PGRST205", message: "not found" });
+    const prefer = req.headers.prefer ?? "";
+    const want = /return=representation/.test(prefer);
+    const one = (req.headers.accept ?? "").includes("vnd.pgrst.object");
+    const params = [];
+    const where = [];
+    for (const [key, value] of url.searchParams) {
+      if (["select", "on_conflict", "columns", "order", "limit"].includes(key)) continue;
+      where.push(key === "or" ? orFilter(value, params) : buildFilter(key, value, params));
+    }
+    const whereSql = where.length ? ` where ${where.join(" and ")}` : "";
+    let sql;
+    if (req.method === "DELETE") sql = `delete from public."${table}"${whereSql} returning *`;
+    else {
+      const parsed = JSON.parse(body || "{}");
+      const rows = Array.isArray(parsed) ? parsed : [parsed];
+      const cols = [...new Set(rows.flatMap((row) => Object.keys(row)))];
+      if (!cols.length || cols.some((c) => !IDENT.test(c))) return send(res, 400, { code: "PGRST102", message: "fake-supabase: nothing to write" });
+      params.push(JSON.stringify(req.method === "PATCH" ? rows[0] : rows));
+      const json = `$${params.length}::jsonb`;
+      if (req.method === "PATCH") {
+        sql = `update public."${table}" set ${cols.map((c) => `"${c}" = (select x."${c}" from jsonb_populate_record(null::public."${table}", ${json}) x)`).join(", ")}${whereSql} returning *`;
+      } else {
+        let conflict = "";
+        const mode = /resolution=(merge|ignore)-duplicates/.exec(prefer)?.[1];
+        if (mode) {
+          let target = (url.searchParams.get("on_conflict") ?? "").split(",").map((c) => c.trim()).filter(Boolean);
+          if (!target.length) target = (await db.query(
+            `select a.attname as col from pg_constraint k join unnest(k.conkey) with ordinality u(n, i) on true join pg_attribute a on a.attrelid = k.conrelid and a.attnum = u.n
+             where k.contype = 'p' and k.conrelid = $1::regclass order by u.i`, [`public."${table}"`])).rows.map((r) => r.col);
+          if (!target.length || target.some((c) => !IDENT.test(c))) return send(res, 400, { code: "PGRST100", message: "fake-supabase: no conflict target" });
+          const rest = cols.filter((c) => !target.includes(c));
+          conflict = ` on conflict (${target.map((c) => `"${c}"`).join(", ")}) ${mode === "merge" && rest.length ? `do update set ${rest.map((c) => `"${c}" = excluded."${c}"`).join(", ")}` : "do nothing"}`;
+        }
+        const list = cols.map((c) => `"${c}"`).join(", ");
+        sql = `insert into public."${table}" (${list}) select ${list} from jsonb_populate_recordset(null::public."${table}", ${json})${conflict} returning *`;
+      }
+    }
+    const result = await asCaller(req, (q) => q.query(sql, params));
+    if (!want) return send(res, req.method === "POST" ? 201 : 204, undefined);
+    if (one) {
+      if (result.rows.length !== 1) return send(res, 406, { code: "PGRST116", message: `JSON object requested, ${result.rows.length} rows returned` });
+      return send(res, req.method === "POST" ? 201 : 200, result.rows[0]);
+    }
+    return send(res, req.method === "POST" ? 201 : 200, result.rows);
+  }
+
+  async function handleTable(req, res, table, url, body) {
+    if (tableWrites && ["POST", "PATCH", "DELETE"].includes(req.method)) return handleTableWrite(req, res, table, url, body);
     if (req.method !== "GET" && req.method !== "HEAD") {
       unsupported.push(`${req.method} ${table}`); res.fakeUnsupported = `${req.method} ${table}`;
       return send(res, 501, { code: "PGRST501", message: `fake-supabase: ${req.method} on tables isn't supported` });
@@ -202,7 +299,7 @@ export async function startFakeSupabase({ port, root = "supabase", migrations = 
     const range = req.headers.range?.match(/^(\d+)-(\d+)$/);
     if (range) { offset = Number(range[1]); limit = Number(range[2]) - Number(range[1]) + 1; }
     const whereSql = where.length ? ` where ${where.join(" and ")}` : "";
-    const result = await db.query(`select ${columns} from public."${table}"${whereSql}${order}${limit !== null ? ` limit ${limit}` : ""}${offset !== null ? ` offset ${offset}` : ""}`, params);
+    const result = await asCaller(req, (q) => q.query(`select ${columns} from public."${table}"${whereSql}${order}${limit !== null ? ` limit ${limit}` : ""}${offset !== null ? ` offset ${offset}` : ""}`, params));
     const headers = {};
     if (/count=exact/.test(req.headers.prefer ?? "")) {
       const total = (await db.query(`select count(*)::int n from public."${table}"${whereSql}`, params)).rows[0].n;
@@ -248,7 +345,7 @@ export async function startFakeSupabase({ port, root = "supabase", migrations = 
     });
     const call = `select public."${fn}"(${names.map((name, i) => `"${name}" => $${i + 1}`).join(", ")}) as result`;
     try {
-      const result = await db.query(call, values);
+      const result = await asCaller(req, (q) => q.query(call, values));
       return send(res, 200, result.rows[0]?.result ?? null);
     } catch (error) {
       return pgError(res, error);
@@ -259,6 +356,18 @@ export async function startFakeSupabase({ port, root = "supabase", migrations = 
     let body = "";
     req.on("data", (chunk) => (body += chunk));
     req.on("end", async () => {
+      // Counted only while it is really being worked on: a caller that gave up while waiting for a recycle is not.
+      let closed = false, counted = false;
+      // Refusals inside database functions are not seen here, so a plain count of calls is the second trigger.
+      res.on("close", () => {
+        closed = true;
+        if (!counted) return;
+        inFlight--;
+        if (recycleAfterErrors && (refusals >= recycleAfterErrors || served >= recycleAfterErrors * 8) && !recycling) void recycle();
+      });
+      await gate; // a recycle in progress finishes first
+      if (closed) return;
+      counted = true; inFlight++; served++;
       let kind = "unsupported";
       let name = `${req.method} ${req.url}`;
       res.on("finish", () => {
@@ -277,10 +386,19 @@ export async function startFakeSupabase({ port, root = "supabase", migrations = 
           const user = tokens.get(token);
           return user ? send(res, 200, user) : send(res, 401, { code: 401, msg: "invalid token" });
         }
+        // The server's "is this email confirmed?" lookup (rehearsal only: needs the extra auth.users columns from setupSql).
+        const adminUser = userClaims && req.method === "GET" && url.pathname.match(/^\/auth\/v1\/admin\/users\/([0-9a-f-]{36})$/);
+        if (adminUser) {
+          kind = "auth"; name = "GET /auth/v1/admin/users/:id";
+          const row = (await db.query("select id, email, email_confirmed_at, confirmed_at, created_at, raw_user_meta_data as user_metadata from auth.users where id = $1", [adminUser[1]])).rows[0];
+          return row ? send(res, 200, { ...row, aud: "authenticated", role: "authenticated", app_metadata: {} }) : send(res, 404, { code: 404, msg: "User not found" });
+        }
         const rpc = url.pathname.match(/^\/rest\/v1\/rpc\/([^/]+)$/);
         if (rpc) { kind = "rpc"; name = rpc[1]; return await handleRpc(req, res, rpc[1], body); }
         const table = url.pathname.match(/^\/rest\/v1\/([a-z_][a-z0-9_]*)$/);
-        if (table) { kind = "table"; name = table[1]; return await handleTable(req, res, table[1], url); }
+        if (table) { kind = "table"; name = table[1]; return await handleTable(req, res, table[1], url, body); }
+        // The "tell every phone to look again" signal: nobody is listening in a rehearsal, so it is simply accepted.
+        if (tableWrites && url.pathname.startsWith("/realtime/v1/api/broadcast")) { kind = "auth"; name = "realtime broadcast"; return send(res, 202, {}); }
         unsupported.push(`${req.method} ${url.pathname}`);
         return send(res, 404, { code: "PGRST404", message: `fake-supabase: ${url.pathname} isn't supported` });
       } catch (error) {
@@ -288,16 +406,25 @@ export async function startFakeSupabase({ port, root = "supabase", migrations = 
       }
     });
   });
+  // Keep idle connections open longer than the app's client does, so it never reuses one this side just closed ("fetch failed").
+  server.keepAliveTimeout = 120_000;
   // No host: listen on IPv4 and IPv6, since "localhost" may resolve to either.
   await new Promise((resolve) => server.listen(port, resolve));
   const actualPort = server.address().port; // differs from `port` when 0 was passed
 
   return {
-    db,
+    get db() { return db; },
+    /** Runs SQL as the database owner, waiting out a recycle. */
+    async run(text, params = []) { await gate; inFlight++; try { return (await db.query(text, params)).rows; } finally { inFlight--; } },
+    get recycles() { return recycles; },
     url: `http://localhost:${actualPort}`,
     dump: () => db.dumpDataDir(),
     restoreTokens,
     addUser,
+    /** A login for a user already in auth.users, under a token the caller chose (the rehearsal's app-style tokens). */
+    addToken(token, { id, email }) {
+      tokens.set(token, { id, email, aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() });
+    },
     unsupported,
     /** Cookie that makes the app treat the browser as this user. */
     sessionCookie(user) {

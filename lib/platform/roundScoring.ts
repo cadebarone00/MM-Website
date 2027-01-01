@@ -25,9 +25,9 @@ export function finishHoleSends({ hole, par, myBox, myInRound, others }: {
   };
 }
 
-/** A score box's −/+: 1 to 15, starting from par when the box is empty. */
+/** A score box's −/+: 1 to 20 (what the server and every other entry point allow), starting from par when the box is empty. */
 export function stepStrokes(current: number | null | undefined, par: number, delta: number): number {
-  return Math.min(15, Math.max(1, (current ?? par) + delta));
+  return Math.min(20, Math.max(1, (current ?? par) + delta));
 }
 
 /** Wolf: the Wolf for this hole (rotates in playing order) and the line under the title. */

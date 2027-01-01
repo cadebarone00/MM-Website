@@ -50,7 +50,8 @@ export function SavedRoundSheet({ round, owner, onClose }: { round: ProfileHisto
   const { settingsButton, innerSheet } = useRoundSettingsSheet(post?.isOwner
     ? { value: { private: post.private, engagementOn: post.engagementOn }, saving, problem, change: (body) => void change(body), editStats } : null);
   // Appeal (owner 2026-12-14): my own round from an imported trip gets an Appeal button left of the gear.
-  const { appealButton, appealSheet } = useRoundAppeal(round.id, round.source, post?.isOwner === true);
+  // The appeal routes take the saved round's own id (post.roundId, a uuid), not round.id, which is the round's key.
+  const { appealButton, appealSheet } = useRoundAppeal(post?.roundId ?? null, round.source, post?.isOwner === true);
   const topRight = appealButton ? <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>{appealButton}{settingsButton}</View> : settingsButton;
   // Like / Followed / Share row under the top box (owner 2026-12-24); Appeal + my gear stay top right.
   const bar = useRoundTopBar({ profileId: post?.ownerId ?? "", roundKey: post?.key ?? null, username: owner.username, name: owner.name, live: false });

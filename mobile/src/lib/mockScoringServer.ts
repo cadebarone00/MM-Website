@@ -3,7 +3,7 @@ import { personalRound, type PersonalRoundSetup, type ScoringCourse } from "@/li
 import type { ScoredCard, ShotResult } from "@/lib/platform/playerRounds";
 import { attestCheck, attestPartner, attestProblem } from "@/lib/platform/playAttest";
 import type { SharedRound } from "@/lib/platform/sharedRoundTypes";
-import { attestPairs, tourneyCardRows, type CodeTournament } from "@/lib/platform/codeTournaments";
+import { attestPairs, tourneyCardRows, tourneyScorekeeperSeat, type CodeTournament } from "@/lib/platform/codeTournaments";
 import type { CourseMapFeature, Position } from "@/lib/platform/golfGps/courseMap/features";
 import type { GpsScoringCourse } from "@/lib/platform/golfGps/courseMap/gpsScoringCourse";
 import type { GolfCoordinate } from "@/lib/platform/golfGps/domain";
@@ -90,6 +90,25 @@ function tourneyReply(method: string, body: unknown): Reply {
       s.t.attests = (s.t.attests ?? []).filter((a) => !(a.attester === s.me && a.player === b.player && a.round === round && a.hole === hole));
       if (b.strokes != null && b.player) s.t.attests.push({ attester: s.me, player: b.player, round, hole, strokes: b.strokes });
       break;
+    // Scorekeeper round: the scorekeeper writes anyone in their group and submits for everyone.
+    case "keeperStrokes": {
+      if (!tourneyScorekeeperSeat(s.t, s.me, round)?.iKeep || !b.player) return json(400, { ok: false, code: "refused", message: "Only your group's scorekeeper can enter scores." });
+      s.t.holes = s.t.holes.filter((h) => !(h.profileId === b.player && h.round === round && h.hole === hole));
+      if (b.strokes != null) s.t.holes.push({ profileId: b.player, round, hole, strokes: b.strokes });
+      break;
+    }
+    case "submitGroup": {
+      const seat = tourneyScorekeeperSeat(s.t, s.me, round);
+      if (!seat?.iKeep) return json(400, { ok: false, code: "refused", message: "Only your group's scorekeeper can submit the round." });
+      const count = s.t.rounds.find((r) => r.number === round)?.setup.course.par.length ?? 18;
+      const missing = seat.players.flatMap((id) => {
+        const holes = Array.from({ length: count }, (_, i) => i + 1).filter((h) => !s.t.holes.some((x) => x.profileId === id && x.round === round && x.hole === h));
+        return holes.length ? [{ profileId: id, holes }] : [];
+      });
+      if (missing.length) return json(200, { ok: true, result: { status: "rejected", reason: "incomplete", missing } });
+      for (const id of seat.players) if (!s.t.cards.some((c) => c.profileId === id && c.round === round)) s.t.cards.push({ profileId: id, round, submittedAt: new Date().toISOString() });
+      return json(200, { ok: true, result: { status: "submitted", players: seat.players.length } });
+    }
     case "submit":
       if (!tourneyCardRows(s.t, s.me, round).own.done) return json(400, { ok: false, code: "refused", message: "Your attester's scores don't match yours yet." });
       s.t.cards.push({ profileId: s.me, round, submittedAt: new Date().toISOString() });

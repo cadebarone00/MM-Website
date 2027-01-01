@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { defaultRoundComp, playersForTeeSlots, playersLeftOver, pointsPerMatchTotal, roundMatchCount, roundMatches, roundPointsAvailable } from "./roundCompetition.ts";
+import { defaultRoundComp, groupRoomLeft, playersForTeeSlots, playersLeftOver, pointsPerMatchTotal, roundMatchCount, roundMatches, roundPointsAvailable } from "./roundCompetition.ts";
 
 test("singles match play: one match per two players, one point each", () => {
   const round = defaultRoundComp(8);
@@ -62,4 +62,12 @@ test("Tee Sheet slots decide the matches and points (owner 2026-12-09), with or 
   assert.equal(playersForTeeSlots(singles, []), null);
   // Stroke play has no matches, whatever the slots.
   assert.equal(roundMatchCount({ ...singles, matchType: "Stroke Play" }, slots), 0);
+});
+
+test("a round's groups never hold more players than the trip is set up for", () => {
+  assert.equal(groupRoomLeft([], 2), 2);
+  assert.equal(groupRoomLeft([2], 2), 0);
+  assert.equal(groupRoomLeft([4, 3], 8), 1);
+  assert.equal(groupRoomLeft([4, 4], 8), 0);
+  assert.equal(groupRoomLeft([4, 4], 2), 0); // an older round saved over the limit: no room, never negative
 });

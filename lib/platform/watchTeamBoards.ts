@@ -1,4 +1,5 @@
 import type { SavedGolfTrip } from "./golfTripCreate";
+import type { netStrokes } from "./roundInputs/roundInputs";
 import type { TripSetupSnapshot } from "./savedTripSetup";
 import type { TripRoundScoring } from "./tripScoring";
 import { countByOf, countingResult, type CountingResult } from "./countingScores";
@@ -17,11 +18,10 @@ import type { PairRow, PairsMode } from "./pairsStandings";
 export type WatchCountingRound = { round: number; count: number; net: boolean; result: CountingResult };
 export type WatchTeamBoards = { pairs?: { mode: PairsMode; rows: PairRow[] }; counting?: WatchCountingRound[] };
 
-/** A standard par 72 for a round whose pars aren't confirmed yet (as on the members' screens). */
-const DEFAULT_PAR = [4, 5, 3, 4, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5];
+type NetStrokes = ReturnType<typeof netStrokes>;
 
-/** The net team rounds these boards need handicap strokes for: round number → its players and par. */
-export function teamBoardNetRounds(trip: SavedGolfTrip, setup: TripSetupSnapshot, scored: TripRoundScoring[]): { round: number; ids: string[]; par: number[] }[] {
+/** The net team rounds these boards need handicap strokes for: round number → its players. */
+export function teamBoardNetRounds(trip: SavedGolfTrip, setup: TripSetupSnapshot, scored: TripRoundScoring[]): { round: number; ids: string[] }[] {
   const values = setup.values as Record<string, unknown>;
   const pairs = (values.localCompetitionType as { team?: string | null } | undefined)?.team === "Pairs";
   const formats = (values.compFormats ?? {}) as Record<string, RoundCompSettings>;
@@ -30,15 +30,15 @@ export function teamBoardNetRounds(trip: SavedGolfTrip, setup: TripSetupSnapshot
   return tripSchedule(values, setup.basis).slots.flatMap((slot) => {
     const scoring = scored.find((s) => s.roundNumber === slot.number), comp = formats[slot.key];
     if (!scoring || included[slot.key] === false || !comp || comp.scoring === "Gross" || !(pairs || isCountingScores(comp))) return [];
-    return [{ round: slot.number, ids, par: scoring.pars?.pars?.length === 18 ? scoring.pars.pars : DEFAULT_PAR }];
+    return [{ round: slot.number, ids }];
   });
 }
 
-/** `received`: each net round's handicap strokes by player name (missing = gross). */
-export function watchTeamBoards(trip: SavedGolfTrip, setup: TripSetupSnapshot, scored: TripRoundScoring[], received: Map<number, Record<string, number[]>> = new Map()): WatchTeamBoards {
+/** `strokes`: each net round's answer from the shared handicap calculation (roundInputs.ts netStrokes), by player name (missing = gross). */
+export function watchTeamBoards(trip: SavedGolfTrip, setup: TripSetupSnapshot, scored: TripRoundScoring[], strokes: Map<number, NetStrokes> = new Map()): WatchTeamBoards {
   const values = setup.values as Record<string, unknown>;
   const prepared = pairsTripRounds({ trip, values, basis: setup.basis, scoring: (n) => scored.find((s) => s.roundNumber === n) ?? null });
-  if (prepared) return { pairs: pairsTripStandings(prepared, (n) => received.get(n)) };
+  if (prepared) return { pairs: pairsTripStandings(prepared, (n) => strokes.get(n)?.received) };
 
   const formats = (values.compFormats ?? {}) as Record<string, RoundCompSettings>;
   const included = (values.compRounds ?? {}) as Record<string, boolean>;
@@ -49,11 +49,11 @@ export function watchTeamBoards(trip: SavedGolfTrip, setup: TripSetupSnapshot, s
   const names = teams.rosters.map((ids) => ids.map((id) => nameOf.get(id) ?? "Player")) as [string[], string[]];
   return { counting: slots.map((slot) => {
     const comp = formats[slot.key], scoring = scored.find((s) => s.roundNumber === slot.number);
-    const par = scoring?.pars?.pars?.length === 18 ? scoring.pars.pars : DEFAULT_PAR;
+    const par = scoring?.pars?.pars?.length === 18 ? scoring.pars.pars : []; // none = nothing is worked out (no made-up par)
     // Each golfer's own entries, like the trip leaderboard.
     const holes = Object.fromEntries((scoring ? teams.rosters.flat() : []).map((id) => [nameOf.get(id) ?? "Player",
       par.map((_, h) => scoring!.entries.find((e) => e.scoredProfileId === id && e.enteredByProfileId === id && e.hole === h + 1)?.strokes ?? null)]));
     const count = Math.min(countOf(comp), names[0].length || 1, names[1].length || 1), net = comp.scoring !== "Gross";
-    return { round: slot.number, count, net, result: countingResult({ teams: names, holes, par, count, points: COUNTING_POINTS, by: countByOf(comp), received: net ? received.get(slot.number) : undefined }) };
+    return { round: slot.number, count, net, result: countingResult({ teams: names, holes, par, count, points: COUNTING_POINTS, by: countByOf(comp), ...(net ? strokes.get(slot.number) : {}) }) };
   }) };
 }

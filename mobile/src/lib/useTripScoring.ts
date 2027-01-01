@@ -85,10 +85,10 @@ export function useTripScoring(tripId: string, profileId: string, initial: TripR
     try { await engine.resolve(key, choice); await engine.sync(); await refresh(); }
     catch { if (mounted.current) setProblem("Couldn't save that choice. Try again."); }
   }, [refresh]);
-  const submit = useCallback(async (correctionHoles: number[] = []) => {
+  const submit = useCallback(async (correctionHoles: number[] = [], statsOn = true) => {
     const engine = engineRef.current;
     if (!engine || problem) return { ok: false, message: "Scores are still loading or couldn't be saved on this phone." };
-    const result = await submitTripCard({ engine, tripId, profileId, refresh, request: apiRaw, correctionHoles });
+    const result = await submitTripCard({ engine, tripId, profileId, refresh, request: apiRaw, correctionHoles, statsOn });
     if (result.ok) await refresh();
     return result;
   }, [tripId, profileId, problem, refresh]);
@@ -97,7 +97,7 @@ export function useTripScoring(tripId: string, profileId: string, initial: TripR
     const engine = engineRef.current;
     if (!engine || problem) return false;
     try { await engine.sync(); } catch { return false; }
-    return engine.status() === "synced" && engine.ops().length === 0;
+    return engine.status() === "synced" && engine.ops().every((op) => op.status === "rejected");
   }, [problem]);
   return { scoring, ops, view: ops ? tripScoringCard(scoring, profileId, ops) : null, connected, problem, edit, resolve, refresh, submit, flush };
 }

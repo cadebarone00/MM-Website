@@ -20,3 +20,14 @@ export function planTripRegroup(members: SavedGolfTrip["members"], teeGroups: st
   });
   return { groups, removedGroupIds: [...unused] };
 }
+
+/** The saved groups exactly as the database compares them before a regroup (apply_trip_regroup's p_expected). */
+export function regroupSnapshot(saved: TripScoringGroup[]) {
+  return [...saved].sort((a, b) => a.groupNumber - b.groupNumber).map(group => ({ id: group.id, number: group.groupNumber, startHole: group.startHole ?? 1,
+    players: [...group.players].sort((a, b) => a.playOrder - b.playOrder).map(player => ({ profileId: player.profileId, attesterProfileId: player.attesterProfileId, side: player.side })) }));
+}
+
+/** Would this plan change anything? No: every group is kept as it is and none is removed. */
+export function regroupChanges(plan: ReturnType<typeof planTripRegroup>): boolean {
+  return plan.removedGroupIds.length > 0 || plan.groups.some(group => !group.preserved);
+}

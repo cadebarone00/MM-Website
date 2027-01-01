@@ -56,6 +56,7 @@ export const API_RULES: readonly AccessRule[] = [
   { pattern: /^\/api\/app\/rounds\/[^/]+\/post$/, category: "active", why: "round posts: a saved round's page (comments key, owner's Private / Comments switches; owner 2026-12-07)" },
   { pattern: /^\/api\/app\/rounds\/mine\/stats$/, category: "active", why: "edit my stats after a round is submitted (owner 2026-12-10)" },
   { pattern: /^\/api\/app\/live-events(\/|$)/, category: "active", why: "the live round sheet's event profile: a Trip / Tourney / League's Balata Live view for a member or a Public event (owner 2026-12-07)" },
+  { pattern: /^\/api\/app\/gps-sim$/, category: "active", why: "the GPS Scoring simulator's own practice round: each signed-in account reads, saves and empties its own, never a real round" },
   { pattern: /^\/api\/app\/version$/, category: "public", why: "the oldest app build the server still supports, checked before sign-in" },
   { pattern: /^\/api\/launch-interest$/, category: "public", methods: ["POST"], why: "website \"Notify me\" box: saves an email for launch news, no account" },
   { pattern: /^\/api\/app\/(push-devices|push-test)$/, category: "active", why: "the app turns phone notifications on / off and sends itself a test (Expo app Step 6)" },

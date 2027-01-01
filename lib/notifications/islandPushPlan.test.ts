@@ -67,3 +67,52 @@ test("no pop-up when it's already up (or was swiped away), or the round is over"
 test("other trips' Live Activities are left alone", () => {
   assert.deepEqual(plan([update("aa", "p1", { tripId: "other-trip" })], [["p1", null]]), { sends: [], saves: [], starts: [] });
 });
+
+// Owner 2026-12-31: the trip's last round stays on the lock screen 2 hours (the drive home).
+test("final: ended, stays 2 hours", () => {
+  const p = plan([update("aa", "p1", { lastState: text(round("live")) })], [["p1", round("final")]]);
+  assert.equal(p.sends[0].message.event, "end");
+  assert.equal((p.sends[0].message as { dismissAt: Date }).dismissAt.getTime(), now.getTime() + 120 * 60_000);
+});
+
+// Owner 2026-12-31: after the round the result shows in a FRESH Live Activity (number = round + 31), so Apple's 8 hours
+// start over and it stays on the island and in the car, not only the lock screen.
+const after = (step: "over" | "final", number = 2): MyLiveRound =>
+  ({ key: `${TRIP}:${number + 31}`, activity: { ...SAMPLE_TEAM_STEPS[step], round: number, activityNumber: number + 31 }, nowLocal: SAMPLE_LOCAL_NOW });
+
+test("after the round: the round's own one ends now and a fresh one pops up with the result", () => {
+  const p = plan([start("s1", "p1"), update("aa", "p1", { lastState: text(round("live")) })], [["p1", after("over")]]);
+  assert.equal(p.sends.length, 1);
+  assert.equal(p.sends[0].message.event, "end");
+  assert.equal((p.sends[0].message as { dismissAt: Date }).dismissAt.getTime(), now.getTime(), "gone right away, the fresh one replaces it");
+  assert.deepEqual(p.saves, [{ token: "aa", lastState: text(round("live")), ended: true }]);
+  assert.equal(p.starts.length, 1);
+  assert.equal(p.starts[0].key, `island-start:${TRIP}:33:p1`);
+  const message = p.starts[0].sends[0].message as { event: string; attributes: { round: number }; alert: { body: string }; state: { step: string } };
+  assert.equal(message.event, "start");
+  assert.equal(message.attributes.round, 33, "its own number, so its address comes back as the fresh one's");
+  assert.equal(message.alert.body, "Round 2 is final");
+  assert.equal(message.state.step, "over");
+});
+
+test("the fresh one stays live while there's a result to show, and isn't popped up twice", () => {
+  const first = plan([start("s1", "p1"), update("bb", "p1", { round: 33 })], [["p1", after("final")]]);
+  assert.deepEqual(first.sends.map((s) => s.message.event), ["update"], "kept live: not ended like before");
+  assert.equal(first.saves[0].ended, false);
+  assert.equal(first.starts.length, 0);
+  const again = plan([start("s1", "p1"), update("bb", "p1", { round: 33, lastState: text(after("final")) })], [["p1", after("final")]]);
+  assert.deepEqual(again, { sends: [], saves: [], starts: [] });
+  // Swiped away (its address is ended): not popped up again.
+  assert.equal(plan([start("s1", "p1"), update("bb", "p1", { round: 33, ended: true })], [["p1", after("final")]]).starts.length, 0);
+});
+
+test("the fresh one ends when its time is up, or when the next round pops up", () => {
+  const last = text(after("over"));
+  const gone = plan([update("bb", "p1", { round: 33, lastState: last })], [["p1", null]]);
+  assert.equal(gone.sends[0].message.event, "end");
+  assert.equal((gone.sends[0].message as { dismissAt: Date }).dismissAt.getTime(), now.getTime());
+  assert.equal(gone.saves[0].ended, true);
+  const next = plan([start("s1", "p1"), update("bb", "p1", { round: 33, lastState: last })], [["p1", round("pre", 3)]]);
+  assert.equal(next.sends[0].message.event, "end");
+  assert.equal(next.starts[0].key, `island-start:${TRIP}:3:p1`);
+});

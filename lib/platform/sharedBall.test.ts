@@ -63,7 +63,7 @@ test("real 2026 alternate shot round: the board, watchers and TV all give the ma
 test("Pairs standings use the shared score, by match and by total", () => {
   const members = ids.slice(0, 4).map((profileId, i) => ({ profileId, displayName: `Player ${i}`, role: i ? "member" : "organizer", invitationStatus: "accepted" }));
   const values = (pairsMode: string) => ({ dayCount: 3, pairsMode, localCompetitionType: { team: "Pairs" }, submittedTeams: [[0, 1], [2, 3]], compFormats: { "0-0": comp("Alternate Shot") }, teeMatches: { "0-0": { 0: { a: [0, 1], b: [2, 3] } } } });
-  const scoring = { pars: null, entries: ids.slice(0, 4).flatMap((p, i) => Array.from({ length: 18 }, (_, h) => ({ scoredProfileId: p, enteredByProfileId: p, hole: h + 1, strokes: i < 2 ? 4 : 5 }))) };
+  const scoring = { pars: { pars: Array(18).fill(4) }, entries: ids.slice(0, 4).flatMap((p, i) => Array.from({ length: 18 }, (_, h) => ({ scoredProfileId: p, enteredByProfileId: p, hole: h + 1, strokes: i < 2 ? 4 : 5 }))) };
   const rows = (mode: string) => pairsTripStandings(pairsTripRounds({ trip: { members } as never, values: values(mode), basis, scoring: (n) => (n === 1 ? scoring as never : null) })!).rows;
   assert.deepEqual(rows("match").map((r) => [r.pair, r.points]), [[0, 1], [1, 0]]);
   assert.equal(rows("score")[1].toPar! - rows("score")[0].toPar!, 18);

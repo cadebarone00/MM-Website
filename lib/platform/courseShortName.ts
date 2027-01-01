@@ -26,6 +26,9 @@ const FILLER = [
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const FILLER_PATTERN = new RegExp(`(^|\\s)(${FILLER.map(escape).join("|")})(?=\\s|$)`, "gi");
 
+/** A club word with more name after it ("… Country Club Pete Dye …", "… CC Dinah Shore …"), longest first. */
+const CLUB_IN_MIDDLE = "\\s+(?:golf (?:and|&) country club|country club|golf club|cc|gc)\\s+(?=\\S)";
+
 /** ALL-CAPS words read as shouting: "THE PLAYERS" → "Players"; short acronyms (TPC, PGA, GC) stay as they are. */
 const calmCaps = (text: string) => text.replace(/\b[A-Z]{4,}\b/g, word => word[0] + word.slice(1).toLowerCase());
 
@@ -43,7 +46,9 @@ function tidy(part: string): string {
 export function courseShortName(fullName: string): string {
   const full = fullName.replace(/\s+/g, " ").trim();
   if (!full) return "";
-  const [club, ...rest] = full.split(/\s+[–—-]\s+|\s*[:,]\s+/).map(tidy).filter(Boolean);
+  // A club word in the middle splits club from course like a dash does (owner 2026-12-31):
+  // "Mission Hills CC Dinah Shore Tournament" → club "Mission Hills", course "Dinah Shore Tournament".
+  const [club, ...rest] = full.split(new RegExp(`\\s+[–—-]\\s+|\\s*[:,]\\s+|${CLUB_IN_MIDDLE}`, "i")).map(tidy).filter(Boolean);
   const course = rest.join(" ");
   const together = [club, course].filter(Boolean).join(" ");
   const candidates = [together, course.split(" ").length >= 2 ? course : "", club ?? ""].filter(Boolean);

@@ -30,9 +30,15 @@ function players(match: GolfMatchPreview, pairing: GolfMatchPairing, side: "left
   });
 }
 
-/** A side's score on a hole: the best (net) score among its players who played it. */
-function sideScore(side: MatchPlayer[], h: number): number | null {
+/**
+ * A side's score on a hole: the best (net) score among its players who played it.
+ * `everyone`: the results engine's rule (tripResults/walk.ts `bestBall`): the hole counts only once EVERY player on the
+ * side has a score. Used on a real trip, so this card never shows a hole as won on one partner's score while the engine
+ * (team points, the lock screen) is still waiting for the other. Partners sharing a ball hold the same number.
+ */
+function sideScore(side: MatchPlayer[], h: number, everyone: boolean): number | null {
   const scores = side.flatMap((p) => p.holes[h] == null ? [] : [(p.holes[h] as number) - p.strokes[h]]);
+  if (everyone && scores.length !== side.length) return null;
   return scores.length ? Math.min(...scores) : null;
 }
 
@@ -41,7 +47,7 @@ export function matchCard(match: GolfMatchPreview, pairing: GolfMatchPairing, ne
   const left = players(match, pairing, "left", net), right = players(match, pairing, "right", net);
   let lead = 0, played = 0, open = true;
   const holes = match.par.map((par, h): MatchHole => {
-    const l = sideScore(left, h), r = sideScore(right, h);
+    const l = sideScore(left, h, !!match.engine), r = sideScore(right, h, !!match.engine);
     if (!open || l === null || r === null) { open = false; return { hole: h + 1, par, left: l, right: r, winner: null, lead: null }; }
     lead += l < r ? 1 : l > r ? -1 : 0;
     played = h + 1;
@@ -67,6 +73,9 @@ export function hasHoleScores(match: GolfMatchPreview, pairing: GolfMatchPairing
  * (this round). Other rounds keep what the data says.
  */
 export function withHoleStandings(match: GolfMatchPreview): GolfMatchPreview {
+  // A real trip's matches come from the results engine with their standing, thru and result already worked out (ended
+  // early, forfeits, net, the starting hole and all): show those, never a second answer (review 2026-12-31).
+  if (match.engine) return match;
   return { ...match, matches: match.matches.map((pairing) => {
     if (match.roundStandings && pairing.result) return pairing;
     if (!hasHoleScores(match, pairing)) return pairing;

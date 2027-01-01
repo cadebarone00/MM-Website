@@ -2,6 +2,8 @@
 
 **Side:** Server
 
+**FIXED 2026-12-31.** New `CRON_SECRET` in Vercel, redeploy, same value into both timers; the check in step 1 shows 200. Kept as the how-to if it ever says 401 again. One trap from the fix: in step 5, swap `NEW_PASSWORD_HERE` for the real password BEFORE pressing Run.
+
 Status on 2026-12-22: not fixed yet. Nothing in the C-suite runs until this is done.
 
 ## What is wrong

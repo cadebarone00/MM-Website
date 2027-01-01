@@ -2,7 +2,7 @@ import type { Book, Position } from "./predictBook";
 import type { Market } from "./predictBets";
 import { modelPrice } from "./predictMarket";
 import { parlayPrice, type ParlayLeg } from "./predictParlay";
-import { poolByKey, splitNoKey, noKey, type Pool } from "./predictPools";
+import { isMatchKey, poolByKey, splitNoKey, noKey, type Pool } from "./predictPools";
 import { statsBetCancelled } from "./predictStats";
 
 /**
@@ -83,12 +83,27 @@ export function heldKeys(books: Book[]): string[] {
   return [...keys].sort();
 }
 
+/**
+ * Owner 2026-12-31: a round's matches are set in stone when the organizer confirms them. If they are opened up again,
+ * the picks taken on them are void. A match pick is void when its match is no longer offered (the round's matches are
+ * not signed off any more), or when a different match now sits in its slot (the pick remembers which match it was on:
+ * `pick` = the pool's match stamp, set by the server when the pick is taken). Void = the coins paid come back.
+ * Nothing is void while there are no odds at all (`pools` empty: they just have not loaded).
+ */
+export function matchPickVoid(p: Pick, pools: Pools): boolean {
+  if (!isMatchKey(p.key) || pools.size === 0) return false;
+  const pool = poolByKey(pools, p.key);
+  if (!pool) return true;
+  return p.pick !== undefined && pool.match !== undefined && p.pick !== pool.match;
+}
+
 export type PickResult = "won" | "lost" | "push";
 type StatRounds = Parameters<typeof statsBetCancelled>[1];
 const EPS = 1e-9;
 /** How a pick turned out: null = not decided. A tie, or a stats bet whose round has stats switched off, is a push. */
 export function resultOfPick(p: Pick, pools: Pools, rounds: StatRounds = []): PickResult | null {
   if (statsBetCancelled(p.key, rounds)) return "push";
+  if (matchPickVoid(p, pools)) return "push";
   const at = poolOfPick(p, pools);
   if (!at?.pool.done) return null;
   const chance = at.pool.chances[at.outcome];

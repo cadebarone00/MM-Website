@@ -5,10 +5,12 @@ import type { TripRoundScoring } from "./tripScoring";
 
 const entries = (id: string, strokes: number[], by = id) => strokes.map((s, i) => ({ scoredProfileId: id, enteredByProfileId: by, hole: i + 1, strokes: s,
   putts: 2, fairway: "center" as const, green: null, penaltyFairway: false, penaltyGreen: false, clientUpdatedAt: "", version: 1 }));
-const round = (n: number, list: ReturnType<typeof entries>): TripRoundScoring => ({ roundId: `r${n}`, roundNumber: n, groups: [], entries: list,
+// Everyone with an entry has submitted their card, unless named in `open`.
+const round = (n: number, list: ReturnType<typeof entries>, open: string[] = []): TripRoundScoring => ({ roundId: `r${n}`, roundNumber: n, entries: list,
+  groups: [{ id: "g", groupNumber: 1, lockedAt: null, players: [...new Set(list.map((e) => e.scoredProfileId))].map((profileId, i) => ({ profileId, displayName: profileId, playOrder: i, side: null, attesterProfileId: null, submittedAt: open.includes(profileId) ? null : "2027-01-06T20:00:00Z" })) }],
   pars: { pars: Array(18).fill(4), source: "library", courseRef: null, courseName: "Pines" } as never });
 
-test("live trip stats: full own rounds give average and low; partial and attester-only rounds don't", () => {
+test("live trip stats: submitted own rounds give average and low; attester-only entries and half rounds give no average", () => {
   const members = [{ profileId: "a", name: "Ann" }, { profileId: "b", name: "Ben" }];
   const view = liveTripStats("t", [
     round(1, [...entries("a", Array(18).fill(5)), ...entries("b", Array(9).fill(4))]),
@@ -19,8 +21,15 @@ test("live trip stats: full own rounds give average and low; partial and atteste
   assert.equal(ann.scoringAvg, 81);
   assert.equal(ann.puttsAvg, 36);
   assert.equal(Math.min(...view.rounds.filter((r) => r.profileId === "a").map((r) => r.total)), 72);
-  assert.equal(ben.rounds, 0);
+  assert.equal(ben.rounds, 1);          // his submitted nine holes count as a card (hole stats), never as an 18
   assert.equal(ben.scoringAvg, null);
+});
+
+test("live trip stats: a full card nobody submitted does not count yet (owner 2026-12-30); a shared-ball round has no player cards", () => {
+  const members = [{ profileId: "a", name: "Ann" }];
+  assert.equal(liveTripStats("t", [round(1, entries("a", Array(18).fill(4)), ["a"])], members).players[0].rounds, 0);
+  assert.equal(liveTripStats("t", [round(1, entries("a", Array(18).fill(4)))], members, () => false).players[0].rounds, 0);
+  assert.equal(liveTripStats("t", [round(1, entries("a", Array(18).fill(4)))], members).players[0].scoringAvg, 72);
 });
 
 test("live trip stats: a re-sent round replaces the old copy", () => {

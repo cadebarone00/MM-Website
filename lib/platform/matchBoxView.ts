@@ -23,7 +23,9 @@ export function matchBoxView(pairing: GolfMatchPairing, opts: { net: boolean; ro
   const left = normalizeCompetitor(pairing.left);
   const right = pairing.right ? normalizeCompetitor(pairing.right) : undefined;
   // A Net round before handicaps exist has no net standing yet: show gross instead.
-  const standing = (opts.net ? pairing.net ?? pairing.gross : pairing.gross) ?? null;
+  // A Net round on a real trip has ONLY a net standing (the results engine works out just the one that counts), so a
+  // box asked for gross shows that rather than no leader at all (review 2026-12-31). A Gross round is unchanged.
+  const standing = (opts.net ? pairing.net ?? pairing.gross : pairing.gross ?? pairing.net) ?? null;
   const status = pairingStatus(left, right, standing, pairing.result, opts.roundStarted);
   // Before it starts there's no leader, so no glow.
   const shown = status.kind === "tee" ? null : standing;

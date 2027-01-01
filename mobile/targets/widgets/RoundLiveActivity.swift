@@ -8,11 +8,11 @@ import WidgetKit
 /// Fonts: the phone's own for now (serif stands in for Spectral); our fonts get bundled in a later step.
 /// Colors: two looks (format.ts LIVE_LOOKS, owner 2026-12-16): Balata (dark green + soft gold, cream text) by default,
 /// the Maroon Masters trip in maroon + MM gold. `state.look` picks one; every color below comes from `Look`.
+/// CarPlay and Apple Watch (owner 2026-12-31): on iOS 18+ the same activity also draws a small two line tile (CarTile).
 struct RoundLiveActivity: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: RoundActivityAttributes.self) { context in
-      LockCard(state: context.state)
-        .padding(10)
+      FamilyCard(state: context.state)
         .activityBackgroundTint(Look.of(context.state).card)
         .activitySystemActionForegroundColor(.white)
         .widgetURL(roundLink(context.attributes))
@@ -31,6 +31,87 @@ struct RoundLiveActivity: Widget {
       }
       .keylineTint(Look.of(context.state).gold)
       .widgetURL(roundLink(context.attributes))
+    }
+    .carAndWatch()
+  }
+}
+
+extension WidgetConfiguration {
+  /// Also offer the small size (CarPlay Dashboard, Apple Watch Smart Stack). Apple added it in iOS 18; older iPhones skip it.
+  func carAndWatch() -> some WidgetConfiguration {
+    if #available(iOS 18.0, *) {
+      return self.supplementalActivityFamilies([.small])
+    } else {
+      return self
+    }
+  }
+}
+
+/// The lock screen card, or the small tile where the system asks for the small size (CarPlay, Apple Watch).
+struct FamilyCard: View {
+  let state: RoundActivityAttributes.ContentState
+
+  var body: some View {
+    if #available(iOS 18.0, *) {
+      FamilyPick(state: state)
+    } else {
+      LockCard(state: state).padding(10)
+    }
+  }
+}
+
+@available(iOS 18.0, *)
+struct FamilyPick: View {
+  @Environment(\.activityFamily) private var family
+  let state: RoundActivityAttributes.ContentState
+
+  var body: some View {
+    if family == .small {
+      CarTile(state: state).padding(8)
+    } else {
+      LockCard(state: state).padding(10)
+    }
+  }
+}
+
+/// The small tile (CarPlay, Apple Watch): the teams on top (no teams: the trip's name and my leaderboard spot),
+/// then one black line: `carLeft` / `carRight` (an older server sends none: the pill's words).
+struct CarTile: View {
+  let state: RoundActivityAttributes.ContentState
+  private var look: Look { Look.of(state) }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      if let teams = state.teams {
+        HStack(spacing: 14) {
+          TeamCell(team: teams.mine, big: false, flip: false)
+          TeamCell(team: teams.other, big: false, flip: true)
+        }
+      } else {
+        HStack(spacing: 8) {
+          Text(state.header ?? "")
+            .font(.system(size: 14, weight: .bold, design: .serif))
+            .foregroundColor(look.text)
+            .lineLimit(1)
+          Spacer(minLength: 4)
+          if let rank = state.islandRank {
+            Text(rank)
+              .font(.system(size: 10, weight: .heavy, design: .serif))
+              .foregroundColor(look.text)
+              .frame(width: 22, height: 17)
+              .overlay(RoundedRectangle(cornerRadius: 4).stroke(look.gold.opacity(0.75), lineWidth: 1))
+          }
+        }
+      }
+      HStack(spacing: 6) {
+        SegLine(segs: state.carLeft ?? state.pillLeft, look: look, size: 13)
+        Spacer(minLength: 4)
+        SegLine(segs: state.carRight ?? state.pillRight, look: look, size: 13)
+      }
+      .padding(.horizontal, 10)
+      .frame(height: 28)
+      .background(Capsule().fill(Color.black))
+      .overlay(Capsule().stroke(look.gold.opacity(0.45), lineWidth: 1))
     }
   }
 }
@@ -65,9 +146,9 @@ struct LockCard: View {
         .frame(height: 30)
       }
       if let teams = state.teams {
-        HStack(spacing: 6) {
+        // No line between the teams (owner 2026-12-31): the gap alone separates them.
+        HStack(spacing: 14) {
           TeamCell(team: teams.mine, big: state.board.isEmpty, flip: false)
-          Rectangle().fill(look.gold.opacity(0.3)).frame(width: 1).padding(.vertical, 6)
           TeamCell(team: teams.other, big: state.board.isEmpty, flip: true)
         }
         .frame(height: state.board.isEmpty ? 50 : 30)
@@ -184,7 +265,8 @@ struct SegLine: View {
   var body: some View {
     segs.reduce(Text("")) { line, seg in
       line + Text(seg.t)
-        .font(.system(size: size, weight: seg.b ? .bold : .semibold))
+        // A small run ("Thru") is 11pt on the 14pt pill line: the same ratio at any size.
+        .font(.system(size: seg.s == true ? (size * 11 / 14).rounded() : size, weight: seg.b ? .bold : .semibold))
         .foregroundColor(look.tone(seg.c))
     }
     .lineLimit(1)

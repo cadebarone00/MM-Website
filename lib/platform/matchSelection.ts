@@ -65,11 +65,14 @@ export function responseTurn(round: SelectionRound, spots: SelectionSpot[]): { m
 }
 
 /** Why picking can't start without captains, and how to make one (owner 2026-12-20). */
-export const CAPTAINS_NEEDED = "Each team needs a captain to make its picks. On Trip Home, lock the teams, then hold a player's name to make them captain.";
+export const CAPTAINS_NEEDED = "Each team needs a captain to make its picks. In Trip Settings, open Team Selection, lock the teams, then hold a player's name to make them captain.";
 
-/** Why this round can't start (teams too small for its matches), or null. */
+/** A round with no matches (owner 2026-12-31): its groups decide its matches, so the organizer sets them first. */
+export const groupsNeeded = (round: number) => `Set Round ${round}'s groups first. Open Golf Schedule, tap the round, then Tee Times.`;
+
+/** Why this round can't start (no groups yet, teams too small for its matches), or null. */
 export function selectionStartError(round: SelectionRound, rosters: SelectionRosters, captains?: [string | null, string | null]): string | null {
-  if (!round.matches) return "This round has no matches to set.";
+  if (!round.matches) return groupsNeeded(round.number);
   if (!rosters[0].length && !rosters[1].length) return "Set the teams first (Settings → Teams).";
   for (const team of [0, 1] as const) if (rosters[team].length < total(round)) return `${sideName(team)} needs ${total(round)} players for this round (it has ${rosters[team].length}).`;
   // Randomized is drawn, so nobody picks: no captains needed (owner 2026-12-09).

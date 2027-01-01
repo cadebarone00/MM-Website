@@ -46,9 +46,9 @@ export const BETS: BetDef[] = [
   { id: "highTotal", category: "Scoring", title: "Highest Total Line", blurb: "Will the worst trip total go over each line?", teamOnly: false },
   { id: "highRound", category: "Scoring", title: "Highest Round To Par", blurb: "Will anyone's worst round go over each line?", teamOnly: false },
   { id: "tripScore", category: "Scoring", title: "Player Score (Trip)", blurb: "Each player's score to par for the whole trip: over or under their line.", teamOnly: false },
-  { id: "birdies", category: "Props", title: "Birdies", blurb: "Most or fewest birdies (or better) on the trip.", teamOnly: false },
+  { id: "birdies", category: "Props", title: "Birdies Or Better", blurb: "Most or fewest birdies or better on the trip.", teamOnly: false },
   { id: "doubles", category: "Props", title: "Doubles Or Worse", blurb: "Most or fewest double bogeys or worse on the trip.", teamOnly: false },
-  { id: "groupBirdies", category: "Props", title: "Everyone's Birdies", blurb: "All the players' birdies (or better) on the trip added up: over or under the line.", teamOnly: false },
+  { id: "groupBirdies", category: "Props", title: "Everyone's Birdies Or Better", blurb: "All the players' birdies or better on the trip added up: over or under the line.", teamOnly: false },
   { id: "groupDoubles", category: "Props", title: "Everyone's Doubles Or Worse", blurb: "All the players' double bogeys or worse on the trip added up: over or under the line.", teamOnly: false },
   { id: "holeInOne", category: "Props", title: "Hole In One", blurb: "Does anyone make an ace on the trip?", teamOnly: false },
   { id: "matchMargin", category: "Props", title: "Largest Match Margin", blurb: "How big the biggest win in any match will be: pick the margin.", teamOnly: true },
@@ -58,7 +58,7 @@ export const BETS: BetDef[] = [
   { id: "tripStats", category: "Props", title: "Greens, Fairways & Putts (Trip)", blurb: "Each player's greens hit, fairways hit or putts for the whole trip: over or under their line.", teamOnly: false },
   { id: "holeBets", category: "Round", title: "Hole Bets", blurb: "Hit or miss the fairway on 3 random holes, the green on the par 3s, and the score on each: over or under.", teamOnly: false },
   { id: "todayMatches", category: "Round", title: "Matches", blurb: "Odds for each of the round's matches, updated hole by hole.", teamOnly: true },
-  { id: "roundBirdies", category: "Round", title: "Birdies", blurb: "Each player's birdies (or better) in the round: over or under their line.", teamOnly: false },
+  { id: "roundBirdies", category: "Round", title: "Birdies Or Better", blurb: "Each player's birdies or better in the round: over or under their line.", teamOnly: false },
   { id: "roundDoubles", category: "Round", title: "Doubles Or Worse", blurb: "Each player's doubles or worse in the round: over or under their line.", teamOnly: false },
   { id: "lowRoundToday", category: "Round", title: "Low Round", blurb: "Who shoots the best score in the round.", teamOnly: false },
   { id: "highRoundToday", category: "Round", title: "High Round", blurb: "Who shoots the worst score in the round.", teamOnly: false },
@@ -153,7 +153,11 @@ export interface TripSetup { held?: string[]; players: TripPlayer[]; rounds: Tri
    *  round has submitted, or the organizer ended it early. The server passes it for a real trip. It can only HOLD a
    *  round open (cards not in yet), never close one with holes missing: see roundsDone. Absent (the sample trip, older
    *  callers): the holes alone decide, as before. */
-  finished?: boolean[] }
+  finished?: boolean[];
+  /** A real trip with a competition (owner 2026-12-31): false until the organizer presses End Trip Comp. The trip-long
+   *  bets pay then, not when the last round is ended. Absent (the sample trip, a trip with no competition, an old trip):
+   *  the trip is over when its rounds are, as before. */
+  tripFinal?: boolean }
 export interface TeamStrokesSetup { count: number; rounds: ({ net: boolean } | null)[] }
 
 export interface Outcome { id: string; label: string; chance: number }
@@ -204,7 +208,7 @@ type MarketBody =
   | { bet: BetId; kind: "ladder"; lines: LadderLine[] }
   | { bet: BetId; kind: "spread"; teams: [string, string]; lines: { spread: number; chanceA: number }[]; defaultSpread: number }
   | { bet: BetId; kind: "yesNo"; chance: number }
-  | { bet: BetId; kind: "matches"; round: number; matches: TodayMatch[] }
+  | { bet: BetId; kind: "matches"; round: number; matches: TodayMatch[]; /** A real trip whose organizer has not finished this round yet (owner 2026-12-31): a decided match closes for betting but pays only on Finish Round. */ hold?: true }
   /** `round`: null = the whole trip. */
   | { bet: BetId; kind: "playerLines"; round: number | null; rows: PlayerLine[]; /** Shown to par (owner 2026-12-03): the par to take off each line. */ par?: number }
   /** `round`: null = the whole trip. */
@@ -618,7 +622,7 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
     b + (setup.live?.roundTotals?.[p.id]?.[ri] != null ? r.course.par.length : (setup.live?.holes?.[p.id]?.[ri] ?? []).filter((h) => h != null).length), 0), 0);
   const upset = UPSET_SHARE * Math.max(0, 1 - holesPlayed / Math.max(1, holesTotal));
   // A finished round's bets keep no upset slice: their chances are the result (settlement, owner 2026-12-07).
-  const done = roundsDone(setup), tripDone = done.every(Boolean);
+  const done = roundsDone(setup), tripDone = done.every(Boolean) && setup.tripFinal !== false;
   const outcomes = (wins: number[], decided = false): Outcome[] => players.map((p, i) => ({ id: p.id, label: p.name, chance: decided ? wins[i] / n : (1 - upset) * (wins[i] / n) + upset / players.length })).sort(byId);
   const markets: Market[] = [];
   const heldAt = heldLines(setup.held);
@@ -1040,6 +1044,9 @@ export function priceTrip(setup: TripSetup, sims = 10000, seed = 1): Market[] {
       : m.kind === "headToHead" ? done[m.scoreRound ?? m.round] : r === null ? tripDone || (m.kind === "yesNo" && m.chance === 1) : done[r];
     const current = spanRounds ? spanRounds.includes(today) : r === today;
     const dayDone = m.kind === "headToHead" && m.day !== undefined && (byDay.get(m.day) ?? []).every((x) => done[x]);
-    return { ...m, ...(current ? { current: true } : {}), ...(decided && !m.waiting ? { done: true } : {}), ...(m.kind === "headToHead" && tripDone ? { tripDone: true } : {}), ...(dayDone ? { dayDone: true } : {}) };
+    // Golf context (owner 2026-12-31): nothing for a round pays before the organizer finishes it, a match decided on the
+    // course included. `setup.finished` is that answer on a real trip; without it (the sample trip) matches settle as before.
+    const hold = m.kind === "matches" && !!setup.finished && setup.finished[m.round] !== true;
+    return { ...m, ...(hold ? { hold: true as const } : {}), ...(current ? { current: true } : {}), ...(decided && !m.waiting ? { done: true } : {}), ...(m.kind === "headToHead" && tripDone ? { tripDone: true } : {}), ...(dayDone ? { dayDone: true } : {}) };
   });
 }

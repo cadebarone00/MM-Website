@@ -2,8 +2,9 @@ import "server-only";
 import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
 import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
 import { tripSchedule } from "@/lib/platform/tripScheduleView";
-import { loadPlayedTripRound } from "@/lib/platform/tripScoringServer";
-import { handicapStrokes } from "@/lib/platform/countingScoresServer";
+import { loadPlayedTripRound, tripToday } from "@/lib/platform/tripScoringServer";
+import { tripRoundInputs } from "@/lib/platform/boardTripNetServer";
+import { netStrokes, type RoundInputs } from "@/lib/platform/roundInputs/roundInputs";
 import type { PairRow, PairsMode } from "@/lib/platform/pairsStandings";
 import { pairsTripRounds, pairsTripStandings } from "@/lib/platform/pairsStandingsTrip";
 import type { TripRoundScoring } from "@/lib/platform/tripScoring";
@@ -28,7 +29,10 @@ export async function pairsStandingsFor(trip: SavedGolfTrip): Promise<{ mode: Pa
   }));
   const prepared = pairsTripRounds({ trip, values, basis: snapshot.basis, scoring: (round) => loaded.get(round) ?? null });
   if (!prepared) return null;
-  const received = new Map<number, Record<string, number[]> | undefined>();
-  for (const round of prepared.rounds) if (round.net) received.set(round.number, await handicapStrokes(round.everyone, prepared.nameOf, round.par));
-  return pairsTripStandings(prepared, (round) => received.get(round));
+  // Net rounds: THE strokes answer for each round (hardest holes first, rating and slope, the handicap on the round's
+  // date). A course with no hole handicaps has no strokes to place on holes, so its round plays gross (owner 2026-12-30).
+  const everyone = [...new Set(prepared.rounds.flatMap((round) => round.everyone))];
+  const inputs = prepared.rounds.some((round) => round.net)
+    ? await tripRoundInputs(trip, await tripToday(trip.trip.id), [...loaded.values()], everyone).catch(() => new Map<number, RoundInputs>()) : new Map<number, RoundInputs>();
+  return pairsTripStandings(prepared, (round) => netStrokes(inputs.get(round), everyone, prepared.nameOf).received);
 }

@@ -383,7 +383,7 @@ function StatsContent({ profile, rounds, compareWith = null, gameMoney = null, e
           {stats.scrambling && <Meter label="Scrambling" value={stats.scrambling.pct} note={`Par or better after missing the green · ${stats.scrambling.chances} chances`} />}
           {stats.putting && (
             <View style={styles.putting}>
-              {[["Putts / round", String(stats.putting.perRound)], ["1-putts", `${stats.putting.onePuttPct}%`], ["3-putts", `${stats.putting.threePuttPct}%`]].map(([l, v]) => (
+              {[["Putts / round", stats.putting.perRound === null ? "—" : String(stats.putting.perRound)], ["1-putts", `${stats.putting.onePuttPct}%`], ["3-putts", `${stats.putting.threePuttPct}%`]].map(([l, v]) => (
                 <View key={l} style={styles.puttItem}><Text style={styles.puttLabel}>{l}</Text><Text style={styles.puttValue}>{v}</Text></View>
               ))}
             </View>

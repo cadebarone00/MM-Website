@@ -324,10 +324,11 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
   // Side by side under the profile (owner 2026-12-23): the round on the left, the trip (Overall) on the right.
   const roundSnapshot = atmosphericStats ? <View style={[styles.snapshot, styles.snapshotLive]} accessibilityLabel="Round snapshot">
     {/* A small header on the top left of each box (owner 2026-12-23): Round # and Trip, so you can tell them apart. */}
-    {/* A Play round has one box (owner 2026-12-24): no "This round" header, and it sits right under the photo. */}
+    {/* A Play round (owner 2026-12-30): the same left box in the same place and size as a trip sheet's, with no header
+        over it and no right box (the right half stays empty). */}
     <SnapshotColumn compact hideTitle={solo} title={solo ? "This round" : `Round ${selected}`} cells={[["Tot", !teamRound && available ? roundTotal ?? "—" : "—"], ["+/−", !teamRound && available ? shown.roundScore || "—" : "—"], ["Thru", !teamRound && available ? shown.thru.replace(/^Thru\s*/i, "") || "—" : "—"]]} />
     {/* The Trip box is the whole competition as it stands now (owner 2026-12-30): the same on every round, never that round's standings. */}
-    {!solo && <SnapshotColumn compact title="Trip" cells={[["Position", snapshot.position || "—"], ["+/−", snapshot.total || "—"]]} />}
+    {solo ? <View style={{ flex: 1 }} /> : <SnapshotColumn compact title="Trip" cells={[["Position", snapshot.position || "—"], ["+/−", snapshot.total || "—"]]} />}
   </View> : null;
   const roundCount = Math.max(match.roundCount, round);
   // Scroll down: the big top (photo, name, numbers) tucks away and a slim bar (small photo + name, left) stays pinned;
@@ -381,10 +382,10 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
   const [courseWidth, setCourseWidth] = useState(0);
   // A trip sheet (owner 2026-12-24): the gold boxes sit under the photo row now, so the space under the photo is free and
   // the course name runs the whole width of the sheet, from 16 off the left edge. The date's line above it is always
-  // there on a trip sheet (blank with no date): it is what keeps the course line below the photo. A Play round keeps its
-  // box under the photo, so no extra room.
+  // there on a trip sheet (blank with no date): it is what keeps the course line below the photo. A Play round's sheet is
+  // laid out the same way (owner 2026-12-30).
   const [photoWidth, setPhotoWidth] = useState(0);
-  const courseReach = !solo && photoWidth ? { marginLeft: -(photoWidth + PHOTO_TO_COURSE) } : null;
+  const courseReach = photoWidth ? { marginLeft: -(photoWidth + PHOTO_TO_COURSE) } : null;
   useFonts({ Spectral_500Medium_Italic });
   // Under the three numbers, the date about 12 below them (owner 2026-12-23, comps taken out): the round's date, course,
   // tee, yardage and rating/slope on the right, like Play's round sheet.
@@ -395,15 +396,15 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
   const detailLines = [shownTee.tee || null, shownTee.yards != null ? `${shownTee.yards.toLocaleString()} yds` : null, ratingSlope || null].filter((line): line is string => !!line);
   const roundInfo = atmosphericStats ? <View style={styles.roundInfoLive}>
     <Pressable accessibilityRole="button" accessibilityLabel={`${shownCourseFull}. Shows the scorecard with yardages.`} disabled={!opensCourseCard} onPress={() => setCourseCardOpen(true)}
-      style={({ pressed }) => [styles.courseDetailsLive, !solo && styles.courseDetailsFixed, pressed && { opacity: 0.7 }]}>
+      style={({ pressed }) => [styles.courseDetailsLive, styles.courseDetailsFixed, pressed && { opacity: 0.7 }]}>
       {/* A trip sheet keeps the date's line even with no date (owner 2026-12-24), so the course name never moves up. */}
-      {(shownDate || !solo) && <View style={styles.courseDetailSlot}><Text style={styles.courseDetailText} numberOfLines={1}>{shownDate || " "}</Text></View>}
+      <View style={styles.courseDetailSlot}><Text style={styles.courseDetailText} numberOfLines={1}>{shownDate || " "}</Text></View>
       <View style={[styles.courseWrapLive, courseReach]} onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); setCourseWidth((old) => old === w ? old : w); }}>
         {courseWidth > 0 && <OneLineCourse key={`${shownCourseFull}-${courseWidth}`} name={shownCourseFull} style={[styles.courseLine, styles.courseLineLive]} />}
       </View>
       {/* Tee, yardage, rating / slope: each in its own measured line. A trip sheet always has all three lines (the missing
           ones blank, at the bottom), so the block is one exact height whatever the round has (owner 2026-12-24). */}
-      {(solo ? detailLines : [0, 1, 2].map((i) => detailLines[i] ?? " ")).map((text, i) =>
+      {[0, 1, 2].map((i) => detailLines[i] ?? " ").map((text, i) =>
         <View key={i} style={styles.courseDetailSlot}><Text style={styles.courseDetailText} numberOfLines={1}>{text}</Text></View>)}
     </Pressable>
   </View> : null;
@@ -423,11 +424,10 @@ export function TripPlayerCardBody({ match, name, avatarUrl, username, net, stab
         <View style={styles.profileRowLive}>
           <View style={styles.photoSnapshotLive} onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); setPhotoWidth((old) => old === w ? old : w); }}>
             <View style={styles.photoLive}><Avatar name={name} photoUrl={avatarUrl} size={120} /></View>
-            {solo && <View style={styles.snapshotUnderPhoto}>{roundSnapshot}</View>}
           </View>
           {identity}
         </View>
-        {solo ? <View style={styles.snapshotSoloEnd} /> : <View style={styles.snapshotSpaceLive}>{roundSnapshot}</View>}
+        <View style={[styles.snapshotSpaceLive, solo && styles.snapshotSpaceSolo]}>{roundSnapshot}</View>
       </View> : <>
         <Avatar name={name} photoUrl={avatarUrl} size={120} />
         {identity}
@@ -784,7 +784,7 @@ function TodayNumbers({ name, numbers, today, statReaction, label = "Today", atm
   const rows = useMemo(() => compareStats(numbers?.rounds ?? [], today), [numbers, today]);
   const stats = numbers?.stats;
   const boxes: [string, string | null][] = [["Rounds", stats ? String(stats.rounds) : null], ["Avg", stats?.average18 == null ? null : String(stats.average18)],
-    ["Putts", stats?.putting ? stats.putting.perRound.toFixed(1) : null], ["FWY", stats?.driving ? `${stats.driving.fairwayPct}%` : null], ["GIR", stats?.approach ? `${stats.approach.girPct}%` : null]];
+    ["Putts", stats?.putting?.perRound != null ? stats.putting.perRound.toFixed(1) : null], ["FWY", stats?.driving ? `${stats.driving.fairwayPct}%` : null], ["GIR", stats?.approach ? `${stats.approach.girPct}%` : null]];
   const first = name.trim().split(/\s+/)[0] || name;
   return <View style={styles.section} accessibilityLabel={`${first}'s stats`}>
     <Text style={styles.sectionTitle}>{`${first}'s Stats`}</Text>
@@ -904,9 +904,10 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   // The words beside the photo end 16 above this row and each box's "Round n" / "Trip" header takes 20, so the row is
   // pulled up 24 (16 - 24 + 20 = 12). That leaves the headers nearly level with the rating / slope line, a little below it.
   snapshotSpaceLive: { marginHorizontal: gutter - 6, marginTop: -24, paddingBottom: 12 },
-  // A Play round's one box, under the photo and as wide as it (owner 2026-12-24).
-  snapshotUnderPhoto: { marginTop: 10 },
-  snapshotSoloEnd: { height: 12 },
+  // A Play round's one box (no header) starts 16 below the course name (owner 2026-12-30), on the left beside the tee /
+  // yardage / rating lines, which stay on the right. Those three lines and their gaps take 39 under the course name and
+  // the words end 16 above this row, so the row is pulled up 39 (16 + 39 - 39 = 16).
+  snapshotSpaceSolo: { marginTop: -39 },
   // Comps (left) and the round's course details (right), one row between the profile and the gold boxes.
   // Right of the photo, under the three numbers; ends 16 from the sheet's edge (the header already pads 6).
   roundInfoLive: { alignSelf: "stretch", flexDirection: "row", marginTop: 12, paddingRight: gutter - 6 },

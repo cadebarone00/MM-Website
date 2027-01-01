@@ -1,3 +1,10 @@
+- 2026-12-31 Live Activity car tile, hours and no team line (owner; **Side:** App + Server + Swift; no SQL). (1) No line between the two teams on any Live Activity (lock screen card, long-press, drawings): the gap separates them. (2) Hours: the trip's FIRST round pops up 2 hours before my tee time (other rounds stay 60 min); the trip's LAST round stays 2 hours after my group's last submit (other rounds stay 60 min). Play rounds unchanged. Each round is its own Live Activity, so Apple's 8-hour limit counts per round. Code: `lib/notifications/myLiveRound.ts` (`FIRST_POP_UP_MINUTES`, `LAST_OVER_MINUTES`, `overMinutes`), `islandPushPlan.ts`. (3) CarPlay + Apple Watch tile (iOS 18+, Apple's small size): teams with names and points on top (no teams: the trip's name and my leaderboard spot), then one black line (`carLeft` / `carRight` from `liveActivityState.ts`): the pill's words, except before the round it always shows the course ("Tee 2:24 PM Dinah Shore"), and between rounds it leads with the next tee time and course. Swift: `CarTile`, `FamilyCard`, `carAndWatch()` in `RoundLiveActivity.swift`; drawing: `CarTile` on the Live Activity designs page. Not compiled yet (Windows).
+- 2026-12-31 Live Activity after the round = a fresh one (owner; **Side:** Server + App; no SQL, no Swift). Before: when my group submitted, the server ENDED the round's Live Activity; an ended one stays on the lock screen but leaves the Dynamic Island and the car. Now: the round's own Live Activity ends right away and a FRESH one pops up with the result (over / final). It is live (lock screen, island, car), stays 60 min (the trip's last round 2 hours), then the 5-minute timer ends it. Apple's 8-hour limit starts over with each one. How the two are told apart with no new column: the fresh one's number is the round's + 31 (`AFTER_ROUND`, `activityNumber`; the token table allows 1 to 62), sent to Apple as the activity's `round`, so its push address comes back under that number. A round past 31 keeps the old way. Code: `myLiveRound.ts` (key + `activityNumber`), `islandPushPlan.ts` (end now + pop-up, the fresh one gets updates, not an end), `liveActivityState.ts` (`liveActivityAttributes`), `mobile/src/lib/myLiveActivity.ts` (waits 5 s for the server's pop-up before starting its own; takes down a leftover one when there is nothing to show). The pop-up carries Apple's required alert: "Round 2 is final". Works with the app build already on phones (the server does the restart); the app-side wait needs a new build. NOT proven on a real phone: needs one real round submitted with the website deployed.
+- 2026-12-31 Live Activity pill wording, real one (owner, Server + App + Swift): no separators in the lock screen pill ("+2 Thru 15", "Round 2 PGA West Stadium"); the word "Thru" smaller and tight to its number (new optional Seg field `s`, both `RoundActivityAttributes.swift` copies + `SegLine`); tee times read "2:24 PM" then the course (the island keeps "2:24"). Words from `liveActivityState.ts`; the smaller "Thru" needs a new app build, older builds show it full size.
+- 2026-12-31 Live Activity values (owner, Server + App; no SQL): team points stay finished matches only. Stableford trips show Stableford points on the board, in the engine's points order. Otherwise the board shows what the Golf tab's leaderboard shows (same setting, `matchScoring`): gross on a Gross trip, net totals ranked by net on a Net trip, and net when both gross and net count; my pill score and place follow the same board. A trip won by strokes shows each team's total to par ("+6"), not points. Alternate shot (a shared ball) shows my match and the hole, no score of my own. "WD" and no score yet ("—") never read as even par. Code: `lib/notifications/liveActivityFromMatch.ts`, `liveActivityState.ts`. When the results engine can't read a played round, the app's check answers "try again" (503): the phone keeps what it shows and asks again within a minute (was: fall back to today's round only, with totals missing rounds).
+- 2026-12-31 Short course names: a club word in the middle (CC, GC, Country Club, Golf Club) splits club from course like a dash, so "Mission Hills CC Dinah Shore Tournament" shortens to "Dinah Shore Tournament" (`lib/platform/courseShortName.ts`).
+- 2026-12-31 Live Activity designs page (owner, App, dev only): Profile → Building blocks → Live Activity designs (`mobile/src/app/dev/live-activity.tsx`). Every Live Activity on one page (trip steps, competition types, Play round) as drawings: lock screen card, island pill, long-press and tiny circle, with a Balata / Maroon Masters switch and "Show the real one" on the real lock screen. Sample data only.
+- 2026-12-31 Maroon Masters Live Activity (owner, Server; no SQL, no app build): every trip in the Maroon Masters trip folder gets the maroon Live Activity (lock screen + Dynamic Island), not only the one assigned trip code. Same rule as the trip page (`tripModOf`), used by both the app's check and the server's pushes. Needs a website deploy.
 - 2026-12-30 Day Wrapped + Trip Wrapped (owner, App + Server): TABLED by the owner until the truths audit is done, nothing built. A Sleeper-style page per finished trip day and one for the whole trip: scroll down, rows slide sideways; records-style golf numbers for the day (low / high round, stat leaders and strugglers, streaks, toughest hole), the competition story (matches, biggest win, longest drought), standings with moves, Share. Same math as Records, nothing stored, no SQL. Full design: docs/superpowers/specs/2026-12-30-day-trip-wrapped-design.md; mockup: docs/superpowers/specs/mockups/2026-12-30-day-wrapped.html.
 - 2026-12-29 Predict Head To Head charts: the server now saves each matchup's prices (each player to win outright, and the Tie) when the odds change (round, day and trip; moves of a point or more), so its chart has a history. Matchups stay out of Biggest Movers and price alerts. History starts when this goes live; nothing earlier was saved (owner, Server + App; no SQL; website deploy first, then an app build).
 - 2026-12-29 Predict slider cards (Total Scores, 3-Putts and other over / under rows): tapping a player's row opens the pick page on that player and the line showing on the row (chart, name and slider), not always the first player. Title tap, price buttons and name taps unchanged (owner, App; no server change).
@@ -15063,6 +15070,82 @@ Owner rule: scores go in and produce the truths (results, stats and records, odd
 **What it does:** the top middle of a match box stacks three small things: MATCH n, the label (TEE TIME / STARTING / THRU) and the value (the time, the holes, or F). The label floated right under MATCH n and ran into it. Now there is 10 points of air under MATCH n, so it stands alone as the box's title, and the label sits tight on top of its value as one pair. Every match box is 10 points taller, the same in every state (tee time, thru, final), so nothing shifts.
 
 **Where:** `mobile/src/components/trips/TripGolf.tsx` styles `matchRow` and `matchAbove`.
+
+## Match slide-up for a match with no players yet (owner 2026-12-30) — BUILT, uncommitted, not phone-checked
+
+**Side:** App (Golf tab → Matches). No server change, no SQL.
+
+**What it does:** a match box whose players are still TBD now opens the same match slide-up as a real match, blank and waiting: the match box on top as it is on the Golf tab (MATCH n, TBD each side, the tee time), the scorecard with one empty TBD row on each side and "Waiting for players. Scores show here hole by hole once the match starts.", and Chance to win with "Waiting for players. Odds show once the match is set." Pars show only for the round being played; another round's pars are never borrowed (blank). No comments row, no Share, no odds work.
+
+**Where:** `mobile/src/components/trips/TripGolf.tsx` (`Matches`, `MatchSheet` `waiting`), `mobile/src/components/trips/TripMatchDetail.tsx` (`waiting`).
+
+## Golf tab team board: Projected lower, no Retain, Today level (owner 2026-12-30) — BUILT, uncommitted, not phone-checked
+
+**Side:** App. No server change, no SQL.
+
+- The PROJECTED row (the word and each team's projected points) sits 6 points lower: 2 above the win % instead of 8. The board keeps its height.
+- Only TO WIN and its number, centered. RETAIN is never shown on the board, even when the tie breaker is Retain (the setting itself is unchanged).
+- Today's two numbers sit 1.5 points higher so they are level with the word TODAY.
+
+**Where:** `mobile/src/components/trips/TripGolf.tsx` (`TeamSummary`; styles `projectedMid`, `todayLift`).
+
+**2026-12-30 later: Part 5c build 1 (Scorekeeper on Trips) BUILT (uncommitted, not phone-checked, SQL not run).** Trip Settings, Player Scoring: Scorekeeper / Individual / Attesting per round (locks once the round starts), and a scorekeeper per group (the first player unless the organizer picks another). The scorekeeper's round sheet shows every player in the group; Submit Round submits for the whole group; each card goes straight to its player's profile. Everyone else sees their own card, read only, with "Cam is keeping score for your group." Trip simulator: Scorekeeper control. Owner runs `supabase/golf_trip_scorekeeper.sql` (after golf_trip_round_moments.sql and golf_trip_attestation_setting.sql); until then the app shows the old attesting On / Off switch. Still to build: Scorekeeper on Tourneys, then Appeal a scorekeeper's round.
+
+## Play round sheet: the top laid out like a trip sheet, left box only (owner 2026-12-30) — BUILT, uncommitted, not phone-checked
+
+**Side:** App. No server change, no SQL.
+
+**What it does:** a Play round's sheet (live and saved) has the same top as a Trip / Tourney / League round sheet: photo, name and numbers, the date line, the course name across the whole width, the three tee / yardage / rating lines, then the gold box row. The row holds only the left box (Tot, +/−, Thru), the same size and in the same spot as a trip sheet's left box, with no header over it. There is no right box (no Trip / Tourney / League box); its half stays empty. Before, the Play box sat under the photo and was as wide as the photo. Later the same day: the Play box moved up so it starts 16 points below the course name, on the left beside the tee / yardage / rating lines (a trip sheet's boxes stay where they were).
+
+**Where:** `mobile/src/components/trips/TripPlayerCard.tsx` (the `solo` header no longer has its own layout; style `snapshotSpaceSolo`).
+
+**2026-12-30 later: Part 5c builds 1 and 2 BUILT (uncommitted, not phone-checked, SQL not run), plus fixes from a review and an audit.** Scorekeeper in Tourneys: Tournament settings show Scorekeeper / Individual / Attesting per round; the first player of each tee sheet group keeps the whole group's card and submits for everyone; others see their own row, read only. Owner runs `supabase/tournament_scorekeeper.sql` (after tournament_attestation_setting.sql). Fixes: a trip round with stats switched off can now be submitted (it never could); the score box goes to 20; Tourney and League sheets start on the group's starting hole; the ordinary trip routes refuse non-scorekeepers in a Scorekeeper round; a correction in a Scorekeeper round is resubmitted by the scorekeeper; a withdrawn player never blocks the group. `supabase/golf_trip_submit_both_green.sql` and `supabase/golf_trip_scorekeeper.sql` both changed again: run the current files. Still to build: Appeal a scorekeeper's round (build 3).
+
+## Trip individual leaderboard: the win chance is a Predict line (owner 2026-12-30) — BUILT, uncommitted, not phone-checked
+
+**Side:** App (trip Golf tab leaderboard). No server change, no SQL.
+
+**What it does:** under a player's name and username, "3% to win" with its arrow becomes a Predict line: the number alone ("3%", "<1%", or "4.1×" when Predict shows multiples), left aligned with the name, and under it a thin line. The line starts at the name's left edge; a full line (100%) ends 24 points from the TOT column (16 points from the HCP column when Net shows one), and the gold part is that player's chance. Tapping it still opens that player's Individual Winner pick in Predict.
+
+**Where:** `lib/platform/predictWinOdds.ts` `winLineValue` (tested); `mobile/src/components/trips/TripGolf.tsx` (`Leaderboard`; styles `lbWinLine`, `lbWinTrack`, `lbWinFill`).
+
+## Trip individual leaderboard: the order before the first score (owner 2026-12-30) — BUILT, uncommitted, not phone-checked
+
+**Side:** App (trip Golf tab leaderboard). No server change, no SQL.
+
+**What it does:** before anyone has a score in the trip, the players are listed by their chance to win, best on top (Predict's Individual Winner odds; ties and anyone without odds by last name A to Z). With Predict off there are no odds, so the list is simply A to Z by last name. As soon as the first score of round 1 goes in, the board is ranked by score, best on top, as before. Before: the order they joined. POS still reads 1 to n before the first score.
+
+**Where:** `lib/platform/golfLeaderboardOrder.ts` `preTripOrder` (tested); `mobile/src/components/trips/TripGolf.tsx` (`Leaderboard`).
+
+## Trip leaderboards: the whole word THRU (owner 2026-12-30) — BUILT, uncommitted, not phone-checked
+
+**Side:** App. The THRU column label was cut off (its column is 34 wide and the word is a little wider). The label now gets 6 more points on each side, taken from the gaps beside it, so the whole word shows, still centered over its column. No column moves. Individual and Pairs leaderboards. `mobile/src/components/trips/TripGolf.tsx` style `lbThruHead`.
+
+
+## One strokes answer and one pars reader (2026-12-30, DRAFT)
+
+**Side:** Server + shared logic. Lane 3 item 2 of docs/architecture/truths-work-split-2026-12-30.md. Full spec: docs/superpowers/specs/2026-12-30-strokes-and-pars-truth-design.md. Waiting for owner approval and three decisions (a player with no handicap, a round with no pars, a course with no hole handicaps). Nothing built.
+
+## Trip Home golf box: no lines between the sections (owner 2026-12-30) — BUILT, uncommitted, not phone-checked
+
+**Side:** App. The thin lines that separated the sections of the golf box on Trip Home are gone. The space they took stays, so the box is the same size and nothing moves. `mobile/src/components/trips/TripGolfBox.tsx` style `line`.
+
+**2026-12-30 later: Part 5c build 3 (Appeal a scorekeeper's round) BUILT (uncommitted, not phone-checked, SQL not run).** On any of my saved rounds that someone else scored (a Play scorekeeper, a league scorer, a trip or Tourney scorekeeper) an Appeal button sits on the round sheet, as it does for imported trips. I enter the correct score and Send; the scorekeeper gets a notification and a message card with Accept / Decline; the round says Under Appeal and doesn't count meanwhile. Accept puts the corrected score in my round; Decline puts it back exactly as it was. The event's own result does not change. Owner runs `supabase/scored_round_appeals.sql` (after imported_round_appeals.sql). Also: an organizer can hand a Tourney group's scorecard to another player at any time (Tournament settings). `supabase/golf_trip_scorekeeper.sql` and `supabase/tournament_scorekeeper.sql` were re-run by the owner in their updated form.
+
+## Trip Home golf box: COMPETITION header, comp type on the left (owner 2026-12-30) — BUILT, uncommitted, not phone-checked
+
+**Side:** App. Under the course, left aligned, the word COMPETITION parts the course info from the comp info (only when the round has a comp). Each comp's row under it now reads: TEAM or INDIVIDUAL on the left, ROUND n/N in the middle, the format on the right (before: the round on the left and the type in the middle). Team first, then Individual, when the round has both. `mobile/src/components/trips/TripGolfBox.tsx`.
+
+## Trip Home golf box: no "Opens on round day" (owner 2026-12-30) — BUILT, uncommitted, not phone-checked
+
+**Side:** App. The words "Opens on round day" under the faded Start Round button (a round still days away) are gone. The line's space stays, so the box keeps its size. `mobile/src/components/trips/TripGolfBox.tsx`.
+
+**2026-12-30 later: Appeal a scorekeeper's round, after review.** It covers League and Tourney rounds only. A Play round a scorekeeper saved can already be edited by its player; a trip round goes through Corrections. A player can take a waiting appeal back (tap Under Appeal). Fixed on the way: the Appeal button could never show from Profile, imported trips included, because the app sent the round's key where the server wanted its id.
+- Lane 2 item 3, Predict on the results engine (finished bets are decided from the results engine and the stats truth, never from the simulation; the forecast uses the engine's rules; one win chance everywhere): DRAFT 2026-12-30, waiting for approval + four decisions. docs/superpowers/specs/2026-12-30-predict-on-the-engine-design.md
+
+## Golf tab Match Selection: the same look as Home's (owner 2026-12-30) — BUILT, uncommitted, not phone-checked
+
+**Side:** App. Under a round on the Golf tab, Match Selection (shown until that round's matches are picked) now looks like Home's: "Match Selection" as a title on the left, the gold-outlined round box under it (Round n, the course, the format), then two cream buttons, Mock Selection and Selection Room. Before: the title sat inside a box with no outline and the buttons were the standard ones, the first named Mock Draft. Same taps as before. One shared piece: `MatchSelectionCard` in `mobile/src/components/trips/TripHomeDrafts.tsx`, used by `MatchDraftLine` in `TripGolf.tsx`.
 ## Balata Live scores (owner 2026-12-30) — APPROVED + BUILT, not phone-checked
 
 **Side:** Server (+ one line each in the App's and website's watch screens). No new SQL. Follow still needs `supabase/live_follows.sql`.
@@ -15119,7 +15202,7 @@ Owner rule: scores go in and produce the truths (results, stats and records, odd
 - **Works alongside:** the newest scoring changes on GitHub (Scorekeeper on trips, the both-green rule) touch the same files, so those are merged first.
 - **Done looks like:** tests for 5s v 6s = 90 v 108; the partner can't edit but sees each score; all three ways to score submit once per side; the match reads the same on the trip board, match page, Balata Live and Predict; the round never touches a handicap or average; own-ball rounds behave exactly as before.
 
-## GPS scoring on trips + 3D shots on Balata Live (owner request 2026-12-30) — BUILT 2026-12-30 (not pushed; SQL not run; not tried on a phone)
+## GPS scoring on trips + 3D shots on Balata Live (owner request 2026-12-30) — BUILT 2026-12-30 (pushed to main 2027-01-01; SQL not run; not tried on a phone)
 
 Builds "Plan 4" of `docs/superpowers/specs/2026-12-18-gps-scoring-design.md`; where the two differ, this section wins. Comes before the open Balata Live display fixes. Target: ready as an option for The Maroon Masters 2027, first round January 6, 2027.
 
@@ -15196,7 +15279,7 @@ Builds "Plan 4" of `docs/superpowers/specs/2026-12-18-gps-scoring-design.md`; wh
 
 **Tracer glitch fixed (2026-12-30):** the TV camera follows the tracer tip exactly, so it stops when the shot does (it used to lag and slide back after landing), and the last bit of the line draws smoothly.
 
-## GPS scoring: tap-the-green putting, automatic stats and a simpler screen (owner requests 2026-12-30 and 2026-12-31) — BUILT 2026-12-31, uncommitted
+## GPS scoring: tap-the-green putting, automatic stats and a simpler screen (owner requests 2026-12-30 and 2026-12-31) — BUILT 2026-12-31 (pushed to main 2027-01-01)
 **Side:** App (hole screen, simulator) + Website (the map page `/course-3d/score.html` the app loads). No SQL and no new saved field.
 
 **Putting**
@@ -15223,13 +15306,13 @@ Builds "Plan 4" of `docs/superpowers/specs/2026-12-18-gps-scoring-design.md`; wh
 
 **Not in this:** putting stats on profiles, strokes gained.
 
-## Play: Continue asks Continue Round or Start a New Round (owner request 2026-12-30) — BUILT 2026-12-30, uncommitted
+## Play: Continue asks Continue Round or Start a New Round (owner request 2026-12-30) — BUILT 2026-12-30 (pushed to main 2027-01-01)
 **Side:** App
 - While a Play round is open, the gold **Continue** button on Play home opens a pop-up with the course name: **Continue Round** (straight to the scorecard), **Start a New Round** (the Tee Sheet, to pick a course) or **Cancel**. It used to go straight to the Tee Sheet.
 - Nothing is deleted by the pop-up. A player can only have one open round, so Create Round then shows the existing Round In Progress page, which asks before deleting (host) or leaving (player) the old one.
 - With no open round the button still says **Play** and opens the Tee Sheet.
 
-## Tap a hole to see its shots in 3D (owner request 2026-12-31) — approved by the owner and built 2026-12-31, on this Mac only (not pushed)
+## Tap a hole to see its shots in 3D (owner request 2026-12-31) — approved by the owner and built 2026-12-31 (pushed to main 2027-01-01)
 
 **Side:** App + Server (website scorecards later, not in this)
 
@@ -15259,7 +15342,7 @@ Not approved to build yet; ask the owner again after The Maroon Masters starts. 
 - **Idea:** a Different Tees row in the trip's Round Setup. Players start on the round's tees; the organizer changes anyone who differs.
 - **Only when someone's tees differ:** that round's players each set their own tee spot per hole (one extra tap), and pin setters set only the pin. Handicaps and Net strokes use each player's own tees.
 
-## GPS Scoring: Plot Shots button on the scorecard (owner 2026-12-31) — built, on this Mac only (not pushed)
+## GPS Scoring: Plot Shots button on the scorecard (owner 2026-12-31) — built (pushed to main 2027-01-01)
 
 **Side:** App
 
@@ -15270,7 +15353,7 @@ Not approved to build yet; ask the owner again after The Maroon Masters starts. 
 - Rounds without GPS Scoring keep the plain GPS button (the 3D hole view) top left. If the map isn't available, the card is locked or stats are being edited after submit, the stat rows show as before.
 - No mark on holes with shots (owner 2026-12-31, the gold dot was removed): tapping the hole still opens them.
 
-## What's in the bag: pick your 14 clubs, used by GPS scoring (owner request 2026-12-31) — approved (no Chipper) and built 2026-12-31, on this Mac only (not pushed)
+## What's in the bag: pick your 14 clubs, used by GPS scoring (owner request 2026-12-31) — approved (no Chipper) and built 2026-12-31 (pushed to main 2027-01-01)
 
 **Side:** App + Server
 
@@ -15294,7 +15377,7 @@ Not approved to build yet; ask the owner again after The Maroon Masters starts. 
 
 **Done looks like:** pick 14 clubs, open a GPS hole, Select Club shows those and nothing else; the guess is always a club in the bag; it still works in airplane mode; an old typed bag opens with its words kept; a player with no bag sees today's list. Tests cover the 14 limit, matching old bags, the guess and refused club names.
 
-## GPS scoring: every shot's height and curve, one numbered tab each (owner 2026-12-31) — built, on this Mac only (not pushed)
+## GPS scoring: every shot's height and curve, one numbered tab each (owner 2026-12-31) — built (pushed to main 2027-01-01)
 
 **Side:** App
 
@@ -15305,7 +15388,7 @@ Not approved to build yet; ask the owner again after The Maroon Masters starts. 
 - The hole's last page (before Submit Hole) has a **Height and curve** row that opens the same page, so all of them can be done at once. It is optional and never holds up Submit Hole.
 - Shots already saved keep their exact numbers unless changed here.
 
-## Tap a hole: Player / Group / Trip (owner request 2026-12-31) — BUILT on this Mac, not pushed
+## Tap a hole: Player / Group / Trip (owner request 2026-12-31) — BUILT (pushed to main 2027-01-01)
 
 **Side:** App / Server
 
@@ -15320,7 +15403,7 @@ Not approved to build yet; ask the owner again after The Maroon Masters starts. 
 - **Data:** nothing new in Supabase. The two shot routes take `with=round`.
 - **Done when:** tests cover who shows, no ids to watchers, colours, initials and the shot picker; the map page is checked in pictures; the GPS Scoring simulator shows pretend players.
 
-## Balata Live TV as a golf broadcast (owner request 2026-12-31) — APPROVED + BUILT 2026-12-31 on this Mac, not pushed, not yet seen by the owner
+## Balata Live TV as a golf broadcast (owner request 2026-12-31) — APPROVED + BUILT 2026-12-31 (pushed to main 2027-01-01), not yet seen by the owner
 
 **Side:** Website + Server (the app's Balata Live player shows the same page)
 
@@ -15352,3 +15435,416 @@ Not approved to build yet; ask the owner again after The Maroon Masters starts. 
 - **Score fixes as built:** TV uses the trip page's own results. Net matches and Net rounds show Net; Stableford ranks by points; trips won by strokes show team totals to par ("Best 4" between them); Pairs / 3-Ball / 4-Ball get a team standings board; Press with Net no longer breaks; TODAY's team points come from the trip's own round points. Test: `tvFormats.test.ts`.
 - **Still open:** hole-by-hole for earlier rounds on watcher pages, and the Follow button over "LIVE" on a computer (with the Board page work in the other window).
 
+## Review fixes: shared ball meets the scoring modes (review tab, 2026-12-31) — BUILT, uncommitted, not phone-checked
+
+**Side:** App + Server (no SQL).
+
+Found by reading one Alternate Shot trip round end to end in all three scoring modes after the three lanes' work was merged.
+
+- **A refused shared-ball score no longer jams the phone.** When a partner takes over a side's score (Hand Over, or a new scorekeeper), the old phone's waiting scores were resent every 10 seconds for ever, and Submit Round and Hand Over on that phone always said "Scores are still being saved". The server now answers "locked" for those refusals, so the phone keeps the change, marks it as not gone in, and stops. `lib/platform/scoringRefusals.ts` (new, tested), used by `scoringFailure` in `tripScoringServer.ts`.
+- **A shared-ball round never opens as an ordinary card.** First open with no signal used to guess "ordinary round" and show a card each; a score typed there went in for one partner only. The sheet now waits for the server's answer or the one kept on the phone. `useTripScorekeeping.ts` (`answered`), `TripScoringSheet.tsx`.
+- **Trip Stats skip shared-ball rounds.** An Alternate Shot card was counted as each partner's own round (Trip Average, Trip Low, rounds played). `mobile/src/app/trips/[id].tsx` now tells `liveTripStats` which rounds are own ball.
+- **Not done, needs one SQL file the owner runs:** a withdrawn player on a shared-ball side blocks that side's submit (only End Round Early gets round it), and the organizer's hole edit cannot clear an attest mismatch when the other side never entered that hole.
+- **Done looks like:** `scoringRefusals.test.ts`, `liveTripStats.test.ts` and `tripScoringWriteApi.test.mts` pass; app type check clean.
+
+**2026-12-31 later (review tab): the SQL half, BUILT, owner has not run it.** `supabase/golf_trip_shared_ball_fixes.sql` (run after `golf_trip_shared_ball.sql`; safe to run twice; until it is run shared-ball rounds work as before). (1) A withdrawn player no longer blocks a shared-ball round in Individual or Attesting: the side that stopped closes its card as it stands, and the other side is not asked to match it or be matched by it. A Scorekeeper round is not covered (End Round Early closes that group). (2) The organizer's hole edit also writes the copy the other side keeps, even when that side never entered the hole. The shared-ball sheet's Submit Round follows the same withdrawal rule (`TripScoringSheet.tsx`). Tested on the practice database: `lib/platform/sharedBallFixesDatabase.test.ts` (4 pass, including one that shows both sides stuck before the fix).
+
+## Real trips: Net and Stableford boards (owner 2026-12-31) — NOT BUILT, planned for after the Maroon Masters
+
+**Side:** App + Server (shared `lib/` code).
+
+- **The gap:** `lib/platform/savedTripPresentation.ts` tells every real trip "Stroke Play, Gross", so a Net or Stableford trip shows a gross stroke-play board. The Maroon Masters is Gross with a Stroke Play board, so it is unaffected.
+- **Owner rule (2026-12-31):** a trip's individual leaderboard is Gross or Net for the WHOLE trip, never mixed. The per-round Gross / Net / Both setting is for the team matches only. A trip-wide individual setting has to be added (none exists today).
+- **Why it waits:** four places work net out themselves from handicaps a real trip does not carry (the match's hole-by-hole card, the Match page, the round recap, the "Pts Ern" fallback), and Predict reads the same setting, so switching it on changes odds on Net trips. They must change together.
+- **Done already (review tab, 2026-12-31):** a live Net match box now shows its net standing instead of no leader (`lib/platform/matchBoxView.ts`); on a real trip the Golf tab's match figures come straight from the results engine (`matchCenter.ts` `withHoleStandings`, proven against the engine on 12,000 random matches in `matchCenterAgreesWithEngine.test.ts`).
+- **Done looks like:** a Gross + Stroke Play trip shows exactly what it shows today; a Net trip ranks by net everywhere and its match card agrees with its box; a Stableford trip shows points; Predict's odds on a Gross trip are unchanged.
+
+## Organizer finishes the round, the day and the trip (owner 2026-12-31) — APPROVED 2026-12-31, BUILT, uncommitted, not phone-checked
+
+**Side:** App + Server (no SQL after all, see "As built").
+
+**As built (2026-12-31), where it differs from the plan below:**
+- **No SQL file.** The organizer's mark is a new Trip Settings record, `roundsFinal` (by round slot, like `endedEarly`), saved through the normal settings save. Closing cards still out reuses `end_trip_round_early`, already in the database. So there is nothing for the owner to run.
+- **No separate trip or day mark.** The day is official when every round dated that day is; the trip when every round is. That is why adding a round opens the trip again by itself.
+- **The rule lives in `lib/platform/roundState/state.ts`:** `roundOfficial` (cards in AND the organizer's mark) and `finishStep` (round / day / trip, for the button's label). `roundFinished` (cards in) is unchanged and still moves players to their next round. Predict's only question, `loadRoundsFinished`, now answers "official".
+- **Old rounds keep their results:** a round whose cards were all in before 2026-12-31 counts as official without a mark.
+- **Decided matches in Predict:** closed for betting (🔒) but not paid until Finish Round (`hold` on the match market, `predictPools.ts`). Hole bets are untouched: each hole still settles when it is played.
+- **Paid stays paid:** a pick already paid is saved as paid in the wallet, so reopening a round never takes coins back.
+- **Notifications:** the last card tells the organizer and co-organizers "All cards are in for Round N" (`finishRound`); one reminder 30 minutes later (`finishRoundReminder`, the 5-minute timer); "Round N is final" / "The trip is final" now go out on Finish Round. Shared-ball rounds (Alternate Shot, Scramble, Chapman) now send the card-submitted news too, so the organizer hears about them.
+- **App:** `TripFinishBox` at the top of Home; the round gear's End Round Early is now the Finish button (with "Don't count it" kept); Reopen Round in Trip Settings, Scorecards; "Pays when the organizer finishes the round" on a waiting pick's slip.
+- **Server routes:** `scoring/round-control` gets `action: "finish"` and a GET (the rounds waiting); `scoring/organizer` refuses a hole change on a finished round ("Reopen it first").
+- **Tests:** `roundState/state.test.ts`, `roundState/finished.test.ts`, `notifications/finishRound.test.ts`, `predictBets.test.ts` (a decided match waits), `mobile/src/lib/finishRoundWords.test.ts`.
+- **Needs:** a website deploy and a new app build together. An older app build has no Finish button, so on it Predict would never pay.
+
+**Owner rule (2026-12-31):** a round, a day and the trip become official when the ORGANIZER finishes them, not by themselves. That one moment locks the round's cards and results and pays out Predict. Players: start a round and you have a scorecard; submit and it goes away.
+
+**Today (what changes):** a round counts as finished by itself when the last card is submitted (`lib/platform/roundState`). Predict match picks pay the moment a match is mathematically decided, from scores that may not be attested yet (`predictPools.ts`). The only organizer control is End Round Early. A trip ends by date only.
+
+**The flow**
+1. Players submit their cards as today. Results and boards keep showing live, as today.
+2. When the last card of a round comes in, the organizer and co-organizers get a notification and a box at the top of the trip's Home: "All cards are in" with one button.
+3. The button's label follows the schedule at that moment:
+   - **Finish Round** (more rounds that day)
+   - **Finish Round and Day** (the day's last round, or its only round)
+   - **Finish Round, Day and Trip** (the trip's last round)
+4. Tapping it asks once to confirm, then: the round is official, its cards and results are locked, and Predict pays everything that ends there (the round's match picks and round picks; the day's picks on "and Day"; the trip's picks on "and Trip").
+5. Because the label is worked out from the schedule each time, rounds can be added or taken away mid-trip and the right button still shows. Adding a round to a finished trip opens the trip again.
+
+**Owner decisions (2026-12-31)**
+- **Finishing with a card still out: allowed, with a warning.** The warning names who is still out. Their cards close as they stand (what End Round Early does today). This replaces End Round Early: it is the same button, shown in the round's gear before all cards are in. It also reaches an earlier day's round, which fixes the player stuck on "Submit Round N first" after a card was left open overnight.
+- **Starting the next round does not wait for the organizer.** A player must still submit their own card for the round they are in before starting the next one (the server already refuses with "Submit Round N first", and the phone only shows the round you are in).
+- **Fixing a hole after a round is finished: the organizer reopens the round first** (Trip Settings, Scorecards), fixes it, and finishes it again. Predict picks already paid stay as paid.
+
+**Predict**
+- Nothing pays before the organizer finishes. A match that is decided on the course shows its result on the boards right away, but its picks stay "waiting for the organizer" until Finish Round.
+- Unchanged, and worth knowing: a round finished with holes missing (a card closed as it stands) does not pay its round-total picks, because Predict will not pay from golf that was not played. Match picks for matches that were decided still pay.
+
+**What gets built**
+- **SQL** (`supabase/golf_trip_finish_round.sql`, new, safe to run twice): a "finished" stamp on each trip round and on the trip (when, by whom); `finish_trip_round` (organizer or co-organizer only; closes open cards the way `end_trip_round_early` does, then stamps the round, and the trip when asked); `reopen_trip_round` (clears the stamp); organizer hole edits refused on a finished round.
+- **Server** (`lib/platform/roundState`, `predictBets.ts`, `predictPools.ts`, the scorekeeping and round routes): "finished" for a real trip means the organizer's stamp; match pools wait for it; the round-final and Day Winner notifications fire on it; a notification to the organizer when the last card is in, and one reminder 30 minutes later if still not finished.
+- **App** (`mobile/`): the "All cards are in" box and button on trip Home; the same button in the round's gear in place of End Round Early; the warning sheet; Reopen Round in Trip Settings, Scorecards; a "waiting for the organizer" line on unpaid Predict picks.
+- **Until the SQL is run:** everything behaves as today.
+
+**Risks**
+- If the organizer forgets, Predict does not pay and the round is never marked Final. Hence the notification, the reminder, and co-organizers being able to do it.
+- It changes when Predict pays, so it is built first and tested with two phones on a test trip before the Maroon Masters (code allowed through Jan 3).
+
+**Done looks like:** tests for the button label (one round a day, two a day, last round, a round added, a round removed); a decided match does not pay until Finish; Finish pays round, day and trip picks at the right step; finishing with a card out closes it and unblocks that player's next round; a finished round refuses a hole edit until reopened; a paid pick stays paid after a reopen; a trip without the SQL behaves as before; app and server type checks clean; a two-phone run on a test trip.
+
+## Audit fixes before the Maroon Masters (owner 2026-12-31) — APPROVED 2026-12-31, BUILT, uncommitted, not phone-checked
+
+**As built (2026-12-31):**
+- **1. Lock screen:** after the morning card is in, the Live Activity shows the AFTERNOON round with its tee time straight away. It does not show the morning result for an hour as first planned: once the server moves a player to the afternoon round it no longer sends the morning card, so that needs more work. No more countdown to a tee time that has passed (`myLiveRound.ts`, tested).
+- **2. Shared-ball notifications:** a side's submit now sends "Cade & Sam submitted Round 2", "Your group is done", and "All cards are in" to the organizer (`pushCardSubmitted` with the side). NOT built: Big Moments on a shared-ball round. The Highlights engine reads each card as one player's own golf, so it would send the same birdie streak once per partner and count a pair's total as an individual round. It needs its own change and a test trip; left for after the Maroon Masters. Friends' "finished a round" is also left off for a shared ball (there is no player score to show).
+- **3. Skins:** each earlier skins round keeps its own cards on the page (`skinsBoards` on the match, built in `tripHome.ts`, read by `skinsCards`), so Games still shows that round's skins and the totals count them. Net skins on an earlier round play gross (that round's strokes are not carried yet); the Maroon Masters is gross.
+- **4. Home keeps time:** the trip page's clock moves by the minute and when the app comes back to the front (`mobile/src/app/trips/[id].tsx`).
+
+**Side:** App + Server (no SQL).
+
+Built after the Finish Round work above, in this order.
+
+1. **Lock screen after the morning round.** After you submit round 1 on a two-round day, the Live Activity shows your result and the afternoon tee time, not a countdown to the morning tee time that has passed (`lib/notifications/myLiveRound.ts`).
+2. **Shared-ball notifications.** Alternate Shot, Scramble and Chapman rounds send the same notifications as own-ball rounds: side submitted, group done, friend finished, Big Moments. They name the side ("Cade & Sam"), since there is no single player's score (`ball-submit` and `ball-scores` in the scorekeeping route).
+3. **Skins stay with their round.** Skins are worked out for every played round from its saved scores, so an earlier round's skins still show in Games on that round's sheet and count in the totals (`lib/platform/tripSkins.ts`).
+4. **Home keeps time.** The trip Home's clock ticks, so the round box moves on after a round (morning result, then the afternoon round, then tomorrow) without closing and opening the trip (`mobile/src/app/trips/[id].tsx`).
+
+**Done looks like:** a test for each (morning submit then afternoon state; shared-ball submit sends each notification once; skins for round 1 while the page is on round 3; Home box at 12:15, 1:30 and the next morning); type checks clean.
+
+## Full-trip rehearsal: 12 new testers play the whole Maroon Masters (owner 2026-12-31) — APPROVED 2026-12-31; practice copy being built and run; live run not done yet
+
+**Side:** Server (a test script on this computer; no app screens, no website pages, no SQL for the owner to run).
+
+**Owner ask:** "Take the Maroon Masters setup and run through it like it were its own thing. Make 12 testers, one the organizer: joining the app, creating the trip, joining, playing and finishing the whole thing, as if there were 12 new users." Owner chose to run it in BOTH places: the practice copy on this computer, then the live site.
+
+**What it is:** one script, `scripts/test-players/full-trip.ts`, next to the existing test players. It acts as 12 people through the same routes the app calls, signed in as each of them (the way `scripts/test-players/common.ts` already does). The same script runs against either place; only "where" changes.
+
+**The run, in order**
+1. **12 new accounts** (Tester 1 … Tester 12, @tester01 … @tester12, a spread of handicaps). Each walks the app's own sign-up steps: start, birthday, name and username, terms, finish.
+2. **Tester 1 creates the trip** with the Maroon Masters settings: 12 players, 2 teams, 8 rounds over 4 days (two a day), every round Attesting, Hole 1, Gross match play, 1 point a match, no Nassau, rounds 2 and 4 Alternate Shot, skins on (gross), tie-break retain. The settings are copied from the real trip by reading it (read only; the real trip is never written to).
+3. **The other 11 join** with the trip's join link.
+4. **Teams and matches:** the real trip's teams and captains are saved the way Trip Settings saves them; each round's pairings are saved the way a Manual match selection saves them. The live Team Draft and Match Draft rooms are not played (not covered).
+5. **All 8 rounds:** each group starts, every hole is scored, every tester attests the golfer they mark, every card is submitted. Scores are fixed in advance (not random) so the right answer is known.
+6. **Misbehaviour** (owner passed on this advice 2026-12-31: "make the bots misbehave"), because the easy path is not where trips break: two players disagree on a hole, are both stopped at Submit, then fix it; a player a hole behind tries to submit; a phone sends the same score twice; a golfer and attester both write a wrong score and the organizer fixes it after Submit; an Alternate Shot side forgets to keep the other side's score on a hole; a partner who is not keeping score tries to enter a separate one; a player withdraws mid-round. `--clean` runs it with nobody misbehaving.
+6b. **The organizer finishes every round** (Finish Round was built the same day by another tab): the button's wording is checked each time (Finish Round / Finish Round and Day / Finish Round, Day and Trip), and that a finished round refuses an organizer edit.
+7. **Checks after every round and at the end:** each match result, team points, the individual board, skins, the day winner and the trip result are compared with answers worked out separately from the same fixed scores.
+8. **Report:** a plain list of every step, passed or broken, with what the server said. Saved to `out/full-trip-rehearsal-<date>.md`.
+9. **Cleanup:** the trip is deleted and the 12 accounts are deleted. On the live site this is its own command, so the owner can look at the finished trip on a phone first.
+
+**Place 1: the practice copy (first)**
+- The website runs on this computer against the practice database (the one the simulator and the database tests use). Nothing reaches the live site.
+- As built: `scripts/test-players/practice.ts` loads EVERY `supabase/*.sql` file (order in `practiceChain.ts`; rollback, proposal and cron files left out) and starts the website against it on ports 3026 to 3028. `scripts/fake-supabase.mjs` gained four switches used only here (who is calling, table writes, the email-confirmed lookup, app-style login tokens); its defaults are unchanged.
+- A full run takes about 40 minutes (about 3,500 calls).
+
+**Place 2: the live site (after Place 1 is green)**
+- 12 real accounts on the live site and one private trip named "ZZ Rehearsal (test)". The real Maroon Masters trip and real players are never touched.
+- Accounts are made already confirmed, as the existing test players are, so no emails go to made-up addresses. This is the one sign-up step not covered: clicking the link in the confirmation email.
+- The owner can open the trip on a phone while it runs (Tester 1 adds the owner as a co-organizer if wanted).
+- Run once, with the owner's go-ahead on the day. Cleanup afterwards, and the report lists anything left behind.
+
+**Not covered (needs real phones)**
+- Tapping the app's screens, how anything looks, Apple and Google sign-in, push notifications, Live Activities, no-signal scoring.
+- The live Team Draft and Match Draft rooms (the real trip plans a Match Draft for days 3 and 4).
+
+**Found out first (2026-12-31)**
+- **Dates:** the server only sets up a round's playing groups on the round's own date, so the script lets "a night pass" by moving the TEST trip's dates back one day after each day's two rounds. The report says so.
+- **Public view:** tester rounds are private by default and a new trip is not on Balata Live. Testers can appear in friend search and suggested friends on the live site until they are deleted; HQ counts include them until then.
+- **Welcome email:** finishing sign-up sends one. On the live run each tester is marked as already sent first (`profiles.welcome_email_sent_at`), so nothing goes to a made-up address.
+- **Predict:** on for the real trip (no `predictSettings` saved = on).
+
+**As first written (kept for the record)**
+- Whether a round can be started before its calendar date. If not, the test trip's dates are set so each day's rounds are playable, and the report says so.
+- Whether the test trip's rounds would show anywhere public on the live site (Daily Leaderboard, feed, friends' live rounds, HQ numbers). If they would, the testers are kept out of those before the live run.
+- Whether making an account sends a welcome email. If it does, the testers are kept off the email list.
+- Predict: whether the real trip has it on. If yes, each tester makes two picks and the payouts are checked; if no, it is left out.
+
+**Risks**
+- Live run: test data on the live site five days before the real trip. Kept small by the private trip, the separate accounts, and cleanup with a report.
+- The practice copy is built from the SQL files in `supabase/`. If the live database differs from those files, only the live run shows it. That is why both are run.
+- The run will likely find real bugs. Each is reported; none is fixed without the owner's say (code changes are allowed through Jan 3).
+
+**Done looks like:** the script runs start to finish on the practice copy with every check green or every failure explained; the same script runs on the live site once; the report is saved; cleanup leaves no tester accounts, trip, scores or picks behind (checked by counting them); the existing test players (@test01–@test11) and their control page still work.
+
+## Trip rounds: groups decide the matches, and only Start round locks them (owner 2026-12-31) — APPROVED + BUILT 2026-12-31 (uncommitted, not phone-checked, no SQL)
+
+**Side:** App (`mobile/` trip Tee Sheet, Match Selection) + Server (shared rules in `lib/platform/`, the match-selection routes).
+
+**The problem.** A round dated today counts as "played" as soon as the day arrives and the viewer sits in a scoring group (`lib/platform/tripHome.ts`, `roundLive` → `afterRound`). Match Selection then says "This round has been played — its matches are locked" before anyone has pressed Start. That breaks a round added on the day, and a round added to replace a cancelled one. Separately, a round with no tee times guesses its match count from the player count (always fours), which is wrong for 2-somes and 3-somes.
+
+**The rule (owner).** The date never locks anything. The round's groups decide its matches. Only real play locks.
+
+**Part 1: the lock (small, safe before the Maroon Masters)**
+- A round's Match Selection is locked only when a group in that round has pressed Start round (or has a score in), or the round is finished. Never because of its date.
+- A match locks with its own group: once Group 2 starts, Group 2's match can't change; groups that haven't started stay open.
+- The organizer's "Unlock to edit" still overrides.
+- Nothing else that reads "rounds played so far" on Home changes (the board, Coming up, Momentum).
+
+**Part 2: groups first, tee times optional**
+- The round's Tee Sheet becomes **Groups**. "+ Add group" makes Group 1, Group 2… Each group has a size: 2-some, 3-some or 4-some (4-some by default, so today's trips read the same).
+- Each group can have a tee time, or none ("Time TBD"). Add the time whenever it's known. A saved tee time slot today is already this: a group with an optional time.
+- Match Selection needs at least one group. With none it says "Set this round's groups first" and links to the round. The player-count guess is removed.
+- The match board is built from the groups, in the round's one format (every group plays the same format):
+  - Singles: a 2-some = 1 match; a 4-some = 2 matches; a 3-some = 1 match plus one extra player.
+  - Two-a-side formats (Fourball, Alternate Shot, Scramble…): a 4-some = 1 match; a 2-some or 3-some has no match in that round.
+- The extra player in a 3-some (say someone withdrew and the count is odd) plays no match that round. Their score still counts for the individual competition, Skins and their stats, or it is just for fun. It earns no team point.
+- Rounds with no head-to-head matches (Counting Scores) only use the groups as who plays with whom; any size works.
+
+**Data.** Group sizes are saved in the trip's setup next to `teeTimes` (a new `groupSizes[<round key>]` list, one number per group; missing = 4). No SQL.
+
+**Not changing.** How a draft runs (Response, Ranks, Manual, boxes), who can act, scoring, Predict.
+
+**Risks**
+- Part 2 changes how the match count is worked out. A trip that already has matches picked keeps them; only rounds with no matches picked yet are rebuilt from groups.
+- A trip round with no tee times today (count guessed from players) will ask for groups before Match Selection opens. The Maroon Masters trip must have its groups set before Jan 4.
+
+**Done looks like**
+- Part 1: on a test trip with Round 1 dated today and nobody started, Match Selection opens and matches can be picked; after a group presses Start, that group's match is locked and the others are not; tests cover today / started / finished / unlocked.
+- Part 2: a round with a 2-some gives 1 Singles match; 4-some + 3-some in Singles gives 3 matches and one extra player; no groups shows "Set this round's groups first"; groups with no times show "Time TBD"; existing trips with tee times look and count the same as before.
+
+## Trip time zone follows the destination (owner 2026-12-31) — APPROVED 2026-12-31, BUILT, uncommitted, not phone-checked, SQL not run yet
+
+**As built (2026-12-31):**
+- **Found while building:** the time zone picker (`TripTimeZone.tsx`) was not shown anywhere in the app, so an organizer had no way to set it. It now sits in Trip Settings, the Edit trip box, right under Location.
+- **Lookup:** `lib/platform/tripTimeZoneLookup.ts` (the `tz-lookup` package, offline), tested for Scottsdale, La Quinta, Bandon, Kiawah, Dallas and St Andrews.
+- **Server:** `lib/platform/tripTimeZoneServer.ts` (`followDestination`): called after a trip is created (`app/api/golf-trips/route.ts`), after its details save (`details/route.ts`), and when the organizer opens the time zone (fills in older trips). `time-zone/route.ts` GET also answers `recommended` and `pickedByHand`; PUT takes `{ timeZone }` (by hand) or `{ useRecommended: true }`.
+- **SQL:** `supabase/golf_trip_time_zone_source.sql` adds `golf_trips.time_zone_by_hand`. Until it is run nothing is set automatically (as before); the picker and the recommendation with "Use it" still work.
+- **Limit:** in Trip Settings the Location is typed text, not a place picked on a map. Retyping it there clears the map spot, so there is nothing to recommend from until a place is picked again (Create a Trip is where a place is picked). The time zone already saved stays.
+
+
+**Side:** App + Server (one small SQL file the owner runs).
+
+**Why:** the server decides "today's round", tee time reminders, the Live Activity countdown and Predict's day winner from ONE time zone saved on the trip. Today the organizer has to remember to pick it in Trip Settings, and a trip with none is treated as Central. A trip out west with no zone picked gets everything two hours early. (What a player sees on their own phone already follows the phone's clock; that does not change.)
+
+**What changes**
+1. **Picking the destination sets the time zone.** When the organizer picks a destination (Create a Trip, or Trip Settings, General), the server works out that place's time zone from its map position and saves it on the trip. Nothing to tap.
+2. **The time zone sits with the destination in Trip Settings, General:** one box, the destination first and "Time zone" right under it, showing for example "Pacific, from Scottsdale, AZ".
+3. **The organizer can still change it by hand.** Once they have, a new destination does not overwrite their choice. It shows a line instead: "Recommended for La Quinta, CA: Pacific" with a "Use it" button.
+4. **Trips that already exist:** any trip with a destination on the map and no time zone picked gets its zone filled in once (the SQL file marks which were picked by hand; the server fills the rest the next time the trip is opened by its organizer).
+5. **A destination typed in without picking a place** (no map position): no recommendation; the picker works as today.
+
+**How**
+- **Server:** a small offline lookup from latitude and longitude to a time zone (the `tz-lookup` package, no outside service and no key). Used in `lib/platform/golfTripCreate.ts` (create) and `app/api/golf-trips/[tripId]/details/route.ts` (destination change). `GET /api/golf-trips/<id>/time-zone` also answers `recommended` and `pickedByHand`.
+- **Any real time zone is accepted**, not only the 14 in today's list (a course in Idaho is "America/Boise"). The list stays for picking by hand; a zone outside it shows by its city name.
+- **SQL** (`supabase/golf_trip_time_zone_source.sql`, safe to run twice): one new column on the trip, "time zone picked by hand" (true for every trip that has one today, so nothing already chosen is ever overwritten).
+- **App:** `TripTimeZone.tsx` moves under the destination in `TripSettings.tsx` General and gains the "from <place>" note and the "Use it" line.
+
+**Decision for the owner:** this adds one small package to the website (`tz-lookup`). The other way is a setting the organizer must confirm every time ("recommend only"), with no package. Recommended: add the package and set it automatically.
+
+**Done looks like:** tests for the lookup (Scottsdale = Arizona time, La Quinta = Pacific, Bandon = Pacific, Kiawah = Eastern, St Andrews = UK); create a trip with a picked destination and its zone is saved; change the destination and the zone follows unless picked by hand; a hand pick shows the recommendation and "Use it" works; a trip without the SQL behaves as today; type checks clean.
+
+**Part 3 (added the same day, owner "build everything"): playing groups follow the groups and pairings by themselves**
+- The problem (found by the Maroon Masters rehearsal): a round's playing groups are made the first time anyone opens it (the roster in fours) and then stay that way, so pairings picked later were ignored until the organizer tapped Regroup.
+- Now: when a round's matches are confirmed, or its groups / sizes are saved, playing groups that already exist and have not started are rebuilt from them. Same plan and same database step as Trip Settings → Attesters → Regroup (`lib/platform/tripRegroupServer.ts` `followRoundGroups`).
+- A round with no playing groups yet is left alone: they are made from the same groups when it opens.
+- Never touches a round once any group has started, has a score in or a card submitted (the database refuses, as it does for Regroup). The Regroup button stays.
+
+**As built (2026-12-31)**
+- Lock: `lib/platform/tripHome.ts` works out "played" for Match Selection from real play only (a group pressed Start, a card submitted, or a full card). The date and being seated in a group no longer count. `unlockedRounds` opens a played round again.
+- Groups: setup `groupSizes[<round key>]` (2, 3 or 4 per group, same order as `teeTimes`; missing = 4, so every earlier trip reads exactly as before). Rules in `lib/platform/roundCompetition.ts`: `matchesInGroup`, `groupOfMatch`, `fillOpenPlaces`, `roundMatchCount`.
+- App: Golf Schedule → a round → the middle tab keeps its name, **Tee Times** (owner 2026-12-31), and now holds the groups: + Add group, each group's size (2 / 3 / 4), a tee time or none, and a line saying how many matches the groups make.
+- Match Selection with no groups: the round still shows; Start is refused with "Set Round N's groups first. Open Golf Schedule, tap the round, then Tee Times." One round without groups holds its whole box.
+- A 3-some's extra player: placed in the group's open place for scoring, the tee sheet and tee time reminders (only once sizes are saved and someone is placed).
+
+**Different from the plan (say if you want these changed)**
+- The lock is per round, not per group: once any group in the round has started, the whole round's Match Selection is locked (the same rule Golf Schedule already used). Locking one group's match while another is still being picked needs the draft's turn order rebuilt; not done.
+- The lock is on the phone's screens, as it was before. The server never refused a pick on a played round and still does not.
+- Counting Scores rounds (no head-to-head matches) are unchanged: their group pairings still use the old count, and sizes are not used on that board.
+- Points shown before a round has any groups (points available, TO WIN) still come from the player count, so those boards are not blank. Match Selection itself never guesses.
+- A selection already running or finished on a round with no groups keeps the board it was made on.
+
+**Owner changes later the same day (built):** the tab keeps the name Tee Times. Each group is one box: its tee time top left (Add Time until it has one), "Players" with a minus / plus from 1 to 5 on the right, and under them a box for the players’ names, empty until they are picked (names come from the same tee sheet players see). Sizes are now 1 to 5: a 5-some in Singles is 2 matches plus one extra player; a player alone has no match. Scoring still needs 2 in a group to attest, so a player alone is scored with the group before.
+
+**Owner change after that (built):** no box around a group. Line 1: the tee time picker on the left; on the right the player amount (the same number and minus / plus as Settings, Players; 1 to 5) and then the x that removes the group. Under it: one light see-through box (the look of the Done button on the Edit Trip pop-up, `wizardFill`) for the players' names, one line per player, tall enough for that many players, empty until they are picked.
+
+## Predict waits for the organizer's sign-off on matches (owner 2026-12-31) — APPROVED 2026-12-31. Part 1 BUILT (uncommitted, not phone-checked, no SQL). Part 2 (a Reopen Matches button) NOT built
+
+**Side:** Server + App (shared `lib/` code). Part 1 has no SQL; Part 2 needs one small SQL file.
+
+**As built, Part 1 (2026-12-31)**
+- **The cause of what the rehearsal saw:** `lib/platform/predictFromPreview.ts` only used a real trip's own matches while the trip page carried none. Once results showed, it fell back to "a round without its own matchups reuses the current round's", so rounds with no pairings borrowed the current round's (and the Team Winner odds were worked out from those borrowed matches too). Now a real trip's matches always come from its own setup.
+- **Sign-off:** `matchesSignedOff` in `lib/platform/predictFromSaved.ts`. A round's matches reach Predict only when the round is in `completedMatchDrafts` (the organizer's Confirm in the Selection Room), or the round has been turned on (play sets them in stone). Until then the round has no match picks, and its players are paired at random by the model, as for any round without pairings. The server (`predictOddsServer.ts`), the phone (`mobile/src/app/trips/[id].tsx`) and the trip card odds all read this one rule.
+- **Void:** every pool of a match carries a stamp of who plays it (`matchStamp`, `Pool.match` in `predictPools.ts`). The server writes that stamp on each match pick it takes (`predictTrust.ts`), whatever the phone sent. A pick is void, and pays back exactly what was paid, when its match is no longer offered or a different match now sits in its slot (`matchPickVoid` in `predictPicks.ts`). It goes through the same "push" path a tie already uses, so it is paid once, by the server, with no new money code. In a parlay the void leg drops out and the rest of the parlay stands (how a push already works).
+- **Not void by mistake:** nothing is void while no odds have loaded; a pick taken before stamps existed keeps following its slot as before; picks that are not about one match are never touched.
+- **Tests:** `lib/platform/predictMatchSignOff.test.ts` (6), and `predictFromSaved.test.ts` now marks its matches as confirmed.
+
+**Still to do, Part 2 (needs the owner's go-ahead):** there is no way to reopen confirmed matches today. The Selection Room refuses ("Confirmed matches cannot be reset here") and so does the database (`save_golf_trip_match_selection_box` raises "These matches are already set"). A Reopen Matches button needs: one SQL change to allow it, a server action, the button with its warning in the app, and a "your pick was returned" notification. Until then Part 1's void rule is in place and fires whenever a signed-off round's matches change by any route.
+
+**Side (as first written):** Server + App (shared `lib/` code; no SQL expected).
+
+**Owner rule (2026-12-31):** "Predict doesn't update the matches until the organizer signs off on the matches by selecting the button after the match selection ends, which then sets it in stone. Then if they get opened back up to edit after there are predicts taken, it needs to void the picks taken."
+
+**What the full-trip rehearsal saw (practice copy, 2026-12-31):** once some rounds had pairings, Predict also listed match-winner picks for later rounds that had none, borrowing the current round's pairings. Rounds 6 to 8 are Singles (six matches) and showed three fourball matches. Whether the server accepts and settles such a pick is being checked by the rehearsal; this spec does not depend on the answer.
+
+**The rule, in order**
+1. **No sign-off, no match picks.** A round's match picks (winner, margin, Ends By, team score lines) exist in Predict only once the organizer has pressed Confirm at the end of that round's Match Selection (`confirmedAt`; `lib/platform/matchSelection.ts`, `matchSelectionBox.ts`). Until then the round shows no match picks at all, and the server refuses a trade on one.
+2. **Sign-off sets them in stone.** From Confirm on, Predict lists exactly the confirmed matches. Nothing else changes them.
+3. **Reopening voids.** If confirmed matches are opened again to edit, every open pick on that round's matches is voided: the coins paid for it go back to the wallet, and the player is told ("Round 3 matches were reopened. Your pick was returned."). The round's match picks disappear until the organizer confirms again.
+4. **What is not touched:** picks that are not about one match (Team Winner, Individual Winner, round totals, hole picks, Head To Head). The Team Winner odds may still be worked out with guessed pairings for unconfirmed rounds; that guess is never shown or offered as a match.
+
+**Assumptions to confirm**
+- "Void" = the coins paid come back in full. Not a loss, not a payout.
+- A pick already paid (the round was finished) is not voided by a later reopen; that is the Finish Round rule ("picks already paid stay as paid").
+- Pairings typed straight into Trip Settings (no Match Selection run) also count as signed off only after a Confirm. If the Manual method has no Confirm step today, one is added.
+- Reopening needs a way in: today a confirmed selection refuses Reset ("Confirmed matches cannot be reset here"). An organizer-only Reopen Matches is added, with a warning that names how many picks will be returned.
+
+**Overlap, say before building:** another tab changed the same match-selection files on 2026-12-31 ("Groups decide matches", uncommitted). This must be built on top of that work, by one tab, not beside it.
+
+**Done looks like:** tests for: an unconfirmed round has no match picks and a trade on one is refused; Confirm lists exactly the confirmed matches; reopening returns every open pick's coins once (not twice on a second reopen) and tells each player; a paid pick stays paid; Team Winner and other picks are unchanged; the full-trip rehearsal's "pick on a match that was never set" probe finds nothing to take.
+
+## Tie Breaker: an "i" and a pop-up instead of the line (owner 2026-12-31) — BUILT, uncommitted, not phone-checked
+
+**Side:** App (`TripSetupEditors.tsx` TieBreaker). A little "i" in a circle sits next to the Tie Breaker title in Team Settings and Indi Settings. Tapping it opens a pop-up that explains each choice (Team: Playoff, Scorecard, Retain, Finish tied; Individual: the same without Retain). The one-line explanation under the choices is gone.
+
+**Same day:** Format and Scoring in Team Settings, and Format in Indi Settings, got the same "i" and pop-up (wording in `TripSetupEditors.tsx`: TEAM_FORMAT_WORDS, TEAM_SCORING_WORDS, INDI_FORMAT_WORDS). The pop-up title is the section name.
+
+## Golf Schedule looks like the Scorecards list; Tee Times tab looks like the Scorecards tee sheet (owner 2026-12-31) — APPROVED + BUILT 2026-12-31, uncommitted, not phone-checked
+
+**Side:** App (`mobile/src/components/trips/TripGolfSchedule.tsx`, `TripSetupEditors.tsx` ScheduleCompetition, `TripRoundScreen.tsx` Tee Times tab). Look only: nothing new is saved, no server change.
+
+**What changes**
+
+1. **☰ Golf Schedule page, organizers and players.** The separate lifted box per round goes away. The rounds become one rounded box with a plain row per round, the same look as Trip Settings → Scorecards: **Round 1** on top, the course under it, the date on the right of the row (no dot between course and date, owner rule 2026-12-16). The box fills the page width (16px side gutter) and the page scrolls. The first thing on the page starts **16px below the Golf Schedule header** (it is 4px today).
+   - Organizer: the Search courses bar stays on top (that is what starts 16px under the header), then the rounds box 16px under it. Tapping a round still opens the round's setup page.
+   - Player: tapping a round still opens that round's tee sheet slide-up, unchanged.
+   - Empty and error messages stay the same words.
+2. **Round setup → Tee Times tab.** Each group takes the Scorecards tee sheet look, on the page (not a slide-up): the tee time in big gold letters (20pt), and under it the rounded box with one 44pt row per player name. The organizer's controls stay on the tee time's line: tap the time to change it, the − / + player amount, and the x to remove the group. The box stays as tall as the group's player amount, empty until players are picked. ＋ Add group and the note under it stay.
+
+**Not changing:** what a round saves, locks, the Course and Comp tabs, Trip Settings → Scorecards itself, the players' tee sheet slide-up, the website.
+
+**Claude's call:** tee, rating / slope and the Team / Indi word that the old round boxes showed are not on the new rows (the Scorecards list does not have them); they are still inside the round.
+
+**Done looks like:** as organizer and as player in the Trip simulator, ☰ Golf Schedule shows the one-box rounds list starting 16px under the header in both the green look and the Maroon Masters look; tapping a round opens the same thing as before; the Tee Times tab shows gold times over name boxes and every control still works and saves; `npx tsc --noEmit` and `npm test` pass in `mobile/`.
+
+## ☰ Golf Schedule is view-only for everyone; editing lives in Trip Settings → Golf Schedule (owner 2026-12-31) — APPROVED ("ok") + BUILT 2026-12-31, uncommitted, not phone-checked
+
+**Side:** App (`TripGolfSchedule.tsx`, `TripRoundScreen.tsx`, `TripSettings.tsx`, `app/trips/[id].tsx`). No server change, nothing new is saved.
+
+**What changes**
+
+1. **☰ Golf Schedule = view-only for everybody**, organizer included. It shows the rounds list (the one box with a row per round). No Search courses bar here any more.
+2. **Tap a round → a read-only copy of the round's settings page**: the same page organizers set a round up on (the round box on top, then Course, Tee Times and Comp tabs), with nothing changeable: no Save, no pickers, no − / +, no Add group, no Delete, no unlock or Start group controls. Tee times show as the big gold time over the box of player names. This replaces the players' tee sheet slide-up on this page.
+3. **Edit button, organizers and co-organizers only**: top right of that read-only round page. It opens **Trip Settings → Golf Schedule**. Players never see it.
+4. **Trip Settings → General gets a "Golf Schedule" line**, right under Players and above Balata Live, for organizers and co-organizers only. It opens the editing page that exists today: Search courses to add a round, the rounds list, tap a round to change it. The red "rounds need a course" number sits on this line.
+
+**Not changing:** what a round saves, the locks, Trip Settings → Competition and Scorecards, the website.
+
+**Claude's calls:** the read-only page's title is "ROUND 1" (not "ROUND 1 SETUP"), and its "See what players see" link is hidden for players who are not organizers. Edit lands on the Golf Schedule settings list, not straight inside the round, as asked.
+
+**Done looks like:** in the Trip simulator as Player: ☰ Golf Schedule → a round opens the read-only page with no Edit and nothing tappable that changes anything. As Organizer: the same page shows Edit, which opens Trip Settings → Golf Schedule; General shows Golf Schedule between Players and Balata Live; adding and editing a round from there still saves and shows on ☰ Golf Schedule. `npx tsc --noEmit` and `npm test` pass in `mobile/`.
+
+## Teams are worked on in Trip Settings → Team Selection; Home is read-only (owner 2026-12-31) — BUILT, uncommitted, not phone-checked
+
+**Side:** App (`TripHome.tsx` Roster + new `TripTeamsArea`, `TripSettings.tsx`, `TripSetupEditors.tsx` TeamsEditor, `trips/[id].tsx`). No server change, no SQL.
+
+**Owner's answers:** Home's Edit opens Team Selection. Captains move to Settings. On Team Selection the Draft / Random / Manual box stays; the team names boxes and player slots are replaced.
+
+- **Team Selection (2 Teams):** under "The Team Draft" box is the same Teams area Home has: two team columns, "Not yet on a team", drag a player by the grip to a team or off it, the pencil by a team name for its name and color, Lock Teams / Unlock Teams, and press and hold a name for Captain / Co-captain / Co-Organizer / Withdraw. Each move saves straight away, as it did on Home (it does not wait for the Save button). Random keeps Draw Teams / Draw Again; Draft keeps its note.
+- **Home:** the Teams area shows the same thing and nothing in it can be changed: no grips, no pencil, no Lock button. The organizer and co-organizers get an **Edit** (pencil + word) right of the Teams title; it opens Trip Settings on Team Selection. Press and hold on Home keeps trip card, profile, Message, Co-Organizer and Withdraw; Captain and Co-captain are only in Settings.
+- **Pairs / 3-Ball / 4-Ball:** Team Selection is unchanged (team names boxes + player slots), because Home's area only ever moved players between two teams. Home's Edit still opens it.
+- Match Selection's "each team needs a captain" message now points to Trip Settings → Team Selection.
+
+**To check on a phone:** dragging inside Settings (the drag layer now sits inside the Settings screen), and that the area follows a change of Draft / Random / Manual only after Save.
+
+**Later the same day:** opened from Home's Edit, Back on Team Selection returns to the trip's Home (not the Settings list). Opened from the Settings list, Back goes to the list as before.
+
+**Tee Times tab, same day (owner 2026-12-31, built):** the "Set how many players are in each group…" note is gone (matches have their own spot). Each group's box has one numbered row per spot (a 1-player group shows 1; a 4-player group shows 1, 2, 3, 4), each waiting for a name. The box stops 60% across from the left instead of filling the width.
+
+**Add Round pill, same day (owner 2026-12-31, built, not phone-checked):** ☰ Golf Schedule stays read-only, and organizers and co-organizers get an **Add Round** Liquid Glass pill at the top right, opposite Back (hidden when every golf day already has 2 rounds). It opens the course search straight away. The course search screen (here and in Trip Settings) no longer shows the ROUND SETUP title or the top Back button; they appear once a course is picked. The search bar's own back arrow still leaves the search.
+
+## Trip Settings → Balata Live: link on top, three choices, Followers (owner 2026-12-31) — BUILT, uncommitted, not phone-checked
+
+**Side:** App (`TripSettings.tsx` BalataLiveSettings). No server change, no SQL.
+
+- Top: the Balata Live link in a light box; tapping it opens Share. Hidden while the trip is Private (the link does not work then).
+- Then Public / Link only / Private, with no "BALATA LIVE" title and no "Who can watch" line over them.
+- "Players can share the link" is removed: it is always on. Saving a choice sends it as on, and a trip that had it off gets it switched on the first time the organizer opens this page. Tourneys and Leagues keep their own switch.
+- Then **Followers** (left) with the number next to it (everyone following, with or without an account), a search bar, the 5 most recent followers, and Show more for the rest. Typing searches every follower by name or username. Tapping one opens their profile. Followers without an account are counted in a line under the list.
+
+**Groups capped at the trip's player amount, same day (owner 2026-12-31, built, not phone-checked):** on a round's Tee Times tab, all the groups together can't hold more players than the trip is set up for (Trip Settings → Players). At the limit the + greys out and ＋ Add group hides; a new group starts at 4 or whatever room is left. Rule: `groupRoomLeft` in `lib/platform/roundCompetition.ts` (tested). A round saved over the limit before this is left alone, it just can't grow. App-side only; the server does not refuse it yet.
+- **Everyone else on the trip** (players and co-organizers) now gets the Balata Live row in Settings too: the link and Followers only, no Public / Link only / Private. Only the organizer can change who can watch (the server refuses anyone else).
+
+**Round → Comp tab: Competition Settings button, same day (owner 2026-12-31, built, not phone-checked):** the "This trip has no competition. Turn one on in Trip Settings → Competition." line is gone. Organizers get a **Competition Settings** glass button at the top of the Comp tab, which opens Trip Settings on its Competition tab (asks first if the round has unsaved changes). Players never see it. Under it: "No comp selected" when the trip has no competition, otherwise the round's competition as before. Side Games stay below. Co-organizers don't get the button, because Trip Settings → Competition is organizer-only today.
+
+**Changed again, same day (owner 2026-12-31, built, not phone-checked) — Golf Schedule works the same in both spots:** for organizers and co-organizers, ☰ Golf Schedule is no longer read-only. Tapping a round opens the editable round setup, exactly like Trip Settings → Golf Schedule; the read-only round page's Edit button is removed. Players still get the read-only round page. The Add Round pill stays in ☰; Trip Settings keeps its Search courses bar. The Comp tab's button reads "Competition Settings ›" and sits right-aligned.
+
+## Trip Home → Balata Live → View opens the in-app Balata Live (owner 2026-12-31) — BUILT, uncommitted, not phone-checked
+
+**Side:** App (`trips/[id].tsx`, `TripHome.tsx`). View on the Balata Live box (under My Performance) used to switch to the Golf tab. It now opens this trip's in-app Balata Live: the same watch screen people who are not on the trip get (`/live/<code>`: the 16:9 TV box with full screen, then the Board and Stats). Back returns to the trip. A Private trip has no live site, so View still opens the Golf tab there. "See results" and the My Day taps still go to the Golf tab.
+
+**Trip Settings: "Saved" moves into the pill (owner 2026-12-31, built, not phone-checked):** the small centered "Saved" line under the header is gone. The top-right pill reads **Saved**, greyed out, when there is nothing to save, **Save** in gold once something changes, and **Saving…** while it saves. The "Unsaved changes" line and red error messages still show under the header.
+
+**Same day, watch screen layout (built):** the TV box runs edge to edge with square corners. The event's name moved under it, centered, with this year's edition under that (trips; the watch reply now carries `editionName`, so it shows once the website is deployed). The "Round N at Course" line is gone. The top bar keeps Back, the red LIVE box, Follow and Share.
+
+**Full screen fix (owner 2026-12-31: "blurry and static, can't press the exit button"), built, not phone-checked:** the app used to turn the web view itself a quarter turn. Now the web view stays upright and fills the screen, and the TV page turns its own board (`/balata-live/<code>/tv?embed=1&turn=1`, `app/balata-live/[code]/tv/page.tsx`). The X is a plain, larger button on top of it, bottom right of the phone (the board's top right). Needs the website deployed before the app change is used, or full screen shows the board upright and squeezed.
+
+## A round that has not started can change its date (owner 2026-12-31) — APPROVED ("yes write it"); SQL RUN in production 2026-12-31 by the owner, who confirmed a round's date and tee time now change and save; started-round refusal not yet tried
+
+**Side:** Server (database) + App.
+
+**What was wrong:** changing a round's date failed with "Couldn't save the round. Check your connection." The database (`save_golf_trip_setup`) froze the date of any round that had playing groups, and playing groups are made by themselves as soon as a round is saved for today. So a brand-new round could never move to another day.
+
+**What changes**
+- `supabase/golf_trip_setup_move_unstarted_rounds.sql` (replaces `save_golf_trip_setup`, everything else copied unchanged): a round is only fixed once it has **started** = it has playing groups and the organizer turned it on, or a group pressed Start, or a score is in, or a card is submitted. When a round that has not started moves, its not-started playing groups are deleted (no scores in them) and made again when the round next opens. Started rounds are as protected as before. Undo: re-run `golf_trip_co_organizer_schedule.sql`.
+- App: when a round save is refused, the round page shows the server's own reason instead of "check your connection" (`useTripSetup` `lastProblem` → `TripRoundScreen` `saveProblem`).
+
+**Not changed:** "This trip has scoring groups. Its dates cannot be changed." (the trip's own arrival / departure dates) stays as it is.
+
+**Done looks like:** on a test trip, a round saved for today can be moved to another day and its tee time changed in one Save; a round where a group pressed Start still refuses, with the real reason on screen. The SQL has not been run against a database yet; the first run in production is the test.
+
+## Start Trip Comp and End Trip Comp (owner 2026-12-31) — APPROVED 2026-12-31 (yes to all four decisions), BUILT, uncommitted, not phone-checked
+
+**As built (2026-12-31):**
+- **Marks:** two Trip Settings values, `compStarted` and `compEnded`. No SQL. The rule is `lib/platform/tripCompetition.ts` (`compButton`: start, then the rounds, then end) and `compState` in `roundState/finished.ts`; End waits for `competitionOfficial` (every competition round ended by the organizer).
+- **Server:** `POST /api/golf-trips/<id>/competition` `{ action: "start" | "end" | "reopen" }` checks the state and saves the mark itself in one go. `scoring/start` refuses to turn on or start a round before Start Trip Comp (a trip with a round already on counts as started). The competition lock (`competitionLock.ts`) now starts at Start Trip Comp.
+- **Predict:** `tripFinal` on the setup; the trip-long bets pay on End Trip Comp. Only for trips with a competition ending on or after 2026-12-31; older trips and trips without a competition end with their last round, as before.
+- **Notifications:** "The competition is on" on Start (`compStarted`); "The trip is final" moves from the last round to End Trip Comp on a trip with a competition.
+- **App:** the organizer's row in Home's golf box: Start Trip Comp, then each round's Turn On / End with the settings wheel, then End Trip Comp. The row shows before round day too (without the wheel). The last round's End no longer says "and Trip". Trip Settings, Scorecards: Reopen Trip Comp (ended) or Undo Start Trip Comp (started, no round on yet).
+- **NOT built:** the tie breaker. Nothing in the results engine applies "retain" to a level team score yet, so End Trip Comp does not decide a tie; the warning shows the team score as it stands. Needs its own change.
+- **Tests:** `tripCompetition.test.ts`, `roundState/finished.test.ts` (competition state, practice round, last round's label), `predictBets.test.ts` (trip bets wait for End Trip Comp).
+
+
+**Side:** App + Server (no SQL planned: both marks are Trip Settings records, like Finish Round's).
+
+**Owner rule (2026-12-31):** the trip's competition has a start and an end that the ORGANIZER presses. Before Round 1 the organizer's row in Home's golf box shows "Start Trip Comp"; after the last round is ended it shows "End Trip Comp". Each warns first.
+
+**Today (what changes):** the competition locks by itself the moment a counting round is turned on (`lib/platform/competitionLock.ts`), with no warning. Nothing ends it: the trip's Predict picks pay when the last round is finished, the tie breaker ("retain") is never applied, and "The trip is final" goes out with the last round. `lib/platform/roundState` already has the place for it (`competitionFinal`, "the organizer pressed End Competition"), never wired to a button.
+
+**The organizer's row, in order**
+1. **Start Trip Comp** (before any round is turned on). Warning: "This locks the competition: its type, the teams, how it's won and each started round's format can't be changed after this." Confirm = Start Trip Comp.
+2. **Turn On Round 1**, then **End Round 1**, and so on through the trip (built 2026-12-31). "Turn On" is off until the comp is started.
+3. **End Trip Comp** once every competition round is ended. Warning names the result ("Team Maroon win 14.5 to 9.5" / the individual winner), says the tie breaker is applied, and that Predict's trip picks pay out. Confirm = End Trip Comp.
+4. After that the row shows nothing to run. **Reopen Trip Comp** lives in Trip Settings (to add a round or fix a result); picks already paid stay paid.
+
+**What each one triggers**
+- **Start Trip Comp:** the competition lock (today's rules, same fields) starts here instead of at the first turn-on; teams lock; everyone hears "The competition is on". Predict: trip-long picks stay open as today (live betting); nothing pays.
+- **End Round n** (unchanged): that round's and that day's picks pay. Its label no longer says "and Trip".
+- **End Trip Comp:** the competition is final: the tie breaker decides a level team score (retain = last year's winner keeps it), the champion is set, "The trip is final" goes out here (not with the last round), and Predict's trip-long picks pay.
+
+**Decisions for the owner**
+1. Must Start Trip Comp be pressed before Round 1 can be turned on? Recommended: yes (that is the point of the warning).
+2. A trip with no competition (just golf): no Start / End Trip Comp buttons, rounds turn on as today. Recommended: yes.
+3. Trips already under way when this ships (a round is already on): treated as started, no Start button. Recommended: yes.
+4. A round not in the competition (practice round) does not hold up End Trip Comp. Recommended: yes (already the rule in `competitionComplete`).
+
+**Risk:** it moves when the trip's Predict picks pay and when "The trip is final" is sent, so it needs the same two-phone run as Finish Round. Code changes are allowed through Jan 3.
+
+**Done looks like:** tests for the row's order (no comp started, started, rounds on, all ended, comp ended; a trip with no competition; a trip already under way); Turn On refused before Start; the lock applies from Start; trip picks do not pay on the last End Round and do pay on End Trip Comp; a level team score with "retain" goes to last year's winner; Reopen does not take back paid picks; type checks clean.
