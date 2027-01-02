@@ -73,7 +73,8 @@ const bump = (t: string) => { const [h, m] = t.split(":").map(Number); const tot
 export type RoundTab = { id: string; label: string; node?: React.ReactNode };
 const OWN_TABS: RoundTab[] = [{ id: "course", label: "Course" }, { id: "tees", label: "Tee Times" }, { id: "comp", label: "Comp" }];
 
-export function TripRoundScreen({ tripId, slot, values, basis, writeMany, competitive, players, scoring, onClose, onSaved, onEditCompetition, saveWith, tripInfo, rundownFor, groupNames, readOnly = false, onCompSettings, saveProblem, tabs = OWN_TABS, controlLink, title, aboveTabs, onPlayerCard, teesTop, teesBottom, previewAttesting, attesting }: {
+export function TripRoundScreen({ tripId, slot, values, basis, writeMany, competitive, players, scoring, onClose, onSaved, onEditCompetition, saveWith, tripInfo, rundownFor, groupNames, readOnly = false, onCompSettings, saveProblem, tabs = OWN_TABS, controlLink, title, aboveTabs, onPlayerCard, teesTop, teesBottom, previewAttesting, attesting, compBottom }: {
+  /** Drawn at the bottom of the Comp tab (Trip Control: a Counting Scores round's Groups, owner 2027-01-02). */ compBottom?: React.ReactNode;
   /** The tabs to show, in order (default: Course · Tee Times · Comp). */ tabs?: RoundTab[];
   /** Golf Schedule: under the Course tab, a button to this round's page in Trip Control (tee times, comp, matches, scorecards). */ controlLink?: () => void;
   /** The heading in place of "ROUND n SETUP" (Trip Control: "ROUND n"). */ title?: string;
@@ -500,6 +501,7 @@ export function TripRoundScreen({ tripId, slot, values, basis, writeMany, compet
               <View style={styles.flex} />
               <Switch value={on} onValueChange={set} disabled={locked} trackColor={{ true: colors.gold, false: "rgba(251,248,241,0.2)" }} accessibilityLabel={`${title} this round`} />
             </View>)}
+            {compBottom && <View style={styles.gutter}>{compBottom}</View>}
           </View>}
         </ScrollView>
         </Animated.View>

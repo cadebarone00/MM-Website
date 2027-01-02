@@ -22,6 +22,7 @@ export interface StatCard {
   /** false = still being played; counted only when the caller asks for cards in progress (live screens). */
   submitted: boolean;
   holes: StatHole[]; total?: number;
+  /** The course's name, for the hole and stretch tables (tables.ts); cards without one are left out of them. */ course?: string;
 }
 
 /** Something a reader or the counter did not count, for the report. Nothing is ever guessed in its place. */

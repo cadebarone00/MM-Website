@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { TripStatsView } from "@/components/platform/GolfTripStats";
+import { statsShown, type TripStatsView } from "@/components/platform/GolfTripStats";
 import { formatTvStat, shortPlayerName, tvStatPairs } from "@/lib/platform/tvStatsLeaders";
 import styles from "./TvStatsLeaders.module.css";
 
@@ -15,8 +15,10 @@ const FADE_MS = 700;
  */
 export function TvStatsLeaders({ stats, roster = [] }: { stats: TripStatsView; roster?: string[] }) {
   const pairs = useMemo(() => {
-    const names = new Map(stats.players.map((player) => [player.profileId, player.name]));
-    return tvStatPairs(stats.rounds ?? [], (id) => shortPlayerName(names.get(id) ?? "Player"), roster);
+    // Live trip Stats (owner 2027-01-02): the live set (cards not submitted yet too) when there is one.
+    const shown = statsShown(stats);
+    const names = new Map(shown.players.map((player) => [player.profileId, player.name]));
+    return tvStatPairs(shown.rounds ?? [], (id) => shortPlayerName(names.get(id) ?? "Player"), roster);
   }, [stats, roster]);
   const [index, setIndex] = useState(0);
   const [visible, setVisible] = useState(true);

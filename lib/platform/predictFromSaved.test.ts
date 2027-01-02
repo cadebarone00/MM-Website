@@ -159,3 +159,15 @@ test("the card shows Predict's own numbers, exactly: the team bar and my next ma
   assert.deepEqual(withPredictOdds(card, { chances: [1, 0, 0] }).matches, card.matches);
   assert.equal(withPredictOdds(card, null), card);
 });
+
+test("a withdrawal (owner 2027-01-02): Forfeit fixes that match for the other side, Nullify takes it out", () => {
+  const basis = (setupSnapshot as { basis: never }).basis, members = (savedTrip as { members: never }).members;
+  // Di withdraws in Round 1, mid-match against Bo.
+  const forfeit = savedTripMatchesByName(values, basis, members, new Set(), [{ profileId: "pD", round: 1, match: "forfeit" }]);
+  assert.deepEqual(forfeit[1].map((m) => [m.left, m.right, m.fixed ?? null]), [[["Ace"], ["Cy"], null], [["Bo"], ["Di"], "left"]], "Bo's side wins it");
+  const nullify = savedTripMatchesByName(values, basis, members, new Set(), [{ profileId: "pD", round: 1, match: "nullify" }]);
+  assert.deepEqual(nullify[1].map((m) => [m.left, m.right]), [[["Ace"], ["Cy"]]], "the match is gone");
+  // Between rounds (no match choice): Round 1 is as it was.
+  const between = savedTripMatchesByName(values, basis, members, new Set(), [{ profileId: "pD", round: 2, match: null }]);
+  assert.deepEqual(between[1].map((m) => m.fixed ?? null), [null, null]);
+});

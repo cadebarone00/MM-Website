@@ -54,3 +54,14 @@ test("rundown: type, teams with players, how it's won, each counting round", () 
   assert.deepEqual(r.individual, { type: "Stroke Play" });
   assert.deepEqual(r.rounds.map((x) => [x.number, x.format, x.detail]), [[1, "Singles", "1 point a match, Gross"], [2, "Singles", "1 point a match, Gross"]]);
 });
+
+test("a withdrawal that left a team short (owner 2027-01-02): a started Counting Scores round may drop its count, and only that", () => {
+  const counting = { format: "Counting Scores", matchType: "Stroke Play", pointsPerMatch: 1, nassau: false, scoring: "Gross", players: 4, count: 2 };
+  const before = base({ compFormats: { ...base().compFormats, [keys[0]]: counting } });
+  const down = base({ compFormats: { ...base().compFormats, [keys[0]]: { ...counting, count: 1 } } });
+  assert.match(competitionLockError(before, down, basis, [1])!, /format and points are locked/, "no withdrawal: still locked");
+  assert.equal(competitionLockError(before, down, basis, [1], { [keys[0]]: 1 }), null, "the count both teams can still post");
+  const other = base({ compFormats: { ...base().compFormats, [keys[0]]: { ...counting, count: 1, scoring: "Net" } } });
+  assert.match(competitionLockError(before, other, basis, [1], { [keys[0]]: 1 })!, /locked/, "nothing else may change with it");
+  assert.match(competitionLockError(before, base({ compFormats: { ...base().compFormats, [keys[0]]: { ...counting, count: 3 } } }), basis, [1], { [keys[0]]: 1 })!, /locked/, "only down to that count");
+});

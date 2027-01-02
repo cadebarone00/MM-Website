@@ -6,6 +6,7 @@ import { LiveShotsLayer, useLiveShots, type ShotsSample } from "./LiveShotsLayer
 import { spoils, SPOILER_MS } from "@/lib/platform/liveShots";
 import { revealed, stillHidden } from "@/lib/platform/tvReveal";
 import { TvStatsLeaders } from "./TvStatsLeaders";
+import { statsShown } from "@/components/platform/GolfTripStats";
 import { LiveTvBoard } from "./LiveTvBoard";
 import { LiveLoading } from "./LiveLoading";
 import { PublicTripProfileSheet } from "@/components/platform/GolfTripMatch";
@@ -89,7 +90,7 @@ export function LiveTvPage({ code, show, interactive = false, sample, sampleShot
   const shown = useMemo(() => (waiting && !kept.late && kept.data ? (board.data ? revealed(kept.data, board.data, feed.seen.names, stillHidden(feed.shots, feed.played, feed.seen.keys)) : kept.data) : board.data),
     [waiting, kept, board.data, feed.seen, feed.shots, feed.played]);
   // Rounds without GPS shots still get number stats on the broadcast, from the scorecards.
-  const extra = useMemo(() => { try { return view?.kind === "trip" ? boardStats(tapInStats(view.trip)) : undefined; } catch { return undefined; } }, [view]);
+  const extra = useMemo(() => { try { return view?.kind === "trip" ? boardStats(statsShown(tapInStats(view.trip))) : undefined; } catch { return undefined; } }, [view]);
   const layer = shown && (view?.kind === "trip") ? <LiveShotsLayer code={code} board={shown} feed={feed} sample={sampleShots} extra={extra} /> : undefined;
   const turnSeconds = view?.kind === "trip" ? PART_SECONDS.board : undefined;
   const preview = useMemo(() => { try { return interactive && view ? previewFromWatch(view, localToday()) : null; } catch { return null; } }, [interactive, view]);

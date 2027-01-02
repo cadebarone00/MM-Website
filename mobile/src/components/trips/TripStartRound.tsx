@@ -1,5 +1,9 @@
 import { courseDisplayName } from "@/lib/platform/courseDisplayName";
-import { Avatar } from "~/components/Avatar.tsx";
+import type { GolfBox } from "@/lib/platform/golfBox";
+import { LiftedBox } from "~/components/LiftedBox.tsx";
+import { PlayerCard } from "~/components/round/StartRoundPage.tsx";
+import { Section } from "./TripGolfBox.tsx";
+import { greeting, tripDateRange } from "~/lib/startRoundData.ts";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "~/components/Text.tsx";
@@ -16,6 +20,7 @@ import { useTripLive } from "~/lib/tripLive.ts";
 import { checkEveryMs } from "@/lib/platform/liveSignals";
 import type { Rundown } from "@/lib/platform/competitionLock";
 import { CompetitionRundown } from "./CompetitionRundown.tsx";
+import { mockScoringPractice } from "~/lib/mockTripServer.ts";
 
 /**
  * Start round (project_specs.md "Start round", design claude.ai/artifact/UbAs6YhpdpzjrJPPEteBNP, screens 1 + 2): the only
@@ -26,7 +31,10 @@ import { CompetitionRundown } from "./CompetitionRundown.tsx";
  */
 const CHECK_MS = 15_000;
 
-export function TripStartRound({ view, tripId, onClose, onRefresh, onOpenScorecard, photoOf, runsRounds = false, rundown = null }: {
+export function TripStartRound({ view, tripId, onClose, onRefresh, onOpenScorecard, photoOf, runsRounds = false, rundown = null, viewerName, destination, startDate, endDate, roundCount, golf, simulator = false }: {
+  /** Render inline and use the supplied callback without network access in the development simulator. */
+  simulator?: boolean;
+  viewerName?: string | null; destination?: string | null; startDate: string; endDate: string; roundCount: number; golf?: GolfBox | null;
   view: StartRoundView; /** The organizer or a co-organizer: their Start also turns the round on. */ runsRounds?: boolean;
   /** Their Start would turn on the round that locks the competition: show this rundown first (Step 5d). */ rundown?: Rundown | null; tripId: string; onClose: () => void; onRefresh: () => Promise<void> | void; onOpenScorecard: () => void;
   /** A player's profile photo by profile id (owner 2026-12-02: photos, not initials). */ photoOf?: (profileId: string) => string | null | undefined;
@@ -37,22 +45,24 @@ export function TripStartRound({ view, tripId, onClose, onRefresh, onOpenScoreca
   const [problem, setProblem] = useState<string | null>(null);
   const started = view.started;
 
-  const signalled = useTripLive(started ? null : tripId, "trip", () => void onRefresh());
+  const signalled = useTripLive(started || simulator || mockScoringPractice(tripId) ? null : tripId, "trip", () => void onRefresh());
   const every = checkEveryMs(signalled, CHECK_MS);
   useEffect(() => {
-    if (started) return;
+    if (started || simulator) return;
     const timer = setInterval(() => void onRefresh(), every);
     return () => clearInterval(timer);
-  }, [started, onRefresh, every]);
+  }, [started, onRefresh, every, simulator]);
 
   const [showRundown, setShowRundown] = useState(false);
   const start = async (confirmed = false) => {
+    if (simulator) { onOpenScorecard(); return; }
     if (!confirmed && rundown && runsRounds && !view.turnedOn) { setShowRundown(true); return; }
     setBusy(true); setProblem(null);
     const reply = await apiRaw<{ ok?: boolean; error?: string }>(`/api/golf-trips/${encodeURIComponent(tripId)}/scoring/start`, { method: "POST", body: { groupId: view.groupId } });
     if (reply.status >= 200 && reply.status < 300 && reply.body?.ok) {
-      nudgeMyLiveActivity(); // the island goes live
+      if (!mockScoringPractice(tripId)) nudgeMyLiveActivity(); // the island goes live
       await onRefresh();
+      onOpenScorecard();
     } else {
       setProblem(reply.status === 0 ? "Couldn't reach Balata. Check your connection." : reply.body?.error || "Couldn't start the round. Try again.");
     }
@@ -63,7 +73,7 @@ export function TripStartRound({ view, tripId, onClose, onRefresh, onOpenScoreca
   const me = view.players.find((p) => p.me);
   const canStart = view.ready && (view.turnedOn || runsRounds);
 
-  return <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
+  const content = <>
     {showRundown && rundown && <CompetitionRundown rundown={rundown} round={view.round} onBack={() => setShowRundown(false)}
       onStart={() => { setShowRundown(false); void start(true); }} />}
     <SafeAreaView style={styles.page} edges={["top", "bottom"]}>
@@ -73,46 +83,24 @@ export function TripStartRound({ view, tripId, onClose, onRefresh, onOpenScoreca
         <View style={{ width: 36 }} />
       </View>
       <ScrollView contentContainerStyle={styles.body}>
-        {started ? <View style={styles.hero}>
-          <View style={styles.check}><Text style={styles.checkMark}>✓</Text></View>
-          <Text style={styles.title} accessibilityRole="header">Your round has started</Text>
-          <Text style={styles.sub}>Started by <Text style={styles.strong}>{started.by}</Text> at {startedClock}</Text>
-          {view.pressed && view.pressed.count < view.pressed.of && <Text style={styles.sub}>{`${view.pressed.count} of ${view.pressed.of} in your group pressed Start`}</Text>}
-        </View> : <View style={styles.hero}>
-          <Text style={styles.label}>{view.teeClock ? "YOUR TEE TIME" : "YOUR ROUND"}</Text>
-          <Text style={styles.clock}>{view.teeClock ?? "Ready"}</Text>
-          <Text style={styles.sub}>{view.groupLabel}</Text>
-        </View>}
-
-        <View style={styles.card}>
-          <Text style={styles.course}>{courseDisplayName(view.course)}</Text>
-          <View style={styles.grid}>
-            {view.format && <Fact label="FORMAT" value={view.format} />}
-            <Fact label="SCORING" value={view.scoring === "Both" ? "Gross & Net" : view.scoring} />
-            <Fact label="START" value={`Hole ${view.startHole}`} />
-            {view.alsoOn.length > 0 && <Fact label="ALSO ON" value={view.alsoOn.join(" · ")} />}
+        <Text style={styles.greeting} accessibilityRole="header">{greeting(new Date())} {(viewerName || "there").split(" ")[0]}</Text>
+        <View style={styles.tripDetails}>
+          <Text style={styles.tripName}>{view.tripName}</Text>
+          {!!destination && <Text style={styles.sub}>{destination}</Text>}
+          <Text style={styles.sub}>{tripDateRange(startDate, endDate)}</Text>
+          <Text style={styles.sub}>Round {view.round} of {roundCount}</Text>
+        </View>
+        <Text style={styles.sectionTitle}>Your Round</Text>
+        <LiftedBox outline="none" contentStyle={styles.roundBox}>
+          <View style={styles.roundHead}>
+            <View style={styles.roundCourse}><Text style={styles.factLabel}>COURSE</Text><Text style={styles.course}>{courseDisplayName(view.course)}</Text></View>
+            <View><Text style={styles.factLabel}>TEE TIME</Text><Text style={styles.teeTime}>{view.teeClock ?? "TBD"}</Text></View>
           </View>
-          {view.match && <>
-            <View style={styles.rule} />
-            <View style={styles.matchRow}>
-              <Text style={styles.text}><Text style={styles.dim}>Your match </Text><Text style={styles.strong}>vs {view.match.opponents}</Text></Text>
-              {view.match.team && <Text style={styles.team}>{view.match.team.toUpperCase()}</Text>}
-            </View>
-          </>}
-        </View>
-
-        <Text style={styles.label}>YOUR GROUP</Text>
-        <View style={styles.players}>
-          {view.players.map((p) => <View key={p.name} style={styles.player}>
-            <Avatar name={p.name} photoUrl={photoOf?.(p.profileId)} size={44} />
-            <Text style={[styles.playerName, p.me && styles.strong]} numberOfLines={1}>{p.name}</Text>
-          </View>)}
-        </View>
-
-        <View style={styles.keep}>
-          <Text style={styles.text}>You're scoring: <Text style={styles.strong}>{me ? "you" : ""}{view.attestee ? ` + ${view.attestee}` : ""}</Text></Text>
-          {view.attester && <Text style={styles.text}><Text style={styles.strong}>{view.attester}</Text> checks your card</Text>}
-        </View>
+          {golf?.round === view.round && golf.sections.map((section, i) => <View key={i} style={styles.competition}><Section section={section} /></View>)}
+        </LiftedBox>
+        {me && <PlayerCard player={{ name: viewerName || "You", photo: photoOf?.(me.profileId), teeTime: view.teeClock ?? "TBD", hole: String(view.startHole) }} />}
+        {view.attestee && <><Text style={styles.sectionTitle}>Marking For</Text><PlayerCard player={{ name: view.attestee, photo: photoOf?.(view.players.find((p) => p.name === view.attestee)?.profileId ?? ""), teeTime: view.teeClock ?? "TBD", hole: String(view.startHole) }} /></>}
+        {started && <Text style={styles.sub}>Started by {started.by} at {startedClock}</Text>}
         {started && <Text style={styles.note}>Your group's tee time and players are locked. Only the organizer can change them now.</Text>}
       </ScrollView>
 
@@ -133,13 +121,8 @@ export function TripStartRound({ view, tripId, onClose, onRefresh, onOpenScoreca
           </>}
       </View>
     </SafeAreaView>
-  </Modal>;
-}
-
-function Fact({ label, value }: { label: string; value: string }) {
-  const colors = useTripColors();
-  const styles = colors === defaultColors ? defaultStyles : modStyles;
-  return <View style={styles.fact}><Text style={styles.factLabel}>{label}</Text><Text style={styles.factValue}>{value}</Text></View>;
+  </>;
+  return simulator ? content : <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>{content}</Modal>;
 }
 
 /** How much of the page bottom the Start round bar covers (its 64pt + 24pt off the bottom + a little room). */
@@ -158,6 +141,15 @@ export function StartRoundBar({ label, onPress }: { label: string; onPress: () =
 }
 
 const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
+  greeting: { fontFamily: fonts.bold, fontSize: 28, color: colors.tripInk },
+  tripDetails: { gap: 3 },
+  tripName: { fontFamily: fonts.bold, fontSize: 20, color: colors.tripInk },
+  sectionTitle: { fontFamily: fonts.bold, fontSize: 18, color: colors.tripInk, marginTop: 4 },
+  roundBox: { padding: 14, gap: 10 },
+  roundHead: { flexDirection: "row", justifyContent: "space-between", gap: 12 },
+  roundCourse: { flex: 1, minWidth: 0 },
+  teeTime: { fontFamily: fonts.bold, fontSize: 20, color: colors.tripGold },
+  competition: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.tripLineFaint, paddingTop: 10 },
   page: { flex: 1, backgroundColor: colors.darkBackground },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: gutter, paddingTop: 8 },
   kicker: { flex: 1, textAlign: "center", fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1.4, color: colors.tripLabel, marginHorizontal: 8 },

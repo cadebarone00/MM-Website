@@ -141,3 +141,17 @@ test("TO WIN is not known while a match-play round has no groups and no matches 
   // Matches picked for it: they count, so it is known.
   assert.equal(teamPointsScore([], [], noGroups, { 1: 3 }).pending, undefined);
 });
+
+test("strokes after a withdrawal (owner 2027-01-02): from that round on both teams count what the smaller team can post", () => {
+  const win = { by: "strokes" } as Parameters<typeof teamStrokesScore>[0];
+  const teams: [string[], string[]] = [["a", "b", "c"], ["x", "y", "z"]];
+  const rounds = [rules({ round: 1, format: "Stroke Play", matchType: "Stroke Play" }), rules({ round: 2, format: "Stroke Play", matchType: "Stroke Play" })];
+  // Round 1: everyone counts (3 v 3). z withdraws in Round 2 after 4 holes (a low partial score that must not count).
+  const toPar = { 1: { a: 1, b: 2, c: 3, x: 1, y: 2, z: 3 }, 2: { a: 5, b: 1, c: 0, x: 1, y: 1, z: -2 } };
+  const score = teamStrokesScore(win, teams, rounds, toPar, new Set(), { z: 2 });
+  // Round 1: 6 v 6. Round 2: each team counts its best 2 (the smaller team has 2 left): a, b, c → 0 + 1 = 1; x, y → 2.
+  assert.deepEqual(score.strokes, [6 + 1, 6 + 2]);
+  assert.equal(score.counted, 2);
+  // Without the withdrawal the same scores count all three (z's partial -2 would have counted).
+  assert.deepEqual(teamStrokesScore(win, teams, rounds, toPar, new Set()).strokes, [6 + 6, 6 + 0]);
+});

@@ -5,6 +5,8 @@ import { memberPlaceIds } from "@/lib/platform/predictFromSaved";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
 import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
 import { withdrawalRound } from "@/lib/platform/roundMoments";
+import { isCountingScores, type RoundCompSettings } from "@/lib/platform/roundCompetition";
+import { tripSchedule } from "@/lib/platform/tripScheduleView";
 import type { TripRoundScoring } from "@/lib/platform/tripScoring";
 import { apiRaw } from "./api.ts";
 import { showToast } from "~/components/Toast.tsx";
@@ -52,8 +54,11 @@ export function askWithdraw({ tripId, name, profileId, info, remove = false, onD
     const reply = await apiRaw<{ ok?: boolean; error?: string }>(`/api/golf-trips/${encodeURIComponent(tripId)}/withdrawals`, { method: "POST",
       body: { profileId, round: info.round, match, ...(remove ? { remove: true } : {}) } });
     if (reply.status >= 200 && reply.status < 300 && reply.body?.ok) {
-      // A round already under way keeps its count (its format is locked, Step 5d): change the rounds after it.
-      if (counting) offerCountOneLess(tripId, profileId, info.inMatch ? info.round + 1 : info.round, counting, () => onDone(true));
+      // The round being played (owner 2027-01-02): if a team is now short, the organizer must pick how it stays fair.
+      // Then the rounds after it get "Count one less?", as before.
+      const later = () => offerCountOneLess(tripId, profileId, info.inMatch ? info.round + 1 : info.round, counting!, () => onDone(true));
+      if (counting && info.inMatch) shortRoundChoice(tripId, profileId, info.round, counting, later);
+      else if (counting) later();
       else onDone(true);
       return;
     }
@@ -67,15 +72,21 @@ export function askWithdraw({ tripId, name, profileId, info, remove = false, onD
       { text: "Cancel", style: "cancel", onPress: () => onDone(false) },
     ])
     : void save(null);
+  // Owner 2027-01-02: say the teams are now uneven, so the organizer fixes the rounds still to play.
+  const uneven = counting ? unevenNote(counting, profileId) : "";
+  // A Counting Scores round being played: no Forfeit / Nullify (it has no head-to-head match). If it leaves a team short,
+  // the organizer must pick how the round stays fair (shortRoundChoice).
+  const countingNow = !!counting && info.inMatch && roundIsCounting(counting, info.round);
+  const next = countingNow ? () => void save(null) : matchChoice;
   if (remove) {
-    Alert.alert(`Remove ${name}?`, `Removing ${name} also withdraws them from the competition. They'll show as WD with the scores they've played, and lose access to the trip.`, [
+    Alert.alert(`Remove ${name}?`, `Removing ${name} also withdraws them from the competition. They'll show as WD with the scores they've played, and lose access to the trip.${uneven}`, [
       { text: "No, keep them", style: "cancel", onPress: () => onDone(false) },
-      { text: "Yes, remove", style: "destructive", onPress: matchChoice },
+      { text: "Yes, remove", style: "destructive", onPress: next },
     ]);
   } else {
-    Alert.alert(`Withdraw ${name}?`, "Everything they've played stays. They drop to the bottom of the board as WD. You can undo this.", [
+    Alert.alert(`Withdraw ${name}?`, `Everything they've played stays. They drop to the bottom of the board as WD. You can undo this.${uneven}`, [
       { text: "Cancel", style: "cancel", onPress: () => onDone(false) },
-      { text: "Withdraw (WD)", style: "destructive", onPress: matchChoice },
+      { text: "Withdraw (WD)", style: "destructive", onPress: next },
     ]);
   }
 }
@@ -116,3 +127,53 @@ function offerCountOneLess(tripId: string, profileId: string, fromRound: number,
   ]);
 }
 
+type Counting = { trip: SavedGolfTrip; values: Record<string, unknown>; basis: SetupBasis };
+
+/** Is this round (by number) a Counting Scores round? */
+function roundIsCounting(counting: Counting, round: number): boolean {
+  const slot = tripSchedule(counting.values, counting.basis).slots.find((s) => s.number === round);
+  const comp = slot ? (counting.values.compFormats as Record<string, RoundCompSettings> | undefined)?.[slot.key] : undefined;
+  return !!comp && isCountingScores(comp);
+}
+
+/** " Teams are now 6 v 5. …" when this withdrawal leaves the two teams uneven; "" otherwise (or with no teams). */
+export function unevenNote(counting: Counting, profileId: string): string {
+  const teams = counting.values.submittedTeams;
+  if (!Array.isArray(teams) || teams.length !== 2 || !teams.every((t) => Array.isArray(t))) return "";
+  const places = memberPlaceIds(counting.trip.members);
+  const out = new Set([...(counting.trip.withdrawals ?? []).map((w) => w.profileId), profileId]);
+  const sizes = (teams as number[][]).map((team) => team.filter((place) => { const id = places[place]; return !!id && !out.has(id); }).length);
+  if (sizes[0] === sizes[1]) return "";
+  return `\n\nTeams are now ${Math.max(...sizes)} v ${Math.min(...sizes)}. In the rounds still to play, one player sits out or there is one fewer match. Check Match Selection for those rounds.`;
+}
+
+/** Saves a change on the latest Trip Settings. True = saved. */
+async function saveSetup(tripId: string, build: (latest: Record<string, unknown>) => Record<string, unknown>): Promise<boolean> {
+  const path = `/api/golf-trips/${encodeURIComponent(tripId)}/setup`;
+  const latest = await apiRaw<{ values?: Record<string, unknown>; revision?: number }>(path);
+  if (!(latest.status === 200 && latest.body?.values && Number.isInteger(latest.body.revision))) return false;
+  const reply = await apiRaw<{ ok?: boolean; error?: string }>(path, { method: "PUT", body: { values: { ...latest.body.values, ...build(latest.body.values) }, revision: latest.body.revision, writeId: Crypto.randomUUID() } });
+  if (!(reply.status === 200 && reply.body?.ok)) { showToast(reply.body?.error || "Couldn't save that. Try again."); return false; }
+  return true;
+}
+
+/**
+ * The round being played is Counting Scores and the withdrawal left a team short (owner 2027-01-02): it can't post the
+ * scores the round counts, so the result can't be fair. The organizer must pick one (there is no "keep as is"):
+ * count one less for both teams this round (the round goes on), restart the round, or don't count it.
+ */
+function shortRoundChoice(tripId: string, profileId: string, round: number, counting: Counting, done: () => void) {
+  const places = memberPlaceIds(counting.trip.members);
+  const withdrawn = [...(counting.trip.withdrawals ?? []).map((w) => w.profileId), profileId];
+  const change = countOneLessPlan(counting.values, counting.basis, places, withdrawn, round).find((c) => c.round === round);
+  if (!change) return done(); // both teams can still post what the round counts: it just goes on
+  Alert.alert(`Round ${round}: a team is now short`, `A team now has ${change.to} players, but Round ${round} counts ${change.from} scores. Pick how the round stays fair:`, [
+    { text: `Count ${change.to} for both teams`, onPress: () => void saveSetup(tripId, (latest) => withCounts(latest, [change])).then(done) },
+    { text: `Restart Round ${round}`, style: "destructive", onPress: () => void (async () => {
+      const reply = await apiRaw<{ ok?: boolean; error?: string }>(`/api/golf-trips/${encodeURIComponent(tripId)}/scoring/round-control`, { method: "POST", body: { roundNumber: round, action: "restart" } });
+      if (!(reply.status >= 200 && reply.status < 300 && reply.body?.ok)) showToast(reply.body?.error || `Couldn't restart Round ${round}. Try again from its page in Trip Control.`);
+      done();
+    })() },
+    { text: `Don't count Round ${round}`, onPress: () => void saveSetup(tripId, (latest) => ({ compRounds: { ...((latest.compRounds as Record<string, boolean> | undefined) ?? {}), [change.slotKey]: false } })).then(done) },
+  ], { cancelable: false });
+}

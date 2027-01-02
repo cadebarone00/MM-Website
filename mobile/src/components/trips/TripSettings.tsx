@@ -2,6 +2,9 @@ import { GpsSettings, useGpsRounds } from "./TripGps.tsx";
 import { gpsSwitchValues } from "@/lib/platform/tripGpsRounds";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { useEffect, useRef, useState } from "react";
+import { MatchGroupsSheet, type GroupRound } from "./MatchGroupsSheet.tsx";
+import { matchDraftRounds } from "@/lib/platform/matchDraft";
+import { selectionSourceRounds } from "@/lib/platform/matchSelectionSetup";
 import { TeamDragArea, TeamDragScrollView } from "./TeamDrag.tsx";
 import { PREDICT_DISCLAIMER } from "@/lib/platform/predictBets";
 import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Switch, View } from "react-native";
@@ -43,7 +46,7 @@ import { TripScorecards } from "./TripScorecards.tsx";
 import { InviteFriends } from "~/components/InviteFriendsSheet.tsx";
 import { clearSeen, TIPS_SEEN_KEY } from "@/lib/platform/tripTour";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
-import { Competition, ScheduleCompetition, TripDetailsEditor, PlayerAmountSetting, Games, MatchSelection, PairsMatchups, Skins, TeamsEditor } from "./TripSetupEditors.tsx";
+import { Competition, ScheduleCompetition, TripDetailsEditor, PlayerAmountSetting, Games, PairsMatchups, Skins, TeamsEditor } from "./TripSetupEditors.tsx";
 import type { TripRoundScoring } from "@/lib/platform/tripScoring";
 import { askWithdraw, competitionBegun, withdrawInfo } from "~/lib/tripWithdraw.ts";
 import { TripAttesterSettings } from "./TripAttesterSettings.tsx";
@@ -105,6 +108,19 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [page, setPage] = useState<Page>(startPage && startPage !== "Competition" && startPage !== "Trip Control" ? startPage : "home");
+  // Settings → Competition → Match Selection (owner 2027-01-02): the Group Rounds slide-up, which rounds are picked
+  // together in one selection (press, hold and slide a round). Each round's own match selection is on its Matches tab in
+  // Trip Control. Pairs trips keep their matchups page.
+  const [groupingRounds, setGroupingRounds] = useState<GroupRound[] | null>(null);
+  const openGroupRounds = () => {
+    const accepted = trip.members.filter((m) => m.profileId && (m.role === "organizer" || m.invitationStatus === "accepted")).length;
+    let list: GroupRound[] = [];
+    try {
+      list = matchDraftRounds(setup.values, selectionSourceRounds(trip), accepted).map((r) => ({ key: r.key, number: r.number, course: r.course, date: r.date, box: r.box ?? null,
+        locked: !!(r.locked || (r as { live?: boolean }).live), format: r.format }));
+    } catch { list = []; }
+    setGroupingRounds(list);
+  };
   const organizer = viewer.isOrganizer;
   // Co-organizers have the same Trip Settings controls as the organizer (owner 2026-12-31 Competition, 2027-01-01
   // everything): only deleting or handing off the trip, adding / removing the co-organizer, and the edition name
@@ -305,7 +321,8 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
               <View style={styles.settingsGroup}>
                 {["Match Selection", "Team Selection", "Skins", "Predict"].map((name) => {
                   const pageName = name === "Team Selection" ? "Teams" : name;
-                  return <Pressable key={name} accessibilityRole="button" onPress={() => setPage(pageName as Page)}
+                  const pairs = (lct as { team?: string | null } | undefined)?.team === "Pairs";
+                  return <Pressable key={name} accessibilityRole="button" onPress={() => name === "Match Selection" && !pairs ? openGroupRounds() : setPage(pageName as Page)}
                     style={({ pressed }) => [styles.settingsGroupRow, pressed && { opacity: 0.72 }]}>
                     <Text style={styles.settingsGroupLabel}>{name}</Text>
                   </Pressable>;
@@ -322,7 +339,7 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
               <GlassBacking radius={radius.control} tint={glassGoldTint} />
               <Text style={styles.restoreGlassText}>Restore to default</Text>
             </Pressable>}
-            {runs && section === "Trip Control" && <TripScorecards viewer={{ profileId: viewer.profileId, isOrganizer: viewer.isOrganizer }} onChanged={onChanged} trip={trip} scoring={scoring ?? null} saveWith={setup.saveWith} saveProblem={setup.lastProblem} startKey={controlRound}
+            {runs && section === "Trip Control" && <TripScorecards viewer={{ profileId: viewer.profileId, isOrganizer: viewer.isOrganizer }} onChanged={onChanged} trip={trip} scoring={scoring ?? null} saveWith={setup.saveWith} saveProblem={setup.lastProblem} startKey={controlRound} onSetupChanged={() => void refreshSetup()}
               onOpenSelection={onOpenSelection} tripId={trip.trip.id} values={setup.values} basis={basis} members={trip.members}
               competitive={!!(lct && (lct.individual || lct.team))} />}
           </>}
@@ -334,10 +351,15 @@ export function TripSettings({ trip, draft, invite, viewer, setupValues, basis, 
           {page === "Teams" && <TeamsEditor {...editorProps} teamsArea={teamsArea} />}
           {page === "Skins" && <Skins {...editorProps} />}
           {/* Pairs (owner 2026-12-08): pair-vs-pair matchups set by the organizer or drawn at random. */}
+          {groupingRounds && <MatchGroupsSheet tripId={trip.trip.id} rounds={groupingRounds} onClose={() => { setGroupingRounds(null); void refreshSetup(); onChanged?.(); }} />}
           {page === "Match Selection" && (setup.values.localCompetitionType as { team?: string | null } | undefined)?.team === "Pairs"
             ? <PairsMatchups {...editorProps} />
-            : page === "Match Selection" && <MatchSelection {...editorProps} readOnly={!runs && !runsTrip} onOpenRoom={onOpenSelection ? setOpenRoom : undefined}
-              onReopened={() => { void refreshSetup(); onChanged?.(); }} />}
+            // Owner 2027-01-02: each round's match selection (Selection Room or Manual, its settings, Reopen Matches) is on
+            // that round's Matches tab in Trip Control; this page only groups rounds together.
+            : page === "Match Selection" && <View style={{ gap: 12 }}>
+              <Note text="Each round's match selection (Selection Room or Manual) is on that round's Matches tab in Trip Control. Here you pick which rounds are picked together." />
+              <SaveButton glass label="Group Rounds" onPress={openGroupRounds} />
+            </View>}
           {page === "Players" && <><PlayerAmountSetting values={setup.values} write={setup.write} trip={trip} readOnly={!runs} /><Players manage={runs} scoring={scoring} basis={basis} trip={trip} viewer={viewer} values={setup.values} writeMany={setup.writeMany} saveWith={setup.saveWith} onChanged={onChanged} onLeft={onLeft} invitePermission={runs ? { value: invitePermission, onChange: setInvitePermission } : undefined} /></>}
           {page === "Balata Live" && <BalataLiveSettings trip={trip} onChanged={onChanged} canEdit={runs} />}
           {page === "Notifications" && <Note text="Push notifications aren't in the new app yet. Trip news shows in the trip's Feed, and the current Balata app still sends reminders." />}

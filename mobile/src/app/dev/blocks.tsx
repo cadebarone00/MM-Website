@@ -34,7 +34,7 @@ import type { Place, PlaceCategory } from "@/lib/platform/venuePlaces";
 type GallerySection = "All" | "Screens" | "Components" | "States" | "Simulators" | "Notifications";
 const GalleryContext = createContext<GallerySection>("All");
 const screenSections = new Set(["App Skins", "Loading screen","Full-screen notifications", "Slide-up (85%)"]);
-const simulatorSections = new Set(["Account Creation simulator", "Profile Photo simulator","Friends simulator", "Live Activity designs", "Trip simulator", "Trip onboarding simulator", "Round Moments simulator", "Match Selection simulator", "Match Selection animation", "Trip player cards", "Profile top (bio + socials)", "Friends' live rounds", "Import Round simulator", "Play simulator", "Tourney scoring simulator", "GPS Scoring simulator", "Play: 2 Players", "Start Round page", "Join screen simulator", "Scorecard simulator", "Live round simulator", "Player live round simulator", "Play tab: during a round", "Play Tab Leaderboard Sim", "Testimonial ask"]);
+const simulatorSections = new Set(["Account Creation simulator", "Profile Photo simulator","Friends simulator", "Live Activity designs", "Trip simulator", "Maroon Masters scoring simulator", "Trip onboarding simulator", "Round Moments simulator", "Match Selection simulator", "Match Selection animation", "Trip player cards", "Profile top (bio + socials)", "Friends' live rounds", "Import Round simulator", "Play simulator", "Tourney scoring simulator", "GPS Scoring simulator", "Play: 2 Players", "Start Round page", "Join screen simulator", "Scorecard simulator", "Live round simulator", "Player live round simulator", "Play tab: during a round", "Play Tab Leaderboard Sim", "Testimonial ask"]);
 const stateSections = new Set(["Fixed-size slot (no jumping)", "Tab badge"]);
 
 /** Dev only (Profile → Building blocks): every shared piece in every state, to check on the phone (Step 0). */
@@ -96,6 +96,10 @@ export default function BuildingBlocks() {
           <Text style={styles.body}>The real trip page on a made-up trip: every tab, Golf Schedule, Trip Settings, Start round. Changes are pretend. Tap SIM (top right) for the controls.</Text>
           <Button label="Open Trip simulator" variant="dark" onPress={() => router.push("/dev/trip")} />
         </Section>
+        <Section title="Maroon Masters scoring simulator">
+          <Text style={styles.body}>Run a sample day from Trip Control through Start Round, scoring and submission. Tap SIM to switch between organizer and player.</Text>
+          <Button label="Open Maroon Masters scoring" variant="dark" onPress={() => router.push("/dev/trip-scoring")} />
+        </Section>
         <Section title="Trip onboarding simulator">
           <Text style={styles.body}>Every Create a Trip page, start to finish: name, place and dates, what's next, rounds, competition, flights, hotel, rental car, then Create Trip and the invite link. Type anything: nothing is saved and no trip is made. Tap SIM to jump to a page or start over.</Text>
           <Button label="Open Trip onboarding simulator" variant="dark" onPress={() => router.push("/dev/trip-onboarding")} />
@@ -121,7 +125,7 @@ export default function BuildingBlocks() {
           <Button label="Open Fairway Background" variant="dark" onPress={() => router.push("/dev/fairway-background")} />
         </Section>
         <Section title="Start Round page">
-          <Text style={styles.body}>The page every round starts from: Play, Trip, Tourney or League; stroke or match play; attesting on (who you're marking) or off. Tap SIM to switch.</Text>
+          <Text style={styles.body}>The page every round starts from: Play, Trip, Maroon Masters, Tourney or League; stroke or match play; attesting on (who you're marking) or off. Tap SIM to switch.</Text>
           <Button label="Open Start Round page" variant="dark" onPress={() => router.push("/dev/start-round")} />
         </Section>
         <Section title="Join screen simulator">

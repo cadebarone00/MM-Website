@@ -34,6 +34,18 @@ export interface Stats {
   /** The longest run of holes in a row, inside one card, each no worse than birdie, and how far under par it went.
    *  An eagle keeps it going (birdie, birdie, birdie, eagle, birdie = 5 holes, 6 under). */
   birdieStreak: { holes: number; underPar: number };
+  /** The longest run of holes in a row, inside one card (play order), each par or better. A blank hole ends it. */
+  parStreak: number;
+  /** The longest run of holes in a row, inside one card, with exactly one putt. A hole with no putts ends it. */
+  onePuttStreak: number;
+  /** One-round bests (owner 2027-01-02, live trip Stats). 18-hole numbers use real 18s only. */
+  bests: {
+    /** Highest total over real 18s (the low is `low18`). */ high18: number | null;
+    /** Lowest strokes on holes numbered 1-9 / 10-18 of an 18-hole card with all nine scored (by hole number). */ front9: number | null; back9: number | null;
+    /** Most Birdies or Better on one card. */ birdiesInRound: number | null;
+    /** Fewest putts on a real 18 with putts on every hole. */ fewestPutts: number | null;
+    /** Most fairways hit (center) / greens hit on one card. */ fairwaysInRound: number | null; greensInRound: number | null;
+  };
   putts: { holes: number; total: number;
     /** Putts per Green (PPG, owner 2026-12-30): putts divided by the greens played, which is every hole with putts in. */ perHole: number;
     onePutts: number; threePutts: number;
@@ -76,12 +88,18 @@ export function realEighteen(card: StatCard): boolean {
   return played.length === 18 && !played.every((h) => h.par === 3);
 }
 
+/** Whether a card counts: submitted (or in progress when asked), and no scored hole without a par. The one rule. */
+export function countable(card: StatCard, options: StatsOptions = {}): true | false | "no-pars" {
+  if (!card.submitted && !options.includeInProgress) return false;
+  return scored(card).some((h) => h.par === null) ? "no-pars" : true;
+}
+
 export function statsFor(cards: StatCard[], options: StatsOptions = {}): Stats {
   const leftOut: StatNote[] = [];
   const counted = cards.filter((card) => {
-    if (!card.submitted && !options.includeInProgress) return false;
-    if (scored(card).some((h) => h.par === null)) { leftOut.push({ card: card.id, who: card.who, hole: null, rule: "no-pars", detail: "the round has no pars" }); return false; }
-    return true;
+    const answer = countable(card, options);
+    if (answer === "no-pars") leftOut.push({ card: card.id, who: card.who, hole: null, rule: "no-pars", detail: "the round has no pars" });
+    return answer === true;
   });
   const holes = counted.flatMap((card) => scored(card) as Played[]);
   const eighteens = counted.filter(options.roundInProgress ? (card) => scored(card).length > 0 : realEighteen);
@@ -115,6 +133,31 @@ export function statsFor(cards: StatCard[], options: StatsOptions = {}): Stats {
     }
   }
 
+  /** The longest run inside one card of holes that pass `ok` (a blank hole never passes). */
+  const longestRun = (ok: (h: StatHole) => boolean) => {
+    let best = 0;
+    for (const card of counted) { let run = 0; for (const h of card.holes) { run = ok(h) ? run + 1 : 0; best = Math.max(best, run); } }
+    return best;
+  };
+  const parStreak = longestRun((h) => h.strokes !== null && h.par !== null && isParOrBetter(h.strokes - h.par));
+  const onePuttStreak = longestRun((h) => h.strokes !== null && h.putts === 1);
+  const most = (values: number[]) => values.length ? Math.max(...values) : null;
+  const least = (values: number[]) => values.length ? Math.min(...values) : null;
+  const nine = (from: number) => least(counted.flatMap((card) => {
+    if (card.size !== 18) return [];
+    const these = scored(card).filter((h) => h.n >= from && h.n < from + 9);
+    return these.length === 9 ? [sum(these.map((h) => h.strokes!))] : [];
+  }));
+  const withHoles = counted.filter((card) => scored(card).length > 0);
+  const bests = {
+    high18: most(totals),
+    front9: nine(1), back9: nine(10),
+    birdiesInRound: most(withHoles.map((card) => (scored(card) as Played[]).filter((h) => isBirdieOrBetter(h.strokes - h.par)).length)),
+    fewestPutts: least(carded.filter((card) => realEighteen(card) && scored(card).every((h) => h.putts !== null)).map((card) => sum(scored(card).map((h) => h.putts!)))),
+    fairwaysInRound: most(withHoles.filter((card) => card.holes.some((h) => h.fairway !== null)).map((card) => card.holes.filter((h) => h.strokes !== null && h.fairway === "center").length)),
+    greensInRound: most(withHoles.filter((card) => card.holes.some((h) => h.gir !== null)).map((card) => card.holes.filter((h) => h.strokes !== null && h.gir === true).length)),
+  };
+
   const putted = holes.filter((h) => h.putts !== null);
   const puttRounds = carded.filter((card) => scored(card).every((h) => h.putts !== null));
   const threePuttRounds = options.roundInProgress ? carded.filter((card) => card.holes.some((h) => h.putts !== null)) : puttRounds;
@@ -134,7 +177,7 @@ export function statsFor(cards: StatCard[], options: StatsOptions = {}): Stats {
     mix,
     birdiesOrBetter: holes.filter((h) => isBirdieOrBetter(h.strokes - h.par)).length,
     parOrBetter: holes.filter((h) => isParOrBetter(h.strokes - h.par)).length,
-    birdieStreak,
+    birdieStreak, parStreak, onePuttStreak, bests,
     putts: putted.length ? {
       holes: putted.length, total: sum(putted.map((h) => h.putts!)), perHole: sum(putted.map((h) => h.putts!)) / putted.length,
       onePutts: putted.filter((h) => h.putts === 1).length, threePutts: putted.filter((h) => h.putts! >= 3).length,

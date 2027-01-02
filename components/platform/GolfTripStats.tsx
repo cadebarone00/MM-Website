@@ -7,7 +7,11 @@ import { courseInsights, playerStats, type HoleStat, type PlayerStat, type Stret
 import styles from "./GolfTripStats.module.css";
 
 /** `rounds`: the trip's saved rounds, for the Course / Individual views. */
-export type TripStatsView = { players: (TripStatsRow & { name: string })[]; trip: TripStatsTotals | null; rounds?: TripRound[] };
+export type TripStatsView = { players: (TripStatsRow & { name: string })[]; trip: TripStatsTotals | null; rounds?: TripRound[];
+  /** The same, counting cards not submitted yet (owner 2027-01-02, live trip Stats). Stats screens show this when present. */
+  live?: { players: (TripStatsRow & { name: string })[]; trip: TripStatsTotals | null; rounds: TripRound[] } };
+/** What a Stats screen shows: the live set when there is one. */
+export const statsShown = (view: TripStatsView) => view.live ?? view;
 export type ScoreChangeLine = { name: string; edit: ScoreEdit };
 
 const show = (value: number | null, suffix = "") => value === null ? "—" : `${value}${suffix}`;
@@ -20,10 +24,12 @@ export const value = (unit: PlayerStat["unit"], n: number) => unit === "pct" ? `
  * 2026-10-15) — Course (courses ranked, standout holes and stretches) and Individual (best / worst player per stat, tap
  * for everyone) — and the organizer's changes to their own round, which everyone on the trip can see (decision 9).
  */
-export function GolfTripStats({ stats, changes = [] }: { stats: TripStatsView; changes?: ScoreChangeLine[] }) {
+export function GolfTripStats({ stats: given, changes = [] }: { stats: TripStatsView; changes?: ScoreChangeLine[] }) {
+  // Live trip Stats (owner 2027-01-02): the live set (cards not submitted yet too) when there is one.
+  const stats = statsShown(given);
   const [view, setView] = useState<"course" | "individual">("course");
   const [openPlayer, setOpenPlayer] = useState<string | null>(null);
-  if (!stats.trip) return <p className={styles.empty}>Trip stats show once the first card is submitted.</p>;
+  if (!stats.trip) return <p className={styles.empty}>Trip stats show once the first score is in.</p>;
   const names = new Map(stats.players.map((p) => [p.profileId, p.name]));
   const nameOf = (id: string) => names.get(id) ?? id;
   const rounds = stats.rounds ?? [];

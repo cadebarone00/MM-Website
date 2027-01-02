@@ -47,7 +47,7 @@ export function tvStatPairs(rounds: TripRound[], nameOf: (id: string) => string,
   const counts: Record<"birdieTotal" | "parTotal" | "doubleTotal" | "threePuttTotal", { name: string; value: number }[]> = { birdieTotal: [], parTotal: [], doubleTotal: [], threePuttTotal: [] };
   const puttsPerGreen: { name: string; value: number }[] = [];
   for (const [profileId, list] of byPlayer) {
-    const name = nameOf(profileId), stats = statsFor(list.map(statCard));
+    const name = nameOf(profileId), stats = statsFor(list.map(statCard), { includeInProgress: true });
     if (!stats.holes) continue;
     counts.birdieTotal.push({ name, value: stats.birdiesOrBetter });
     counts.parTotal.push({ name, value: stats.mix.pars });

@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { countOneLessPlan } from "@/lib/platform/countingOneLess";
+import { memberPlaceIds } from "@/lib/platform/predictFromSaved";
 import { settingsKeepFlow } from "@/lib/platform/tripFlow";
 import { oddsSettingsChanged } from "@/lib/platform/predictRefreshRules";
 import { refreshPredictOddsAfter } from "@/lib/platform/predictOddsServer";
@@ -51,8 +53,12 @@ async function savePUT(request: Request, { params }: { params: Promise<{ tripId:
   // The competition lock (Round Moments Step 5d): once a counting round is turned on, its type, teams, how it's won
   // and started rounds' formats can't change. Before golf_trip_round_moments.sql: nothing is turned on, nothing locks.
   const turned = await createSupabaseServiceRoleClient().from("golf_trip_rounds").select("round_number").eq("golf_trip_id", tripId).not("turned_on_at", "is", null);
+  // A withdrawal that left a team short (owner 2027-01-02): a started Counting Scores round may drop to the count both
+  // teams can still post ("count one less for both teams this round"), and only that.
+  const shortened = Object.fromEntries(countOneLessPlan((snapshot.values ?? {}) as Record<string, unknown>, snapshot.basis, memberPlaceIds(view.trip.members),
+    (view.trip.withdrawals ?? []).map((w) => w.profileId), 1).map((c) => [c.slotKey, c.to]));
   const compLocked = turned.error ? null : competitionLockError((snapshot.values ?? {}) as Record<string, unknown>, body.values, snapshot.basis,
-    ((turned.data ?? []) as { round_number: number }[]).map((r) => r.round_number));
+    ((turned.data ?? []) as { round_number: number }[]).map((r) => r.round_number), shortened);
   if (compLocked) return NextResponse.json({ error: compLocked, code: "locked" }, { status: 409 });
   const identityLocked = teamIdentityLockError((snapshot.values ?? {}) as Record<string, unknown>, body.values);
   if (identityLocked) return NextResponse.json({ error: identityLocked, code: "locked" }, { status: 409 });

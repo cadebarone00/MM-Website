@@ -97,7 +97,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
  * One comp's section (owner 2026-12-30): TEAM or INDIVIDUAL top left, "ROUND n/N" in the middle, the format top right,
  * then what's in it: "Matches not selected yet" or my match for the team comp; nothing more for the individual.
  */
-function Section({ section, onOpenMatch }: { section: GolfBoxSection; onOpenMatch?: (matchIndex: number) => void }) {
+export function Section({ section, onOpenMatch }: { section: GolfBoxSection; onOpenMatch?: (matchIndex: number) => void }) {
   const styles = useTripColors() === defaultColors ? defaultStyles : modStyles;
   const format = section.kind === "team" ? section.title : section.format;
   // Equal sides keep the round dead centre whatever the format's length; a long format wraps, never "...".

@@ -45,3 +45,35 @@ test("the trip has started once a group presses Start or a score is in", () => {
   assert.equal(tripStarted([{ ...round(1, []), groups: [group("2026-12-20T09:00")] }]), true);
   assert.equal(tripStarted([round(1, entries("a", [4]))]), true);
 });
+
+// Live trip Stats (owner 2027-01-02): a second, live set beside the submitted one.
+test("live rounds add unsubmitted cards with live: true", () => {
+  const members = [{ profileId: "a", name: "Ann" }, { profileId: "b", name: "Ben" }];
+  const view = liveTripStats("t", [round(1, [...entries("a", Array(18).fill(4)), ...entries("b", Array(7).fill(4))], ["b"])], members);
+  assert.deepEqual(view.rounds.map((r) => r.profileId), ["a"]);
+  const live = view.live.rounds;
+  assert.equal(live.find((r) => r.profileId === "a")!.live, undefined);
+  const ben = live.find((r) => r.profileId === "b")!;
+  assert.equal(ben.live, true);
+  assert.equal(ben.holes.length, 7);
+});
+
+test("liveTripStats keeps the submitted set unchanged", () => {
+  const members = [{ profileId: "a", name: "Ann" }, { profileId: "b", name: "Ben" }];
+  const view = liveTripStats("t", [round(1, [...entries("a", Array(18).fill(4)), ...entries("b", Array(18).fill(3))], ["b"])], members);
+  assert.equal(view.players.find((p) => p.name === "Ben")!.rounds, 0);
+  assert.equal(view.rounds.some((r) => r.profileId === "b"), false);
+  assert.equal(view.live.players.find((p) => p.name === "Ben")!.scoringAvg, 54);
+});
+
+test("live rounds skip a round with no pars", () => {
+  const members = [{ profileId: "b", name: "Ben" }];
+  const noPars = { ...round(1, entries("b", Array(5).fill(4)), ["b"]), pars: { pars: [], source: "library", courseRef: null, courseName: "Pines" } as never };
+  assert.equal(liveTripStats("t", [noPars], members).live.players[0].rounds, 0);
+});
+
+test("live rounds carry the group's start hole (shotgun)", () => {
+  const r = round(1, entries("a", Array(18).fill(4)), ["a"]);
+  r.groups[0] = { ...r.groups[0], startHole: 10 } as never;
+  assert.equal(liveTripStats("t", [r], [{ profileId: "a", name: "Ann" }]).live.rounds[0].startHole, 10);
+});

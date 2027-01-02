@@ -96,7 +96,9 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
   const live = await readLiveTripScoring(view.trip, view.viewer.profileId, await tripToday(tripId), "").catch(() => null);
   const golf = tripGolfView(view.trip, values, live, view.viewer.profileId);
   const profiles = await loadPredictProfiles(view.trip, tripId);
-  const saved = savedTripMatchesByName(values, snapshot.basis, view.trip.members, startedRounds(view.trip.rounds));
+  // Withdrawals (owner 2027-01-02): a withdrawal takes that player out of the math from the round they withdrew in.
+  const withdrawals = view.trip.withdrawals ?? [];
+  const saved = savedTripMatchesByName(values, snapshot.basis, view.trip.members, startedRounds(view.trip.rounds), withdrawals);
   const strokes = savedTeamStrokes(values, snapshot.basis, view.trip.members); // team wins by strokes (owner 2026-12-10)
   // Each round's golf day (owner 2026-12-08: Day bets), from the schedule: the slot key is "<day index>-<slot>".
   const days = [...tripSchedule(values, snapshot.basis).slots].sort((x, y) => x.number - y.number).map((slot) => Number(slot.key.split("-")[0]));
@@ -104,8 +106,11 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
   // (a score, a round, a player, a pairing) or the model did; otherwise the saved odds are used as they are.
   // "Is the round finished?" is lib/platform/roundState's answer (owner 2026-12-30, one truth): a round's bets are decided only once its
   // cards are submitted, not when the last hole is typed in. (A round finished with holes missing still stays open: roundsDone.)
-  // If it can't be read, Predict's own count of the holes stands in for this run.
+  // If it can't be read, nothing is worked out this time (owner 2027-01-01): the saved odds stay until the next look.
+  // It used to fall back to the holes alone, and a match decided on the course then paid before the organizer ended
+  // the round (found by the full-trip rehearsal, Round 7: one pick paid early while a read had failed).
   const finished = await loadRoundsFinished(view.trip, snapshot).catch(() => null);
+  if (!finished) return "failed: couldn't read which rounds are ended; the saved odds stay until the next look";
   // The trip-long bets pay on the organizer's End Trip Comp (owner 2026-12-31), on a trip with a competition that ends
   // on or after the day that rule came in. Older trips and trips with no competition end with their last round, as before.
   const waitsForComp = tripHasCompetition(view.trip.trip.includes_tournament, values) && view.trip.trip.end_date >= "2026-12-31";
@@ -114,6 +119,8 @@ export async function refreshPredictOdds(tripId: string, load: () => Promise<Gol
   const onLadder = view.trip.trip.end_date >= "2027-01-01";
   const setup = { ...tripSetupFromPreview(golf.match, golf.structure, {}, profiles, saved, days, strokes), ...(finished ? { finished } : {}),
     ...(finished && waitsForComp ? { tripFinal: values.compEnded === true } : {}),
+    // Predict's players are named by their trip name; a round number here is the round's index there.
+    ...(withdrawals.length ? { withdrawn: Object.fromEntries(withdrawals.map((w) => [w.name, w.round - 1])) } : {}),
     ...(finished && onLadder ? { daysFinal: Object.fromEntries([...new Set(days)].map((day) => [day, dayMarks(values).ended[String(day)] === true])) } : {}) };
   const kept = await loadOddsSnapshot(tripId);
   // Odds from before lists had a fixed order: tie every open bet to who it's on now, before those odds are replaced

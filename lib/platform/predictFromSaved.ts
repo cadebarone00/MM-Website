@@ -3,7 +3,7 @@ import { roundCountsForHandicap, type TeamStrokesSetup, type TripLive, type Trip
 import { predictTeamStrokes } from "./teamWin";
 import { countOf, defaultRoundComp, isCountingScores, playersPerSide, type RoundCompSettings } from "./roundCompetition";
 import { selectionTeamsFrom } from "./matchSelectionSetup";
-import type { SavedGolfTrip } from "./golfTripCreate";
+import type { SavedGolfTrip, TripWithdrawal } from "./golfTripCreate";
 import type { TripSetupSnapshot } from "./savedTripSetup";
 import type { TripRoundScoring } from "./tripScoring";
 import { tripRoundMatches } from "./tripRoundMatches";
@@ -117,7 +117,10 @@ export function tripSetupFromSaved(input: SavedTripPredictInput): TripSetup | nu
  * competition or played as stroke play have none.
  */
 export function savedTripMatchesByName(values: Record<string, unknown>, basis: TripSetupSnapshot["basis"], members: SavedGolfTrip["members"],
-  /** Rounds being played (startedRounds): their matches count as signed off. */ started: ReadonlySet<number> = new Set()): Record<number, TripMatch[]> {
+  /** Rounds being played (startedRounds): their matches count as signed off. */ started: ReadonlySet<number> = new Set(),
+  /** Withdrawn players (owner 2027-01-02: a withdrawal takes that player out of the math). In the round they withdrew in,
+   *  their match is Forfeit (the other side wins it) or Nullify (it is gone); from then on they are in no pairing. */
+  withdrawals: readonly Pick<TripWithdrawal, "profileId" | "round" | "match">[] = []): Record<number, TripMatch[]> {
   // Only a 2-team competition has team bets: Pairs / 3-Ball / 4-Ball matchups aren't Team 1 v Team 2 (owner 2026-12-08:
   // Predict stays off for Pairs for now).
   const teamType = (values.localCompetitionType as { team?: string | null } | undefined)?.team;
@@ -135,12 +138,20 @@ export function savedTripMatchesByName(values: Record<string, unknown>, basis: T
     const how = { points: comp.pointsPerMatch > 0 ? comp.pointsPerMatch : 1, nassau: !!comp.nassau, ...(comp.nassauPoints ? { nassauPoints: comp.nassauPoints } : {}), net: comp.scoring !== "Gross", format: comp.format };
     // Not signed off yet (owner 2026-12-31): no matches here, so every player is in the `open` entry below.
     const real = matchesSignedOff(values, slot.key, slot.number, started) ? tripRoundMatches(values, basis, slot.number, placeIds) : [];
-    const matches: TripMatch[] = real.map((m) => ({ left: m.a.map(name), right: m.b.map(name), ...how }));
+    // A player out from this round on: their match this round is forfeited or taken out; they are in no later pairing.
+    const gone = (id: string) => withdrawals.some((w) => w.profileId === id && w.round <= slot.number);
+    const matches: TripMatch[] = real.flatMap((m): TripMatch[] => {
+      const wd = withdrawals.find((w) => w.round === slot.number && w.match && (m.a.includes(w.profileId) || m.b.includes(w.profileId)));
+      if (wd?.match === "nullify") return [];
+      const match: TripMatch = { left: m.a.map(name), right: m.b.map(name), ...how };
+      return [wd?.match === "forfeit" ? { ...match, fixed: m.a.includes(wd.profileId) ? "right" : "left" } : match];
+    });
     // Everyone on a team without a pairing yet, as one `open` entry after the real matches (paired at random by the model).
-    const open = teams && !isCountingScores(comp) ? unpairedOf(comp, teams.rosters, real.flatMap((m) => [m.a, m.b])) : null;
+    const rosters = teams ? teams.rosters.map((team) => team.filter((id) => !gone(id))) as typeof teams.rosters : null;
+    const open = teams && rosters && !isCountingScores(comp) ? unpairedOf(comp, rosters, real.flatMap((m) => [m.a, m.b])) : null;
     if (open) matches.push({ left: open.left.map(name), right: open.right.map(name), ...how, open: open.open });
     // Counting Scores (owner 2026-12-08): both teams play the whole round; the model adds up each team's best Count.
-    if (teams && isCountingScores(comp)) matches.push({ left: teams.rosters[0].map(name), right: teams.rosters[1].map(name), ...how, points: 1, counting: countOf(comp) });
+    if (teams && rosters && isCountingScores(comp)) matches.push({ left: rosters[0].map(name), right: rosters[1].map(name), ...how, points: 1, counting: countOf(comp) });
     if (matches.length) out[slot.number] = matches;
   }
   return out;

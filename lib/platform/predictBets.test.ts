@@ -542,3 +542,56 @@ test("on the ladder a Day bet pays on the organizer's End Day, not when the day'
   const roundBets = priceTrip({ ...trip, daysFinal: { 0: false } }, 200, 1).filter((m) => "round" in m && m.round === 0 && m.kind === "outcomes");
   assert.ok(roundBets.length > 0 && roundBets.every((m) => m.done));
 });
+
+// Owner 2027-01-02: a withdrawal takes that player out of the math. Di withdraws at the turn of Round 2 and the organizer
+// picks Forfeit, so Maroon wins that match. Every card is in (Di's has 9 holes) and the organizer ended both rounds.
+test("a withdrawal: Team Winner still pays, picks on the withdrawn player give the coins back, everyone else's pay", async () => {
+  const { roundsDone, outOfRounds } = await import("./predictBets");
+  const card = (over: number) => PAR.map((p) => p + over);
+  const nine = (over: number) => PAR.map((p, h) => (h < 9 ? p + over : null));
+  const withdrawal: TripSetup = {
+    ...teamTrip,
+    rounds: [teamTrip.rounds[0], { ...teamTrip.rounds[1], matches: [{ ...teamTrip.rounds[1].matches[0], fixed: "left" }] }],
+    live: { holes: { a: [card(0), card(0)], b: [card(1), card(1)], c: [card(2), card(2)], d: [card(3), nine(3)] } },
+    currentRound: 1, finished: [true, true], tripFinal: true, withdrawn: { d: 1 },
+  };
+  assert.deepEqual(outOfRounds(withdrawal).map((row) => row.join()), ["false,false", "false,false", "false,false", "false,true"]);
+  assert.deepEqual(roundsDone(withdrawal), [true, true], "the rounds don't wait for the withdrawn player's holes");
+  const markets = priceTrip(withdrawal, 200, 1);
+  const team = markets.find((m) => m.bet === "teamWinner" && !m.span)!;
+  assert.ok(team.done, "Team Winner is decided");
+  assert.equal(team.kind === "outcomes" && team.outcomes.find((o) => o.id === "team0")!.chance, 1, "Maroon won both Round 1 matches and the forfeit");
+  const winner = markets.find((m) => m.bet === "individualWinner" && !m.span && !m.variant)!;
+  assert.ok(winner.done && winner.kind === "outcomes");
+  const chance = (id: string) => (winner.kind === "outcomes" ? winner.outcomes.find((o) => o.id === id)!.chance : -1);
+  assert.equal(chance("d"), 0.5, "a pick on the withdrawn player gives the coins back");
+  assert.equal(chance("a"), 1, "the real leader wins");
+  assert.equal(chance("b"), 0); assert.equal(chance("c"), 0);
+  // Round 1's own bets: Di played all of it, so Di is in it like everyone else.
+  const low1 = markets.find((m) => m.bet === "lowRoundToday" && m.kind === "outcomes" && m.round === 0)!;
+  assert.equal(low1.kind === "outcomes" && low1.outcomes.find((o) => o.id === "d")!.chance, 0);
+  // Round 2's: Di is out of it.
+  const low2 = markets.find((m) => m.bet === "lowRoundToday" && m.kind === "outcomes" && m.round === 1)!;
+  assert.equal(low2.kind === "outcomes" && low2.outcomes.find((o) => o.id === "d")!.chance, 0.5);
+  // Di's own Round 2 score line gives the coins back; Ace's stays a real line.
+  const score2 = markets.find((m) => m.bet === "roundScore" && m.kind === "playerLines" && m.round === 1 && !m.variant)!;
+  assert.ok(score2.kind === "playerLines");
+  assert.equal(score2.rows.find((r) => r.id === "d")!.over, 0.5);
+  assert.ok(score2.rows.find((r) => r.id === "a")!.over === 0 || score2.rows.find((r) => r.id === "a")!.over === 1);
+  // Nothing anywhere is NaN (it would break the odds every phone downloads).
+  const bad: string[] = [];
+  const walk = (x: unknown, path: string) => { if (typeof x === "number" && !Number.isFinite(x)) bad.push(path); else if (x && typeof x === "object") for (const [k, v] of Object.entries(x)) walk(v, `${path}.${k}`); };
+  markets.forEach((m, i) => walk(m, `${m.bet}[${i}]`));
+  assert.deepEqual(bad, [], "no number is NaN or infinite (it would break the odds every phone downloads)");
+});
+
+test("a withdrawal before the organizer ends the round: it stays open for everyone still playing", async () => {
+  const { roundsDone } = await import("./predictBets");
+  const card = (over: number) => PAR.map((p) => p + over);
+  const half = (over: number) => PAR.map((p, h) => (h < 9 ? p + over : null));
+  const playing: TripSetup = { ...teamTrip, live: { holes: { a: [card(0), half(0)], b: [card(1), half(1)], c: [card(2), half(2)], d: [card(3), half(3)] } },
+    currentRound: 1, finished: [true, false], withdrawn: { d: 1 } };
+  assert.deepEqual(roundsDone(playing), [true, false], "Round 2 waits for the players still in it");
+  const low2 = priceTrip(playing, 200, 1).find((m) => m.bet === "lowRoundToday" && m.kind === "outcomes" && m.round === 1)!;
+  assert.equal(low2.kind === "outcomes" && low2.outcomes.find((o) => o.id === "d")!.chance, 0, "the withdrawn player can't win it (0% while open)");
+});

@@ -48,6 +48,9 @@ import { GlassSegments } from "./GlassSegments.tsx";
 import { SearchBar } from "~/components/Search.tsx";
 import { AddDateTime, ClearDateTime } from "~/components/AddDateTime.tsx";
 import { showToast } from "~/components/Toast.tsx";
+import { Button } from "~/components/Button.tsx";
+import { tripRoundMatches } from "@/lib/platform/tripRoundMatches";
+import { memberPlaceIds } from "@/lib/platform/predictFromSaved";
 
 type Write = (field: string, value: unknown) => Promise<boolean> | void;
 type Props = { values: Record<string, unknown>; write: Write; basis: SetupBasis; trip: SavedGolfTrip; readOnly: boolean;
@@ -833,6 +836,119 @@ export function MatchSelection({ values, write, saveWith, basis, readOnly, scori
         onClose={() => setEditing(null)} onSave={commit} />}
     </Modal>
   </>;
+}
+
+/**
+ * One round's match selection, on its Matches tab in Trip Settings → Trip Control (owner 2027-01-02,
+ * docs/superpowers/specs/2027-01-02-timeline-and-round-matches-design.md). Golf context:
+ * - Selection Room: the captains pick the matches in the Selection Room (the room runs it all, as before). The match
+ *   boxes show who is in them; tapping one says so. Quick links: Open Selection Room, Group Rounds, and the room's own
+ *   settings (day and time, pick type, who puts forward first, timers).
+ * - Manual: the organizer places the players; tapping a match box opens the room to place them.
+ * Rounds grouped into one selection share it: changing Selection Room / Manual here changes it for the whole group
+ * (asked first). A selection that has started keeps its method until it is Reset in the room.
+ * Reopen Matches (a confirmed selection, no round played yet) is here too.
+ */
+export function RoundMatchSelection({ roundKey, values, write, saveWith, basis, readOnly, scoring, trip, onOpenRoom, onGroupRounds, onReopened, members }: Props & {
+  roundKey: string; onOpenRoom?: (roundKey: string) => void; onGroupRounds?: () => void; onReopened?: () => void;
+  /** The trip's members, for the players' names in the match boxes. */ members: SavedGolfTrip["members"] }) {
+  const colors = useTripColors();
+  const styles = colors === defaultColors ? defaultStyles : modStyles;
+  const view = tripSchedule(values, basis);
+  const slot = view.slots.find((s) => s.key === roundKey) ?? null;
+  const completed = Array.isArray(values.completedMatchDrafts) ? values.completedMatchDrafts as string[] : [];
+  const boxes = savedBoxes(values) ?? boxesFromLegacy(values, view.slots.map((s) => s.key));
+  const started = startedBoxes(values);
+  const box = boxes.find((b) => b.rounds.includes(roundKey)) ?? null;
+  const method: BoxMethod = box?.method ?? "Match Draft";
+  const names = Array.isArray(values.teamNames) ? values.teamNames as string[] : [];
+  const teamLabel = (t: 0 | 1) => names[t]?.trim() || `Team ${teamLetter(t)}`;
+  const [editing, setEditing] = useState<MatchSelectionBox | null>(null);
+  const [reopening, setReopening] = useState(false);
+  if (!slot) return <Text style={styles.muted}>This round isn't on the Golf Schedule.</Text>;
+  const closed = completed.includes(roundKey) || locksOf(slot, values, scoring).round;
+  const isStarted = !!box && !!started[box.id];
+  const fresh: MatchSelectionBox = { id: defaultBoxId(roundKey), method: "Match Draft", draftType: "Response", firstTeam: 0, rounds: [roundKey], date: "", time: "", putForwardMinutes: 3 };
+  const numbers = (b: MatchSelectionBox | null) => (b?.rounds ?? [roundKey]).flatMap((key) => { const s = view.slots.find((x) => x.key === key); return s ? [s.number] : []; }).sort((a, b) => a - b);
+  const together = numbers(box);
+  const saveBoxes = (change: (list: MatchSelectionBox[]) => MatchSelectionBox[]): Promise<boolean> => saveWith
+    ? saveWith((latest) => ({ matchSelectionBoxes: change(savedBoxes(latest) ?? boxesFromLegacy(latest, view.slots.map((s) => s.key))) }))
+    : Promise.resolve(write("matchSelectionBoxes", change(boxes))).then((ok) => ok !== false);
+  const pickMethod = (next: BoxMethod) => {
+    if (next === method) return;
+    if (isStarted) { showToast("This selection has started. Reset it in the Selection Room to change it."); return; }
+    const save = () => void saveBoxes((list) => putBox(list, { ...(box ?? fresh), method: next }));
+    if (together.length > 1) Alert.alert(`Change Rounds ${together.slice(0, -1).join(", ")} and ${together[together.length - 1]}?`,
+      `These rounds are picked together in one selection, so all of them become ${METHOD_LABEL[next]}.`,
+      [{ text: "Cancel", style: "cancel" }, { text: `Make Them ${METHOD_LABEL[next]}`, onPress: save }]);
+    else save();
+  };
+  const canReopen = !readOnly && trip.trip.id !== DRAFT_TRIP_ID && isStarted && !!box
+    && box.rounds.every((key) => { const s = view.slots.find((x) => x.key === key); return completed.includes(key) && !!s && !locksOf(s, values, scoring).round; });
+  const reopen = async () => {
+    if (!box) return;
+    setReopening(true);
+    const reply = await apiRaw<{ ok?: boolean; returned?: number; error?: string }>(`/api/golf-trips/${encodeURIComponent(trip.trip.id)}/match-selection/box`, { method: "POST", body: { box: box.id, action: "reopen" } });
+    setReopening(false);
+    if (!(reply.status >= 200 && reply.status < 300 && reply.body?.ok)) {
+      Alert.alert("Couldn't reopen the matches", reply.status === 0 ? "You're offline. Nothing changed." : reply.body?.error || "Try again.");
+      return;
+    }
+    onReopened?.();
+    const returned = reply.body.returned ?? 0;
+    const picks = returned === 0 ? "No Predict picks were on these matches." : returned === 1 ? "1 Predict pick was returned." : `${returned} Predict picks were returned.`;
+    Alert.alert("Matches reopened", `${picks} Move players in the Selection Room, then confirm the matches again.`,
+      [...(onOpenRoom ? [{ text: "Open Selection Room", onPress: () => onOpenRoom(roundKey) }] : []), { text: "Done", style: "cancel" as const }]);
+  };
+  const askReopen = () => Alert.alert(`Reopen Round ${slot.number}'s matches?`,
+    "Players can be moved again, and the matches must be confirmed again. Any Predict picks taken on these matches will be returned.",
+    [{ text: "Cancel", style: "cancel" }, { text: "Reopen Matches", style: "destructive", onPress: () => void reopen() }]);
+
+  let matches: ReturnType<typeof tripRoundMatches> = [];
+  try { matches = tripRoundMatches(values, basis, slot.number, memberPlaceIds(members), true); } catch { matches = []; }
+  const nameOf = (id: string) => members.find((m) => m.profileId === id)?.displayName ?? "A player";
+  const tapBox = () => {
+    if (method === "Manual") { if (closed) showToast("This round's matches are set."); else onOpenRoom?.(roundKey); return; }
+    showToast("This round's matches are picked in the Selection Room. Open it to see or change them.");
+  };
+  return <View style={{ gap: 12 }}>
+    <PickList boxes title="Match Selection" disabled={readOnly || closed} value={method === "Manual" ? "Manual" : "Match Draft"}
+      items={[["Match Draft", "Selection Room"], ["Manual", "Manual"]]} onPick={(next) => pickMethod(next as BoxMethod)} />
+    {together.length > 1 && <Text style={styles.muted}>Picked together with Rounds {together.filter((n) => n !== slot.number).join(", ")}.</Text>}
+    {method !== "Manual" && !readOnly && <View style={{ gap: 8 }}>
+      {onOpenRoom && <Button label="Open Selection Room" variant="glass" onPress={() => onOpenRoom(roundKey)} />}
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        {onGroupRounds && <View style={{ flex: 1 }}><Button label="Group Rounds" variant="glass" onPress={onGroupRounds} /></View>}
+        <View style={{ flex: 1 }}><Button label="Selection Room Settings" variant="glass" disabled={closed} onPress={() => setEditing(box ?? fresh)} /></View>
+      </View>
+    </View>}
+    {matches.length ? matches.map((m) => <Pressable key={m.index} accessibilityRole="button" accessibilityLabel={`Match ${m.index + 1}`} onPress={tapBox}
+      style={({ pressed }) => [styles.item, pressed && { opacity: 0.8 }]}>
+      <Text style={styles.itemTitle}>Match {m.index + 1}</Text>
+      <Text style={styles.value}>{m.a.map(nameOf).join(" & ")}</Text>
+      <Text style={styles.muted}>vs</Text>
+      <Text style={styles.value}>{m.b.map(nameOf).join(" & ")}</Text>
+    </Pressable>)
+      : <Pressable accessibilityRole="button" onPress={tapBox} style={({ pressed }) => [styles.item, pressed && { opacity: 0.8 }]}>
+        <Text style={styles.muted}>{method === "Manual" ? "No matches set yet. Tap to place the players." : "No matches set yet. The captains pick them in the Selection Room."}</Text>
+      </Pressable>}
+    {canReopen && <Small label={reopening ? "Reopening…" : "Reopen Matches"} onPress={() => { if (!reopening) askReopen(); }} />}
+    <Modal visible={!!editing} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setEditing(null)}>
+      {editing && <BoxSheet box={editing} isNew={!box} started={isStarted} teamLabel={teamLabel}
+        onClose={() => setEditing(null)} onSave={(next) => { setEditing(null); void saveBoxes((list) => putBox(list, next)); }} />}
+    </Modal>
+  </View>;
+}
+
+/** A Counting Scores round's tee groups (owner 2026-12-16): how they are set. On the round's Comp tab (owner 2027-01-02). */
+export function RoundGroupPairing({ roundKey, values, write, saveWith, disabled }: { roundKey: string; values: Record<string, unknown>; write: Write; disabled: boolean;
+  saveWith?: (build: (latest: Record<string, unknown>) => Record<string, unknown> | null) => Promise<boolean> }) {
+  const boxes = savedBoxes(values) ?? [];
+  const started = startedBoxes(values);
+  const boxId = boxes.find((b) => b.rounds.includes(roundKey))?.id ?? defaultBoxId(roundKey);
+  const save = (mode: GroupMode) => void (saveWith ? saveWith((latest) => ({ roundGroups: { ...((latest.roundGroups as Record<string, string> | undefined) ?? {}), [roundKey]: mode } }))
+    : write("roundGroups", { ...((values.roundGroups as Record<string, string> | undefined) ?? {}), [roundKey]: mode }));
+  return <PickList boxes title="Groups" disabled={disabled || !!started[boxId]} value={groupModeOf(values, roundKey)} items={GROUP_MODES.map((mode) => [mode, mode] as const)} onPick={(mode) => save(mode as GroupMode)} />;
 }
 
 /**

@@ -37,6 +37,11 @@ import type { ScheduleRound } from "./TripGolfSchedule.tsx";
 import { gpsRoundOn, gpsRoundValues } from "@/lib/platform/tripGpsRounds";
 import { useGpsRounds } from "./TripGps.tsx";
 import { askWithdraw, isWithdrawn } from "~/lib/tripWithdraw.ts";
+import { RoundGroupPairing, RoundMatchSelection } from "./TripSetupEditors.tsx";
+import { MatchGroupsSheet } from "./MatchGroupsSheet.tsx";
+import { matchDraftRounds } from "@/lib/platform/matchDraft";
+import { selectionSourceRounds } from "@/lib/platform/matchSelectionSetup";
+import { defaultRoundComp, isCountingScores, type RoundCompSettings } from "@/lib/platform/roundCompetition";
 
 /**
  * Trip Settings → Trip Control (owner 2026-12-31; it was "Scorecards", project_specs.md "Trip Settings — General ·
@@ -53,7 +58,8 @@ import { askWithdraw, isWithdrawn } from "~/lib/tripWithdraw.ts";
 type Member = SavedGolfTrip["members"][number];
 type Edited = { golferProfileId: string; hole: number };
 
-export function TripScorecards({ tripId, values, basis, members, competitive, onChanged, trip, scoring, saveWith, saveProblem, onOpenSelection, startKey = null, viewer }: {
+export function TripScorecards({ tripId, values, basis, members, competitive, onChanged, trip, scoring, saveWith, saveProblem, onOpenSelection, startKey = null, viewer, onSetupChanged }: {
+  /** The trip's settings were saved somewhere else (Group Rounds, Reopen Matches): read them again. */ onSetupChanged?: () => void;
   tripId: string; values: Record<string, unknown>; basis: SetupBasis; members: Member[]; competitive: boolean;
   /** The trip and today's round, for a round's own page (its Tee Times and Comp tabs are the round editor itself). */
   trip: SavedGolfTrip; scoring: TripRoundScoring | null;
@@ -87,8 +93,9 @@ export function TripScorecards({ tripId, values, basis, members, competitive, on
     if (problem) setNote(problem);
     after();
   };
-  /** A step's button press: do it when the server allows it, else say what has to happen first. */
-  const press = (step: Step, go: () => void) => { if (busy) return; if (step.allowed) go(); else if (step.why) showToast(step.why); };
+  /** A step's button press: do it when the server allows it, else say what has to happen first. `before` = what comes
+   *  first when the server gives no reason (a step that isn't its turn yet: the whole timeline shows, owner 2027-01-02). */
+  const press = (step: Step, go: () => void, before?: string) => { if (busy) return; if (step.allowed) go(); else { const why = step.why ?? before; if (why) showToast(why); } };
   const confirm = (title: string, message: string, label: string, go: () => void) => Alert.alert(title, message, [{ text: "Cancel", style: "cancel" }, { text: label, onPress: go }]);
   const startComp = () => confirm("Start Trip Comp?", START_COMP_WARNING, "Start Trip Comp", () => void run("comp", () => tripCompAction(tripId, "start")));
   // End Trip Comp, and a tie (owner 2027-01-02): with the Manual tie breaker the server asks who won when it's level; the
@@ -169,12 +176,14 @@ export function TripScorecards({ tripId, values, basis, members, competitive, on
     {!flow ? <Text style={styles.muted}>{rounds.length ? "Loading the trip's timeline…" : "No rounds yet. Add them in the trip's ☰ menu → Golf Schedule."}</Text> : <View style={styles.timeline}>
       {/* The timeline (owner 2027-01-01), top to bottom: it ladders. Each step waits for the one above it; a step that
           isn't ready is grey and a tap says what to press first. */}
-      {flow.comp.has && shown(flow.comp.start) && <FlowButton label="Start Trip Comp" step={flow.comp.start} busy={busy === "comp"} onPress={() => press(flow.comp.start, startComp)} />}
+      {/* The whole timeline (owner 2027-01-02): every step shows, in order. One that isn't its turn yet is grey, and a tap
+          says what comes first. Done steps say so. */}
+      {flow.comp.has && !flow.comp.started && <FlowButton label="Start Trip Comp" step={flow.comp.start} busy={busy === "comp"} onPress={() => press(flow.comp.start, startComp)} />}
       {!flow.days.length && <Text style={styles.muted}>No rounds yet. Add them in the trip's ☰ menu → Golf Schedule.</Text>}
       {flow.days.map((day) => <View key={day.key} style={styles.day}>
         <Text style={styles.dayTitle} accessibilityRole="header">{dayTitle(day.date)}</Text>
         <View style={styles.dayLine} />
-        {shown(day.start) && <FlowButton label={`Start Day ${day.number}`} step={day.start} busy={busy === `day${day.key}`} onPress={() => press(day.start, () => askStartDay(day))} />}
+        {!day.started && <FlowButton label={`Start Day ${day.number}`} step={day.start} busy={busy === `day${day.key}`} onPress={() => press(day.start, () => askStartDay(day), flow.comp.has && !flow.comp.started ? "Start the Trip Comp first." : `End Day ${day.number - 1} first.`)} />}
         <View style={styles.roundGroup}>
           {day.rounds.map((round) => {
             const sheet = rounds.find((r) => r.number === round.number) ?? null;
@@ -200,13 +209,13 @@ export function TripScorecards({ tripId, values, basis, members, competitive, on
             </Pressable>;
           })}
         </View>
-        {shown(day.end) && <FlowButton label={`End Day ${day.number}`} step={day.end} busy={busy === `day${day.key}`} onPress={() => press(day.end, () => askEndDay(day))} />}
+        {!day.ended && <FlowButton label={`End Day ${day.number}`} step={day.end} busy={busy === `day${day.key}`} onPress={() => press(day.end, () => askEndDay(day), !day.started ? `Start Day ${day.number} first.` : `End every round on Day ${day.number} first.`)} />}
         {day.ended && <View style={styles.endedRow}>
           <Text style={styles.muted}>Day {day.number} is ended.</Text>
           {shown(day.reopen) && <Pressable accessibilityRole="button" onPress={() => press(day.reopen, () => void run(`day${day.key}`, () => tripDayAction(tripId, "reopenDay", day.key)))} hitSlop={8}><Text style={[styles.back, !day.reopen.allowed && { opacity: 0.5 }]}>Reopen Day {day.number}</Text></Pressable>}
         </View>}
       </View>)}
-      {flow.comp.has && shown(flow.comp.end) && <FlowButton label="End Trip Comp" step={flow.comp.end} busy={busy === "comp"} onPress={() => press(flow.comp.end, endComp)} />}
+      {flow.comp.has && !flow.comp.ended && <FlowButton label="End Trip Comp" step={flow.comp.end} busy={busy === "comp"} onPress={() => press(flow.comp.end, endComp, !flow.comp.started ? "Start the Trip Comp first." : "End every day first, then end the trip competition.")} />}
       {flow.comp.has && flow.comp.ended && <View style={styles.endedRow}>
         <Text style={styles.muted}>The trip competition is ended.</Text>
         {shown(flow.comp.reopen) && <Pressable accessibilityRole="button" onPress={() => press(flow.comp.reopen, reopenComp)} hitSlop={8}><Text style={[styles.back, !flow.comp.reopen.allowed && { opacity: 0.5 }]}>Reopen Trip Comp</Text></Pressable>}
@@ -217,7 +226,7 @@ export function TripScorecards({ tripId, values, basis, members, competitive, on
     {open && <RoundControlPage tripId={tripId} trip={trip} round={open} slot={slots.find((s) => s.key === open.key) ?? null} values={values} basis={basis} members={accepted} competitive={competitive}
       today={scoring} saveWith={saveWith} saveProblem={saveProblem} onOpenSelection={onOpenSelection} viewer={viewer}
       flow={openFlow} busy={busy} onTurnOn={() => turnOn(open.number)} onEnd={() => askEndRound(open.number)} onReopen={() => reopen(open.number)} onChanged={after}
-      onClose={() => { setOpenKey(null); after(); }} />}
+      onSetupChanged={onSetupChanged} onClose={() => { setOpenKey(null); after(); }} />}
   </>;
 }
 
@@ -235,13 +244,14 @@ function FlowButton({ label, step, busy, onPress }: { label: string; step: Step;
  * place only; on Tee Times each player has a Scorecard button beside their name (their card; tap a hole to change it).
  * The course is set up in the ☰ Golf Schedule.
  */
-function RoundControlPage({ tripId, trip, round, slot, values, basis, members, competitive, today, saveWith, saveProblem, onOpenSelection, flow, busy, onTurnOn, onEnd, onReopen, onChanged, onClose, viewer }: {
+function RoundControlPage({ onSetupChanged, tripId, trip, round, slot, values, basis, members, competitive, today, saveWith, saveProblem, onOpenSelection, flow, busy, onTurnOn, onEnd, onReopen, onChanged, onClose, viewer }: {
   viewer: { profileId: string; isOrganizer: boolean };
   tripId: string; trip: SavedGolfTrip; round: ScheduleRound; slot: ScheduleSlot | null; values: Record<string, unknown>; basis: SetupBasis; members: Member[]; competitive: boolean;
   today: TripRoundScoring | null; saveWith: (build: (latest: Record<string, unknown>) => Record<string, unknown> | null) => Promise<boolean>; saveProblem?: () => string | null;
   onOpenSelection?: (roundKey: string) => void;
   /** This round on the server's timeline: what stands, and which step (Turn On, End, Reopen) can be pressed and why not. Null = not read yet. */ flow: FlowRound | null;
   busy: string | null; onTurnOn: () => void; onEnd: () => void; onReopen: () => void; onChanged: () => void; onClose: () => void;
+  /** The trip's settings were saved somewhere else (Group Rounds, Reopen Matches): read them again. */ onSetupChanged?: () => void;
 }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
@@ -249,6 +259,7 @@ function RoundControlPage({ tripId, trip, round, slot, values, basis, members, c
   const [edited, setEdited] = useState<Edited[]>([]);
   const [player, setPlayer] = useState<Member | null>(null);
   const [attesters, setAttesters] = useState(false);
+  const [grouping, setGrouping] = useState(false);
   const [mode, setMode] = useState<ScoringMode | null>(null);
   // The rounds GPS Scoring can cover (a finished 3D course, everyone on their own ball), for the Scoring Type drop-down.
   const gpsCovered = useGpsRounds(values, basis).map((r) => r.key);
@@ -297,11 +308,27 @@ function RoundControlPage({ tripId, trip, round, slot, values, basis, members, c
     </View>
     {!!status && <Text style={styles.statusLine}>{status}</Text>}
   </View>;
-  const tabs: RoundTab[] = [
-    { id: "tees", label: "Tee Times" },
-    { id: "matches", label: "Matches", node: <RoundMatchesTab round={round} values={values} basis={basis} members={members} onOpenSelection={onOpenSelection} /> },
-    { id: "comp", label: "Comp" },
-  ];
+  // Owner 2027-01-02: a round whose format has matches (a team competition that isn't Counting Scores) has a Matches tab,
+  // where its match selection is set (Selection Room or Manual). A Counting Scores round has no matches: its tee groups
+  // are set on the Comp tab instead. Pairs trips keep their own matchups (Settings → Match Selection).
+  const team = (values.localCompetitionType as { team?: string | null } | undefined)?.team ?? null;
+  const roundComp = ((values.compFormats as Record<string, RoundCompSettings> | undefined)?.[round.key]) ?? defaultRoundComp(0);
+  const counting = !!team && isCountingScores(roundComp);
+  const write = (field: string, value: unknown) => saveWith(() => ({ [field]: value }));
+  const matchesTab: RoundTab | null = !team || counting ? null : { id: "matches", label: "Matches", node: team === "Pairs"
+    ? <RoundMatchesTab round={round} values={values} basis={basis} members={members} onOpenSelection={onOpenSelection} />
+    : <View style={styles.tabBody}><RoundMatchSelection roundKey={round.key} values={values} write={write} saveWith={saveWith} basis={basis} trip={trip} readOnly={!viewer.isOrganizer}
+        scoring={today} members={trip.members} onOpenRoom={onOpenSelection} onGroupRounds={() => setGrouping(true)} onReopened={() => { onSetupChanged?.(); onChanged(); }} /></View> };
+  const tabs: RoundTab[] = [{ id: "tees", label: "Tee Times" }, ...(matchesTab ? [matchesTab] : []), { id: "comp", label: "Comp" }];
+  // Group Rounds (the press, hold and slide screen): which rounds are picked together in one selection.
+  const accepted = trip.members.filter((m) => m.profileId && (m.role === "organizer" || m.invitationStatus === "accepted")).length;
+  let groupRounds: { key: string; number: number; course: string; date?: string; box?: string | null; locked: boolean; format?: string }[] = [];
+  if (grouping) {
+    try {
+      groupRounds = matchDraftRounds(values, selectionSourceRounds(trip), accepted).map((r) => ({ key: r.key, number: r.number, course: r.course, date: r.date, box: r.box ?? null,
+        locked: !!(r.locked || (r as { live?: boolean }).live), format: r.format }));
+    } catch { groupRounds = []; }
+  }
   return <>
     <TripRoundScreen title={`ROUND ${round.number}`} tabs={tabs} aboveTabs={controls}
       previewAttesting={previewAttesting}
@@ -310,7 +337,9 @@ function RoundControlPage({ tripId, trip, round, slot, values, basis, members, c
       tripId={tripId} slot={slot} groupNames={round.groups.map((g) => g.players)}
       rundownFor={(n: number) => rundownFor(trip, values, basis, n)} values={values} basis={basis} writeMany={(patch) => saveWith(() => patch)} saveWith={saveWith} saveProblem={saveProblem}
       tripInfo={{ name: trip.trip.name, destination: trip.trip.destination ?? null, startDate: trip.trip.start_date, endDate: trip.trip.end_date }}
+      compBottom={counting ? <RoundGroupPairing roundKey={round.key} values={values} write={write} saveWith={saveWith} disabled={!viewer.isOrganizer} /> : null}
       competitive={competitive} players={Number(values.playerTotal) || members.length} scoring={today} onClose={onClose} onSaved={() => { onChanged(); onClose(); }} />
+    {grouping && <MatchGroupsSheet tripId={tripId} rounds={groupRounds} onClose={() => { setGrouping(false); onSetupChanged?.(); onChanged(); }} />}
     {/* Change who attests for who: the same editor as Trip Settings → Player Scoring, for this round only. */}
     {attesters && <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={() => { setAttesters(false); loadScoring(); }}>
       <SafeAreaView style={styles.sheet} edges={["bottom"]}>

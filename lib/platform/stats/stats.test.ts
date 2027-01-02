@@ -184,3 +184,40 @@ test("bounce back, fall off and per-round numbers; a live round's Today counts t
   assert.equal(statsFor([live], { includeInProgress: true }).perRound, null);                       // six holes is not a round
   assert.equal(statsFor([live], { includeInProgress: true, roundInProgress: true }).perRound?.rounds, 1); // unless it is the round being played
 });
+
+// Live trip Stats (owner 2027-01-02, docs/superpowers/specs/2027-01-02-live-trip-stats-leaderboards-design.md).
+test("par streak and one-putt streak run inside one card and stop at a blank", () => {
+  assert.equal(statsFor([card("a", level({ 5: { strokes: 5 } }))]).parStreak, 13);
+  const gap = [1, 2, 3, 4, 5].map((n) => hole(n, PARS[n - 1])).concat([hole(6, null), hole(7, PARS[6]), hole(8, PARS[7])]);
+  assert.equal(statsFor([card("a", gap)]).parStreak, 5);
+  assert.equal(statsFor([card("a", level({ 3: { putts: 1 }, 4: { putts: 1 }, 5: { putts: 1 } }))]).onePuttStreak, 3);
+});
+
+test("one-round bests", () => {
+  const s = statsFor([card("a", level()), card("b", level({ 1: { strokes: 3 }, 2: { strokes: 6 } }))]);
+  assert.equal(s.low18, 72);
+  assert.deepEqual(s.bests, { high18: 73, front9: 36, back9: 36, birdiesInRound: 1, fewestPutts: 36, fairwaysInRound: 14, greensInRound: 18 });
+});
+
+test("front and back nine go by hole number on a shotgun card", () => {
+  const order = [10, 11, 12, 13, 14, 15, 16, 17, 18, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+  const s = statsFor([card("a", order.map((n) => hole(n, PARS[n - 1])))]);
+  assert.equal(s.bests.front9, 36);
+  assert.equal(s.bests.back9, 36);
+});
+
+test("a half card sets no 18-hole bests", () => {
+  const s = statsFor([card("a", [1, 2, 3, 4, 5].map((n) => hole(n, PARS[n - 1], { putts: 2 })))]);
+  assert.equal(s.bests.high18, null);
+  assert.equal(s.bests.front9, null);
+  assert.equal(s.bests.fewestPutts, null);
+  assert.equal(s.bests.birdiesInRound, 0);
+  assert.equal(s.parStreak, 5);
+});
+
+test("nothing counted = null bests and zero streaks", () => {
+  const s = statsFor([]);
+  assert.deepEqual(s.bests, { high18: null, front9: null, back9: null, birdiesInRound: null, fewestPutts: null, fairwaysInRound: null, greensInRound: null });
+  assert.equal(s.parStreak, 0);
+  assert.equal(s.onePuttStreak, 0);
+});

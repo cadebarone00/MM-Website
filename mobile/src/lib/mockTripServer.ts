@@ -11,6 +11,10 @@ import { boxSessionFrom, runBoxRequest } from "@/lib/platform/matchSelectionBoxR
 import { matchSelectionLockError, startedBoxes } from "@/lib/platform/matchSelectionBoxes";
 import { holeEntriesFromBody, holeOpsFromBody, type TripRoundScoring } from "@/lib/platform/tripScoring";
 import { pairsTripRounds, pairsTripStandings } from "@/lib/platform/pairsStandingsTrip";
+import { tripFlow } from "@/lib/platform/tripFlow";
+import { cardVersion, submissionCheck } from "@/lib/platform/tripSubmission";
+import type { QueueScope, QueuedOp } from "@/lib/platform/scoringQueue";
+import { groupCountsStarted } from "@/lib/platform/roundMoments";
 
 /**
  * Trip simulator (project_specs.md "Trip simulator", 2026-11-30): a pretend server INSIDE the app for the made-up trip.
@@ -20,13 +24,25 @@ import { pairsTripRounds, pairsTripStandings } from "@/lib/platform/pairsStandin
  * Everything else (course search, profiles…) still goes to the real server.
  */
 type Reply = { status: number; text: string };
-type Store = { page: LiveTripPage; pars: Record<number, TripRoundPars>; selections: Record<string, SelectionState | null>; boxes: Record<string, { state: BoxState | null; rounds: string[] }>; edits: { golferProfileId: string; hole: number; editedAt: string; editedBy: string }[] };
+type Store = { page: LiveTripPage; pars: Record<number, TripRoundPars>; selections: Record<string, SelectionState | null>; boxes: Record<string, { state: BoxState | null; rounds: string[] }>; edits: { golferProfileId: string; hole: number; editedAt: string; editedBy: string }[]; practice?: { comp: boolean; compEnded: boolean; day: boolean; ended: boolean; dayEnded: boolean } };
 let store: Store | null = null;
+const practiceQueue = new Map<string, QueuedOp[]>();
+const queueKey = (scope: QueueScope) => `${scope.profileId}:${scope.tripId}:${scope.roundNumber}`;
+export const mockScoringPractice = (tripId: string) => tripId === SAMPLE_TRIP_ID && !!store?.practice;
+export const mockPracticeStorage = {
+  async load(scope: QueueScope) { return structuredClone(practiceQueue.get(queueKey(scope)) ?? []); },
+  async replace(scope: QueueScope, ops: QueuedOp[]) { practiceQueue.set(queueKey(scope), structuredClone(ops)); },
+};
 
-export function startMockTrip(page: LiveTripPage): void {
-  store = { page: withSamplePlan(structuredClone(page)), pars: {}, selections: {}, boxes: {}, edits: [] };
+export function startMockTrip(page: LiveTripPage, scoringPractice = false): void {
+  if (scoringPractice) practiceQueue.clear();
+  store = { page: withSamplePlan(structuredClone(page)), pars: {}, selections: {}, boxes: {}, edits: [], ...(scoringPractice ? { practice: { comp: false, compEnded: false, day: false, ended: false, dayEnded: false } } : {}) };
+  if (scoringPractice && store.page.scoring) {
+    const scoring = store.page.scoring.scoring;
+    store.page.scoring.scoring = { ...scoring, turnedOnAt: null, groups: scoring.groups.map((g) => ({ ...g, startedAt: null, startedBy: null, players: g.players.map((p) => ({ ...p, startedAt: null, submittedAt: null })) })), entries: [] };
+  }
 }
-export function stopMockTrip(): void { store = null; }
+export function stopMockTrip(): void { store = null; practiceQueue.clear(); }
 
 /** Simulator pick for the match boxes' comments row (project_specs.md "Match boxes — frosted glass look + comments row"). */
 export type MockMatchComments = "many" | "few" | "none" | "off";
@@ -50,6 +66,22 @@ export function setMockTripViewer(index: number): void {
   const member = store.page.savedTrip.members[index];
   if (!member?.profileId) return;
   store.page.viewer = { profileId: member.profileId, memberId: member.id, role: member.role, isOrganizer: member.role === "organizer" };
+  if (store.page.scoring) store.page.scoring.profileId = member.profileId;
+}
+
+/** Finish the other fictional cards so the organizer can end the practice round. */
+export function finishMockTripOthers(): void {
+  if (!store?.practice || !store.page.scoring) return;
+  const current = store.page.scoring.scoring, me = store.page.viewer.profileId, now = new Date().toISOString();
+  const entries = [...current.entries];
+  for (const group of current.groups) for (const player of group.players) {
+    if (player.profileId === me) continue;
+    for (let hole = 1; hole <= 18; hole++) {
+      if (entries.some((e) => e.scoredProfileId === player.profileId && e.enteredByProfileId === player.profileId && e.hole === hole)) continue;
+      entries.push({ scoredProfileId: player.profileId, enteredByProfileId: player.profileId, hole, strokes: current.pars?.pars[hole - 1] ?? 4, putts: 2, fairway: null, green: null, penaltyFairway: false, penaltyGreen: false, clientUpdatedAt: now, version: 1 });
+    }
+  }
+  store.page.scoring.scoring = { ...current, entries, groups: current.groups.map((g) => ({ ...g, players: g.players.map((p) => p.profileId === me ? p : { ...p, submittedAt: now, startedAt: p.startedAt ?? now }) })) };
 }
 
 const json = (status: number, body: unknown): Reply => ({ status, text: JSON.stringify(body) });
@@ -102,7 +134,79 @@ export function mockReply(path: string, method: string, body: unknown): Reply | 
     return json(200, { ok: true, count, people: shown.slice(0, 3), ...(params.get("all") === "1" ? { list: shown } : {}) });
   }
 
-  const sub = route.slice(site.length);
+  const sub = route.slice((route.startsWith(`${app}/`) ? app : site).length);
+  if (s.practice && s.page.scoring) {
+    const practice = s.practice, scoring = s.page.scoring.scoring, round = scoring.roundNumber;
+    const flow = () => tripFlow({ comp: { has: true, started: practice.comp, ended: practice.compEnded }, days: [{ key: "0", date: s.page.savedTrip.rounds[0]?.playDate ?? "", started: practice.day, ended: practice.dayEnded,
+      rounds: [{ number: round, slotKey: "0-0", course: s.page.savedTrip.rounds[0]?.courseName ?? "Course", turnedOn: !!scoring.turnedOnAt, ended: practice.ended,
+        players: scoring.groups.flatMap((g) => g.players.map((p) => ({ id: p.profileId, name: p.displayName, state: p.submittedAt ? "submitted" as const : p.startedAt ? "live" as const : "notStarted" as const, thru: null, score: null }))) }] }] });
+    if (sub === "/scoring/round-control") {
+      if (method === "GET") return json(200, { ok: true, rounds: [], comp: { has: true, started: practice.comp, complete: practice.dayEnded, ended: practice.compEnded }, flow: flow() });
+      if (method === "POST") {
+        if (!s.page.viewer.isOrganizer) return json(403, { ok: false, error: "Only the organizer can end the round." });
+        const action = (body as { action?: string }).action;
+        if (action === "end" && flow().days[0].rounds[0].end.allowed) { practice.ended = true; return json(200, { ok: true }); }
+        return json(400, { ok: false, error: flow().days[0].rounds[0].end.why ?? "The round cannot be ended yet." });
+      }
+    }
+    if (sub === "/competition" && method === "POST") {
+      if (!s.page.viewer.isOrganizer) return json(403, { ok: false, error: "Only the organizer can run the trip." });
+      const action = (body as { action?: string }).action;
+      if (action === "start") { practice.comp = true; s.page.setupSnapshot.values.compStarted = true; return json(200, { ok: true }); }
+      if (action === "startDay" && flow().days[0].start.allowed) { practice.day = true; s.page.setupSnapshot.values.daysStarted = { "0": true }; return json(200, { ok: true }); }
+      if (action === "endDay" && flow().days[0].end.allowed) { practice.dayEnded = true; return json(200, { ok: true }); }
+      if (action === "end") {
+        const step = flow().comp.end;
+        if (!step.allowed) return json(400, { ok: false, error: step.why ?? "The trip competition cannot be ended yet." });
+        practice.compEnded = true; s.page.setupSnapshot.values.compEnded = true;
+        return json(200, { ok: true });
+      }
+      if (action === "reopen" && flow().comp.reopen.allowed) {
+        if (practice.compEnded) { practice.compEnded = false; s.page.setupSnapshot.values.compEnded = false; }
+        else { practice.comp = false; s.page.setupSnapshot.values.compStarted = false; }
+        return json(200, { ok: true });
+      }
+      return json(400, { ok: false, error: flow().days[0].start.why ?? "That step is not available yet." });
+    }
+    if (sub === "/scoring/start" && method === "POST") {
+      const input = body as { groupId?: string; turnOn?: boolean };
+      const at = new Date().toISOString();
+      if (input.turnOn) {
+        if (!s.page.viewer.isOrganizer || !flow().days[0].rounds[0].turnOn.allowed) return json(400, { ok: false, error: flow().days[0].rounds[0].turnOn.why ?? "Cannot turn on this round." });
+        s.page.scoring.scoring = { ...scoring, turnedOnAt: at };
+        s.page.savedTrip.rounds = s.page.savedTrip.rounds.map((r) => r.roundNumber === round ? { ...r, turnedOnAt: at } : r);
+        return json(200, { ok: true });
+      }
+      if (!scoring.turnedOnAt) return json(400, { ok: false, error: "The organizer turns the round on first." });
+      const me = s.page.viewer.profileId;
+      const group = scoring.groups.find((g) => g.id === input.groupId && g.players.some((p) => p.profileId === me));
+      if (!group) return json(403, { ok: false, error: "You are not in this group." });
+      s.page.scoring.scoring = { ...scoring, groups: scoring.groups.map((g) => {
+        if (g.id !== group.id) return g;
+        const players = g.players.map((p) => p.profileId === me ? { ...p, startedAt: p.startedAt ?? at } : p);
+        return groupCountsStarted(players.filter((p) => p.startedAt).length, players.length)
+          ? { ...g, players, startedAt: g.startedAt ?? at, startedBy: g.startedBy ?? me } : { ...g, players };
+      }) };
+      return json(200, { ok: true, startedAt: at });
+    }
+    if (sub === "/scoring/submit" && method === "POST") {
+      const input = body as { golferProfileId?: string; cardVersion?: number };
+      const id = s.page.viewer.profileId, check = submissionCheck(scoring, id, id, [], false);
+      if (input.golferProfileId !== id) return json(403, { ok: false, error: "This is not your card." });
+      if (!check.ok) return json(200, { ok: true, status: "rejected", reason: check.reason, holes: "holes" in check ? check.holes : [], scoring });
+      if (input.cardVersion !== cardVersion(scoring, id)) return json(200, { ok: true, status: "rejected", reason: "stale", holes: [], scoring });
+      const attestee = scoring.groups.flatMap((g) => g.players).find((p) => p.attesterProfileId === id);
+      const missing = attestee ? Array.from({ length: 18 }, (_, i) => i + 1).filter((hole) => {
+        const own = scoring.entries.find((e) => e.scoredProfileId === attestee.profileId && e.enteredByProfileId === attestee.profileId && e.hole === hole)?.strokes;
+        const marked = scoring.entries.find((e) => e.scoredProfileId === attestee.profileId && e.enteredByProfileId === id && e.hole === hole)?.strokes;
+        return own == null || marked == null || own !== marked;
+      }) : [];
+      if (missing.length) return json(200, { ok: true, status: "rejected", reason: "attest-mismatch", holes: missing, scoring });
+      const at = new Date().toISOString();
+      s.page.scoring.scoring = { ...scoring, groups: scoring.groups.map((g) => ({ ...g, players: g.players.map((p) => p.profileId === id ? { ...p, submittedAt: at } : p) })) };
+      return json(200, { ok: true, status: "submitted", submittedAt: at, scoring: s.page.scoring.scoring });
+    }
+  }
   // The Pairs leaderboard (owner 2026-12-16): the real rules (pairsStandingsTrip.ts) on the made-up trip's rounds.
   if (sub === "/pairs-standings" && method === "GET") {
     const rounds = [...(s.page.played ?? []), ...(s.page.scoring ? [s.page.scoring.scoring] : [])];
@@ -304,6 +408,12 @@ export function mockReply(path: string, method: string, body: unknown): Reply | 
       const entry = { scoredProfileId: scored, enteredByProfileId: viewer, hole: input.hole, strokes: input.strokes ?? null, putts: input.putts ?? null, fairway: input.fairway ?? null,
         green: input.green ?? null, penaltyFairway: !!input.penaltyFairway, penaltyGreen: !!input.penaltyGreen, clientUpdatedAt: now, version: 1 };
       entries = [...entries.filter((x) => !(x.scoredProfileId === scored && x.enteredByProfileId === viewer && x.hole === input.hole)), entry];
+      // The other fictional phone enters the same score, so an attesting round can be completed on one device.
+      if (s.practice) {
+        const golfer = live.groups.flatMap((g) => g.players).find((p) => p.profileId === scored);
+        const other = scored === viewer ? golfer?.attesterProfileId : scored;
+        if (other) entries = [...entries.filter((x) => !(x.scoredProfileId === scored && x.enteredByProfileId === other && x.hole === input.hole)), { ...entry, enteredByProfileId: other, putts: null, fairway: null, green: null }];
+      }
     }
     const scoring = { ...live, entries };
     s.page = { ...s.page, scoring: { ...s.page.scoring!, scoring } };

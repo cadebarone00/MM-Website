@@ -12,6 +12,7 @@ import { submitTripCard } from "./tripScoringSubmit.ts";
 import { checkEveryMs } from "@/lib/platform/liveSignals";
 import { apiRaw } from "./api.ts";
 import { useTripLive } from "./tripLive.ts";
+import { mockPracticeStorage, mockScoringPractice } from "./mockTripServer.ts";
 
 type Engine = ReturnType<typeof tripScoringEngine>;
 /** Account-scoped queue and live data for one trip round. */
@@ -40,7 +41,7 @@ export function useTripScoring(tripId: string, profileId: string, initial: TripR
   useEffect(() => {
     mounted.current = true;
     const send = tripScoringTransport(tripId, profileId, apiRaw);
-    const engine = tripScoringEngine({ scope: { tripId, profileId, roundNumber: initial.roundNumber }, storage: tripScoringStorage(AsyncStorage), newId: Crypto.randomUUID, now: () => new Date().toISOString(), send,
+    const engine = tripScoringEngine({ scope: { tripId, profileId, roundNumber: initial.roundNumber }, storage: mockScoringPractice(tripId) ? mockPracticeStorage : tripScoringStorage(AsyncStorage), newId: Crypto.randomUUID, now: () => new Date().toISOString(), send,
       onChange: () => { if (mounted.current) setOps([...engine.ops()]); },
       // The server's card comes back with each send: show it straight away, in the same moment the sent scores leave
       // the queue. Waiting for a separate re-read showed the old numbers for about a second (owner 2026-12-20).
@@ -55,7 +56,7 @@ export function useTripScoring(tripId: string, profileId: string, initial: TripR
   }, [tripId, profileId, initial.roundNumber, apply, refresh]);
   // Other phones' scores arrive on the trip's "round" signal (docs/architecture/scaling.md). The timer is the backup,
   // and stays every 10 s while scores are waiting on this phone to be sent, or while the signal isn't connected.
-  const signalled = useTripLive(tripId, "round", () => void syncRef.current?.());
+  const signalled = useTripLive(mockScoringPractice(tripId) ? null : tripId, "round", () => void syncRef.current?.());
   const waiting = (ops?.length ?? 0) > 0;
   const every = waiting ? 10000 : checkEveryMs(signalled, 10000);
   useEffect(() => {

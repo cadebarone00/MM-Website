@@ -263,7 +263,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, pins, openB
     courseRefOf: (round: number) => courseRefByRound?.get(round) ?? null } : null, [id, members, draft, formatsByRound, teeByRound, setupSnapshot, courseRefByRound]);
   // Predict's match bets (owner 2026-12-07): the trip's saved matches by round. Keyed on the setup so the odds don't re-run on every refresh.
   const setupJson = live ? JSON.stringify([live.setupSnapshot.values, live.setupSnapshot.basis, live.savedTrip.members.map((m) => [m.profileId, m.displayName, m.role, m.invitationStatus]), live.savedTrip.rounds.map((r) => !!r.turnedOnAt)]) : "";
-  const predictMatches = useMemo(() => live ? savedTripMatchesByName(live.setupSnapshot.values as Record<string, unknown>, live.setupSnapshot.basis, live.savedTrip.members, startedRounds(live.savedTrip.rounds)) : null,
+  const predictMatches = useMemo(() => live ? savedTripMatchesByName(live.setupSnapshot.values as Record<string, unknown>, live.setupSnapshot.basis, live.savedTrip.members, startedRounds(live.savedTrip.rounds), live.savedTrip.withdrawals ?? []) : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [setupJson]);
   // Team wins by strokes (owner 2026-12-10): Predict's Team Winner / Spread go by the team stroke totals.
@@ -608,7 +608,7 @@ export function TripPage({ id, name, start, round: fromIsland, chat, pins, openB
             withdrawn={(live.savedTrip?.withdrawals ?? []).map((w) => w.profileId)} />
           : null)}
         {live && <PinSetterReminder trip={live.savedTrip} open={pins === "1"} watch={mayPickPins && live.setupSnapshot.values.gpsScoring === true && !tripGpsSettings(live.setupSnapshot.values).pinSetters.length} onSaved={() => void reload(true)} />}
-        {startOpen && startView && <TripStartRound photoOf={(profileId) => live?.savedTrip.members.find((m) => m.profileId === profileId)?.avatarUrl} view={startView} tripId={id} onClose={() => setStartOpen(false)}
+        {live && startOpen && startView && <TripStartRound viewerName={view?.viewerName} destination={live.savedTrip.trip.destination} startDate={live.savedTrip.trip.start_date} endDate={live.savedTrip.trip.end_date} roundCount={live.savedTrip.rounds.length} golf={view?.golf} photoOf={(profileId) => live?.savedTrip.members.find((m) => m.profileId === profileId)?.avatarUrl} view={startView} tripId={id} onClose={() => setStartOpen(false)}
           runsRounds={runsRounds}
           rundown={runsRounds && live ? rundownFor(live.savedTrip, live.setupSnapshot.values as Record<string, unknown>, live.setupSnapshot.basis, startView.round) : null} onRefresh={() => reload()}
           onOpenScorecard={() => { setStartOpen(false); setOpenFor(seated?.roundId ?? null); }} />}

@@ -55,7 +55,10 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stri
  * Why this settings change isn't allowed, or null. A change that takes every started round out of the competition
  * (the "switch type → new competition" path) unlocks it, so it's checked against the lock AFTER the change too.
  */
-export function competitionLockError(before: Record<string, unknown>, after: Record<string, unknown>, basis: SetupBasis, turnedOn: number[]): string | null {
+export function competitionLockError(before: Record<string, unknown>, after: Record<string, unknown>, basis: SetupBasis, turnedOn: number[],
+  /** Rounds a withdrawal left a team short in (owner 2027-01-02): slot key → the count both teams may drop to. Only that
+   *  one change to a started round's format is allowed ("count one less for both teams this round"). */
+  shortened: Record<string, number> = {}): string | null {
   const was = compLocks(before, basis, turnedOn), now = compLocks(after, basis, turnedOn);
   const [tb, ta] = [typesOf(before), typesOf(after)];
   if (was.team && now.team) {
@@ -73,7 +76,8 @@ export function competitionLockError(before: Record<string, unknown>, after: Rec
   const formatsB = (before.compFormats ?? {}) as Record<string, RoundCompSettings>, formatsA = (after.compFormats ?? {}) as Record<string, RoundCompSettings>;
   for (const key of startedCounting(after, basis, turnedOn)) {
     const [b, a] = [formatsB[key] ?? defaultRoundComp(0), formatsA[key] ?? defaultRoundComp(0)];
-    if (startedCounting(before, basis, turnedOn).includes(key) && FORMAT_FIELDS.some((f) => !same(b[f], a[f]))) {
+    const onlyCountDown = shortened[key] !== undefined && a.count === shortened[key] && FORMAT_FIELDS.every((f) => f === "count" || same(b[f], a[f]));
+    if (startedCounting(before, basis, turnedOn).includes(key) && !onlyCountDown && FORMAT_FIELDS.some((f) => !same(b[f], a[f]))) {
       const round = tripSchedule(after, basis).slots.find((s) => s.key === key)?.number;
       return `Round ${round} has started, so its format and points are locked. Restart it, or take it out of the competition, to change it.`;
     }

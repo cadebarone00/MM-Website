@@ -1,13 +1,50 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SAMPLE_TRIP_ID, sampleTripPage, type SampleTripOptions } from "../../../lib/dev/sampleTripPage.ts";
-import { mockReply, setMockMatchComments, startMockTrip, stopMockTrip } from "./mockTripServer.ts";
+import { finishMockTripOthers, mockReply, setMockMatchComments, setMockTripViewer, startMockTrip, stopMockTrip } from "./mockTripServer.ts";
 import { matchCommentSummary } from "../../../lib/platform/matchComments.ts";
+import { cardVersion } from "../../../lib/platform/tripSubmission.ts";
 
 const options: SampleTripOptions = { competition: "both", players: 8, moment: { kind: "round", round: 3, phase: "live" }, seed: 2, predict: false, stats: false,
   teamColors: [null, null], viewAs: "organizer", today: "2027-04-23", now: "2027-04-23T15:00:00.000Z", nowLocal: "10:00" };
 const app = `/api/app/golf-trips/${SAMPLE_TRIP_ID}`, site = `/api/golf-trips/${SAMPLE_TRIP_ID}`;
 const body = (reply: { text: string } | null) => JSON.parse(reply!.text);
+
+test("scoring practice runs from organizer day start to player submission and round end", () => {
+  const page = sampleTripPage({ ...options, players: 2, moment: { kind: "round", round: 1, phase: "before" } });
+  startMockTrip(page, true);
+  const call = (path: string, request: unknown) => mockReply(`${site}${path}`, "POST", request)!;
+  const current = () => body(mockReply(`${site}/scoring?round=1`, "GET", null)).scoring;
+  const group = current().groups[0], organizer = page.viewer.profileId;
+  assert.equal(call("/scoring/start", { roundNumber: 1, turnOn: true }).status, 400);
+  assert.equal(call("/competition", { action: "start" }).status, 200);
+  assert.equal(call("/competition", { action: "startDay", day: "0" }).status, 200);
+  assert.equal(call("/scoring/start", { roundNumber: 1, turnOn: true }).status, 200);
+  setMockTripViewer(1);
+  const me = group.players.find((p: { profileId: string }) => p.profileId !== organizer).profileId;
+  assert.equal(call("/scoring/start", { groupId: group.id }).status, 200);
+  assert.equal(current().groups[0].players.find((p: { profileId: string }) => p.profileId === me).startedAt !== null, true);
+  assert.equal(call("/scoring/submit", { golferProfileId: me, cardVersion: 0 }).status, 200);
+  assert.equal(body(call("/scoring/submit", { golferProfileId: me, cardVersion: 0 })).status, "rejected");
+  const other = group.players.find((p: { profileId: string }) => p.profileId !== me).profileId;
+  for (let hole = 1; hole <= 18; hole++) for (const scoredProfileId of [me, other]) {
+    const op = { opId: `00000000-0000-4000-8000-${String(hole * 2 + (scoredProfileId === me ? 0 : 1)).padStart(12, "0")}`, baseVersion: 0, supersedes: [], clientUpdatedAt: "2027-04-23T15:05:00.000Z", entry: { hole, strokes: 4 } };
+    assert.equal(mockReply(`${app}/scoring`, "POST", { groupId: group.id, scoredProfileId, expectedProfileId: me, ops: [op] })!.status, 200);
+  }
+  assert.equal(body(call("/scoring/submit", { golferProfileId: me, cardVersion: cardVersion(current(), me) })).status, "submitted");
+  finishMockTripOthers();
+  setMockTripViewer(0);
+  assert.equal(call("/scoring/round-control", { action: "end", roundNumber: 1 }).status, 200);
+  const earlyEnd = call("/competition", { action: "end" });
+  assert.equal(earlyEnd.status, 400);
+  assert.match(body(earlyEnd).error, /End Day 1 first/);
+  assert.equal(call("/competition", { action: "endDay", day: "0" }).status, 200);
+  assert.equal(call("/competition", { action: "end" }).status, 200);
+  assert.equal(body(mockReply(`${site}/scoring/round-control`, "GET", null)).flow.comp.ended, true);
+  assert.equal(call("/competition", { action: "reopen" }).status, 200);
+  assert.equal(body(mockReply(`${site}/scoring/round-control`, "GET", null)).flow.comp.ended, false);
+  stopMockTrip();
+});
 
 test("played=skip leaves out played rounds but keeps net inputs; a full load has them", () => {
   startMockTrip(sampleTripPage(options));

@@ -102,17 +102,20 @@ export async function cleanUp(env: Env, testers: { name: string; userId: string;
     try {
       const res = await fetch(`${env.site}${path}`, { method, signal: AbortSignal.timeout(60_000),
         headers: { Authorization: `Bearer ${await who.token()}`, Accept: "application/json", ...(body !== undefined ? { "Content-Type": "application/json" } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined });
-      return { status: res.status, text: (await res.text()).slice(0, 300) };
+      return { status: res.status, text: await res.text() };
     } catch (error) { return { status: 0, text: error instanceof Error ? error.message : String(error) }; }
   };
   if (tripId && testers.length) {
     const stuck: string[] = [];
-    for (const t of testers.slice(1)) { const r = await call(t, "POST", `/api/golf-trips/${tripId}/leave`); if (r.status >= 300 && r.status !== 404) stuck.push(`${t.name}: ${r.status} ${r.text}`); }
+    for (const t of testers.slice(1)) { const r = await call(t, "POST", `/api/golf-trips/${tripId}/leave`); if (r.status >= 300 && r.status !== 404) stuck.push(`${t.name}: ${r.status} ${r.text.slice(0, 300)}`); }
     report.check(stuck.length === 0, "The 11 members left the trip", stuck.join(" | "));
     const gone = await call(testers[0], "DELETE", `/api/golf-trips/${tripId}`);
-    report.check(gone.status >= 200 && gone.status < 300, "The organizer deleted the trip", `${gone.status} ${gone.text}`);
+    report.check(gone.status >= 200 && gone.status < 300, "The organizer deleted the trip", `${gone.status} ${gone.text.slice(0, 300)}`);
+    // Deleting retires the trip (Trip folders, 2026-12-23): it moves to the organizer's Trip Archive, read-only.
     const mine = await call(testers[0], "GET", "/api/golf-trips");
-    report.check(mine.status === 200 && !mine.text.includes(tripId) , "The trip is gone from the organizer's trips", `${mine.status} ${mine.text.slice(0, 120)}`);
+    const listed = (() => { try { return ((JSON.parse(mine.text) as { trips?: { id: string; retiredAt?: string | null }[] }).trips ?? []).find((x) => x.id === tripId) ?? null; } catch { return undefined; } })();
+    report.check(mine.status === 200 && listed !== undefined && (listed === null || !!listed.retiredAt), "The trip is retired: only in the organizer's Trip Archive, not with their trips",
+      `${mine.status} ${listed ? `retiredAt ${String(listed.retiredAt)}` : mine.text.slice(0, 120)}`);
     const left = await env.leftovers(tripId);
     const remaining = Object.entries(left).filter(([, n]) => n !== 0);
     if (remaining.length) report.note("Deleting a trip in the app retires it: it leaves every list, but its rows stay in the database", remaining.map(([what, n]) => `${what}: ${n < 0 ? "could not count" : n}`).join(", "));
@@ -331,7 +334,7 @@ async function run(env: Env, options: { clean: boolean; keep: boolean; onTrip?: 
     !!trick && trick.round === r.round && trick.hole === hole && (place === undefined || trick.place === place);
 
   // ---- Predict: every tester makes picks; nothing may pay before the organizer finishes; the right picks must pay ----
-  type Pick = { who: Tester; key: string; outcome: number; label: string; wins: boolean };
+  type Pick = { who: Tester; key: string; outcome: number; label: string; wins: boolean; stake: number };
   const picksFor = new Map<number, Pick[]>(); // by round; 0 = the whole trip
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   const allPools = async () => {
@@ -461,7 +464,7 @@ async function run(env: Env, options: { clean: boolean; keep: boolean; onTrip?: 
       const place = placeOf.get(who.userId)!, mine = answer.a.includes(place) ? aIndex : answer.b.includes(place) ? 2 - aIndex : null;
       if (!good(reply) && mine !== null && outcome !== mine && /against yourself/i.test(String(reply.body?.error ?? ""))) { againstSelf++; continue; }
       if (!good(reply)) { refused.push(`${who.name} on "${pool.outcomes[outcome]}": ${said(reply).slice(0, 200)}`); continue; }
-      made.push({ who, key: pool.key, outcome, label: `${pool.title}: ${pool.outcomes[outcome]}`, wins: answer.lead === 0 ? outcome === 1 : outcome === (answer.lead > 0 ? aIndex : 2 - aIndex) });
+      made.push({ who, key: pool.key, outcome, label: `${pool.title}: ${pool.outcomes[outcome]}`, stake: 50, wins: answer.lead === 0 ? outcome === 1 : outcome === (answer.lead > 0 ? aIndex : 2 - aIndex) });
     }
     picksFor.set(r.round, made);
     report.check(made.length > 0 && refused.length === 0, `${made.length} testers each put 50 coins on a Round ${r.round} match (some on each side, some on Halved)${againstSelf ? `; ${againstSelf} more tried to bet against their own side and were refused, as they should be` : ""}`, refused.join(" | "));
@@ -473,7 +476,7 @@ async function run(env: Env, options: { clean: boolean; keep: boolean; onTrip?: 
     for (const [i, who] of byPlace.entries()) {
       const reply = await buy(who, team, i % 2, 100);
       if (!good(reply)) tripRefused.push(`${who.name}: ${said(reply).slice(0, 200)}`);
-      else tripPicks.push({ who, key: team.key, outcome: i % 2, label: `Team Winner: ${team.outcomes[i % 2]}`, wins: i % 2 === winner });
+      else tripPicks.push({ who, key: team.key, outcome: i % 2, label: `Team Winner: ${team.outcomes[i % 2]}`, stake: 100, wins: i % 2 === winner });
     }
     picksFor.set(0, tripPicks);
     report.check(tripRefused.length === 0, "All 12 put 100 coins on the Team Winner (half on each team)", tripRefused.join(" | "));
@@ -509,7 +512,10 @@ async function run(env: Env, options: { clean: boolean; keep: boolean; onTrip?: 
     if (!picks.length) return;
     const read = async (pick: Pick) => {
       const wallet = await as(pick.who, "GET", `${trip("predict-book")}?picks=1`);
-      const position = ((wallet.body?.book?.positions ?? []) as { key: string; outcome: number; settled?: { pays: number } }[]).find((x) => x.key === pick.key && x.outcome === pick.outcome);
+      // The same match can hold an older pick that was returned when its matches were reopened: look at this pick's own stake.
+      const same = ((wallet.body?.book?.positions ?? []) as { key: string; outcome: number; paid: number; settled?: { pays: number } }[]).filter((x) => x.key === pick.key && x.outcome === pick.outcome);
+      const mine = same.filter((x) => Math.abs(x.paid - pick.stake) < 0.01);
+      const position = mine.find((x) => !x.settled) ?? mine[0] ?? same[same.length - 1];
       return { found: !!position, settled: position?.settled ?? null };
     };
     if (!paid) {
@@ -518,9 +524,10 @@ async function run(env: Env, options: { clean: boolean; keep: boolean; onTrip?: 
       report.check(early.length === 0, what, early.join(" | "));
       return;
     }
-    // Paying is worked out just after the organizer finishes, so give it up to a minute.
+    // Paying is worked out just after the organizer finishes. Predict runs at most once a minute per trip, and End Day and
+    // End Trip Comp come back to back, so on the slow practice copy give it up to 7 minutes.
     let wrong: string[] = [];
-    for (let attempt = 0; attempt < 12; attempt++) {
+    for (let attempt = 0; attempt < 84; attempt++) {
       if (attempt) await sleep(5000);
       wrong = [];
       for (const pick of picks) {

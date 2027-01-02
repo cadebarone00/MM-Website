@@ -4,12 +4,16 @@ import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "~/components/Text.tsx";
 import type { ScoreEdit } from "@/lib/platform/playerRounds";
-import { courseInsights, playerStats, PLAYER_STAT_DEFS, type HoleStat, type PlayerStat, type StretchStat, type TripRound } from "@/lib/platform/tripInsights";
+import { BOARD_DEFS, courseInsights, tripStatBoards, type HoleStat, type PlayerStat, type StatGroup, type StretchStat, type TripRound } from "@/lib/platform/tripInsights";
 import { roundLine, type TripStatsRow, type TripStatsTotals } from "@/lib/platform/tripStats";
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, minTap, withAlpha, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import { GoldBox } from "./GoldBox.tsx";
-import { TripStatDetail, type StatDetail } from "./TripStatDetail.tsx";
+import { StatBoard } from "./StatBoard.tsx";
+import { holeRows, playerRows, roundRows, statValue, stretchRows, type BoardRow } from "~/lib/statBoardRows.ts";
+
+/** The leaderboard a tap opens (owner 2027-01-02). */
+type Board = { title: string; detail?: string; column: string; rows: BoardRow[]; people?: boolean };
 
 /**
  * Golf → Stats in the app (website GolfTripStats, project_specs.md Golf Trips part 2d slice 2): the trip's stats from
@@ -19,14 +23,18 @@ import { TripStatDetail, type StatDetail } from "./TripStatDetail.tsx";
  */
 export type TripStatsView = { players: (TripStatsRow & { name: string })[]; trip: TripStatsTotals | null; rounds?: TripRound[];
   /** Each round's trip handicap by profile id (live trips, owner 2026-12-16). */ handicaps?: Record<number, Record<string, number>>;
-  /** False until the trip's first round starts: no Trip Handicap yet (owner 2026-12-20). */ started?: boolean };
+  /** False until the trip's first round starts: no Trip Handicap yet (owner 2026-12-20). */ started?: boolean;
+  /** The same, counting cards not submitted yet (owner 2027-01-02, live trip Stats). Stats screens show this when present. */
+  live?: { players: (TripStatsRow & { name: string })[]; trip: TripStatsTotals | null; rounds: TripRound[] } };
+/** What a Stats screen shows: the live set when there is one. */
+export const statsShown = (view: TripStatsView) => view.live ?? view;
 export type ScoreChangeLine = { name: string; edit: ScoreEdit };
 
 const toPar = (n: number, decimals = 2) => { const v = Number(n.toFixed(decimals)); return v === 0 ? "E" : v > 0 ? `+${v}` : minusSign(String(v)); };
 export const value = (unit: PlayerStat["unit"], n: number) => unit === "pct" ? `${n}%` : unit === "toPar" ? toPar(n, Math.abs(n) >= 3 ? 1 : 2) : n.toFixed(1);
 const shortCourse = (name: string) => courseDisplayName(name).split(/\s+/).slice(0, 2).join(" ");
 const first = (name: string) => name.split(/\s+/)[0];
-const holeLine = (h: HoleStat) => `${shortCourse(h.course)} #${h.hole}`;
+const holeLine = (h: HoleStat) => `${shortCourse(h.course)} #${h.hole}  ${h.plays} played`;
 const stretchLine = (s: StretchStat) => `${shortCourse(s.course)} #${s.from}–${s.to}`;
 /** Website stat tones: green = easy / best, red = hard / worst. Text is cream at 60–75% like the website. */
 const EASY = "#8fd0a5", HARD = "#e08a8a";
@@ -41,7 +49,8 @@ export function emptyTripStats(players: { profileId: string; name: string }[]): 
 
 /** The whole Stats layout always shows; numbers are "—" until rounds are submitted (`stats` undefined or no totals yet). */
 export function TripStats({ stats: given, changes = [], spectator = false }: { stats: TripStatsView | undefined; changes?: ScoreChangeLine[]; spectator?: boolean }) {
-  const stats = given ?? emptyTripStats([]);
+  // Live trip Stats (owner 2027-01-02): every number counts cards not submitted yet, from hole 1 of round 1.
+  const stats = given ? statsShown(given) : emptyTripStats([]);
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [view, setView] = useState<"course" | "individual">("course");
@@ -49,10 +58,11 @@ export function TripStats({ stats: given, changes = [], spectator = false }: { s
   const names = new Map(stats.players.map((p) => [p.profileId, p.name]));
   const nameOf = (id: string) => names.get(id) ?? id;
   const rounds = stats.rounds ?? [];
+  const liveIds = new Set(rounds.filter((r) => r.live).map((r) => r.profileId));
   const totalsRow = (key: string, name: string, s: TripStatsTotals | null, total = false) => (
     <Pressable key={key} accessibilityRole={total ? "text" : "button"} accessibilityState={total ? undefined : { expanded: openPlayer === key }} disabled={total}
       onPress={() => setOpenPlayer(openPlayer === key ? null : key)} style={[styles.tr, total && styles.totalRow]}>
-      <Text style={[styles.th, total && { color: colors.goldBright }]} numberOfLines={1}>{name}</Text>
+      <Text style={[styles.th, total && { color: colors.goldBright }]} numberOfLines={1}>{name}{liveIds.has(key) ? <Text style={styles.liveTag}>  LIVE</Text> : null}</Text>
       {(s && s.rounds > 0 ? [String(s.rounds), one(s.scoringAvg), one(s.puttsAvg), show(s.fairwayPct, "%"), show(s.greenPct, "%")] : ["\u2014", "—", "—", "—", "—"]).map((cell, i) => <Text key={i} style={styles.td}>{cell}</Text>)}
     </Pressable>
   );
@@ -95,22 +105,23 @@ function CourseView({ rounds, nameOf }: { rounds: TripRound[]; nameOf: (id: stri
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const c = courseInsights(rounds, nameOf);
-  const [open, setOpen] = useState<StatDetail | null>(null);
-  // Every tile opens its detail (owner 2026-12-17): who made what on that hole / stretch, or that round's scorecard.
-  const hole = (label: string, h: HoleStat): StatDetail => ({ kind: "holes", title: label, course: h.course, from: h.hole, to: h.hole });
-  const tiles: { label: string; main: string; sub: string; hard: boolean; detail: StatDetail }[] = [
-    ...(c.hardestHole ? [{ label: "Hardest hole", main: toPar(c.hardestHole.avgToPar), sub: holeLine(c.hardestHole), hard: true, detail: hole("Hardest hole", c.hardestHole) }] : []),
-    ...(c.easiestHole ? [{ label: "Easiest hole", main: toPar(c.easiestHole.avgToPar), sub: holeLine(c.easiestHole), hard: false, detail: hole("Easiest hole", c.easiestHole) }] : []),
-    ...(c.mostBirdied ? [{ label: "Most birdies", main: `${c.mostBirdied.birdies} of ${c.mostBirdied.plays}`, sub: holeLine(c.mostBirdied), hard: false, detail: hole("Most birdies", c.mostBirdied) }] : []),
-    ...(c.mostBogeyed ? [{ label: "Most bogeys", main: `${c.mostBogeyed.bogeys} of ${c.mostBogeyed.plays}`, sub: holeLine(c.mostBogeyed), hard: true, detail: hole("Most bogeys", c.mostBogeyed) }] : []),
-    ...(c.hardestStretch ? [{ label: "Hardest stretch", main: toPar(c.hardestStretch.avgToPar), sub: stretchLine(c.hardestStretch), hard: true,
-      detail: { kind: "holes" as const, title: "Hardest stretch", course: c.hardestStretch.course, from: c.hardestStretch.from, to: c.hardestStretch.to } }] : []),
-    ...(c.easiestStretch ? [{ label: "Easiest stretch", main: toPar(c.easiestStretch.avgToPar), sub: stretchLine(c.easiestStretch), hard: false,
-      detail: { kind: "holes" as const, title: "Easiest stretch", course: c.easiestStretch.course, from: c.easiestStretch.from, to: c.easiestStretch.to } }] : []),
+  const [open, setOpen] = useState<Board | null>(null);
+  // Every tile opens its full leaderboard (owner 2027-01-02): every hole / stretch / round in order; tap one for who made
+  // what there, or that scorecard.
+  const holes = (title: string, order: "hard" | "easy" | "birdies" | "bogeys"): Board => ({ title, column: "HOLE", rows: holeRows(c.holes, order) });
+  const stretches = (title: string, order: "hard" | "easy"): Board => ({ title, column: "STRETCH", rows: stretchRows(c.stretches, order) });
+  const cards = (title: string, order: "best" | "worst"): Board => ({ title, column: "ROUND", rows: roundRows(c.rounds, order), people: true });
+  const tiles: { label: string; main: string; sub: string; hard: boolean; detail: Board }[] = [
+    ...(c.hardestHole ? [{ label: "Hardest hole", main: toPar(c.hardestHole.avgToPar), sub: holeLine(c.hardestHole), hard: true, detail: holes("Hardest hole", "hard") }] : []),
+    ...(c.easiestHole ? [{ label: "Easiest hole", main: toPar(c.easiestHole.avgToPar), sub: holeLine(c.easiestHole), hard: false, detail: holes("Easiest hole", "easy") }] : []),
+    ...(c.mostBirdied ? [{ label: "Most birdies", main: `${c.mostBirdied.birdies} of ${c.mostBirdied.plays}`, sub: holeLine(c.mostBirdied), hard: false, detail: holes("Most birdies", "birdies") }] : []),
+    ...(c.mostBogeyed ? [{ label: "Most bogeys", main: `${c.mostBogeyed.bogeys} of ${c.mostBogeyed.plays}`, sub: holeLine(c.mostBogeyed), hard: true, detail: holes("Most bogeys", "bogeys") }] : []),
+    ...(c.hardestStretch ? [{ label: "Hardest stretch", main: toPar(c.hardestStretch.avgToPar), sub: stretchLine(c.hardestStretch), hard: true, detail: stretches("Hardest stretch", "hard") }] : []),
+    ...(c.easiestStretch ? [{ label: "Easiest stretch", main: toPar(c.easiestStretch.avgToPar), sub: stretchLine(c.easiestStretch), hard: false, detail: stretches("Easiest stretch", "easy") }] : []),
     ...(c.bestRound ? [{ label: "Best round", main: `${c.bestRound.total} (${toPar(c.bestRound.toPar, 0)})`, sub: `${first(c.bestRound.name)}  ${shortCourse(c.bestRound.course)}`, hard: false,
-      detail: { kind: "round" as const, title: "Best round", index: c.bestRound.index } }] : []),
+      detail: cards("Best round", "best") }] : []),
     ...(c.worstRound ? [{ label: "Toughest round", main: `${c.worstRound.total} (${toPar(c.worstRound.toPar, 0)})`, sub: `${first(c.worstRound.name)}  ${shortCourse(c.worstRound.course)}`, hard: true,
-      detail: { kind: "round" as const, title: "Toughest round", index: c.worstRound.index } }] : []),
+      detail: cards("Toughest round", "worst") }] : []),
   ];
   const labels = ["Hardest hole", "Easiest hole", "Most birdies", "Most bogeys", "Hardest stretch", "Easiest stretch", "Best round", "Toughest round"];
   // Every hole's colors (website GolfTripStats.module.css .mix).
@@ -133,7 +144,7 @@ function CourseView({ rounds, nameOf }: { rounds: TripRound[]; nameOf: (id: stri
         <Text style={styles.tileSub} numberOfLines={1}>{tile.sub}</Text>
       </Pressable> : <View key={label} style={styles.tile}><Text style={styles.tileLabel}>{label}</Text><Text style={styles.tileMain}>{"\u2014"}</Text><Text style={styles.tileSub}>{"\u2014"}</Text></View>; })}
     </View>
-    {open && <TripStatDetail detail={open} rounds={rounds} nameOf={nameOf} onClose={() => setOpen(null)} />}
+    {open && <StatBoard {...open} rounds={rounds} nameOf={nameOf} onClose={() => setOpen(null)} />}
     <Text style={styles.heading}>By par</Text>
     <View style={styles.parRow}>{c.byPar.map((p) => <View key={p.par} style={styles.parTile}><Text style={styles.parLabel}>Par {p.par}s</Text><Text style={styles.parValue}>{p.avgToPar === null ? "—" : toPar(p.avgToPar)}</Text></View>)}</View>
     <>
@@ -144,33 +155,34 @@ function CourseView({ rounds, nameOf }: { rounds: TripRound[]; nameOf: (id: stri
   </View>;
 }
 
+/** The Individual stats in boxes of similar stats (owner 2027-01-02): Totals, Streaks, One Round, then the Rates. */
+const GROUPS: StatGroup[] = ["Totals", "Streaks", "One Round", "Rates"];
+
 function IndividualView({ rounds, nameOf }: { rounds: TripRound[]; nameOf: (id: string) => string }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
-  const list = playerStats(rounds, nameOf);
-  const [open, setOpen] = useState<string | null>(null);
-  // Nothing recorded yet: every stat still listed, blank.
-  if (!list.length) return <View style={{ gap: 4 }}>{PLAYER_STAT_DEFS.map((def) => <View key={def.id} style={styles.leader}><View style={styles.leaderHead}>
-    <Text style={[styles.leaderLabel, { flex: 1.1 }]} numberOfLines={1}>{def.label}</Text>
-    <BestWorst name="—" shown="—" edge={EASY} /><BestWorst name="—" shown="—" edge={HARD} />
-  </View></View>)}</View>;
+  const boards = tripStatBoards(rounds, nameOf);
+  const [open, setOpen] = useState<Board | null>(null);
+  // Every stat is listed from the start; a dash until someone has a number (fixed layout, owner 2026-12-06).
   return <View style={{ gap: 4 }}>
-    {PLAYER_STAT_DEFS.map((def) => {
-      const s = list.find((item) => item.id === def.id);
-      if (!s) return <View key={def.id} style={styles.leader}><View style={styles.leaderHead}><Text style={[styles.leaderLabel, { flex: 1.1 }]} numberOfLines={1}>{def.label}</Text><BestWorst name={"\u2014"} shown={"\u2014"} edge={EASY} /><BestWorst name={"\u2014"} shown={"\u2014"} edge={HARD} /></View></View>;
-      const best = s.ranking[0], worst = s.ranking.at(-1)!, expanded = open === s.id;
-      return <View key={s.id} style={styles.leader}>
-        {/* Website .leaderHead: the stat, then best (green edge) and worst (red edge) pills. */}
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setOpen(expanded ? null : s.id)} style={styles.leaderHead}>
-          <Text style={[styles.leaderLabel, { flex: 1.1 }]} numberOfLines={1}>{s.label}</Text>
-          {!expanded && <BestWorst name={first(best.name)} shown={value(s.unit, best.value)} edge={EASY} />}
-          {!expanded && (s.ranking.length > 1 ? <BestWorst name={first(worst.name)} shown={value(s.unit, worst.value)} edge={HARD} /> : <View style={{ flex: 1 }} />)}
-        </Pressable>
-        {expanded && <View style={{ gap: 2, marginTop: 6 }}>{s.ranking.map((r, i) => <View key={r.name} style={[styles.ranked, i % 2 === 0 && styles.stripe]}>
-          <Text style={styles.rank}>{i > 0 && s.ranking[i - 1].value === r.value ? "" : i + 1}</Text><Text style={styles.rankName}>{r.name}</Text><Text style={styles.rankValue}>{value(s.unit, r.value)}</Text>
-        </View>)}</View>}
-      </View>;
-    })}
+    {GROUPS.map((group) => <View key={group} style={{ gap: 4 }}>
+      <Text style={[styles.heading, group === "Totals" && { marginTop: 0 }]}>{group}</Text>
+      {BOARD_DEFS.filter((def) => def.group === group).map((def) => {
+        const s = boards.find((item) => item.id === def.id);
+        if (!s) return <View key={def.id} style={styles.leader}><View style={styles.leaderHead}><Text style={[styles.leaderLabel, { flex: 1.1 }]} numberOfLines={1}>{def.label}</Text><BestWorst name={"\u2014"} shown={"\u2014"} edge={EASY} /><BestWorst name={"\u2014"} shown={"\u2014"} edge={HARD} /></View></View>;
+        const best = s.ranking[0], worst = s.ranking.at(-1)!;
+        return <Pressable key={s.id} accessibilityRole="button" accessibilityLabel={`${s.label}, see everyone`} onPress={() => setOpen({ title: s.label, detail: s.detail, column: "PLAYER", rows: playerRows(s), people: true })}
+          style={({ pressed }) => [styles.leader, pressed && { opacity: 0.7 }]}>
+          {/* Website .leaderHead: the stat, then best (green edge) and worst (red edge) pills. */}
+          <View style={styles.leaderHead}>
+            <Text style={[styles.leaderLabel, { flex: 1.1 }]} numberOfLines={1}>{s.label}</Text>
+            <BestWorst name={first(best.name)} shown={statValue(s.unit, best.value)} edge={EASY} />
+            {s.ranking.length > 1 ? <BestWorst name={first(worst.name)} shown={statValue(s.unit, worst.value)} edge={HARD} /> : <View style={{ flex: 1 }} />}
+          </View>
+        </Pressable>;
+      })}
+    </View>)}
+    {open && <StatBoard {...open} rounds={rounds} nameOf={nameOf} onClose={() => setOpen(null)} />}
   </View>;
 }
 
@@ -211,6 +223,7 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   dot: { width: 9, height: 9, borderRadius: radius.mark },
   legendText: { fontFamily: fonts.semibold, fontSize: 12, color: ink(0.75) },
   legendNum: { fontFamily: fonts.bold, color: colors.cream },
+  liveTag: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.8, color: colors.tripLive },
   leader: { paddingVertical: 6, paddingHorizontal: 8, borderRadius: radius.close, backgroundColor: withAlpha(colors.white, 0.05) },
   leaderHead: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: minTap },
   leaderLabel: { fontFamily: fonts.bold, fontSize: 13, color: colors.cream },

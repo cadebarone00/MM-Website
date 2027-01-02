@@ -151,7 +151,8 @@ export function tripResults(input: ResultsInput): TripResults {
           toPar[rule.round][id] = thru ? total : null;
         }
       }
-      team = teamStrokesScore(input.teamWin, teams, rounds, toPar, outOfContention(input.players, rounds, scores));
+      team = teamStrokesScore(input.teamWin, teams, rounds, toPar, outOfContention(input.players, rounds, scores),
+        Object.fromEntries(Object.entries(input.withdrawn ?? {}).map(([id, w]) => [id, w.round])));
     }
   }
 

@@ -76,13 +76,17 @@ export function StartRoundPage({ data, onStart, onBack, busy = false, problem }:
             {onBack ? (
               <BackButton onPress={onBack} />
             ) : null}
-            <Text style={[styles.hi, onBack && styles.hiWithBack, compact && styles.hiCompact]} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{greeting(new Date())} {data.firstName}</Text>
+            <Text style={[styles.hi, onBack && styles.hiWithBack, compact && styles.hiCompact, data.kind === "trip" && styles.tripHi]} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{greeting(new Date())} {data.firstName}</Text>
           </View>
         ) : null}
 
         {/* Play: the snapshot sits right under the top row. */}
         {!play ? <View style={styles.gap24} /> : null}
-        <LiftedBox outline="none" contentStyle={styles.box}>
+        {data.kind === "trip" ? <View style={styles.tripSnapshot}>
+          <Text style={styles.snapTitle}>{snapshot.title}</Text>
+          {!!snapshot.subtitle && <Text style={styles.muted}>{snapshot.subtitle}</Text>}
+          {snapshot.lines.map((line) => <Text key={line.text} style={styles.muted}>{line.text}</Text>)}
+        </View> : <LiftedBox outline="none" contentStyle={styles.box}>
           <View style={styles.snapHead}>
             <View style={styles.badge}><SymbolView name={SNAPSHOT_ICON[data.kind]} size={20} tintColor={colors.page} /></View>
             <View style={styles.flex}>
@@ -101,7 +105,7 @@ export function StartRoundPage({ data, onStart, onBack, busy = false, problem }:
             {snapshot.chips.map((chip) => <View key={chip} style={[styles.chip, chip === "Attesting" && styles.chipGold]}><Text style={[styles.chipText, chip === "Attesting" && styles.chipTextGold]} numberOfLines={1}>{chip}</Text></View>)}
           </View>
           {snapshot.band ? <View style={styles.band}><Text style={styles.bandText} numberOfLines={1}>{snapshot.band}</Text></View> : null}
-        </LiftedBox>
+        </LiftedBox>}
 
         {/* Play: the snapshot already names the course, so no separate Your Round box. */}
         {!play && round.type !== "none" && (
@@ -207,7 +211,7 @@ function Side({ side, align }: { side: StartRoundSide; align: "left" | "right" }
   );
 }
 
-function PlayerCard({ player, dense = false }: { player: StartRoundPlayer; dense?: boolean }) {
+export function PlayerCard({ player, dense = false }: { player: StartRoundPlayer; dense?: boolean }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   return (
@@ -241,6 +245,8 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   body: { flex: 1, paddingHorizontal: gutter, paddingBottom: 32, gap: 8 },
   // A long name shrinks to fit 24pt from each side of the screen (the page gutter is 16, so 8 more; owner 2026-12-08).
   hi: { textAlign: "center", paddingHorizontal: 24 - gutter, fontFamily: fonts.bold, fontSize: 32, lineHeight: 38, color: colors.cream },
+  tripHi: { textAlign: "left", paddingHorizontal: 0, paddingLeft: 48 },
+  tripSnapshot: { gap: 3 },
   // With the back arrow on the same line, the text keeps clear of it on both sides (stays centered).
   hiWithBack: { paddingHorizontal: 48 },
   hiCompact: { fontSize: 28, lineHeight: 34 },

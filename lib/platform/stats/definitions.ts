@@ -51,6 +51,16 @@ export const STAT_DEFINITIONS = {
   },
   puttsPerGreenHit: { label: "Putts per Green Hit", meaning: "Average putts on the greens the player hit. Putts per hole, over every hole with putts, is a separate number." },
   scrambling: { label: "Scrambling", meaning: "Par or better on holes where the green was missed." },
+  // Live trip Stats (owner 2027-01-02): this-trip one-round bests and streaks.
+  parStreak: { label: "Par or Better Streak", meaning: "The longest run of holes in a row, inside one round, each par or better. A hole not yet played ends it." },
+  onePuttStreak: { label: "One-Putt Streak", meaning: "The longest run of holes in a row, inside one round, with exactly one putt." },
+  high18: { label: "High Round", meaning: "The highest total on a real 18-hole round." },
+  front9: { label: "Best Front 9", meaning: "The fewest strokes on holes 1 to 9 of an 18-hole round, all nine played." },
+  back9: { label: "Best Back 9", meaning: "The fewest strokes on holes 10 to 18 of an 18-hole round, all nine played." },
+  birdiesInRound: { label: "Most Birdies or Better in a Round", meaning: "The most holes under par on one card." },
+  fewestPutts: { label: "Fewest Putts in a Round", meaning: "The fewest putts on a real 18-hole round with putts on every hole." },
+  fairwaysInRound: { label: "Most Fairways in a Round", meaning: "The most fairways hit (center) on one card." },
+  greensInRound: { label: "Most Greens in a Round", meaning: "The most greens in regulation on one card." },
   scoringAverage: { label: "Scoring Average", meaning: "Average score over real 18-hole rounds." },
 } as const satisfies Record<string, StatDefinition>;
 

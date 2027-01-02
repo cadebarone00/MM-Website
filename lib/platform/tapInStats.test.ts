@@ -48,3 +48,15 @@ test("missing pars, incomplete cards and unsubmitted cards produce no invented s
   assert.equal(tapInStats({ ...shown, scoring: { ...shown.scoring!, entries: shown.scoring!.entries.slice(1) } }).trip, null);
   assert.equal(tapInStats({ ...shown, scoring: { ...shown.scoring!, groups: [] } }).trip, null);
 });
+
+test("live stats include the watched round's partial cards (owner 2027-01-02)", () => {
+  const two: SavedGolfTrip = { ...trip, members: [...trip.members, { id: "m2", profileId: "second-id", displayName: "Blair", email: "b@example.com", role: "member", invitationStatus: "accepted" }] };
+  const open: TripRoundScoring = { ...scoring,
+    groups: [{ ...scoring.groups[0], players: [...scoring.groups[0].players, { profileId: "second-id", displayName: "Blair", playOrder: 2, side: "right", attesterProfileId: null, submittedAt: null }] }],
+    entries: [...scoring.entries, ...Array.from({ length: 4 }, (_, index) => ({ ...scoring.entries[0], scoredProfileId: "second-id", enteredByProfileId: "second-id", hole: index + 1, strokes: 5 }))] };
+  const stats = tapInStats(spectatorTrip(two, open, setup, "watch-W4K9PZ"));
+  assert.equal(stats.rounds?.length, 1);
+  assert.equal(stats.live?.rounds.length, 2);
+  assert.equal(stats.live?.rounds.filter((r) => r.live).length, 1);
+  assert.equal(stats.live?.rounds.find((r) => r.live)?.holes.length, 4);
+});
