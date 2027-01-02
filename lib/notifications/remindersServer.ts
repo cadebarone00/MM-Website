@@ -190,7 +190,7 @@ export async function runReminders(now = new Date()): Promise<ReminderRun> {
     if (matchReminders.length) {
       const captains = selectionRoomTeams(values, everyone).captains;
       const coCaptains = (await loadCoCaptains(trip.id).catch(() => null)) ?? [];
-      const organizers = tripMembers.filter((m) => m.role === "organizer" && m.profile_id).map((m) => m.profile_id as string);
+      const organizers = await tripLeads(trip.id); // the organizer and co-organizers
       const leaders = [...new Set([...captains, ...coCaptains.map((c) => c.profileId), ...organizers].filter((id): id is string => !!id && everyone.includes(id)))];
       const setupLeads = setupTonight.size ? await tripLeads(trip.id) : [];
       for (const due of matchReminders) {
@@ -300,7 +300,7 @@ export async function runReminders(now = new Date()): Promise<ReminderRun> {
     const total = Number(values.playerTotal);
     const filled = tripMembers.filter((m) => m.role === "organizer" || m.invitation_status === "accepted").length;
     if (openDue && Number.isInteger(total) && total > filled && await claim(openDue.key)) {
-      const organizers = tripMembers.filter((m) => m.role === "organizer" && m.profile_id).map((m) => m.profile_id as string);
+      const organizers = await tripLeads(trip.id); // the organizer and co-organizers
       if (organizers.length) {
         const result = await sendPush({ to: organizers, kind: "openSpots", values: { Count: total - filled, Trip: trip.name, "Trip ID": trip.id }, groupId: trip.id });
         if (result.status === "ok") sent += result.sent;

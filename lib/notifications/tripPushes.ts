@@ -279,6 +279,16 @@ export function pushRoundFinished(tripId: string, roundNumber: number) {
   });
 }
 
+/** Submit for them (owner 2027-01-02): the player hears that the organizer (or a co-organizer) turned in their card. */
+export function pushCardSubmittedForYou(groupId: string, golferId: string, actorId: string) {
+  quietly(async () => {
+    const round = await roundOf(groupId);
+    if (!round || golferId === actorId) return;
+    const who = await names([actorId]);
+    await sendPush({ to: [golferId], kind: "cardSubmittedForYou", values: { Player: who.get(actorId) ?? "The organizer", Round: round.number, Course: round.course, "Trip ID": round.tripId }, groupId: round.tripId });
+  });
+}
+
 /** A card was refused because it doesn't match the attester's: BOTH players hear which hole to look at (owner decision
  *  2026-11-26), each named the other. */
 export function pushCardMismatch(groupId: string, golferId: string, holes: number[]) {

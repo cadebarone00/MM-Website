@@ -60,7 +60,7 @@ export async function activeHighlights(): Promise<{ version: number | null; conf
   return published ?? (BUILT_IN_HIGHLIGHTS ? { version: null, config: BUILT_IN_HIGHLIGHTS } : null);
 }
 
-async function sendHighlights(tripId: string, scoring: TripRoundScoring, profileId: string | null): Promise<number> {
+async function sendHighlights(tripId: string, scoring: TripRoundScoring, profileId: string | null, ballSides: string[][] = []): Promise<number> {
   const active = await activeHighlights();
   if (!active) return 0;
   const [{ data: setupRow }, { data: memberRows }] = await Promise.all([
@@ -111,7 +111,7 @@ async function sendHighlights(tripId: string, scoring: TripRoundScoring, profile
   }
 
   const { pars, startHoles } = detectionSetup(scoring);
-  const report = runShadow({ detection: { tripId, scoring, pars, course: null, startHoles, matches, team, leaderboard, trip }, config: active.config, configVersion: active.version, competition: competitionProfile(setup), members });
+  const report = runShadow({ detection: { tripId, scoring, pars, course: null, startHoles, matches, team, leaderboard, trip, ballSides }, config: active.config, configVersion: active.version, competition: competitionProfile(setup), members });
   const now = Date.now();
   // 1. The fresh moments this save found that nobody has claimed yet (each moment goes out once).
   const claimed: { moment: (typeof report.moments)[number]; rows: typeof report.rows }[] = [];
@@ -142,8 +142,9 @@ async function sendHighlights(tripId: string, scoring: TripRoundScoring, profile
 }
 
 /** After a trip score saves (with the round's scoring the save returned). */
-/** profileId: the golfer who saved (team highlights load the trip's other rounds as them). */
-export function pushHighlights(tripId: string, scoring: TripRoundScoring | null | undefined, profileId: string | null = null) {
+/** profileId: the golfer who saved (team highlights load the trip's other rounds as them). ballSides: a shared-ball
+ *  round's sides (each side's players, its first player first), so a pair's birdie is one moment named for the pair. */
+export function pushHighlights(tripId: string, scoring: TripRoundScoring | null | undefined, profileId: string | null = null, ballSides: string[][] = []) {
   if (!scoring) return;
-  inBackground(() => sendHighlights(tripId, scoring, profileId));
+  inBackground(() => sendHighlights(tripId, scoring, profileId, ballSides));
 }

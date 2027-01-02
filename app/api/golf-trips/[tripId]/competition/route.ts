@@ -6,6 +6,7 @@ import { canEditTripSetup } from "@/lib/platform/golfTripCoOrganizersServer";
 import { loadSavedTripSetup } from "@/lib/platform/savedTripSetupServer";
 import { loadFinishBoard } from "@/lib/platform/roundState/server";
 import { saveCompMarks } from "@/lib/platform/tripCompetitionServer";
+import { tripTieQuestions } from "@/lib/platform/tripFinalServer";
 import { loadTripFlow } from "@/lib/platform/tripFlowServer";
 import { dayMarks, flowDay } from "@/lib/platform/tripFlow";
 import { refreshPredictOddsAfter } from "@/lib/platform/predictOddsServer";
@@ -28,6 +29,12 @@ import { signalsTrip } from "@/lib/platform/tripLiveSignal";
  *   POST { action: "reopenDay", day }   an ended day is open again (to reopen a round and fix a score), while the next
  *                                       day has not started.
  * End Trip Comp now waits for every day to be ended. Each step is refused with what has to happen first.
+ *
+ * A tie at End Trip Comp (owner 2027-01-02, lib/platform/tripFinal.ts teamTieResult): with the Manual tie breaker and
+ * the teams level, "end" answers 409 { code: "tied", team: [name, name] }; the app asks "Which team won?" and sends
+ * "end" again with teamTieWinner 0 / 1 / "tie" (nobody won). Players tied for first in the individual: 409
+ * { code: "tied-individual", players: [{ id, name }] }, then indiTieWinner = a player's id or "tie" (co-champions).
+ * Retain needs no question. Reopen clears both answers (the scores may change).
  */
 async function savePOST(request: Request, { params }: { params: Promise<{ tripId: string }> }) {
   try {
@@ -38,7 +45,7 @@ async function savePOST(request: Request, { params }: { params: Promise<{ tripId
     const view = isGolfTripId(tripId) ? await getGolfTripForProfile(tripId, current) : null;
     if (!view || view.status !== "ok") return NextResponse.json({ ok: false, error: "Trip not found." }, { status: 404 });
     if (!(await canEditTripSetup(tripId, view.viewer))) return NextResponse.json({ ok: false, error: "Only the organizer can start or end the trip competition." }, { status: 403 });
-    const body = await request.json().catch(() => null) as { action?: unknown; day?: unknown } | null;
+    const body = await request.json().catch(() => null) as { action?: unknown; day?: unknown; teamTieWinner?: unknown; indiTieWinner?: unknown } | null;
     const action = body?.action;
     const dayAction = action === "startDay" || action === "endDay" || action === "reopenDay";
     if (action !== "start" && action !== "end" && action !== "reopen" && !dayAction) return NextResponse.json({ ok: false, error: "Invalid request." }, { status: 400 });
@@ -92,7 +99,15 @@ async function savePOST(request: Request, { params }: { params: Promise<{ tripId
       if (comp.ended) return NextResponse.json({ ok: true, comp });
       // The ladder: every day started and ended first (which means every round is ended).
       if (!flow.comp.end.allowed) return refuse(flow.comp.end.why ?? "End every day first, then end the trip competition.");
-      const problem = await saveCompMarks(view.trip, me, setup, { compEnded: true });
+      // A tie the organizer settles (Manual): ask first, then save the answer with the end.
+      const ask = await tripTieQuestions(current, tripId).catch(() => null);
+      if (!ask) return NextResponse.json({ ok: false, error: "Couldn't read the final scores. Try again." }, { status: 503 });
+      const teamAnswer = body?.teamTieWinner, indiAnswer = body?.indiTieWinner;
+      if (ask.team && teamAnswer === undefined) return NextResponse.json({ ok: false, code: "tied", team: ask.team, error: "The teams are tied. Pick who won." }, { status: 409 });
+      if (ask.team && teamAnswer !== 0 && teamAnswer !== 1 && teamAnswer !== "tie") return NextResponse.json({ ok: false, error: "Invalid request." }, { status: 400 });
+      if (ask.players.length && indiAnswer === undefined) return NextResponse.json({ ok: false, code: "tied-individual", players: ask.players, error: "Players are tied for first. Pick who won." }, { status: 409 });
+      if (ask.players.length && indiAnswer !== "tie" && !ask.players.some((p) => p.id === indiAnswer)) return NextResponse.json({ ok: false, error: "Invalid request." }, { status: 400 });
+      const problem = await saveCompMarks(view.trip, me, setup, { compEnded: true, ...(ask.team ? { teamTieWinner: teamAnswer } : {}), ...(ask.players.length ? { indiTieWinner: indiAnswer } : {}) });
       if (problem) return NextResponse.json({ ok: false, error: problem }, { status: 409 });
       pushTripCompEnded(tripId); // "The trip is final", once
       pushIslands(tripId);
@@ -101,7 +116,7 @@ async function savePOST(request: Request, { params }: { params: Promise<{ tripId
     }
     // reopen
     if (comp.ended) {
-      const problem = await saveCompMarks(view.trip, me, setup, { compEnded: false });
+      const problem = await saveCompMarks(view.trip, me, setup, { compEnded: false, teamTieWinner: null, indiTieWinner: null });
       if (problem) return NextResponse.json({ ok: false, error: problem }, { status: 409 });
       refreshPredictOddsAfter(tripId, async () => view, true);
       return NextResponse.json({ ok: true, comp: { ...comp, ended: false } });

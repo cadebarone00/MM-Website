@@ -3,13 +3,13 @@ import type { SavedGolfTrip } from "./golfTripCreate";
 /**
  * Golf Trip members as each viewer may see them. A member row is one profile's participation in the trip
  * (golf_trip_members.profile_id = the golfer; NULL while it's still an invitation). Applied on the server, before
- * anything reaches the page: the organizer gets invite emails (to manage invitations); everyone else gets only
- * their own. Never hide emails in the screen instead.
+ * anything reaches the page: the organizer and co-organizers (owner 2027-01-02: they can do everything the organizer
+ * can) get invite emails (to manage invitations); everyone else gets only their own. Never hide emails in the screen instead.
  */
 type Member = SavedGolfTrip["members"][number];
 
-export function membersForViewer(members: Member[], viewerProfileId: string): Member[] {
-  const isOrganizer = members.some((m) => m.role === "organizer" && m.profileId === viewerProfileId);
+export function membersForViewer(members: Member[], viewerProfileId: string, coOrganizerIds: readonly string[] = []): Member[] {
+  const isOrganizer = members.some((m) => m.profileId === viewerProfileId && (m.role === "organizer" || (m.invitationStatus === "accepted" && coOrganizerIds.includes(m.id))));
   return members.map((m) => isOrganizer || m.profileId === viewerProfileId ? m : { ...m, email: null });
 }
 

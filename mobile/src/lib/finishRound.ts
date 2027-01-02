@@ -123,6 +123,20 @@ export function useFinishQueue(tripId: string, on: boolean, stamp: string, tick:
  * Start Trip Comp / End Trip Comp / Reopen (owner 2026-12-31, lib/platform/tripCompetition.ts). The server checks the
  * state and saves it in one go. Null = done; else what to tell the organizer.
  */
+/** The tie answers End Trip Comp may need (owner 2027-01-02): a team's place or "tie", a player's id or "tie". */
+export type TieAnswers = { teamTieWinner?: 0 | 1 | "tie"; indiTieWinner?: string };
+/** What End Trip Comp still has to ask: the two teams finished level, or these players are tied for first. */
+export type TieAsk = { kind: "team"; team: [string, string] } | { kind: "individual"; players: { id: string; name: string }[] };
+
+/** End Trip Comp with the tie answers so far: null = ended; a tie question to ask; or what went wrong. */
+export async function endTripComp(tripId: string, answers: TieAnswers): Promise<{ ask: TieAsk } | { problem: string } | null> {
+  const reply = await apiRaw<{ ok?: boolean; error?: string; code?: string; team?: [string, string]; players?: { id: string; name: string }[] }>(`${base(tripId)}/competition`, { method: "POST", body: { action: "end", ...answers } });
+  if (reply.status >= 200 && reply.status < 300 && reply.body?.ok) return null;
+  if (reply.body?.code === "tied" && reply.body.team) return { ask: { kind: "team", team: reply.body.team } };
+  if (reply.body?.code === "tied-individual" && reply.body.players?.length) return { ask: { kind: "individual", players: reply.body.players } };
+  return { problem: reply.status === 0 ? "You're offline. Nothing changed." : reply.body?.error || "Couldn't save that. Try again." };
+}
+
 export async function tripCompAction(tripId: string, action: "start" | "end" | "reopen"): Promise<string | null> {
   const reply = await apiRaw<{ ok?: boolean; error?: string }>(`${base(tripId)}/competition`, { method: "POST", body: { action } });
   if (reply.status >= 200 && reply.status < 300 && reply.body?.ok) return null;

@@ -285,9 +285,12 @@ export function Competition({ values, write, saveWith, basis, trip, readOnly, sc
 }
 
 /**
- * Tie breaker (owner 2026-12-21): Team Settings (under Scoring) and Indi Settings (under Format). Playoff = settled with
- * extra golf; Scorecard = decided by the scores on the card for certain holes (which holes: next step); Retain (teams only)
- * = last year's winning team keeps it (Maroon Masters 16½–16½); Finish tied = it stays a tie. Never picked = Playoff.
+ * Tie breaker (owner 2027-01-02, lib/platform/tripFinal.ts teamTieResult): Team Settings (under Scoring) and Indi
+ * Settings (under Format). Two choices only:
+ * - Retain (teams only): the organizer picks which team retains, in a second row. It is saved by the team's place, so a
+ *   renamed team still retains. On a tie that team keeps the cup (the scores still count as a tie for Predict).
+ * - Manual: at End Trip Comp, if it's level, the organizer picks who won or says it's a tie.
+ * The older choices (Playoff, Scorecard, Finish tied) read as Manual. Never picked = Manual.
  */
 /** What each choice means, for the "i" pop-ups in Team / Indi Settings (owner 2026-12-31), by the choice's saved value. */
 const TEAM_FORMAT_WORDS: Record<string, string> = {
@@ -305,18 +308,22 @@ const INDI_FORMAT_WORDS: Record<string, string> = {
   Stableford: "Each hole earns points for your score against par. The most points for the trip wins.",
 };
 const TIE_WORDS: Record<string, string> = {
-  playoff: "A tie is settled with extra golf.",
-  scorecard: "A tie is decided by the scores on the card for certain holes.",
-  retain: "A tie goes to the team that won last year: they keep it.",
-  tied: "A tie stays a tie: both finish tied.",
+  retain: "On a tie, the team you pick below keeps the cup. Predict still counts it as a tie.",
+  manual: "On a tie, you pick who won when you end the trip comp (settle it any way you like), or say it's a tie.",
 };
 function TieBreaker({ field, values, write, disabled }: { field: "teamTieBreaker" | "indiTieBreaker"; values: Record<string, unknown>; write: Props["write"]; disabled: boolean }) {
-  const items: [string, string][] = [["playoff", "Playoff"], ["scorecard", "Scorecard"], ...(field === "teamTieBreaker" ? [["retain", "Retain"] as [string, string]] : []), ["tied", "Finish tied"]];
-  const saved = values[field];
-  const value = items.some(([id]) => id === saved) ? saved as string : "playoff";
+  const items: [string, string][] = [...(field === "teamTieBreaker" ? [["retain", "Retain"] as [string, string]] : []), ["manual", "Manual"]];
+  const value = field === "teamTieBreaker" && values[field] === "retain" ? "retain" : "manual";
+  const names = Array.isArray(values.teamNames) ? values.teamNames : [];
+  const teams: [string, string][] = [0, 1].map((i) => [String(i), typeof names[i] === "string" && names[i].trim() ? names[i].trim() : `Team ${i + 1}`]);
+  const retains = values.teamRetains === 0 || values.teamRetains === 1 ? String(values.teamRetains) : "";
   // Owner 2026-12-31: no line under the choices; the little "i" next to the title opens what each one means.
-  return <PickList boxes title="Tie breaker" disabled={disabled} value={value} items={items} explain={TIE_WORDS}
-    onPick={(next) => { if (next !== value) void write(field, next); }} />;
+  return <>
+    <PickList boxes title="Tie breaker" disabled={disabled} value={value} items={items} explain={TIE_WORDS}
+      onPick={(next) => { if (next !== value) void write(field, next); }} />
+    {value === "retain" && <PickList boxes title="Who retains" disabled={disabled} value={retains} items={teams}
+      onPick={(next) => { if (next !== retains) void write("teamRetains", Number(next)); }} />}
+  </>;
 }
 
 /** Competition → Specific → Teams (owner 2026-11-30): team names + who's on each team, moved out of Team Comp. Needs a team competition. */

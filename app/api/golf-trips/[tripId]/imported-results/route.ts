@@ -16,7 +16,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tri
   if (view.status === "not-found") return fail(404, "Trip not found.");
   const saved = await getImportedTrip(tripId, view.viewer.profileId);
   if (!saved) return fail(404, "Trip not found.");
-  const canEdit = (view.viewer.isOwner ?? view.viewer.isOrganizer) && saved.revision > 0;
+  // The organizer or a co-organizer (owner 2027-01-02).
+  const canEdit = view.viewer.isOrganizer && saved.revision > 0;
   return NextResponse.json({ ok: true, trip: saved.trip, revision: saved.revision, canEdit });
 }
 
@@ -36,7 +37,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ tr
   const body = await request.json().catch(() => null) as { revision?: unknown; changes?: unknown } | null;
   const changes = resultChangesFromJson(body?.changes);
   if (!body || !changes || !Number.isInteger(body.revision)) return fail(400, "Invalid request.");
-  const applied = applyResultChanges(saved.trip, changes, { memberId: view.viewer.memberId, organizer: view.viewer.isOwner ?? view.viewer.isOrganizer }, new Date().toISOString().slice(0, 10));
+  const applied = applyResultChanges(saved.trip, changes, { memberId: view.viewer.memberId, organizer: view.viewer.isOrganizer }, new Date().toISOString().slice(0, 10));
   if (!applied.ok) return fail(applied.error === "You can only change your own scores." ? 403 : 400, applied.error);
   const { data, error } = await createSupabaseServiceRoleClient().rpc("update_imported_trip_results", {
     p_profile: view.viewer.profileId, p_trip: tripId, p_revision: body.revision, p_changes: changes, p_results: applied.trip,

@@ -196,3 +196,26 @@ test("correct → withdraw → restore: the second birdie corrected to par withd
   assert.equal(restored.state.picks[key], first.state.picks[key], "same quip");
   assert.ok(restored.rows.every((r) => r.outcome === "duplicate"), "nobody is notified twice");
 });
+
+// Owner 2027-01-02: a round without attesting has nothing to confirm, so a score counts as soon as it goes in.
+test("a round without attesting: the own score counts at once", () => {
+  const scoring = { ...buildScoring([{ id: "x", name: "X", attester: null }], { x: card(PARS_72, { 3: "ace" }) }), attestationRequired: false };
+  assert.deepEqual(summary(detectRoundMoments({ tripId: "t", scoring, pars: PARS_72, course: null }).moments), ["HL-004@x:3"]);
+});
+
+// Owner 2027-01-02: a shared ball (Alternate Shot, Scramble, Chapman) is one moment for the side, named for the pair.
+test("a shared ball: one moment per side, named for the pair, confirmed by anyone off the side", () => {
+  const players = [{ id: "cade", name: "Cade", attester: null }, { id: "sam", name: "Sam", attester: null }, { id: "jake", name: "Jake", attester: null }];
+  const ace = card(PARS_72, { 7: "ace" });
+  const built = buildScoring(players, { cade: ace, sam: ace });
+  // Jake's side keeps the copy of Cade & Sam's ball (written for each partner).
+  const copies = built.entries.filter((e) => e.enteredByProfileId === e.scoredProfileId && e.scoredProfileId !== "jake").map((e) => ({ ...e, enteredByProfileId: "jake" }));
+  const sides = [["cade", "sam"], ["jake"]];
+  const found = detectRoundMoments({ tripId: "t", scoring: { ...built, entries: [...built.entries, ...copies] }, pars: PARS_72, course: null, ballSides: sides }).moments;
+  assert.deepEqual(summary(found), ["HL-004@cade:7"], "once, for the side");
+  assert.equal(found[0].values.Player, "Cade & Sam");
+  // Without the other side's copy nothing is confirmed in an Attesting round; a partner's own row never confirms it.
+  assert.deepEqual(detectRoundMoments({ tripId: "t", scoring: built, pars: PARS_72, course: null, ballSides: sides }).moments, []);
+  // Not attesting: the side's score counts at once, still once.
+  assert.deepEqual(summary(detectRoundMoments({ tripId: "t", scoring: { ...built, attestationRequired: false }, pars: PARS_72, course: null, ballSides: sides }).moments), ["HL-004@cade:7"]);
+});

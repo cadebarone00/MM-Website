@@ -56,7 +56,9 @@ export function TripCard({ trip, phase, info, final, onPress, title, edition }: 
 function finalLabel(f: TripFinal): string {
   if (f.kind === "individual") return `Champion ${f.champion}`;
   const side = (i: 0 | 1) => `${f.names[i]}${f.score ? ` ${finalScoreText(f.score[i], f.byStrokes)}` : ""}`;
-  return `${side(0)}, ${side(1)}. ${f.winner === "tied" ? "Tied" : `${f.names[f.winner]} won`}`;
+  // A tie settled by the tie breaker (owner 2027-01-02): the trophy goes to that team; the words say how.
+  const result = f.winner === "tied" ? "Tied" : f.tieBroken === "retained" ? `Tied, retained by ${f.names[f.winner]}` : f.tieBroken === "picked" ? `Tied, ${f.names[f.winner]} won the tie` : `${f.names[f.winner]} won`;
+  return `${side(0)}, ${side(1)}. ${result}`;
 }
 
 /** Trip Archive (owner 2026-12-20): both teams and the final score, the winner lit up; individual-only = the champion. */

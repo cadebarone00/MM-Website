@@ -29,14 +29,43 @@ export function gpsRounds(values: SetupValues, basis: SetupBasis, list: unknown)
   });
 }
 
-/** GPS Scoring for one round: null when the trip has it off or the round is not covered. */
-export function gpsRound(values: SetupValues | null | undefined, basis: SetupBasis, list: unknown, roundNumber: number): GpsRound | null {
-  if (values?.gpsScoring !== true) return null;
-  return gpsRounds(values, basis, list).find((r) => r.number === roundNumber) ?? null;
+/**
+ * GPS per round (owner 2027-01-02): each round's Scoring Type picks GPS or not. `gpsOnRounds` lists the rounds that have
+ * it; empty or never saved = every covered round (trips from before keep working). `gpsScoring` stays the trip's
+ * "some round has GPS" switch, which pin setters and Balata Live read.
+ */
+const onList = (values: SetupValues): Record<string, boolean> | null => {
+  const saved = values.gpsOnRounds as Record<string, boolean> | undefined;
+  return saved && typeof saved === "object" && Object.values(saved).some((v) => v === true) ? saved : null;
+};
+
+/** Does this covered round have GPS Scoring? */
+export function gpsRoundOn(values: SetupValues | null | undefined, key: string): boolean {
+  if (values?.gpsScoring !== true) return false;
+  const list = onList(values);
+  return !list || list[key] === true;
 }
 
-/** What turning the switch writes: shared tees and pins come with it, so the pin setters' spots are everyone's. */
-export const gpsSwitchValues = (on: boolean): SetupValues => (on ? { gpsScoring: true, teesAndPins: "setters" } : { gpsScoring: false });
+/** GPS Scoring for one round: null when the trip has it off, the round doesn't have it, or it is not covered. */
+export function gpsRound(values: SetupValues | null | undefined, basis: SetupBasis, list: unknown, roundNumber: number): GpsRound | null {
+  if (values?.gpsScoring !== true) return null;
+  const found = gpsRounds(values, basis, list).find((r) => r.number === roundNumber) ?? null;
+  return found && gpsRoundOn(values, found.key) ? found : null;
+}
+
+/** What turning the trip's switch writes: shared tees and pins come with it, so the pin setters' spots are everyone's.
+ *  Turning it on covers every round (the rounds' own Scoring Type can then take it off one by one). */
+export const gpsSwitchValues = (on: boolean): SetupValues => (on ? { gpsScoring: true, teesAndPins: "setters", gpsOnRounds: {} } : { gpsScoring: false });
+
+/** What one round's Scoring Type writes when it turns GPS on or off for that round only. `covered` = the keys of the
+ *  rounds GPS can cover (gpsRounds). The last round turned off turns the trip's switch off too. */
+export function gpsRoundValues(values: SetupValues, covered: string[], key: string, on: boolean): SetupValues {
+  const now = Object.fromEntries(covered.map((k) => [k, gpsRoundOn(values, k)]));
+  now[key] = on;
+  const picked = Object.fromEntries(Object.entries(now).filter(([, v]) => v));
+  if (!Object.keys(picked).length) return { gpsScoring: false, gpsOnRounds: {} };
+  return { gpsScoring: true, gpsOnRounds: picked, ...(values.gpsScoring === true ? {} : { teesAndPins: "setters" }) };
+}
 
 export type PinSetterWarning = { key: string; round: number; time: string };
 const minutes = (from: string, to: string) => (Date.parse(`${to}:00Z`) - Date.parse(`${from}:00Z`)) / 60_000;
@@ -47,7 +76,7 @@ const minutes = (from: string, to: string) => (Date.parse(`${to}:00Z`) - Date.pa
  */
 export function pinSetterWarning(tripId: string, values: SetupValues, basis: SetupBasis, list: unknown, nowLocal: string): PinSetterWarning | null {
   if (values.gpsScoring !== true || (Array.isArray(values.pinSetters) && values.pinSetters.length)) return null;
-  const covered = new Set(gpsRounds(values, basis, list).map((r) => r.number));
+  const covered = new Set(gpsRounds(values, basis, list).filter((r) => gpsRoundOn(values, r.key)).map((r) => r.number));
   for (const slot of tripSchedule(values, basis).slots) {
     const first = covered.has(slot.number) && slot.date ? slot.teeTimes.filter((t): t is string => !!t).sort()[0] : undefined;
     if (!first) continue;

@@ -6,7 +6,7 @@ import type { GolfTripSummary } from "./golfTripCreate";
 import { getGolfTripForProfile } from "./golfTripsServer";
 import { importedTripFromJson } from "./pastTripModel";
 import { loadSavedTripSetup } from "./savedTripSetupServer";
-import { builtTripFinal, importedTripFinal, type TripFinal } from "./tripFinal";
+import { builtTripFinal, importedTripFinal, tieQuestions, type TripFinal } from "./tripFinal";
 import { roundsToLoad } from "./tripPlayedRounds";
 import { resultsInputFromTrip } from "./tripResults/fromTrip";
 import { tripResults } from "./tripResults/index";
@@ -50,6 +50,20 @@ export async function readTripFinals(current: CurrentProfile, trips: GolfTripSum
 
 /** A trip built in the app: every played round through the results engine, like its Golf tab. */
 async function builtFinal(current: CurrentProfile, tripId: string, today: string): Promise<TripFinal | null> {
+  const built = await builtResults(current, tripId, today);
+  return built && builtTripFinal(built.values, built.results, built.nameOf);
+}
+
+/**
+ * End Trip Comp (owner 2027-01-02): what the organizer must still answer about a tie: the two teams when they finished
+ * level with nobody picked (Manual), and the players tied for first in the individual. Null = couldn't read the trip.
+ */
+export async function tripTieQuestions(current: CurrentProfile, tripId: string): Promise<ReturnType<typeof tieQuestions> | null> {
+  const built = await builtResults(current, tripId, new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" }));
+  return built ? tieQuestions(built.values, built.results, built.nameOf) : { team: null, players: [] };
+}
+
+async function builtResults(current: CurrentProfile, tripId: string, today: string) {
   const view = await getGolfTripForProfile(tripId, current);
   if (view.status !== "ok" || view.trip.trip.includes_tournament !== "yes") return null;
   const { trip, viewer } = view;
@@ -61,5 +75,5 @@ async function builtFinal(current: CurrentProfile, tripId: string, today: string
   const [setup, net] = await Promise.all([loadSavedTripSetup(trip), boardTripNetInputs(trip, today, played)]);
   const results = tripResults(resultsInputFromTrip(trip, setup, played, Object.fromEntries(net), null));
   const names = new Map(trip.members.flatMap((m) => { const id = m.profileId ?? m.withdrawnProfileId; return id ? [[id, m.displayName] as const] : []; }));
-  return builtTripFinal(setup.values as Record<string, unknown>, results, (id) => names.get(id));
+  return { values: setup.values as Record<string, unknown>, results, nameOf: (id: string) => names.get(id) };
 }

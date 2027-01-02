@@ -14,7 +14,7 @@ import { teeTimeLabel } from "@/lib/platform/codeTournaments";
 import { AppModal as Modal } from "~/components/AppModal.tsx";
 import { SheetClose } from "~/components/SheetClose.tsx";
 import { apiRaw } from "~/lib/api.ts";
-import { finishRound, finishWarning, reopenRound, startDay, tripCompAction, tripDayAction, turnOnRound, useFinishQueue, type FlowDay, type FlowPlayer, type FlowRound, type Step } from "~/lib/finishRound.ts";
+import { endTripComp, finishRound, finishWarning, reopenRound, startDay, tripCompAction, type TieAnswers, tripDayAction, turnOnRound, useFinishQueue, type FlowDay, type FlowPlayer, type FlowRound, type Step } from "~/lib/finishRound.ts";
 import { SymbolView } from "expo-symbols";
 import { END_COMP_WARNING, START_COMP_WARNING } from "@/lib/platform/tripCompetition";
 import { Alert } from "react-native";
@@ -34,6 +34,9 @@ import { isScoringMode, type ScoringMode } from "@/lib/platform/tripScorekeeping
 import { colors as defaultColors, maroonMastersColors, fonts, gutter, radius } from "~/lib/theme.ts";
 import { useTripColors } from "~/lib/tripModContext.ts";
 import type { ScheduleRound } from "./TripGolfSchedule.tsx";
+import { gpsRoundOn, gpsRoundValues } from "@/lib/platform/tripGpsRounds";
+import { useGpsRounds } from "./TripGps.tsx";
+import { askWithdraw, isWithdrawn } from "~/lib/tripWithdraw.ts";
 
 /**
  * Trip Settings → Trip Control (owner 2026-12-31; it was "Scorecards", project_specs.md "Trip Settings — General ·
@@ -58,7 +61,7 @@ export function TripScorecards({ tripId, values, basis, members, competitive, on
   saveWith: (build: (latest: Record<string, unknown>) => Record<string, unknown> | null) => Promise<boolean>; saveProblem?: () => string | null;
   /** A round's Matches tab → its Match Selection room (closes Trip Settings). Missing = no button. */ onOpenSelection?: (roundKey: string) => void;
   /** Open this round's page straight away (Golf Schedule's link to it). */ startKey?: string | null;
-  /** Who is looking: only the organizer can change who attests for who (the database's rule); co-organizers see it. */ viewer: { profileId: string; isOrganizer: boolean };
+  /** Who is looking: the organizer or a co-organizer (both can change who attests for who). */ viewer: { profileId: string; isOrganizer: boolean };
   /** Something about the trip's rounds or competition changed: the trip page reads itself again. */ onChanged?: () => void;
 }) {
   const colors = useTripColors();
@@ -88,7 +91,28 @@ export function TripScorecards({ tripId, values, basis, members, competitive, on
   const press = (step: Step, go: () => void) => { if (busy) return; if (step.allowed) go(); else if (step.why) showToast(step.why); };
   const confirm = (title: string, message: string, label: string, go: () => void) => Alert.alert(title, message, [{ text: "Cancel", style: "cancel" }, { text: label, onPress: go }]);
   const startComp = () => confirm("Start Trip Comp?", START_COMP_WARNING, "Start Trip Comp", () => void run("comp", () => tripCompAction(tripId, "start")));
-  const endComp = () => confirm("End Trip Comp?", END_COMP_WARNING, "End Trip Comp", () => void run("comp", () => tripCompAction(tripId, "end")));
+  // End Trip Comp, and a tie (owner 2027-01-02): with the Manual tie breaker the server asks who won when it's level; the
+  // organizer picks a team (or a player tied for first), or says it's a tie. Then End Trip Comp goes again with the answer.
+  const endWith = (answers: TieAnswers) => void run("comp", async () => {
+    const reply = await endTripComp(tripId, answers);
+    if (!reply) return null;
+    if ("problem" in reply) return reply.problem;
+    const ask = reply.ask;
+    setTimeout(() => ask.kind === "team"
+      ? Alert.alert("The teams are tied", "Which team won? Settle it any way you like: a playoff, the cards, a coin flip.", [
+        { text: ask.team[0], onPress: () => endWith({ ...answers, teamTieWinner: 0 }) },
+        { text: ask.team[1], onPress: () => endWith({ ...answers, teamTieWinner: 1 }) },
+        { text: "It's a tie, nobody won", onPress: () => endWith({ ...answers, teamTieWinner: "tie" }) },
+        { text: "Cancel", style: "cancel" },
+      ])
+      : Alert.alert("Tied for first", "Who won the individual? Settle it any way you like.", [
+        ...ask.players.map((p) => ({ text: p.name, onPress: () => endWith({ ...answers, indiTieWinner: p.id }) })),
+        { text: "It's a tie, nobody won", onPress: () => endWith({ ...answers, indiTieWinner: "tie" }) },
+        { text: "Cancel", style: "cancel" as const },
+      ]), 0);
+    return null;
+  });
+  const endComp = () => confirm("End Trip Comp?", END_COMP_WARNING, "End Trip Comp", () => endWith({}));
   const reopenComp = () => void run("comp", () => tripCompAction(tripId, "reopen"));
   // Start Day (owner 2027-01-01): one question, three answers. Starting a day never turns a round on unless it is asked to.
   const askStartDay = (day: FlowDay) => {
@@ -103,16 +127,37 @@ export function TripScorecards({ tripId, values, basis, members, competitive, on
   const turnOn = (n: number) => void run(`on${n}`, () => turnOnRound(tripId, n));
   const askEndRound = (n: number) => confirm(`End Round ${n}?`, finishWarning(n, "round", []), `End Round ${n}`, () => void run(`end${n}`, () => finishRound(tripId, { roundNumber: n })));
   const reopen = (n: number) => void run(`reopen${n}`, () => reopenRound(tripId, n));
-  // Who is where (owner 2027-01-01): the round's players as Submitted (with the round score), Live (with the hole they
-  // are through) and Not started.
+  // Submit for them (owner 2027-01-02): a player who never pressed Submit. Every hole needs a score; the player is told.
+  const submitFor = (round: FlowRound, p: FlowPlayer) => confirm(`Submit ${p.name}'s card?`,
+    `Their Round ${round.number} card goes in as it is now. They'll get a notification. You can still change a hole after.`, "Submit Card",
+    () => void run(`submit${round.number}`, async () => {
+      const reply = await apiRaw<{ ok?: boolean; error?: string; status?: string }>(`/api/golf-trips/${encodeURIComponent(tripId)}/scoring/organizer-submit`, { method: "POST", body: { roundNumber: round.number, golferProfileId: p.id } });
+      if (reply.status >= 200 && reply.status < 300 && reply.body?.ok) { showToast(`${p.name}'s card is in.`); return null; }
+      return reply.status === 0 ? "You're offline. Nothing changed." : reply.body?.error || "Couldn't submit the card. Try again.";
+    }));
+  // Withdraw (WD) from here too: the same steps as the player menu (Forfeit / Nullify their match, Counting Scores).
+  const withdrawFrom = (round: FlowRound, p: FlowPlayer) => {
+    const inMatch = (() => { try { return tripRoundMatches(values, basis, round.number, memberPlaceIds(trip.members)).some((m) => m.a.includes(p.id) || m.b.includes(p.id)); } catch { return false; } })();
+    askWithdraw({ tripId, name: p.name, profileId: p.id, info: { round: round.number, inMatch }, onDone: (saved) => { if (saved) after(); }, counting: { trip, values, basis } });
+  };
+  /** Pick a player, then do it. */
+  const pickPlayer = (title: string, list: FlowPlayer[], go: (p: FlowPlayer) => void) =>
+    Alert.alert(title, undefined, [...list.map((p) => ({ text: p.name, onPress: () => go(p) })), { text: "Cancel", style: "cancel" as const }]);
+  // Who is where: not started, live (with the hole they are through), and finished (with the round score).
   const whoIsWhere = (round: FlowRound) => {
     const of = (state: FlowPlayer["state"]) => round.players.filter((p) => p.state === state);
     const part = (title: string, list: FlowPlayer[], line: (p: FlowPlayer) => string) => (list.length ? `${title}\n${list.map(line).join("\n")}` : `${title}\nNobody`);
+    const open = round.ended ? [] : round.players.filter((p) => p.state !== "submitted" && !isWithdrawn(trip, p.id));
+    const live = open.filter((p) => p.state === "live");
     Alert.alert(`Round ${round.number}`, [
-      part("SUBMITTED", of("submitted"), (p) => (p.score === null ? p.name : `${p.name}  ${p.score}`)),
-      part("LIVE", of("live"), (p) => (p.thru === null ? p.name : p.thru === 0 ? `${p.name}  started` : `${p.name}  thru ${p.thru}`)),
       part("NOT STARTED", of("notStarted"), (p) => p.name),
-    ].join("\n\n"));
+      part("LIVE", of("live"), (p) => (p.thru === null ? p.name : p.thru === 0 ? `${p.name}  started` : `${p.name}  thru ${p.thru}`)),
+      part("FINISHED", of("submitted"), (p) => (p.score === null ? p.name : `${p.name}  ${p.score}`)),
+    ].join("\n\n"), [
+      ...(live.length ? [{ text: "Submit a Card", onPress: () => pickPlayer("Submit whose card?", live, (p) => submitFor(round, p)) }] : []),
+      ...(open.length ? [{ text: "Withdraw a Player", style: "destructive" as const, onPress: () => pickPlayer("Withdraw who?", open, (p) => withdrawFrom(round, p)) }] : []),
+      { text: "Done", style: "cancel" as const },
+    ]);
   };
   const shown = (step: Step) => step.allowed || !!step.why; // a step with neither is not there to press
   const dayTitle = (date: string) => { const d = new Date(`${date}T12:00:00`); return Number.isNaN(d.getTime()) ? date : d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }); };
@@ -133,22 +178,23 @@ export function TripScorecards({ tripId, values, basis, members, competitive, on
         <View style={styles.roundGroup}>
           {day.rounds.map((round) => {
             const sheet = rounds.find((r) => r.number === round.number) ?? null;
-            const out = round.players.filter((p) => p.state !== "submitted").length;
-            const status = round.ended ? "Ended" : !round.turnedOn ? "" : !round.players.length ? "On" : out ? `Live, ${out} ${out === 1 ? "card" : "cards"} still out` : "All cards are in";
+            const counts = { notStarted: round.players.filter((p) => p.state === "notStarted").length,
+              live: round.players.filter((p) => p.state === "live").length, submitted: round.players.filter((p) => p.state === "submitted").length };
             const action: { label: string; step: Step; key: string; go: () => void } | null =
               shown(round.turnOn) ? { label: "Turn On", step: round.turnOn, key: `on${round.number}`, go: () => turnOn(round.number) }
               : shown(round.end) ? { label: "End Round", step: round.end, key: `end${round.number}`, go: () => askEndRound(round.number) }
               : null;
-            return <Pressable key={round.number} accessibilityRole="button" accessibilityLabel={`Open round ${round.number}${status ? `. ${status}` : ""}`} disabled={!sheet} onPress={() => sheet && setOpenKey(sheet.key)}
+            return <Pressable key={round.number} accessibilityRole="button" accessibilityLabel={`Open round ${round.number}`} disabled={!sheet} onPress={() => sheet && setOpenKey(sheet.key)}
               style={({ pressed }) => [styles.roundRow, pressed && styles.pressed]}>
               <View style={styles.flex}>
                 <Text style={styles.roundTitle}>Round {round.number}</Text>
                 <Text style={styles.sub} numberOfLines={1}>{courseDisplayName(round.course)}</Text>
-                {!!status && <Text style={[styles.sub, styles.roundStatus]} numberOfLines={1}>{status}</Text>}
               </View>
-              {/* Who is where: Submitted, Live, Not started. */}
-              {round.players.length > 0 && <Pressable accessibilityRole="button" accessibilityLabel={`Who is where in round ${round.number}`} onPress={() => whoIsWhere(round)} hitSlop={8} style={styles.whoButton}>
-                <SymbolView name="person.2.fill" size={18} tintColor={colors.goldBright} /></Pressable>}
+              {round.players.length > 0 && <Pressable accessibilityRole="button" accessibilityLabel={`Round ${round.number}: ${counts.notStarted} not started, ${counts.live} live, ${counts.submitted} finished. Show players.`} onPress={() => whoIsWhere(round)} hitSlop={8} style={styles.whoButton}>
+                {([[counts.notStarted, colors.white], [counts.live, colors.liveText], [counts.submitted, colors.goldBright]] as const).map(([count, color], index) => <View key={index} style={styles.whoCount}>
+                  <SymbolView name="person.2.fill" size={16} tintColor={color} /><Text style={[styles.whoNumber, { color }]}>{count}</Text>
+                </View>)}
+              </Pressable>}
               {action && <Pressable accessibilityRole="button" accessibilityLabel={`${action.label} round ${round.number}`} onPress={() => press(action.step, action.go)} hitSlop={6} style={[styles.roundAction, (!!busy || !action.step.allowed) && { opacity: 0.4 }]}>
                 {busy === action.key ? <ActivityIndicator color={colors.goldBright} /> : <Text style={styles.roundActionText}>{action.label}</Text>}</Pressable>}
             </Pressable>;
@@ -204,6 +250,8 @@ function RoundControlPage({ tripId, trip, round, slot, values, basis, members, c
   const [player, setPlayer] = useState<Member | null>(null);
   const [attesters, setAttesters] = useState(false);
   const [mode, setMode] = useState<ScoringMode | null>(null);
+  // The rounds GPS Scoring can cover (a finished 3D course, everyone on their own ball), for the Scoring Type drop-down.
+  const gpsCovered = useGpsRounds(values, basis).map((r) => r.key);
   const path = `/api/golf-trips/${encodeURIComponent(tripId)}`;
   const loadScoring = () => void apiRaw<{ ok?: boolean; scoring?: TripRoundScoring }>(`${path}/scoring?round=${round.number}`).then((r) => {
     setScoring(r.status === 200 && r.body?.scoring ? r.body.scoring : "none");
@@ -257,7 +305,7 @@ function RoundControlPage({ tripId, trip, round, slot, values, basis, members, c
   return <>
     <TripRoundScreen title={`ROUND ${round.number}`} tabs={tabs} aboveTabs={controls}
       previewAttesting={previewAttesting}
-      teesTop={<RoundScoringType tripId={tripId} round={round.number} gps={values.requireGpsScoring === true} saveWith={saveWith} onMode={setMode} />}
+      teesTop={<RoundScoringType tripId={tripId} round={round.number} roundKey={round.key} covered={gpsCovered} gps={gpsCovered.includes(round.key) && gpsRoundOn(values, round.key)} saveWith={saveWith} onMode={setMode} />}
       attesting={attestingRound && loaded ? { pairs: attestPairs(loaded), onChange: viewer.isOrganizer ? () => setAttesters(true) : undefined } : null} onPlayerCard={(name) => setPlayer(members.find((m) => m.displayName === name) ?? null)}
       tripId={tripId} slot={slot} groupNames={round.groups.map((g) => g.players)}
       rundownFor={(n: number) => rundownFor(trip, values, basis, n)} values={values} basis={basis} writeMany={(patch) => saveWith(() => patch)} saveWith={saveWith} saveProblem={saveProblem}
@@ -304,7 +352,8 @@ function RoundControlPage({ tripId, trip, round, slot, values, basis, members, c
  * - GPS Scoring: Individual, and every shot is dropped on the map.
  * - GPS Scoring w/ Attesting: Attesting, and every shot is dropped on the map.
  * The way of scoring (first three) is saved for THIS round (it can change until scoring starts in the round). GPS is
- * one switch for the whole trip today (`requireGpsScoring`), so picking a GPS type turns it on for every round.
+ * saved for THIS round too (owner 2027-01-02, `gpsOnRounds`): one round can be the full 3D shots, the next just stats.
+ * The GPS types only show on a round GPS can cover: a course with a finished 3D model, everyone playing their own ball.
  */
 type ScoringType = "scorekeeper" | "individual" | "attesting" | "gps" | "gpsAttesting";
 const SCORING_TYPES: { value: ScoringType; label: string; detail: string; mode: ScoringMode; gps: boolean }[] = [
@@ -314,13 +363,16 @@ const SCORING_TYPES: { value: ScoringType; label: string; detail: string; mode: 
   { value: "gps", label: "GPS Scoring", detail: "Your own card, every shot dropped on the map", mode: "individual", gps: true },
   { value: "gpsAttesting", label: "GPS Scoring w/ Attesting", detail: "Attesting, with every shot dropped on the map", mode: "attesting", gps: true },
 ];
-function RoundScoringType({ tripId, round, gps, saveWith, onMode }: { tripId: string; round: number; /** The trip's GPS scoring switch as saved. */ gps: boolean;
+function RoundScoringType({ tripId, round, roundKey, covered, gps, saveWith, onMode }: { tripId: string; round: number; roundKey: string;
+  /** The keys of the rounds GPS can cover. */ covered: string[]; /** This round has GPS Scoring, as saved. */ gps: boolean;
   /** Told how the round is scored, once read and whenever it changes (the Round Preview shows Marking For on an Attesting round). */ onMode?: (mode: ScoringMode) => void;
   saveWith: (build: (latest: Record<string, unknown>) => Record<string, unknown> | null) => Promise<boolean> }) {
   const colors = useTripColors();
   const styles = colors === defaultColors ? defaultStyles : modStyles;
   const [mode, setMode] = useState<ScoringMode | null>(null);
   const [gpsOn, setGpsOn] = useState(gps);
+  useEffect(() => setGpsOn(gps), [gps]);
+  const canGps = covered.includes(roundKey);
   const [installed, setInstalled] = useState(true);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -347,14 +399,14 @@ function RoundScoringType({ tripId, round, gps, saveWith, onMode }: { tripId: st
       setMode(type.mode); onMode?.(type.mode);
     }
     if (type.gps !== gpsOn) {
-      const ok = await saveWith(() => ({ requireGpsScoring: type.gps }));
-      if (ok) { setGpsOn(type.gps); setNote(type.gps ? "GPS scoring is now on for every round of the trip." : "GPS scoring is now off for every round of the trip."); }
+      const ok = await saveWith((latest) => gpsRoundValues(latest, covered, roundKey, type.gps));
+      if (ok) setGpsOn(type.gps);
       else setNote("The scoring type saved, but GPS scoring couldn't be changed. Try again.");
     }
     setBusy(false);
   };
   return <View style={styles.scoringType}>
-    <SelectField tone="dark" label="Scoring Type" value={value} placeholder={mode === null ? "Loading…" : "Choose"} options={SCORING_TYPES.map(({ value: v, label, detail }) => ({ value: v, label, detail }))} onChange={(v) => void pick(v)} />
+    <SelectField tone="dark" label="Scoring Type" value={value} placeholder={mode === null ? "Loading…" : "Choose"} options={SCORING_TYPES.filter((t) => canGps || !t.gps).map(({ value: v, label, detail }) => ({ value: v, label, detail }))} onChange={(v) => void pick(v)} />
     {!!note && <Text style={styles.muted} accessibilityLiveRegion="polite">{note}</Text>}
   </View>;
 }
@@ -517,7 +569,9 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   dayTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.cream },
   dayLine: { height: StyleSheet.hairlineWidth, backgroundColor: colors.wizardLine, marginTop: -4 },
   endedRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  whoButton: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
+  whoButton: { minWidth: 44, minHeight: 60, alignItems: "center", justifyContent: "center", gap: 2 },
+  whoCount: { flexDirection: "row", alignItems: "center", gap: 4 },
+  whoNumber: { minWidth: 16, fontFamily: fonts.bold, fontSize: 14 },
   tabBody: { paddingHorizontal: gutter, paddingTop: 12, gap: 12 },
   controlArea: { marginHorizontal: gutter, marginTop: 12, gap: 8 },
   attesting: { alignSelf: "stretch", marginHorizontal: gutter, marginTop: 8, paddingTop: 12, gap: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.wizardLine },
@@ -531,7 +585,6 @@ const createStyles = (colors: typeof defaultColors) => StyleSheet.create({
   delayRow: { flexDirection: "row", gap: 8 },
   delayPill: { flex: 1, minHeight: 44, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.goldBright, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
   sheetTopInline: { flexDirection: "row", alignItems: "center", gap: 12 },
-  roundStatus: { color: colors.gold },
   roundAction: { minWidth: 92, minHeight: 36, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.goldBright, alignItems: "center", justifyContent: "center" },
   roundActionText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.goldBright },
   hint: { fontFamily: fonts.regular, fontSize: 13, color: colors.wizardMuted },

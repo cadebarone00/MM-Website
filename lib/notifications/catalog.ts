@@ -211,6 +211,12 @@ export const NOTIFICATION_CATALOG = [
     { title: "Round {Round} is ready to finish", body: "Every card is submitted. Open the trip to finish the round." },
     { title: "Time to finish Round {Round}", body: "All scores are in at {Course}. Finish the round to lock the results." },
   ] },
+  // Submit for them (owner 2027-01-02): the organizer turned in a player's card because they never pressed Submit.
+  { kind: "cardSubmittedForYou", name: "Card submitted for you", switch: "scoresPosted", icon: "clipboardCheck", audience: "The player whose card it is", trigger: "The organizer or a co-organizer submits a player's card for them", link: `${TRIP}#golf`, surfaces: ALL, approved: true, wording: [
+    { title: "Your Round {Round} card is in", body: "{Player} submitted it for you. Open the trip to see it." },
+    { title: "Round {Round} submitted for you", body: "{Player} turned in your card at {Course}." },
+    { title: "Your card was submitted", body: "{Player} submitted your Round {Round} card." },
+  ] },
   { kind: "finishRoundReminder", name: "Round still not finished", switch: "scoresPosted", icon: "timer", audience: "The organizer and co-organizers", trigger: "30 minutes after the last card of a round was submitted, if the round is still not finished; once", link: TRIP, surfaces: ["phone", "bell"], approved: true, wording: [
     { title: "Round {Round} is still open", body: "All cards are in. Finish the round so the results and Predict are official." },
     { title: "Don't forget Round {Round}", body: "Everyone has submitted. Finish the round to pay out Predict." },

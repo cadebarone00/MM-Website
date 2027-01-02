@@ -3,7 +3,7 @@ import { Alert, AppState, Pressable, ScrollView, StyleSheet, Switch, View } from
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { SavedGolfTrip } from "@/lib/platform/golfTripCreate";
 import type { SetupBasis } from "@/lib/platform/savedTripSetup";
-import { gpsRounds, gpsSwitchValues, type GpsRound } from "@/lib/platform/tripGpsRounds";
+import { gpsRoundOn, gpsRounds, gpsSwitchValues, type GpsRound } from "@/lib/platform/tripGpsRounds";
 import { MAX_PIN_SETTERS, tripGpsSettings } from "@/lib/platform/tripGpsScoring";
 import { AppModal } from "~/components/AppModal.tsx";
 import { Avatar } from "~/components/Avatar.tsx";
@@ -112,7 +112,8 @@ export function GpsSettings({ values, writeMany, rounds, trip }: { values: Recor
             <Text style={styles.name}>›</Text>
           </Pressable>
           <Text style={styles.section}>Require GPS</Text>
-          {rounds.map((r) => row(`Round ${r.number}`, r.course, r.required, (next) => void writeMany({ gpsRequiredRounds: { ...((values.gpsRequiredRounds ?? {}) as Record<string, boolean>), [r.key]: next } })))}
+          {/* Only the rounds that have GPS (each round's Scoring Type in Trip Control, owner 2027-01-02). */}
+          {rounds.filter((r) => gpsRoundOn(values, r.key)).map((r) => row(`Round ${r.number}`, r.course, r.required, (next) => void writeMany({ gpsRequiredRounds: { ...((values.gpsRequiredRounds ?? {}) as Record<string, boolean>), [r.key]: next } })))}
         </>
       )}
       {picking && <PinSettersCard players={players} picked={setters} onClose={() => setPicking(false)} onSave={async (pinSetters) => { await writeMany({ pinSetters }); return null; }} />}

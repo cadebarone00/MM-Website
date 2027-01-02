@@ -110,7 +110,8 @@ export function archiveBoxes(editions: GolfTripSummary[], today: string): Archiv
   }));
 }
 
-/** Who may set this year's edition name: the trip's own organizer, as set_trip_edition_name checks (co-organizers can't). isOwner missing = older server. */
+/** Who may set this year's edition name: the organizer or a co-organizer (owner 2027-01-02), as set_trip_edition_name
+ *  checks once supabase/golf_trip_co_organizer_powers.sql has run. */
 export function canSetEditionName(viewer: { isOrganizer: boolean; isOwner?: boolean }): boolean {
-  return viewer.isOwner ?? viewer.isOrganizer;
+  return viewer.isOrganizer;
 }

@@ -18,6 +18,8 @@ test("the organizer sees everyone's invite email; a member sees only their own",
   assert.deepEqual(membersForViewer(MEMBERS, "p-john").map((x) => x.email), [null, "john@test", null, null]);
   assert.equal(JSON.stringify(membersForViewer(MEMBERS, "p-john")).includes("pete@test"), false, "not in the payload at all");
   assert.deepEqual(membersForViewer(MEMBERS, "p-stranger").map((x) => x.email), [null, null, null, null]);
+  const john = MEMBERS.find((m) => m.profileId === "p-john")!;
+  assert.deepEqual(membersForViewer(MEMBERS, "p-john", [john.id]).map((x) => x.email), ["cade@test", "john@test", "pete@test", "mike@test"], "a co-organizer manages invites too");
 });
 
 test("organizer / accepted / pending / declined are told apart; only accepted members with a profile are players", () => {

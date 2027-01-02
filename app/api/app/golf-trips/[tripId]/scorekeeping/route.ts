@@ -134,7 +134,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
       if (body.action === "ball-submit") {
         const submitted = await submitBallSide(me, ball, side);
         if (!submitted.ok) { if (submitted.status >= 500) console.error("submit_trip_ball_side failed:", submitted.error); return fail(submitted.error, submitted.status); }
-        if (submitted.result.status === "submitted") { refreshPredictOddsAfter(tripId, tripLoader(tripId, current), true); notifyGroupRoundChanged(tripId, groupId); pushIslands(tripId); pushCardSubmitted(groupId, me, side.players); /* the same news an own-ball submit sends, naming the side (owner 2026-12-31) */ }
+        if (submitted.result.status === "submitted") {
+          refreshPredictOddsAfter(tripId, tripLoader(tripId, current), true); notifyGroupRoundChanged(tripId, groupId); pushIslands(tripId); pushCardSubmitted(groupId, me, side.players); /* the same news an own-ball submit sends, naming the side (owner 2026-12-31) */
+          for (const player of side.players) pushFriendRoundFinished(player); // owner 2027-01-02: friends hear it, as on an own ball
+        }
         return NextResponse.json({ ok: true, ...submitted.result }, { headers });
       }
       if (!ops?.ok) return fail("Invalid request.", 400);
@@ -147,7 +150,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ tri
         return fail(saved.error, saved.status, "reason" in saved && saved.reason ? { reason: saved.reason } : {});
       }
       if (saved.scoring) notifyRoundChanged(tripId, saved.scoring.roundNumber);
-      pushMoments(tripId); pushIslands(tripId);
+      // Owner 2027-01-02: Big Moments for a shared ball too, one per side, named for the pair; and the followers' alert.
+      pushHighlights(tripId, saved.scoring, me, ball.sides.map((s) => s.players)); pushMoments(tripId); pushIslands(tripId);
+      for (const player of side.players) pushRoundAlerts(player, ops.ops.at(-1)?.entry.hole);
       refreshTripCardOddsAfter(tripId, true);
       refreshPredictOddsAfter(tripId, tripLoader(tripId, current), false);
       return NextResponse.json({ ok: true, results: saved.results, scoring: saved.scoring }, { headers });

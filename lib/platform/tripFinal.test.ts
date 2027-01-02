@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { builtTripFinal, finalScoreText, importedTripFinal, seriesTeamRecord, type TripFinal } from "./tripFinal";
+import { builtTripFinal, finalScoreText, importedTripFinal, seriesTeamRecord, tieQuestions, type TripFinal } from "./tripFinal";
 import type { ImportedTrip } from "./pastTripModel";
 import type { TripResults } from "./tripResults/index";
 
@@ -54,4 +54,41 @@ test("series record: by name not side, the team ahead first, ties third, other t
   assert.deepEqual(seriesTeamRecord([t(["Maroon", "White"], 1), t(["White", "maroon"], 0), t(["Team Maroon", "White"], 0)]), { names: ["White", "Maroon"], record: "2-1" });
   assert.equal(seriesTeamRecord([t(["A", "B"], 0), t(["A", "B"], "tied"), t(["A", "C"], 1), undefined, { kind: "individual", champion: "Ann" }])?.record, "1-0-1");
   assert.equal(seriesTeamRecord([undefined, { kind: "individual", champion: "Ann" }]), null);
+});
+
+// Owner 2027-01-02: the tie breaker is Retain (the team picked to retain keeps the cup) or Manual (the organizer picks at
+// End Trip Comp, or says it's a tie). A retained cup still counts as a tie on the scores.
+test("tie breaker: retain, the organizer's pick, or a tie; End Trip Comp asks only when nobody has decided", () => {
+  const results = (won: [number, number], individual = [{ id: "a", position: "1" }, { id: "b", position: "2" }]): TripResults => ({ matches: [], sitOuts: [],
+    team: { by: "points", won, projected: null, available: null, strokes: null, counted: null, byRound: [], toWin: null, retain: null },
+    individual: individual as TripResults["individual"], players: {}, roster: {}, complete: true, incomplete: [] });
+  const name = (id: string) => ({ a: "Ann", b: "Ben", c: "Cal" })[id];
+  const teams = { localCompetitionType: { individual: null, team: "2 Teams" }, teamNames: ["Green", "White"] };
+  const level = results([16.5, 16.5]);
+  const winner = (values: Record<string, unknown>) => (builtTripFinal(values, level, name) as Extract<TripFinal, { kind: "team" }>);
+
+  // Retain, picked by place: Maroon renamed Green still retains.
+  assert.deepEqual([winner({ ...teams, teamTieBreaker: "retain", teamRetains: 0 }).winner, winner({ ...teams, teamTieBreaker: "retain", teamRetains: 0 }).tieBroken], [0, "retained"]);
+  assert.deepEqual(tieQuestions({ ...teams, teamTieBreaker: "retain", teamRetains: 0 }, level, name), { team: null, players: [] });
+  // Manual: asked, then the pick wins; or it's a tie.
+  assert.deepEqual(tieQuestions({ ...teams, teamTieBreaker: "manual" }, level, name).team, ["Green", "White"]);
+  assert.equal(winner({ ...teams, teamTieBreaker: "manual" }).winner, "tied");
+  assert.deepEqual([winner({ ...teams, teamTieBreaker: "manual", teamTieWinner: 1 }).winner, winner({ ...teams, teamTieWinner: 1 }).tieBroken], [1, "picked"]);
+  assert.equal(winner({ ...teams, teamTieWinner: "tie" }).winner, "tied");
+  assert.equal(tieQuestions({ ...teams, teamTieWinner: "tie" }, level, name).team, null, "answered: nothing to ask");
+  // Older choices read as Manual. A trip that isn't level is never asked.
+  assert.deepEqual(tieQuestions({ ...teams, teamTieBreaker: "playoff" }, level, name).team, ["Green", "White"]);
+  assert.equal(tieQuestions({ ...teams, teamTieBreaker: "manual" }, results([17, 16]), name).team, null);
+
+  // Individual: players tied for first are asked about; the pick is the champion; "tie" = co-champions.
+  const solo = { localCompetitionType: { individual: "Stroke Play", team: null } };
+  const tiedFirst = results([0, 0], [{ id: "a", position: "T1" }, { id: "b", position: "T1" }, { id: "c", position: "3" }]);
+  assert.deepEqual(tieQuestions(solo, tiedFirst, name).players, [{ id: "a", name: "Ann" }, { id: "b", name: "Ben" }]);
+  assert.deepEqual(builtTripFinal({ ...solo, indiTieWinner: "b" }, tiedFirst, name), { kind: "individual", champion: "Ben", tieBroken: "picked" });
+  assert.deepEqual(builtTripFinal({ ...solo, indiTieWinner: "tie" }, tiedFirst, name), { kind: "individual", champion: "Ann & Ben" });
+  assert.deepEqual(tieQuestions({ ...solo, indiTieWinner: "tie" }, tiedFirst, name).players, []);
+
+  // The series: a retained cup counts as a tie, a settled tie as a win.
+  const t = (w: 0 | 1, tieBroken?: "retained" | "picked"): TripFinal => ({ kind: "team", names: ["Green", "White"], score: null, winner: w, colors: null, ...(tieBroken ? { tieBroken } : {}) });
+  assert.equal(seriesTeamRecord([t(0, "retained"), t(1, "picked"), t(0)])?.record, "1-1-1");
 });

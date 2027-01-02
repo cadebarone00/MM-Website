@@ -11,8 +11,13 @@ import type { TripMomentsInput } from "./tripMoments.ts";
  * H5B — the first automatic golf detectors, in TypeScript (spec: "Highlights Engine", decision 1: gradual move from SQL).
  * Pure: a round's scoring (the same TripRoundScoring the Scoring screen loads) + the round's hole pars in → moments out.
  *   HL-004 Hole-in-one · HL-003 Albatross (3 under par) · HL-002 Eagle (2 under par) · HL-001 Birdie streak (3–10 in a row).
- * Only ATTESTED scores count: the golfer's own entry and their attester's entry for the hole agree (the current momentum
- * triggers use the same rule). Per entry, the newest version wins, so replays and offline re-sends are harmless.
+ * In an Attesting round only ATTESTED scores count: the golfer's own entry and their attester's entry for the hole agree
+ * (the current momentum triggers use the same rule). Owner 2027-01-02: in a round WITHOUT attesting (Scorekeeper,
+ * Individual) there is nothing to confirm, so a score counts as soon as it goes in. Per entry, the newest version wins,
+ * so replays and offline re-sends are harmless.
+ * Shared ball (Alternate Shot, Scramble, Chapman; owner 2027-01-02): the side's one score is saved for every partner, so
+ * the side earns ONE moment, credited to the pair ("Cade & Sam"), keyed by the side's first player. In an Attesting
+ * shared-ball round the other side keeps the copy, so any matching entry by a player off the side confirms it.
  * Everything is recomputed from the whole round, in hole order — so entry order never matters, and a correction simply
  * produces a different set of moments (shadow.ts withdraws the ones that disappeared).
  * One hole earns one moment: a hole-in-one is never also an eagle / albatross. Birdie streaks count holes in a row that
@@ -39,6 +44,8 @@ export interface DetectionInput {
   leaderboard?: LeaderboardInput;
   /** Every round of the trip, for the trip-wide detectors (tripMoments.ts): streaks, bogey-free, milestones, firsts. */
   trip?: TripMomentsInput;
+  /** Shared-ball rounds: each side's players (the side's first player first). Missing = everyone plays their own ball. */
+  ballSides?: string[][];
 }
 
 /** The order a group plays its holes: start → 18, then 1 → start − 1. */
@@ -82,16 +89,24 @@ function latestEntries(entries: HoleScoreEntry[]): Map<string, HoleScoreEntry> {
   return latest;
 }
 
-/** Per golfer: hole → attested strokes (both entries agree) and when, or null. */
-export function attestedScores(scoring: TripRoundScoring): Map<string, ({ strokes: number; at: string } | null)[]> {
+/** Per golfer: hole → confirmed strokes and when, or null. Attesting round: both entries agree. Not attesting: the own entry. */
+export function attestedScores(scoring: TripRoundScoring, ballSides: string[][] = []): Map<string, ({ strokes: number; at: string } | null)[]> {
   const latest = latestEntries(scoring.entries);
+  const attesting = scoring.attestationRequired !== false;
+  const sideOf = new Map(ballSides.flatMap((side) => side.map((id) => [id, side] as const)));
   const result = new Map<string, ({ strokes: number; at: string } | null)[]>();
   for (const group of scoring.groups) for (const player of group.players) {
+    const side = sideOf.get(player.profileId);
     const holes = Array.from({ length: HOLES }, (_, i) => {
-      if (!player.attesterProfileId) return null; // no attester: nothing is confirmed
       const own = latest.get(`${player.profileId}|${player.profileId}|${i + 1}`);
-      const attest = latest.get(`${player.profileId}|${player.attesterProfileId}|${i + 1}`);
-      if (!own || !attest || own.strokes === null || own.strokes !== attest.strokes) return null;
+      if (!own || own.strokes === null) return null;
+      if (!attesting) return { strokes: own.strokes, at: own.clientUpdatedAt };
+      // Shared ball: the copy kept by anyone off the side; otherwise the player's own attester.
+      const copies = side
+        ? scoring.entries.filter((e) => e.scoredProfileId === player.profileId && e.hole === i + 1 && !side.includes(e.enteredByProfileId)).map((e) => latest.get(`${e.scoredProfileId}|${e.enteredByProfileId}|${e.hole}`)!)
+        : player.attesterProfileId ? [latest.get(`${player.profileId}|${player.attesterProfileId}|${i + 1}`)].filter((e): e is HoleScoreEntry => !!e) : [];
+      const attest = copies.find((e) => e.strokes === own.strokes);
+      if (!attest) return null; // nobody has confirmed it (yet)
       return { strokes: own.strokes, at: own.clientUpdatedAt > attest.clientUpdatedAt ? own.clientUpdatedAt : attest.clientUpdatedAt };
     });
     result.set(player.profileId, holes);
@@ -105,12 +120,18 @@ export function detectRoundMoments(input: DetectionInput): DetectionResult {
   const parsOk = Array.isArray(pars) && pars.length === HOLES && pars.every((p) => Number.isInteger(p) && p >= 3 && p <= 6);
   if (!parsOk) notes.push("No valid pars for this round: only hole-in-ones can be detected (birdies, eagles and albatrosses need the course's pars).");
   const names = new Map(scoring.groups.flatMap((g) => g.players.map((p) => [p.profileId, p.displayName] as const)));
+  // A shared ball: the side's first player stands for the side, named as the pair; the partners earn nothing twice.
+  const sides = (input.ballSides ?? []).filter((side) => side.length > 0);
+  const partnerOf = new Set(sides.flatMap((side) => side.slice(1)));
+  const sideNames = new Map(sides.map((side) => [side[0], side.map((id) => names.get(id) ?? "A golfer").join(" & ")] as const));
+  for (const [id, name] of sideNames) names.set(id, name);
   const base = (profileId: string) => ({ Player: names.get(profileId) ?? "A golfer", Round: String(scoring.roundNumber), ...(input.course ? { Course: input.course } : {}) });
   const moments: DetectedMoment[] = [];
   const keyOf = (rule: string, profileId: string, hole: number, extra = "") => `${input.tripId}:${scoring.roundId}:${rule}:${profileId}:${hole}${extra}`;
 
   const startOf = new Map(scoring.groups.flatMap((g) => g.players.map((p) => [p.profileId, input.startHoles?.[g.id] ?? 1] as const)));
-  for (const [profileId, holes] of attestedScores(scoring)) {
+  for (const [profileId, holes] of attestedScores(scoring, sides)) {
+    if (partnerOf.has(profileId)) continue;
     let run = 0;
     for (const hole of playingOrder(startOf.get(profileId))) {
       const i = hole - 1;

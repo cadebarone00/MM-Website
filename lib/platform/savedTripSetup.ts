@@ -25,17 +25,21 @@ export const setupDecode = (_key: string, value: unknown) => value && typeof val
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 export const datePlus = (date: string, days: number) => { const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
 const dayDifference = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86400000);
-const fields = new Set("gpsScoring gpsRequiredRounds daysStarted daysEnded teamWinBy teamWinCount teamsSaved allowSittingOut pastTrips scoringFieldsOff playerTotal localCompetitionType competitionTypeParked lockedComp teamChoiceSaved typePlayers teamNames teamColors teamPicks teamTotalChoice unevenTeams unevenSizes teamTie teamSelection draftDate draftTime draftType draftMethod draftCaptains matchSelectionResults completedMatchDrafts submittedTeams gameSettings dayCount roundsPerDay arrivalShift pickedCourses yardageCorrections roundTees compRounds indiRounds skinsOn skinsRounds driveRounds pinRounds skinsPlayers compFormats teeTimes roundRobinResults matchSelections matchPerRound allRoundsMatch teePlayers teeMatches slotCourseNames courseShortNames golfOnArrival golfOnDeparture playerStats inAppScoring predictSettings gameRounds skinsScoring unlockedRounds endedEarly roundStartHoles competitionParked matchSelectionBoxes startedMatchBoxes pairsMode roundStats lockedTeams longestDriveOn closestPinOn roundGroups teesAndPins pinSetters requireGpsScoring teamTieBreaker indiTieBreaker compStarted compEnded roundsFinal groupSizes".split(" "));
+const fields = new Set("gpsScoring gpsRequiredRounds gpsOnRounds teamRetains teamTieWinner indiTieWinner daysStarted daysEnded teamWinBy teamWinCount teamsSaved allowSittingOut pastTrips scoringFieldsOff playerTotal localCompetitionType competitionTypeParked lockedComp teamChoiceSaved typePlayers teamNames teamColors teamPicks teamTotalChoice unevenTeams unevenSizes teamTie teamSelection draftDate draftTime draftType draftMethod draftCaptains matchSelectionResults completedMatchDrafts submittedTeams gameSettings dayCount roundsPerDay arrivalShift pickedCourses yardageCorrections roundTees compRounds indiRounds skinsOn skinsRounds driveRounds pinRounds skinsPlayers compFormats teeTimes roundRobinResults matchSelections matchPerRound allRoundsMatch teePlayers teeMatches slotCourseNames courseShortNames golfOnArrival golfOnDeparture playerStats inAppScoring predictSettings gameRounds skinsScoring unlockedRounds endedEarly roundStartHoles competitionParked matchSelectionBoxes startedMatchBoxes pairsMode roundStats lockedTeams longestDriveOn closestPinOn roundGroups teesAndPins pinSetters requireGpsScoring teamTieBreaker indiTieBreaker compStarted compEnded roundsFinal groupSizes".split(" "));
 const bools = new Set("teamsSaved allowSittingOut teamChoiceSaved unevenTeams skinsOn matchPerRound golfOnArrival golfOnDeparture playerStats inAppScoring longestDriveOn closestPinOn requireGpsScoring gpsScoring compStarted compEnded".split(" "));
 const arrays = new Set("completedMatchDrafts pastTrips teamNames teamColors unevenSizes pinSetters".split(" "));
-const records = new Set("gpsRequiredRounds daysStarted daysEnded matchSelectionResults draftCaptains scoringFieldsOff typePlayers teamPicks lockedComp roundsPerDay pickedCourses yardageCorrections roundTees compRounds indiRounds skinsRounds driveRounds pinRounds skinsPlayers compFormats teeTimes roundRobinResults matchSelections allRoundsMatch teePlayers teeMatches slotCourseNames courseShortNames gameSettings predictSettings gameRounds unlockedRounds endedEarly roundStartHoles competitionParked competitionTypeParked roundStats lockedTeams roundGroups roundsFinal groupSizes".split(" "));
+const records = new Set("gpsRequiredRounds gpsOnRounds daysStarted daysEnded matchSelectionResults draftCaptains scoringFieldsOff typePlayers teamPicks lockedComp roundsPerDay pickedCourses yardageCorrections roundTees compRounds indiRounds skinsRounds driveRounds pinRounds skinsPlayers compFormats teeTimes roundRobinResults matchSelections allRoundsMatch teePlayers teeMatches slotCourseNames courseShortNames gameSettings predictSettings gameRounds unlockedRounds endedEarly roundStartHoles competitionParked competitionTypeParked roundStats lockedTeams roundGroups roundsFinal groupSizes".split(" "));
 const enums: Record<string, readonly unknown[]> = {
   pairsMode: ["match", "score"], teamWinBy: ["points", "strokes", "counting", "players"], skinsScoring: ["Gross", "Net"], teamTie: ["Retain", "Teams Tie", "Playoff"], teamSelection: [null, "Manual", "Draft", "Random"], draftType: ["Snake", "Straight"], draftMethod: ["Captain's Picks", "Duck Race"],
   // GPS scoring (2026-12-18): who saves the shared tee and pin markers.
   teesAndPins: ["setters", "own"],
-  // Tie breaker (owner 2026-12-21): extra golf (playoff), the scores on the card (scorecard), last year's winning team keeps
-  // it (retain, teams only), or it stays a tie (tied).
-  teamTieBreaker: ["playoff", "scorecard", "retain", "tied"], indiTieBreaker: ["playoff", "scorecard", "tied"],
+  // Tie breaker (owner 2027-01-02): Retain (teams only: the team picked in teamRetains keeps the cup on a tie) or Manual
+  // (the organizer picks the winner at End Trip Comp, or says it's a tie). The older choices (playoff, scorecard, tied)
+  // are still accepted and read as Manual.
+  teamTieBreaker: ["retain", "manual", "playoff", "scorecard", "tied"], indiTieBreaker: ["manual", "playoff", "scorecard", "tied"],
+  // Retain: which team retains, by its place (0 or 1), so a renamed team keeps it. Manual: the organizer's answer at End
+  // Trip Comp when the teams finished tied (a team's place, or "tie" = nobody won).
+  teamRetains: [null, 0, 1], teamTieWinner: [null, 0, 1, "tie"],
 };
 const text = (value: unknown, max = 200): value is string => typeof value === "string" && value.length <= max;
 const int = (value: unknown, min = 0, max = 64): value is number => typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
@@ -68,6 +72,8 @@ const nestedChecks: Record<string, (value: unknown) => boolean> = {
   // Individual comp per round (owner 2026-12-29): slot key → false = doesn't count for the Individual; missing = counts.
   // Require GPS per round (owner 2026-12-30): slot key → true = shots are needed on every hole before submitting.
   gpsRequiredRounds: value => mapOf(value, item => typeof item === "boolean"),
+  // GPS per round (owner 2027-01-02): slot key -> true = this round has GPS Scoring. Empty or missing = every covered round.
+  gpsOnRounds: value => mapOf(value, item => typeof item === "boolean"),
   indiRounds: value => mapOf(value, item => typeof item === "boolean"),
   skinsRounds: value => mapOf(value, item => typeof item === "boolean"),
   driveRounds: value => mapOf(value, item => typeof item === "boolean"),
@@ -126,6 +132,8 @@ export function validSetup(value: unknown): value is SetupValues {
     if (key === "draftDate" && item !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(String(item))) return false;
     if (key === "draftTime" && item !== "" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(item))) return false;
     if (["playerTotal", "dayCount", "arrivalShift"].includes(key) && !Number.isInteger(item)) return false;
+    // Manual individual tie (owner 2027-01-02): the player the organizer picked (profile id), "tie" = co-champions.
+    if (key === "indiTieWinner" && !(item === null || item === "tie" || (typeof item === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item)))) return false;
     if (key === "playerTotal" && (Number(item) < 1 || Number(item) > MAX_TRIP_PLAYERS)) return false;
     if (key === "dayCount" && (Number(item) < 1 || Number(item) > 31)) return false;
     if (key === "arrivalShift" && Math.abs(Number(item)) > 3660) return false;

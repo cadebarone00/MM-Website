@@ -42,14 +42,15 @@ export async function getGolfTripForProfile(tripId: string, current: CurrentProf
   const { data, error } = await createSupabaseServiceRoleClient().rpc("get_golf_trip", { p_profile: profileId, p_trip: tripId });
   if (error) throw new Error(`get_golf_trip failed: ${error.message}`);
   const saved = data as SavedGolfTrip | null;
-  // Privacy at the server boundary: only the organizer gets other members' emails (lib/platform/golfTripMembers.ts).
+  // Co-organizers run the trip like the organizer (owner 2026-12-17); a failed lookup fails closed to organizer only.
+  const coIds = saved ? (await coOrganizerIds(tripId)) ?? [] : [];
+  // Privacy at the server boundary: only the organizer and co-organizers get other members' emails (lib/platform/golfTripMembers.ts).
   const withdrawals = saved ? await loadWithdrawals(tripId) : undefined;
-  const members = saved ? await withMemberPhotos(membersForViewer(saved.members, profileId), profileId) : [];
+  const members = saved ? await withMemberPhotos(membersForViewer(saved.members, profileId, coIds), profileId) : [];
   const turnedOn = saved ? await loadTurnedOn(tripId) : null;
   const trip = saved ? { ...saved, members: withWithdrawnPlaces(members, withdrawals), ...(withdrawals ? { withdrawals } : {}),
     rounds: turnedOn ? saved.rounds.map((r) => ({ ...r, turnedOnAt: turnedOn.get(r.roundNumber) ?? null })) : saved.rounds } : null;
-  // Co-organizers run the trip like the organizer (owner 2026-12-17); a failed lookup fails closed to organizer only.
-  const viewer = trip ? golfTripViewer(trip, profileId, (await coOrganizerIds(tripId)) ?? []) : null;
+  const viewer = trip ? golfTripViewer(trip, profileId, coIds) : null;
   // The Maroon Live: the share link (watch code) only reaches people allowed to share it (lib/platform/liveVisibility.ts).
   if (trip && viewer && !canShareLiveLink(liveSettingsFrom(trip.trip.live_visibility, trip.trip.live_players_can_share, "link"), viewer.isOrganizer)) {
     trip.trip = { ...trip.trip, watch_code: null };

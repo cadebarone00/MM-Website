@@ -6,9 +6,11 @@ import type { TripResults } from "./tripResults/index.ts";
  * score; an individual-only trip shows its champion. Worked out by the server (tripFinalServer.ts), drawn by the app.
  */
 export type TripFinal =
-  /** `score` null = only the winner was remembered. `byStrokes`: the score is strokes to par (lower wins). */
-  | { kind: "team"; names: [string, string]; score: [number, number] | null; winner: 0 | 1 | "tied"; byStrokes?: true; colors: [string | null, string | null] | null }
-  | { kind: "individual"; champion: string };
+  /** `score` null = only the winner was remembered. `byStrokes`: the score is strokes to par (lower wins).
+   *  `tieBroken` (owner 2027-01-02): the scores finished level and the tie breaker gave it to `winner`: "retained" = the
+   *  team that retains kept it, "picked" = the organizer picked the winner at End Trip Comp. */
+  | { kind: "team"; names: [string, string]; score: [number, number] | null; winner: 0 | 1 | "tied"; byStrokes?: true; colors: [string | null, string | null] | null; tieBroken?: "retained" | "picked" }
+  | { kind: "individual"; champion: string; tieBroken?: "picked" };
 
 const text = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : null);
 /** The champion, or everyone tied for first. */
@@ -29,8 +31,34 @@ export function importedTripFinal(trip: ImportedTrip): TripFinal | null {
   return champions(first.map((id) => trip.players.find((p) => p.id === id)?.name));
 }
 
-/** A trip built in the app: its ending from the results engine (the Golf tab's numbers); null = nothing scored. */
-export function builtTripFinal(values: Record<string, unknown>, results: TripResults, nameOf: (id: string) => string | undefined): TripFinal | null {
+/**
+ * The tie breaker (owner 2027-01-02). Golf context: when the two teams finish on the same score:
+ * - Retain: the team the organizer picked to retain (saved by its place, so a renamed team keeps it) gets the cup. It is
+ *   still a tie on the scores (Predict's "Tie" pays), the cup just stays with them.
+ * - Manual (also the older Playoff / Scorecard / Finish tied choices): at End Trip Comp the organizer picks the winner
+ *   (they settle it any way they like), or says "It's a tie, nobody won".
+ * The individual: Manual only. The organizer picks one of the players tied for first, or "tie" = co-champions.
+ */
+export function teamTieResult(values: Record<string, unknown>): { winner: 0 | 1; how: "retained" | "picked" } | "tie" | "ask" {
+  if (values.teamTieBreaker === "retain" && (values.teamRetains === 0 || values.teamRetains === 1)) return { winner: values.teamRetains, how: "retained" };
+  if (values.teamTieWinner === 0 || values.teamTieWinner === 1) return { winner: values.teamTieWinner, how: "picked" };
+  return values.teamTieWinner === "tie" ? "tie" : "ask";
+}
+
+/** What End Trip Comp must still ask the organizer: a team tie with nobody picked, and / or players tied for first. */
+export function tieQuestions(values: Record<string, unknown>, results: TripResults, nameOf: (id: string) => string | undefined): {
+  team: [string, string] | null; players: { id: string; name: string }[] } {
+  const raw = builtTripFinal({ ...values, teamTieBreaker: "manual", teamTieWinner: null, indiTieWinner: null }, results, nameOf, false);
+  const team = raw?.kind === "team" && raw.winner === "tied" && teamTieResult(values) === "ask" ? raw.names : null;
+  const first = results.individual.filter((row) => row.position === "T1");
+  const picked = values.indiTieWinner;
+  const players = first.length > 1 && picked !== "tie" && !first.some((row) => row.id === picked) ? first.map((row) => ({ id: row.id, name: nameOf(row.id) ?? "A golfer" })) : [];
+  return { team, players };
+}
+
+/** A trip built in the app: its ending from the results engine (the Golf tab's numbers); null = nothing scored.
+ *  `breakTies` false = the scores as they are (what End Trip Comp asks about). */
+export function builtTripFinal(values: Record<string, unknown>, results: TripResults, nameOf: (id: string) => string | undefined, breakTies = true): TripFinal | null {
   const types = values.localCompetitionType as { individual?: unknown; team?: unknown } | undefined;
   const team = results.team;
   // No competition type saved (older trips): two picked teams count as a team competition, like the Golf tab.
@@ -41,11 +69,17 @@ export function builtTripFinal(values: Record<string, unknown>, results: TripRes
       const score: [number, number] = [pair[0], pair[1]];
       const names = Array.isArray(values.teamNames) ? values.teamNames : [];
       const colors = Array.isArray(values.teamColors) ? values.teamColors : null;
-      return { kind: "team", names: [text(names[0]) ?? "Team A", text(names[1]) ?? "Team B"], score, winner: better(score[0], score[1], byStrokes),
-        ...(byStrokes ? { byStrokes: true as const } : {}), colors: colors && [text(colors[0]), text(colors[1])] };
+      const level = better(score[0], score[1], byStrokes);
+      const broken = level === "tied" && breakTies ? teamTieResult(values) : null;
+      return { kind: "team", names: [text(names[0]) ?? "Team A", text(names[1]) ?? "Team B"], score, winner: broken && typeof broken === "object" ? broken.winner : level,
+        ...(byStrokes ? { byStrokes: true as const } : {}), colors: colors && [text(colors[0]), text(colors[1])],
+        ...(broken && typeof broken === "object" ? { tieBroken: broken.how } : {}) };
     }
   }
-  return champions(results.individual.filter((row) => row.position === "1" || row.position === "T1").map((row) => nameOf(row.id)));
+  const first = results.individual.filter((row) => row.position === "1" || row.position === "T1");
+  const picked = breakTies && first.length > 1 ? first.find((row) => row.id === values.indiTieWinner) : undefined;
+  if (picked) { const name = nameOf(picked.id); if (name) return { kind: "individual", champion: name, tieBroken: "picked" }; }
+  return champions(first.map((row) => nameOf(row.id)));
 }
 
 /** "12½" for points, "+5" / "E" / "-3" for strokes to par. */
@@ -69,7 +103,8 @@ export function seriesTeamRecord(finals: (TripFinal | undefined)[]): { names: [s
   for (const trip of trips) {
     const keys = trip.names.map(teamKey);
     if (!keys.includes(a) || !keys.includes(b)) continue;
-    if (trip.winner === "tied") tied++;
+    // A retained cup is still a tie on the scores (owner 2027-01-02); a tie the organizer settled is a win.
+    if (trip.winner === "tied" || trip.tieBroken === "retained") tied++;
     else if (keys[trip.winner] === a) left++;
     else right++;
   }

@@ -122,7 +122,7 @@ test("archive boxes: a brand-new trip is one box, and it is Current", () => {
 });
 test("edition name: only the trip's own organizer may set it (set_trip_edition_name), not a co-organizer", () => {
   assert.equal(canSetEditionName({ isOrganizer: true, isOwner: true }), true);
-  assert.equal(canSetEditionName({ isOrganizer: true, isOwner: false }), false);
+  assert.equal(canSetEditionName({ isOrganizer: true, isOwner: false }), true, "a co-organizer too (owner 2027-01-02)");
   assert.equal(canSetEditionName({ isOrganizer: false, isOwner: false }), false);
   assert.equal(canSetEditionName({ isOrganizer: true }), true);
 });
